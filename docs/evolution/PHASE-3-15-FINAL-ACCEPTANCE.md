@@ -65,3 +65,13 @@ Point 3.15 is VERIFIED only when the dedicated final gate and the full consolida
 - The overall workflows are **not green**: the separate production-baseline ordered migration replay job fails at `Normalize protected Postgres URL without logging credentials`. The protected `SUPABASE_DB_URL` is present and syntactically valid, but its hostname has no IPv4 address from the GitHub Actions runner. Configure the secret privately with the Supabase **Supavisor Session pooler** connection URI on port **5432** (not transaction mode 6543), then rerun the latest exact head.
 - Therefore Phase 3.15 remains **IMPLEMENTED — CODE/DB-HARNESS/RESPONSIVE ACCEPTANCE PASS; PRODUCTION BASELINE BLOCKED**. It is not marked fully VERIFIED until the baseline snapshot and ordered migration replay pass on the exact latest head.
 - No production migration, live data write, data reset, merge to `main` or production deployment was executed.
+
+## Latest evidence/UI checkpoint — 2026-11-30
+
+- Latest tested application-code head: `afacf313de893bf29812f3442341bf3d745f05bd`.
+- Pull-request workflow [#1855](https://github.com/parnav09/Free-fire-Squad-/actions/runs/46527118319): the complete **Typecheck, tests and production build** job succeeded, including Phase 3.2–3.13 disposable PostgreSQL checks, evidence verification/rejection contracts, Phase 3.14 integration, five-viewport Playwright acceptance, screenshot artifacts, Phase 3.15 exact-head gate, repository regression, TypeScript and Vite build.
+- The separate production-baseline/migration-replay job failed only at IPv4 endpoint validation. The protected `SUPABASE_DB_URL` is present and syntactically valid, but its hostname has no IPv4 address from the hosted runner. Use Supabase Dashboard → Connect → **Session pooler** and update the GitHub Actions secret `SUPABASE_DB_URL` privately with the URI on port **5432**. Do not use transaction pooler port 6543 and do not paste the URI into chat.
+- Vercel Preview for this tested application-code head is **READY**; it is not Production. The current Production deployment remains on `main`.
+- Phase 3.15 remains **CODE/DB-HARNESS/RESPONSIVE ACCEPTANCE PASS; PRODUCTION BASELINE BLOCKED**. The overall workflow is not green and the phase is not fully VERIFIED until the schema-only baseline and ordered migration replay pass on the exact latest head.
+- No production migration, live write, data reset, merge to `main` or production deployment occurred.
+- No default rubric/weights are seeded. First evaluation requires an active rubric and matching role-weight set; the current UI has no in-app rubric/weight authoring editor. This setup dependency is explicit and must not be bypassed with guessed weights.

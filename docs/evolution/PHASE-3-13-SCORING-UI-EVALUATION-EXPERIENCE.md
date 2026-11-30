@@ -26,3 +26,10 @@ This point adds the canonical, staff-operated evaluation workflow on top of the 
 ## Verification
 
 The dedicated source-contract suite verifies canonical match/role binding, the atomic context-creation RPC, version-pinned rubric/weights, evidence linkage and recovery, append-only assessments, verification/scoring RPC usage, history/readiness UI and responsive hitbox rules. A disposable PostgreSQL run applies the new atomic context migration and verifies its SECURITY DEFINER search path and execute ACL. The consolidated build also runs the existing typecheck, all regression tests, responsive UI acceptance and production bundle build. The point is VERIFIED only on the exact latest PR head after GitHub Actions succeeds.
+
+## Latest evidence adjudication and configuration boundary — 2026-11-30
+
+- Owner/coach evidence review now supports both **Verify evidence** and **Reject evidence** from the UI. Rejection requires a 3–1000 character reason recorded in the append-only verification event ledger.
+- Adjudication controls are hidden unless the reviewer is an owner/coach, is not the evidence author, the evidence is not private, and the latest known state is pending/corrected. Missing status fails closed. Database RPC/RLS remains authoritative.
+- The Phase 3.13 source-contract suite includes the rejection/reason/access checks and the explicit-rating-confirmation checks.
+- **Configuration is intentionally not seeded:** no fake rubric, sample scores, evidence or role weights are inserted. An active rubric version and a complete 10,000-basis-point weight set for the selected historical role are prerequisites for creating an evaluation context. The current Phase 3.13 UI does not yet include a self-service rubric/weight authoring editor; provisioning must be handled through an approved configuration process. Do not invent equal or role-specific weights to bypass this guard.

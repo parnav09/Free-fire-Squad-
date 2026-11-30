@@ -766,3 +766,12 @@ Manual comparison of the TypeScript and SQL implementations found a classificati
 - The separate production-baseline/migration-replay job remains **BLOCKED** at IPv4 host resolution. The protected database URL parses, but the configured hostname has no IPv4 address from the hosted runner. Required operator action: update GitHub Actions secret `SUPABASE_DB_URL` privately to the Supabase Supavisor Session pooler URI on port 5432, then rerun.
 - Phase 3.15 is not fully VERIFIED until that schema-only production baseline and ordered disposable migration replay succeed on the exact latest head. No failure is waived.
 - No production migration, live data write, merge to `main` or production deployment occurred.
+
+## Latest exact-head code and release checkpoint — 2026-11-30
+
+- Evidence adjudication UI now supports reasoned rejection as well as verification, with owner/coach-only, non-author, non-private and known-pending/corrected guards.
+- Latest tested application-code head `afacf313de893bf29812f3442341bf3d745f05bd`: PR workflow [#1855](https://github.com/parnav09/Free-fire-Squad-/actions/runs/46527118319) completed the full TypeScript/tests/repository regression/Vite production-build job successfully. Phase 3.2–3.13 database integrations, Phase 3.13 UI contracts, Phase 3.14 source contracts, five viewport browser acceptance and screenshot artifacts passed.
+- The separate production-baseline migration job remains blocked because the protected database URL host has no IPv4 address from GitHub Actions. Update `SUPABASE_DB_URL` privately to the Supavisor Session pooler URI on port 5432, then rerun the latest head.
+- Vercel Preview is READY for the tested code head; Production remains on the current `main` deployment.
+- No default rubric/weights are seeded and no self-service rubric/weight editor is currently included. Active rubric and role-weight provisioning remains a required setup step; no guessed scoring policy is inserted.
+- Phase 3.15 is not fully VERIFIED until the production schema-only baseline and ordered migration replay pass. No production migration, merge or deployment occurred.
