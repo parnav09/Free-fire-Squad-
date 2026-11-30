@@ -143,6 +143,9 @@ create policy rubric_editor_weights_delete on public.rubric_editor_role_weights 
 create or replace function public.rubric_editor_guard_version()
 returns trigger language plpgsql set search_path=public as $$
 begin
+  if new.id<>old.id or new.team_id<>old.team_id or new.rubric_id<>old.rubric_id or new.version_number<>old.version_number or new.created_by<>old.created_by then
+    raise exception 'Rubric version identity fields are immutable.';
+  end if;
   if old.lifecycle_status <> 'draft' then
     if old.lifecycle_status='active' and new.lifecycle_status='retired'
        and (to_jsonb(new)-'lifecycle_status')=(to_jsonb(old)-'lifecycle_status') then return new; end if;
@@ -169,9 +172,12 @@ begin
 end $$;
 
 create or replace function public.rubric_editor_guard_weight_set()
-returns trigger language plpgsql set search_path=public as $$
+returns trigger language plpgsql set search_path=public as $
 declare expected_count integer; actual_count integer; total_weight integer;
 begin
+  if new.id<>old.id or new.team_id<>old.team_id or new.rubric_version_id<>old.rubric_version_id or new.role_key<>old.role_key or new.version_number<>old.version_number or new.created_by<>old.created_by then
+    raise exception 'Role-weight set identity fields are immutable.';
+  end if;
   if old.lifecycle_status <> 'draft' then
     if old.lifecycle_status='active' and new.lifecycle_status='retired'
        and (to_jsonb(new)-'lifecycle_status')=(to_jsonb(old)-'lifecycle_status') then return new; end if;
