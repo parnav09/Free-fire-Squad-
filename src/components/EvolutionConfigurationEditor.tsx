@@ -131,6 +131,7 @@ export default function EvolutionConfigurationEditor({ client, teamId, membershi
   const createRubricDraft = async () => {
     if (!client || !canManage) return;
     setBusy("rubric-create"); setError(""); setNotice("");
+    const clonedCriteria = selectedRubric ? criteria.map((item) => ({...item, ratingAnchors: {...item.ratingAnchors}, roleGuidance: {...item.roleGuidance}})) : blankCriteria();
     try {
       let identity = rubricIdentity;
       if (!identity) {
@@ -150,7 +151,7 @@ export default function EvolutionConfigurationEditor({ client, teamId, membershi
       if (createdVersion.error) throw createdVersion.error;
       setRubricVersions((old) => [createdVersion.data, ...old]);
       setRubricVersionId(createdVersion.data.id);
-      setCriteria(blankCriteria());
+      setCriteria(clonedCriteria);
       setNotice("Draft rubric v" + nextVersion + " created. Complete every criterion and all 0–10 anchors before publishing.");
     } catch (e) { setError(errText(e)); }
     finally { setBusy(""); }
@@ -321,7 +322,7 @@ export default function EvolutionConfigurationEditor({ client, teamId, membershi
             {selectedRubric?.lifecycle_status === "draft" && canManage && <div className="evolution-config-actions"><button type="button" className="evolution-config-secondary" disabled={!!busy} onClick={() => void saveCriteria()}>{busy === "rubric-save" ? "Saving…" : "Save rubric draft"}</button><button type="button" disabled={!!busy} onClick={() => void publishRubric()}>{busy === "rubric-publish" ? "Publishing…" : "Publish rubric"}</button></div>}
             {selectedRubric?.lifecycle_status === "active" && canManage && <button type="button" className="evolution-config-danger" disabled={!!busy} onClick={() => void retireActiveRubric()}>Retire active rubric</button>}
           </>}
-          {!rubricVersions.length && rubricIdentity && <p className="evolution-config-hint">No versions exist yet. Create the first draft.</p>}
+          {!rubricVersions.length && rubricIdentity && <><p className="evolution-config-hint">No versions exist yet. Create the first draft.</p>{canManage && <button type="button" disabled={!!busy} onClick={() => void createRubricDraft()}>Create first rubric draft</button>}</>}
         </section>
         <section className="evolution-config-panel">
           <span className="evolution-config-kicker">02 · ROLE-SPECIFIC WEIGHT SETS</span><h4>Role configuration</h4>
