@@ -758,3 +758,11 @@ Manual comparison of the TypeScript and SQL implementations found a classificati
 - No production migration, live data write, data reset, legacy backfill, merge to main or production deployment is authorized by Phase 3.15.
 
 **Acceptance rule:** Point 3.15 can be marked VERIFIED only when the dedicated final-acceptance suite and the complete GitHub Actions workflow succeed on the exact current PR head, all required screenshot artifacts exist, and no failure is waived or hidden.
+
+## Latest release-candidate status — 2026-11-30
+
+- Phase 3.14 canonical session/source pagination defect fixed: former 250-session and 100-source limits removed; all relevant session history reads now use stable 500-row range pagination. Phase 2.11 visual mock now supports the range API.
+- Exact application-code head `cbc0f7534aea489428433fe73c746154160b1b3d`: Phase 3.2–3.14 disposable database/source/browser checks and Phase 3.15 exact-head gate passed in GitHub Actions push run [#1844](https://github.com/parnav09/Free-fire-Squad-/actions/runs/46525624553); PR run [#1845](https://github.com/parnav09/Free-fire-Squad-/actions/runs/46525637127) also passed the complete code/typecheck/regression/build job.
+- The separate production-baseline/migration-replay job remains **BLOCKED** at IPv4 host resolution. The protected database URL parses, but the configured hostname has no IPv4 address from the hosted runner. Required operator action: update GitHub Actions secret `SUPABASE_DB_URL` privately to the Supabase Supavisor Session pooler URI on port 5432, then rerun.
+- Phase 3.15 is not fully VERIFIED until that schema-only production baseline and ordered disposable migration replay succeed on the exact latest head. No failure is waived.
+- No production migration, live data write, merge to `main` or production deployment occurred.

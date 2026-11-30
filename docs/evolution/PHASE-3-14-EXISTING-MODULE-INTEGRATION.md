@@ -40,3 +40,13 @@ A player evaluation can be traced to its player, canonical match/session, exact 
 ## Final acceptance linkage
 
 Phase 3.14 is included in the Evolution Phase 3.15 final acceptance gate. Its status is considered verified only when the current exact PR-head workflow passes the dedicated Phase 3.14 contracts, five-viewport Playwright acceptance and the complete regression/build chain. Historical workflow runs on superseded commits are not evidence for the current head.
+
+## Latest release-candidate checkpoint — 2026-11-30
+
+- The current-main session workspace was re-audited during Phase 3.14 integration. It still had fixed `LIMIT 250` for the canonical session ledger and `LIMIT 100` for the Scrims/Tournament/Training source picker; earlier branch-only pagination did not cover the current-main component.
+- Replaced fixed limits with stable 500-row range pagination for the session ledger, source picker, session detail sources/matches/roles/lifecycle/roster/participants/substitutions/results and result-version/event history. Result IDs are batched in groups of 100 before loading their histories.
+- Added bounded session/source history scroll regions while retaining the existing responsive breakpoints and color system.
+- Updated the Phase 2.11 visual fixture to implement Supabase `.range(from,to)`; the first browser run correctly exposed that the fixture did not support the new pagination API. The fixture was fixed; no assertion was removed or waived.
+- Exact application-code head `cbc0f7534aea489428433fe73c746154160b1b3d`, push workflow [#1844](https://github.com/parnav09/Free-fire-Squad-/actions/runs/46525624553): Phase 3.14 contracts **PASS**, responsive Playwright acceptance **PASS** at 390, 768, 1024, 1280 and 1440 CSS px, screenshot artifact upload **PASS**. The full code/typecheck/regression/Vite build job also passed.
+- The separate production-baseline job failed before migration replay because the protected database host has no IPv4 address from the GitHub Actions runner. This is tracked as a connection-configuration release blocker, not waived as a passing migration test.
+- No production migration, live write, merge or production deployment occurred.

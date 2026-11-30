@@ -56,3 +56,12 @@ The authoritative verification record is the latest successful GitHub Actions wo
 ## Completion rule
 
 Point 3.15 is VERIFIED only when the dedicated final gate and the full consolidated workflow succeed on the same exact latest PR head, with no required test skipped or waived. This report must be updated with the resulting commit SHA and workflow run URL after that happens.
+
+## Latest release-candidate checkpoint — 2026-11-30
+
+- Application-code head tested: `cbc0f7534aea489428433fe73c746154160b1b3d`.
+- Push workflow [#1844](https://github.com/parnav09/Free-fire-Squad-/actions/runs/46525624553) and pull-request workflow [#1845](https://github.com/parnav09/Free-fire-Squad-/actions/runs/46525637127) both completed the **Typecheck, tests and production build** job successfully.
+- Exact-head checks passed: Phase 3.2–3.13 disposable PostgreSQL integrations; Phase 3.13 UI/source contracts; Phase 3.14 source integration contracts; five-viewport Playwright acceptance (390, 768, 1024, 1280, 1440); responsive screenshots; Phase 3.15 exact-head gate; complete repository regression chain; TypeScript typecheck; Vite production build.
+- The overall workflows are **not green**: the separate production-baseline ordered migration replay job fails at `Normalize protected Postgres URL without logging credentials`. The protected `SUPABASE_DB_URL` is present and syntactically valid, but its hostname has no IPv4 address from the GitHub Actions runner. Configure the secret privately with the Supabase **Supavisor Session pooler** connection URI on port **5432** (not transaction mode 6543), then rerun the latest exact head.
+- Therefore Phase 3.15 remains **IMPLEMENTED — CODE/DB-HARNESS/RESPONSIVE ACCEPTANCE PASS; PRODUCTION BASELINE BLOCKED**. It is not marked fully VERIFIED until the baseline snapshot and ordered migration replay pass on the exact latest head.
+- No production migration, live data write, data reset, merge to `main` or production deployment was executed.
