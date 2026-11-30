@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { CANONICAL_DIMENSION_REGISTRY } from "../lib/evolution-dimensions";
 import "./EvolutionEvaluationWorkspace.css";
+import EvolutionConfigurationEditor from "./EvolutionConfigurationEditor";
 
 type Row = Record<string, any>;
 type Member = { id: string; user_id: string; display_name: string; player_number: number | null; assigned_role?: string | null; membership_role: string; status: string };
@@ -385,6 +386,7 @@ export default function EvolutionEvaluationWorkspace({ client, teamId, userId, m
       <div><span className="evolution-eval-eyebrow">EVOLUTION PHASE 3.13 · CANONICAL WORKFLOW</span><h2 id="evolution-eval-title">Player evaluation</h2><p>Evidence first. Historical role and rubric stay pinned to the exact match context.</p></div>
       <button type="button" className="evolution-eval-quiet" onClick={()=>void loadIndex()} disabled={loading||!!busy}>↻ Refresh</button>
     </header>
+    <EvolutionConfigurationEditor client={client} teamId={teamId} membershipRole={membershipRole} />
     {!client || !teamId ? <div className="evolution-eval-empty">Sign in and select a team to use canonical evaluations.</div> : null}
     {error && <div className="evolution-eval-error" role="alert"><span>{error}</span><button type="button" onClick={()=>{setError("");if(selectedContext)void loadContext(selectedContext,unsavedDraftCount>0);else void loadIndex();}}>Retry</button></div>}
     {notice && <div className="evolution-eval-notice" role="status">{notice}</div>}
