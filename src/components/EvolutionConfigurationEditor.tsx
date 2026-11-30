@@ -60,7 +60,7 @@ export default function EvolutionConfigurationEditor({ client, teamId, membershi
   const [rubricDescription, setRubricDescription] = useState("Versioned team rubric for evidence-based player development evaluations.");
 
   const selectedRubric = rubricVersions.find((v) => v.id === rubricVersionId) ?? null;
-  const selectedWeightSet = weightSets.find((w) => w.id === weightSetId) ?? null;
+  const selectedWeightSet = weightSets.find((w) => w.id === weightSetId && w.role_key === roleKey && w.rubric_version_id === rubricVersionId) ?? null;
   const activeDimensions = useMemo(() => CANONICAL_DIMENSION_REGISTRY.filter((d) =>
     d.lifecycleStatus === "active" && d.applicableRoleKeys.includes(roleKey)), [roleKey]);
   const totalBasisPoints = activeDimensions.reduce((sum, d) => sum + (Number(weightDraft[d.key]) || 0), 0);
@@ -93,7 +93,7 @@ export default function EvolutionConfigurationEditor({ client, teamId, membershi
         .eq("team_id", teamId).order("created_at", { ascending: false });
       if (sets.error) throw sets.error;
       setWeightSets(sets.data ?? []);
-      const currentSet = sets.data?.find((w: Row) => w.id === weightSetId)
+      const currentSet = sets.data?.find((w: Row) => w.id === weightSetId && w.role_key === roleKey && w.rubric_version_id === currentId)
         ?? sets.data?.find((w: Row) => w.role_key === roleKey && w.rubric_version_id === currentId)
         ?? null;
       setWeightSetId(currentSet?.id ?? "");
@@ -218,6 +218,7 @@ export default function EvolutionConfigurationEditor({ client, teamId, membershi
     if (!client || !selectedWeightSet || !canEditWeights) return;
     setBusy("weight-save"); setError(""); setNotice("");
     try {
+      if (activeDimensions.some((d) => !String(weightDraft[d.key] ?? "").trim())) throw new Error("Enter an explicit basis-point value for every applicable dimension. Use 0 only when you intentionally want zero weight.");
       const user = await client.auth.getUser();
       if (user.error || !user.data.user) throw user.error ?? new Error("Sign in again to save configuration.");
       const payload = activeDimensions.map((d) => ({
@@ -238,6 +239,7 @@ export default function EvolutionConfigurationEditor({ client, teamId, membershi
 
   const publishWeights = async () => {
     if (!client || !selectedWeightSet || !canEditWeights) return;
+    if (activeDimensions.some((d) => !String(weightDraft[d.key] ?? "").trim())) { setError("Enter an explicit basis-point value for every applicable dimension. Use 0 only when you intentionally want zero weight."); return; }
     const validation = validateRoleWeightConfiguration({
       roleKey, weights: activeDimensions.map((d) => ({
         dimensionKey: d.key, dimensionDefinitionVersion: d.definitionVersion,
@@ -305,7 +307,7 @@ export default function EvolutionConfigurationEditor({ client, teamId, membershi
             <button type="button" disabled={!!busy || !rubricTitle.trim() || !rubricDescription.trim()} onClick={() => void createRubricDraft()}>{busy === "rubric-create" ? "Creating…" : "Create first draft"}</button>
           </div>}
           {rubricVersions.length > 0 && <>
-            <label className="evolution-config-field">Rubric version<select value={rubricVersionId} onChange={(e) => setRubricVersionId(e.target.value)}>{rubricVersions.map((v) => <option key={v.id} value={v.id}>v{v.version_number} · {v.title} · {v.lifecycle_status.toUpperCase()}</option>)}</select></label>
+            <label className="evolution-config-field">Rubric version<select value={rubricVersionId} onChange={(e) => {setRubricVersionId(e.target.value);setWeightSetId("");setWeightDraft({});}}>{rubricVersions.map((v) => <option key={v.id} value={v.id}>v{v.version_number} · {v.title} · {v.lifecycle_status.toUpperCase()}</option>)}</select></label>
             {selectedRubric && <div className="evolution-config-meta"><b>{selectedRubric.title}</b><span>{selectedRubric.description}</span><small>Created {new Date(selectedRubric.created_at).toLocaleString()} · {selectedRubric.lifecycle_status}</small></div>}
             {selectedRubric?.lifecycle_status !== "draft" && canManage && <button type="button" className="evolution-config-secondary" disabled={!!busy} onClick={() => void createRubricDraft()}>Create next immutable version</button>}
             {selectedRubric?.lifecycle_status === "draft" && <div className="evolution-config-criteria-list">
