@@ -22,7 +22,7 @@ When the user says **"next phase", "continue Evolution", "work on Phase X", or s
 
 ## What the latest user asked for
 
-The user wants the complete Evolution phase history, problems, PR state, latest work and next steps saved in GitHub so a new chat can automatically discover where work stopped and continue when they say "next phase". This handoff system is the response to that request.
+The user wants the complete Evolution phase history, problems, PR state, latest work and next steps saved in GitHub so a new chat can automatically discover where work stopped and continue when they say "next phase". This handoff system is the response to that request. The documentation PR is [#177](https://github.com/parnav09/Free-fire-Squad-/pull/177), currently OPEN and not merged.
 
 ## Truth about the current project state (2026-12-01 snapshot)
 
@@ -37,6 +37,7 @@ The user wants the complete Evolution phase history, problems, PR state, latest 
 - **Phase Three:** PR #149 is the current 3.1–3.15 release candidate, OPEN and non-mergeable at last check. Its workflow reports the protected GitHub Actions secret `SUPABASE_DB_URL` is missing; the ordered replay job needs a schema-only snapshot and replay of 20 pending migration versions. No production migration/reset/backfill was performed by that PR. PR #131 is an older open draft. PR #132 is an open draft for a recursive RLS policy fix; verify whether its fix is already in #149 before deciding whether to integrate it.
 - **Phase Four:** PR #151 is open/draft and implements only 4.1 session-first context selection. It does not write evaluation records or implement standalone/manual evaluation, atomic save, idempotent retries or audited corrections. Its PR description records exact-head typecheck, Phase 2/3 regression, production build and responsive Playwright acceptance as PASS on `430af5b001bcdffd30fa2056e32cd8c5dd4c9eb1`, but its production-baseline migration replay gate was blocked by the Phase Three / `SUPABASE_DB_URL` release issue.
 - **Independent Blueprint:** PR #176 is open, not merged, documentation-only and was mergeable at last check. It defines independent vertical-slice delivery. The original `docs/evolution-version-2.md` is preserved.
+- **Persistent handoff:** PR #177 is open, not merged at last check. It adds this handoff, the phase status register, root `AGENTS.md`, and README entry links. Do not assume these instructions are on `main` until #177 merges.
 
 ### Other recent merged work that can affect debugging
 
