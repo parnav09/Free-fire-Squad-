@@ -11,7 +11,7 @@ create or replace function auth.uid() returns uuid language sql stable as $$
 $$;
 do $$ begin
   if not exists(select 1 from pg_roles where rolname='authenticated') then create role authenticated nologin; end if;
-end $;
+end $$;
 grant usage on schema auth to authenticated;
 grant execute on function auth.uid() to authenticated;
 create table public.teams(id uuid primary key);
@@ -74,7 +74,7 @@ begin
   exception when raise_exception then
     if sqlerrm='Published role weights unexpectedly mutable' then raise; end if;
   end;
-end $;
+end $$;
 select set_config('request.jwt.claim.sub','10000000-0000-4000-8000-000000000002',false);
 do $
 begin
@@ -85,13 +85,13 @@ begin
   exception when insufficient_privilege then
     null;
   end;
-end $;
+end $$;
 do $
 begin
   if (select count(*) from public.rubric_editor_versions where team_id='20000000-0000-4000-8000-000000000001' and lifecycle_status='active')<>1 then
     raise exception 'Published rubric was not visible to a team member';
   end if;
-end $;
+end $$;
 reset role;
 SQL
 echo "Standalone rubric and role-weight schema integration checks passed."
