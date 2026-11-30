@@ -58,23 +58,19 @@ from public.rubric_editor_role_weight_sets s cross join public.rubric_editor_dim
 where s.team_id='20000000-0000-4000-8000-000000000001';
 update public.rubric_editor_role_weight_sets set lifecycle_status='active',effective_from=now()
 where team_id='20000000-0000-4000-8000-000000000001';
-do $$
+do $
+declare affected integer;
 begin
-  begin
-    update public.rubric_editor_criteria set criteria_guidance='tampered'
-    where team_id='20000000-0000-4000-8000-000000000001';
-    raise exception 'Published rubric criteria unexpectedly mutable';
-  exception when raise_exception then
-    if sqlerrm='Published rubric criteria unexpectedly mutable' then raise; end if;
-  end;
-  begin
-    update public.rubric_editor_role_weights set weight_basis_points=1
-    where team_id='20000000-0000-4000-8000-000000000001';
-    raise exception 'Published role weights unexpectedly mutable';
-  exception when raise_exception then
-    if sqlerrm='Published role weights unexpectedly mutable' then raise; end if;
-  end;
-end $$;
+  update public.rubric_editor_criteria set criteria_guidance='tampered'
+  where team_id='20000000-0000-4000-8000-000000000001';
+  get diagnostics affected = row_count;
+  if affected > 0 then raise exception 'Published rubric criteria unexpectedly mutable'; end if;
+
+  update public.rubric_editor_role_weights set weight_basis_points=1
+  where team_id='20000000-0000-4000-8000-000000000001';
+  get diagnostics affected = row_count;
+  if affected > 0 then raise exception 'Published role weights unexpectedly mutable'; end if;
+end $;
 select set_config('request.jwt.claim.sub','10000000-0000-4000-8000-000000000002',false);
 do $
 begin
