@@ -67,10 +67,10 @@ export default function RubricRoleWeightEditor({client,teamId,membershipRole}:{c
   setBusy("rubric-create");setError("");setNotice("");
   const clone=selectedVersion?criteria.map(c=>({...c,anchors:{...c.anchors},roleGuidance:{...c.roleGuidance}})):emptyCriteria();
   try{
-   const uid=await userId();let identity=rubric;
-   if(!identity){const q=await client.from("rubric_editor_rubrics").insert({team_id:teamId,rubric_key:"team_performance",created_by:uid}).select("*").single();if(q.error)throw q.error;identity=q.data;setRubric(identity);}
+   const uid=await userId();let rubricId=rubric?.id;
+   if(!rubricId){const created=await client.from("rubric_editor_rubrics").insert({team_id:teamId,rubric_key:"team_performance",created_by:uid}).select("*").single();if(created.error)throw created.error;rubricId=created.data.id;setRubric(created.data);}
    const n=Math.max(0,...versions.map(v=>Number(v.version_number)))+1;
-   const q=await client.from("rubric_editor_versions").insert({rubric_id:identity.id,team_id:teamId,version_number:n,title:title.trim(),description:description.trim(),lifecycle_status:"draft",created_by:uid}).select("*").single();
+   const q=await client.from("rubric_editor_versions").insert({rubric_id:rubricId,team_id:teamId,version_number:n,title:title.trim(),description:description.trim(),lifecycle_status:"draft",created_by:uid}).select("*").single();
    if(q.error)throw q.error;
    setVersions(old=>[q.data,...old]);setVersionId(q.data.id);setCriteria(clone);setNotice("Draft rubric v"+n+" created. Save every criterion and all 11 rating anchors.");
   }catch(e){setError(messageOf(e));}finally{setBusy("");}
