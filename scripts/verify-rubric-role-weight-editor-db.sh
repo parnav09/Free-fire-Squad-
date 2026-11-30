@@ -11,6 +11,7 @@ create or replace function auth.uid() returns uuid language sql stable as $$
 $$;
 do $$ begin
   if not exists(select 1 from pg_roles where rolname='authenticated') then create role authenticated nologin; end if;
+  if not exists(select 1 from pg_roles where rolname='anon') then create role anon nologin; end if;
 end $$;
 grant usage on schema auth to authenticated;
 grant execute on function auth.uid() to authenticated;
@@ -30,6 +31,19 @@ insert into public.team_members(team_id,user_id,status,membership_role) values
 ('20000000-0000-4000-8000-000000000001','10000000-0000-4000-8000-000000000002','active','player');
 SQL
 psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f "$ROOT/supabase/migrations/20261201090000_standalone_rubric_role_weight_editor.sql"
+psql "$DATABASE_URL" -v ON_ERROR_STOP=1 <<'SQL'
+do $
+begin
+  if has_function_privilege('anon','public.rubric_editor_is_member(uuid)','EXECUTE')
+     or has_function_privilege('anon','public.rubric_editor_can_manage(uuid)','EXECUTE') then
+    raise exception 'Anonymous role must not execute rubric editor SECURITY DEFINER helpers';
+  end if;
+  if not has_function_privilege('authenticated','public.rubric_editor_is_member(uuid)','EXECUTE')
+     or not has_function_privilege('authenticated','public.rubric_editor_can_manage(uuid)','EXECUTE') then
+    raise exception 'Authenticated role must retain rubric editor helper execution';
+  end if;
+end $;
+SQL
 psql "$DATABASE_URL" -v ON_ERROR_STOP=1 <<'SQL'
 set role authenticated;
 select set_config('request.jwt.claim.sub','10000000-0000-4000-8000-000000000001',false);
