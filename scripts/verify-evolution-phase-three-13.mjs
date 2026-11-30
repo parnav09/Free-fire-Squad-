@@ -186,3 +186,14 @@ test("session, match and assigned historical role selectors reject stale cross-c
   assert.match(component, /match\.canonical_session_id!==selectedSessionRow\.id/);
   assert.match(component, /setSelectedMatch\("".*setSelectedRole\(""/);
 });
+
+test("evidence can be rejected by a different owner or coach with a required reason", () => {
+  assert.match(component, /const rejectEvidence = async/);
+  assert.match(component, /p_to_status:"rejected"/);
+  assert.match(component, /p_reason:reason/);
+  assert.match(component, /rejectionReasons/);
+  assert.match(component, /A 3–1000 character reason is required to reject evidence/);
+  assert.match(component, /Reject evidence/);
+  assert.match(component, /item\.created_by!==userId/);
+  assert.match(component, /item\.visibility!=="private"/);
+});
