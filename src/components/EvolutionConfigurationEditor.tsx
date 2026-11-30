@@ -58,7 +58,6 @@ export default function EvolutionConfigurationEditor({ client, teamId, membershi
   const [weightDraft, setWeightDraft] = useState<Record<string, string>>({});
   const [rubricTitle, setRubricTitle] = useState("Squad Performance Rubric");
   const [rubricDescription, setRubricDescription] = useState("Versioned team rubric for evidence-based player development evaluations.");
-  const [rubricKey, setRubricKey] = useState("team_performance");
 
   const selectedRubric = rubricVersions.find((v) => v.id === rubricVersionId) ?? null;
   const selectedWeightSet = weightSets.find((w) => w.id === weightSetId) ?? null;
@@ -136,7 +135,7 @@ export default function EvolutionConfigurationEditor({ client, teamId, membershi
       let identity = rubricIdentity;
       if (!identity) {
         const created = await client.from("evolution_rubrics").insert({
-          team_id: teamId, rubric_key: rubricKey.trim(), created_by: (await client.auth.getUser()).data.user?.id,
+          team_id: teamId, rubric_key: "team_performance", created_by: (await client.auth.getUser()).data.user?.id,
         }).select("*").single();
         if (created.error) throw created.error;
         identity = created.data;
@@ -299,10 +298,10 @@ export default function EvolutionConfigurationEditor({ client, teamId, membershi
         <section className="evolution-config-panel">
           <div className="evolution-config-panel-title"><div><span className="evolution-config-kicker">01 · VERSIONED RUBRIC</span><h4>Evaluation criteria</h4></div></div>
           {!rubricIdentity && canManage && <div className="evolution-config-create">
-            <label>Rubric key<input value={rubricKey} maxLength={64} onChange={(e) => setRubricKey(e.target.value.toLowerCase().replace(/[^a-z0-9_]/g, "_"))}/></label>
+            <p className="evolution-config-hint">Stable team rubric key: <b>team_performance</b></p>
             <label>Rubric title<input value={rubricTitle} maxLength={120} onChange={(e) => setRubricTitle(e.target.value)}/></label>
             <label>Description<textarea value={rubricDescription} maxLength={2000} onChange={(e) => setRubricDescription(e.target.value)}/></label>
-            <button type="button" disabled={!!busy || !rubricKey.trim() || !rubricTitle.trim() || !rubricDescription.trim()} onClick={() => void createRubricDraft()}>{busy === "rubric-create" ? "Creating…" : "Create first draft"}</button>
+            <button type="button" disabled={!!busy || !rubricTitle.trim() || !rubricDescription.trim()} onClick={() => void createRubricDraft()}>{busy === "rubric-create" ? "Creating…" : "Create first draft"}</button>
           </div>}
           {rubricVersions.length > 0 && <>
             <label className="evolution-config-field">Rubric version<select value={rubricVersionId} onChange={(e) => setRubricVersionId(e.target.value)}>{rubricVersions.map((v) => <option key={v.id} value={v.id}>v{v.version_number} · {v.title} · {v.lifecycle_status.toUpperCase()}</option>)}</select></label>
