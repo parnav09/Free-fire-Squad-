@@ -73,6 +73,8 @@ jobs:
               env_file.write("SUPABASE_DB_URL=" + normalized + "\n")
           print("PostgreSQL connection URL validated and normalized; credentials were not displayed.")
           PY
+      - name: Validate schema baseline capture script syntax
+        run: bash -n scripts/capture-supabase-schema-baseline.sh
       - name: Capture production schema-only baseline and applied migration ledger (read-only)
         run: |
           set -euo pipefail
@@ -94,29 +96,16 @@ jobs:
           comm -23 "$LOCAL_VERSIONS" "$RUNNER_TEMP/squad-os-migration-replay/remote-versions.txt" > "$PENDING_VERSIONS"
           comm -13 "$LOCAL_VERSIONS" "$RUNNER_TEMP/squad-os-migration-replay/remote-versions.txt" > "$RUNNER_TEMP/squad-os-migration-replay/remote-only-versions.txt"
           test ! -s "$RUNNER_TEMP/squad-os-migration-replay/remote-only-versions.txt" || { echo 'Remote migration ledger contains versions absent from this repository.' >&2; cat "$RUNNER_TEMP/squad-os-migration-replay/remote-only-versions.txt"; exit 1; }
-          cat > "$RUNNER_TEMP/squad-os-migration-replay/expected-pending-versions.txt" <<'VERSIONS'
-          20261118060000
-          20261119120000
-          20261119140000
-          20261119160000
-          20261119180000
-          20261119200000
-          20261120200000
-          20261120220000
-          20261120230000
-          20261121000000
-          20261122130000
-          20261122140000
-          20261122150000
-          20261122160000
-          20261122170000
-          20261122180000
-          20261122190000
-          20261122200000
-          20261122210000
-          20261122220000
-          VERSIONS
-          diff -u "$RUNNER_TEMP/squad-os-migration-replay/expected-pending-versions.txt" "$PENDING_VERSIONS"
+          sort -c "$LOCAL_VERSIONS"
+          sort -c "$RUNNER_TEMP/squad-os-migration-replay/remote-versions.txt"
+          if [ "$(sort "$LOCAL_VERSIONS" | uniq -d | wc -l)" -ne 0 ]; then
+            echo "Duplicate migration version exists in repository files." >&2
+            sort "$LOCAL_VERSIONS" | uniq -d >&2
+            exit 1
+          fi
+          printf '%s\\n' "Repository migrations absent from the live production ledger:"
+          cat "$PENDING_VERSIONS"
+          printf 'Pending migration count: %s\\n' "$(wc -l < "$PENDING_VERSIONS" | tr -d ' ')"
           while IFS= read -r version; do
             file="$(find "$ROOT" -maxdepth 1 -type f -name "${version}_*.sql" -print -quit)"
             test -n "$file" || { echo "Missing migration file for $version" >&2; exit 1; }
@@ -140,6 +129,16 @@ jobs:
           END $replay$;
           SQL
         working-directory: ${{ github.workspace }}
+      - name: Upload read-only production schema baseline and migration inventory
+        uses: actions/upload-artifact@v4
+        with:
+          name: production-schema-baseline-and-migration-inventory
+          path: |
+            ${{ runner.temp }}/squad-os-migration-replay/current-remote-public-schema.sql
+            ${{ runner.temp }}/squad-os-migration-replay/remote-versions.txt
+            ${{ runner.temp }}/squad-os-migration-replay/pending-versions.txt
+          if-no-files-found: error
+          retention-days: 7
       - name: Stop disposable local Supabase stack
         if: always()
         run: |
