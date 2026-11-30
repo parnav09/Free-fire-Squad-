@@ -146,11 +146,11 @@ export default function CanonicalSessionsWorkspace({client,teamId,userId,members
           versionRows.push(...versions);eventRows.push(...events);
         }
       }
-      setDetail(sessionResult.data as Row);setSourceRows(sourceRows);setMatches(matchRows);setRoster(rosterRows);
+      setDetail(sessionResult.data as Row);setSourceRows(sourceRows);setMatches(matchRows);setRoster(rosterRows as RosterMember[]);
       setRosterLocked(!!header||rosterRows.length>0);setSelectedRosterIds(rosterRows.filter((x:Row)=>["selected","confirmed"].includes(x.selection_status)).map((x:Row)=>x.membership_id_snapshot));
       setRoles(roleRows);setRoleAssignments(roleAssignments);setParticipations(participantRows);setSubstitutions(substitutionRows);
       setLifecycleEvents(lifecycleRows);setSessionReceipt(!!receiptResult.data);setResultRows(rr);setResultVersions(versionRows);setResultEvents(eventRows);
-      setEditTitle(s.data.title||"");setEditDate(s.data.session_date||"");setEditSeason(s.data.season_label||"");
+      setEditTitle(sessionResult.data.title||"");setEditDate(sessionResult.data.session_date||"");setEditSeason(sessionResult.data.season_label||"");
       setActiveMatchId(matchRows[0]?.id||"");
     }catch(e){setError(errText(e));}finally{setBusy("");}
   },[client,teamId,canManage]);
