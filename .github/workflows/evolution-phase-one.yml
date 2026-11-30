@@ -61,6 +61,13 @@ jobs:
           parsed = urlsplit(normalized)
           if parsed.scheme not in ("postgres", "postgresql") or not parsed.hostname or parsed.port is None:
               raise SystemExit("SUPABASE_DB_URL is not a valid PostgreSQL connection URL after safe userinfo normalization.")
+          if parsed.hostname.endswith(".pooler.supabase.com") and parsed.port != 5432:
+              raise SystemExit("Use Supavisor Session pooler mode on port 5432 for schema dumps; transaction mode on port 6543 is not suitable.")
+          import socket
+          try:
+              socket.getaddrinfo(parsed.hostname, parsed.port, socket.AF_INET, socket.SOCK_STREAM)
+          except socket.gaierror:
+              raise SystemExit("This GitHub Actions runner is IPv4-only and the configured database host has no IPv4 address. Replace SUPABASE_DB_URL with the Supavisor Session pooler URL (port 5432) from Supabase Dashboard → Connect.")
           print(f"::add-mask::{normalized}")
           with open(os.environ["GITHUB_ENV"], "a", encoding="utf-8") as env_file:
               env_file.write("SUPABASE_DB_URL=" + normalized + "\n")
