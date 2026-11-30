@@ -11,7 +11,9 @@ create or replace function auth.uid() returns uuid language sql stable as $$
 $$;
 do $$ begin
   if not exists(select 1 from pg_roles where rolname='authenticated') then create role authenticated nologin; end if;
-end $$;
+end $;
+grant usage on schema auth to authenticated;
+grant execute on function auth.uid() to authenticated;
 create table public.teams(id uuid primary key);
 create table public.team_members(
   team_id uuid not null references public.teams(id),
