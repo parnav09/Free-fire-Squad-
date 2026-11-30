@@ -156,9 +156,10 @@ begin
     end if;
     if exists(select 1 from public.rubric_editor_dimensions d where d.active and not exists(
       select 1 from public.rubric_editor_criteria c where c.rubric_version_id=old.id and c.dimension_key=d.dimension_key
+      and c.dimension_definition_version=d.definition_version
       and length(trim(c.criteria_guidance))>0
       and (select count(*) from jsonb_object_keys(c.rating_anchors))=11
-      and not exists(select 1 from generate_series(0,10) n where coalesce(c.rating_anchors->>n::text,'')=''))) then
+      and not exists(select 1 from generate_series(0,10) as rating(n) where coalesce(c.rating_anchors->>n::text,'')=''))) then
       raise exception 'Each criterion requires guidance and all rating anchors from 0 through 10.';
     end if;
     new.effective_from=coalesce(new.effective_from,now());
