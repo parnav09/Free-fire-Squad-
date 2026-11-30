@@ -23,7 +23,7 @@ test("only active owners and coaches can author while members can read",()=>{
  assert.match(editor,/AUTHORIZED EDITOR/);assert.match(editor,/READ ONLY/);
 });
 test("rubric requires all dimensions and explicit 0-10 anchors before publish",()=>{
- assert.match(editor,/validateRubricEditorCriteria/);assert.match(sql,/generate_series\\(0,10\\)/);
+ assert.match(editor,/validateRubricEditorCriteria/);assert.match(sql,/generate_series\(0,10\)/);
  assert.match(sql,/Every active dimension requires exactly one rubric criterion/);
 });
 test("published and retired rubric and weight versions are immutable",()=>{
@@ -32,17 +32,17 @@ test("published and retired rubric and weight versions are immutable",()=>{
  assert.match(sql,/lifecycle_status='retired'/);
 });
 test("role weight sets are rubric-version and role scoped with exact 10000 bp total",()=>{
- assert.match(sql,/unique\\(team_id,rubric_version_id,role_key,version_number\\)/);
+ assert.match(sql,/unique\(team_id,rubric_version_id,role_key,version_number\)/);
  assert.match(sql,/total_weight<>10000/);
  assert.match(sql,/Role weights must cover every applicable rubric dimension/);
  assert.match(editor,/total!==10000/);
 });
 test("editor is mounted in the existing Evaluation workspace and does not modify scores",()=>{
- assert.match(app,/RubricRoleWeightEditor client=\\{supabase\\} teamId=\\{team.id\\} membershipRole=\\{team.membership_role\\}/);
+ assert.match(app,/RubricRoleWeightEditor client=\{supabase\} teamId=\{team.id\} membershipRole=\{team.membership_role\}/);
  assert.doesNotMatch(editor,/daily_scores|score_snapshots|percentage score/i);
 });
 test("responsive mobile editor includes touch-sized controls",()=>{
- assert.match(css,/min-height:44px/);assert.match(css,/@media\\(max-width:850px\\)/);assert.match(css,/@media\\(max-width:480px\\)/);
+ assert.match(css,/min-height:44px/);assert.match(css,/@media\(max-width:850px\)/);assert.match(css,/@media\(max-width:480px\)/);
 });
 test("editor checks are part of production build chain",()=>{
  assert.equal(pkg.scripts["test:rubric-role-weight-editor"],"node --test scripts/verify-rubric-role-weight-editor.mjs");
