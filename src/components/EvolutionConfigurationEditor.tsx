@@ -183,6 +183,17 @@ export default function EvolutionConfigurationEditor({ client, teamId, membershi
     if (errors.length) { setError(errors.slice(0, 5).join(" ")); return; }
     setBusy("rubric-publish"); setError(""); setNotice("");
     try {
+      const user = await client.auth.getUser();
+      if (user.error || !user.data.user) throw user.error ?? new Error("Sign in again to publish configuration.");
+      const criteriaPayload = criteria.map((item, index) => ({
+        rubric_version_id: selectedRubric.id, team_id: teamId,
+        dimension_key: item.dimensionKey, dimension_definition_version: item.dimensionDefinitionVersion,
+        criteria_guidance: item.criteriaGuidance.trim(), rating_anchors: item.ratingAnchors,
+        role_guidance: item.roleGuidance, sort_order: index + 1, created_by: user.data.user.id,
+      }));
+      const savedCriteria = await client.from("evolution_rubric_dimension_criteria")
+        .upsert(criteriaPayload, { onConflict: "rubric_version_id,dimension_key" });
+      if (savedCriteria.error) throw savedCriteria.error;
       const result = await client.from("evolution_rubric_versions")
         .update({ lifecycle_status: "active", effective_from: new Date().toISOString() })
         .eq("team_id", teamId).eq("id", selectedRubric.id).eq("lifecycle_status", "draft").select("*").single();
@@ -250,6 +261,16 @@ export default function EvolutionConfigurationEditor({ client, teamId, membershi
     if (validation.length) { setError(validation.slice(0, 5).join(" ")); return; }
     setBusy("weight-publish"); setError(""); setNotice("");
     try {
+      const user = await client.auth.getUser();
+      if (user.error || !user.data.user) throw user.error ?? new Error("Sign in again to publish configuration.");
+      const weightPayload = activeDimensions.map((d) => ({
+        weight_set_id: selectedWeightSet.id, team_id: teamId,
+        dimension_key: d.key, dimension_definition_version: d.definitionVersion,
+        weight_basis_points: Number(weightDraft[d.key]), created_by: user.data.user.id,
+      }));
+      const savedWeights = await client.from("evolution_role_dimension_weights")
+        .upsert(weightPayload, { onConflict: "weight_set_id,dimension_key" });
+      if (savedWeights.error) throw savedWeights.error;
       const result = await client.from("evolution_role_weight_sets")
         .update({ lifecycle_status: "active", effective_from: new Date().toISOString(), published_by: (await client.auth.getUser()).data.user?.id })
         .eq("team_id", teamId).eq("id", selectedWeightSet.id).eq("lifecycle_status", "draft").select("*").single();
