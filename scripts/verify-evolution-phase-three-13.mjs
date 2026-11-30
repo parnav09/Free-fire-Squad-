@@ -142,3 +142,31 @@ test("atomic context creation migration is applied and its RPC ACL is verified i
   assert.match(workflow, /Verify Evolution Phase Three\.13 atomic context creation/);
   assert.match(workflow, /verify-evolution-phase-three-13-db\.sh/);
 });
+
+test("evaluation workspace paginates every unbounded history and uses stable ordering", () => {
+  assert.match(component, /const readAllRows = async/);
+  assert.match(component, /queryFactory\(\)\.range\(from, from \+ pageSize - 1\)/);
+  for (const table of ["canonical_sessions","canonical_session_matches","canonical_session_match_roles","evolution_evaluation_contexts","evolution_evidence_items","evolution_player_score_snapshots","evolution_evidence_coverage_snapshots"]) {
+    assert.match(component, new RegExp('from\\("' + table + '"\\)'));
+  }
+  assert.doesNotMatch(component, /\.limit\((100|250|500|2000|5000)\)/);
+  assert.match(component, /\.order\("id"\)/);
+  assert.match(component, /\.order\("evidence_item_id"\)/);
+  assert.match(component, /offset \+= 100/);
+  assert.match(component, /in\("evidence_item_id",batch\)/);
+});
+
+test("team changes and overlapping reads cannot leave stale evaluation data visible", () => {
+  assert.match(component, /const indexRequest = useRef\(0\)/);
+  assert.match(component, /const contextRequest = useRef\(0\)/);
+  assert.match(component, /activeTeamId\.current !== teamId/);
+  assert.match(component, /requestId !== indexRequest\.current/);
+  assert.match(component, /requestId !== contextRequest\.current/);
+  assert.match(component, /setEvidence\(\[\]\)/);
+  assert.match(component, /setScoreSnapshots\(\[\]\)/);
+});
+
+test("large evidence and snapshot histories remain inside bounded scroll regions", () => {
+  assert.match(styles, /\.evolution-eval-evidence-list\{[^}]*max-height:520px[^}]*overflow:auto/);
+  assert.match(styles, /\.evolution-eval-history\{[^}]*max-height:420px[^}]*overflow:auto/);
+});
