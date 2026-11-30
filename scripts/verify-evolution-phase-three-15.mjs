@@ -136,3 +136,11 @@ test("the report preserves production, Training and deployment boundaries", () =
   assert.match(report, /exact latest PR head/i);
   assert.match(roadmap, /### 3\.15 Regression, Integration & Final Acceptance/);
 });
+
+test("production baseline gate validates an IPv4-reachable session connection and does not block code verification", () => {
+  assert.match(workflow, /socket\.AF_INET/);
+  assert.match(workflow, /Supavisor Session pooler URL/);
+  assert.match(workflow, /parsed\.port != 5432/);
+  assert.doesNotMatch(workflow, /  foundation:\n    needs: migration-replay/);
+  assert.match(workflow, /Normalize protected Postgres URL without logging credentials/);
+});
