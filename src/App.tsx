@@ -4,6 +4,7 @@ import { createLatestRequestGuard } from "./lib/latest-request-guard";
 import { integrateCanonicalSource } from "./lib/canonical-module-integration";
 import CanonicalSessionsWorkspace from "./components/CanonicalSessionsWorkspace";
 import PlacementPicker from "./components/PlacementPicker";
+import RubricRoleWeightEditor from "./components/RubricRoleWeightEditor";
 import { currentISOWeekKey, initialPlayers, makeSquareTeamLogo, readPlayers, safeStorageGetItem, safeStorageRemoveItem, safeStorageSetItem, type Player } from "./app/foundation-utils";
 import characterCatalogue from "./data/characterProfiles.json";
 
@@ -1238,6 +1239,7 @@ export default function App() {
             </section>}{combatNexusView&&<div className="combat-nexus-detail" role="region" aria-live="polite"><div><div className="eyebrow">COMBAT NEXUS / {combatNexusView.toUpperCase()}</div><h4>{combatNexusView==="pets"?"Pet database":"Loadout"}</h4><p>{combatNexusView==="pets"?"The pet catalogue will contain skill details, level effects, cooldowns, activation conditions and verified character interactions.":"Loadout workspace reserved for verified character, pet and weapon combinations. No unverified presets are pre-filled."}</p></div><button type="button" className="secondary-button" onClick={()=>setCombatNexusView(null)}>Close</button></div>}</>}
           </>}
           {section==="Evaluation" && <>
+            {team?.id && supabase && <RubricRoleWeightEditor client={supabase} teamId={team.id} membershipRole={team.membership_role} />}
             <div className="section-heading"><div><div className="eyebrow">PLAYER DEVELOPMENT · LEGACY FORM</div><h2>Legacy daily evaluation</h2><p className="daily-eval-helper">This is the existing five-dimension record form. The canonical session-linked Daily Evaluation is reserved for Evolution Phase Four.</p></div></div>
             <section className="connection-panel" style={{display:"block"}}>
               <div className="daily-eval-date-lock"><span className="date-lock-mark">▣</span><div><b>Today's evaluation · {evalDateLabel}</b><small>India date · UTC+05:30 · auto-selected and locked for today</small></div><span className="date-lock-badge">DATE LOCK</span></div>
