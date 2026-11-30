@@ -63,7 +63,7 @@ jobs:
               raise SystemExit("SUPABASE_DB_URL is not a valid PostgreSQL connection URL after safe userinfo normalization.")
           print(f"::add-mask::{normalized}")
           with open(os.environ["GITHUB_ENV"], "a", encoding="utf-8") as env_file:
-              env_file.write("SUPABASE_DB_URL=" + normalized + "\\n")
+              env_file.write("SUPABASE_DB_URL=" + normalized + "\n")
           print("PostgreSQL connection URL validated and normalized; credentials were not displayed.")
           PY
       - name: Capture production schema-only baseline and applied migration ledger (read-only)
