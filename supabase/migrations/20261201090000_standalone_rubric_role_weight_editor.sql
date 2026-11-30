@@ -129,14 +129,14 @@ create policy rubric_editor_versions_read on public.rubric_editor_versions for s
 create policy rubric_editor_versions_insert on public.rubric_editor_versions for insert to authenticated with check(public.rubric_editor_can_manage(team_id) and created_by=auth.uid());
 create policy rubric_editor_versions_update on public.rubric_editor_versions for update to authenticated using(public.rubric_editor_can_manage(team_id)) with check(public.rubric_editor_can_manage(team_id));
 create policy rubric_editor_criteria_read on public.rubric_editor_criteria for select to authenticated using(public.rubric_editor_is_member(team_id));
-create policy rubric_editor_criteria_insert on public.rubric_editor_criteria for insert to authenticated with check(public.rubric_editor_can_manage(team_id) and created_by=auth.uid() and exists(select 1 from public.rubric_editor_versions v where v.id=rubric_version_id and v.team_id=team_id and v.lifecycle_status='draft'));
+create policy rubric_editor_criteria_insert on public.rubric_editor_criteria for insert to authenticated with check(public.rubric_editor_can_manage(team_id) and created_by=auth.uid() and exists(select 1 from public.rubric_editor_versions v where v.id=rubric_version_id and v.team_id=rubric_editor_criteria.team_id and v.lifecycle_status='draft'));
 create policy rubric_editor_criteria_update on public.rubric_editor_criteria for update to authenticated using(public.rubric_editor_can_manage(team_id) and exists(select 1 from public.rubric_editor_versions v where v.id=rubric_version_id and v.team_id=team_id and v.lifecycle_status='draft')) with check(public.rubric_editor_can_manage(team_id));
 create policy rubric_editor_criteria_delete on public.rubric_editor_criteria for delete to authenticated using(public.rubric_editor_can_manage(team_id) and exists(select 1 from public.rubric_editor_versions v where v.id=rubric_version_id and v.team_id=team_id and v.lifecycle_status='draft'));
 create policy rubric_editor_weight_sets_read on public.rubric_editor_role_weight_sets for select to authenticated using(public.rubric_editor_is_member(team_id));
 create policy rubric_editor_weight_sets_insert on public.rubric_editor_role_weight_sets for insert to authenticated with check(public.rubric_editor_can_manage(team_id) and created_by=auth.uid() and exists(select 1 from public.rubric_editor_versions v where v.id=rubric_version_id and v.team_id=team_id and v.lifecycle_status='active'));
 create policy rubric_editor_weight_sets_update on public.rubric_editor_role_weight_sets for update to authenticated using(public.rubric_editor_can_manage(team_id)) with check(public.rubric_editor_can_manage(team_id));
 create policy rubric_editor_weights_read on public.rubric_editor_role_weights for select to authenticated using(public.rubric_editor_is_member(team_id));
-create policy rubric_editor_weights_insert on public.rubric_editor_role_weights for insert to authenticated with check(public.rubric_editor_can_manage(team_id) and created_by=auth.uid() and exists(select 1 from public.rubric_editor_role_weight_sets s where s.id=weight_set_id and s.team_id=team_id and s.lifecycle_status='draft'));
+create policy rubric_editor_weights_insert on public.rubric_editor_role_weights for insert to authenticated with check(public.rubric_editor_can_manage(team_id) and created_by=auth.uid() and exists(select 1 from public.rubric_editor_role_weight_sets s where s.id=weight_set_id and s.team_id=rubric_editor_role_weights.team_id and s.lifecycle_status='draft'));
 create policy rubric_editor_weights_update on public.rubric_editor_role_weights for update to authenticated using(public.rubric_editor_can_manage(team_id) and exists(select 1 from public.rubric_editor_role_weight_sets s where s.id=weight_set_id and s.team_id=team_id and s.lifecycle_status='draft')) with check(public.rubric_editor_can_manage(team_id));
 create policy rubric_editor_weights_delete on public.rubric_editor_role_weights for delete to authenticated using(public.rubric_editor_can_manage(team_id) and exists(select 1 from public.rubric_editor_role_weight_sets s where s.id=weight_set_id and s.team_id=team_id and s.lifecycle_status='draft'));
 
@@ -188,7 +188,7 @@ begin
     end if;
     if exists(select 1 from public.rubric_editor_role_weights w
       join public.rubric_editor_dimensions d on d.dimension_key=w.dimension_key
-      where w.weight_set_id=old.id and (not d.active or not(new.role_key=any(d.applicable_roles)))) then
+      where w.weight_set_id=old.id and (not d.active or not(new.role_key=any(d.applicable_roles)) or w.dimension_definition_version<>d.definition_version)) then
       raise exception 'Role-weight set contains a non-applicable dimension.';
     end if;
     new.effective_from=coalesce(new.effective_from,now());
