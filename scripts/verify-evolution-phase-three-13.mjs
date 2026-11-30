@@ -110,7 +110,7 @@ test("evidence recovery can reattach an unlinked item without creating a duplica
   assert.ok(component.includes("!evidenceLinks.some(link=>link.evidence_item_id===item.id)"));
   assert.ok(component.includes("linksFor(evidenceId)"));
   assert.ok(component.includes("unlinked evidence will remain available to attach"));
-  assert.ok(component.includes('.in("evidence_item_id",evidenceIds)'));
+  assert.ok(component.includes('.in("evidence_item_id",batch)'));
 });
 
 test("previous evaluation comparison is scoped to the same player and earlier context", () => {
@@ -169,4 +169,20 @@ test("team changes and overlapping reads cannot leave stale evaluation data visi
 test("large evidence and snapshot histories remain inside bounded scroll regions", () => {
   assert.match(styles, /\.evolution-eval-evidence-list\{[^}]*max-height:520px[^}]*overflow:auto/);
   assert.match(styles, /\.evolution-eval-history\{[^}]*max-height:420px[^}]*overflow:auto/);
+});
+
+test("a default slider position cannot be saved as an unconfirmed observed rating", () => {
+  assert.match(component, /ratingConfirmed: boolean/);
+  assert.match(component, /ratingConfirmed: false/);
+  assert.match(component, /ratingConfirmed:true/);
+  assert.match(component, /Confirm an observed rating from 0 to 10 before saving/);
+  assert.match(component, /draft\.ratingConfirmed/);
+  assert.match(component, /Confirm \{draft\.rating\}\/10/);
+});
+
+test("session, match and assigned historical role selectors reject stale cross-context selections", () => {
+  assert.match(component, /match\.canonical_session_id===selectedSession/);
+  assert.match(component, /role\.canonical_session_match_id===selectedMatch/);
+  assert.match(component, /match\.canonical_session_id!==selectedSessionRow\.id/);
+  assert.match(component, /setSelectedMatch\("".*setSelectedRole\(""/);
 });
