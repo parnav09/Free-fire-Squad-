@@ -6,8 +6,8 @@ import "./EvolutionEvaluationWorkspace.css";
 type Row = Record<string, any>;
 type Member = { id: string; user_id: string; display_name: string; player_number: number | null; assigned_role?: string | null; membership_role: string; status: string };
 type Props = { client: SupabaseClient | null; teamId: string; userId: string; membershipRole: string; members: Member[] };
-type Draft = { state: "observed" | "not_observed" | "not_applicable" | "incomplete" | "rejected_evidence"; rating: number; evidenceId: string; title: string; observation: string; visibility: "team" | "coaches" | "private"; sourceType: "manual_observation" | "round_note" | "vod_reference" | "match_reference"; sourceLocator: string; reason: string };
-const blankDraft = (): Draft => ({ state: "observed", rating: 5, evidenceId: "", title: "", observation: "", visibility: "coaches", sourceType: "manual_observation", sourceLocator: "", reason: "" });
+type Draft = { state: "observed" | "not_observed" | "not_applicable" | "incomplete" | "rejected_evidence"; rating: number; ratingConfirmed: boolean; evidenceId: string; title: string; observation: string; visibility: "team" | "coaches" | "private"; sourceType: "manual_observation" | "round_note" | "vod_reference" | "match_reference"; sourceLocator: string; reason: string };
+const blankDraft = (): Draft => ({ state: "observed", rating: 5, ratingConfirmed: false, evidenceId: "", title: "", observation: "", visibility: "coaches", sourceType: "manual_observation", sourceLocator: "", reason: "" });
 const roleKey = (value: unknown): string | null => {
   const key = typeof value === "string" ? value.trim().toLowerCase() : "";
   const aliases: Record<string,string> = {
@@ -89,6 +89,7 @@ export default function EvolutionEvaluationWorkspace({ client, teamId, userId, m
     if (activeTeamId.current !== teamId) {
       activeTeamId.current = teamId;
       contextRequest.current++;
+      setBusy("");
       setSelectedSession(""); setSelectedMatch(""); setSelectedRole(""); setSelectedContext("");
       setDrafts({}); setContext(null); setRubric(null); setWeightSet(null);
       setCriteria([]); setWeights([]); setAssessments([]); setEvidence([]);
@@ -97,9 +98,10 @@ export default function EvolutionEvaluationWorkspace({ client, teamId, userId, m
     }
     if (!client || !teamId) {
       contextRequest.current++;
-      setLoading(false); setSessions([]); setMatches([]); setRoles([]); setContexts([]);
+      setLoading(false); setBusy(""); setSessions([]); setMatches([]); setRoles([]); setContexts([]);
       setSelectedSession(""); setSelectedMatch(""); setSelectedRole(""); setSelectedContext("");
       setContext(null); setRubric(null); setWeightSet(null);
+      setBusy("");
       return;
     }
     setLoading(true); setError("");
@@ -198,7 +200,15 @@ export default function EvolutionEvaluationWorkspace({ client, teamId, userId, m
   },[client,teamId,canManage]);
 
   useEffect(()=>{void loadIndex();},[loadIndex]);
-  useEffect(()=>{if(selectedContext)void loadContext(selectedContext);else{contextRequest.current++;setContext(null);setRubric(null);setWeightSet(null);setCriteria([]);setWeights([]);setAssessments([]);setEvidence([]);setEvidenceStatuses([]);setEvidenceLinks([]);setReadiness(null);setScoreSnapshots([]);setCoverageSnapshots([]);setPreviousEvaluation(null);}},[selectedContext,loadContext]);
+  useEffect(()=>{if(selectedContext)void loadContext(selectedContext);else{contextRequest.current++;setBusy("");setContext(null);setRubric(null);setWeightSet(null);setCriteria([]);setWeights([]);setAssessments([]);setEvidence([]);setEvidenceStatuses([]);setEvidenceLinks([]);setReadiness(null);setScoreSnapshots([]);setCoverageSnapshots([]);setPreviousEvaluation(null);}},[selectedContext,loadContext]);
+  useEffect(()=>{
+    if(selectedSession && selectedMatch && !matches.some(match=>match.id===selectedMatch && match.canonical_session_id===selectedSession)){
+      setSelectedMatch(""); setSelectedRole("");
+    }
+  },[matches,selectedSession,selectedMatch]);
+  useEffect(()=>{
+    if(selectedRole && !roles.some(role=>role.id===selectedRole && role.canonical_session_match_id===selectedMatch && role.role_assignment_status==="assigned" && !!roleKey(role.role_key_snapshot))) setSelectedRole("");
+  },[roles,selectedMatch,selectedRole]);
 
   const selectedSessionRow = sessions.find(x=>x.id===selectedSession);
   const sessionMatches = useMemo(()=>matches.filter(x=>x.canonical_session_id===selectedSession),[matches,selectedSession]);
@@ -216,7 +226,7 @@ export default function EvolutionEvaluationWorkspace({ client, teamId, userId, m
     const member = role ? members.find(x=>x.user_id===role.player_user_id && x.status==="active") : null;
     const canonicalKey = roleKey(role?.role_key_snapshot);
     const match = matches.find(x=>x.id===selectedMatch);
-    if (!selectedSessionRow || !match || !role || !member || !canonicalKey) {
+    if (!selectedSessionRow || !match || match.canonical_session_id!==selectedSessionRow.id || !role || !member || !canonicalKey) {
       setError("Select a canonical session, its match and a player with an assigned historical role snapshot."); return;
     }
     setBusy("create"); setError(""); setNotice("");
@@ -245,6 +255,9 @@ export default function EvolutionEvaluationWorkspace({ client, teamId, userId, m
     const criterion = criteria.find(x=>x.dimension_key===key);
     const weight = weights.find(x=>x.dimension_key===key);
     const d = drafts[key] || {...blankDraft(),state:weight?"observed":"not_applicable"};
+    if (d.state==="observed" && (!d.ratingConfirmed || !Number.isInteger(d.rating) || d.rating<0 || d.rating>10)) {
+      setError("Confirm an observed rating from 0 to 10 before saving. The default slider position is not treated as an observation."); return;
+    }
     if (!criterion || (!weight && d.state!=="not_applicable") || (weight && d.state==="not_applicable")) {
       setError("This assessment state does not match the dimension's historical role applicability."); return;
     }
@@ -404,13 +417,13 @@ export default function EvolutionEvaluationWorkspace({ client, teamId, userId, m
               <div className="evolution-eval-editor">
                 <label>Assessment state<select value={draft.state} onChange={e=>updateDraft(criterion.dimension_key,{state:e.target.value as Draft["state"],evidenceId:""})}>{applicable?<><option value="observed">Observed</option><option value="not_observed">Not Observed</option><option value="incomplete">Incomplete</option><option value="rejected_evidence">Rejected Evidence</option></>:<option value="not_applicable">Not Applicable · excluded by historical role</option>}</select></label>
                 {draft.state==="observed" && <>
-                  <label>Observed rating <output>{draft.rating}/10</output><input type="range" min="0" max="10" step="1" value={draft.rating} onChange={e=>updateDraft(criterion.dimension_key,{rating:Number(e.target.value)})}/></label>
+                  <label>Observed rating <output>{draft.rating}/10</output><input type="range" min="0" max="10" step="1" value={draft.rating} onChange={e=>updateDraft(criterion.dimension_key,{rating:Number(e.target.value),ratingConfirmed:true})}/></label>{!draft.ratingConfirmed&&<button type="button" className="evolution-eval-secondary evolution-eval-rating-confirm" onClick={()=>updateDraft(criterion.dimension_key,{ratingConfirmed:true})}>Confirm {draft.rating}/10</button>}
                   <label>Existing evidence<select value={draft.evidenceId} onChange={e=>updateDraft(criterion.dimension_key,{evidenceId:e.target.value})}><option value="">Create new evidence below</option>{availableEvidence.filter(x=>["pending","verified","corrected"].includes(statusFor(x.id)?.status||"pending")).map(x=><option key={x.id} value={x.id}>{x.title} · {statusFor(x.id)?.status||"pending"}</option>)}</select></label>
                   {!draft.evidenceId && <div className="evolution-eval-evidence-form"><label>Evidence source<select value={draft.sourceType} onChange={e=>updateDraft(criterion.dimension_key,{sourceType:e.target.value as Draft["sourceType"]})}><option value="manual_observation">Manual observation</option><option value="round_note">Round note</option><option value="vod_reference">VOD reference</option><option value="match_reference">Match reference</option></select></label><label>Evidence title<input maxLength={160} value={draft.title} onChange={e=>updateDraft(criterion.dimension_key,{title:e.target.value})} placeholder="Specific observed behavior"/></label><label>Observation<textarea maxLength={4000} value={draft.observation} onChange={e=>updateDraft(criterion.dimension_key,{observation:e.target.value})} placeholder="Describe what happened, without inferring intent or match outcome."/></label><div className="evolution-eval-form-row"><label>Visibility<select value={draft.visibility} onChange={e=>updateDraft(criterion.dimension_key,{visibility:e.target.value as Draft["visibility"]})}><option value="coaches">Coaches</option><option value="team">Team</option><option value="private">Private to author</option></select></label><label>Source link {(draft.sourceType==="vod_reference"||draft.sourceType==="match_reference")?"(required)":"(optional)"}<input type="url" value={draft.sourceLocator} onChange={e=>updateDraft(criterion.dimension_key,{sourceLocator:e.target.value})} placeholder="https://…"/></label></div></div>}
                 </>}
                 {draft.state==="rejected_evidence" && <label>Rejected evidence<select value={draft.evidenceId} onChange={e=>updateDraft(criterion.dimension_key,{evidenceId:e.target.value})}><option value="">Select rejected evidence</option>{linked.filter(x=>statusFor(x.id)?.status==="rejected").map(x=><option key={x.id} value={x.id}>{x.title}</option>)}</select></label>}
                 {draft.state!=="observed" && <label>Reason (required)<textarea maxLength={1000} minLength={3} value={draft.reason} onChange={e=>updateDraft(criterion.dimension_key,{reason:e.target.value})} placeholder="Explain why this dimension is not currently rated."/></label>}
-                <div className="evolution-eval-dimension-actions"><button type="button" className="evolution-eval-secondary" disabled={!!busy||!canManage} onClick={()=>setDrafts(old=>{const next={...old};delete next[criterion.dimension_key];return next;})}>Reset draft</button><button type="button" className="evolution-eval-primary" disabled={!!busy||!canManage||(applicable&&draft.state==="not_applicable")||(!applicable&&draft.state!=="not_applicable")||(draft.state==="observed"&&!draft.evidenceId&&(!draft.title.trim()||!draft.observation.trim()))||(draft.state!=="observed"&&draft.reason.trim().length<3)||(draft.state==="rejected_evidence"&&!draft.evidenceId)} onClick={()=>saveDimension(criterion.dimension_key)}>{busy==="save:"+criterion.dimension_key?"Saving…":"Save assessment revision"}</button></div>
+                <div className="evolution-eval-dimension-actions"><button type="button" className="evolution-eval-secondary" disabled={!!busy||!canManage} onClick={()=>setDrafts(old=>{const next={...old};delete next[criterion.dimension_key];return next;})}>Reset draft</button><button type="button" className="evolution-eval-primary" disabled={!!busy||!canManage||(applicable&&draft.state==="not_applicable")||(!applicable&&draft.state!=="not_applicable")||(draft.state==="observed"&&!draft.ratingConfirmed)||(draft.state==="observed"&&!draft.evidenceId&&(!draft.title.trim()||!draft.observation.trim()))||(draft.state!=="observed"&&draft.reason.trim().length<3)||(draft.state==="rejected_evidence"&&!draft.evidenceId)} onClick={()=>saveDimension(criterion.dimension_key)}>{busy==="save:"+criterion.dimension_key?"Saving…":"Save assessment revision"}</button></div>
               </div>
             </article>;
           })}
