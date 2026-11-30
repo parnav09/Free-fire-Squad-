@@ -98,6 +98,8 @@ create table if not exists public.rubric_editor_role_weights (
 
 create index if not exists rubric_editor_versions_team_idx on public.rubric_editor_versions(team_id,rubric_id,version_number desc);
 create index if not exists rubric_editor_weight_sets_team_idx on public.rubric_editor_role_weight_sets(team_id,rubric_version_id,role_key,version_number desc);
+create unique index if not exists rubric_editor_one_active_version_per_rubric on public.rubric_editor_versions(rubric_id) where lifecycle_status='active';
+create unique index if not exists rubric_editor_one_active_weight_set_per_role on public.rubric_editor_role_weight_sets(team_id,rubric_version_id,role_key) where lifecycle_status='active';
 
 create or replace function public.rubric_editor_is_member(p_team_id uuid)
 returns boolean language sql stable security definer set search_path=public as $$
