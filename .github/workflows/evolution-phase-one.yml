@@ -39,9 +39,34 @@ jobs:
       - name: Start disposable local Supabase stack
         run: supabase start -x studio,inbucket,imgproxy,logflare,vector
         working-directory: ${{ runner.temp }}/squad-os-migration-replay
-      - name: Capture production schema-only baseline and applied migration ledger (read-only)
+      - name: Normalize protected Postgres URL without logging credentials
         env:
-          SUPABASE_DB_URL: ${{ secrets.SUPABASE_DB_URL }}
+          SUPABASE_DB_URL_RAW: ${{ secrets.SUPABASE_DB_URL }}
+        run: |
+          python3 - <<'PY'
+          import os
+          from urllib.parse import quote, unquote, urlsplit
+
+          raw = os.environ.get("SUPABASE_DB_URL_RAW", "")
+          if not raw:
+              raise SystemExit("The protected SUPABASE_DB_URL secret is missing.")
+          if "://" not in raw or "@" not in raw:
+              raise SystemExit("SUPABASE_DB_URL must be a PostgreSQL URL with scheme, username, password and host.")
+          scheme, rest = raw.split("://", 1)
+          userinfo, host_and_path = rest.rsplit("@", 1)
+          username, separator, password = userinfo.partition(":")
+          if not separator or not username or not password or not host_and_path:
+              raise SystemExit("SUPABASE_DB_URL userinfo is incomplete; keep the value in GitHub Secrets and check its URI encoding.")
+          normalized = f"{scheme}://{quote(unquote(username), safe='')}:{quote(unquote(password), safe='')}@{host_and_path}"
+          parsed = urlsplit(normalized)
+          if parsed.scheme not in ("postgres", "postgresql") or not parsed.hostname or parsed.port is None:
+              raise SystemExit("SUPABASE_DB_URL is not a valid PostgreSQL connection URL after safe userinfo normalization.")
+          print(f"::add-mask::{normalized}")
+          with open(os.environ["GITHUB_ENV"], "a", encoding="utf-8") as env_file:
+              env_file.write("SUPABASE_DB_URL=" + normalized + "\\n")
+          print("PostgreSQL connection URL validated and normalized; credentials were not displayed.")
+          PY
+      - name: Capture production schema-only baseline and applied migration ledger (read-only)
         run: |
           set -euo pipefail
           : "${SUPABASE_DB_URL:?Add the protected GitHub Actions secret SUPABASE_DB_URL (session-pooler or direct Postgres connection string); never commit or print it.}"
@@ -118,7 +143,6 @@ jobs:
             echo "Disposable Supabase project was not created; nothing to stop."
           fi
   foundation:
-    needs: migration-replay
     name: Typecheck, tests and production build
     runs-on: ubuntu-24.04
     timeout-minutes: 25
