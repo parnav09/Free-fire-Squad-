@@ -130,6 +130,7 @@ jobs:
           SQL
         working-directory: ${{ github.workspace }}
       - name: Upload read-only production schema baseline and migration inventory
+        if: always()
         uses: actions/upload-artifact@v4
         with:
           name: production-schema-baseline-and-migration-inventory
@@ -137,7 +138,7 @@ jobs:
             ${{ runner.temp }}/squad-os-migration-replay/current-remote-public-schema.sql
             ${{ runner.temp }}/squad-os-migration-replay/remote-versions.txt
             ${{ runner.temp }}/squad-os-migration-replay/pending-versions.txt
-          if-no-files-found: error
+          if-no-files-found: warn
           retention-days: 7
       - name: Stop disposable local Supabase stack
         if: always()
