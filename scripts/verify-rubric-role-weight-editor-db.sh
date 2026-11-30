@@ -72,7 +72,24 @@ begin
   exception when raise_exception then
     if sqlerrm='Published role weights unexpectedly mutable' then raise; end if;
   end;
-end $$;
+end $;
+select set_config('request.jwt.claim.sub','10000000-0000-4000-8000-000000000002',false);
+do $
+begin
+  begin
+    insert into public.rubric_editor_rubrics(team_id,rubric_key,created_by)
+    values('20000000-0000-4000-8000-000000000001','unauthorized_attempt',auth.uid());
+    raise exception 'Non-editor team member unexpectedly created a rubric';
+  exception when insufficient_privilege then
+    null;
+  end;
+end $;
+do $
+begin
+  if (select count(*) from public.rubric_editor_versions where team_id='20000000-0000-4000-8000-000000000001' and lifecycle_status='active')<>1 then
+    raise exception 'Published rubric was not visible to a team member';
+  end if;
+end $;
 reset role;
 SQL
 echo "Standalone rubric and role-weight schema integration checks passed."
