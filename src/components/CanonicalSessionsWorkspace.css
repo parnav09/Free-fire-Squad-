@@ -25,13 +25,13 @@
 .canonical-form-actions button,.canonical-transition-controls button,.canonical-substitution-form>button{min-height:44px}
 .canonical-link-toolbar{display:flex;align-items:flex-end;gap:10px;flex-wrap:wrap}
 .canonical-link-toolbar label{width:min(100%,280px)}
-.canonical-source-list{display:grid;gap:8px;margin-top:14px}
+.canonical-source-list{max-height:360px;display:grid;gap:8px;margin-top:14px;overflow:auto;overscroll-behavior:contain}
 .canonical-source-list article{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:12px;border:1px solid var(--color-border);border-radius:12px;background:rgba(5,6,11,.25)}
 .canonical-source-list article>div,.canonical-row-copy{display:grid;gap:4px;min-width:0}
 .canonical-source-list strong{font-size:13px;overflow-wrap:anywhere}.canonical-source-list small{font-size:11px;color:var(--color-text-muted)}
 .canonical-filters{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;padding:14px;border:1px solid var(--color-border);border-radius:14px;background:var(--color-surface)}
 .canonical-layout{display:grid;grid-template-columns:minmax(280px,.78fr) minmax(0,1.45fr);align-items:start;gap:16px;min-width:0}
-.canonical-session-list{padding:0;overflow:hidden}
+.canonical-session-list{max-height:720px;padding:0;overflow:hidden;overflow-y:auto;overscroll-behavior:contain}
 .canonical-list-head{align-items:center;padding:18px 18px 12px;margin:0;border-bottom:1px solid var(--color-border)}
 .canonical-list-head h3 span,.canonical-count{display:inline-grid;place-items:center;min-width:28px;height:24px;padding:0 7px;border:1px solid var(--color-border);border-radius:8px;color:var(--brand-cyan-300);font-size:11px;font-weight:800}
 .canonical-list-head>small{color:var(--color-text-muted);font-size:11px}
