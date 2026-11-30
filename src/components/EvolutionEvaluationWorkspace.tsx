@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { CANONICAL_DIMENSION_REGISTRY } from "../lib/evolution-dimensions";
 import "./EvolutionEvaluationWorkspace.css";
@@ -38,6 +38,19 @@ const friendlyMessageOf = (error: unknown) => {
 };
 const dateLabel = (value: string | null | undefined) => value ? new Date(value).toLocaleString() : "Not recorded";
 
+// PostgREST applies a default maximum row count. Read stable 500-row pages so
+// evaluation pickers and histories never silently omit older team records.
+const readAllRows = async (queryFactory: () => any, pageSize = 500): Promise<Row[]> => {
+  const rows: Row[] = [];
+  for (let from = 0; ; from += pageSize) {
+    const { data, error } = await queryFactory().range(from, from + pageSize - 1);
+    if (error) throw error;
+    const page = (data || []) as Row[];
+    rows.push(...page);
+    if (page.length < pageSize) return rows;
+  }
+};
+
 export default function EvolutionEvaluationWorkspace({ client, teamId, userId, membershipRole, members }: Props) {
   const canManage = membershipRole === "owner" || membershipRole === "coach";
   const [sessions,setSessions] = useState<Row[]>([]);
@@ -67,27 +80,60 @@ export default function EvolutionEvaluationWorkspace({ client, teamId, userId, m
   const [previousEvaluation,setPreviousEvaluation] = useState<Row|null>(null);
   const [drafts,setDrafts] = useState<Record<string,Draft>>({});
   const [recalculationReason,setRecalculationReason] = useState("");
+  const indexRequest = useRef(0);
+  const contextRequest = useRef(0);
+  const activeTeamId = useRef(teamId);
 
   const loadIndex = useCallback(async () => {
-    if (!client || !teamId) { setLoading(false); setSessions([]); setMatches([]); setRoles([]); setContexts([]); return; }
+    const requestId = ++indexRequest.current;
+    if (activeTeamId.current !== teamId) {
+      activeTeamId.current = teamId;
+      contextRequest.current++;
+      setSelectedSession(""); setSelectedMatch(""); setSelectedRole(""); setSelectedContext("");
+      setDrafts({}); setContext(null); setRubric(null); setWeightSet(null);
+      setCriteria([]); setWeights([]); setAssessments([]); setEvidence([]);
+      setEvidenceStatuses([]); setEvidenceLinks([]); setReadiness(null);
+      setScoreSnapshots([]); setCoverageSnapshots([]); setPreviousEvaluation(null);
+    }
+    if (!client || !teamId) {
+      contextRequest.current++;
+      setLoading(false); setSessions([]); setMatches([]); setRoles([]); setContexts([]);
+      setSelectedSession(""); setSelectedMatch(""); setSelectedRole(""); setSelectedContext("");
+      setContext(null); setRubric(null); setWeightSet(null);
+      return;
+    }
     setLoading(true); setError("");
     try {
       const [s,m,r,c] = await Promise.all([
-        client.from("canonical_sessions").select("id,team_id,session_type,title,session_date,created_at,archived_at").eq("team_id",teamId).is("archived_at",null).order("session_date",{ascending:false,nullsFirst:false}).order("created_at",{ascending:false}).limit(250),
-        client.from("canonical_session_matches").select("id,team_id,canonical_session_id,match_sequence,map_name").eq("team_id",teamId).order("match_sequence").limit(2000),
-        client.from("canonical_session_match_roles").select("id,team_id,canonical_session_id,canonical_session_match_id,player_user_id,role_key_snapshot,role_name_snapshot,role_assignment_status,changed_at").eq("team_id",teamId).order("changed_at",{ascending:false}).limit(5000),
-        client.from("evolution_evaluation_contexts").select("id,team_id,player_member_id,player_user_id,canonical_session_id,canonical_session_match_id,role_assignment_id,created_at").eq("team_id",teamId).order("created_at",{ascending:false}).limit(100)
+        readAllRows(() => client.from("canonical_sessions").select("id,team_id,session_type,title,session_date,created_at,archived_at").eq("team_id",teamId).is("archived_at",null).order("session_date",{ascending:false,nullsFirst:false}).order("created_at",{ascending:false}).order("id")),
+        readAllRows(() => client.from("canonical_session_matches").select("id,team_id,canonical_session_id,match_sequence,map_name").eq("team_id",teamId).order("match_sequence").order("id")),
+        readAllRows(() => client.from("canonical_session_match_roles").select("id,team_id,canonical_session_id,canonical_session_match_id,player_user_id,role_key_snapshot,role_name_snapshot,role_assignment_status,changed_at").eq("team_id",teamId).order("changed_at",{ascending:false}).order("id")),
+        readAllRows(() => client.from("evolution_evaluation_contexts").select("id,team_id,player_member_id,player_user_id,canonical_session_id,canonical_session_match_id,role_assignment_id,created_at").eq("team_id",teamId).order("created_at",{ascending:false}).order("id"))
       ]);
-      for (const q of [s,m,r,c]) if (q.error) throw q.error;
-      setSessions(s.data||[]); setMatches(m.data||[]); setRoles(r.data||[]); setContexts(c.data||[]);
-      setSelectedSession(current=>current||(s.data?.[0]?.id||""));
-    } catch (e) { setError(messageOf(e)); }
-    finally { setLoading(false); }
+      if (requestId !== indexRequest.current) return;
+      setSessions(s); setMatches(m); setRoles(r); setContexts(c);
+      setSelectedSession(current=>s.some(row=>row.id===current)?current:(s[0]?.id||""));
+    } catch (e) {
+      if (requestId !== indexRequest.current) return;
+      setSessions([]); setMatches([]); setRoles([]); setContexts([]);
+      setSelectedSession(""); setSelectedMatch(""); setSelectedRole(""); setSelectedContext("");
+      setError(messageOf(e));
+    } finally {
+      if (requestId === indexRequest.current) setLoading(false);
+    }
   },[client,teamId]);
 
   const loadContext = useCallback(async (id: string, preserveDrafts = false) => {
-    if (!client || !id) return;
+    const requestId = ++contextRequest.current;
+    if (!client || !id) {
+      setContext(null); setRubric(null); setWeightSet(null); setCriteria([]); setWeights([]);
+      setAssessments([]); setEvidence([]); setEvidenceStatuses([]); setEvidenceLinks([]);
+      setReadiness(null); setScoreSnapshots([]); setCoverageSnapshots([]); setPreviousEvaluation(null);
+      setBusy("");
+      return;
+    }
     setBusy("loading"); setError(""); setNotice("");
+    setContext(null); setRubric(null); setWeightSet(null);
     try {
       const c = await client.from("evolution_evaluation_contexts").select("*").eq("team_id",teamId).eq("id",id).single();
       if (c.error) throw c.error;
@@ -106,38 +152,53 @@ export default function EvolutionEvaluationWorkspace({ client, teamId, userId, m
         client.from("evolution_rubric_dimension_criteria").select("*").eq("team_id",teamId).eq("rubric_version_id",rv.data.id).order("sort_order"),
         client.from("evolution_role_dimension_weights").select("*").eq("team_id",teamId).eq("weight_set_id",ws.data.id).order("dimension_key"),
         client.from("evolution_evaluation_current_dimension_assessments").select("*").eq("team_id",teamId).eq("evaluation_context_id",id),
-        client.from("evolution_evidence_items").select("id,team_id,evaluation_context_id,created_by,source_type,title,observation,source_locator,visibility,created_at").eq("team_id",teamId).eq("evaluation_context_id",id).order("created_at",{ascending:false}).limit(500),
+        readAllRows(() => client.from("evolution_evidence_items").select("id,team_id,evaluation_context_id,created_by,source_type,title,observation,source_locator,visibility,created_at").eq("team_id",teamId).eq("evaluation_context_id",id).order("created_at",{ascending:false}).order("id")),
         client.from("evolution_evaluation_assessment_readiness").select("*").eq("team_id",teamId).eq("evaluation_context_id",id).maybeSingle(),
-        client.from("evolution_player_score_snapshots").select("id,score_status,score100,provisional_score100,coverage_percent,recalculation_reason,calculation_version,created_at").eq("team_id",teamId).eq("evaluation_context_id",id).order("created_at",{ascending:false}).limit(100),
-        client.from("evolution_evidence_coverage_snapshots").select("id,coverage_percent,coverage_status,created_at").eq("team_id",teamId).eq("evaluation_context_id",id).order("created_at",{ascending:false}).limit(100)
+        readAllRows(() => client.from("evolution_player_score_snapshots").select("id,score_status,score100,provisional_score100,coverage_percent,recalculation_reason,calculation_version,created_at").eq("team_id",teamId).eq("evaluation_context_id",id).order("created_at",{ascending:false}).order("id")),
+        readAllRows(() => client.from("evolution_evidence_coverage_snapshots").select("id,coverage_percent,coverage_status,created_at").eq("team_id",teamId).eq("evaluation_context_id",id).order("created_at",{ascending:false}).order("id"))
       ]);
-      for (const q of [cr,w,a,e,rd,ss,cs]) if (q.error) throw q.error;
-      const evidenceIds = (e.data||[]).map((x:Row)=>x.id);
-      const [es,dl] = evidenceIds.length ? await Promise.all([
-        client.from("evolution_evidence_current_status").select("*").eq("team_id",teamId).in("evidence_item_id",evidenceIds),
-        client.from("evolution_evidence_dimension_links").select("*").eq("team_id",teamId).in("evidence_item_id",evidenceIds)
-      ]) : [{data:[],error:null},{data:[],error:null}];
-      if (es.error) throw es.error; if (dl.error) throw dl.error;
+      for (const q of [cr,w,a,rd]) if (q.error) throw q.error;
+      const evidenceIds = e.map((x:Row)=>x.id);
+      const evidenceStatusRows: Row[] = [];
+      const evidenceLinkRows: Row[] = [];
+      for (let offset = 0; offset < evidenceIds.length; offset += 100) {
+        const batch = evidenceIds.slice(offset, offset + 100);
+        const [statusPage,linkPage] = await Promise.all([
+          readAllRows(() => client.from("evolution_evidence_current_status").select("*").eq("team_id",teamId).in("evidence_item_id",batch).order("evidence_item_id")),
+          readAllRows(() => client.from("evolution_evidence_dimension_links").select("*").eq("team_id",teamId).in("evidence_item_id",batch).order("evidence_item_id").order("dimension_key"))
+        ]);
+        evidenceStatusRows.push(...statusPage);
+        evidenceLinkRows.push(...linkPage);
+      }
+      if (requestId !== contextRequest.current) return;
       setContext(c.data); setRubric(rv.data); setWeightSet(ws.data); setCriteria(cr.data||[]); setWeights(w.data||[]);
-      setAssessments(a.data||[]); setEvidence(e.data||[]);
-      setEvidenceStatuses(es.data||[]);
-      setEvidenceLinks(dl.data||[]);
-      setReadiness(rd.data||null); setScoreSnapshots(ss.data||[]); setCoverageSnapshots(cs.data||[]);
+      setAssessments(a.data||[]); setEvidence(e);
+      setEvidenceStatuses(evidenceStatusRows);
+      setEvidenceLinks(evidenceLinkRows);
+      setReadiness(rd.data||null); setScoreSnapshots(ss); setCoverageSnapshots(cs);
       if (!preserveDrafts) setDrafts({});
       setPreviousEvaluation(null);
       if (canManage) {
         const prior = await client.from("evolution_player_score_snapshots")
           .select("id,evaluation_context_id,score_status,score100,provisional_score100,coverage_percent,created_at")
           .eq("team_id",teamId).eq("player_member_id",c.data.player_member_id)
-          .lt("created_at",c.data.created_at).neq("evaluation_context_id",id).order("created_at",{ascending:false}).limit(1).maybeSingle();
+          .lt("created_at",c.data.created_at).neq("evaluation_context_id",id).order("created_at",{ascending:false}).order("id").limit(1).maybeSingle();
+        if (requestId !== contextRequest.current) return;
         if (!prior.error) setPreviousEvaluation(prior.data||null);
       }
-    } catch (e) { setContext(null); setError(messageOf(e)); }
-    finally { setBusy(""); }
+    } catch (e) {
+      if (requestId !== contextRequest.current) return;
+      setContext(null); setRubric(null); setWeightSet(null); setCriteria([]); setWeights([]);
+      setAssessments([]); setEvidence([]); setEvidenceStatuses([]); setEvidenceLinks([]);
+      setReadiness(null); setScoreSnapshots([]); setCoverageSnapshots([]); setPreviousEvaluation(null);
+      setError(messageOf(e));
+    } finally {
+      if (requestId === contextRequest.current) setBusy("");
+    }
   },[client,teamId,canManage]);
 
   useEffect(()=>{void loadIndex();},[loadIndex]);
-  useEffect(()=>{if(selectedContext)void loadContext(selectedContext);else{setContext(null);setRubric(null);setWeightSet(null);}},[selectedContext,loadContext]);
+  useEffect(()=>{if(selectedContext)void loadContext(selectedContext);else{contextRequest.current++;setContext(null);setRubric(null);setWeightSet(null);setCriteria([]);setWeights([]);setAssessments([]);setEvidence([]);setEvidenceStatuses([]);setEvidenceLinks([]);setReadiness(null);setScoreSnapshots([]);setCoverageSnapshots([]);setPreviousEvaluation(null);}},[selectedContext,loadContext]);
 
   const selectedSessionRow = sessions.find(x=>x.id===selectedSession);
   const sessionMatches = useMemo(()=>matches.filter(x=>x.canonical_session_id===selectedSession),[matches,selectedSession]);
