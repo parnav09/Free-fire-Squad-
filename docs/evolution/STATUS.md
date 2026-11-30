@@ -55,6 +55,7 @@
 | [#149](https://github.com/parnav09/Free-fire-Squad-/pull/149) | OPEN, non-mergeable at last check | Phase Three 3.1–3.15 release candidate; blocked by missing protected `SUPABASE_DB_URL` |
 | [#151](https://github.com/parnav09/Free-fire-Squad-/pull/151) | OPEN draft, not merged | Phase 4.1 session-first selector only |
 | [#176](https://github.com/parnav09/Free-fire-Squad-/pull/176) | OPEN, not merged | Independent-delivery blueprint |
+| [#177](https://github.com/parnav09/Free-fire-Squad-/pull/177) | OPEN, mergeability/checks must be refreshed | Persistent phase status, ChatGPT handoff, AGENTS instructions and README entry point |
 | [#174](https://github.com/parnav09/Free-fire-Squad-/pull/174) | MERGED 2026-11-26 | Compact team sync indicator restoration |
 | [#175](https://github.com/parnav09/Free-fire-Squad-/pull/175) | MERGED 2026-11-26 | Server reachability indicator separation/heartbeat |
 
