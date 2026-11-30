@@ -73,6 +73,7 @@ export default function EvolutionEvaluationWorkspace({ client, teamId, userId, m
   const [assessments,setAssessments] = useState<Row[]>([]);
   const [evidence,setEvidence] = useState<Row[]>([]);
   const [evidenceStatuses,setEvidenceStatuses] = useState<Row[]>([]);
+  const [rejectionReasons,setRejectionReasons] = useState<Record<string,string>>({});
   const [evidenceLinks,setEvidenceLinks] = useState<Row[]>([]);
   const [readiness,setReadiness] = useState<Row|null>(null);
   const [scoreSnapshots,setScoreSnapshots] = useState<Row[]>([]);
@@ -327,6 +328,27 @@ export default function EvolutionEvaluationWorkspace({ client, teamId, userId, m
     finally { setBusy(""); }
   };
 
+  const rejectEvidence = async (item:Row) => {
+    if (!client || !canManage || item.created_by===userId || item.visibility==="private") return;
+    const currentStatus=statusFor(item.id)?.status||"pending";
+    if (!["pending","corrected"].includes(currentStatus)) return;
+    const reason=(rejectionReasons[item.id]||"").trim();
+    if (reason.length<3 || reason.length>1000) {
+      setError("A 3–1000 character reason is required to reject evidence."); return;
+    }
+    setBusy("reject:"+item.id); setError(""); setNotice("");
+    try {
+      const result=await client.rpc("transition_evolution_evidence_status",{
+        p_evidence_item_id:item.id,p_to_status:"rejected",p_reason:reason,p_evidence_version_id:null
+      });
+      if(result.error)throw result.error;
+      setRejectionReasons(old=>({...old,[item.id]:""}));
+      if(context)await loadContext(context.id,true);
+      setNotice("Evidence rejection recorded with its reason in the append-only event history.");
+    } catch(e) { setError(messageOf(e)); }
+    finally { setBusy(""); }
+  };
+
   const calculate = async () => {
     if (!client || !context || !canManage) return;
     if (scoreSnapshots.length>0 && recalculationReason.trim().length<3) {
@@ -433,7 +455,7 @@ export default function EvolutionEvaluationWorkspace({ client, teamId, userId, m
       <section className="evolution-eval-panel">
         <div className="evolution-eval-section-head"><div><span className="evolution-eval-kicker">EVIDENCE REGISTER</span><h3>Evidence & verification</h3><p>Evidence remains append-only; status changes are recorded by the verification event ledger.</p></div></div>
         <div className="evolution-eval-evidence-list">
-          {evidence.map(item=>{const status=statusFor(item.id);const canVerify=canManage&&item.created_by!==userId&&item.visibility!=="private"&&status?.status!=="verified"&&["pending","corrected"].includes(status?.status||"pending");return <article key={item.id}><div><b>{item.title}</b><p>{item.observation}</p><small>{item.source_type.replaceAll("_"," ")} · {item.visibility} · {status?.status||"pending"} · {dateLabel(item.created_at)}</small>{item.source_locator&&<a href={item.source_locator} target="_blank" rel="noreferrer">Open source reference ↗</a>}</div>{canVerify&&<button type="button" className="evolution-eval-secondary" disabled={!!busy} onClick={()=>verifyEvidence(item)}>Verify evidence</button>}</article>;})}
+          {evidence.map(item=>{const status=statusFor(item.id);const canAdjudicate=canManage&&item.created_by!==userId&&item.visibility!=="private"&&["pending","corrected"].includes(status?.status||"pending");return <article key={item.id}><div><b>{item.title}</b><p>{item.observation}</p><small>{item.source_type.replaceAll("_"," ")} · {item.visibility} · {status?.status||"pending"} · {dateLabel(item.created_at)}</small>{item.source_locator&&<a href={item.source_locator} target="_blank" rel="noreferrer">Open source reference ↗</a>}</div>{canAdjudicate&&<div className="evolution-eval-evidence-actions"><button type="button" className="evolution-eval-secondary" disabled={!!busy} onClick={()=>verifyEvidence(item)}>Verify evidence</button><label>Rejection reason<textarea value={rejectionReasons[item.id]||""} maxLength={1000} onChange={event=>setRejectionReasons(old=>({...old,[item.id]:event.target.value}))} placeholder="Explain why this evidence is not accepted (3–1000 characters)."/></label><button type="button" className="evolution-eval-secondary" disabled={!!busy||(rejectionReasons[item.id]||"").trim().length<3} onClick={()=>rejectEvidence(item)}>Reject evidence</button></div>}</article>;})}
           {!evidence.length&&<p className="evolution-eval-muted">No evidence has been recorded for this evaluation yet.</p>}
         </div>
       </section>
