@@ -114,6 +114,8 @@ returns boolean language sql stable security definer set search_path=public as $
       and tm.membership_role in ('owner','coach'))
 $$;
 
+revoke all on function public.rubric_editor_is_member(uuid) from public, anon;
+revoke all on function public.rubric_editor_can_manage(uuid) from public, anon;
 grant execute on function public.rubric_editor_is_member(uuid) to authenticated;
 grant execute on function public.rubric_editor_can_manage(uuid) to authenticated;
 
