@@ -58,7 +58,7 @@ from public.rubric_editor_role_weight_sets s cross join public.rubric_editor_dim
 where s.team_id='20000000-0000-4000-8000-000000000001';
 update public.rubric_editor_role_weight_sets set lifecycle_status='active',effective_from=now()
 where team_id='20000000-0000-4000-8000-000000000001';
-do $
+do $$
 declare affected integer;
 begin
   update public.rubric_editor_criteria set criteria_guidance='tampered'
@@ -70,9 +70,9 @@ begin
   where team_id='20000000-0000-4000-8000-000000000001';
   get diagnostics affected = row_count;
   if affected > 0 then raise exception 'Published role weights unexpectedly mutable'; end if;
-end $;
+end $$;
 select set_config('request.jwt.claim.sub','10000000-0000-4000-8000-000000000002',false);
-do $
+do $$
 begin
   begin
     insert into public.rubric_editor_rubrics(team_id,rubric_key,created_by)
@@ -82,7 +82,7 @@ begin
     null;
   end;
 end $$;
-do $
+do $$
 begin
   if (select count(*) from public.rubric_editor_versions where team_id='20000000-0000-4000-8000-000000000001' and lifecycle_status='active')<>1 then
     raise exception 'Published rubric was not visible to a team member';
