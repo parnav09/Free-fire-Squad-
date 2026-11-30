@@ -32,7 +32,7 @@ insert into public.team_members(team_id,user_id,status,membership_role) values
 SQL
 psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f "$ROOT/supabase/migrations/20261201090000_standalone_rubric_role_weight_editor.sql"
 psql "$DATABASE_URL" -v ON_ERROR_STOP=1 <<'SQL'
-do $
+do $$
 begin
   if has_function_privilege('anon','public.rubric_editor_is_member(uuid)','EXECUTE')
      or has_function_privilege('anon','public.rubric_editor_can_manage(uuid)','EXECUTE') then
@@ -42,7 +42,7 @@ begin
      or not has_function_privilege('authenticated','public.rubric_editor_can_manage(uuid)','EXECUTE') then
     raise exception 'Authenticated role must retain rubric editor helper execution';
   end if;
-end $;
+end $$;
 SQL
 psql "$DATABASE_URL" -v ON_ERROR_STOP=1 <<'SQL'
 set role authenticated;
