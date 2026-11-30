@@ -14,12 +14,12 @@ create table if not exists public.rubric_editor_dimensions (
 insert into public.rubric_editor_dimensions
 (dimension_key,label,description,applicable_roles,definition_version,active,sort_order)
 values
-('communication','Communication','Clear, timely, accurate calls, confirmations and information sharing.',array['primary_rusher','secondary_rusher','third_rusher_flanker','sniper_igl','substitute_flex'],1,true,1),
-('coordination_trade_support','Coordination & Trade Support','Team timing, spacing, crossfires, trade readiness and support actions.',array['primary_rusher','secondary_rusher','third_rusher_flanker','sniper_igl','substitute_flex'],1,true,2),
-('decision_making','Decision Making','Fight selection, reset timing, regrouping and tactical choices.',array['primary_rusher','secondary_rusher','third_rusher_flanker','sniper_igl','substitute_flex'],1,true,3),
-('positioning','Positioning','Cover use, angles, spacing, height and safe positioning.',array['primary_rusher','secondary_rusher','third_rusher_flanker','sniper_igl','substitute_flex'],1,true,4),
-('map_awareness_rotation','Map Awareness & Rotation','Zone reads, enemy information, route selection and rotation timing.',array['primary_rusher','secondary_rusher','third_rusher_flanker','sniper_igl','substitute_flex'],1,true,5),
-('role_execution','Role Execution','Delivery of assigned role responsibilities and role-specific decisions.',array['primary_rusher','secondary_rusher','third_rusher_flanker','sniper_igl','substitute_flex'],1,true,6)
+('communication','Communication','Clear, timely, accurate calls, confirmations and information sharing.',array['primary_rusher','secondary_rusher','third_rusher_flanker','sniper_igl','substitute_flex','other'],1,true,1),
+('coordination_trade_support','Coordination & Trade Support','Team timing, spacing, crossfires, trade readiness and support actions.',array['primary_rusher','secondary_rusher','third_rusher_flanker','sniper_igl','substitute_flex','other'],1,true,2),
+('decision_making','Decision Making','Fight selection, reset timing, regrouping and tactical choices.',array['primary_rusher','secondary_rusher','third_rusher_flanker','sniper_igl','substitute_flex','other'],1,true,3),
+('positioning','Positioning','Cover use, angles, spacing, height and safe positioning.',array['primary_rusher','secondary_rusher','third_rusher_flanker','sniper_igl','substitute_flex','other'],1,true,4),
+('map_awareness_rotation','Map Awareness & Rotation','Zone reads, enemy information, route selection and rotation timing.',array['primary_rusher','secondary_rusher','third_rusher_flanker','sniper_igl','substitute_flex','other'],1,true,5),
+('role_execution','Role Execution','Delivery of assigned role responsibilities and role-specific decisions.',array['primary_rusher','secondary_rusher','third_rusher_flanker','sniper_igl','substitute_flex','other'],1,true,6)
 on conflict (dimension_key) do nothing;
 
 create table if not exists public.rubric_editor_rubrics (
