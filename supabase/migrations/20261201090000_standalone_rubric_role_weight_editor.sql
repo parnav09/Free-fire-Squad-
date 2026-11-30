@@ -172,7 +172,7 @@ begin
 end $$;
 
 create or replace function public.rubric_editor_guard_weight_set()
-returns trigger language plpgsql set search_path=public as $
+returns trigger language plpgsql set search_path=public as $$
 declare expected_count integer; actual_count integer; total_weight integer;
 begin
   if new.id<>old.id or new.team_id<>old.team_id or new.rubric_version_id<>old.rubric_version_id or new.role_key<>old.role_key or new.version_number<>old.version_number or new.created_by<>old.created_by then
