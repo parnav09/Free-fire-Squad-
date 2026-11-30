@@ -35,7 +35,7 @@ The user wants the complete Evolution phase history, problems, PR state, latest 
 ### Current Evolution blockers / in-progress work
 
 - **Phase Three:** PR #149 is the current 3.1–3.15 release candidate, OPEN and non-mergeable at last check. Its workflow reports the protected GitHub Actions secret `SUPABASE_DB_URL` is missing; the ordered replay job needs a schema-only snapshot and replay of 20 pending migration versions. No production migration/reset/backfill was performed by that PR. PR #131 is an older open draft. PR #132 is an open draft for a recursive RLS policy fix; verify whether its fix is already in #149 before deciding whether to integrate it.
-- **Phase Four:** PR #151 is open/draft and implements only 4.1 session-first context selection. It does not write evaluation records or implement standalone/manual evaluation, atomic save, idempotent retries or audited corrections. Its PR description records exact-head typecheck, Phase 2/3 regression, production build and responsive Playwright acceptance as PASS on `430af5b001bcdffd30fa2056e32cd8c5dd4c9eb1`, but its production-baseline migration replay gate was blocked by the Phase Three / `SUPABASE_DB_URL` release issue.
+- **Phase Four:** PR #151 is open/draft and implements only 4.1 session-first context selection. It does not write evaluation records or implement standalone/manual evaluation, atomic save, idempotent retries or audited corrections. Its PR description records exact-head typecheck, Phase 2/3 regression, production build and responsive Playwright acceptance as PASS on `430af5b001bcdffd30fa2056e32cd8c5dd4c9eb1`, but its production-baseline migration replay gate was blocked by the Phase Three / IPv4 database endpoint release issue.
 - **Independent Blueprint:** PR #176 is open, not merged, documentation-only and was mergeable at last check. It defines independent vertical-slice delivery. The original `docs/evolution-version-2.md` is preserved.
 - **Persistent handoff:** PR #177 is open, not merged at last check. It adds this handoff, the phase status register, root `AGENTS.md`, and README entry links. Do not assume these instructions are on `main` until #177 merges.
 
@@ -86,7 +86,7 @@ Every new phase must be independently buildable, testable, mergeable, deployable
 ## Secrets and production safety
 
 - Never request the user to paste `SUPABASE_DB_URL`, passwords, service-role keys or other secrets into chat.
-- If a protected GitHub Actions secret is missing, explain the repository Settings → Secrets and variables → Actions configuration needed. The owner must enter the secret directly in GitHub.
+- If the protected database secret is missing or its endpoint is unreachable, explain the required GitHub Settings → Secrets and variables → Actions update. The owner must enter the connection URI directly in GitHub; never request it in chat.
 - Never run destructive production resets, test-data cleanup, or broad migrations as a shortcut.
 - Production deployment must be confirmed from Vercel deployment status and the deployed commit SHA, not inferred from a merged PR.
 
@@ -121,3 +121,18 @@ If something cannot be verified, write **NOT VERIFIED**. Do not fill gaps with a
 6. Then reconcile PR #151 against the now-current main and finish Phase Four as one independent vertical slice.
 
 **Do not claim any of these steps have happened until the GitHub/Supabase/Vercel evidence confirms them.**
+
+
+## Live resume checkpoint — 2026-12-01
+
+**Current main:** `bc7cb674fbcdc30e3c2934e8e6e030f31e21120d` (Vercel status success).
+
+**Phase Three #149 exact head:** `cbc0f7534aea489428433fe73c746154160b1b3d`, branch `release/evolution-phase-three-only`, 24 ahead / 0 behind main. Latest exact-head workflow #1845 has the full application/typecheck, Phase 2/3 source and disposable-Postgres tests, responsive browser acceptance and production build passing. The only failing job is the production-baseline ordered migration replay: the secret exists, but the configured host has no IPv4 DNS result. The schema-only production snapshot, restore and pending migration replay were skipped. The Vercel preview for this branch was READY on 2026-11-30. Do not merge or deploy until the owner updates the secret privately to the Supavisor Session pooler endpoint on port 5432 and the exact-head replay passes.
+
+**RLS reconciliation:** PR #132 targets an older migration file absent from #149. The #149 branch has the newer versioned-rubric migration with `evolution_private` trigger guards; the corresponding Phase 3.5 disposable PostgreSQL verification passed in run #1845. Do not say #132 itself was merged/included. Confirm no legacy migration path remains before closing that issue as superseded.
+
+**Phase Four:** PR #151 remains 4.1-only at head `430af5b001bcdffd30fa2056e32cd8c5dd4c9eb1`, and its branch is 10 ahead / 44 behind current main. It must not be merged directly. After Phase Three is released, create a clean Phase Four branch from current main, port/rebuild the verified 4.1 behavior, then complete manual evaluation, reason + immutable Manual provenance, six-dimension state handling, atomic save, idempotency, duplicate protection, and audited corrections as one independently releasable vertical slice.
+
+**Documentation branches:** #177 is 6 ahead / 0 behind with Vercel success and Actions run #1817 success; #176 is 1 ahead / 0 behind with Vercel success and Actions run #1814 success. Neither is merged as of this checkpoint.
+
+**Next action:** Owner privately replaces `SUPABASE_DB_URL` in GitHub Actions with the Supabase Dashboard → Connect → Supavisor Session pooler URI (port 5432). Then rerun only the latest #149 exact-head workflow and inspect the schema-only baseline + ordered replay result. Never paste the URI or password into chat. No production migration, merge, or deployment is authorized by this checkpoint.
