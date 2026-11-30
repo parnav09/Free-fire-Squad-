@@ -45,6 +45,10 @@ jobs:
           sudo service postgresql start
           sudo -u postgres psql -c "ALTER USER postgres WITH PASSWORD 'postgres';"
           PGPASSWORD=postgres createdb -h localhost -U postgres squad_os_ci
+      - name: Verify standalone Rubric & Role Weightage Editor schema against isolated disposable PostgreSQL
+        run: |
+          PGPASSWORD=postgres createdb -h localhost -U postgres squad_os_rubric_editor_ci
+          DATABASE_URL=postgresql://postgres:postgres@localhost:5432/squad_os_rubric_editor_ci bash scripts/verify-rubric-role-weight-editor-db.sh
       - name: Verify Evolution Phase 2.2 canonical session migration against isolated disposable PostgreSQL
         run: |
           PGPASSWORD=postgres createdb -h localhost -U postgres squad_os_phase_two_2_ci
