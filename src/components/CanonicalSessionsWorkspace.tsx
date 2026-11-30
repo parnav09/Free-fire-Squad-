@@ -11,6 +11,18 @@ type RosterMember = { id: string; membership_id_snapshot: string; player_user_id
 type ResultRow = { id: string; canonical_session_id: string; canonical_session_match_id: string|null; status: string; current_version_no: number; updated_at: string };
 type Props = { client: SupabaseClient|null; teamId: string; userId: string; membershipRole: string; members: Member[] };
 
+const readAllRows = async (queryForRange: (from:number,to:number)=>any): Promise<Row[]> => {
+  const rows: Row[] = [];
+  for (let from = 0; ; from += 500) {
+    const to = from + 499;
+    const {data,error} = await queryForRange(from,to);
+    if (error) throw error;
+    const page = (data || []) as Row[];
+    rows.push(...page);
+    if (page.length < 500) return rows;
+  }
+};
+
 const STATUSES = ["draft","scheduled","in_progress","awaiting_results","verified","closed","cancelled","archived"];
 const STATUS: Record<string,string> = {draft:"Draft",scheduled:"Scheduled",in_progress:"In progress",awaiting_results:"Awaiting results",verified:"Verified",closed:"Closed",cancelled:"Cancelled",archived:"Archived"};
 const TYPE: Record<string,string> = {scrim:"Scrim",tournament:"Tournament",training:"Training"};
@@ -92,12 +104,11 @@ export default function CanonicalSessionsWorkspace({client,teamId,userId,members
     if(!client||!teamId){setSessions([]);setLoading(false);return;}
     quiet?setRefreshing(true):setLoading(true); setError("");
     try{
-      const [ss,src]=await Promise.all([
-        client.from("canonical_sessions").select("*").eq("team_id",teamId).order("session_date",{ascending:false,nullsFirst:false}).order("created_at",{ascending:false}).limit(250),
-        client.from("canonical_session_sources").select("canonical_session_id,source_system,source_record_id").eq("team_id",teamId)
+      const [sessionRows,sourceRows]=await Promise.all([
+        readAllRows((from,to)=>client.from("canonical_sessions").select("*").eq("team_id",teamId).order("session_date",{ascending:false,nullsFirst:false}).order("created_at",{ascending:false}).order("id").range(from,to)),
+        readAllRows((from,to)=>client.from("canonical_session_sources").select("canonical_session_id,source_system,source_record_id").eq("team_id",teamId).order("canonical_session_id").order("source_system").order("source_record_id").range(from,to))
       ]);
-      if(ss.error)throw ss.error;if(src.error)throw src.error;
-      setSessions((ss.data||[]) as Session[]);setSources(src.data||[]);
+      setSessions(sessionRows as Session[]);setSources(sourceRows);
     }catch(e){setError(errText(e));}finally{setLoading(false);setRefreshing(false);}
   },[client,teamId]);
 
@@ -105,35 +116,40 @@ export default function CanonicalSessionsWorkspace({client,teamId,userId,members
     if(!client||!id)return;
     setBusy("loading-detail");setError("");
     try{
-      const [s,src,m,rh,rd,le,receipt,results]=await Promise.all([
+      const [sessionResult,sourceRows,matchRowsRaw,headerResult,roleRows,lifecycleRows,receiptResult,resultRowsRaw]=await Promise.all([
         client.from("canonical_sessions").select("*").eq("team_id",teamId).eq("id",id).single(),
-        client.from("canonical_session_sources").select("*").eq("team_id",teamId).eq("canonical_session_id",id),
-        client.from("canonical_session_matches").select("*").eq("team_id",teamId).eq("canonical_session_id",id).order("match_sequence"),
+        readAllRows((from,to)=>client.from("canonical_session_sources").select("*").eq("team_id",teamId).eq("canonical_session_id",id).order("source_system").order("source_record_id").range(from,to)),
+        readAllRows((from,to)=>client.from("canonical_session_matches").select("*").eq("team_id",teamId).eq("canonical_session_id",id).order("match_sequence").order("id").range(from,to)),
         client.from("canonical_session_rosters").select("*").eq("team_id",teamId).eq("canonical_session_id",id).maybeSingle(),
-        client.from("canonical_team_role_definitions").select("*").eq("team_id",teamId).eq("is_current",true).eq("is_active",true).order("role_name"),
-        canManage?client.from("canonical_session_lifecycle_events").select("*").eq("team_id",teamId).eq("canonical_session_id",id).order("changed_at",{ascending:false}):Promise.resolve({data:[],error:null}),
+        readAllRows((from,to)=>client.from("canonical_team_role_definitions").select("*").eq("team_id",teamId).eq("is_current",true).eq("is_active",true).order("role_name").order("id").range(from,to)),
+        canManage?readAllRows((from,to)=>client.from("canonical_session_lifecycle_events").select("*").eq("team_id",teamId).eq("canonical_session_id",id).order("changed_at",{ascending:false}).order("id").range(from,to)):Promise.resolve([]),
         canManage?client.from("canonical_session_result_submissions").select("*").eq("team_id",teamId).eq("canonical_session_id",id).maybeSingle():Promise.resolve({data:null,error:null}),
-        canManage?client.from("canonical_session_results").select("*").eq("team_id",teamId).eq("canonical_session_id",id):Promise.resolve({data:[],error:null})
+        canManage?readAllRows((from,to)=>client.from("canonical_session_results").select("*").eq("team_id",teamId).eq("canonical_session_id",id).order("id").range(from,to)):Promise.resolve([])
       ]);
-      for(const q of [s,src,m,rh,rd,le,receipt,results])if(q.error)throw q.error;
-      const matchRows=(m.data||[]) as Match[];const header=rh.data as Row|null;
-      const [rm,pa,ra,su]=await Promise.all([
-        client.from("canonical_session_roster_members").select("*").eq("team_id",teamId).eq("canonical_session_id",id).order("player_number_snapshot"),
-        canManage&&matchRows.length?client.from("canonical_session_match_participants").select("*").eq("team_id",teamId).eq("canonical_session_id",id):Promise.resolve({data:[],error:null}),
-        canManage&&matchRows.length?client.from("canonical_session_match_roles").select("*").eq("team_id",teamId).eq("canonical_session_id",id):Promise.resolve({data:[],error:null}),
-        canManage?client.from("canonical_session_substitutions").select("*").eq("team_id",teamId).eq("canonical_session_id",id).order("effective_at"):Promise.resolve({data:[],error:null})
+      if(sessionResult.error)throw sessionResult.error;if(headerResult.error)throw headerResult.error;if(receiptResult.error)throw receiptResult.error;
+      const matchRows=matchRowsRaw as Match[];const header=headerResult.data as Row|null;
+      const [rosterRows,participantRows,roleAssignments,substitutionRows]=await Promise.all([
+        readAllRows((from,to)=>client.from("canonical_session_roster_members").select("*").eq("team_id",teamId).eq("canonical_session_id",id).order("player_number_snapshot").order("membership_id_snapshot").range(from,to)),
+        canManage&&matchRows.length?readAllRows((from,to)=>client.from("canonical_session_match_participants").select("*").eq("team_id",teamId).eq("canonical_session_id",id).order("player_user_id").order("id").range(from,to)):Promise.resolve([]),
+        canManage&&matchRows.length?readAllRows((from,to)=>client.from("canonical_session_match_roles").select("*").eq("team_id",teamId).eq("canonical_session_id",id).order("player_user_id").order("id").range(from,to)):Promise.resolve([]),
+        canManage?readAllRows((from,to)=>client.from("canonical_session_substitutions").select("*").eq("team_id",teamId).eq("canonical_session_id",id).order("effective_at").order("id").range(from,to)):Promise.resolve([])
       ]);
-      for(const q of [rm,pa,ra,su])if(q.error)throw q.error;
-      const rr=(results.data||[]) as ResultRow[];const ids=rr.map(x=>x.id);
-      const [vers,events]=ids.length&&canManage?await Promise.all([
-        client.from("canonical_session_result_versions").select("*").eq("team_id",teamId).in("result_id",ids).order("version_no",{ascending:false}),
-        client.from("canonical_session_result_events").select("*").eq("team_id",teamId).in("result_id",ids).order("changed_at",{ascending:false})
-      ]):[{data:[],error:null},{data:[],error:null}];
-      if(vers.error)throw vers.error;if(events.error)throw events.error;
-      setDetail(s.data as Row);setSourceRows(src.data||[]);setMatches(matchRows);setRoster(rm.data||[]);
-      setRosterLocked(!!header||(rm.data||[]).length>0);setSelectedRosterIds((rm.data||[]).filter((x:Row)=>["selected","confirmed"].includes(x.selection_status)).map((x:Row)=>x.membership_id_snapshot));
-      setRoles(rd.data||[]);setRoleAssignments(ra.data||[]);setParticipations(pa.data||[]);setSubstitutions(su.data||[]);
-      setLifecycleEvents(le.data||[]);setSessionReceipt(!!receipt.data);setResultRows(rr);setResultVersions(vers.data||[]);setResultEvents(events.data||[]);
+      const rr=resultRowsRaw as ResultRow[];const ids=rr.map(x=>x.id);
+      const versionRows:Row[]=[];const eventRows:Row[]=[];
+      if(ids.length&&canManage){
+        for(let offset=0;offset<ids.length;offset+=100){
+          const batch=ids.slice(offset,offset+100);
+          const [versions,events]=await Promise.all([
+            readAllRows((from,to)=>client.from("canonical_session_result_versions").select("*").eq("team_id",teamId).in("result_id",batch).order("version_no",{ascending:false}).order("id").range(from,to)),
+            readAllRows((from,to)=>client.from("canonical_session_result_events").select("*").eq("team_id",teamId).in("result_id",batch).order("changed_at",{ascending:false}).order("id").range(from,to))
+          ]);
+          versionRows.push(...versions);eventRows.push(...events);
+        }
+      }
+      setDetail(sessionResult.data as Row);setSourceRows(sourceRows);setMatches(matchRows);setRoster(rosterRows);
+      setRosterLocked(!!header||rosterRows.length>0);setSelectedRosterIds(rosterRows.filter((x:Row)=>["selected","confirmed"].includes(x.selection_status)).map((x:Row)=>x.membership_id_snapshot));
+      setRoles(roleRows);setRoleAssignments(roleAssignments);setParticipations(participantRows);setSubstitutions(substitutionRows);
+      setLifecycleEvents(lifecycleRows);setSessionReceipt(!!receiptResult.data);setResultRows(rr);setResultVersions(versionRows);setResultEvents(eventRows);
       setEditTitle(s.data.title||"");setEditDate(s.data.session_date||"");setEditSeason(s.data.season_label||"");
       setActiveMatchId(matchRows[0]?.id||"");
     }catch(e){setError(errText(e));}finally{setBusy("");}
@@ -179,9 +195,9 @@ export default function CanonicalSessionsWorkspace({client,teamId,userId,members
     if(!client)return;setShowLink(true);setLinkLoading(true);setLinkRows([]);
     try{
       const table=linkType==="scrim"?"scrim_records":linkType==="tournament"?"tournament_cycles":"training_sessions";
-      const {data,error:e}=await client.from(table).select("*").eq("team_id",teamId).order("created_at",{ascending:false}).limit(100);
-      if(e)throw e;const linked=new Set(sources.filter(s=>s.source_system===linkType).map(s=>s.source_record_id));
-      setLinkRows((data||[]).filter((x:Row)=>!linked.has(x.id)));
+      const data=await readAllRows((from,to)=>client.from(table).select("*").eq("team_id",teamId).order("created_at",{ascending:false}).order("id").range(from,to));
+      const linked=new Set(sources.filter(s=>s.source_system===linkType).map(s=>s.source_record_id));
+      setLinkRows(data.filter((x:Row)=>!linked.has(x.id)));
     }catch(e){setError(errText(e));}finally{setLinkLoading(false);}
   };
   const linkSource=async(row:Row)=>{
