@@ -991,7 +991,7 @@ insert into public.daily_evolution_evaluations(
   '20000000-0000-4000-8000-000000000001',
   '20000000-0000-4000-8000-000000000001'
 );
-\\i :ROOT/supabase/migrations/20261202130000_retire_legacy_daily_evolution.sql
+\i :ROOT/supabase/migrations/20261202130000_retire_legacy_daily_evolution.sql
 rollback;
 SQL
 then
@@ -1011,7 +1011,7 @@ echo "PASS: legacy retirement migration aborts on non-empty Daily Evolution data
 
 # The expected-abort transaction rolled back its sentinel row; empty retirement must now succeed.
 psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -v ROOT="$ROOT" <<'SQL'
-\\i :ROOT/supabase/migrations/20261202130000_retire_legacy_daily_evolution.sql
+\i :ROOT/supabase/migrations/20261202130000_retire_legacy_daily_evolution.sql
 
 do $$
 begin
