@@ -44,7 +44,8 @@ const normalizeLiveCriteria=(rows:unknown):Row[]=>{
 const labelForRole=(key:string)=>({primary_rusher:"Primary Rusher",secondary_rusher:"Secondary Rusher",third_rusher_flanker:"Third Rusher / Flanker",sniper:"Sniper",sniper_igl:"Sniper",substitute_flex:"Substitute / Flex",other:"Other"} as Record<string,string>)[key]??key;
 
 export default function DailyEvolutionWorkspace({client,teamId,members,userId,membershipRole,timezone="Asia/Kolkata",onOpenRubric}:{client:SupabaseClient|null;teamId:string;members:Member[];userId:string;membershipRole:string;timezone?:string;onOpenRubric:()=>void}){
- const activeMembers=useMemo(()=>Array.isArray(members)?members.filter(m=>!!m&&m.status==="active"):[],[members]);
+ const safeMembers=Array.isArray(members)?members:[];
+ const activeMembers=useMemo(()=>safeMembers.filter(m=>!!m&&m.status==="active"),[safeMembers]);
  const [date,setDate]=useState(()=>todayFor(timezone));
  const [selectedMemberId,setSelectedMemberId]=useState("");
  const [assignments,setAssignments]=useState<Assignment[]>([]);
@@ -69,7 +70,7 @@ export default function DailyEvolutionWorkspace({client,teamId,members,userId,me
 
  const assignmentByMember=useMemo(()=>new Map((Array.isArray(assignments)?assignments:[]).filter(Boolean).map(a=>[a.team_member_id,a])),[assignments]);
  const evaluationByPlayer=useMemo(()=>new Map((Array.isArray(evaluations)?evaluations:[]).filter(Boolean).map(e=>[e.player_member_id,e])),[evaluations]);
- const canReview=membershipRole==="owner"||membershipRole==="coach"||assignments.some(a=>a.team_member_id===members.find(m=>m.user_id===userId)?.id&&a.igl_assignment!=="none");
+ const canReview=membershipRole==="owner"||membershipRole==="coach"||assignments.some(a=>a.team_member_id===safeMembers.find(m=>m.user_id===userId)?.id&&a.igl_assignment!=="none");
  const visibleMembers=useMemo(()=>canReview?activeMembers:activeMembers.filter(m=>m.user_id===userId),[canReview,activeMembers,userId]);
  const selectedMember=visibleMembers.find(m=>m.id===selectedMemberId)??visibleMembers[0]??null;
  const selectedAssignment=selectedMember?assignmentByMember.get(selectedMember.id):undefined;
