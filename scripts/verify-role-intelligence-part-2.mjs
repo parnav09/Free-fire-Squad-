@@ -8,6 +8,7 @@ const checks=[
 ["server confirms only active owner or coach assignments",()=>{assert.match(sql,/active_owner_or_coach_required/);assert.match(sql,/save_team_player_role_assignment/)}],
 ["recommendations include role fit and trade-offs",()=>{assert.match(ui,/STRENGTHS/);assert.match(ui,/TRADE-OFFS/);assert.match(ui,/Directional/)}],
 ["IGL recommendation is evidence based",()=>{for(const k of ["communication*.3","decision_making*.3","map_awareness*.2","coordination*.2"])assert.ok(ui.includes(k))}],
+["flex recommendations use measured dimensions only",()=>{assert.match(ui,/fit:\["communication","coordination","decision_making","role_execution"\]/);assert.doesNotMatch(ui,/k==="adaptability"\?s\.role_execution/)}],
 ["legacy evaluations are read only",()=>{assert.match(ui,/from\("daily_scores"\)/);assert.doesNotMatch(ui,/from\("daily_scores"\)\.(insert|update|delete)/)}],
 ["role intelligence is mounted in Players",()=>{assert.match(app,/RoleIntelligence/);assert.match(app,/section==="Players"/)}],
 ["mobile touch targets are at least 44px",()=>assert.match(css,/min-height:44px/)]
