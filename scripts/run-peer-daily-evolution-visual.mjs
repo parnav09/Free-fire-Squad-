@@ -1,0 +1,78 @@
+import assert from "node:assert/strict";
+import { spawn } from "node:child_process";
+import { mkdirSync } from "node:fs";
+import { resolve } from "node:path";
+import { setTimeout as delay } from "node:timers/promises";
+import { chromium } from "playwright";
+
+const root=process.cwd();
+const vite=spawn(process.execPath,[resolve(root,"node_modules/vite/bin/vite.js"),"--config","scripts/peer-daily-evolution-visual/vite.config.ts"],{cwd:root,stdio:["ignore","pipe","pipe"]});
+let output="";
+vite.stdout.on("data",chunk=>output+=chunk.toString());
+vite.stderr.on("data",chunk=>output+=chunk.toString());
+const base="http://127.0.0.1:4180/";
+const ready=async()=>{
+  for(let i=0;i<80;i++){
+    try{const response=await fetch(base);if(response.ok)return;}
+    catch{}
+    if(vite.exitCode!==null)throw new Error("Peer Daily Evolution visual harness exited early:\n"+output);
+    await delay(500);
+  }
+  throw new Error("Peer Daily Evolution visual harness did not start:\n"+output);
+};
+let browser;
+try{
+  await ready();
+  browser=await chromium.launch({headless:true});
+  mkdirSync(resolve(root,"test-results/peer-daily-evolution"),{recursive:true});
+  const viewports=[{name:"phone",width:390,height:844},{name:"tablet-portrait",width:768,height:1024},{name:"tablet-landscape",width:1024,height:768},{name:"laptop",width:1280,height:800},{name:"desktop",width:1440,height:900}];
+  for(const viewport of viewports){
+    const page=await browser.newPage({viewport:{width:viewport.width,height:viewport.height},deviceScaleFactor:1});
+    const pageErrors=[];
+    page.on("pageerror",error=>pageErrors.push(error.message));
+    await page.goto(base,{waitUntil:"networkidle"});
+    await page.locator(".peer-evolution-shell").waitFor({state:"visible"});
+    await page.locator(".peer-evolution-operations").waitFor({state:"visible"});
+    await page.locator(".peer-my-evolution").waitFor({state:"visible"});
+    const metrics=await page.evaluate(()=>({
+      width:window.innerWidth,
+      documentWidth:document.documentElement.scrollWidth,
+      bodyWidth:document.body.scrollWidth,
+      shortButtons:[...document.querySelectorAll(".peer-evolution-shell button,.peer-evolution-operations button,.peer-my-evolution button")].filter(el=>getComputedStyle(el).display!=="none").map(el=>Math.round(el.getBoundingClientRect().height)).filter(height=>height<44),
+      shortFields:[...document.querySelectorAll(".peer-evolution-shell select,.peer-evolution-shell textarea,.peer-evolution-operations input[type=time],.peer-my-evolution input,.peer-my-evolution select,.peer-my-evolution textarea")].filter(el=>getComputedStyle(el).display!=="none").map(el=>Math.round(el.getBoundingClientRect().height)).filter(height=>height<44)
+    }));
+    assert.ok(metrics.documentWidth<=metrics.width+1,viewport.name+" horizontal document overflow: "+JSON.stringify(metrics));
+    assert.ok(metrics.bodyWidth<=metrics.width+1,viewport.name+" horizontal body overflow: "+JSON.stringify(metrics));
+    assert.equal(metrics.shortButtons.length,0,viewport.name+" has undersized button hitboxes: "+JSON.stringify(metrics.shortButtons));
+    assert.equal(metrics.shortFields.length,0,viewport.name+" has undersized fields: "+JSON.stringify(metrics.shortFields));
+    await page.keyboard.press("Tab");
+    const focus=await page.evaluate(()=>({outline:getComputedStyle(document.activeElement).outlineStyle,width:getComputedStyle(document.activeElement).outlineWidth}));
+    assert.notEqual(focus.outline,"none",viewport.name+" keyboard focus outline missing");
+    await page.screenshot({path:resolve(root,"test-results/peer-daily-evolution/"+viewport.name+".png"),fullPage:true});
+    assert.deepEqual(pageErrors,[],viewport.name+" runtime errors");
+    await page.close();
+  }
+
+  const owner=await browser.newPage({viewport:{width:1280,height:800}});
+  await owner.goto(base,{waitUntil:"networkidle"});
+  await owner.getByRole("button",{name:/Rate Teammates/}).click();
+  for(let i=0;i<8;i++)await owner.locator(".peer-evolution-dimension select").nth(i).selectOption("8");
+  await owner.getByRole("button",{name:/Submit rating/}).click();
+  await owner.getByText("Rating submitted. This teammate has moved to your completed list.").waitFor({state:"visible"});
+  assert.equal(await owner.locator(".peer-evolution-completed-heading span").innerText(),"1","submitted teammate must move into completed list");
+  const saveCalls=await owner.evaluate(()=>((window as any).__peerCalls??[]).filter((call:any)=>call.name==="peer_evolution_save_submission").length);
+  assert.equal(saveCalls,1,"rating submit must call its owned RPC exactly once");
+  await owner.getByRole("button",{name:/View today's report/}).click();
+  await owner.getByText("ROLE & RUBRIC SNAPSHOT").waitFor({state:"visible"});
+  await owner.getByText("AUTOMATIC COACHING").waitFor({state:"visible"});
+  await owner.getByRole("button",{name:"Back to My Evolution"}).waitFor({state:"visible"});
+  await owner.getByRole("button",{name:"30D"}).click();
+  await owner.getByText("Sustained improvement").waitFor({state:"visible"});
+  const activityText=await owner.locator(".peer-operations-participants").innerText();
+  assert.doesNotMatch(activityText,/score|rating|feedback/i,"completion activity must not disclose evaluation content");
+  await owner.close();
+  console.log("Peer Daily Evolution responsive acceptance PASS: 390, 768, 1024, 1280, 1440; rating submission, completion activity privacy, report detail, trends, keyboard focus and 44px touch targets.");
+}finally{
+  if(browser)await browser.close();
+  vite.kill("SIGTERM");
+}
