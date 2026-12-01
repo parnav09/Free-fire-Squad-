@@ -932,7 +932,8 @@ reset role;
 set role postgres;
 # The real retirement migration must abort when legacy evaluation data exists.
 # Run it inside a disposable transaction: the expected exception rolls back the sentinel row.
-if psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -v ROOT="$ROOT" <<'SQL'
+guard_log="$(mktemp)"
+if psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -v ROOT="$ROOT" >"$guard_log" 2>&1 <<'SQL'
 begin;
 insert into public.daily_evolution_evaluations(
   team_id,player_member_id,player_user_id,evaluation_date,rubric_version_id,weight_set_id,
@@ -950,11 +951,19 @@ insert into public.daily_evolution_evaluations(
 rollback;
 SQL
 then
+  cat "$guard_log" >&2
+  rm -f "$guard_log"
   echo "FAIL: legacy retirement migration accepted non-empty Daily Evolution data" >&2
   exit 1
-else
-  echo "PASS: legacy retirement migration aborts on non-empty Daily Evolution data"
 fi
+if ! grep -q "legacy_daily_evolution_contains_data_retirement_aborted" "$guard_log"; then
+  cat "$guard_log" >&2
+  rm -f "$guard_log"
+  echo "FAIL: retirement migration failed for an unexpected reason" >&2
+  exit 1
+fi
+rm -f "$guard_log"
+echo "PASS: legacy retirement migration aborts on non-empty Daily Evolution data"
 
 # The expected-abort transaction rolled back its sentinel row; empty retirement must now succeed.
 \i :ROOT/supabase/migrations/20261202130000_retire_legacy_daily_evolution.sql
