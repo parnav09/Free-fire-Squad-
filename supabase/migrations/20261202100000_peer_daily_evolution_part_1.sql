@@ -69,7 +69,7 @@ create or replace function public.peer_evolution_guard_snapshot_update()
 returns trigger
 language plpgsql
 set search_path = ''
-as $
+as $$
 begin
   raise exception 'peer_evolution_snapshot_is_immutable' using errcode = '55000';
 end;
