@@ -46,3 +46,6 @@
 .peer-operations-error{border:1px solid rgba(202,131,112,.3);background:rgba(202,131,112,.08);color:#e1b1a4}
 .peer-operations-notice{background:rgba(121,169,161,.08);color:#b7d1c9}
 @media(max-width:640px){.peer-operations-slots{grid-template-columns:1fr}.peer-operations-participants{grid-template-columns:1fr}.peer-evolution-operations-head{flex-direction:column}.peer-operations-title{flex-wrap:wrap}}
+
+.peer-operations-notification-actions{display:flex;flex-wrap:wrap;gap:7px;margin-top:8px}
+.peer-operations-notification-actions button:first-child{border-color:#5b887b;background:#1a302a;color:#c9e2d8}
