@@ -1,0 +1,25 @@
+import {readFileSync} from "node:fs";
+import assert from "node:assert/strict";
+const app=readFileSync("src/App.tsx","utf8");
+const ui=readFileSync("src/components/DailyEvolutionWorkspace.tsx","utf8");
+const css=readFileSync("src/components/DailyEvolutionWorkspace.css","utf8");
+const sql=readFileSync("supabase/migrations/20261201150000_daily_evolution_workspace.sql","utf8");
+const rubric=readFileSync("src/lib/rubric-editor.ts","utf8");
+const checks=[
+ ["eight canonical dimensions",()=>assert.equal((rubric.match(/key: "(communication|coordination_trade_support|decision_making|positioning|map_awareness_rotation|role_execution|adaptability_response|team_discipline_review)"/g)||[]).length,8)],
+ ["Daily Evolution first, Rubric Studio second",()=>{assert.match(app,/section==="Evolution"\?\s*<DailyEvolutionWorkspace/);assert.match(app,/Daily Evolution<\/button><button[^>]*>Rubric Studio/)}],
+ ["Rubric Studio reachable from More",()=>assert.match(app,/\["Rubric Studio","Sessions","Evaluation"/)],
+ ["legacy Evaluation no longer contains Rubric Studio",()=>{const i=app.indexOf('{section==="Evaluation"');assert.ok(i>0);assert.doesNotMatch(app.slice(i,i+3500),/<RubricRoleWeightEditor/)}],
+ ["legacy daily_scores remain separate",()=>{assert.doesNotMatch(ui,/daily_scores/);assert.match(app,/from\("daily_scores"\)/)}],
+ ["both scoring methods shown",()=>{assert.match(ui,/ROLE-WEIGHTED SCORE/);assert.match(ui,/SIMPLE AVERAGE/);assert.match(sql,/score_weighted/);assert.match(sql,/score_average/)}],
+ ["missing ratings stay unrated",()=>{assert.match(ui,/Not rated/);assert.match(ui,/rated dimensions only/)}],
+ ["IGL overlay remains additional to 8 dimensions",()=>{assert.match(ui,/IGL LEADERSHIP OVERLAY/);assert.match(ui,/do not change the count of 8 core dimensions/)}],
+ ["rubric and role snapshots stored",()=>{assert.match(sql,/rubric_snapshot jsonb not null/);assert.match(sql,/role_snapshot jsonb not null/)}],
+ ["owner coach and assigned IGL can review",()=>{assert.match(sql,/membership_role in \('owner','coach'\)/);assert.match(sql,/igl_assignment in \('primary','secondary'\)/)}],
+ ["review history append-only",()=>assert.match(sql,/daily_evolution_reviews_are_append_only/)],
+ ["writes use guarded RPCs",()=>{assert.match(sql,/revoke all on public\.daily_evolution_evaluations,public\.daily_evolution_ratings,public\.daily_evolution_reviews from anon,authenticated/);assert.match(sql,/review_daily_evolution_evaluation/)}],
+ ["responsive touch targets",()=>assert.match(css,/min-height:44px/)],
+ ["legacy scores are not rewritten",()=>assert.doesNotMatch(sql,/update public\.daily_scores|delete from public\.daily_scores|truncate/i)]
+];
+for(const [name,run] of checks){run();console.log("PASS",name)}
+console.log("Daily Evolution source-contract checks:",checks.length);
