@@ -355,7 +355,7 @@ begin
     '10000000-0000-4000-8000-000000000001',
     now_ist,true,(now_ist+interval '1 minute')::time,true,(now_ist+interval '2 minutes')::time,true
   );
-end $;
+end $$;
 reset role;
 
 -- The evaluator has completed only 1/3 targets at this point. A reminder must still be created.
@@ -376,7 +376,7 @@ begin
       where message ilike '%score%' or message ilike '%rating%' or message ilike '%feedback%') then
     raise exception 'reminder notification must not contain rating content';
   end if;
-end $;
+end $$;
 
 -- Complete every remaining N-1 target; later enabled slots must not create another reminder.
 set role authenticated;
@@ -403,7 +403,7 @@ begin
     date_trunc('minute',now() at time zone 'Asia/Kolkata')::time,true,
     (date_trunc('minute',now() at time zone 'Asia/Kolkata')::time+interval '1 minute')::time,true
   );
-end $;
+end $$;
 reset role;
 select public.peer_evolution_run_reminders();
 do $$
@@ -421,7 +421,7 @@ begin
   if not (activity->'participants') @? '$[*] ? (@.status == "Completed Today" && @.completed == 3 && @.expected == 3)' then
     raise exception 'completion activity must show the full N-1 completion state';
   end if;
-end $;
+end $$;
 
 -- A non-owner may view settings/activity but cannot alter the reminder schedule.
 set role authenticated;
@@ -438,7 +438,7 @@ begin
     raise exception 'non-owner unexpectedly changed reminder settings';
   exception when insufficient_privilege then null;
   end;
-end $;
+end $$;
 reset role;
 SQL
 
