@@ -182,7 +182,7 @@ select set_config('test.owned_assignment_id',(
 ),false);
 set role authenticated;
 select set_config('request.jwt.claim.sub','20000000-0000-4000-8000-000000000001',false);
-do $
+do $$
 declare assignment uuid := current_setting('test.owned_assignment_id')::uuid;
   result jsonb;
 begin
@@ -202,14 +202,14 @@ begin
     '{"communication":8,"coordination_trade_support":8,"decision_making":7,"positioning":6,"map_awareness_rotation":8,"role_execution":7,"adaptability_response":8,"team_discipline_review":7}'::jsonb,
     '{"communication":"clear calls"}'::jsonb,'edited teammate feedback','submitted'
   );
-end $;
+end $$;
 reset role;
-do $
+do $$
 begin
   if (select count(*) from public.peer_evolution_submissions)<>1 then
     raise exception 'editing must not create a second evaluator-target submission';
   end if;
-end $;
+end $$;
 
 -- A different evaluator cannot submit against another player's assignment.
 select set_config('test.foreign_assignment_id',(
@@ -221,7 +221,7 @@ select set_config('test.foreign_assignment_id',(
 ),false);
 set role authenticated;
 select set_config('request.jwt.claim.sub','20000000-0000-4000-8000-000000000002',false);
-do $
+do $$
 declare assignment uuid := current_setting('test.foreign_assignment_id')::uuid;
 begin
   begin
@@ -352,7 +352,7 @@ begin
 end $$;
 reset role;
 
-do $peer_final$
+do $$peer_final$
 begin
   if (select count(*) from public.peer_evolution_report_snapshots where target_user_id='20000000-0000-4000-8000-000000000002')<>2 then
     raise exception 'editing a submitted rating must append a new immutable report version';
@@ -565,7 +565,7 @@ SQL
 psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f "$ROOT/supabase/migrations/20261202130000_retire_legacy_daily_evolution.sql"
 
 psql "$DATABASE_URL" -v ON_ERROR_STOP=1 <<'SQL'
-do $
+do $$
 begin
   if to_regclass('public.daily_evolution_evaluations') is not null
      or to_regclass('public.daily_evolution_ratings') is not null
@@ -588,7 +588,7 @@ begin
      or to_regclass('public.peer_evolution_report_snapshots') is null then
     raise exception 'Rubric, peer Daily Evolution or unrelated legacy object missing after retirement';
   end if;
-end $;
+end $$;
 SQL
 
 echo "PASS peer Daily Evolution: dynamic 4/5/10 rosters, independent ownership, N-1 assignments, three-peer threshold, /80 aggregation, anonymous feedback themes, 88 coaching entries and immutable report versions."
