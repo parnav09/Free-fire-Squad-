@@ -160,7 +160,7 @@ begin
       select 1 from public.peer_evolution_assignments a
       join public.peer_evolution_days d on d.id=a.day_id
       where d.team_id=team
-      group by a.evaluator_member_id having count(*)<>(select count(*) from public.peer_evolution_days x cross join lateral jsonb_array_elements(x.roster_snapshot) r where x.team_id=team)
+      group by a.evaluator_member_id having count(*)<>(select jsonb_array_length(x.roster_snapshot)-1 from public.peer_evolution_days x where x.team_id=team)
     ) then raise exception 'evaluator does not have N-1 assignments for %',team; end if;
   end loop;
 end $$;
