@@ -112,7 +112,7 @@ do $$ begin
  end;
 end $$;
 reset role;
-do $ begin
+do $$ begin
  if (select count(*) from public.daily_evolution_reviews)<>3 then raise exception 'authorized review history count mismatch'; end if;
  if has_table_privilege('authenticated','public.daily_evolution_reviews','UPDATE')
     or has_table_privilege('authenticated','public.daily_evolution_reviews','DELETE') then
