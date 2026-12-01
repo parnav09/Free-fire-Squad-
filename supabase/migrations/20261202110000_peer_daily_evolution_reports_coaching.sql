@@ -77,7 +77,7 @@ as $$
     select t.theme_key
     from themes t
     where (select count(*) from comments c
-      where exists(select 1 from unnest(t.terms) term where c.body like '%'||term||'%')) >= 2
+      where exists(select 1 from unnest(t.terms) as terms(pattern) where c.body like '%'||terms.pattern||'%')) >= 2
   )
   select jsonb_build_object('themes',coalesce(jsonb_agg(jsonb_build_object('theme',theme_key) order by theme_key),'[]'::jsonb))
   from shared;
@@ -127,8 +127,14 @@ begin
     group by k.dimension_key
   ) x;
 
-  select round(sum((value #>> '{}')::numeric),2) into v_score
-  from jsonb_each(v_averages);
+  select round(sum(x.dimension_average),2) into v_score
+  from (
+    select avg((s.ratings->>k.dimension_key)::numeric) as dimension_average
+    from public.peer_evolution_submissions s
+    cross join unnest(v_keys) as k(dimension_key)
+    where s.day_id=p_day_id and s.target_user_id=p_target_user_id and s.status='submitted'
+    group by k.dimension_key
+  ) x;
 
   select r.value into v_role
   from jsonb_array_elements(v_day.roster_snapshot) r(value)
