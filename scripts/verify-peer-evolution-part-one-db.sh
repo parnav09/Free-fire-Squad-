@@ -16,6 +16,10 @@ grant usage on schema auth to authenticated;
 grant execute on function auth.uid() to authenticated;
 
 create table public.teams(id uuid primary key,owner_id uuid references auth.users(id),deletion_scheduled_at timestamptz);
+create table public.daily_scores(id uuid primary key,score integer not null);
+insert into public.daily_scores(id,score)
+select gen_random_uuid(),n from generate_series(1,6) n;
+create table public.daily_score_feedback(id uuid primary key,feedback text not null);
 create table public.team_members(
   id uuid primary key,
   team_id uuid not null references public.teams(id),
@@ -111,6 +115,7 @@ cross join (values
 ) d(key);
 SQL
 
+psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f "$ROOT/supabase/migrations/20261201150000_daily_evolution_workspace.sql"
 psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f "$ROOT/supabase/migrations/20261202100000_peer_daily_evolution_part_1.sql"
 psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f "$ROOT/supabase/migrations/20261202110000_peer_daily_evolution_reports_coaching.sql"
 psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f "$ROOT/supabase/migrations/20261202120000_peer_daily_evolution_reminders_activity.sql"
@@ -559,6 +564,35 @@ begin
   end;
 end $$;
 reset role;
+SQL
+
+psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f "$ROOT/supabase/migrations/20261202130000_retire_legacy_daily_evolution.sql"
+
+psql "$DATABASE_URL" -v ON_ERROR_STOP=1 <<'SQL'
+do $
+begin
+  if to_regclass('public.daily_evolution_evaluations') is not null
+     or to_regclass('public.daily_evolution_ratings') is not null
+     or to_regclass('public.daily_evolution_reviews') is not null then
+    raise exception 'legacy Daily Evolution tables remain after retirement';
+  end if;
+  if to_regprocedure('public.save_daily_evolution_evaluation(uuid,uuid,date,jsonb,jsonb,jsonb,text)') is not null
+     or to_regprocedure('public.review_daily_evolution_evaluation(uuid,text,text)') is not null
+     or to_regprocedure('public.daily_evolution_can_view(uuid,uuid)') is not null
+     or to_regprocedure('public.daily_evolution_can_review(uuid)') is not null then
+    raise exception 'legacy Daily Evolution RPCs remain after retirement';
+  end if;
+  if (select count(*) from public.daily_scores)<>6 then
+    raise exception 'legacy Daily Scores rows were not preserved';
+  end if;
+  if to_regclass('public.daily_score_feedback') is null
+     or to_regclass('public.rubric_editor_versions') is null
+     or to_regclass('public.rubric_editor_role_weight_sets') is null
+     or to_regclass('public.peer_evolution_days') is null
+     or to_regclass('public.peer_evolution_report_snapshots') is null then
+    raise exception 'Rubric, peer Daily Evolution or unrelated legacy object missing after retirement';
+  end if;
+end $;
 SQL
 
 echo "PASS peer Daily Evolution: dynamic 4/5/10 rosters, independent ownership, N-1 assignments, three-peer threshold, /80 aggregation, anonymous feedback themes, 88 coaching entries and immutable report versions."
