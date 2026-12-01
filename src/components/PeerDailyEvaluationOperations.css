@@ -61,7 +61,7 @@
 .peer-operations-aggregate-count{display:flex;align-items:baseline;gap:8px;flex-wrap:wrap}
 .peer-operations-aggregate-count strong{font-size:20px;color:#d5e5df;font-variant-numeric:tabular-nums}
 .peer-operations-aggregate-count span{font-size:10px;color:#91a2a7}
-.peer-operations-aggregate-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.peer-operations-aggregate-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px}
 .peer-operations-aggregate-grid>div{display:grid;gap:5px;padding:9px;border:1px solid rgba(148,163,184,.1);border-radius:8px}
 .peer-operations-aggregate-grid b{font-size:17px;color:#d5e1e0;font-variant-numeric:tabular-nums}
 .peer-operations-aggregate-grid span{letter-spacing:0;text-transform:none}
