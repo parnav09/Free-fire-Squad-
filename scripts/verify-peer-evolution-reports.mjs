@@ -124,6 +124,7 @@ test("Part 10 activity and in-app reminders do not include evaluation content", 
   assert.match(operations,/Privacy notice: this board reveals who has or has not evaluated whom/);
   assert.match(operations,/peer_evolution_get_activity/);
   assert.match(operations,/peer_evolution_get_my_notifications/);
+  assert.match(operations,/Push delivery is not configured; private in-app reminders are active/);
   assert.match(operations,/Only the Team Owner can change reminder times/);
   assert.match(operationsCss,/@media\(max-width:640px\)/);
   assert.match(databaseAcceptance,/partial submissions must still trigger one idempotent reminder/);
