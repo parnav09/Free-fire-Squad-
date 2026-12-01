@@ -98,8 +98,8 @@ select public.peer_evolution_ensure_day('10000000-0000-4000-8000-000000000002');
 select public.peer_evolution_ensure_day('10000000-0000-4000-8000-000000000003');
 reset role;
 
-do $$
-expected integer;
+do $
+declare expected integer;
   team uuid;
   actual integer;
 begin
@@ -131,9 +131,9 @@ end $$;
 -- One evaluator can read only their own assignment list and save/edit only their own pair.
 set role authenticated;
 select set_config('request.jwt.claim.sub','20000000-0000-4000-8000-000000000001',false);
-do $$
+do $
 declare assignment uuid;
-declare result jsonb;
+  result jsonb;
 begin
   select a.id into assignment
   from public.peer_evolution_assignments a
@@ -278,8 +278,8 @@ end $$;
 -- Recipient-only report access and trend gaps: one valid report is insufficient history, not a zero trend.
 set role authenticated;
 select set_config('request.jwt.claim.sub','20000000-0000-4000-8000-000000000002',false);
-do $$
-result jsonb;
+do $
+declare result jsonb;
   trends jsonb;
 begin
   result:=public.peer_evolution_get_my_evolution('10000000-0000-4000-8000-000000000001');
