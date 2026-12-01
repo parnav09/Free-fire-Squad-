@@ -199,7 +199,7 @@ $initial_activity$;
 reset role;
 set role postgres;
 
-do $
+do $$
 declare expected integer;
   team uuid;
   actual integer;
@@ -657,7 +657,7 @@ begin
       where message ilike '%score%' or message ilike '%feedback%' or message ~ '[0-9]+([.][0-9]+)?/80') then
     raise exception 'reminder notification must not contain rating content';
   end if;
-end $;
+end $$;
 set role authenticated;
 select set_config('request.jwt.claim.sub','20000000-0000-4000-8000-000000000001',false);
 do $partial_activity$
@@ -809,7 +809,7 @@ begin
   if not (ten_activity->'participants') @? '$[*] ? (@.completed == 9 && @.expected == 9)' then
     raise exception '10-player evaluator must complete exactly 9/9';
   end if;
-end $;
+end $$;
 
 -- After the final configured slot, only incomplete evaluators show Not Completed Today.
 set role authenticated;
@@ -899,7 +899,7 @@ reset role;
 set role postgres;
 \i "$ROOT/supabase/migrations/20261202130000_retire_legacy_daily_evolution.sql"
 
-do $
+do $$
 begin
   if to_regclass('public.daily_evolution_evaluations') is not null
      or to_regclass('public.daily_evolution_ratings') is not null
