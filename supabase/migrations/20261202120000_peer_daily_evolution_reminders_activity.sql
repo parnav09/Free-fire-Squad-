@@ -80,6 +80,7 @@ begin
   if not found then
     return jsonb_build_object(
       'timezone','Asia/Kolkata',
+      'can_edit',exists(select 1 from public.teams t where t.id=p_team_id and t.owner_id=auth.uid()),
       'slots',jsonb_build_array(
         jsonb_build_object('key','slot_1','time','12:00','enabled',true),
         jsonb_build_object('key','slot_2','time','15:00','enabled',true),
@@ -89,6 +90,7 @@ begin
   end if;
   return jsonb_build_object(
     'timezone',v_settings.timezone,
+    'can_edit',exists(select 1 from public.teams t where t.id=p_team_id and t.owner_id=auth.uid()),
     'slots',jsonb_build_array(
       jsonb_build_object('key','slot_1','time',to_char(v_settings.slot_1_time,'HH24:MI'),'enabled',v_settings.slot_1_enabled),
       jsonb_build_object('key','slot_2','time',to_char(v_settings.slot_2_time,'HH24:MI'),'enabled',v_settings.slot_2_enabled),
