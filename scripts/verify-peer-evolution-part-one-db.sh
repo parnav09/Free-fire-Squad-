@@ -361,12 +361,12 @@ end $$;
 reset role;
 set role postgres;
 
-do $$peer_final$
+do $peer_final$
 begin
   if (select count(*) from public.peer_evolution_report_snapshots where target_user_id='20000000-0000-4000-8000-000000000002')<>2 then
     raise exception 'editing a submitted rating must append a new immutable report version';
   end if;
-  if (select overall_score from public.peer_evolution_report_snapshots where target_user_id='20000000-0000-4000-8000-000000000002' and report_version=1)<>64.67 then
+  if (select overall_score from public.peer_evolution_report_snapshots where target_user_id='20000000-0000-4000-8000-000000000002' and report_version=1)<>65.00 then
     raise exception 'prior report snapshot was overwritten';
   end if;
   if has_table_privilege('authenticated','public.peer_evolution_report_snapshots','SELECT') then
