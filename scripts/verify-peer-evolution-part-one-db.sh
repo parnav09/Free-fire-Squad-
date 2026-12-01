@@ -27,6 +27,10 @@ create table public.team_members(
   assigned_role text,
   joined_at timestamptz not null default now()
 );
+create table public.rubric_editor_dimensions(dimension_key text primary key);
+insert into public.rubric_editor_dimensions(dimension_key) values
+ ('communication'),('coordination_trade_support'),('decision_making'),('positioning'),
+ ('map_awareness_rotation'),('role_execution'),('adaptability_response'),('team_discipline_review');
 create table public.rubric_editor_versions(
   id uuid primary key default gen_random_uuid(),
   team_id uuid not null references public.teams(id),
