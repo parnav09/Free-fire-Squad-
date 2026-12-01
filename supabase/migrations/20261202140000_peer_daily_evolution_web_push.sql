@@ -15,7 +15,7 @@ create table private.peer_evolution_push_subscriptions (
   expiration_time timestamptz,
   created_at timestamptz not null default now(),
   updated_at timestamptz not null default now(),
-  unique(team_id, endpoint)
+  unique(team_id, user_id)
 );
 create index peer_evolution_push_subscriptions_user_team_idx
   on private.peer_evolution_push_subscriptions(user_id,team_id);
@@ -77,7 +77,8 @@ begin
   ) values(
     p_team_id,v_user_id,p_endpoint,p_p256dh,p_auth_key,p_expiration_time,now()
   )
-  on conflict(team_id,endpoint) do update set
+  on conflict(team_id,user_id) do update set
+    endpoint=excluded.endpoint,
     p256dh=excluded.p256dh,
     auth_key=excluded.auth_key,
     expiration_time=excluded.expiration_time,
@@ -136,8 +137,8 @@ begin
     join private.peer_evolution_push_subscriptions ps
       on ps.team_id=rd.team_id and ps.user_id=rd.evaluator_user_id
       and (ps.expiration_time is null or ps.expiration_time>now())
-    where (rd.push_status in ('pending','retry') and coalesce(rd.push_next_attempt_at,rd.created_at)<=now())
-       or (rd.push_status='sending' and rd.push_claimed_at<now()-interval '5 minutes')
+    where ((rd.push_status in ('pending','retry') and coalesce(rd.push_next_attempt_at,rd.created_at)<=now())
+       or (rd.push_status='sending' and rd.push_claimed_at<now()-interval '5 minutes'))
       and exists(select 1 from public.peer_evolution_days d where d.id=rd.day_id
         and (select count(*) from public.peer_evolution_assignments a
              where a.day_id=rd.day_id and a.evaluator_user_id=rd.evaluator_user_id)
@@ -357,9 +358,9 @@ begin
   execute 'select net.http_post(url := $1, headers := $2, body := $3)'
     using v_url,
       jsonb_build_object('Content-Type','application/json','x-peer-evolution-push-cron-secret',v_secret),
-      '{}'::jsonb;
+      '{"action":"scheduled_delivery"}'::jsonb;
 end;
-$$;
+$;
 
 revoke all on function public.peer_evolution_register_push_subscription(uuid,text,text,text,timestamptz) from public,anon;
 revoke all on function public.peer_evolution_unregister_push_subscription(uuid,text) from public,anon;
