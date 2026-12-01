@@ -15,7 +15,8 @@ export default function RubricRoleWeightEditor({client,teamId,membershipRole}:{c
  const [rubric,setRubric]=useState<Row|null>(null),[versions,setVersions]=useState<Row[]>([]),[versionId,setVersionId]=useState("");
  const [criteria,setCriteria]=useState<Criterion[]>(emptyCriteria);
  const [title,setTitle]=useState("Squad Performance Rubric"),[description,setDescription]=useState("Team rubric for structured player-development reviews.");
- const [role,setRole]=useState<RubricEditorRole>("primary_rusher"),[sets,setSets]=useState<Row[]>([]),[setId,setSetId]=useState(""),[weights,setWeights]=useState<Record<string,string>>({});\n const [activePanel,setActivePanel]=useState<"criteria"|"weights">("criteria");
+ const [role,setRole]=useState<RubricEditorRole>("primary_rusher"),[sets,setSets]=useState<Row[]>([]),[setId,setSetId]=useState(""),[weights,setWeights]=useState<Record<string,string>>({});
+ const [activePanel,setActivePanel]=useState<"criteria"|"weights">("criteria");
  const selectedVersion=versions.find(v=>v.id===versionId)??null;
  const selectedSet=sets.find(s=>s.id===setId&&s.role_key===role&&s.rubric_version_id===versionId)??null;
  const applicable=useMemo(()=>RUBRIC_EDITOR_DIMENSIONS.filter(d=>d.applicableRoles.includes(role)),[role]);
