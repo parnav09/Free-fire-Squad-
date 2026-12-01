@@ -52,7 +52,7 @@ export default function DailyEvolutionWorkspace({client,teamId,members,userId,me
  const selectedSnapshotCriteria=(selectedEvaluation?.rubric_snapshot?.criteria??[]) as Criterion[];
  const roleWeightSet=weightSets.find(s=>s.role_key===selectedRole&&s.rubric_version_id===activeVersion?.id&&s.lifecycle_status==="active");
  const selectedWeights=roleWeightSet?weightsBySet[roleWeightSet.id]??{}:{};
- const currentCriteria=(selectedEvaluation?selectedSnapshotCriteria:criteria) as Criterion[];
+ const currentCriteria=(selectedEvaluation?selectedSnapshotCriteria:criteria.map(c=>({...c,weight_basis_points:selectedWeights[c.dimension_key]??0}))) as Criterion[];
  const canReview=membershipRole==="owner"||membershipRole==="coach"||assignments.some(a=>a.team_member_id===members.find(m=>m.user_id===userId)?.id&&a.igl_assignment!=="none");
  const isCompleted=selectedEvaluation?.status==="completed";
  const canEditDraft=!selectedEvaluation||selectedEvaluation.status==="draft"&&selectedEvaluation.created_by===userId;
