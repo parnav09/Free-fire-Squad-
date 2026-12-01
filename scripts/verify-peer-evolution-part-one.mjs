@@ -10,14 +10,15 @@ const ui = readFileSync("src/components/PeerDailyEvaluationWorkspace.tsx", "utf8
 const css = readFileSync("src/components/PeerDailyEvaluationWorkspace.css", "utf8");
 
 test("legacy retirement is guarded, non-cascading and preserves unrelated feature data", () => {
-  assert.match(retirement,/if exists\\(select 1 from public\\.daily_evolution_evaluations\\)/i);
-  assert.match(retirement,/legacy_daily_evolution_contains_data_retirement_aborted/);
-  assert.doesNotMatch(retirement,/\\bcascade\\b/i);
-  assert.doesNotMatch(retirement,/drop table[^;]*(rubric_editor_|daily_scores|daily_score_feedback|character|pet|tournament|teams)/i);
-  assert.match(databaseAcceptance,/legacy retirement migration accepted non-empty Daily Evolution data/);
-  assert.match(databaseAcceptance,/legacy retirement migration aborts on non-empty Daily Evolution data/);
-  assert.match(databaseAcceptance,/daily_scores\)<>6/);
-  assert.match(databaseAcceptance,/Rubric, peer Daily Evolution or unrelated legacy object missing after retirement/);
+  assert.ok(retirement.includes("if exists(select 1 from public.daily_evolution_evaluations)"));
+  assert.ok(retirement.includes("legacy_daily_evolution_contains_data_retirement_aborted"));
+  assert.ok(!retirement.toLowerCase().includes("cascade"));
+  const droppedTables = retirement.split("\\n").filter(line => line.trim().toLowerCase().startsWith("drop table"));
+  assert.ok(droppedTables.every(line => !/rubric_editor_|daily_scores|daily_score_feedback|character|pet|tournament|teams/i.test(line)));
+  assert.ok(databaseAcceptance.includes("legacy retirement migration accepted non-empty Daily Evolution data"));
+  assert.ok(databaseAcceptance.includes("legacy retirement migration aborts on non-empty Daily Evolution data"));
+  assert.ok(databaseAcceptance.includes("select count(*) from public.daily_scores)<>6"));
+  assert.ok(databaseAcceptance.includes("Rubric, peer Daily Evolution or unrelated legacy object missing after retirement"));
 });
 
 test("peer model uses one isolated namespace and does not create duplicates", () => {
