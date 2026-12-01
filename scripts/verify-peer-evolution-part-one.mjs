@@ -48,6 +48,7 @@ test("Activity Board UI renders the Not Completed Today aggregate without exposi
   assert.match(activityUi, /peer_evolution_get_activity/);
   assert.match(activityCss, /aggregate-grid/);
   assert.match(activityCss, /repeat\(4,minmax\(0,1fr\)\)/);
+  assert.ok(activityCss.lastIndexOf("@media(max-width:640px)")>activityCss.lastIndexOf(".peer-operations-aggregate-grid{display:grid"),"mobile two-column override must follow the desktop four-column rule");
   assert.doesNotMatch(activityUi, /evaluator_user_id|target_user_id|evaluator_name|player_number/);
 });
 
