@@ -35,8 +35,15 @@ create table public.rubric_editor_dimensions(dimension_key text primary key);
 insert into public.rubric_editor_dimensions(dimension_key) values
  ('communication'),('coordination_trade_support'),('decision_making'),('positioning'),
  ('map_awareness_rotation'),('role_execution'),('adaptability_response'),('team_discipline_review');
+create table public.rubric_editor_rubrics(
+  id uuid primary key default gen_random_uuid(),
+  team_id uuid not null references public.teams(id),
+  rubric_key text not null
+);
+insert into public.rubric_editor_rubrics(team_id,rubric_key) select id,'team_performance' from public.teams;
 create table public.rubric_editor_versions(
   id uuid primary key default gen_random_uuid(),
+  rubric_id uuid not null references public.rubric_editor_rubrics(id),
   team_id uuid not null references public.teams(id),
   version_number integer not null,
   title text not null,
@@ -93,8 +100,8 @@ select
 from (values (1,4),(2,5),(3,10)) t(n,capacity)
 cross join lateral generate_series(1,t.capacity) m(n);
 
-insert into public.rubric_editor_versions(team_id,version_number,title,lifecycle_status)
-select id,1,'Peer CI rubric','active' from public.teams;
+insert into public.rubric_editor_versions(rubric_id,team_id,version_number,title,lifecycle_status)
+select r.id,r.team_id,1,'Peer CI rubric','active' from public.rubric_editor_rubrics r;
 insert into public.rubric_editor_criteria(rubric_version_id,team_id,dimension_key,dimension_definition_version,criteria_guidance,rating_anchors,role_guidance,sort_order)
 select v.id,v.team_id,d.key,1,'CI criteria for '||d.key,
        (select jsonb_object_agg(n::text,'Anchor '||n) from generate_series(0,10) n),
