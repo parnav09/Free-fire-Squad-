@@ -8,6 +8,7 @@ const operations=readFileSync("src/components/PeerDailyEvaluationOperations.tsx"
 const serviceWorker=readFileSync("public/sw.js","utf8");
 const config=readFileSync("supabase/config.toml","utf8");
 const database=readFileSync("scripts/verify-peer-evolution-part-one-db.sh","utf8");
+const reminderMigration=readFileSync("supabase/migrations/20261202120000_peer_daily_evolution_reminders_activity.sql","utf8");
 
 test("Web Push subscriptions are private, RLS-protected and ownership-validated",()=>{
   assert.match(migration,/create table peer_private\.peer_evolution_push_subscriptions/);
@@ -21,7 +22,7 @@ test("Web Push subscriptions are private, RLS-protected and ownership-validated"
 });
 
 test("push queue is idempotent, team-scoped, completion-gated and concurrency-safe",()=>{
-  assert.match(migration,/unique\(day_id,evaluator_user_id,slot_key\)/);
+  assert.match(reminderMigration,/unique\(day_id,evaluator_user_id,slot_key\)/);
   assert.match(migration,/for update of rd skip locked/);
   assert.match(migration,/jsonb_array_length\(d\.roster_snapshot\)-1/);
   assert.match(migration,/push_status='cancelled'/);
@@ -40,9 +41,9 @@ test("IST reminders queue push only while at least one N-1 rating remains",()=>{
   assert.match(migration,/v_expected:=jsonb_array_length\(v_day\.roster_snapshot\)-1/);
   assert.match(migration,/v_assigned<>v_expected or v_expected=0 or v_completed>=v_expected/);
   assert.match(migration,/Asia\/Kolkata/);
-  assert.match(migration,/slot_1_time time not null default time '12:00'/);
-  assert.match(migration,/slot_2_time time not null default time '15:00'/);
-  assert.match(migration,/slot_3_time time not null default time '21:00'/);
+  assert.match(reminderMigration,/slot_1_time time not null default time '12:00'/);
+  assert.match(reminderMigration,/slot_2_time time not null default time '15:00'/);
+  assert.match(reminderMigration,/slot_3_time time not null default time '21:00'/);
   assert.match(migration,/peer-evolution-push-delivery/);
   assert.match(migration,/\* \* \* \* \*/);
   assert.match(database,/20261202140000_peer_daily_evolution_web_push\.sql/);
