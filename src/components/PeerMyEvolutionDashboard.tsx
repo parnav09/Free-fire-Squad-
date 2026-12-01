@@ -63,6 +63,7 @@ export default function PeerMyEvolutionDashboard({client,teamId,userId}:Props){
  const recommendations=selected?.recommendations??[];
  const trendFirst=trends?.reports?.[0];
  const trendLast=trends?.reports?.[trends.reports.length-1];
+ const goalRecommendation=trends?.goal?.current_focus?today?.recommendations?.find(item=>item.dimension_key===trends.goal?.current_focus):undefined;
  const openReport=(date:string)=>{setSelectedDate(date);setShowDetail(true);};
 
  if(!client||!teamId)return <section className="peer-my-evolution"><p>Select a team to open My Evolution.</p></section>;
@@ -109,13 +110,13 @@ export default function PeerMyEvolutionDashboard({client,teamId,userId}:Props){
      </>}
     </section>
     <section className="peer-my-evolution-card peer-my-evolution-goal"><div className="peer-my-evolution-card-head"><div><b>CURRENT DEVELOPMENT GOAL</b><small>Read-only · derived from eligible reports</small></div></div>
-     {trends?.goal?<><small>FOCUS DIMENSION</small><h3>{label(trends.goal.current_focus)}</h3><p>Next improvement target: <b>{trends.goal.improvement_target?.toFixed(1)}/10</b></p><p>Change across this window: <b>{(trends.goal.progress??0)>0?"+":""}{(trends.goal.progress??0).toFixed(2)}</b></p>{today?.recommendations?.find(item=>item.dimension_key===trends.goal?.current_focus)&&<p>Suggested drill: <b>{today.recommendations.find(item=>item.dimension_key===trends.goal?.current_focus)?.practice_drill}</b></p>}</>:<p className="peer-my-evolution-muted">A development goal appears when compatible trend history is available.</p>}
+     {trends?.goal?<><small>FOCUS DIMENSION</small><h3>{label(trends.goal.current_focus)}</h3><p>Next improvement target: <b>{trends.goal.improvement_target?.toFixed(1)}/10</b></p><p>Change across this window: <b>{(trends.goal.progress??0)>0?"+":""}{(trends.goal.progress??0).toFixed(2)}</b></p>{goalRecommendation&&<p>Suggested drill: <b>{goalRecommendation.practice_drill}</b></p>}</>:<p className="peer-my-evolution-muted">A development goal appears when compatible trend history is available.</p>}
     </section>
    </div>
    <section className="peer-my-evolution-card"><div className="peer-my-evolution-card-head"><div><b>DAILY PERFORMANCE HISTORY</b><small>Open a date to view its saved report</small></div></div>
     {!history.length?<p className="peer-my-evolution-muted">No previous eligible reports yet.</p>:<div className="peer-my-evolution-history">{history.map(report=><button type="button" key={report.evaluation_date} onClick={()=>openReport(report.evaluation_date)}><span>{report.evaluation_date}</span><b>{report.overall_score.toFixed(2)}/80</b><small>View report →</small></button>)}</div>}
    </section>
-   {today?.recommendations?.length>0&&<section className="peer-my-evolution-card"><div className="peer-my-evolution-card-head"><div><b>COACHING OVERVIEW</b><small>Current focus recommendations</small></div></div><div className="peer-my-evolution-coaching-overview">{today.recommendations.slice(0,2).map(item=><article key={item.dimension_key}><b>{label(item.dimension_key)}</b><p>{item.what_to_improve}</p><small>{item.next_match_action}</small></article>)}</div></section>}
+   {(today?.recommendations?.length??0)>0&&<section className="peer-my-evolution-card"><div className="peer-my-evolution-card-head"><div><b>COACHING OVERVIEW</b><small>Current focus recommendations</small></div></div><div className="peer-my-evolution-coaching-overview">{today.recommendations.slice(0,2).map(item=><article key={item.dimension_key}><b>{label(item.dimension_key)}</b><p>{item.what_to_improve}</p><small>{item.next_match_action}</small></article>)}</div></section>}
   </>}
  </section>;
 }
