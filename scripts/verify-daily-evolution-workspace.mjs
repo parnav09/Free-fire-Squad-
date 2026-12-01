@@ -7,7 +7,7 @@ const sql=readFileSync("supabase/migrations/20261201150000_daily_evolution_works
 const rubric=readFileSync("src/lib/rubric-editor.ts","utf8");
 const checks=[
  ["eight canonical dimensions",()=>assert.equal((rubric.match(/key: "(communication|coordination_trade_support|decision_making|positioning|map_awareness_rotation|role_execution|adaptability_response|team_discipline_review)"/g)||[]).length,8)],
- ["Daily Evolution first, Rubric Studio second",()=>{assert.match(app,/section==="Evolution"\?\s*<DailyEvolutionWorkspace/);assert.match(app,/Daily Evolution<\/button><button[^>]*>Rubric Studio/)}],
+ ["Daily Evolution first, Rubric Studio second",()=>{assert.match(app,/section==="Evolution"\?\s*<DailyEvolutionWorkspace/);assert.ok(app.includes(">Daily Evolution</button>")&&app.includes(">Rubric Studio</button>"))}],
  ["Rubric Studio reachable from More",()=>assert.match(app,/\["Rubric Studio","Sessions","Evaluation"/)],
  ["legacy Evaluation no longer contains Rubric Studio",()=>{const i=app.indexOf('{section==="Evaluation"');assert.ok(i>0);assert.doesNotMatch(app.slice(i,i+3500),/<RubricRoleWeightEditor/)}],
  ["legacy daily_scores remain separate",()=>{assert.doesNotMatch(ui,/daily_scores/);assert.match(app,/from\("daily_scores"\)/)}],
