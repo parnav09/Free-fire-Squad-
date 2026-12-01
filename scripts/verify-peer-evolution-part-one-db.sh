@@ -307,7 +307,7 @@ begin
 end $$;
 reset role;
 
-do $$
+do $peer_final$
 begin
   if (select count(*) from public.peer_evolution_report_snapshots where target_user_id='20000000-0000-4000-8000-000000000002')<>2 then
     raise exception 'editing a submitted rating must append a new immutable report version';
@@ -324,7 +324,7 @@ begin
     raise exception 'report snapshot unexpectedly mutable';
   exception when sqlstate '55000' then null;
   end;
-end $;
+end $peer_final$;
 SQL
 
 echo "PASS peer Daily Evolution: dynamic 4/5/10 rosters, independent ownership, N-1 assignments, three-peer threshold, /80 aggregation, anonymous feedback themes, 88 coaching entries and immutable report versions."
