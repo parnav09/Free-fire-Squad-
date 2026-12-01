@@ -64,6 +64,25 @@ alter table public.peer_evolution_submissions enable row level security;
 -- Raw assignments and submission content are only available through narrowly scoped RPCs.
 revoke all on public.peer_evolution_days, public.peer_evolution_assignments, public.peer_evolution_submissions from public, anon, authenticated;
 
+
+create or replace function public.peer_evolution_guard_snapshot_update()
+returns trigger
+language plpgsql
+set search_path = ''
+as $
+begin
+  raise exception 'peer_evolution_snapshot_is_immutable' using errcode = '55000';
+end;
+$;
+
+create trigger peer_evolution_days_immutable
+before update on public.peer_evolution_days
+for each row execute function public.peer_evolution_guard_snapshot_update();
+
+create trigger peer_evolution_assignments_immutable
+before update on public.peer_evolution_assignments
+for each row execute function public.peer_evolution_guard_snapshot_update();
+
 create or replace function public.peer_evolution_ensure_day(p_team_id uuid)
 returns uuid
 language plpgsql
@@ -124,7 +143,7 @@ begin
   order by rv.version_number desc
   limit 1;
 
-  if v_rubric_id is null or v_criteria_count <> 8 then
+  if v_rubric_id is null or v_criteria_count <> 8 or not (v_rubric->'criteria' @> jsonb_build_array\n    ('{"dimension_key":"communication"}'::jsonb),\n    ('{"dimension_key":"coordination_trade_support"}'::jsonb),\n    ('{"dimension_key":"decision_making"}'::jsonb),\n    ('{"dimension_key":"positioning"}'::jsonb),\n    ('{"dimension_key":"map_awareness_rotation"}'::jsonb),\n    ('{"dimension_key":"role_execution"}'::jsonb),\n    ('{"dimension_key":"adaptability_response"}'::jsonb),\n    ('{"dimension_key":"team_discipline_review"}'::jsonb)\n  ) then
     raise exception 'peer_evolution_active_eight_dimension_rubric_required' using errcode = '55000';
   end if;
 
