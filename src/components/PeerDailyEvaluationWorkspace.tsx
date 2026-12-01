@@ -111,6 +111,11 @@ export default function PeerDailyEvaluationWorkspace({client,teamId,userId}:Prop
   const submitted = assignments.filter(row=>row.status==="submitted");
   const ratedCount = DIMENSIONS.filter(key=>ratings[key]!==undefined && ratings[key]!=="").length;
   const isSubmitted = selected?.status==="submitted";
+  const openPendingRating = () => {
+    const next = pending[0];
+    if (next) setSelectedId(next.assignment_id);
+    if (typeof window!=="undefined") window.scrollTo({top:0,behavior:"smooth"});
+  };
 
   const save = async (status:"draft"|"submitted") => {
     if (!client || !selected) return;
@@ -222,7 +227,7 @@ export default function PeerDailyEvaluationWorkspace({client,teamId,userId}:Prop
           </div>
         </div>
       }
-      <PeerDailyEvaluationOperations client={client} teamId={teamId}/>
+      <PeerDailyEvaluationOperations client={client} teamId={teamId} onRateTeammates={openPendingRating}/>
     </section>
   );
 }
