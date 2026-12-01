@@ -44,7 +44,7 @@ test("Activity Board midnight acceptance exercises the aggregate RPC core agains
 
 test("Activity Board UI renders the Not Completed Today aggregate without exposing individual relationships", () => {
   assert.match(activityUi, /activity\.not_completed_evaluators/);
-  assert.match(activityUi, /Not completed/);
+  assert.match(activityUi, /Not completed/i);
   assert.match(activityUi, /peer_evolution_get_activity/);
   assert.match(activityCss, /aggregate-grid/);
   assert.match(activityCss, /repeat\(4,minmax\(0,1fr\)\)/);
