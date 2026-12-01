@@ -10,6 +10,7 @@ const checks=[
 ["IGL recommendation is evidence based",()=>{for(const k of ["communication*.3","decision_making*.3","map_awareness*.2","coordination*.2"])assert.ok(ui.includes(k))}],
 ["flex recommendations use measured dimensions only",()=>{assert.match(ui,/fit:\["communication","coordination","decision_making","role_execution"\]/);assert.doesNotMatch(ui,/k==="adaptability"\?s\.role_execution/)}],
 ["legacy evaluations are read only",()=>{assert.match(ui,/from\("daily_scores"\)/);assert.doesNotMatch(ui,/from\("daily_scores"\)\.(insert|update|delete)/)}],
+["latest evaluation is fetched independently per player",()=>{assert.match(ui,/\.eq\("player_id",member\.user_id\)/);assert.match(ui,/\.limit\(1\)\.maybeSingle\(\)/);assert.doesNotMatch(ui,/\.limit\(250\)/)}],
 ["role intelligence is mounted in Players",()=>{assert.match(app,/RoleIntelligence/);assert.match(app,/section==="Players"/)}],
 ["mobile touch targets are at least 44px",()=>assert.match(css,/min-height:44px/)]
 ];for(const [n,f] of checks){f();console.log("PASS",n)}console.log("Part 2 checks:",checks.length);
