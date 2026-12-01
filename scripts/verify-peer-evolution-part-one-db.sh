@@ -423,6 +423,106 @@ begin
   end if;
 end $$;
 
+-- Part 10: prove dynamic reminder completion at the blueprint's 5-player (4/4) and 10-player (9/9) sizes.
+set role authenticated;
+select set_config('request.jwt.claim.sub','20000000-0000-4000-8000-000000000001',false);
+do $
+declare assignment uuid;
+  local_now time := date_trunc('minute',now() at time zone 'Asia/Kolkata')::time;
+begin
+  for assignment in
+    select a.id from public.peer_evolution_assignments a
+    where a.team_id in (
+      '10000000-0000-4000-8000-000000000002',
+      '10000000-0000-4000-8000-000000000003'
+    ) and a.evaluator_user_id=auth.uid()
+    order by a.team_id,a.target_member_id
+  loop
+    if not exists(select 1 from public.peer_evolution_submissions s where s.assignment_id=assignment) then
+      perform public.peer_evolution_save_submission(
+        assignment,
+        '{"communication":7,"coordination_trade_support":7,"decision_making":7,"positioning":7,"map_awareness_rotation":7,"role_execution":7,"adaptability_response":7,"team_discipline_review":7}'::jsonb,
+        '{}'::jsonb,'','submitted'
+      );
+      exit when (select count(*) from public.peer_evolution_submissions s
+        join public.peer_evolution_assignments a on a.id=s.assignment_id
+        where a.evaluator_user_id=auth.uid() and a.team_id='10000000-0000-4000-8000-000000000002')>=1
+        and (select count(*) from public.peer_evolution_submissions s
+        join public.peer_evolution_assignments a on a.id=s.assignment_id
+        where a.evaluator_user_id=auth.uid() and a.team_id='10000000-0000-4000-8000-000000000003')>=1;
+    end if;
+  end loop;
+  update public.peer_evolution_reminder_settings
+  set slot_1_time=local_now,slot_1_enabled=true,
+      slot_2_time=(local_now+interval '1 minute')::time,slot_2_enabled=true,
+      slot_3_time=(local_now+interval '2 minutes')::time,slot_3_enabled=true
+  where team_id in (
+    '10000000-0000-4000-8000-000000000002',
+    '10000000-0000-4000-8000-000000000003'
+  );
+end $;
+reset role;
+select public.peer_evolution_run_reminders();
+do $
+begin
+  if (select count(*) from public.peer_evolution_reminder_deliveries
+      where team_id in ('10000000-0000-4000-8000-000000000002','10000000-0000-4000-8000-000000000003')
+        and evaluator_user_id='20000000-0000-4000-8000-000000000001')<>2 then
+    raise exception '5-player and 10-player evaluators with partial submissions must both receive reminders';
+  end if;
+end $;
+
+-- Complete the remaining three and eight teammate ratings respectively.
+set role authenticated;
+select set_config('request.jwt.claim.sub','20000000-0000-4000-8000-000000000001',false);
+do $
+declare assignment uuid;
+  local_now time := date_trunc('minute',now() at time zone 'Asia/Kolkata')::time;
+begin
+  for assignment in
+    select a.id from public.peer_evolution_assignments a
+    where a.team_id in (
+      '10000000-0000-4000-8000-000000000002',
+      '10000000-0000-4000-8000-000000000003'
+    ) and a.evaluator_user_id=auth.uid()
+      and not exists(select 1 from public.peer_evolution_submissions s where s.assignment_id=a.id)
+  loop
+    perform public.peer_evolution_save_submission(
+      assignment,
+      '{"communication":7,"coordination_trade_support":7,"decision_making":7,"positioning":7,"map_awareness_rotation":7,"role_execution":7,"adaptability_response":7,"team_discipline_review":7}'::jsonb,
+      '{}'::jsonb,'','submitted'
+    );
+  end loop;
+  update public.peer_evolution_reminder_settings
+  set slot_1_time=(local_now-interval '1 minute')::time,slot_1_enabled=true,
+      slot_2_time=local_now,slot_2_enabled=true,
+      slot_3_time=(local_now+interval '1 minute')::time,slot_3_enabled=true
+  where team_id in (
+    '10000000-0000-4000-8000-000000000002',
+    '10000000-0000-4000-8000-000000000003'
+  );
+end $;
+reset role;
+select public.peer_evolution_run_reminders();
+do $
+declare five_activity jsonb;
+  ten_activity jsonb;
+begin
+  if (select count(*) from public.peer_evolution_reminder_deliveries
+      where team_id in ('10000000-0000-4000-8000-000000000002','10000000-0000-4000-8000-000000000003')
+        and evaluator_user_id='20000000-0000-4000-8000-000000000001')<>2 then
+    raise exception 'completed 4/4 and 9/9 evaluators must not receive later reminders';
+  end if;
+  five_activity:=public.peer_evolution_get_activity('10000000-0000-4000-8000-000000000002');
+  ten_activity:=public.peer_evolution_get_activity('10000000-0000-4000-8000-000000000003');
+  if not (five_activity->'participants') @? '$[*] ? (@.completed == 4 && @.expected == 4)' then
+    raise exception '5-player evaluator must complete exactly 4/4';
+  end if;
+  if not (ten_activity->'participants') @? '$[*] ? (@.completed == 9 && @.expected == 9)' then
+    raise exception '10-player evaluator must complete exactly 9/9';
+  end if;
+end $;
+
 -- A non-owner may view settings/activity but cannot alter the reminder schedule.
 set role authenticated;
 select set_config('request.jwt.claim.sub','20000000-0000-4000-8000-000000000002',false);
