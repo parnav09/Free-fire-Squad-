@@ -8,7 +8,9 @@ create schema if not exists auth;
 do $$ begin create role anon nologin; exception when duplicate_object then null; end $$;
 do $$ begin create role authenticated nologin; exception when duplicate_object then null; end $$;
 create table auth.users(id uuid primary key);
-create or replace function auth.uid() returns uuid language sql stable as $$ select nullif(current_setting('request.jwt.claim.sub',true),'')::uuid $$;
+create or replace function auth.uid() returns uuid language sql stable as $ select nullif(current_setting('request.jwt.claim.sub',true),'')::uuid $;
+grant usage on schema auth to authenticated;
+grant execute on function auth.uid() to authenticated;
 create table public.teams(id uuid primary key,timezone text not null default 'Asia/Kolkata');
 create table public.team_members(
  id uuid primary key default gen_random_uuid(),team_id uuid not null references public.teams(id) on delete cascade,
