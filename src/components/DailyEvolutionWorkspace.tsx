@@ -119,7 +119,6 @@ export default function DailyEvolutionWorkspace({client,teamId,members,userId,me
      client.from("rubric_editor_role_weights").select("weight_set_id,dimension_key,weight_basis_points").eq("team_id",teamId)
     ]);
     if(c.error)throw c.error;if(allWeights.error)throw allWeights.error;
-    const labels=new Map(RUBRIC_EDITOR_DIMENSIONS.map(d=>[d.key,d.label]));
     setCriteria(normalizeLiveCriteria(c.data));
     const grouped:Record<string,Record<string,number>>={};(allWeights.data??[]).forEach((x:Row)=>{grouped[x.weight_set_id]??={};grouped[x.weight_set_id][x.dimension_key]=Number(x.weight_basis_points);});setWeightsBySet(grouped);
    }else{setCriteria([]);setWeightsBySet({});}
