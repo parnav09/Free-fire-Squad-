@@ -136,7 +136,9 @@ test("Part 10 activity and in-app reminders do not include evaluation content", 
 });
 
 test("Activity Board RPC and UI expose aggregate-only privacy-safe data", () => {
-  const activityFunction = reminders.match(/create or replace function public\\.peer_evolution_get_activity\\([\\s\\S]*?\\n\\$\\$;/i)?.[0] ?? "";
+  const activityStart = reminders.indexOf("create or replace function public.peer_evolution_get_activity(");
+  const activityEnd = reminders.indexOf("create or replace function public.peer_evolution_get_my_notifications",activityStart);
+  const activityFunction = activityStart>=0&&activityEnd>activityStart?reminders.slice(activityStart,activityEnd):"";
   assert.ok(activityFunction.length > 0, "activity RPC definition must be present");
   for (const forbidden of ["evaluator_name","evaluator_user_id","display_name","target_name","target_user_id","player_number","pairs","ratings","feedback","overall_score","submitted_at"]) {
     assert.doesNotMatch(activityFunction,new RegExp("\\x27"+forbidden+"\\x27","i"),"activity RPC must not expose "+forbidden);
@@ -153,7 +155,7 @@ test("Activity Board RPC and UI expose aggregate-only privacy-safe data", () => 
 });
 
 test("Not Completed Today is gated by the end of the Asia/Kolkata day, not the final reminder", () => {
-  assert.match(reminders,/p_as_of >= \\(\\(p_evaluation_date \\+ 1\\)::timestamp at time zone 'Asia\\/Kolkata'\\)/);
+  assert.ok(reminders.includes("p_as_of >= ((p_evaluation_date + 1)::timestamp at time zone 'Asia/Kolkata')"));
   assert.match(databaseAcceptance,/before first reminder, incomplete work must remain Not Started Today/);
   assert.match(databaseAcceptance,/between reminders, partial work must remain In Progress/);
   assert.match(databaseAcceptance,/passing the final reminder must not mark work Not Completed Today/);
