@@ -139,6 +139,8 @@ test("My Evolution is a separate navigation destination with a read-only report 
   assert.match(dashboard,/Back to My Evolution/);
   assert.match(dashboard,/PREVIOUS COMPARABLE REPORT/);
   assert.match(dashboard,/ROLE & RUBRIC SNAPSHOT/);
+  assert.match(dashboard,/Role guidance/);
+  assert.match(dashboard,/CONTINUED FOCUS FROM PREVIOUS COMPATIBLE REPORT/);
   assert.match(dashboard,/PRACTICE DRILL|Suggested drill/);
   assert.match(dashboard,/DIMENSION TRENDS/);
   assert.doesNotMatch(dashboard,/at least three teammates/);
