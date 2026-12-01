@@ -44,7 +44,9 @@ export default function DailyEvolutionWorkspace({client,teamId,members,userId,me
 
  const assignmentByMember=useMemo(()=>new Map(assignments.map(a=>[a.team_member_id,a])),[assignments]);
  const evaluationByPlayer=useMemo(()=>new Map(evaluations.map(e=>[e.player_member_id,e])),[evaluations]);
- const selectedMember=activeMembers.find(m=>m.id===selectedMemberId)??activeMembers[0]??null;
+ const canReview=membershipRole==="owner"||membershipRole==="coach"||assignments.some(a=>a.team_member_id===members.find(m=>m.user_id===userId)?.id&&a.igl_assignment!=="none");
+ const visibleMembers=useMemo(()=>canReview?activeMembers:activeMembers.filter(m=>m.user_id===userId),[canReview,activeMembers,userId]);
+ const selectedMember=visibleMembers.find(m=>m.id===selectedMemberId)??visibleMembers[0]??null;
  const selectedAssignment=selectedMember?assignmentByMember.get(selectedMember.id):undefined;
  const selectedRole=roleKey(selectedEvaluation?.role_snapshot?.rubric_role_key??selectedAssignment?.base_role_key??selectedMember?.assigned_role);
  const selectedIgl=selectedEvaluation?.role_snapshot?.igl_assignment??selectedAssignment?.igl_assignment??(String(selectedMember?.assigned_role||"").toLowerCase()==="sniper + igl"?"primary":"none");
@@ -53,7 +55,6 @@ export default function DailyEvolutionWorkspace({client,teamId,members,userId,me
  const roleWeightSet=weightSets.find(s=>s.role_key===selectedRole&&s.rubric_version_id===activeVersion?.id&&s.lifecycle_status==="active");
  const selectedWeights=roleWeightSet?weightsBySet[roleWeightSet.id]??{}:{};
  const currentCriteria=(selectedEvaluation?selectedSnapshotCriteria:criteria.map(c=>({...c,weight_basis_points:selectedWeights[c.dimension_key]??0}))) as Criterion[];
- const canReview=membershipRole==="owner"||membershipRole==="coach"||assignments.some(a=>a.team_member_id===members.find(m=>m.user_id===userId)?.id&&a.igl_assignment!=="none");
  const isCompleted=selectedEvaluation?.status==="completed";
  const canEditDraft=!selectedEvaluation||selectedEvaluation.status==="draft"&&selectedEvaluation.created_by===userId;
  const hasConfig=selectedEvaluation?.status==="draft"&&currentCriteria.length===8||!!activeVersion&&!!roleWeightSet&&currentCriteria.length===8;
@@ -62,7 +63,7 @@ export default function DailyEvolutionWorkspace({client,teamId,members,userId,me
  const weightedAverage=useMemo(()=>{let total=0,den=0;currentCriteria.forEach(c=>{const v=ratings[c.dimension_key];const w=Number(c.weight_basis_points??selectedWeights[c.dimension_key]??0);if(v!==undefined&&v!==""&&w>0){total+=Number(v)*w;den+=w;}});return den?total/den:null;},[ratings,currentCriteria,selectedWeights]);
  const iglScore=useMemo(()=>{const vals=IGL_CRITERIA.map(c=>iglRatings[c.key]).filter(v=>v!==undefined&&v!=="").map(Number);return vals.length?vals.reduce((a,b)=>a+b,0)/vals.length:null;},[iglRatings]);
  const evaluatedCount=evaluations.filter(e=>e.status==="completed").length;
- const pendingCount=Math.max(0,activeMembers.length-evaluatedCount);
+ const pendingCount=Math.max(0,visibleMembers.length-evaluatedCount);
 
  const load=useCallback(async()=>{
   if(!client||!teamId){setLoading(false);return;}
@@ -87,9 +88,9 @@ export default function DailyEvolutionWorkspace({client,teamId,members,userId,me
     setCriteria((c.data??[]).map((x:Row)=>({dimension_key:x.dimension_key,label:labels.get(x.dimension_key)??x.dimension_key,guidance:x.criteria_guidance,anchors:x.rating_anchors,role_guidance:x.role_guidance,weight_basis_points:0})));
     const grouped:Record<string,Record<string,number>>={};(allWeights.data??[]).forEach((x:Row)=>{grouped[x.weight_set_id]??={};grouped[x.weight_set_id][x.dimension_key]=Number(x.weight_basis_points);});setWeightsBySet(grouped);
    }else{setCriteria([]);setWeightsBySet({});}
-   if(!selectedMemberId&&activeMembers[0])setSelectedMemberId(activeMembers[0].id);
+   if(!selectedMemberId&&visibleMembers[0])setSelectedMemberId(visibleMembers[0].id);
   }catch(e){setError(messageOf(e));}finally{setLoading(false);}
- },[client,teamId,date,activeMembers,selectedMemberId]);
+ },[client,teamId,date,visibleMembers,selectedMemberId]);
  useEffect(()=>{void load();},[load]);
 
  useEffect(()=>{
@@ -137,13 +138,13 @@ export default function DailyEvolutionWorkspace({client,teamId,members,userId,me
  return <section className="dew-shell">
   <header className="dew-header"><div><span className="dew-eyebrow">EVOLUTION · PART 3</span><h2>Daily Evolution</h2><p>Role-aware daily player evaluation, evidence and review history. Rubric configuration stays in its own section.</p></div><div className="dew-date"><label>Evaluation date<input type="date" value={date} onChange={e=>setDate(e.target.value)}/></label></div></header>
   <div className="dew-summary">
-   <div><small>ACTIVE ROSTER</small><strong>{activeMembers.length}</strong></div><div><small>COMPLETED</small><strong>{evaluatedCount}</strong></div><div><small>PENDING</small><strong>{pendingCount}</strong></div><div><small>DIMENSIONS</small><strong>8</strong></div>
+   <div><small>ACTIVE ROSTER</small><strong>{visibleMembers.length}</strong></div><div><small>COMPLETED</small><strong>{evaluatedCount}</strong></div><div><small>PENDING</small><strong>{pendingCount}</strong></div><div><small>DIMENSIONS</small><strong>8</strong></div>
   </div>
   {!loading&&!activeVersion&&<div className="dew-setup"><b>Rubric setup required</b><p>No Active Rubric Version is published for this team. Drafts are preserved; Daily Evolution will not invent criteria or weights.</p><button type="button" onClick={onOpenRubric}>Open Rubric Studio</button></div>}
   {error&&<p className="dew-error" role="alert">{error}</p>}{notice&&<p className="dew-notice" role="status">{notice}</p>}
   {loading?<p className="dew-loading">Loading roster and daily evaluations…</p>:<div className="dew-layout">
-   <aside className="dew-roster"><div className="dew-roster-head"><b>TEAM ROSTER</b><span>{activeMembers.length} players</span></div>
-    {activeMembers.map(m=>{const e=evaluationByPlayer.get(m.id);const selected=m.id===selectedMember?.id;return <button type="button" key={m.id} className={"dew-player "+(selected?"active":"")} onClick={()=>choosePlayer(m.id)}><span className="dew-player-number">P{m.player_number??"—"}</span><span className="dew-player-copy"><b>{m.display_name}</b><small>{labelForRole(assignmentByMember.get(m.id)?.base_role_key??m.assigned_role??"Other")}{assignmentByMember.get(m.id)?.igl_assignment!=="none"&&assignmentByMember.get(m.id)?.igl_assignment?" · IGL":""}</small></span><span className={"dew-status "+(e?.status==="completed"?"done":e?.status==="draft"?"draft":"pending")}>{e?.status==="completed"?"Done":e?.status==="draft"?"Draft":"Pending"}</span></button>})}
+   <aside className="dew-roster"><div className="dew-roster-head"><b>TEAM ROSTER</b><span>{visibleMembers.length} players</span></div>
+    {visibleMembers.map(m=>{const e=evaluationByPlayer.get(m.id);const selected=m.id===selectedMember?.id;return <button type="button" key={m.id} className={"dew-player "+(selected?"active":"")} onClick={()=>choosePlayer(m.id)}><span className="dew-player-number">P{m.player_number??"—"}</span><span className="dew-player-copy"><b>{m.display_name}</b><small>{labelForRole(assignmentByMember.get(m.id)?.base_role_key??m.assigned_role??"Other")}{assignmentByMember.get(m.id)?.igl_assignment!=="none"&&assignmentByMember.get(m.id)?.igl_assignment?" · IGL":""}</small></span><span className={"dew-status "+(e?.status==="completed"?"done":e?.status==="draft"?"draft":"pending")}>{e?.status==="completed"?"Done":e?.status==="draft"?"Draft":"Pending"}</span></button>})}
    </aside>
    <div className="dew-main">
     {!selectedMember?<div className="dew-empty">No active players are available in this team.</div>:<>
