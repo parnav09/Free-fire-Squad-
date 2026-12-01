@@ -337,7 +337,7 @@ The previous failures were test/migration defects and were corrected before this
 - Latest exact SHA preview lookup: no deployment record found.
 - A new deployment attempt for exact SHA `0a4173deb61557992808936a64171ecf5c4be5db` again returned Vercel HTTP `402 payment_required`, resource `api-deployments-free-per-day`, retry after 24 hours. Latest preview is **BLOCKED / UNVERIFIED**; no older preview is substituted.
 - Supabase live migration ledger still ends at `20261201152651`; none of the peer migrations have been applied.
-- `pg_cron` 1.6.4 is installed. `pg_net` is catalogue-available but not installed. Only `login-with-ign` and `account-recovery` Edge Functions exist. No push/VAPID secret names, push endpoint, subscription handler or push delivery job were found. Push remains **NOT CONFIGURED / NOT IMPLEMENTED**; in-app reminders are the fallback.
+- At the time of this earlier audit, push delivery was not configured. The follow-up implementation and current production-delivery limitations are recorded in the final follow-up section below.
 
 ### Final state
 
@@ -355,3 +355,49 @@ The previous failures were test/migration defects and were corrected before this
 - Added disposable-PostgreSQL acceptance cases for subscription ownership, private key visibility, queue claims, retry, success and in-app fallback, plus source contracts and Deno type checking.
 - Re-inspection found and corrected a SQL dollar-quote terminator defect in the push migration and over-escaped regexes in the new source-contract test. The current commit still requires a fresh full CI result; Run #2371 must not be treated as verification for these corrections.
 - Vercel preview remains unverified until a fresh deployment exists for the latest application SHA. Production migrations, Edge Function deployment, VAPID/cron secrets and production configuration have not been applied. No production data or schema has been modified.
+
+
+## Final follow-up verification — Activity Board regression and Web Push (2026-12-02)
+
+### Exact code verification
+
+- Verified branch commit: `89458ddc7e4d88e01be2c83c9cd010ca939c89a6`.
+- **GitHub Actions Run #2391: SUCCESS** — [open Run #2391](https://github.com/parnav09/Free-fire-Squad-/actions/runs/46762258600).
+- The exact-SHA run passed disposable PostgreSQL and peer DB acceptance, the Activity Board and Web Push source-contract suite, Deno Edge Function type-check, responsive Playwright for peer workflow and status cards, existing Evolution Phase Two migration checks, touch/permission/offline guards, TypeScript/foundation/character audits and production bundle.
+- The DB acceptance suite includes subscription ownership, private subscription-schema ACLs, idempotent reminder queue, N−1 completion gate, simulated transient retry, successful result recording, exhausted-retry in-app fallback and unconfigured-scheduler fallback. This is database/queue simulation evidence, not a real browser push-provider delivery.
+
+### Activity Board — accepted in CI
+
+- Latest JSX has no literal backslash-n text node between status cards.
+- Exactly four direct status-card children and labels are asserted: Completed, In Progress, Not Started and Not Completed.
+- Browser Playwright asserts exactly four direct grid children, canonical labels, no rendered literal backslash-n, four computed desktop columns and two computed mobile columns.
+- The same responsive test checks the existing Daily Evolution workflow and privacy-safe aggregate display. The Activity Board RPC remains aggregate-only.
+
+### Web Push — implementation present, live delivery still blocked
+
+- Added `supabase/migrations/20261202140000_peer_daily_evolution_web_push.sql` and `supabase/functions/peer-evolution-push/index.ts`.
+- Subscription records live in the isolated `peer_private` schema, with RLS and no direct schema/table grants to app roles or service_role. Authenticated subscribe/update/unsubscribe RPCs enforce active team membership and endpoint ownership.
+- The service worker displays push notifications and handles notification clicks. The Edge Function verifies authenticated user sessions for subscription actions and a separate scheduler secret for delivery.
+- The queue uses the existing per-day/evaluator/slot unique key, SKIP LOCKED claiming, the full N−1 completion gate, retry backoff, permanent/exhausted failure fallback and fallback when scheduler transport/Vault configuration is absent.
+- Reminders retain the IST defaults 12:00, 15:00 and 21:00. Partial submissions do not stop later slots; complete N−1 submissions cancel pending retries.
+- **No real Web Push provider delivery has been executed.** The CI success result simulates queue/result transitions; it does not prove a notification reached a real browser/device. VAPID credentials, Vault scheduler values and Edge Function deployment are not configured in production.
+
+### Latest Vercel preview — blocked
+
+- Exact latest application/branch SHA checked: `89458ddc7e4d88e01be2c83c9cd010ca939c89a6`.
+- Vercel deployment lookup returned no preview record for that SHA.
+- A fresh preview deployment request for that exact SHA returned **HTTP 402 `payment_required`**, resource `api-deployments-free-per-day`, retry after 24 hours.
+- Therefore there is no current preview URL and no browser verification against the deployed preview. The CI Playwright result is local fixture/dev-server verification only; no older preview was substituted.
+
+### Required setup before real push delivery
+
+1. Generate a VAPID key pair. Set the public key as Vercel build variable `VITE_WEB_PUSH_VAPID_PUBLIC_KEY`; it is public by design.
+2. Configure the Supabase Edge Function secrets `PEER_EVOLUTION_VAPID_PUBLIC_KEY`, `PEER_EVOLUTION_VAPID_PRIVATE_KEY`, `PEER_EVOLUTION_VAPID_SUBJECT` and `PEER_EVOLUTION_PUSH_CRON_SECRET`. Keep the private key and cron secret server-side only.
+3. Store the exact Edge Function URL and matching scheduler secret in Supabase Vault as `peer_evolution_push_function_url` and `peer_evolution_push_cron_secret`.
+4. Enable `pg_net` and confirm Supabase Vault is available. The live project was previously read as having `pg_cron` installed and `pg_net` catalogue-available but not installed; no production push secrets were found.
+5. Deploy the Edge Function and apply the migration to a staging project first. Subscribe a real HTTPS browser/device, verify a 12:00 / 15:00 / 21:00 IST delivery, partial-submission continuation, full N−1 stop, retry and in-app fallback. Production setup remains pending explicit approval.
+
+### Release safety
+
+- No production migration or Edge Function deployment was performed. No production credentials were added. No production data was deleted, reset or modified.
+- PR #188 remains Draft, open and unmerged. Do not merge or deploy production as part of this task.
