@@ -16,10 +16,35 @@ const IGL_CRITERIA = [
 const todayFor=(timezone:string)=>{let parts:Intl.DateTimeFormatPart[];try{parts=new Intl.DateTimeFormat("en-CA",{timeZone:timezone,year:"numeric",month:"2-digit",day:"2-digit"}).formatToParts(new Date());}catch{parts=new Intl.DateTimeFormat("en-CA",{timeZone:"Asia/Kolkata",year:"numeric",month:"2-digit",day:"2-digit"}).formatToParts(new Date());}const v=(k:string)=>parts.find(p=>p.type===k)?.value??"01";return v("year")+"-"+v("month")+"-"+v("day");};
 const roleKey=(base:string|null|undefined):RubricEditorRole=>{const v=(base||"").toLowerCase();if(v==="sniper")return "sniper_igl";if(["primary_rusher","secondary_rusher","third_rusher_flanker","substitute_flex","other"].includes(v))return v as RubricEditorRole;if(v.includes("primary"))return "primary_rusher";if(v.includes("secondary"))return "secondary_rusher";if(v.includes("third"))return "third_rusher_flanker";if(v.includes("sniper"))return "sniper_igl";if(v.includes("substitute"))return "substitute_flex";return "other";};
 const messageOf=(e:unknown)=>e&&typeof e==="object"&&"message" in e?String((e as {message:unknown}).message):"Daily Evolution request failed.";
+const isRecord=(value:unknown):value is Row=>value!==null&&typeof value==="object"&&!Array.isArray(value);
+const normalizeSnapshotCriteria=(snapshot:unknown):Criterion[]=>{
+ let criteria:unknown=isRecord(snapshot)?snapshot.criteria:null;
+ if(typeof criteria==="string"){try{criteria=JSON.parse(criteria) as unknown;}catch{return [];}}
+ if(!Array.isArray(criteria))return [];
+ return criteria.filter(isRecord).map((item:Row)=>({
+  dimension_key:typeof item.dimension_key==="string"?item.dimension_key:"",
+  label:typeof item.label==="string"?item.label:"",
+  guidance:typeof item.guidance==="string"?item.guidance:"",
+  anchors:isRecord(item.anchors)?item.anchors:{},
+  role_guidance:typeof item.role_guidance==="string"?item.role_guidance:"",
+  weight_basis_points:Number.isFinite(Number(item.weight_basis_points))?Number(item.weight_basis_points):0
+ })).filter(item=>!!item.dimension_key);
+};
+const normalizeLiveCriteria=(rows:unknown):Row[]=>{
+ if(!Array.isArray(rows))return [];
+ return rows.filter(isRecord).map((item:Row)=>({
+  dimension_key:typeof item.dimension_key==="string"?item.dimension_key:"",
+  label:typeof item.dimension_key==="string"?(RUBRIC_EDITOR_DIMENSIONS.find(d=>d.key===item.dimension_key)?.label??item.dimension_key):"Performance dimension",
+  guidance:typeof item.criteria_guidance==="string"?item.criteria_guidance:"",
+  anchors:isRecord(item.rating_anchors)?item.rating_anchors:{},
+  role_guidance:typeof item.role_guidance==="string"?item.role_guidance:"",
+  weight_basis_points:0
+ })).filter(item=>!!item.dimension_key);
+};
 const labelForRole=(key:string)=>({primary_rusher:"Primary Rusher",secondary_rusher:"Secondary Rusher",third_rusher_flanker:"Third Rusher / Flanker",sniper:"Sniper",sniper_igl:"Sniper",substitute_flex:"Substitute / Flex",other:"Other"} as Record<string,string>)[key]??key;
 
 export default function DailyEvolutionWorkspace({client,teamId,members,userId,membershipRole,timezone="Asia/Kolkata",onOpenRubric}:{client:SupabaseClient|null;teamId:string;members:Member[];userId:string;membershipRole:string;timezone?:string;onOpenRubric:()=>void}){
- const activeMembers=useMemo(()=>members.filter(m=>m.status==="active"),[members]);
+ const activeMembers=useMemo(()=>Array.isArray(members)?members.filter(m=>!!m&&m.status==="active"):[],[members]);
  const [date,setDate]=useState(()=>todayFor(timezone));
  const [selectedMemberId,setSelectedMemberId]=useState("");
  const [assignments,setAssignments]=useState<Assignment[]>([]);
@@ -42,8 +67,8 @@ export default function DailyEvolutionWorkspace({client,teamId,members,userId,me
  const [error,setError]=useState("");
  const [notice,setNotice]=useState("");
 
- const assignmentByMember=useMemo(()=>new Map(assignments.map(a=>[a.team_member_id,a])),[assignments]);
- const evaluationByPlayer=useMemo(()=>new Map(evaluations.map(e=>[e.player_member_id,e])),[evaluations]);
+ const assignmentByMember=useMemo(()=>new Map((Array.isArray(assignments)?assignments:[]).filter(Boolean).map(a=>[a.team_member_id,a])),[assignments]);
+ const evaluationByPlayer=useMemo(()=>new Map((Array.isArray(evaluations)?evaluations:[]).filter(Boolean).map(e=>[e.player_member_id,e])),[evaluations]);
  const canReview=membershipRole==="owner"||membershipRole==="coach"||assignments.some(a=>a.team_member_id===members.find(m=>m.user_id===userId)?.id&&a.igl_assignment!=="none");
  const visibleMembers=useMemo(()=>canReview?activeMembers:activeMembers.filter(m=>m.user_id===userId),[canReview,activeMembers,userId]);
  const selectedMember=visibleMembers.find(m=>m.id===selectedMemberId)??visibleMembers[0]??null;
@@ -51,7 +76,7 @@ export default function DailyEvolutionWorkspace({client,teamId,members,userId,me
  const selectedEvaluation=selectedMember?evaluationByPlayer.get(selectedMember.id)??null:null;
  const selectedRole=roleKey(selectedEvaluation?.role_snapshot?.rubric_role_key??selectedAssignment?.base_role_key??selectedMember?.assigned_role);
  const selectedIgl=selectedEvaluation?.role_snapshot?.igl_assignment??selectedAssignment?.igl_assignment??(String(selectedMember?.assigned_role||"").toLowerCase()==="sniper + igl"?"primary":"none");
- const selectedSnapshotCriteria=(selectedEvaluation?.rubric_snapshot?.criteria??[]) as Criterion[];
+ const selectedSnapshotCriteria=useMemo(()=>normalizeSnapshotCriteria(selectedEvaluation?.rubric_snapshot),[selectedEvaluation?.rubric_snapshot]);
  const roleWeightSet=weightSets.find(s=>s.role_key===selectedRole&&s.rubric_version_id===activeVersion?.id&&s.lifecycle_status==="active");
  const selectedWeights=roleWeightSet?weightsBySet[roleWeightSet.id]??{}:{};
  // Keep the eight canonical dimensions visible even when a team has not yet published
@@ -64,13 +89,13 @@ export default function DailyEvolutionWorkspace({client,teamId,members,userId,me
   role_guidance:c.roleGuidance[selectedRole]??"",
   weight_basis_points:0
  })),[selectedRole]);
- const currentCriteria=(selectedEvaluation?selectedSnapshotCriteria:(criteria.length?criteria.map(c=>({...c,weight_basis_points:selectedWeights[c.dimension_key]??0})):fallbackCriteria)) as Criterion[];
+ const currentCriteria:Criterion[]=selectedEvaluation?(selectedSnapshotCriteria.length===8?selectedSnapshotCriteria:fallbackCriteria):(criteria.length?criteria.map(c=>({...c,weight_basis_points:selectedWeights[c.dimension_key]??0})):fallbackCriteria);
  const isCompleted=selectedEvaluation?.status==="completed";
  const canEditDraft=!selectedEvaluation||selectedEvaluation.status==="draft"&&selectedEvaluation.created_by===userId;
  const hasConfig=selectedEvaluation?.status==="draft"&&currentCriteria.length===8||!!activeVersion&&!!roleWeightSet&&currentCriteria.length===8;
- const ratedCount=currentCriteria.filter(c=>ratings[c.dimension_key]!==undefined&&ratings[c.dimension_key]!=="").length;
+ const ratedCount=currentCriteria.filter(c=>!!c?.dimension_key&&ratings[c.dimension_key]!==undefined&&ratings[c.dimension_key]!=="").length;
  const simpleAverage=useMemo(()=>{const values=Object.values(ratings).filter(v=>v!=="").map(Number);return values.length?values.reduce((a,b)=>a+b,0)/values.length:null;},[ratings]);
- const weightedAverage=useMemo(()=>{let total=0,den=0;currentCriteria.forEach(c=>{const v=ratings[c.dimension_key];const w=Number(c.weight_basis_points??selectedWeights[c.dimension_key]??0);if(v!==undefined&&v!==""&&w>0){total+=Number(v)*w;den+=w;}});return den?total/den:null;},[ratings,currentCriteria,selectedWeights]);
+ const weightedAverage=useMemo(()=>{let total=0,den=0;currentCriteria.forEach(c=>{if(!c?.dimension_key)return;const v=ratings[c.dimension_key];const w=Number(c.weight_basis_points??selectedWeights[c.dimension_key]??0);if(v!==undefined&&v!==""&&w>0){total+=Number(v)*w;den+=w;}});return den?total/den:null;},[ratings,currentCriteria,selectedWeights]);
  const iglScore=useMemo(()=>{const vals=IGL_CRITERIA.map(c=>iglRatings[c.key]).filter(v=>v!==undefined&&v!=="").map(Number);return vals.length?vals.reduce((a,b)=>a+b,0)/vals.length:null;},[iglRatings]);
  const evaluatedCount=evaluations.filter(e=>e.status==="completed").length;
  const pendingCount=Math.max(0,visibleMembers.length-evaluatedCount);
@@ -86,7 +111,7 @@ export default function DailyEvolutionWorkspace({client,teamId,members,userId,me
     client.from("rubric_editor_role_weight_sets").select("*").eq("team_id",teamId).eq("lifecycle_status","active")
    ]);
    if(a.error)throw a.error;if(e.error)throw e.error;if(v.error)throw v.error;if(w.error)throw w.error;
-   setAssignments((a.data??[]) as Assignment[]);setEvaluations(e.data??[]);
+   setAssignments((Array.isArray(a.data)?a.data:[]) as Assignment[]);setEvaluations(Array.isArray(e.data)?e.data:[]);
    const version=v.data?.[0]??null;setActiveVersion(version);setWeightSets(w.data??[]);
    if(version){
     const [c,allWeights]=await Promise.all([
@@ -95,7 +120,7 @@ export default function DailyEvolutionWorkspace({client,teamId,members,userId,me
     ]);
     if(c.error)throw c.error;if(allWeights.error)throw allWeights.error;
     const labels=new Map(RUBRIC_EDITOR_DIMENSIONS.map(d=>[d.key,d.label]));
-    setCriteria((c.data??[]).map((x:Row)=>({dimension_key:x.dimension_key,label:labels.get(x.dimension_key)??x.dimension_key,guidance:x.criteria_guidance,anchors:x.rating_anchors,role_guidance:x.role_guidance,weight_basis_points:0})));
+    setCriteria(normalizeLiveCriteria(c.data));
     const grouped:Record<string,Record<string,number>>={};(allWeights.data??[]).forEach((x:Row)=>{grouped[x.weight_set_id]??={};grouped[x.weight_set_id][x.dimension_key]=Number(x.weight_basis_points);});setWeightsBySet(grouped);
    }else{setCriteria([]);setWeightsBySet({});}
   }catch(e){setError(messageOf(e));}finally{setLoading(false);}
@@ -181,7 +206,7 @@ export default function DailyEvolutionWorkspace({client,teamId,members,userId,me
      {selectedEvaluation&&<div className="dew-score-row"><div><small>ROLE-WEIGHTED SCORE</small><strong>{selectedEvaluation.score_weighted??"—"}<i>/10</i></strong></div><div><small>SIMPLE AVERAGE</small><strong>{selectedEvaluation.score_average??"—"}<i>/10</i></strong></div><div><small>COMPLETION</small><strong>{selectedEvaluation.completion_percent??0}<i>%</i></strong></div>{selectedIgl!=="none"&&<div><small>IGL OVERLAY</small><strong>{selectedEvaluation.igl_score??"—"}<i>/10</i></strong></div>}</div>}
      {!hasConfig&&!selectedEvaluation&&<div className="dew-config-warning">This player's role has no published active weight set. Open Rubric Studio and publish the matching role weightage before evaluation.</div>}
      <div className="dew-section-head"><div><b>CORE PERFORMANCE DIMENSIONS</b><small>Eight dimensions · 0–10 rating · evidence required for useful review</small></div><span>{ratedCount}/8 rated</span></div>
-     <div className="dew-dimensions">{currentCriteria.map(c=>{const d=RUBRIC_EDITOR_DIMENSIONS.find(x=>x.key===c.dimension_key);return <article className="dew-dimension" key={c.dimension_key}><div className="dew-dimension-top"><div><b>{c.label??d?.label??c.dimension_key}</b><p>{c.guidance??d?.description??""}</p>{c.role_guidance&&<small className="dew-role-hint">{c.role_guidance}</small>}</div><label className="dew-rating">RATING<select disabled={!canReview||!canEditDraft||detailLoading} value={ratings[c.dimension_key]??""} onChange={e=>setRatings(p=>({...p,[c.dimension_key]:e.target.value}))}><option value="">Not rated</option>{Array.from({length:11},(_,i)=><option key={i} value={i}>{i}/10</option>)}</select></label></div><div className="dew-anchor">{ratings[c.dimension_key]!==undefined&&ratings[c.dimension_key]!==""?c.anchors?.[ratings[c.dimension_key]]??"Selected rating": "Select a rating to view its rubric anchor."}</div><label className="dew-evidence">EVIDENCE / OBSERVATION<textarea disabled={!canReview||!canEditDraft||detailLoading} value={evidence[c.dimension_key]??""} maxLength={1200} onChange={e=>setEvidence(p=>({...p,[c.dimension_key]:e.target.value}))} placeholder="What did the player do? Add a concrete match or practice observation."/></label></article>})}</div>
+     <div className="dew-dimensions">{currentCriteria.filter(c=>!!c?.dimension_key).map(c=>{const d=RUBRIC_EDITOR_DIMENSIONS.find(x=>x.key===c.dimension_key);return <article className="dew-dimension" key={c.dimension_key}><div className="dew-dimension-top"><div><b>{c.label??d?.label??c.dimension_key}</b><p>{c.guidance??d?.description??""}</p>{c.role_guidance&&<small className="dew-role-hint">{c.role_guidance}</small>}</div><label className="dew-rating">RATING<select disabled={!canReview||!canEditDraft||detailLoading} value={ratings[c.dimension_key]??""} onChange={e=>setRatings(p=>({...p,[c.dimension_key]:e.target.value}))}><option value="">Not rated</option>{Array.from({length:11},(_,i)=><option key={i} value={i}>{i}/10</option>)}</select></label></div><div className="dew-anchor">{ratings[c.dimension_key]!==undefined&&ratings[c.dimension_key]!==""?c.anchors?.[ratings[c.dimension_key]]??"Selected rating": "Select a rating to view its rubric anchor."}</div><label className="dew-evidence">EVIDENCE / OBSERVATION<textarea disabled={!canReview||!canEditDraft||detailLoading} value={evidence[c.dimension_key]??""} maxLength={1200} onChange={e=>setEvidence(p=>({...p,[c.dimension_key]:e.target.value}))} placeholder="What did the player do? Add a concrete match or practice observation."/></label></article>})}</div>
      {selectedIgl!=="none"&&<section className="dew-igl"><div className="dew-section-head"><div><b>IGL LEADERSHIP OVERLAY</b><small>Additional criteria; these do not change the count of 8 core dimensions.</small></div><span>{IGL_CRITERIA.filter(c=>iglRatings[c.key]!==undefined&&iglRatings[c.key]!=="").length}/3 rated</span></div>{IGL_CRITERIA.map(c=><label key={c.key} className="dew-igl-item"><span><b>{c.label}</b><small>{c.hint}</small></span><select disabled={!canReview||!canEditDraft||detailLoading} value={iglRatings[c.key]??""} onChange={e=>setIglRatings(p=>({...p,[c.key]:e.target.value}))}><option value="">Not rated</option>{Array.from({length:11},(_,i)=><option key={i} value={i}>{i}/10</option>)}</select></label>)}<div className="dew-igl-score">IGL overlay average <b>{iglScore===null?"—":iglScore.toFixed(2)+"/10"}</b></div></section>}
      <section className="dew-notes"><div className="dew-section-head"><div><b>DAILY REVIEW NOTES</b><small>Keep feedback specific and actionable.</small></div></div><div className="dew-notes-grid"><label>STRENGTHS<textarea disabled={!canReview||!canEditDraft} value={summary.strengths} onChange={e=>setSummary(p=>({...p,strengths:e.target.value}))} maxLength={1200}/></label><label>IMPROVEMENT PRIORITY<textarea disabled={!canReview||!canEditDraft} value={summary.improvement} onChange={e=>setSummary(p=>({...p,improvement:e.target.value}))} maxLength={1200}/></label><label>NEXT PRACTICE ACTION<input disabled={!canReview||!canEditDraft} value={summary.next_action} onChange={e=>setSummary(p=>({...p,next_action:e.target.value}))} maxLength={500}/></label></div></section>
      <div className="dew-score-preview"><span>Live score preview · rated dimensions only</span><b>Weighted {weightedAverage===null?"—":weightedAverage.toFixed(2)+"/10"} · Average {simpleAverage===null?"—":simpleAverage.toFixed(2)+"/10"}</b></div>
