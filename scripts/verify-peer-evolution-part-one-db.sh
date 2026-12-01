@@ -93,9 +93,9 @@ select public.peer_evolution_ensure_day('10000000-0000-4000-8000-000000000003');
 reset role;
 
 do $$
-declare expected integer;
-declare team uuid;
-declare actual integer;
+expected integer;
+  team uuid;
+  actual integer;
 begin
   for team,expected in select * from (values
     ('10000000-0000-4000-8000-000000000001'::uuid,12),
