@@ -2,7 +2,7 @@ import { useCallback,useEffect,useMemo,useState } from "react";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import "./PeerMyEvolutionDashboard.css";
 
-type Recommendation={dimension_key:string;rating_anchor:number;what_to_improve:string;why_it_matters:string;next_match_action:string;practice_drill:string};
+type Recommendation={dimension_key:string;rating_anchor:number;what_to_improve:string;why_it_matters:string;next_match_action:string;practice_drill:string;role_guidance?:string|null;igl_assignment?:string;previous_focus?:boolean};
 type Criterion={dimension_key:string;criteria_guidance?:string;role_guidance?:Record<string,string>;rating_anchors?:Record<string,string>};
 type Report={
  evaluation_date:string;overall_score:number;dimension_averages:Record<string,number>;
@@ -86,7 +86,7 @@ export default function PeerMyEvolutionDashboard({client,teamId,userId}:Props){
   <section className="peer-my-evolution-card">
    <div className="peer-my-evolution-themes"><b>SHARED TEAM FEEDBACK</b>{themes.length?themes.map(theme=><span key={theme.theme}>{theme.theme}</span>):<small>No shared feedback theme is available for this report.</small>}</div>
    <div className="peer-my-evolution-coaching"><div className="peer-my-evolution-card-head"><div><b>AUTOMATIC COACHING</b><small>Saved recommendations for this date</small></div></div>
-    {recommendations.map(item=><article key={item.dimension_key}><div><b>{label(item.dimension_key)}</b><span>{item.rating_anchor}/10</span></div><p>{item.what_to_improve}</p><small>{item.why_it_matters}</small><p><strong>Next match:</strong> {item.next_match_action}</p><p><strong>Practice drill:</strong> {item.practice_drill}</p></article>)}
+    {recommendations.map(item=><article key={item.dimension_key}><div><b>{label(item.dimension_key)}</b><span>{item.rating_anchor}/10</span></div>{item.previous_focus&&<small>CONTINUED FOCUS FROM PREVIOUS COMPATIBLE REPORT</small>}<p>{item.what_to_improve}</p>{item.role_guidance&&<p><strong>Role guidance:</strong> {item.role_guidance}</p>}<small>{item.why_it_matters}</small><p><strong>Next match:</strong> {item.next_match_action}</p><p><strong>Practice drill:</strong> {item.practice_drill}</p></article>)}
    </div>
   </section>
  </section>;
