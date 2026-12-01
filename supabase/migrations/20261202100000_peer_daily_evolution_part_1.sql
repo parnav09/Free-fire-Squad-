@@ -191,9 +191,9 @@ begin
     'display_name', coalesce(nullif(tm.display_name, ''), 'Teammate'),
     'player_number', tm.player_number,
     'membership_role', tm.membership_role,
-    'assigned_role', tm.assigned_role,
-    'base_role_key', ra.base_role_key,
-    'igl_assignment', coalesce(ra.igl_assignment, 'none'),
+    'assigned_role', case when ra.confirmed_at is not null then tm.assigned_role else null end,
+    'base_role_key', case when ra.confirmed_at is not null then ra.base_role_key else null end,
+    'igl_assignment', case when ra.confirmed_at is not null then coalesce(ra.igl_assignment, 'none') else 'none' end,
     'role_confirmed_at', ra.confirmed_at
   ) order by tm.player_number nulls last, tm.joined_at, tm.id)
   into v_roster
