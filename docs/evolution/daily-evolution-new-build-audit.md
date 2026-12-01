@@ -173,3 +173,67 @@ The new implementation is being built on `feat/daily-evolution-complete-new-buil
 - Production has `pg_cron` 1.6.4 installed, but `pg_net` is available and not installed. No VAPID keys or push-delivery Edge Function are configured. The current Part 10 implementation provides server-scheduled, idempotent in-app reminders and fallback only; actual push delivery remains **BLOCKED / NOT IMPLEMENTED** and is not claimed as complete.
 - The latest READY Vercel preview on this branch is deployment `dpl_BcpuCsbFHbZ8J2ECZjykWW1dWtnD` at commit `25ced9d62fa55152e89f351b69191c249280df77`; its preview URL returned HTTP 200. It is still behind the latest verified head `a5d603dacd9a8d5b29d04f64a1f1dc20cfb776d8`. Creating a preview for the latest head was rejected with Vercel `402 payment_required`: the free daily deployment API limit (>100) is exhausted; retry after 24 hours. This HTTP check proves the older preview serves its HTML shell only; it does not verify authenticated application flows or the new peer schema, which is intentionally not installed in production. No production deployment was attempted.
 - PR #188 remains open and unmerged. No production migration, data mutation, merge, or production deployment was performed.
+
+
+## Independent corrective audit — 2026-12-02 (after CI #2260)
+
+**Audited implementation head:** `b4918201e6b807f9bbee759e5cf7b69b1411d11d`  
+**PR:** #188 — open, Draft, unmerged  
+**Specification:** PR #187, `docs/evolution/daily-evolution-blueprint.md` (documentation-only)
+
+### Confirmed defects and corrections
+
+1. **Activity Board privacy leak — confirmed and corrected.**
+   - The prior `peer_evolution_get_activity` RPC returned `evaluator_name`, player numbers and nested evaluator-to-target pairs.
+   - Replaced the RPC response with team-level aggregate totals/status only: evaluator totals and completion buckets, total required/completed/pending ratings, and a team-level status.
+   - Removed identity and pair rendering from `PeerDailyEvaluationOperations.tsx`; the UI now renders anonymous aggregate progress only.
+   - Added database acceptance assertions against the actual RPC JSON object and source-contract checks rejecting evaluator/target names, user IDs, player slots, pair payloads, scores and feedback.
+   - The stricter privacy contract supersedes the earlier blueprint request to display evaluator-target pairs. No participant-level relationship is returned by this RPC.
+
+2. **Activity completion cutoff — confirmed and corrected.**
+   - The prior RPC used the last enabled reminder time (default 21:00) as the end of the evaluation day.
+   - Added `peer_evolution_activity_status`, which uses the end of the evaluation date in `Asia/Kolkata` as the only cutoff for `Not Completed Today`.
+   - Removed the old 9 PM status expectation. Added database cases before 12:00, between reminder times, after 21:00, immediately before IST midnight, at/after IST midnight, and for the next day's fresh cycle.
+   - Current-day Activity Board responses are scoped to the current IST date and reset to a fresh aggregate cycle when the date changes.
+
+3. **Legacy retirement safety coverage — expanded.**
+   - The disposable database script now inserts a temporary legacy evaluation row and invokes the actual retirement migration inside a transaction. It expects the migration to abort; the failed transaction rolls back the sentinel row.
+   - It then applies the retirement migration with the legacy tables empty and verifies the old tables/RPCs are retired while Rubric Studio, peer tables, Daily Scores and Daily Scores feedback remain.
+   - The migration has no `CASCADE`. Production remains untouched.
+
+### Files changed by the corrective audit
+
+- `supabase/migrations/20261202120000_peer_daily_evolution_reminders_activity.sql`
+- `src/components/PeerDailyEvaluationOperations.tsx`
+- `src/components/PeerDailyEvaluationOperations.css`
+- `scripts/verify-peer-evolution-part-one-db.sh`
+- `scripts/verify-peer-evolution-part-one.mjs`
+- `scripts/verify-peer-evolution-reports.mjs`
+
+### Blueprint part status after the corrective audit
+
+| Part | Implementation evidence | Latest verification status |
+|---|---|---|
+| 1 — Peer Evaluation & Access | Dynamic N×(N−1), 4–10 roster snapshots, self/ownership/date/duplicate guards | Earlier CI #2260 passed; latest branch still requires a fresh full run |
+| 2 — Rating Form | Eight canonical 0–10 dimensions, editable own drafts/submissions, responsive UI harness | Earlier CI #2260 passed; latest branch still requires a fresh full run |
+| 3 — Anonymous Reports | Three-submission threshold, dimension averages, /80 calculation, recipient-only report RPC | Earlier CI #2260 passed; latest branch still requires a fresh full run |
+| 4 — Historical Snapshots & Rubric | Immutable rubric/role/report snapshots; existing Rubric Studio reused | Earlier CI #2260 passed; latest branch still requires a fresh full run |
+| 5 — Teammate Feedback | Private raw feedback, pooled themes with minimum support threshold | Earlier CI #2260 passed; latest branch still requires a fresh full run |
+| 6 — My Evolution | Recipient-only read-only dashboard, history and detail views | Earlier CI #2260 passed; latest branch still requires a fresh full run |
+| 7 — Automatic Coaching | 88 curated entries with four required fields | Earlier CI #2260 passed; latest branch still requires a fresh full run |
+| 8 — Trends & Goals | Compatible 7-/30-day trends, gaps, insufficient-history and read-only goals | Earlier CI #2260 passed; latest branch still requires a fresh full run |
+| 9 — Integration & Verification | Routing, responsive harness, typecheck/build and regression workflow | Earlier CI #2260 passed; latest branch still requires a fresh full run |
+| 10 — Reminders & Activity | IST schedule, N−1 completion policy, idempotent in-app reminders, aggregate-only activity, midnight cutoff | Corrective code and tests committed; post-correction execution still pending |
+
+### Verification evidence and limitations
+
+- GitHub Actions run [#2260](https://github.com/parnav09/Free-fire-Squad-/actions/runs/46746372736) completed successfully. Its job included isolated PostgreSQL, Rubric Studio, Role Intelligence, peer DB/source suites, 4/5/10 responsive browser acceptance, TypeScript and production bundle steps.
+- **Run #2260 predates the corrective audit commits.** It is baseline evidence only, not proof that the latest privacy/midnight/retirement tests pass.
+- Latest corrective head `b4918201e6b807f9bbee759e5cf7b69b1411d11d` has no confirmed passing CI run in the available run/status evidence. Do not claim post-correction CI success.
+- Latest preview is not verified. Vercel returned `402 payment_required` / `api-deployments-free-per-day`; the READY preview at `25ced9d62fa55152e89f351b69191c249280df77` is stale.
+- Push delivery remains **NOT CONFIGURED**. `pg_cron` exists in the production audit, but `pg_net`, VAPID credentials and an actual push-delivery endpoint are unavailable. Only server-scheduled idempotent in-app reminders are implemented and claimed.
+- No production migration, schema change, data deletion, merge or production deployment was performed.
+
+### Release decision
+
+**Not complete / not verified for release.** The two confirmed Part 10 defects have been corrected and regression tests added, but the latest branch still needs a full post-correction CI run. The latest Vercel preview remains blocked/unverified, and push delivery remains unconfigured. PR #188 remains open and unmerged pending explicit approval.
