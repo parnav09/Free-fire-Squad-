@@ -91,3 +91,5 @@
 .peer-my-evolution-coaching-overview article p{font-size:11px;line-height:1.5;color:#b3c0c2}
 .peer-my-evolution-coaching-overview article small{font-size:10px;line-height:1.5;color:#8fa6a0}
 @media(max-width:640px){.peer-my-evolution-snapshot{grid-template-columns:1fr}.peer-my-evolution-coaching-overview{grid-template-columns:1fr}.peer-my-evolution-today{align-items:flex-start;flex-direction:column}.peer-my-evolution-detail-page .peer-my-evolution-header{flex-direction:row}.peer-my-evolution-detail-score{font-size:18px}}
+
+.peer-my-evolution :is(button,input,select,textarea):focus-visible{outline:2px solid #8fc8b8;outline-offset:2px}
