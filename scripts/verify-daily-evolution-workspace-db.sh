@@ -116,7 +116,7 @@ do $ begin
     or has_table_privilege('authenticated','public.daily_evolution_reviews','DELETE') then
    raise exception 'review ledger must not grant direct mutation';
  end if;
-end $;
+end $$;
 SQL
 
 echo "PASS Daily Evolution: migration replay, eight-dimension snapshots, dual scoring, IGL overlay, immutable completion, owner/coach/IGL review authorization."
