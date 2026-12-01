@@ -50,7 +50,7 @@
     "test:rubric-role-weight-editor": "node --test scripts/verify-rubric-role-weight-editor.mjs",
     "test:role-intelligence-part-2": "node scripts/verify-role-intelligence-part-2.mjs",
     "test:daily-evolution": "node scripts/verify-daily-evolution-workspace.mjs",
-    "test:daily-evolution-peer": "node --test scripts/verify-peer-evolution-part-one.mjs"
+    "test:daily-evolution-peer": "node --test scripts/verify-peer-evolution-part-one.mjs scripts/verify-peer-evolution-reports.mjs"
   },
   "dependencies": {
     "@supabase/supabase-js": "2.117.1",
