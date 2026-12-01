@@ -4,9 +4,18 @@ import "./PeerDailyEvaluationOperations.css";
 
 type ReminderSlot={key:"slot_1"|"slot_2"|"slot_3";time:string;enabled:boolean};
 type ReminderSettings={timezone:string;can_edit:boolean;slots:ReminderSlot[]};
-type ActivityPair={target_name:string;target_player_number:number|null;status:"Submitted"|"Pending"};
-type Participant={evaluator_name:string;player_number:number|null;completed:number;expected:number;status:"Not Started Today"|"In Progress"|"Completed Today"|"Not Completed Today";pairs:ActivityPair[]};
-type Activity={evaluation_date:string;participants:Participant[]};
+type Activity={
+ evaluation_date:string;
+ total_evaluators:number;
+ completed_evaluators:number;
+ in_progress_evaluators:number;
+ not_started_evaluators:number;
+ not_completed_evaluators:number;
+ total_required_ratings:number;
+ completed_ratings:number;
+ pending_ratings:number;
+ status:"Not Started Today"|"In Progress"|"Completed Today";
+};
 type Notification={id:string;title:string;message:string;action_key:string;created_at:string;read_at:string|null};
 type Props={client:SupabaseClient|null;teamId:string;onRateTeammates?:()=>void};
 
@@ -103,15 +112,19 @@ export default function PeerDailyEvaluationOperations({client,teamId,onRateTeamm
   </section>
 
   <section className="peer-operations-card">
-   <div className="peer-operations-title"><div><b>DAILY EVALUATION ACTIVITY</b><small>{activity?.evaluation_date??"Today's IST evaluation day"} · participation progress only</small></div><span>{activity?.participants?.length??0} PLAYERS</span></div>
-   {loading?<p className="peer-operations-muted">Loading completion activity…</p>:!activity?.participants?.length?<p className="peer-operations-muted">No evaluation activity is available for today.</p>:
-    <div className="peer-operations-participants">{activity.participants.map(person=><article key={person.player_number??person.evaluator_name}>
-     <div className="peer-operations-person"><span>P{person.player_number??"—"}</span><b>{person.evaluator_name}</b><strong>{person.completed}/{person.expected}</strong></div>
-     <div className="peer-operations-progress"><i style={{width:person.expected?`${person.completed/person.expected*100}%`:"0%"}}/></div>
-     <small>{person.status}</small>
-     <div className="peer-operations-pairs">{person.pairs.map(pair=><span key={`${person.player_number}-${pair.target_player_number}`} className={pair.status==="Submitted"?"done":""}>P{person.player_number??"—"} → P{pair.target_player_number??"—"} · {pair.status}</span>)}</div>
-    </article>)}</div>}
-   <p className="peer-operations-privacy">Privacy notice: this board reveals who has or has not evaluated whom, but never exposes any rating, score, evidence, feedback, rating timestamp or submission order.</p>
+   <div className="peer-operations-title"><div><b>DAILY EVALUATION ACTIVITY</b><small>{activity?.evaluation_date??"Today's IST evaluation day"} · anonymous team progress</small></div><span>{activity?.total_evaluators??0} EVALUATORS</span></div>
+   {loading?<p className="peer-operations-muted">Loading completion activity…</p>:!activity||activity.total_evaluators===0?<p className="peer-operations-muted">No evaluation activity is available for today.</p>:
+    <div className="peer-operations-aggregate">
+     <div className="peer-operations-aggregate-status"><span>TEAM STATUS</span><b>{activity.status}</b></div>
+     <div className="peer-operations-aggregate-progress"><i style={{width:activity.total_required_ratings?`${activity.completed_ratings/activity.total_required_ratings*100}%`:"0%"}}/></div>
+     <div className="peer-operations-aggregate-count"><strong>{activity.completed_ratings}/{activity.total_required_ratings}</strong><span>ratings completed · {activity.pending_ratings} pending</span></div>
+     <div className="peer-operations-aggregate-grid">
+      <div><b>{activity.completed_evaluators}</b><span>Completed</span></div>
+      <div><b>{activity.in_progress_evaluators}</b><span>In progress</span></div>
+      <div><b>{activity.not_started_evaluators}</b><span>Not started</span></div>
+     </div>
+    </div>}
+   <p className="peer-operations-privacy">Privacy protection: only team-wide totals are shown. No evaluator, recipient, player slot, pair, rating, score, evidence, feedback or submission identity is exposed.</p>
   </section>
 
   <section className="peer-operations-card">
