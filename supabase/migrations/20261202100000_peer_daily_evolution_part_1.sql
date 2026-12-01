@@ -203,7 +203,8 @@ returns table (
   ratings jsonb,
   evidence jsonb,
   teammate_feedback text,
-  submitted_at timestamptz
+  submitted_at timestamptz,
+  rubric_snapshot jsonb
 )
 language plpgsql
 security definer
@@ -223,7 +224,8 @@ begin
          coalesce(s.ratings, '{}'::jsonb),
          coalesce(s.evidence, '{}'::jsonb),
          coalesce(s.teammate_feedback, ''),
-         s.submitted_at
+         s.submitted_at,
+         d.rubric_snapshot
   from public.peer_evolution_assignments a
   join public.peer_evolution_days d on d.id = a.day_id
   left join lateral jsonb_array_elements(d.roster_snapshot) r(value)
