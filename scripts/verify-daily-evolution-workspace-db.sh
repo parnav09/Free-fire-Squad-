@@ -112,13 +112,33 @@ do $$ begin
  end;
 end $$;
 reset role;
-do $$ begin
+do $ declare blocked boolean:=false; begin
+ begin
+  update public.daily_evolution_evaluations set summary_notes='{"trigger_probe":true}'::jsonb
+  where player_user_id='20000000-0000-4000-8000-000000000002';
+ exception when sqlstate 'P0001' then
+  if sqlerrm='completed_daily_evolution_is_immutable' then blocked:=true; else raise; end if;
+ end;
+ if not blocked then raise exception 'completed evaluation trigger did not reject privileged update'; end if;
+end $;
+do $ begin
  if (select count(*) from public.daily_evolution_reviews)<>3 then raise exception 'authorized review history count mismatch'; end if;
  if has_table_privilege('authenticated','public.daily_evolution_reviews','UPDATE')
     or has_table_privilege('authenticated','public.daily_evolution_reviews','DELETE') then
    raise exception 'review ledger must not grant direct mutation';
  end if;
-end $$;
+end $;
+delete from public.rubric_editor_role_weight_sets
+where id=(select weight_set_id from public.daily_evolution_evaluations
+          where player_user_id='20000000-0000-4000-8000-000000000002');
+do $ declare e public.daily_evolution_evaluations; begin
+ select * into e from public.daily_evolution_evaluations
+ where player_user_id='20000000-0000-4000-8000-000000000002';
+ if not found then raise exception 'deleting role weight configuration removed immutable evaluation history'; end if;
+ if jsonb_array_length(e.rubric_snapshot->'criteria')<>8 then
+  raise exception 'historical rubric snapshot changed after role weight configuration deletion';
+ end if;
+end $;
 SQL
 
 echo "PASS Daily Evolution: migration replay, eight-dimension snapshots, dual scoring, IGL overlay, immutable completion, owner/coach/IGL review authorization."
