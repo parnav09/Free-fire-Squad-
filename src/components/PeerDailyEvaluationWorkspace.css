@@ -58,3 +58,5 @@
 .peer-evolution-loading,.peer-evolution-empty{padding:22px;text-align:center;color:#97a8ad;font-size:13px;line-height:1.6}
 @media(max-width:760px){.peer-evolution-layout{grid-template-columns:minmax(0,1fr)}.peer-evolution-roster{position:static;max-height:240px}.peer-evolution-header{flex-direction:column}.peer-evolution-date{text-align:left;width:fit-content}.peer-evolution-progress{grid-template-columns:85px 85px minmax(50px,1fr);gap:8px;padding:11px}.peer-evolution-actions{display:grid;grid-template-columns:1fr 1fr}.peer-evolution-actions button{padding:0 8px}}
 @media(max-width:420px){.peer-evolution-shell{padding:12px;border-radius:13px}.peer-evolution-dimension{padding:10px}.peer-evolution-dimension-top{flex-direction:column}.peer-evolution-dimension-top label{width:100%;flex-basis:auto}.peer-evolution-progress{grid-template-columns:1fr 1fr}.peer-evolution-progress-track{grid-column:1/-1}.peer-evolution-target{flex-direction:column}.peer-evolution-privacy{text-align:left}}
+
+.peer-evolution-shell :is(button,input,select,textarea):focus-visible{outline:2px solid #8fc8b8;outline-offset:2px}
