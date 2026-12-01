@@ -138,6 +138,8 @@ begin
          count(c.dimension_key)
     into v_rubric_id, v_rubric, v_criteria_count
   from public.rubric_editor_versions rv
+  join public.rubric_editor_rubrics r
+    on r.id=rv.rubric_id and r.team_id=rv.team_id and r.rubric_key='team_performance'
   join public.rubric_editor_criteria c
     on c.rubric_version_id = rv.id and c.team_id = rv.team_id
   where rv.team_id = p_team_id and rv.lifecycle_status = 'active'
