@@ -4,6 +4,8 @@ import assert from "node:assert/strict";
 
 const migration = readFileSync("supabase/migrations/20261202100000_peer_daily_evolution_part_1.sql", "utf8");
 const legacy = readFileSync("supabase/migrations/20261201150000_daily_evolution_workspace.sql", "utf8");
+const ui = readFileSync("src/components/PeerDailyEvaluationWorkspace.tsx", "utf8");
+const css = readFileSync("src/components/PeerDailyEvaluationWorkspace.css", "utf8");
 
 test("peer model uses one isolated namespace and does not create duplicates", () => {
   for (const table of ["peer_evolution_days","peer_evolution_assignments","peer_evolution_submissions"]) {
@@ -56,4 +58,26 @@ test("the new migration does not rewrite legacy Daily Scores or Rubric source ta
   assert.doesNotMatch(migration, /update public\.daily_scores|delete from public\.daily_scores|truncate[^;]*daily_scores/i);
   assert.doesNotMatch(migration, /drop table[^;]*(rubric_editor_|daily_scores)/i);
   assert.match(legacy, /create table if not exists public\.daily_evolution_evaluations/i);
+});
+
+test("peer rating experience uses private RPCs and never reads raw submission tables", () => {
+  assert.match(ui, /peer_evolution_get_my_assignments/);
+  assert.match(ui, /peer_evolution_save_submission/);
+  assert.doesNotMatch(ui, /from\(["']peer_evolution_(days|assignments|submissions)["']\)/);
+  assert.match(ui, /Your individual ratings and feedback are private/);
+});
+
+test("peer form presents the eight canonical dimensions and a read-only IST date", () => {
+  for (const key of ["communication","coordination_trade_support","decision_making","positioning","map_awareness_rotation","role_execution","adaptability_response","team_discipline_review"]) {
+    assert.ok(ui.includes(key));
+  }
+  assert.match(ui, /timeZone:"Asia\/Kolkata"/);
+  assert.doesNotMatch(ui, /type=["']date["']/);
+});
+
+test("peer evaluation UI remains responsive and touch-friendly", () => {
+  assert.match(css, /@media\(max-width:760px\)/);
+  assert.match(css, /@media\(max-width:420px\)/);
+  assert.match(css, /min-height:44px/);
+  assert.match(css, /min-width:0/);
 });
