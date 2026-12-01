@@ -359,8 +359,8 @@ end $$;
 reset role;
 
 -- The evaluator has completed only 1/3 targets at this point. A reminder must still be created.
-select public.peer_evolution_run_reminders();
-select public.peer_evolution_run_reminders();
+select public.peer_evolution_run_reminders(date_trunc('minute',now() at time zone 'Asia/Kolkata')::time);
+select public.peer_evolution_run_reminders(date_trunc('minute',now() at time zone 'Asia/Kolkata')::time);
 do $$
 begin
   if (select count(*) from public.peer_evolution_reminder_deliveries
@@ -405,7 +405,7 @@ begin
   );
 end $$;
 reset role;
-select public.peer_evolution_run_reminders();
+select public.peer_evolution_run_reminders(date_trunc('minute',now() at time zone 'Asia/Kolkata')::time);
 do $$
 declare activity jsonb;
 begin
@@ -449,7 +449,7 @@ begin
   where team_id in ('10000000-0000-4000-8000-000000000002','10000000-0000-4000-8000-000000000003');
 end $$;
 reset role;
-select public.peer_evolution_run_reminders();
+select public.peer_evolution_run_reminders(date_trunc('minute',now() at time zone 'Asia/Kolkata')::time);
 do $$
 begin
   if (select count(*) from public.peer_evolution_reminder_deliveries
@@ -490,7 +490,7 @@ begin
   );
 end $$;
 reset role;
-select public.peer_evolution_run_reminders();
+select public.peer_evolution_run_reminders(date_trunc('minute',now() at time zone 'Asia/Kolkata')::time);
 do $$
 declare five_activity jsonb;
   ten_activity jsonb;
