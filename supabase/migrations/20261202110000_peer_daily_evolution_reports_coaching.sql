@@ -282,13 +282,13 @@ begin
 
   select key into v_strongest from jsonb_each_text(v_last->'dimension_averages') order by value::numeric desc limit 1;
   select key into v_focus from jsonb_each_text(v_last->'dimension_averages') order by value::numeric asc limit 1;
-  select key into v_improved
-  from jsonb_each_text(v_last->'dimension_averages') last
-  order by (last.value::numeric - coalesce((v_first->'dimension_averages'->>last.key)::numeric,last.value::numeric)) desc
+  select current_dim.key into v_improved
+  from jsonb_each_text(v_last->'dimension_averages') as current_dim(key,value)
+  order by (current_dim.value::numeric - coalesce((v_first->'dimension_averages'->>current_dim.key)::numeric,current_dim.value::numeric)) desc
   limit 1;
-  select key into v_stable
-  from jsonb_each_text(v_last->'dimension_averages') last
-  order by abs(last.value::numeric - coalesce((v_first->'dimension_averages'->>last.key)::numeric,last.value::numeric)) asc
+  select current_dim.key into v_stable
+  from jsonb_each_text(v_last->'dimension_averages') as current_dim(key,value)
+  order by abs(current_dim.value::numeric - coalesce((v_first->'dimension_averages'->>current_dim.key)::numeric,current_dim.value::numeric)) asc
   limit 1;
 
   if v_count>=3 then
