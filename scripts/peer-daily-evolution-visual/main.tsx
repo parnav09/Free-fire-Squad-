@@ -27,7 +27,7 @@ const client:any={rpc:async(name:string,args:any={})=>{
  if(name==="peer_evolution_get_reminder_settings")return {data:reminderSettings,error:null};
  if(name==="peer_evolution_update_reminder_settings"){reminderSettings={...reminderSettings,slots:args.p_slots??reminderSettings.slots};return {data:reminderSettings,error:null};}
  if(name==="peer_evolution_get_activity")return {data:activity,error:null};
- if(name==="peer_evolution_get_my_notifications")return {data:[],error:null};
+ if(name==="peer_evolution_get_my_notifications")return {data:[{id:"notification-1",title:"Daily Evaluation reminder",message:"You still have teammate ratings to complete today.",action_key:"rate_teammates",created_at:new Date().toISOString(),read_at:null}],error:null};
  if(name==="peer_evolution_mark_notification_read")return {data:true,error:null};
  if(name==="peer_evolution_get_my_evolution")return {data:{today,history},error:null};
  if(name==="peer_evolution_get_my_trends")return {data:{...trends,window_days:args.p_window_days},error:null};
