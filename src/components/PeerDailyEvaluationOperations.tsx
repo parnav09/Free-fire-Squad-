@@ -25,6 +25,8 @@ const DEFAULT_SLOTS:ReminderSlot[]=[
  {key:"slot_3",time:"21:00",enabled:true}
 ];
 const errorText=(e:unknown)=>e&&typeof e==="object"&&"message" in e?String((e as {message:unknown}).message):"Daily Evaluation activity could not be loaded.";
+const VAPID_PUBLIC_KEY=import.meta.env.VITE_WEB_PUSH_VAPID_PUBLIC_KEY??"";
+const vapidKeyBytes=(value:string)=>{const padding="=".repeat((4-value.length%4)%4);const raw=atob(value.replace(/-/g,"+").replace(/_/g,"/")+padding);return Uint8Array.from([...raw].map(char=>char.charCodeAt(0))).buffer;};
 
 export default function PeerDailyEvaluationOperations({client,teamId,onRateTeammates}:Props){
  const [settings,setSettings]=useState<ReminderSettings>({timezone:"Asia/Kolkata",can_edit:false,slots:DEFAULT_SLOTS});
@@ -34,6 +36,8 @@ export default function PeerDailyEvaluationOperations({client,teamId,onRateTeamm
  const [saving,setSaving]=useState(false);
  const [error,setError]=useState("");
  const [notice,setNotice]=useState("");
+ const [pushEnabled,setPushEnabled]=useState(false);
+ const [pushBusy,setPushBusy]=useState(false);
 
  const load=useCallback(async()=>{
   if(!client||!teamId){setLoading(false);return;}
@@ -56,6 +60,53 @@ export default function PeerDailyEvaluationOperations({client,teamId,onRateTeamm
  },[client,teamId]);
 
  useEffect(()=>{void load();},[load]);
+
+ useEffect(()=>{
+  let disposed=false;
+  if(!("serviceWorker" in navigator)||!("PushManager" in window))return;
+  void navigator.serviceWorker.ready.then(async registration=>{
+   const subscription=await registration.pushManager.getSubscription();
+   if(!disposed)setPushEnabled(Boolean(subscription));
+  }).catch(()=>undefined);
+  return()=>{disposed=true;};
+ },[]);
+
+ const enablePush=async()=>{
+  if(!client||!teamId)return;
+  if(!VAPID_PUBLIC_KEY){setError("Web Push setup is not configured for this deployment.");return;}
+  if(!("serviceWorker" in navigator)||!("PushManager" in window)||!("Notification" in window)){setError("This browser does not support Web Push.");return;}
+  setPushBusy(true);setError("");setNotice("");
+  try{
+   let permission=Notification.permission;
+   if(permission==="default")permission=await Notification.requestPermission();
+   if(permission!=="granted")throw new Error("Allow notifications in your browser settings to enable Web Push.");
+   const registration=await navigator.serviceWorker.ready;
+   let subscription=await registration.pushManager.getSubscription();
+   if(!subscription)subscription=await registration.pushManager.subscribe({userVisibleOnly:true,applicationServerKey:vapidKeyBytes(VAPID_PUBLIC_KEY)});
+   const result=await client.functions.invoke("peer-evolution-push",{body:{action:"subscribe",team_id:teamId,subscription:subscription.toJSON()}});
+   if(result.error)throw result.error;
+   setPushEnabled(true);
+   setNotice("Web Push is enabled on this device. In-app reminders remain available as fallback.");
+  }catch(e){setError(errorText(e));}
+  finally{setPushBusy(false);}
+ };
+
+ const disablePush=async()=>{
+  if(!client||!teamId)return;
+  setPushBusy(true);setError("");setNotice("");
+  try{
+   const registration=await navigator.serviceWorker.ready;
+   const subscription=await registration.pushManager.getSubscription();
+   if(subscription){
+    const result=await client.functions.invoke("peer-evolution-push",{body:{action:"unsubscribe",team_id:teamId,endpoint:subscription.endpoint}});
+    if(result.error)throw result.error;
+    await subscription.unsubscribe();
+   }
+   setPushEnabled(false);
+   setNotice("Web Push has been disabled on this device.");
+  }catch(e){setError(errorText(e));}
+  finally{setPushBusy(false);}
+ };
 
  const updateSlot=(key:ReminderSlot["key"],patch:Partial<ReminderSlot>)=>{
   setSettings(current=>({...current,slots:current.slots.map(slot=>slot.key===key?{...slot,...patch}:slot)}));
@@ -108,6 +159,7 @@ export default function PeerDailyEvaluationOperations({client,teamId,onRateTeamm
     </div>)}
    </div>
    {settings.can_edit?<button className="peer-operations-save" type="button" onClick={()=>void save()} disabled={saving}>{saving?"Saving…":"Save reminder schedule"}</button>:<p className="peer-operations-muted">Only the Team Owner can change reminder times or enabled slots.</p>}
+   <div className="peer-operations-push-control"><div><b>WEB PUSH</b><small>{VAPID_PUBLIC_KEY?"Enable browser notifications on this device.":"VAPID configuration is required before Web Push can be enabled."}</small></div>{VAPID_PUBLIC_KEY?<button type="button" onClick={()=>void(pushEnabled?disablePush():enablePush())} disabled={pushBusy}>{pushBusy?"Updating…":pushEnabled?"Disable push on this device":"Enable push on this device"}</button>:<span>SETUP REQUIRED</span>}</div>
    <p className="peer-operations-policy">Reminders continue after partial submissions. They stop only when every required N−1 teammate rating is submitted for the day. No early-stop option exists.</p>
   </section>
 
@@ -129,7 +181,7 @@ export default function PeerDailyEvaluationOperations({client,teamId,onRateTeamm
   </section>
 
   <section className="peer-operations-card">
-   <div className="peer-operations-title"><div><b>MY REMINDERS</b><small>Push delivery is not configured; private in-app reminders are active</small></div><span>{notifications.filter(item=>!item.read_at).length} UNREAD</span></div>
+   <div className="peer-operations-title"><div><b>MY REMINDERS</b><small>Web Push is available when configured; private in-app reminders are the fallback</small></div><span>{notifications.filter(item=>!item.read_at).length} UNREAD</span></div>
    {!notifications.length?<p className="peer-operations-muted">No reminders yet.</p>:<div className="peer-operations-notifications">{notifications.map(item=><article key={item.id} className={item.read_at?"read":""}><div><b>{item.title}</b><small>{new Date(item.created_at).toLocaleString("en-IN",{timeZone:"Asia/Kolkata"})} IST</small></div><p>{item.message}</p><div className="peer-operations-notification-actions">{item.action_key==="rate_teammates"&&<button type="button" onClick={()=>{onRateTeammates?.();void markRead(item.id);}}>Rate Teammates</button>}{!item.read_at&&<button type="button" onClick={()=>void markRead(item.id)}>Mark read</button>}</div></article>)}</div>}
   </section>
  </section>;

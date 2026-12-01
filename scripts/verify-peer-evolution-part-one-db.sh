@@ -24,7 +24,8 @@ end;
 $cron$;
 create schema if not exists auth;
 do $$ begin create role anon nologin; exception when duplicate_object then null; end $$;
-do $$ begin create role authenticated nologin; exception when duplicate_object then null; end $$;
+do $ begin create role authenticated nologin; exception when duplicate_object then null; end $;
+do $ begin create role service_role nologin bypassrls; exception when duplicate_object then null; end $;
 create table auth.users(id uuid primary key);
 create or replace function auth.uid() returns uuid language sql stable as $$
   select nullif(current_setting('request.jwt.claim.sub', true),'')::uuid
@@ -141,11 +142,12 @@ psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f "$ROOT/supabase/migrations/2026120115
 psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f "$ROOT/supabase/migrations/20261202100000_peer_daily_evolution_part_1.sql"
 psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f "$ROOT/supabase/migrations/20261202110000_peer_daily_evolution_reports_coaching.sql"
 psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f "$ROOT/supabase/migrations/20261202120000_peer_daily_evolution_reminders_activity.sql"
+psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f "$ROOT/supabase/migrations/20261202140000_peer_daily_evolution_web_push.sql"
 
 psql "$DATABASE_URL" -v ON_ERROR_STOP=1 <<'SQL'
 do $test$
 begin
-  if (select count(*) from cron.job where jobname like 'peer-evolution-%')<>2 then
+  if (select count(*) from cron.job where jobname like 'peer-evolution-%')<>3 then
     raise exception 'exactly two Daily Evaluation cron jobs must be registered';
   end if;
   if not exists(select 1 from cron.job where jobname='peer-evolution-daily-seed'
@@ -153,6 +155,9 @@ begin
       and command='select public.peer_evolution_seed_daily_days();'
       and active) then
     raise exception 'daily seed job must be active at 00:00 IST';
+  end if;
+  if not exists(select 1 from cron.job where jobname='peer-evolution-push-delivery' and schedule='* * * * *' and command='select public.peer_evolution_invoke_push_worker();' and active) then
+    raise exception 'minute Web Push job must invoke the protected Edge Function worker';
   end if;
   if not exists(select 1 from cron.job where jobname='peer-evolution-reminders'
       and schedule='* * * * *'
