@@ -166,18 +166,19 @@ begin
 end $$;
 
 -- One evaluator can read only their own assignment list and save/edit only their own pair.
-set role authenticated;
-select set_config('request.jwt.claim.sub','20000000-0000-4000-8000-000000000001',false);
-do $$
-declare assignment uuid;
-  result jsonb;
-begin
-  select a.id into assignment
-  from public.peer_evolution_assignments a
+select set_config('test.owned_assignment_id',(
+  select a.id::text from public.peer_evolution_assignments a
   join public.peer_evolution_days d on d.id=a.day_id
   where d.team_id='10000000-0000-4000-8000-000000000001'
-    and a.evaluator_user_id=auth.uid()
-  order by a.target_member_id limit 1;
+    and a.evaluator_user_id='20000000-0000-4000-8000-000000000001'
+  order by a.target_member_id limit 1
+),false);
+set role authenticated;
+select set_config('request.jwt.claim.sub','20000000-0000-4000-8000-000000000001',false);
+do $
+declare assignment uuid := current_setting('test.owned_assignment_id')::uuid;
+  result jsonb;
+begin
   if (select count(*) from public.peer_evolution_get_my_assignments('10000000-0000-4000-8000-000000000001'))<>3 then
     raise exception 'four-player evaluator must have three target assignments';
   end if;
@@ -201,17 +202,18 @@ end $$;
 reset role;
 
 -- A different evaluator cannot submit against another player's assignment.
-set role authenticated;
-select set_config('request.jwt.claim.sub','20000000-0000-4000-8000-000000000002',false);
-do $$
-declare assignment uuid;
-begin
-  select a.id into assignment
-  from public.peer_evolution_assignments a
+select set_config('test.foreign_assignment_id',(
+  select a.id::text from public.peer_evolution_assignments a
   join public.peer_evolution_days d on d.id=a.day_id
   where d.team_id='10000000-0000-4000-8000-000000000001'
     and a.evaluator_user_id='20000000-0000-4000-8000-000000000001'
-  limit 1;
+  limit 1
+),false);
+set role authenticated;
+select set_config('request.jwt.claim.sub','20000000-0000-4000-8000-000000000002',false);
+do $
+declare assignment uuid := current_setting('test.foreign_assignment_id')::uuid;
+begin
   begin
     perform public.peer_evolution_save_submission(assignment,'{}'::jsonb,'{}'::jsonb,'','draft');
     raise exception 'foreign evaluator unexpectedly wrote a submission';
