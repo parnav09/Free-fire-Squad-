@@ -49,6 +49,10 @@ jobs:
         run: |
           PGPASSWORD=postgres createdb -h localhost -U postgres squad_os_rubric_editor_ci
           DATABASE_URL=postgresql://postgres:postgres@localhost:5432/squad_os_rubric_editor_ci bash scripts/verify-rubric-role-weight-editor-db.sh
+      - name: Verify Role Intelligence Part 2 migration and legacy role backfill
+        run: |
+          PGPASSWORD=postgres createdb -h localhost -U postgres squad_os_role_intelligence_ci
+          DATABASE_URL=postgresql://postgres:postgres@localhost:5432/squad_os_role_intelligence_ci bash scripts/verify-role-intelligence-part-2-db.sh
       - name: Verify Evolution Phase 2.2 canonical session migration against isolated disposable PostgreSQL
         run: |
           PGPASSWORD=postgres createdb -h localhost -U postgres squad_os_phase_two_2_ci
