@@ -4,6 +4,8 @@ import assert from "node:assert/strict";
 
 const migration = readFileSync("supabase/migrations/20261202110000_peer_daily_evolution_reports_coaching.sql", "utf8");
 const partOne = readFileSync("supabase/migrations/20261202100000_peer_daily_evolution_part_1.sql", "utf8");
+const dashboard = readFileSync("src/components/PeerMyEvolutionDashboard.tsx", "utf8");
+const dashboardCss = readFileSync("src/components/PeerMyEvolutionDashboard.css", "utf8");
 
 const seedMatch = migration.match(/jsonb_to_recordset\(\$seed\$([\s\S]*?)\$seed\$::jsonb\)/);
 assert.ok(seedMatch, "coaching seed payload must be present");
@@ -68,4 +70,25 @@ test("report and coaching data are not directly exposed to app roles", () => {
   assert.match(migration,/revoke all on public\.peer_evolution_report_snapshots,public\.peer_evolution_coaching_library from public,anon,authenticated/i);
   assert.match(migration,/grant execute on function public\.peer_evolution_get_my_evolution\(uuid\) to authenticated/i);
   assert.match(partOne,/revoke all on public\.peer_evolution_days, public\.peer_evolution_assignments, public\.peer_evolution_submissions from public, anon, authenticated/i);
+});
+
+test("My Evolution is recipient-scoped, read-only and displays only pooled reports", () => {
+  assert.match(dashboard,/peer_evolution_get_my_evolution/);
+  assert.match(dashboard,/peer_evolution_get_my_trends/);
+  assert.match(dashboard,/No eligible report yet/);
+  assert.match(dashboard,/Individual ratings and evaluator identities are never shown/);
+  assert.match(dashboard,/SHARED FEEDBACK THEMES/);
+  assert.match(dashboard,/AUTOMATIC COACHING/);
+  assert.doesNotMatch(dashboard,/peer_evolution_submissions|peer_evolution_assignments/);
+  assert.doesNotMatch(dashboard,/<input|<textarea|<select/);
+});
+
+test("My Evolution exposes 7-day and 30-day compatible trend windows and read-only goals", () => {
+  assert.match(dashboard,/setWindowDays\(7\)/);
+  assert.match(dashboard,/setWindowDays\(30\)/);
+  assert.match(dashboard,/Insufficient History/);
+  assert.match(dashboard,/CURRENT DEVELOPMENT GOAL/);
+  assert.match(dashboard,/Read-only/);
+  assert.match(dashboardCss,/@media\(max-width:760px\)/);
+  assert.match(dashboardCss,/@media\(max-width:480px\)/);
 });
