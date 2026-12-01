@@ -20,7 +20,7 @@ test("Activity Board RPC derives every evaluator status and aggregate from store
   assert.match(core, /'not_completed_evaluators',totals\.not_completed_evaluators/);
   assert.doesNotMatch(core, /'not_completed_evaluators',0/);
   assert.match(core, /left join public\.peer_evolution_submissions s on s\.assignment_id=a\.id/);
-  assert.match(activityMigration, /select public\.peer_evolution_get_activity_at\(p_team_id,now\(\)\)/);
+  assert.match(activityMigration, /select public\.peer_evolution_get_activity_at\(p_team_id,now\(\)\)/);\n  assert.match(activityMigration, /revoke all on function public\.peer_evolution_get_activity_at\(uuid,timestamptz\) from public,anon,authenticated/);\n  assert.match(activityMigration, /grant execute on function public\.peer_evolution_get_activity\(uuid\) to authenticated/);
 });
 
 test("Activity Board midnight acceptance exercises the aggregate RPC core against real day, assignment and submission rows", () => {
