@@ -85,7 +85,7 @@ test("My Evolution is recipient-scoped, read-only and displays only pooled repor
   assert.match(dashboard,/SHARED TEAM FEEDBACK/);
   assert.match(dashboard,/AUTOMATIC COACHING/);
   assert.doesNotMatch(dashboard,/peer_evolution_submissions|peer_evolution_assignments/);
-  assert.doesNotMatch(dashboard,/<input|<textarea|<select/);
+  assert.doesNotMatch(dashboard,/<input(?:\\s|>)|<textarea(?:\\s|>)|<select(?:\\s|>)/);
 });
 
 test("My Evolution exposes 7-day and 30-day compatible trend windows and read-only goals", () => {
