@@ -117,6 +117,9 @@ select
  'Player '||m.n,'primary_rusher'
 from (values (1,4),(2,5),(3,10)) t(n,capacity)
 cross join lateral generate_series(1,t.capacity) m(n);
+insert into public.team_members(id,team_id,user_id,player_number,status,membership_role,display_name,assigned_role)
+values('30000000-0000-4000-8000-000000000999','10000000-0000-4000-8000-000000000002',
+       '20000000-0000-4000-8000-000000000006',null,'active','coach','Coach',null);
 insert into public.team_player_role_assignments(team_id,team_member_id,base_role_key,igl_assignment,confirmed_at)
 select tm.team_id,tm.id,'primary_rusher',
        case when tm.player_number=1 then 'primary' else 'none' end,
@@ -182,7 +185,21 @@ begin
 end;
 $daily_seed_check$;
 
-do $$
+set role authenticated;
+select set_config('request.jwt.claim.sub','20000000-0000-4000-8000-000000000001',false);
+do $initial_activity$
+declare activity jsonb;
+begin
+  activity:=public.peer_evolution_get_activity('10000000-0000-4000-8000-000000000001');
+  if not (activity->'participants') @? '$[*] ? (@.player_number == 1 && @.completed == 0 && @.expected == 3 && @.status == "Not Started Today")' then
+    raise exception 'new evaluation day must show Not Started Today';
+  end if;
+end;
+$initial_activity$;
+reset role;
+set role postgres;
+
+do $
 declare expected integer;
   team uuid;
   actual integer;
@@ -640,7 +657,31 @@ begin
       where message ilike '%score%' or message ilike '%feedback%' or message ~ '[0-9]+([.][0-9]+)?/80') then
     raise exception 'reminder notification must not contain rating content';
   end if;
-end $$;
+end $;
+set role authenticated;
+select set_config('request.jwt.claim.sub','20000000-0000-4000-8000-000000000001',false);
+do $partial_activity$
+declare activity jsonb;
+  pending_count integer;
+  submitted_count integer;
+begin
+  activity:=public.peer_evolution_get_activity('10000000-0000-4000-8000-000000000001');
+  if not (activity->'participants') @? '$[*] ? (@.player_number == 1 && @.completed == 1 && @.expected == 3 && @.status == "In Progress")' then
+    raise exception 'partial evaluator must show In Progress';
+  end if;
+  select count(*) filter(where pair->>'status'='Pending'),
+         count(*) filter(where pair->>'status'='Submitted')
+  into pending_count,submitted_count
+  from jsonb_array_elements(activity->'participants') participant
+  cross join lateral jsonb_array_elements(participant->'pairs') pair
+  where participant->>'player_number'='1';
+  if pending_count<>2 or submitted_count<>1 then
+    raise exception 'activity board must show exactly one submitted and two pending evaluator-target pairs';
+  end if;
+end;
+$partial_activity$;
+reset role;
+set role postgres;
 
 -- Complete every remaining N-1 target; later enabled slots must not create another reminder.
 set role authenticated;
@@ -768,7 +809,75 @@ begin
   if not (ten_activity->'participants') @? '$[*] ? (@.completed == 9 && @.expected == 9)' then
     raise exception '10-player evaluator must complete exactly 9/9';
   end if;
-end $$;
+end $;
+
+-- After the final configured slot, only incomplete evaluators show Not Completed Today.
+set role authenticated;
+select set_config('request.jwt.claim.sub','20000000-0000-4000-8000-000000000001',false);
+do $final_slot$
+declare local_now time := date_trunc('minute',now() at time zone 'Asia/Kolkata')::time;
+begin
+  perform public.peer_evolution_update_reminder_settings(
+    '10000000-0000-4000-8000-000000000003',
+    (local_now-interval '3 minutes')::time,true,
+    (local_now-interval '2 minutes')::time,true,
+    (local_now-interval '1 minute')::time,true
+  );
+end;
+$final_slot$;
+reset role;
+set role postgres;
+set role authenticated;
+select set_config('request.jwt.claim.sub','20000000-0000-4000-8000-000000000002',false);
+do $not_completed$
+declare activity jsonb;
+begin
+  activity:=public.peer_evolution_get_activity('10000000-0000-4000-8000-000000000003');
+  if not (activity->'participants') @? '$[*] ? (@.player_number == 2 && @.completed == 0 && @.expected == 9 && @.status == "Not Completed Today")' then
+    raise exception 'incomplete evaluator after final slot must show Not Completed Today';
+  end if;
+end;
+$not_completed$;
+reset role;
+set role postgres;
+
+-- A coach outside the roster may view participation, but cannot edit owner settings.
+set role authenticated;
+select set_config('request.jwt.claim.sub','20000000-0000-4000-8000-000000000006',false);
+do $coach_access$
+declare activity jsonb;
+begin
+  activity:=public.peer_evolution_get_activity('10000000-0000-4000-8000-000000000002');
+  if jsonb_array_length(activity->'participants')<>5 then
+    raise exception 'active coach must view the five-player completion board';
+  end if;
+  if (public.peer_evolution_get_reminder_settings('10000000-0000-4000-8000-000000000002')->>'can_edit')<>'false' then
+    raise exception 'coach must not receive owner reminder edit permission';
+  end if;
+end;
+$coach_access$;
+reset role;
+set role postgres;
+
+-- Ownership transfer updates reminder authority to the new owner.
+update public.teams set owner_id='20000000-0000-4000-8000-000000000002'
+where id='10000000-0000-4000-8000-000000000001';
+set role authenticated;
+select set_config('request.jwt.claim.sub','20000000-0000-4000-8000-000000000002',false);
+do $owner_transfer$
+begin
+  if (public.peer_evolution_get_reminder_settings('10000000-0000-4000-8000-000000000001')->>'can_edit')<>'true' then
+    raise exception 'new owner must receive reminder edit permission after transfer';
+  end if;
+  perform public.peer_evolution_update_reminder_settings(
+    '10000000-0000-4000-8000-000000000001','12:00',true,'15:00',true,'21:00',true
+  );
+end;
+$owner_transfer$;
+reset role;
+set role postgres;
+update public.teams set owner_id='20000000-0000-4000-8000-000000000001'
+where id='10000000-0000-4000-8000-000000000001';
 
 -- A non-owner may view settings/activity but cannot alter the reminder schedule.
 set role authenticated;
