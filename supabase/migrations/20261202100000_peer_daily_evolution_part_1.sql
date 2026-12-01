@@ -143,7 +143,18 @@ begin
   order by rv.version_number desc
   limit 1;
 
-  if v_rubric_id is null or v_criteria_count <> 8 or not (v_rubric->'criteria' @> jsonb_build_array\n    ('{"dimension_key":"communication"}'::jsonb),\n    ('{"dimension_key":"coordination_trade_support"}'::jsonb),\n    ('{"dimension_key":"decision_making"}'::jsonb),\n    ('{"dimension_key":"positioning"}'::jsonb),\n    ('{"dimension_key":"map_awareness_rotation"}'::jsonb),\n    ('{"dimension_key":"role_execution"}'::jsonb),\n    ('{"dimension_key":"adaptability_response"}'::jsonb),\n    ('{"dimension_key":"team_discipline_review"}'::jsonb)\n  ) then
+  if v_rubric_id is null or v_criteria_count <> 8 or not (
+    v_rubric->'criteria' @> '[
+      {"dimension_key":"communication"},
+      {"dimension_key":"coordination_trade_support"},
+      {"dimension_key":"decision_making"},
+      {"dimension_key":"positioning"},
+      {"dimension_key":"map_awareness_rotation"},
+      {"dimension_key":"role_execution"},
+      {"dimension_key":"adaptability_response"},
+      {"dimension_key":"team_discipline_review"}
+    ]'::jsonb
+  ) then
     raise exception 'peer_evolution_active_eight_dimension_rubric_required' using errcode = '55000';
   end if;
 
