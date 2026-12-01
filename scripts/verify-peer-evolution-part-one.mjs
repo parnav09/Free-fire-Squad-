@@ -15,7 +15,7 @@ test("Activity Board RPC derives every evaluator status and aggregate from store
   const rpcEnd = activityMigration.indexOf("create or replace function public.peer_evolution_get_activity(p_team_id uuid)", rpcStart);
   assert.ok(rpcStart >= 0 && rpcEnd > rpcStart);
   const core = activityMigration.slice(rpcStart, rpcEnd);
-  assert.match(core, /peer_evolution_activity_status\(/);
+  assert.match(core, /jsonb_array_elements\(d\.roster_snapshot\)/);\n  assert.match(core, /greatest\(0,r\.evaluator_count-1\)::integer as expected/);\n  assert.match(core, /peer_evolution_activity_status\(/);
   assert.match(core, /count\(\*\) filter\(where evaluator_status='Not Completed Today'\)::integer as not_completed_evaluators/);
   assert.match(core, /'not_completed_evaluators',totals\.not_completed_evaluators/);
   assert.doesNotMatch(core, /'not_completed_evaluators',0/);
