@@ -359,8 +359,8 @@ begin
         push_next_attempt_at=null,
         push_claimed_at=null,
         push_last_error=left(coalesce(p_reason,'push_transport_not_configured'),500)
-    where rd.push_status in ('pending','retry')
-       or (rd.push_status='sending' and rd.push_claimed_at<now()-interval '5 minutes')
+    where (rd.push_status in ('pending','retry')
+       or (rd.push_status='sending' and rd.push_claimed_at<now()-interval '5 minutes'))
     and exists(select 1 from public.peer_evolution_days d where d.id=rd.day_id
       and (select count(*) from public.peer_evolution_assignments a
            where a.day_id=rd.day_id and a.evaluator_user_id=rd.evaluator_user_id)

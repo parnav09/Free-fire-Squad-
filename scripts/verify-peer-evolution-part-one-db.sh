@@ -1310,9 +1310,6 @@ begin
   end if;
 end;
 $push_final$;
-SQL
-
-
 -- If the transport/Vault scheduler is absent, pending Web Push reminders must
 -- immediately fall back to one private in-app notification rather than remain stuck.
 insert into public.peer_evolution_reminder_deliveries(
@@ -1342,3 +1339,6 @@ begin
   end if;
 end;
 $push_unconfigured_fallback$;
+
+SQL
+
