@@ -48,9 +48,9 @@ export default function DailyEvolutionWorkspace({client,teamId,members,userId,me
  const visibleMembers=useMemo(()=>canReview?activeMembers:activeMembers.filter(m=>m.user_id===userId),[canReview,activeMembers,userId]);
  const selectedMember=visibleMembers.find(m=>m.id===selectedMemberId)??visibleMembers[0]??null;
  const selectedAssignment=selectedMember?assignmentByMember.get(selectedMember.id):undefined;
+ const selectedEvaluation=selectedMember?evaluationByPlayer.get(selectedMember.id)??null:null;
  const selectedRole=roleKey(selectedEvaluation?.role_snapshot?.rubric_role_key??selectedAssignment?.base_role_key??selectedMember?.assigned_role);
  const selectedIgl=selectedEvaluation?.role_snapshot?.igl_assignment??selectedAssignment?.igl_assignment??(String(selectedMember?.assigned_role||"").toLowerCase()==="sniper + igl"?"primary":"none");
- const selectedEvaluation=selectedMember?evaluationByPlayer.get(selectedMember.id)??null:null;
  const selectedSnapshotCriteria=(selectedEvaluation?.rubric_snapshot?.criteria??[]) as Criterion[];
  const roleWeightSet=weightSets.find(s=>s.role_key===selectedRole&&s.rubric_version_id===activeVersion?.id&&s.lifecycle_status==="active");
  const selectedWeights=roleWeightSet?weightsBySet[roleWeightSet.id]??{}:{};
