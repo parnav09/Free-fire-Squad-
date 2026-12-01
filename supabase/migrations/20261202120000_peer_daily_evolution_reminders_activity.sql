@@ -153,11 +153,14 @@ begin
 
   select * into v_settings from public.peer_evolution_reminder_settings where team_id=p_team_id;
   if found then
-    v_last_reminder:=greatest(
-      case when v_settings.slot_1_enabled then v_settings.slot_1_time else time '00:00' end,
-      case when v_settings.slot_2_enabled then v_settings.slot_2_time else time '00:00' end,
-      case when v_settings.slot_3_enabled then v_settings.slot_3_time else time '00:00' end
-    );
+    v_last_reminder:=case
+      when not v_settings.slot_1_enabled and not v_settings.slot_2_enabled and not v_settings.slot_3_enabled then time '21:00'
+      else greatest(
+        case when v_settings.slot_1_enabled then v_settings.slot_1_time else time '00:00' end,
+        case when v_settings.slot_2_enabled then v_settings.slot_2_time else time '00:00' end,
+        case when v_settings.slot_3_enabled then v_settings.slot_3_time else time '00:00' end
+      )
+    end;
   end if;
 
   with roster as (
@@ -216,9 +219,12 @@ as $$
     'id',n.id,'title',n.title,'message',n.message,'action_key',n.action_key,
     'created_at',n.created_at,'read_at',n.read_at
   ) order by n.created_at desc),'[]'::jsonb)
-  from public.peer_evolution_in_app_notifications n
-  where n.user_id=auth.uid()
-  limit greatest(1,least(coalesce(p_limit,20),50));
+  from (
+    select n.* from public.peer_evolution_in_app_notifications n
+    where n.user_id=auth.uid()
+    order by n.created_at desc
+    limit greatest(1,least(coalesce(p_limit,20),50))
+  ) n;
 $$;
 
 create or replace function public.peer_evolution_mark_notification_read(p_notification_id uuid)
