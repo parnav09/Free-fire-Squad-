@@ -135,6 +135,26 @@ begin
 end;
 $$;
 
+create or replace function public.peer_evolution_activity_status(
+  p_completed integer,
+  p_expected integer,
+  p_evaluation_date date,
+  p_as_of timestamptz default now()
+)
+returns text
+language sql stable
+set search_path=''
+as $$
+  select case
+    when coalesce(p_expected,0)>0 and coalesce(p_completed,0)>=p_expected then 'Completed Today'
+    when p_as_of >= ((p_evaluation_date + 1)::timestamp at time zone 'Asia/Kolkata') then 'Not Completed Today'
+    when coalesce(p_completed,0)>0 then 'In Progress'
+    else 'Not Started Today'
+  end;
+$$;
+
+-- Activity is deliberately aggregate-only. No evaluator, target, player-slot,
+-- pair, submission, rating, feedback, or response-level data leaves this RPC.
 create or replace function public.peer_evolution_get_activity(p_team_id uuid)
 returns jsonb
 language plpgsql security definer set search_path=''
@@ -142,72 +162,74 @@ as $$
 declare
   v_day_id uuid;
   v_result jsonb;
-  v_settings public.peer_evolution_reminder_settings;
-  v_local_time time := date_trunc('minute',now() at time zone 'Asia/Kolkata')::time;
-  v_last_reminder time := time '21:00';
+  v_evaluation_date date := (now() at time zone 'Asia/Kolkata')::date;
 begin
-  if not exists(select 1 from public.team_members tm where tm.team_id=p_team_id and tm.user_id=auth.uid() and tm.status='active') then
+  if not exists(
+    select 1 from public.team_members tm
+    where tm.team_id=p_team_id and tm.user_id=auth.uid() and tm.status='active'
+  ) then
     raise exception 'active_team_membership_required' using errcode='42501';
   end if;
-  select d.id into v_day_id from public.peer_evolution_days d
-  where d.team_id=p_team_id and d.evaluation_date=(now() at time zone 'Asia/Kolkata')::date;
-  if v_day_id is null then return jsonb_build_object('evaluation_date',(now() at time zone 'Asia/Kolkata')::date,'participants','[]'::jsonb); end if;
 
-  select * into v_settings from public.peer_evolution_reminder_settings where team_id=p_team_id;
-  if found then
-    v_last_reminder:=case
-      when not v_settings.slot_1_enabled and not v_settings.slot_2_enabled and not v_settings.slot_3_enabled then time '21:00'
-      else greatest(
-        case when v_settings.slot_1_enabled then v_settings.slot_1_time else time '00:00' end,
-        case when v_settings.slot_2_enabled then v_settings.slot_2_time else time '00:00' end,
-        case when v_settings.slot_3_enabled then v_settings.slot_3_time else time '00:00' end
-      )
-    end;
+  select d.id into v_day_id
+  from public.peer_evolution_days d
+  where d.team_id=p_team_id and d.evaluation_date=v_evaluation_date;
+
+  if v_day_id is null then
+    return jsonb_build_object(
+      'evaluation_date',v_evaluation_date,
+      'total_evaluators',0,
+      'completed_evaluators',0,
+      'in_progress_evaluators',0,
+      'not_started_evaluators',0,
+      'not_completed_evaluators',0,
+      'total_required_ratings',0,
+      'completed_ratings',0,
+      'pending_ratings',0,
+      'status','Not Started Today'
+    );
   end if;
 
   with roster as (
-    select value as member
-    from public.peer_evolution_days d
-    cross join lateral jsonb_array_elements(d.roster_snapshot)
-    where d.id=v_day_id
+    select jsonb_array_length(d.roster_snapshot)::integer as evaluator_count
+    from public.peer_evolution_days d where d.id=v_day_id
   ), progress as (
-    select r.member->>'user_id' as evaluator_user_id,
+    select
+      a.evaluator_user_id,
       count(a.id)::integer as expected,
       count(a.id) filter(where s.status='submitted')::integer as completed
-    from roster r
-    left join public.peer_evolution_assignments a
-      on a.day_id=v_day_id and a.evaluator_user_id=(r.member->>'user_id')::uuid
+    from public.peer_evolution_assignments a
     left join public.peer_evolution_submissions s on s.assignment_id=a.id
-    group by r.member
+    where a.day_id=v_day_id
+    group by a.evaluator_user_id
+  ), totals as (
+    select
+      count(*)::integer as evaluator_rows,
+      count(*) filter(where completed=expected and expected>0)::integer as completed_evaluators,
+      count(*) filter(where completed>0 and completed<expected)::integer as in_progress_evaluators,
+      count(*) filter(where completed=0)::integer as not_started_evaluators,
+      coalesce(sum(expected),0)::integer as total_required_ratings,
+      coalesce(sum(completed),0)::integer as completed_ratings
+    from progress
   )
   select jsonb_build_object(
-    'evaluation_date',(now() at time zone 'Asia/Kolkata')::date,
-    'participants',coalesce(jsonb_agg(jsonb_build_object(
-      'evaluator_name',r.member->>'display_name',
-      'player_number',nullif(r.member->>'player_number','')::integer,
-      'completed',p.completed,
-      'expected',p.expected,
-      'status',case
-        when p.completed=p.expected then 'Completed Today'
-        when v_local_time>=v_last_reminder then 'Not Completed Today'
-        when p.completed>0 then 'In Progress'
-        else 'Not Started Today' end,
-      'pairs',(
-        select coalesce(jsonb_agg(jsonb_build_object(
-          'target_name',target.value->>'display_name',
-          'target_player_number',nullif(target.value->>'player_number','')::integer,
-          'status',case when submission.status='submitted' then 'Submitted' else 'Pending' end
-        ) order by nullif(target.value->>'player_number','')::integer),'[]'::jsonb)
-        from public.peer_evolution_assignments a
-        join public.peer_evolution_days d on d.id=a.day_id
-        left join public.peer_evolution_submissions submission on submission.assignment_id=a.id
-        left join lateral jsonb_array_elements(d.roster_snapshot) target(value)
-          on target.value->>'member_id'=a.target_member_id::text
-        where a.day_id=v_day_id and a.evaluator_user_id=(r.member->>'user_id')::uuid
-      )
-    ) order by nullif(r.member->>'player_number','')::integer),'[]'::jsonb)
+    'evaluation_date',v_evaluation_date,
+    'total_evaluators',roster.evaluator_count,
+    'completed_evaluators',totals.completed_evaluators,
+    'in_progress_evaluators',totals.in_progress_evaluators,
+    'not_started_evaluators',totals.not_started_evaluators,
+    'not_completed_evaluators',0,
+    'total_required_ratings',totals.total_required_ratings,
+    'completed_ratings',totals.completed_ratings,
+    'pending_ratings',greatest(0,totals.total_required_ratings-totals.completed_ratings),
+    'status',case
+      when totals.total_required_ratings=0 then 'Not Started Today'
+      when totals.completed_ratings=totals.total_required_ratings then 'Completed Today'
+      when totals.completed_ratings>0 then 'In Progress'
+      else 'Not Started Today'
+    end
   ) into v_result
-  from roster r join progress p on p.evaluator_user_id=r.member->>'user_id';
+  from roster cross join totals;
 
   return v_result;
 end;
@@ -341,7 +363,7 @@ $$;
 
 revoke all on function public.peer_evolution_get_reminder_settings(uuid) from public,anon;
 revoke all on function public.peer_evolution_update_reminder_settings(uuid,time,boolean,time,boolean,time,boolean) from public,anon;
-revoke all on function public.peer_evolution_get_activity(uuid) from public,anon;
+revoke all on function public.peer_evolution_activity_status(integer,integer,date,timestamptz) from public,anon,authenticated;\nrevoke all on function public.peer_evolution_get_activity(uuid) from public,anon;
 revoke all on function public.peer_evolution_get_my_notifications(integer) from public,anon;
 revoke all on function public.peer_evolution_mark_notification_read(uuid) from public,anon;
 revoke all on function public.peer_evolution_run_reminders(time) from public,anon,authenticated;
