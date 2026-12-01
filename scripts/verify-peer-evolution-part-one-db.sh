@@ -63,7 +63,8 @@ create table public.rubric_editor_versions(
   team_id uuid not null references public.teams(id),
   version_number integer not null,
   title text not null,
-  lifecycle_status text not null
+  lifecycle_status text not null,
+  effective_from timestamptz
 );
 create table public.rubric_editor_criteria(
   id uuid primary key default gen_random_uuid(),
@@ -126,8 +127,11 @@ select tm.team_id,tm.id,'primary_rusher',
        case when tm.player_number=1 then now() else null end
 from public.team_members tm;
 
-insert into public.rubric_editor_versions(rubric_id,team_id,version_number,title,lifecycle_status)
-select r.id,r.team_id,1,'Peer CI rubric','active' from public.rubric_editor_rubrics r;
+insert into public.rubric_editor_versions(rubric_id,team_id,version_number,title,lifecycle_status,effective_from)
+select r.id,r.team_id,1,'Peer CI rubric','active',now()-interval '1 day' from public.rubric_editor_rubrics r;
+insert into public.rubric_editor_versions(rubric_id,team_id,version_number,title,lifecycle_status,effective_from)
+select r.id,r.team_id,2,'Future Peer CI rubric','active',now()+interval '1 day'
+from public.rubric_editor_rubrics r where r.team_id='10000000-0000-4000-8000-000000000001';
 insert into public.rubric_editor_criteria(rubric_version_id,team_id,dimension_key,dimension_definition_version,criteria_guidance,rating_anchors,role_guidance,sort_order)
 select v.id,v.team_id,d.key,1,'CI criteria for '||d.key,
        (select jsonb_object_agg(n::text,'Anchor '||n) from generate_series(0,10) n),
