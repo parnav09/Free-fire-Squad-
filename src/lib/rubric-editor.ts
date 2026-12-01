@@ -42,16 +42,22 @@ const guidance:Record<string,string> = {
  adaptability_response:"Assess how responsibly the player adjusts when assignments, information or match conditions change; whether they recognise when the previous plan no longer applies and communicate the adjustment.",
  team_discipline_review:"Assess reliability, constructive team conduct, accountability, receptiveness to specific feedback and whether learning points are carried into later sessions. Do not rate personality or popularity."
 };
-const roleLabels=["primary_rusher","secondary_rusher","third_rusher_flanker","sniper_igl","substitute_flex","other"];
-export function createRecommendedRubricCriteria():RecommendedCriterion[]{
- return RUBRIC_EDITOR_DIMENSIONS.map(d=>({dimensionKey:d.key,definitionVersion:d.definitionVersion,guidance:guidance[d.key],anchors:Object.fromEntries(anchors.map((v,i)=>[String(i),v])),roleGuidance:Object.fromEntries(roleLabels.map(r=>[r,({
+const roleGuidancePresets:Record<RubricEditorRole,string>={
  primary_rusher:"Fulfils the agreed primary-role responsibilities and keeps role-relevant status clear.",
  secondary_rusher:"Maintains continuity with the primary player and fulfils assigned support responsibilities.",
  third_rusher_flanker:"Owns the assigned third-player responsibility while staying aligned with squad objectives.",
  sniper_igl:"Fulfils the assigned Sniper responsibilities. IGL leadership is a separate overlay, not automatically implied.",
  substitute_flex:"Adapts to the active assignment and fulfils the responsibilities agreed for that session.",
  other:"Fulfils the specific responsibilities documented by the team."
- })[r]]))}));
+};
+export function createRecommendedRubricCriteria():RecommendedCriterion[]{
+ return RUBRIC_EDITOR_DIMENSIONS.map(d=>({
+  dimensionKey:d.key,
+  definitionVersion:d.definitionVersion,
+  guidance:guidance[d.key],
+  anchors:Object.fromEntries(anchors.map((v,i)=>[String(i),v])),
+  roleGuidance:{...roleGuidancePresets}
+ }));
 }
 export function validateRubricEditorCriteria(rows:Array<{dimensionKey:string;guidance:string;anchors:Record<string,string>}>){
  const errors:string[]=[];const keys=new Set(rows.map(x=>x.dimensionKey));
