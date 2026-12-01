@@ -98,7 +98,7 @@ select public.peer_evolution_ensure_day('10000000-0000-4000-8000-000000000002');
 select public.peer_evolution_ensure_day('10000000-0000-4000-8000-000000000003');
 reset role;
 
-do $
+do $$
 declare expected integer;
   team uuid;
   actual integer;
@@ -131,7 +131,7 @@ end $$;
 -- One evaluator can read only their own assignment list and save/edit only their own pair.
 set role authenticated;
 select set_config('request.jwt.claim.sub','20000000-0000-4000-8000-000000000001',false);
-do $
+do $$
 declare assignment uuid;
   result jsonb;
 begin
@@ -278,7 +278,7 @@ end $$;
 -- Recipient-only report access and trend gaps: one valid report is insufficient history, not a zero trend.
 set role authenticated;
 select set_config('request.jwt.claim.sub','20000000-0000-4000-8000-000000000002',false);
-do $
+do $$
 declare result jsonb;
   trends jsonb;
 begin
@@ -336,7 +336,7 @@ psql "$DATABASE_URL" -v ON_ERROR_STOP=1 <<'SQL'
 -- Part 10: default IST slots, owner-only schedule control, partial reminders, completion stop and idempotency.
 set role authenticated;
 select set_config('request.jwt.claim.sub','20000000-0000-4000-8000-000000000001',false);
-do $
+do $$
 declare
   settings jsonb;
   now_ist time := date_trunc('minute',now() at time zone 'Asia/Kolkata')::time;
@@ -381,7 +381,7 @@ end $;
 -- Complete every remaining N-1 target; later enabled slots must not create another reminder.
 set role authenticated;
 select set_config('request.jwt.claim.sub','20000000-0000-4000-8000-000000000001',false);
-do $
+do $$
 declare assignment uuid;
 begin
   for assignment in
@@ -406,7 +406,7 @@ begin
 end $;
 reset role;
 select public.peer_evolution_run_reminders();
-do $
+do $$
 declare activity jsonb;
 begin
   if (select count(*) from public.peer_evolution_reminder_deliveries
