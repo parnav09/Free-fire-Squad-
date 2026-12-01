@@ -483,7 +483,7 @@ reset role;
 set role postgres;
 SQL
 
--- Seed two immutable compatible historical snapshots: one inside 7 days and one inside 30 days only.
+# Seed two immutable compatible historical snapshots: one inside 7 days and one inside 30 days only.
 psql "$DATABASE_URL" -v ON_ERROR_STOP=1 <<'SQL'
 do $trend_seed$
 declare
