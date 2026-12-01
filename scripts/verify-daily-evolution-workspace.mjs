@@ -4,6 +4,7 @@ const app=readFileSync("src/App.tsx","utf8");
 const ui=readFileSync("src/components/DailyEvolutionWorkspace.tsx","utf8");
 const css=readFileSync("src/components/DailyEvolutionWorkspace.css","utf8");
 const sql=readFileSync("supabase/migrations/20261201150000_daily_evolution_workspace.sql","utf8");
+const weightDeleteGuards=readFileSync("supabase/migrations/20261201170000_rubric_weight_set_delete_guards.sql","utf8");
 const rubric=readFileSync("src/lib/rubric-editor.ts","utf8");
 const checks=[
  ["eight canonical dimensions",()=>assert.equal((rubric.match(/key: "(communication|coordination_trade_support|decision_making|positioning|map_awareness_rotation|role_execution|adaptability_response|team_discipline_review)"/g)||[]).length,8)],
@@ -20,6 +21,7 @@ const checks=[
  ["review history append-only",()=>assert.match(sql,/daily_evolution_reviews_are_append_only/)],
  ["historical snapshots survive rubric and weight-set deletion",()=>{assert.ok(sql.includes("rubric_version_id uuid not null,"));assert.ok(sql.includes("weight_set_id uuid not null,"));assert.ok(!sql.includes("references public.rubric_editor_versions(id) on delete cascade"));assert.ok(!sql.includes("references public.rubric_editor_role_weight_sets(id) on delete cascade"))}],
  ["completed evaluation trigger rejects privileged mutation",()=>assert.match(readFileSync("scripts/verify-daily-evolution-workspace-db.sh","utf8"),/completed_daily_evolution_is_immutable/)],
+ ["draft weight sets cascade; non-draft sets and weights remain immutable",()=>{assert.match(weightDeleteGuards,/before delete on public\.rubric_editor_role_weight_sets/);assert.match(weightDeleteGuards,/Only draft role-weight sets can be deleted/);assert.match(weightDeleteGuards,/pg_trigger_depth\(\)>1/);const db=readFileSync("scripts/verify-daily-evolution-workspace-db.sh","utf8");assert.match(db,/draft weight-set deletion did not cascade/);assert.match(db,/editing weights of a non-draft set unexpectedly succeeded/);assert.match(db,/deleting a non-draft weight set unexpectedly succeeded/)}],
  ["writes use guarded RPCs",()=>{assert.match(sql,/revoke all on public\.daily_evolution_evaluations,public\.daily_evolution_ratings,public\.daily_evolution_reviews from anon,authenticated/);assert.match(sql,/review_daily_evolution_evaluation/)}],
  ["responsive touch targets",()=>assert.match(css,/min-height:44px/)],
  ["legacy scores are not rewritten",()=>assert.doesNotMatch(sql,/update public\.daily_scores|delete from public\.daily_scores|truncate/i)]
