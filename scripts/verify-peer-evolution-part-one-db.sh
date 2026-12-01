@@ -907,6 +907,13 @@ declare
   new_day_id uuid;
   activity jsonb;
   midnight timestamptz;
+  expected_evaluators integer;
+  expected_completed_evaluators integer;
+  expected_in_progress_evaluators integer;
+  expected_not_started_evaluators integer;
+  expected_not_completed_evaluators integer;
+  expected_ratings integer;
+  expected_completed_ratings integer;
 begin
   select * into old_day from public.peer_evolution_days
   where team_id='10000000-0000-4000-8000-000000000001'
@@ -920,13 +927,43 @@ begin
     raise exception 'actual Activity Board aggregate must remain open immediately before IST midnight: %',activity;
   end if;
 
+  with progress as (
+    select a.evaluator_user_id,count(*)::integer as expected,
+      count(*) filter(where s.status='submitted')::integer as completed
+    from public.peer_evolution_assignments a
+    left join public.peer_evolution_submissions s on s.assignment_id=a.id
+    where a.day_id=old_day.id group by a.evaluator_user_id
+  ), classified as (
+    select *,public.peer_evolution_activity_status(completed,expected,old_day.evaluation_date,midnight) as status
+    from progress
+  )
+  select count(*)::integer,
+    count(*) filter(where status='Completed Today')::integer,
+    count(*) filter(where status='In Progress')::integer,
+    count(*) filter(where status='Not Started Today')::integer,
+    count(*) filter(where status='Not Completed Today')::integer,
+    coalesce(sum(expected),0)::integer,
+    coalesce(sum(completed),0)::integer
+  into expected_evaluators,expected_completed_evaluators,expected_in_progress_evaluators,
+    expected_not_started_evaluators,expected_not_completed_evaluators,expected_ratings,expected_completed_ratings
+  from classified;
+
+  if expected_not_completed_evaluators=0 or expected_completed_evaluators=0 then
+    raise exception 'midnight fixture must include both completed and unfinished evaluators';
+  end if;
+
   activity:=public.peer_evolution_get_activity_at(old_day.team_id,midnight);
   if activity->>'evaluation_date'<>old_day.evaluation_date::text
-     or activity->>'not_completed_evaluators'<>'4'
-     or activity->>'completed_ratings'<>'1'
-     or activity->>'pending_ratings'<>'11'
+     or (activity->>'total_evaluators')::integer<>expected_evaluators
+     or (activity->>'completed_evaluators')::integer<>expected_completed_evaluators
+     or (activity->>'in_progress_evaluators')::integer<>expected_in_progress_evaluators
+     or (activity->>'not_started_evaluators')::integer<>expected_not_started_evaluators
+     or (activity->>'not_completed_evaluators')::integer<>expected_not_completed_evaluators
+     or (activity->>'total_required_ratings')::integer<>expected_ratings
+     or (activity->>'completed_ratings')::integer<>expected_completed_ratings
+     or (activity->>'pending_ratings')::integer<>(expected_ratings-expected_completed_ratings)
      or activity->>'status'<>'Not Completed Today' then
-    raise exception 'actual Activity Board aggregate must close all four evaluator statuses at IST midnight from stored rows: %',activity;
+    raise exception 'actual Activity Board midnight counts must equal stored evaluator/assignment/submission state: %',activity;
   end if;
 
   insert into public.peer_evolution_days(
