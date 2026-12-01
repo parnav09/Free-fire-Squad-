@@ -99,7 +99,7 @@ test("My Evolution exposes 7-day and 30-day compatible trend windows and read-on
 });
 
 test("Part 10 uses the fixed three-slot IST reminder policy and owner-only schedule writes", () => {
-  assert.match(reminders,/timezone text not null default 'Asia\\/Kolkata'/);
+  assert.ok(reminders.includes("timezone text not null default 'Asia/Kolkata'"));
   assert.match(reminders,/slot_1_time time not null default time '12:00'/);
   assert.match(reminders,/slot_2_time time not null default time '15:00'/);
   assert.match(reminders,/slot_3_time time not null default time '21:00'/);
