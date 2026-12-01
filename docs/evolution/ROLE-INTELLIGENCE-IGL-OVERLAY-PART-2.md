@@ -1,0 +1,5 @@
+# Role Intelligence & IGL Overlay — Part 2
+Gameplay role is normalized as one base role: Primary Rusher, Secondary Rusher, Third Rusher/Flanker, Sniper, Substitute/Flex or Other. IGL is a separate overlay: none, Primary IGL or Secondary IGL. Any base role can carry IGL. A team has at most one Primary IGL and may have multiple Secondary IGLs.
+The migration backfills legacy assigned_role labels and team_settings.igl_user_id. The legacy assigned_role text remains synchronized for older modules. Legacy "Sniper + IGL" becomes base role Sniper plus Primary IGL.
+Role fit recommendations use the latest available legacy daily_scores row. IGL fit uses Communication 30%, Decision 30%, Map Awareness 20%, Coordination 20%. Recommendations are directional only; no data means no recommendation. Active Owner/Coach confirmation is required by the database RPC.
+The new workspace reads legacy scores but never writes them. Existing rubric versions, role-weight sets and historic evaluation records are not rewritten.
