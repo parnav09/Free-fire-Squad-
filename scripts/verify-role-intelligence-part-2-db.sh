@@ -34,7 +34,7 @@ do $$ begin
 end $$;
 SQL
 psql "$DATABASE_URL" -v ON_ERROR_STOP=1 <<'SQL'
-do $ declare n integer; begin
+do $body$ declare n integer; begin
  perform set_config('request.jwt.claim.sub','20000000-0000-0000-0000-000000000001',true);
  perform public.save_team_player_role_assignment(
   '30000000-0000-0000-0000-000000000001','secondary_rusher','primary','{"test":"owner-authorized"}'::jsonb
@@ -61,7 +61,7 @@ do $ declare n integer; begin
   raise exception 'member unexpectedly changed role assignment';
  exception when insufficient_privilege then null;
  end;
-end $;
+end $body$;
 SQL
 echo "PASS Role Intelligence Part 2 RPC authorization, primary IGL transfer and compatibility sync"
 echo "PASS Role Intelligence Part 2 migration replay and legacy backfill"
