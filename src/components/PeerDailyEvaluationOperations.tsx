@@ -14,7 +14,7 @@ type Activity={
  total_required_ratings:number;
  completed_ratings:number;
  pending_ratings:number;
- status:"Not Started Today"|"In Progress"|"Completed Today";
+ status:"Not Started Today"|"In Progress"|"Completed Today"|"Not Completed Today";
 };
 type Notification={id:string;title:string;message:string;action_key:string;created_at:string;read_at:string|null};
 type Props={client:SupabaseClient|null;teamId:string;onRateTeammates?:()=>void};
@@ -121,7 +121,7 @@ export default function PeerDailyEvaluationOperations({client,teamId,onRateTeamm
      <div className="peer-operations-aggregate-grid">
       <div><b>{activity.completed_evaluators}</b><span>Completed</span></div>
       <div><b>{activity.in_progress_evaluators}</b><span>In progress</span></div>
-      <div><b>{activity.not_started_evaluators}</b><span>Not started</span></div>
+      <div><b>{activity.not_started_evaluators}</b><span>Not started</span></div>\n      <div><b>{activity.not_completed_evaluators}</b><span>Not completed</span></div>
      </div>
     </div>}
    <p className="peer-operations-privacy">Privacy protection: only team-wide totals are shown. No evaluator, recipient, player slot, pair, rating, score, evidence, feedback or submission identity is exposed.</p>
