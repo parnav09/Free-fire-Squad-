@@ -345,3 +345,13 @@ The previous failures were test/migration defects and were corrected before this
 - Push delivery and latest Vercel preview remain explicit limitations.
 - No peer migration has been applied to production; no production schema/data changes, merge, or deployment occurred.
 - PR #188 remains Draft, open and unmerged. Production release still requires explicit approval and a preview that can be built/verified.
+
+
+## Follow-up implementation pass — Web Push and four-card regression (2026-12-02)
+
+- Re-inspected latest PR branch head `613f194049e4a64f145510a1103cac0a6f12ba4b`; full CI Run #2371 was started for that exact SHA and was still in progress at the time of this update.
+- Activity Board JSX has four explicit named status-card children. Source regression coverage now asserts exactly those four labels and rejects a literal backslash-n sequence. Browser acceptance also checks exactly four direct grid children, no literal backslash-n in rendered text, and computed 4-column desktop / 2-column mobile layout.
+- Added a VAPID/Web Push implementation in a separate migration and Supabase Edge Function: private subscription storage, ownership-checked subscribe/unsubscribe RPCs, scheduled queue delivery, idempotent slot ledger, N−1 completion gate, transient retries, permanent-failure/exhaustion in-app fallback, and service-worker notification display.
+- Added disposable-PostgreSQL acceptance cases for subscription ownership, private key visibility, queue claims, retry, success and in-app fallback, plus source contracts and Deno type checking.
+- Re-inspection found and corrected a SQL dollar-quote terminator defect in the push migration and over-escaped regexes in the new source-contract test. The current commit still requires a fresh full CI result; Run #2371 must not be treated as verification for these corrections.
+- Vercel preview remains unverified until a fresh deployment exists for the latest application SHA. Production migrations, Edge Function deployment, VAPID/cron secrets and production configuration have not been applied. No production data or schema has been modified.

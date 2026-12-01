@@ -42,6 +42,20 @@ test("Activity Board midnight acceptance exercises the aggregate RPC core agains
   assert.match(databaseAcceptance, /not_started_evaluators'<>'4'/);
 });
 
+test("Activity Board has exactly four named status cards and no literal newline artifact", () => {
+  const gridStart = activityUi.indexOf('<div className="peer-operations-aggregate-grid">');
+  const gridEnd = activityUi.indexOf("</div>\\n    </div>}", gridStart);
+  assert.ok(gridStart >= 0 && gridEnd > gridStart, "status-card grid markup must be present");
+  const gridMarkup = activityUi.slice(gridStart, gridEnd);
+  const cards = gridMarkup.split(String.fromCharCode(10)).filter(line => line.includes("<div><b>{activity."));
+  assert.equal(cards.length, 4, "Activity Board must have exactly four explicit status-card grid children");
+  const labels = [...gridMarkup.matchAll(/<span>([^<]+)<\/span>/g)].map(match => match[1]);
+  assert.deepEqual(labels, ["Completed", "In Progress", "Not Started", "Not Completed"]);
+  assert.equal(activityUi.includes("\\n"), false, "JSX must not contain a literal backslash-n text node");
+  assert.match(activityCss, /peer-operations-aggregate-grid\{display:grid;grid-template-columns:repeat\(4,minmax\(0,1fr\)\)/);
+  const mobileRule = "@media(max-width:640px){.peer-operations-aggregate-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}";
+  assert.ok(activityCss.lastIndexOf(mobileRule) > activityCss.lastIndexOf("grid-template-columns:repeat(4,minmax(0,1fr))"), "mobile two-column rule must override desktop four-column rule");
+});
 test("Activity Board UI renders the Not Completed Today aggregate without exposing individual relationships", () => {
   assert.match(activityUi, /activity\.not_completed_evaluators/);
   assert.match(activityUi, /Not completed/i);

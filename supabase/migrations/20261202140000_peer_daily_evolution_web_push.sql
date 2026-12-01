@@ -360,7 +360,7 @@ begin
       jsonb_build_object('Content-Type','application/json','x-peer-evolution-push-cron-secret',v_secret),
       '{"action":"scheduled_delivery"}'::jsonb;
 end;
-$;
+$$;
 
 revoke all on function public.peer_evolution_register_push_subscription(uuid,text,text,text,timestamptz) from public,anon;
 revoke all on function public.peer_evolution_unregister_push_subscription(uuid,text) from public,anon;
