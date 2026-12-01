@@ -102,3 +102,52 @@ Proposed peer-specific table names must be checked against the complete live sch
 - PR #187 remains documentation-only and is not merged by this work.
 - New branch is based on the latest audited `main`, not a previous Daily Evolution feature branch.
 - No merge, production deploy, production schema mutation, destructive retirement, or unrelated feature/data change without explicit approval.
+
+
+## Implementation progress update — 2026-12-02
+
+The new implementation is being built on `feat/daily-evolution-complete-new-build` and remains isolated from production.
+
+### Architecture and retirement decisions
+
+- The active Evolution route now uses `PeerDailyEvaluationWorkspace`; `My Evolution` is a separate navigation destination.
+- The incompatible `DailyEvolutionWorkspace.tsx` and its CSS have been removed from the implementation branch. The old migration history remains unchanged.
+- A forward retirement migration, `20261202130000_retire_legacy_daily_evolution.sql`, removes only the old Daily Evolution tables/RPCs/triggers after checking all three old tables are empty. It uses no `CASCADE`; unexpected dependencies abort retirement.
+- Production read-only recheck: old Daily Evolution tables still contain 0 rows; `daily_scores` still contains 6 rows; `daily_score_feedback` contains 0 rows. No production schema change has been applied.
+- Production dependency inspection found no inbound foreign keys to the old Daily Evolution tables. The old tables have only their own read policies, indexes, and three table triggers. Their old RPCs and helper functions are removed only by the guarded forward migration.
+- The old Daily Evolution source/DB tests and workflow steps were removed from the active build path. The disposable peer database script now creates the legacy schema only to test the guarded retirement migration, then verifies that Rubric Studio, peer tables, Daily Scores, and feedback remain.
+
+### New subsystem status
+
+| Part | Current implementation | Verification status |
+|---|---|---|
+| 1 — Independent Peer Evaluation & Access | Immutable 4–10 roster snapshot; dynamic N×(N−1) assignments; independent evaluator-owned drafts/submissions; server ownership/date/dimension validation; no direct raw-table grants | Disposable DB script authored; not yet confirmed passing |
+| 2 — Rating Form | Eight rubric-linked dimensions, 0–10 anchors, optional evidence and Teammate Feedback, editable own draft/submission states, read-only IST date | Source tests authored; browser/device acceptance pending |
+| 3 — Anonymous Reports | Three-submission eligibility; unweighted eight-dimension means and /80 sum; recipient-only RPC; immutable report versions; feedback theme pooling | SQL/source tests authored; not yet confirmed passing |
+| 4 — Rubric/Role/History | Read-only rubric criteria snapshot; confirmed role/IGL snapshot; versioned active/draft role-weight configuration snapshot. Role weights are not applied to the canonical /80 score | Disposable DB assertion authored; not yet confirmed passing |
+| 5 — Teammate Feedback | Optional private raw feedback; recipient API exposes only pooled themes supported by at least two submitted comments; no raw comment/author mapping | Source/privacy assertions authored; not yet confirmed passing |
+| 6 — My Evolution | Separate read-only navigation, eligible today state, history, historical detail, rubric/role context and comparable previous report | Typecheck previously found issues and fixes were committed; current build still unverified |
+| 7 — Automatic Coaching | Exactly 88 curated dimension/anchor entries; four fields each; score-10 maintenance entries; role guidance and compatible prior-focus context snapshotted | Source contract tests authored; not yet confirmed passing |
+| 8 — Trends & Goals | 7-/30-day compatible report windows, gaps preserved, insufficient-history state, strongest/focus/stable/weakness insights, sustained-change signal | SQL/UI assertions authored; not yet confirmed passing |
+| 9 — Integration & Verification | New app route, dedicated dashboard, DB/source suites, 4/5/10 roster and legacy-retirement coverage | Pending full CI and responsive browser verification |
+| 10 — Reminders & Activity | IST 12:00/15:00/21:00 defaults, owner-only schedule edits, N−1 completion rule, idempotent in-app deliveries, Rate Teammates action, privacy-limited activity board | 4/5/10 reminder cases authored; push delivery remains unconfigured |
+
+### Newly discovered and corrected issues
+
+- Fixed the immutable snapshot trigger's PostgreSQL dollar-quote delimiter.
+- Fixed malformed eight-dimension Rubric JSONB containment validation.
+- Fixed TypeScript notification-array and nullable coaching recommendation types.
+- Fixed malformed DO-block delimiters in the Part 10 database acceptance script.
+- Added recipient/day advisory locking to prevent concurrent report-version collisions.
+- Added deterministic scheduler clock injection for reliable reminder tests.
+- Added 5-player 4/4 and 10-player 9/9 reminder scenarios.
+- Added role-weight configuration snapshots without modifying or activating Rubric Studio weight sets.
+- Added sustained-change detection so two reports alone do not claim sustained improvement.
+
+### Remaining verification blockers
+
+- GitHub Actions run #2058 was cancelled during Chromium installation; its PostgreSQL and source-contract steps were skipped. A previous Vercel preview build exposed TypeScript errors; fixes are committed, but subsequent Vercel previews are blocked by the account's 100-deployments-per-day limit.
+- The Vercel failure is a preview build-rate limit, not a production deployment. No production deployment has been triggered by this work.
+- The disposable PostgreSQL acceptance script is now designed to apply the legacy migration, all peer migrations, 4/5/10 scenarios, and the guarded legacy retirement migration in an isolated database. It still needs a completed CI run before any database correctness claim is made.
+- Push notifications are not yet configured: production has `pg_cron` but no `pg_net` extension or VAPID credentials. The implementation currently provides the required in-app fallback and does not claim guaranteed push delivery.
+- No production migration, destructive data change, merge, or deployment has been performed.
