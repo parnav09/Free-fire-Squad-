@@ -64,3 +64,30 @@
 .peer-my-evolution-error{padding:11px 13px;border:1px solid rgba(202,131,112,.3);border-radius:10px;color:#e3b3a5;background:rgba(202,131,112,.08);font-size:12px}
 @media(max-width:760px){.peer-my-evolution-grid{grid-template-columns:minmax(0,1fr)}}
 @media(max-width:480px){.peer-my-evolution{padding:12px}.peer-my-evolution-header{flex-direction:column}.peer-my-evolution-today{align-items:flex-start;flex-direction:column}.peer-my-evolution-dimensions{grid-template-columns:minmax(0,1fr)}.peer-my-evolution-insights{grid-template-columns:1fr 1fr}.peer-my-evolution-card{padding:12px}}
+
+.peer-my-evolution-back{display:block;width:fit-content;margin:0 0 12px;padding:7px 10px;border:1px solid #34454a;border-radius:8px;background:#10171c;color:#b9cfca;font-size:10px;font-weight:800}
+.peer-my-evolution-detail-score{font-size:22px;color:#a9d0c4;white-space:nowrap;font-variant-numeric:tabular-nums}
+.peer-my-evolution-dimensions>div>small{grid-column:1/-1;font-size:10px;line-height:1.5;color:#87999e}
+.peer-my-evolution-comparison{display:grid;gap:10px;margin-top:17px;padding-top:14px;border-top:1px solid rgba(148,163,184,.1)}
+.peer-my-evolution-comparison>b{font-size:9px;letter-spacing:.1em;color:#91a4a8}
+.peer-my-evolution-comparison>strong{font-size:18px;color:#b5d2c9}
+.peer-my-evolution-comparison>div{display:grid;grid-template-columns:1fr 1fr;gap:7px}
+.peer-my-evolution-comparison>div span{display:flex;justify-content:space-between;gap:7px;padding:7px;border-radius:7px;background:#10171d;font-size:10px;color:#9eafb2}
+.peer-my-evolution-comparison>div b{color:#c6d9d2}
+.peer-my-evolution-snapshot{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:9px}
+.peer-my-evolution-snapshot>div{display:grid;gap:6px;padding:10px;border:1px solid rgba(148,163,184,.1);border-radius:9px;background:#0d141a;min-width:0}
+.peer-my-evolution-snapshot small{font-size:9px;letter-spacing:.08em;color:#8b9da2}
+.peer-my-evolution-snapshot b{font-size:11px;color:#d2e0dd;overflow-wrap:anywhere}
+.peer-my-evolution-dimension-trends{display:grid;grid-template-columns:1fr 1fr;gap:7px;margin-top:14px}
+.peer-my-evolution-dimension-trends>b{grid-column:1/-1;font-size:9px;letter-spacing:.1em;color:#91a4a8}
+.peer-my-evolution-dimension-trends>div{display:flex;justify-content:space-between;gap:8px;padding:7px;border-radius:7px;background:#10171d}
+.peer-my-evolution-dimension-trends span{font-size:10px;color:#aebdc0}
+.peer-my-evolution-dimension-trends strong{font-size:10px;color:#c6d9d2}
+.peer-my-evolution-history button small{font-size:9px;color:#91b6aa}
+.peer-my-evolution-today>button{min-height:40px;padding:0 12px;border:1px solid #50776d;border-radius:9px;background:#15231f;color:#c5dfd6;font-size:10px;font-weight:800;white-space:nowrap}
+.peer-my-evolution-coaching-overview{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.peer-my-evolution-coaching-overview article{padding:11px;border:1px solid rgba(148,163,184,.1);border-radius:9px;background:#0d141a}
+.peer-my-evolution-coaching-overview article>b{font-size:11px;color:#d5e4df}
+.peer-my-evolution-coaching-overview article p{font-size:11px;line-height:1.5;color:#b3c0c2}
+.peer-my-evolution-coaching-overview article small{font-size:10px;line-height:1.5;color:#8fa6a0}
+@media(max-width:640px){.peer-my-evolution-snapshot{grid-template-columns:1fr}.peer-my-evolution-coaching-overview{grid-template-columns:1fr}.peer-my-evolution-today{align-items:flex-start;flex-direction:column}.peer-my-evolution-detail-page .peer-my-evolution-header{flex-direction:row}.peer-my-evolution-detail-score{font-size:18px}}
