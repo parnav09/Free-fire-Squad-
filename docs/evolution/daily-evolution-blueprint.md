@@ -224,12 +224,16 @@ These are distinct work packages, not a forced linear dependency chain. Shared c
 - Owner can enable/disable each slot and configure the reminder times. Validate and save settings server-side.
 - Non-owners may view reminder status but cannot change the schedule.
 
-#### 10.2 Two selectable reminder completion policies
-Expose both policies as an Owner-configurable team setting:
-- **Option A — First submission completes reminders:** after an evaluator submits their first valid teammate rating for the day, cancel that evaluator's remaining reminders for that day.
-- **Option B — All assigned ratings complete (default):** send reminders until that evaluator has submitted every required rating for all other eligible active teammates that day. Cancel later reminders immediately once all N−1 required submissions are complete.
-- Explain the trade-off in settings: Option A is more lenient but can leave teammates without evaluations; Option B supports the full peer-evaluation requirement.
+#### 10.2 Single reminder completion policy — all assigned ratings required
+- **Only Option B is supported. There is no Option A and no configurable early-stop policy.**
+- Send reminders until that evaluator has submitted every required rating for all other eligible active teammates on that evaluation day.
+- Submitting one, two, or any partial number of ratings does **not** stop reminders. At each enabled reminder time, send the reminder if even one required teammate rating remains incomplete.
+- Cancel all remaining reminders for that evaluator immediately only after all N−1 required teammate ratings are successfully submitted.
+- Examples:
+  - 5 active players: each evaluator must submit 4/4 ratings before reminders stop.
+  - 10 active players: each evaluator must submit 9/9 ratings before reminders stop.
 - Reminder eligibility is calculated per evaluator and per evaluation day from that day's active-roster snapshot. Never assume a fixed four targets.
+- The completion rule is fixed to this all-assigned-ratings policy; do not add an Owner setting that changes it to stop after the first or a partial submission.
 
 #### 10.3 Sequential reminder execution
 - At each enabled configured time, send a reminder only if the selected policy says the evaluator is still pending.
@@ -258,7 +262,7 @@ Expose both policies as an Owner-configurable team setting:
 #### 10.6 Data, operations, and verification
 - Store team reminder preferences separately from rating data; keep scheduler execution/delivery logs separate and free of rating content.
 - Ensure schedule changes, disabled slots, policy changes, owner changes, roster changes, and timezone boundaries are handled deterministically.
-- Verify both Option A and Option B, all three default IST slots, custom/disabled slots, cancellation after completion, final incomplete status, next-day reset, permission fallback, idempotency, duplicate submission rejection, target-list restoration, and privacy across UI/API/RPC.
+- Verify the single all-assigned-ratings policy (partial submissions continue reminders; 4/4 and 9/9 completion stop them), all three default IST slots, custom/disabled slots, cancellation after completion, final incomplete status, next-day reset, permission fallback, idempotency, duplicate submission rejection, target-list restoration, and privacy across UI/API/RPC.
 - Test 4-, 5-, and 10-player rosters, with 5-player as the primary UX case.
 
 
