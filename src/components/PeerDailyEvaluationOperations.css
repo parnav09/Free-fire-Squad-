@@ -51,3 +51,17 @@
 .peer-operations-notification-actions button:first-child{border-color:#5b887b;background:#1a302a;color:#c9e2d8}
 
 .peer-evolution-operations :is(button,input,select,textarea):focus-visible{outline:2px solid #8fc8b8;outline-offset:2px}
+
+.peer-operations-aggregate{display:grid;gap:12px;padding:13px;border:1px solid rgba(148,163,184,.1);border-radius:10px;background:#0d141a}
+.peer-operations-aggregate-status{display:flex;justify-content:space-between;gap:10px;align-items:center}
+.peer-operations-aggregate-status span,.peer-operations-aggregate-grid span{font-size:9px;letter-spacing:.08em;color:#8fa1a6;font-weight:800}
+.peer-operations-aggregate-status b{font-size:11px;color:#c4ddd3}
+.peer-operations-aggregate-progress{height:7px;border-radius:20px;background:#202b30;overflow:hidden}
+.peer-operations-aggregate-progress i{display:block;height:100%;border-radius:20px;background:#77a99b}
+.peer-operations-aggregate-count{display:flex;align-items:baseline;gap:8px;flex-wrap:wrap}
+.peer-operations-aggregate-count strong{font-size:20px;color:#d5e5df;font-variant-numeric:tabular-nums}
+.peer-operations-aggregate-count span{font-size:10px;color:#91a2a7}
+.peer-operations-aggregate-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.peer-operations-aggregate-grid>div{display:grid;gap:5px;padding:9px;border:1px solid rgba(148,163,184,.1);border-radius:8px}
+.peer-operations-aggregate-grid b{font-size:17px;color:#d5e1e0;font-variant-numeric:tabular-nums}
+.peer-operations-aggregate-grid span{letter-spacing:0;text-transform:none}
