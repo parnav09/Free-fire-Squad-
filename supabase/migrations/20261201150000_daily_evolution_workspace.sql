@@ -156,7 +156,7 @@ declare
   v_weighted numeric(5,2);
   v_igl_score numeric(5,2);
   v_criteria_keys text[];
-  v_item jsonb;
+  v_eval_at timestamptz;
 begin
   if auth.uid() is null then raise exception 'authentication_required' using errcode='28000'; end if;
   if p_status not in ('draft','completed') then raise exception 'evaluation_status_invalid' using errcode='22023'; end if;
@@ -172,6 +172,8 @@ begin
   end if;
 
   perform pg_advisory_xact_lock(hashtextextended(p_team_id::text||':'||p_player_member_id::text||':'||p_evaluation_date::text,0));
+  select p_evaluation_date::timestamp at time zone coalesce(t.timezone,'Asia/Kolkata') into v_eval_at from public.teams t where t.id=p_team_id;
+  if v_eval_at is null then raise exception 'team_not_found' using errcode='P0002'; end if;
 
   select * into v_player from public.team_members tm
   where tm.id=p_player_member_id and tm.team_id=p_team_id and tm.status='active';
@@ -214,7 +216,7 @@ begin
     from public.rubric_editor_versions v
     join public.rubric_editor_rubrics r on r.id=v.rubric_id and r.team_id=v.team_id
     where v.team_id=p_team_id and v.lifecycle_status='active'
-      and (v.effective_from is null or v.effective_from <= now())
+      and (v.effective_from is null or v.effective_from <= v_eval_at)
     order by v.version_number desc limit 1;
     if v_rubric_version_id is null then raise exception 'active_rubric_version_required' using errcode='55000'; end if;
 
@@ -222,7 +224,7 @@ begin
     from public.rubric_editor_role_weight_sets ws
     where ws.team_id=p_team_id and ws.rubric_version_id=v_rubric_version_id
       and ws.role_key=v_role_key and ws.lifecycle_status='active'
-      and (ws.effective_from is null or ws.effective_from<=now())
+      and (ws.effective_from is null or ws.effective_from<=v_eval_at)
     order by ws.version_number desc limit 1;
     if v_weight_set_id is null then raise exception 'active_role_weight_set_required' using errcode='55000'; end if;
 
