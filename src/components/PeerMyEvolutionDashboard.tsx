@@ -12,7 +12,7 @@ type Report={
 type Trends={
  status:"available"|"insufficient_history";window_days:number;
  reports:Array<{date:string;overall_score:number;dimension_averages:Record<string,number>}>;
- insights?:{strongest_dimension?:string;most_improved_dimension?:string;repeated_weakness?:string;stable_area?:string;current_focus?:string;overall_change?:number};
+ insights?:{strongest_dimension?:string;most_improved_dimension?:string;repeated_weakness?:string;stable_area?:string;current_focus?:string;sustained_change?:string;overall_change?:number};
  goal?:{current_focus?:string;improvement_target?:number;progress?:number};
 };
 type Props={client:SupabaseClient|null;teamId:string;userId:string};
@@ -105,7 +105,7 @@ export default function PeerMyEvolutionDashboard({client,teamId,userId}:Props){
      <div className="peer-my-evolution-card-head"><div><b>PERFORMANCE TRENDS</b><small>Comparable reports · missing days remain gaps</small></div><div className="peer-my-evolution-toggle"><button className={windowDays===7?"active":""} onClick={()=>setWindowDays(7)} type="button">7D</button><button className={windowDays===30?"active":""} onClick={()=>setWindowDays(30)} type="button">30D</button></div></div>
      {!trends||trends.status==="insufficient_history"?<p className="peer-my-evolution-muted">Insufficient History</p>:<>
       <div className="peer-my-evolution-change"><small>OVERALL CHANGE</small><strong>{(trends.insights?.overall_change??0)>0?"+":""}{(trends.insights?.overall_change??0).toFixed(2)} pts</strong></div>
-      <div className="peer-my-evolution-insights"><div><small>STRONGEST</small><b>{label(trends.insights?.strongest_dimension)}</b></div><div><small>MOST IMPROVED</small><b>{label(trends.insights?.most_improved_dimension)}</b></div><div><small>REPEATED WEAKNESS</small><b>{label(trends.insights?.repeated_weakness)}</b></div><div><small>STABLE AREA</small><b>{label(trends.insights?.stable_area)}</b></div></div>
+      <div className="peer-my-evolution-insights"><div><small>STRONGEST</small><b>{label(trends.insights?.strongest_dimension)}</b></div><div><small>MOST IMPROVED</small><b>{label(trends.insights?.most_improved_dimension)}</b></div><div><small>REPEATED WEAKNESS</small><b>{label(trends.insights?.repeated_weakness)}</b></div><div><small>STABLE AREA</small><b>{label(trends.insights?.stable_area)}</b></div><div><small>TREND SIGNAL</small><b>{trends.insights?.sustained_change==="sustained_improvement"?"Sustained improvement":trends.insights?.sustained_change==="sustained_decline"?"Sustained decline":trends.insights?.sustained_change==="mixed_or_fluctuating"?"Mixed / fluctuating":"Insufficient history"}</b></div></div>
       <div className="peer-my-evolution-series">{trends.reports.map(item=><div key={item.date}><span>{item.date.slice(5)}</span><b>{item.overall_score.toFixed(1)}</b></div>)}</div>
       {trendFirst&&trendLast&&<div className="peer-my-evolution-dimension-trends"><b>DIMENSION TRENDS</b>{DIMENSIONS.map(key=>{const delta=Number(trendLast.dimension_averages[key]??0)-Number(trendFirst.dimension_averages[key]??0);return <div key={key}><span>{label(key)}</span><strong>{delta>0?"+":""}{delta.toFixed(2)}</strong></div>;})}</div>}
      </>}
