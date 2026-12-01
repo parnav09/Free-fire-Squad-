@@ -78,7 +78,7 @@ psql "$DATABASE_URL" -v ON_ERROR_STOP=1 <<'SQL'
 set role authenticated;
 select set_config('request.jwt.claim.sub','20000000-0000-4000-8000-000000000001',false);
 select public.save_daily_evolution_evaluation(
- '10000000-0000-4000-8000-000000000001','30000000-0000-4000-8000-000000000002',current_date,
+ '10000000-0000-4000-8000-000000000001','30000000-0000-4000-8000-000000000002',(now() at time zone 'Asia/Kolkata')::date,
  '[{"dimension_key":"communication","rating":8,"evidence_notes":"Clear calls"},{"dimension_key":"coordination_trade_support","rating":7,"evidence_notes":"Good spacing"},{"dimension_key":"decision_making","rating":8,"evidence_notes":"Timely reset"},{"dimension_key":"positioning","rating":6,"evidence_notes":"Held cover"},{"dimension_key":"map_awareness_rotation","rating":7,"evidence_notes":"Called zone"},{"dimension_key":"role_execution","rating":8,"evidence_notes":"Kept sniper role"},{"dimension_key":"adaptability_response","rating":7,"evidence_notes":"Adjusted plan"},{"dimension_key":"team_discipline_review","rating":8,"evidence_notes":"Accepted review"}]'::jsonb,
  '{"call_quality":8,"tactical_direction":7,"accountability":9}'::jsonb,
  '{"strengths":"Clear calls","improvement":"Earlier rotations","next_action":"Review rotations"}'::jsonb,
