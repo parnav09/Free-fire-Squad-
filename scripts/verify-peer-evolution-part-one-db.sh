@@ -83,6 +83,7 @@ cross join (values
 SQL
 
 psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f "$ROOT/supabase/migrations/20261202100000_peer_daily_evolution_part_1.sql"
+psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f "$ROOT/supabase/migrations/20261202110000_peer_daily_evolution_reports_coaching.sql"
 
 psql "$DATABASE_URL" -v ON_ERROR_STOP=1 <<'SQL'
 set role authenticated;
@@ -200,3 +201,125 @@ begin
 end $$;
 
 
+
+-- Three independent peer submissions unlock an anonymous report; two must not.
+set role authenticated;
+select set_config('request.jwt.claim.sub','20000000-0000-4000-8000-000000000003',false);
+do $$
+declare assignment uuid;
+begin
+  select a.id into assignment
+  from public.peer_evolution_assignments a
+  join public.peer_evolution_days d on d.id=a.day_id
+  where d.team_id='10000000-0000-4000-8000-000000000001'
+    and a.evaluator_user_id=auth.uid()
+    and a.target_user_id='20000000-0000-4000-8000-000000000002';
+  perform public.peer_evolution_save_submission(
+    assignment,
+    '{"communication":8,"coordination_trade_support":8,"decision_making":8,"positioning":8,"map_awareness_rotation":8,"role_execution":8,"adaptability_response":8,"team_discipline_review":8}'::jsonb,
+    '{}'::jsonb,'good rotation and team support','submitted'
+  );
+end $$;
+reset role;
+
+do $$
+begin
+  if (select count(*) from public.peer_evolution_report_snapshots where target_user_id='20000000-0000-4000-8000-000000000002')<>0 then
+    raise exception 'two peer submissions must not unlock a recipient report';
+  end if;
+end $$;
+
+set role authenticated;
+select set_config('request.jwt.claim.sub','20000000-0000-4000-8000-000000000004',false);
+do $$
+declare assignment uuid;
+begin
+  select a.id into assignment
+  from public.peer_evolution_assignments a
+  join public.peer_evolution_days d on d.id=a.day_id
+  where d.team_id='10000000-0000-4000-8000-000000000001'
+    and a.evaluator_user_id=auth.uid()
+    and a.target_user_id='20000000-0000-4000-8000-000000000002';
+  perform public.peer_evolution_save_submission(
+    assignment,
+    '{"communication":9,"coordination_trade_support":9,"decision_making":9,"positioning":9,"map_awareness_rotation":9,"role_execution":9,"adaptability_response":9,"team_discipline_review":9}'::jsonb,
+    '{}'::jsonb,'clear rotation and support','submitted'
+  );
+end $$;
+reset role;
+
+do $$
+declare report public.peer_evolution_report_snapshots;
+begin
+  select * into report from public.peer_evolution_report_snapshots
+  where target_user_id='20000000-0000-4000-8000-000000000002' and report_version=1;
+  if not found then raise exception 'three peer submissions did not create an eligible report'; end if;
+  if report.overall_score<>65 then raise exception 'peer /80 score mismatch: %',report.overall_score; end if;
+  if jsonb_object_length(report.dimension_averages)<>8 then raise exception 'report must contain eight dimension averages'; end if;
+  if jsonb_array_length(report.recommendations)<>8 then raise exception 'report must contain eight dimension coaching recommendations'; end if;
+  if (select count(*) from public.peer_evolution_coaching_library)<>88 then raise exception 'coaching library must contain exactly 88 entries'; end if;
+  if not (report.feedback_summary->'themes' @> '[{"theme":"Map Awareness & Rotation"}]'::jsonb) then
+    raise exception 'common anonymous feedback theme was not pooled';
+  end if;
+  if report.feedback_summary::text like '%edited teammate feedback%' or report.feedback_summary::text like '%good rotation%' then
+    raise exception 'raw teammate feedback must not be exposed in report snapshots';
+  end if;
+end $$;
+
+-- Recipient-only report access and trend gaps: one valid report is insufficient history, not a zero trend.
+set role authenticated;
+select set_config('request.jwt.claim.sub','20000000-0000-4000-8000-000000000002',false);
+do $$
+declare result jsonb;
+declare trends jsonb;
+begin
+  result:=public.peer_evolution_get_my_evolution('10000000-0000-4000-8000-000000000001');
+  if (result->'history'->0->>'overall_score')::numeric<>65 then raise exception 'recipient report RPC did not return the eligible report'; end if;
+  if result::text like '%evaluator_user_id%' or result::text like '%edited teammate feedback%' then
+    raise exception 'recipient report RPC exposed evaluator identity or raw feedback';
+  end if;
+  trends:=public.peer_evolution_get_my_trends('10000000-0000-4000-8000-000000000001',7);
+  if trends->>'status'<>'insufficient_history' then raise exception 'one report must produce Insufficient History'; end if;
+end $$;
+reset role;
+
+-- A legitimate same-day edit creates a new immutable report version; it does not rewrite v1.
+set role authenticated;
+select set_config('request.jwt.claim.sub','20000000-0000-4000-8000-000000000001',false);
+do $$
+declare assignment uuid;
+begin
+  select a.id into assignment
+  from public.peer_evolution_assignments a
+  join public.peer_evolution_days d on d.id=a.day_id
+  where d.team_id='10000000-0000-4000-8000-000000000001'
+    and a.evaluator_user_id=auth.uid()
+    and a.target_user_id='20000000-0000-4000-8000-000000000002';
+  perform public.peer_evolution_save_submission(
+    assignment,
+    '{"communication":7,"coordination_trade_support":8,"decision_making":7,"positioning":6,"map_awareness_rotation":8,"role_execution":7,"adaptability_response":8,"team_discipline_review":7}'::jsonb,
+    '{"communication":"clear calls"}'::jsonb,'edited teammate feedback','submitted'
+  );
+end $$;
+reset role;
+
+do $$
+begin
+  if (select count(*) from public.peer_evolution_report_snapshots where target_user_id='20000000-0000-4000-8000-000000000002')<>2 then
+    raise exception 'editing a submitted rating must append a new immutable report version';
+  end if;
+  if (select overall_score from public.peer_evolution_report_snapshots where target_user_id='20000000-0000-4000-8000-000000000002' and report_version=1)<>65 then
+    raise exception 'prior report snapshot was overwritten';
+  end if;
+  if has_table_privilege('authenticated','public.peer_evolution_report_snapshots','SELECT') then
+    raise exception 'recipient reports must only be accessible through recipient-scoped RPCs';
+  end if;
+  begin
+    update public.peer_evolution_report_snapshots set overall_score=0
+    where target_user_id='20000000-0000-4000-8000-000000000002';
+    raise exception 'report snapshot unexpectedly mutable';
+  exception when sqlstate '55000' then null;
+  end;
+end $$;
+
+echo "PASS peer Daily Evolution: dynamic 4/5/10 rosters, independent ownership, N-1 assignments, three-peer threshold, /80 aggregation, anonymous feedback themes, 88 coaching entries and immutable report versions."
