@@ -5,7 +5,7 @@
 **Scope:** Daily Evolution peer evaluation, private aggregation, My Evolution, coaching, trends, and release verification  
 **Team capacity:** 5-player standard squad; configurable upgrade capacity up to 10 active players  
 **Primary design target:** 5-player squad, with all data contracts and workflows supporting 4–10 active players  
-**Last updated:** 1 December 2026
+**Last updated:** 2 December 2026
 
 > This is the dedicated blueprint for the Daily Evolution workstream. It supplements the broader Evolution Version 2 master blueprint; it does not replace or silently rewrite that wider product roadmap. If an existing implementation or master document conflicts with this specification, inspect both and record the reconciliation before changing code or data.
 
@@ -212,6 +212,56 @@ These are distinct work packages, not a forced linear dependency chain. Shared c
 - Test mobile/tablet/desktop/PWA, no horizontal overflow, and preservation of unrelated app data/features.
 - Record actual CI/build/test evidence and remaining limitations. Prepare mergeable changes; merge and production deploy only with explicit approval.
 
+
+### Part 10 — Daily Evaluation Reminders & Completion Tracking
+
+**Purpose:** Help every evaluator finish their daily N−1 teammate evaluations while making completion status accountable without exposing rating content.
+
+#### 10.1 Reminder settings and ownership
+- Add a team-level **Daily Evaluation Reminders** setting, editable only by the actual Team Owner/team creator (respect current ownership-transfer rules).
+- Default schedule: **12:00 PM IST, 3:00 PM IST, and 9:00 PM IST**; all three reminder slots enabled by default.
+- Show the timezone explicitly as **Indian Standard Time (IST)** in settings, previews, and reminder UI. Persist the timezone as `Asia/Kolkata`.
+- Owner can enable/disable each slot and configure the reminder times. Validate and save settings server-side.
+- Non-owners may view reminder status but cannot change the schedule.
+
+#### 10.2 Two selectable reminder completion policies
+Expose both policies as an Owner-configurable team setting:
+- **Option A — First submission completes reminders:** after an evaluator submits their first valid teammate rating for the day, cancel that evaluator's remaining reminders for that day.
+- **Option B — All assigned ratings complete (default):** send reminders until that evaluator has submitted every required rating for all other eligible active teammates that day. Cancel later reminders immediately once all N−1 required submissions are complete.
+- Explain the trade-off in settings: Option A is more lenient but can leave teammates without evaluations; Option B supports the full peer-evaluation requirement.
+- Reminder eligibility is calculated per evaluator and per evaluation day from that day's active-roster snapshot. Never assume a fixed four targets.
+
+#### 10.3 Sequential reminder execution
+- At each enabled configured time, send a reminder only if the selected policy says the evaluator is still pending.
+- A completed evaluator receives no later reminders that day.
+- If still pending after the final enabled reminder, mark the evaluator **Not Completed Today**; do not send stale reminders on the next day.
+- Use server-side scheduling, idempotent delivery keys/logs, and authoritative completion checks. Avoid duplicate sends caused by retries, overlapping jobs, or repeated CI/deploy runs.
+- Use push notifications when permission and platform support are available; provide an in-app reminder/status fallback when push is unavailable or denied. Do not claim push delivery is guaranteed.
+- Keep notification copy short with a clear **Rate Teammates** action.
+
+#### 10.4 Daily date and one-time target selection
+- Evaluation is allowed only for the current evaluation day; users cannot rate tomorrow in advance or backdate a rating.
+- Use `Asia/Kolkata` as the authoritative evaluation-day timezone so the daily evaluation window and IST reminder schedule stay aligned.
+- A target disappears from that evaluator's remaining-target selection immediately after a successful submission and returns on the next evaluation day if still eligible.
+- Enforce one evaluator → one target → one team → one day submission at the database/API boundary with a unique constraint or equivalent race-safe enforcement. UI filtering alone is insufficient.
+- Reject duplicate submissions server-side, including concurrent requests, retries, and altered client payloads. Preserve legitimate edits only where the approved daily edit-window rules allow them; editing must not create a second submission.
+- Generate expected evaluator-target assignments from the day's active roster snapshot. Handle joins/leaves without changing historical cohorts.
+
+#### 10.5 Daily Evaluation Activity board and privacy
+- Add a team-visible **Daily Evaluation Activity** view for Owner, Coach, and Members.
+- Show completion status only: evaluator's progress (for example, 2/4), **Not Started Today**, **In Progress**, **Completed Today**, or **Not Completed Today**.
+- Show pending evaluator → target pairs so the team can see who still needs to evaluate whom, as requested.
+- Do not expose scores, dimension ratings, evidence, feedback, submission contents, or any mapping from a submitted rating to its score/content. Do not show rating timestamps or submission order.
+- Make the privacy trade-off explicit: showing who has/has not evaluated whom reveals participation relationships even though the rating content stays private. Restrict the board to completion metadata only.
+- Do not let this board become a route to raw evaluation rows or evaluator-to-rating content through APIs/RPCs.
+
+#### 10.6 Data, operations, and verification
+- Store team reminder preferences separately from rating data; keep scheduler execution/delivery logs separate and free of rating content.
+- Ensure schedule changes, disabled slots, policy changes, owner changes, roster changes, and timezone boundaries are handled deterministically.
+- Verify both Option A and Option B, all three default IST slots, custom/disabled slots, cancellation after completion, final incomplete status, next-day reset, permission fallback, idempotency, duplicate submission rejection, target-list restoration, and privacy across UI/API/RPC.
+- Test 4-, 5-, and 10-player rosters, with 5-player as the primary UX case.
+
+
 ## 11. Mandatory start-of-work protocol for every new chat and every part
 
 1. Read this entire file before planning or editing.
@@ -223,6 +273,23 @@ These are distinct work packages, not a forced linear dependency chain. Shared c
 7. Identify the smallest complete, independently mergeable work package. Preserve existing data and unrelated UI.
 8. Implement only the approved scope; run targeted tests and full relevant checks. Report what passed, failed, and was not tested.
 9. Do not merge or deploy unless the user explicitly asks.
+
+
+## 13. Mandatory duplicate-build prevention and safe replacement protocol
+
+Before implementing **any** part or sub-part, first establish what already exists. The blueprint is not permission to rebuild functionality that is already present.
+
+1. Inspect the latest code on the target branch and relevant feature branches/PRs; search components, hooks, services, API routes, database migrations, tables, columns, indexes, constraints, RLS policies, RPC/functions, triggers, scheduled jobs, notification handlers, and tests.
+2. Audit the **live Supabase production schema and migration history read-only** as well as checked-in migrations. A migration file existing in GitHub does not prove it ran; a live object existing does not prove it is correct or complete.
+3. Produce a per-requirement inventory: **already implemented and correct / implemented but incomplete or broken / absent / duplicate or obsolete**. Attach file paths, migration IDs, live DB evidence, and CI/test evidence where available.
+4. Reuse correct existing implementation. Extend or repair it in place where safe; do not create parallel tables, columns, RPCs, components, schedulers, or duplicate migrations merely because the current work package names the feature.
+5. If an existing implementation is confirmed duplicate, obsolete, or incorrect and must be replaced, first map all code/database dependencies, data ownership, callers, policies, and production usage. Preserve/back up required data and define a rollback path. Only then remove or retire the obsolete artifact in a controlled migration/change, verify dependents are migrated, and build the replacement. **Never blindly delete working code, production tables, user data, or migrations.** Do not rewrite migration history already applied to production; use a new forward migration when database changes are necessary.
+6. Before adding a migration, compare it against the live schema and all prior migrations for duplicate object creation, conflicting definitions, unsafe drops, and non-idempotent operations. Make migrations safe for the actual deployment state; do not hide conflicts with broad `IF NOT EXISTS` clauses if that would mask a schema mismatch.
+7. CI must include or run duplicate-object/schema-drift checks and relevant regression tests. Check for duplicate tables/columns/indexes/constraints/policies/RPCs/triggers/jobs, duplicate UI workflows, and repeated notification delivery. A CI failure caused by pre-existing objects must trigger diagnosis and reconciliation—not a second copy of the feature.
+8. Report what was reused, repaired, retired, newly created, and deliberately left untouched. If safe replacement cannot be proven, stop and ask before destructive changes.
+
+This protocol applies to all ten work packages and all future Daily Evolution additions. Correct existing functionality and historical user data take priority over a clean-slate rebuild.
+
 
 ## 12. Preservation and truthfulness rules
 
