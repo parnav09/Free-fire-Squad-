@@ -316,14 +316,18 @@ begin
 
   if p_status = 'submitted' and (
     (select count(*) from jsonb_object_keys(coalesce(p_ratings, '{}'::jsonb))) <> 8
-    or exists (select 1 from unnest(v_expected) k where not (coalesce(p_ratings, '{}'::jsonb) ? k))
+    or exists (select 1 from unnest(v_expected) as expected_keys(key) where not (coalesce(p_ratings, '{}'::jsonb) ? expected_keys.key))
   ) then
     raise exception 'all_eight_dimensions_required_to_submit' using errcode = '22023';
   end if;
 
   if exists (
-    select 1 from jsonb_object_keys(coalesce(p_evidence, '{}'::jsonb)) k
-    where not (k = any(v_expected))
+    select 1 from jsonb_object_keys(coalesce(p_evidence, '{}'::jsonb)) as evidence_keys(key)
+    where not (evidence_keys.key = any(v_expected))
+  ) or exists (
+    select 1 from jsonb_each(coalesce(p_evidence, '{}'::jsonb)) as evidence_values(key,value)
+    where jsonb_typeof(evidence_values.value) <> 'string'
+       or char_length(evidence_values.value #>> '{}') > 1200
   ) then
     raise exception 'unknown_evidence_dimension' using errcode = '22023';
   end if;
