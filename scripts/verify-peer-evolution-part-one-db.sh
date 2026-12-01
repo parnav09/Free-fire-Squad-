@@ -361,7 +361,7 @@ reset role;
 -- The evaluator has completed only 1/3 targets at this point. A reminder must still be created.
 select public.peer_evolution_run_reminders();
 select public.peer_evolution_run_reminders();
-do $
+do $$
 begin
   if (select count(*) from public.peer_evolution_reminder_deliveries
       where team_id='10000000-0000-4000-8000-000000000001'
@@ -426,7 +426,7 @@ end $;
 -- A non-owner may view settings/activity but cannot alter the reminder schedule.
 set role authenticated;
 select set_config('request.jwt.claim.sub','20000000-0000-4000-8000-000000000002',false);
-do $
+do $$
 begin
   if (public.peer_evolution_get_reminder_settings('10000000-0000-4000-8000-000000000001')->>'can_edit')<>'false' then
     raise exception 'non-owner must not receive schedule edit permission';
