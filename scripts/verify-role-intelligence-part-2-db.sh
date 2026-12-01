@@ -33,4 +33,35 @@ do $$ begin
  if not exists(select 1 from pg_indexes where indexname='team_role_one_primary_igl_per_team') then raise exception 'primary IGL uniqueness index missing'; end if;
 end $$;
 SQL
+psql "$DATABASE_URL" -v ON_ERROR_STOP=1 <<'SQL'
+do $ declare n integer; begin
+ perform set_config('request.jwt.claim.sub','20000000-0000-0000-0000-000000000001',true);
+ perform public.save_team_player_role_assignment(
+  '30000000-0000-0000-0000-000000000001','secondary_rusher','primary','{"test":"owner-authorized"}'::jsonb
+ );
+ if not exists(select 1 from public.team_player_role_assignments where team_member_id='30000000-0000-0000-0000-000000000001' and base_role_key='secondary_rusher' and igl_assignment='primary') then
+  raise exception 'owner RPC assignment did not persist';
+ end if;
+ if not exists(select 1 from public.team_settings where setting_key='igl_user_id' and setting_value=to_jsonb('20000000-0000-0000-0000-000000000001'::text)) then
+  raise exception 'primary IGL compatibility setting did not sync';
+ end if;
+ perform public.save_team_player_role_assignment(
+  '30000000-0000-0000-0000-000000000002','sniper','primary','{"test":"primary-transfer"}'::jsonb
+ );
+ select count(*) into n from public.team_player_role_assignments where team_id='10000000-0000-0000-0000-000000000001' and igl_assignment='primary';
+ if n<>1 then raise exception 'primary IGL uniqueness was not preserved by RPC'; end if;
+ if not exists(select 1 from public.team_player_role_assignments where team_member_id='30000000-0000-0000-0000-000000000001' and igl_assignment='none') then
+  raise exception 'previous primary IGL was not demoted';
+ end if;
+ perform set_config('request.jwt.claim.sub','20000000-0000-0000-0000-000000000002',true);
+ begin
+  perform public.save_team_player_role_assignment(
+   '30000000-0000-0000-0000-000000000001','primary_rusher','none','{}'::jsonb
+  );
+  raise exception 'member unexpectedly changed role assignment';
+ exception when insufficient_privilege then null;
+ end;
+end $;
+SQL
+echo "PASS Role Intelligence Part 2 RPC authorization, primary IGL transfer and compatibility sync"
 echo "PASS Role Intelligence Part 2 migration replay and legacy backfill"
