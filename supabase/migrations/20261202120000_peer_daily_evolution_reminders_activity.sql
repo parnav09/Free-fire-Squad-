@@ -363,7 +363,8 @@ $$;
 
 revoke all on function public.peer_evolution_get_reminder_settings(uuid) from public,anon;
 revoke all on function public.peer_evolution_update_reminder_settings(uuid,time,boolean,time,boolean,time,boolean) from public,anon;
-revoke all on function public.peer_evolution_activity_status(integer,integer,date,timestamptz) from public,anon,authenticated;\nrevoke all on function public.peer_evolution_get_activity(uuid) from public,anon;
+revoke all on function public.peer_evolution_activity_status(integer,integer,date,timestamptz) from public,anon,authenticated;
+revoke all on function public.peer_evolution_get_activity(uuid) from public,anon;
 revoke all on function public.peer_evolution_get_my_notifications(integer) from public,anon;
 revoke all on function public.peer_evolution_mark_notification_read(uuid) from public,anon;
 revoke all on function public.peer_evolution_run_reminders(time) from public,anon,authenticated;
