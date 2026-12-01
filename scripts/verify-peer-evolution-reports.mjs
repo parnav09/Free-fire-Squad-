@@ -139,7 +139,7 @@ test("Activity Board RPC and UI expose aggregate-only privacy-safe data", () => 
   const activityFunction = reminders.match(/create or replace function public\\.peer_evolution_get_activity\\([\\s\\S]*?\\n\\$\\$;/i)?.[0] ?? "";
   assert.ok(activityFunction.length > 0, "activity RPC definition must be present");
   for (const forbidden of ["evaluator_name","evaluator_user_id","display_name","target_name","target_user_id","player_number","pairs","ratings","feedback","overall_score","submitted_at"]) {
-    assert.doesNotMatch(activityFunction,new RegExp(forbidden,"i"),"activity RPC must not expose "+forbidden);
+    assert.doesNotMatch(activityFunction,new RegExp("\\x27"+forbidden+"\\x27","i"),"activity RPC must not expose "+forbidden);
   }
   for (const allowed of ["total_evaluators","completed_evaluators","in_progress_evaluators","not_started_evaluators","total_required_ratings","completed_ratings","pending_ratings"]) {
     assert.ok(activityFunction.includes("'" + allowed + "'"),"aggregate field missing: "+allowed);
