@@ -313,7 +313,7 @@ begin
   select key into v_strongest from jsonb_each_text(v_last->'dimension_averages') order by value::numeric desc,key asc limit 1;
   select key into v_focus from jsonb_each_text(v_last->'dimension_averages') order by value::numeric asc,key asc limit 1;
 
-  if v_count>=3 then
+  if v_count>=2 then
     select current_dim.key into v_improved
     from jsonb_each_text(v_last->'dimension_averages') as current_dim(key,value)
     order by (current_dim.value::numeric - coalesce((v_first->'dimension_averages'->>current_dim.key)::numeric,current_dim.value::numeric)) desc,current_dim.key asc
@@ -360,9 +360,11 @@ begin
     into v_up_steps,v_down_steps,v_intervals
     from ordered;
 
-    if v_intervals>=2 and v_up_steps>=ceil(v_intervals*0.67) and (v_last->>'overall_score')::numeric>(v_first->>'overall_score')::numeric then
+    if v_intervals<2 then
+      v_sustained_change:='insufficient_history';
+    elsif v_up_steps>=ceil(v_intervals*0.67) and (v_last->>'overall_score')::numeric>(v_first->>'overall_score')::numeric then
       v_sustained_change:='sustained_improvement';
-    elsif v_intervals>=2 and v_down_steps>=ceil(v_intervals*0.67) and (v_last->>'overall_score')::numeric<(v_first->>'overall_score')::numeric then
+    elsif v_down_steps>=ceil(v_intervals*0.67) and (v_last->>'overall_score')::numeric<(v_first->>'overall_score')::numeric then
       v_sustained_change:='sustained_decline';
     else
       v_sustained_change:='mixed_or_fluctuating';
