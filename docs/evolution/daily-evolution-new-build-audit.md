@@ -407,3 +407,40 @@ The previous failures were test/migration defects and were corrected before this
 
 - The audit documentation refresh commit `b776adb6db193a00505d0f16798f12678c671466` was also verified by **GitHub Actions Run #2393 — SUCCESS**: [open Run #2393](https://github.com/parnav09/Free-fire-Squad-/actions/runs/46762726833).
 - Run #2391 verifies the application-code commit `89458ddc7e4d88e01be2c83c9cd010ca939c89a6`; Run #2393 verifies the subsequent documentation-only PR head. Both full workflows passed.
+
+
+## Final remaining-issues verification — 2026-12-02 (live environment recheck)
+
+### Exact application Preview
+- Rechecked the Vercel team and project: Hobby plan, Vite project `squad-os`, linked to `parnav09/Free-fire-Squad-`.
+- The previous `402 payment_required` / `api-deployments-free-per-day` response was a daily free-deployment quota rejection. A fresh deployment retry later succeeded after quota availability returned.
+- Exact application-code SHA `89458ddc7e4d88e01be2c83c9cd010ca939c89a6` now has a READY Preview: https://squad-egbpmmop0-parnav09.vercel.app
+- Vercel deployment ID: `dpl_3fcBLbXYoGEaDLV5qXfApZ4pdG7M`; deployment metadata confirms the exact SHA above.
+- HTTPS fetch of the Preview returned HTTP 200 and the Vite application shell/assets references. This is a deployment/HTTP smoke check only, **not** an interactive browser test. Desktop/mobile authenticated Daily Evolution navigation, Activity Board interactions and subscription UI remain **BLOCKED / NOT VERIFIED**; no signed-in browser session or interactive browser automation was available. Existing CI responsive Playwright is local fixture/dev-server evidence, not Preview browser evidence.
+
+### Current Supabase environment — read-only
+- Connected Supabase project: `FF Squad`, ref `xaixnqvyoswcvvkydrmh`; this is the existing live project, not a staging branch.
+- Supabase branch listing returned no development/staging branches. No new branch was created because a separate development branch may incur recurring charges and requires cost approval.
+- Extension inspection: `pg_cron` 1.6.4 is installed; `supabase_vault` 0.3.1 is installed and `vault.secrets` / `vault.decrypted_secrets` exist; `pg_net` 0.20.4 is available but **not installed**.
+- No matching peer-evolution cron jobs and no matching push Vault secret names were found.
+- Migration ledger contains none of the five new migrations. Dependency order by timestamp and object dependencies is:
+  1. `20261202100000_peer_daily_evolution_part_1.sql` — peer day, roster, assignment and submission foundation.
+  2. `20261202110000_peer_daily_evolution_reports_coaching.sql` — report snapshots, curated coaching and trend/report objects; depends on Part 1 and existing Rubric Studio.
+  3. `20261202120000_peer_daily_evolution_reminders_activity.sql` — reminder settings/deliveries, in-app notifications, activity and base cron registration; depends on Parts 1–2.
+  4. `20261202130000_retire_legacy_daily_evolution.sql` — guarded forward retirement of the old Daily Evolution tables/RPCs; aborts if legacy evaluation/rating/review rows exist. It does not target Daily Scores or Rubric Studio.
+  5. `20261202140000_peer_daily_evolution_web_push.sql` — private push subscriptions, queue/retry state and pg_net/Vault scheduler integration; depends on reminder deliveries from Part 10.
+- No migration was applied. No production data was read for modification, deleted, reset or rewritten.
+
+### Push delivery and scheduler
+- Live Edge Function inventory still contains only `account-recovery` and `login-with-ign`; `peer-evolution-push` is not deployed.
+- Vercel environment inspection did not find `VITE_WEB_PUSH_VAPID_PUBLIC_KEY`.
+- No Edge Function VAPID/cron secrets were configured or inspected by value. Vault contains no matching peer-evolution push secret names.
+- Therefore browser subscribe/unsubscribe against the deployed function, service-worker provider delivery/click handling, 12:00/15:00/21:00 IST live scheduler execution, retries and real device delivery are **BLOCKED / NOT VERIFIED**. CI tests cover source/DB state transitions only; no device notification was received.
+- No secrets, extension installation, cron jobs, Edge Function deployment or migrations were configured in the live project because it is the production-connected project and production changes were not authorized.
+
+### CI and release state
+- Application code SHA `89458ddc7e4d88e01be2c83c9cd010ca939c89a6`: Run #2391 SUCCESS — https://github.com/parnav09/Free-fire-Squad-/actions/runs/46762258600
+- PR documentation head `19a45ceb1bd2d1f7607a5cb15410f6040bce32ad`: Run #2395 SUCCESS — https://github.com/parnav09/Free-fire-Squad-/actions/runs/46763164631
+- These CI runs pass isolated database/source tests, Deno type-check, local responsive Playwright and production build. They do not establish live Supabase staging migration success, Preview UI interaction or real Web Push delivery.
+- Activity Board literal newline and four-card regression remain unchanged and previously verified PASS.
+- PR #188 remains Draft, open and unmerged. No production migrations, secrets, Edge Function deployment, cron configuration or production deployment were performed.
