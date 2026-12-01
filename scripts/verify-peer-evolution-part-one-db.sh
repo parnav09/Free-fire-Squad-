@@ -332,6 +332,7 @@ declare result jsonb;
   trends jsonb;
 begin
   result:=public.peer_evolution_get_my_evolution('10000000-0000-4000-8000-000000000001');
+  raise notice 'recipient-scoped evolution RPC result: %',result;
   if coalesce((result->'history'->0->>'overall_score')::numeric,-1)<>65 then raise exception 'recipient report RPC did not return the eligible report: %',result; end if;
   if result::text like '%evaluator_user_id%' or result::text like '%edited teammate feedback%' then
     raise exception 'recipient report RPC exposed evaluator identity or raw feedback';
