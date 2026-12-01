@@ -134,6 +134,7 @@ select public.peer_evolution_ensure_day('10000000-0000-4000-8000-000000000001');
 select public.peer_evolution_ensure_day('10000000-0000-4000-8000-000000000002');
 select public.peer_evolution_ensure_day('10000000-0000-4000-8000-000000000003');
 reset role;
+set role postgres;
 
 do $$
 declare expected integer;
@@ -204,6 +205,7 @@ begin
   );
 end $$;
 reset role;
+set role postgres;
 do $$
 begin
   if (select count(*) from public.peer_evolution_submissions)<>1 then
@@ -231,6 +233,7 @@ begin
   end;
 end $$;
 reset role;
+set role postgres;
 
 do $$
 begin
@@ -276,6 +279,7 @@ begin
   );
 end $$;
 reset role;
+set role postgres;
 
 do $$
 begin
@@ -299,6 +303,7 @@ begin
   );
 end $$;
 reset role;
+set role postgres;
 
 do $$
 declare report public.peer_evolution_report_snapshots;
@@ -334,6 +339,7 @@ begin
   if trends->>'status'<>'insufficient_history' then raise exception 'one report must produce Insufficient History'; end if;
 end $$;
 reset role;
+set role postgres;
 
 -- A legitimate same-day edit creates a new immutable report version; it does not rewrite v1.
 set role authenticated;
@@ -351,6 +357,7 @@ begin
   );
 end $$;
 reset role;
+set role postgres;
 
 do $$peer_final$
 begin
@@ -397,6 +404,7 @@ begin
   );
 end $$;
 reset role;
+set role postgres;
 
 -- The evaluator has completed only 1/3 targets at this point. A reminder must still be created.
 select public.peer_evolution_run_reminders(date_trunc('minute',now() at time zone 'Asia/Kolkata')::time);
@@ -442,6 +450,7 @@ begin
   );
 end $$;
 reset role;
+set role postgres;
 select public.peer_evolution_run_reminders(date_trunc('minute',now() at time zone 'Asia/Kolkata')::time);
 do $$
 declare activity jsonb;
@@ -485,6 +494,7 @@ begin
   );
 end $$;
 reset role;
+set role postgres;
 select public.peer_evolution_run_reminders(date_trunc('minute',now() at time zone 'Asia/Kolkata')::time);
 do $$
 begin
@@ -523,6 +533,7 @@ begin
   );
 end $$;
 reset role;
+set role postgres;
 select public.peer_evolution_run_reminders(date_trunc('minute',now() at time zone 'Asia/Kolkata')::time);
 do $$
 declare five_activity jsonb;
@@ -560,6 +571,7 @@ begin
   end;
 end $$;
 reset role;
+set role postgres;
 SQL
 
 psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f "$ROOT/supabase/migrations/20261202130000_retire_legacy_daily_evolution.sql"
