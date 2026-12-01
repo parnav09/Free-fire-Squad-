@@ -594,10 +594,19 @@ set role postgres;
 
 do $peer_final$
 begin
-  if (select count(*) from public.peer_evolution_report_snapshots where target_user_id='20000000-0000-4000-8000-000000000002')<>2 then
-    raise exception 'editing a submitted rating must append a new immutable report version';
+  if (select count(*) from public.peer_evolution_report_snapshots
+      where target_user_id='20000000-0000-4000-8000-000000000002'
+        and day_id=(select id from public.peer_evolution_days
+          where team_id='10000000-0000-4000-8000-000000000001'
+            and evaluation_date=(now() at time zone 'Asia/Kolkata')::date))<>2 then
+    raise exception 'editing a submitted rating must append a new immutable report version for the current day';
   end if;
-  if (select overall_score from public.peer_evolution_report_snapshots where target_user_id='20000000-0000-4000-8000-000000000002' and report_version=1)<>65.00 then
+  if (select overall_score from public.peer_evolution_report_snapshots
+      where target_user_id='20000000-0000-4000-8000-000000000002'
+        and day_id=(select id from public.peer_evolution_days
+          where team_id='10000000-0000-4000-8000-000000000001'
+            and evaluation_date=(now() at time zone 'Asia/Kolkata')::date)
+        and report_version=1)<>65.00 then
     raise exception 'prior report snapshot was overwritten';
   end if;
   if has_table_privilege('authenticated','public.peer_evolution_report_snapshots','SELECT') then
