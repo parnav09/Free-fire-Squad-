@@ -126,6 +126,9 @@ test("Part 10 activity and in-app reminders do not include evaluation content", 
   assert.match(operationsCss,/@media\(max-width:640px\)/);
   assert.match(databaseAcceptance,/partial submissions must still trigger one idempotent reminder/);
   assert.match(databaseAcceptance,/fully completed N-1 evaluator must not receive later reminders/);
+  assert.match(databaseAcceptance,/5-player and 10-player evaluators with partial submissions must both receive reminders/);
+  assert.match(databaseAcceptance,/5-player evaluator must complete exactly 4\/4/);
+  assert.match(databaseAcceptance,/10-player evaluator must complete exactly 9\/9/);
   assert.match(databaseAcceptance,/completion activity must never expose rating content/);
 });
 
