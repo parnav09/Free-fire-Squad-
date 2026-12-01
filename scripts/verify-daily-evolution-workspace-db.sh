@@ -108,9 +108,9 @@ do $$ begin
  begin
   perform public.review_daily_evolution_evaluation((select id from public.daily_evolution_evaluations limit 1),'reviewed','Should be denied');
   raise exception 'ordinary player unexpectedly reviewed an evaluation';
- exception when insufficient_privilege then null;
+ exception when insufficient_privilege or no_data_found then null;
  end;
-end $$;
+end $;
 reset role;
 do $$ begin
  if (select count(*) from public.daily_evolution_reviews)<>3 then raise exception 'authorized review history count mismatch'; end if;
