@@ -28,6 +28,15 @@ test("daily cohort snapshots support 4 through 10 active player slots", () => {
   assert.match(migration, /on conflict \(day_id, evaluator_member_id, target_member_id\) do nothing/i);
 });
 
+test("Rubric Studio role-weight versions are snapshotted read-only without changing /80 scoring", () => {
+  assert.match(migration,/weight_config_snapshot jsonb not null/i);
+  assert.match(migration,/rubric_editor_role_weight_sets/);
+  assert.match(migration,/rubric_editor_role_weights/);
+  assert.match(migration,/lifecycle_status/);
+  assert.match(migration,/weight_basis_points/);
+  assert.match(migration,/metadata only: the canonical peer \/80 score remains unweighted/i);
+});
+
 test("self-rating and duplicate evaluator-target submissions are blocked at the database boundary", () => {
   assert.match(migration, /check \(evaluator_member_id <> target_member_id\)/i);
   assert.match(migration, /check \(evaluator_user_id <> target_user_id\)/i);
