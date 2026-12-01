@@ -162,7 +162,7 @@ begin
   if v_previous_averages is not null then
     select dimension.key into v_previous_focus
     from jsonb_each_text(v_previous_averages) dimension
-    order by dimension.value::numeric asc
+    order by dimension.value::numeric asc,dimension.key asc
     limit 1;
   end if;
 
@@ -310,17 +310,17 @@ begin
     return jsonb_build_object('status','insufficient_history','window_days',p_window_days,'reports',coalesce(v_reports,'[]'::jsonb));
   end if;
 
-  select key into v_strongest from jsonb_each_text(v_last->'dimension_averages') order by value::numeric desc limit 1;
-  select key into v_focus from jsonb_each_text(v_last->'dimension_averages') order by value::numeric asc limit 1;
+  select key into v_strongest from jsonb_each_text(v_last->'dimension_averages') order by value::numeric desc,key asc limit 1;
+  select key into v_focus from jsonb_each_text(v_last->'dimension_averages') order by value::numeric asc,key asc limit 1;
 
   if v_count>=3 then
     select current_dim.key into v_improved
     from jsonb_each_text(v_last->'dimension_averages') as current_dim(key,value)
-    order by (current_dim.value::numeric - coalesce((v_first->'dimension_averages'->>current_dim.key)::numeric,current_dim.value::numeric)) desc
+    order by (current_dim.value::numeric - coalesce((v_first->'dimension_averages'->>current_dim.key)::numeric,current_dim.value::numeric)) desc,current_dim.key asc
     limit 1;
     select current_dim.key into v_stable
     from jsonb_each_text(v_last->'dimension_averages') as current_dim(key,value)
-    order by abs(current_dim.value::numeric - coalesce((v_first->'dimension_averages'->>current_dim.key)::numeric,current_dim.value::numeric)) asc
+    order by abs(current_dim.value::numeric - coalesce((v_first->'dimension_averages'->>current_dim.key)::numeric,current_dim.value::numeric)) asc,current_dim.key asc
     limit 1;
 
     with latest as (
@@ -338,7 +338,7 @@ begin
       from latest l cross join lateral jsonb_each_text(l.dimension_averages) k
       group by k.key
     )
-    select key into v_weakness from averages order by average_value asc limit 1;
+    select key into v_weakness from averages order by average_value asc,key asc limit 1;
 
     with latest as (
       select distinct on (r.day_id) r.overall_score,d.evaluation_date
