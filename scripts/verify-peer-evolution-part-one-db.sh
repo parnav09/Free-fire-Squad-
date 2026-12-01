@@ -184,8 +184,15 @@ do $initial_activity$
 declare activity jsonb;
 begin
   activity:=public.peer_evolution_get_activity('10000000-0000-4000-8000-000000000001');
-  if not (activity->'participants') @? '$[*] ? (@.player_number == 1 && @.completed == 0 && @.expected == 3 && @.status == "Not Started Today")' then
-    raise exception 'new evaluation day must show Not Started Today';
+  if activity->>'total_evaluators'<>'4'
+     or activity->>'total_required_ratings'<>'12'
+     or activity->>'completed_ratings'<>'0'
+     or activity->>'pending_ratings'<>'12'
+     or activity->>'status'<>'Not Started Today' then
+    raise exception 'new evaluation day must expose aggregate Not Started Today progress only';
+  end if;
+  if activity ?| array['participants','evaluator_name','evaluator_user_id','display_name','pairs','target_name','target_user_id','player_number','ratings','feedback','overall_score'] then
+    raise exception 'activity RPC exposed a private identity or response-level field';
   end if;
 end;
 $initial_activity$;
@@ -668,17 +675,15 @@ declare activity jsonb;
   submitted_count integer;
 begin
   activity:=public.peer_evolution_get_activity('10000000-0000-4000-8000-000000000001');
-  if not (activity->'participants') @? '$[*] ? (@.player_number == 1 && @.completed == 1 && @.expected == 3 && @.status == "In Progress")' then
-    raise exception 'partial evaluator must show In Progress';
+  if activity->>'total_evaluators'<>'4'
+     or activity->>'total_required_ratings'<>'12'
+     or activity->>'completed_ratings'<>'1'
+     or activity->>'pending_ratings'<>'11'
+     or activity->>'status'<>'In Progress' then
+    raise exception 'partial progress must be represented only as anonymous team aggregates';
   end if;
-  select count(*) filter(where pair->>'status'='Pending'),
-         count(*) filter(where pair->>'status'='Submitted')
-  into pending_count,submitted_count
-  from jsonb_array_elements(activity->'participants') participant
-  cross join lateral jsonb_array_elements(participant->'pairs') pair
-  where participant->>'player_number'='1';
-  if pending_count<>2 or submitted_count<>1 then
-    raise exception 'activity board must show exactly one submitted and two pending evaluator-target pairs';
+  if activity ?| array['participants','evaluator_name','evaluator_user_id','display_name','pairs','target_name','target_user_id','player_number','ratings','feedback','overall_score'] then
+    raise exception 'partial activity RPC leaked evaluator/target identity or private content';
   end if;
 end;
 $partial_activity$;
@@ -723,8 +728,11 @@ begin
   if activity::text like '%ratings%' or activity::text like '%feedback%' or activity::text like '%overall_score%' or activity::text like '%evaluator_user_id%' then
     raise exception 'completion activity must never expose rating content or evaluator IDs';
   end if;
-  if not (activity->'participants') @? '$[*] ? (@.status == "Completed Today" && @.completed == 3 && @.expected == 3)' then
-    raise exception 'completion activity must show the full N-1 completion state';
+  if activity->>'completed_evaluators'<>'1'
+     or activity->>'completed_ratings'<>'3'
+     or activity->>'pending_ratings'<>'9'
+     or activity->>'status'<>'In Progress' then
+    raise exception 'team activity must aggregate one completed evaluator without exposing who completed';
   end if;
 end $$;
 
@@ -805,38 +813,58 @@ begin
   end if;
   five_activity:=public.peer_evolution_get_activity('10000000-0000-4000-8000-000000000002');
   ten_activity:=public.peer_evolution_get_activity('10000000-0000-4000-8000-000000000003');
-  if not (five_activity->'participants') @? '$[*] ? (@.completed == 4 && @.expected == 4)' then
-    raise exception '5-player evaluator must complete exactly 4/4';
+  if five_activity->>'total_required_ratings'<>'20'
+     or five_activity->>'completed_ratings'<>'4'
+     or five_activity->>'completed_evaluators'<>'1' then
+    raise exception '5-player activity must aggregate the exact 4/4 evaluator completion without identity';
   end if;
-  if not (ten_activity->'participants') @? '$[*] ? (@.completed == 9 && @.expected == 9)' then
-    raise exception '10-player evaluator must complete exactly 9/9';
+  if ten_activity->>'total_required_ratings'<>'90'
+     or ten_activity->>'completed_ratings'<>'9'
+     or ten_activity->>'completed_evaluators'<>'1' then
+    raise exception '10-player activity must aggregate the exact 9/9 evaluator completion without identity';
   end if;
 end $$;
 
--- After the final configured slot, only incomplete evaluators show Not Completed Today.
-set role authenticated;
-select set_config('request.jwt.claim.sub','20000000-0000-4000-8000-000000000001',false);
-do $final_slot$
-declare local_now time := date_trunc('minute',now() at time zone 'Asia/Kolkata')::time;
-begin
-  perform public.peer_evolution_update_reminder_settings(
-    '10000000-0000-4000-8000-000000000003',
-    (local_now-interval '3 minutes')::time,true,
-    (local_now-interval '2 minutes')::time,true,
-    (local_now-interval '1 minute')::time,true
-  );
-end;
-$final_slot$;
-reset role;
+-- Reminder time is not the end of the evaluation day. Incomplete work stays pending until IST midnight.
 set role postgres;
+do $ist_boundaries$
+declare evaluation_day date := date '2026-12-02';
+begin
+  if public.peer_evolution_activity_status(0,4,evaluation_day,'2026-12-02 11:59:00+05:30')<>'Not Started Today' then
+    raise exception 'before first reminder, incomplete work must remain Not Started Today';
+  end if;
+  if public.peer_evolution_activity_status(1,4,evaluation_day,'2026-12-02 14:00:00+05:30')<>'In Progress' then
+    raise exception 'between reminders, partial work must remain In Progress';
+  end if;
+  if public.peer_evolution_activity_status(0,4,evaluation_day,'2026-12-02 21:01:00+05:30')<>'Not Started Today' then
+    raise exception 'passing the final reminder must not mark work Not Completed Today';
+  end if;
+  if public.peer_evolution_activity_status(1,4,evaluation_day,'2026-12-02 23:59:59+05:30')<>'In Progress' then
+    raise exception 'before IST midnight, partial work must remain In Progress';
+  end if;
+  if public.peer_evolution_activity_status(0,4,evaluation_day,'2026-12-03 00:00:00+05:30')<>'Not Completed Today' then
+    raise exception 'Not Completed Today must begin only after the IST evaluation day ends';
+  end if;
+  if public.peer_evolution_activity_status(1,4,evaluation_day,'2026-12-03 00:00:00+05:30')<>'Not Completed Today' then
+    raise exception 'partially completed work must be closed as Not Completed Today after IST midnight';
+  end if;
+  if public.peer_evolution_activity_status(0,4,date '2026-12-03','2026-12-03 00:00:00+05:30')<>'Not Started Today' then
+    raise exception 'next IST day must start a fresh Not Started Today cycle';
+  end if;
+end;
+$ist_boundaries$;
+
 set role authenticated;
 select set_config('request.jwt.claim.sub','20000000-0000-4000-8000-000000000002',false);
 do $not_completed$
 declare activity jsonb;
 begin
   activity:=public.peer_evolution_get_activity('10000000-0000-4000-8000-000000000003');
-  if not (activity->'participants') @? '$[*] ? (@.player_number == 2 && @.completed == 0 && @.expected == 9 && @.status == "Not Completed Today")' then
-    raise exception 'incomplete evaluator after final slot must show Not Completed Today';
+  if activity->>'status'='Not Completed Today' then
+    raise exception 'activity for the current IST day must not be closed by the 9 PM reminder';
+  end if;
+  if activity ?| array['participants','evaluator_name','evaluator_user_id','display_name','pairs','target_name','target_user_id','player_number','ratings','feedback','overall_score'] then
+    raise exception 'current-day activity RPC exposed identity, pairs, ratings or feedback';
   end if;
 end;
 $not_completed$;
@@ -850,8 +878,11 @@ do $coach_access$
 declare activity jsonb;
 begin
   activity:=public.peer_evolution_get_activity('10000000-0000-4000-8000-000000000002');
-  if jsonb_array_length(activity->'participants')<>5 then
-    raise exception 'active coach must view the five-player completion board';
+  if activity->>'total_evaluators'<>'5' or activity->>'total_required_ratings'<>'20' then
+    raise exception 'active coach must view anonymous five-player team aggregates';
+  end if;
+  if activity ?| array['participants','evaluator_name','evaluator_user_id','display_name','pairs','target_name','target_user_id','player_number','ratings','feedback','overall_score'] then
+    raise exception 'coach activity response exposed private evaluation relationships';
   end if;
   if (public.peer_evolution_get_reminder_settings('10000000-0000-4000-8000-000000000002')->>'can_edit')<>'false' then
     raise exception 'coach must not receive owner reminder edit permission';
