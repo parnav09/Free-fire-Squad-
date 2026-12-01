@@ -23,7 +23,7 @@ export default function RoleIntelligence({client,teamId,members,userId,membershi
  }catch(e){setError(e instanceof Error?e.message:"Could not load role intelligence.");}finally{setLoading(false);}},[client,teamId,active]);
  useEffect(()=>{void load();},[load]);
  const latest=useMemo(()=>{const m=new Map<string,Score>();scores.forEach(s=>{if(!m.has(s.player_id))m.set(s.player_id,s)});return m;},[scores]);
- const recs=useMemo(()=>Object.fromEntries(active.map(m=>{const s=latest.get(m.user_id);if(!s)return[m.id,null];const ranked=ROLES.map(r=>{const vals=r.fit.map(k=>k==="adaptability"?s.role_execution:(s as any)[k]??0);return{...r,score:Math.round(vals.reduce((a,b)=>a+b,0)/vals.length*10)/10};}).sort((a,b)=>b.score-a.score);return[m.id,ranked];})),[active,latest]);
+ const recs=useMemo(()=>Object.fromEntries(active.map(m=>{const s=latest.get(m.user_id);if(!s)return[m.id,null];const ranked=ROLES.map(r=>{const vals=r.fit.map(k=>s[k]);return{...r,score:Math.round(vals.reduce((a,b)=>a+b,0)/vals.length*10)/10};}).sort((a,b)=>b.score-a.score);return[m.id,ranked];})),[active,latest]);
  const igl=useMemo(()=>Object.fromEntries(active.map(m=>{const s=latest.get(m.user_id);return[m.id,s?Math.round((s.communication*.3+s.decision_making*.3+s.map_awareness*.2+s.coordination*.2)*10)/10:null]})),[active,latest]);
  const change=(id:string,k:"role"|"igl",v:string)=>setDraft(d=>({...d,[id]:{...(d[id]??{role:"other",igl:"none"}),[k]:v as any}}));
  const selectedIgl=Object.values(draft).map(x=>x.igl);const primaryCount=selectedIgl.filter(x=>x==="primary").length;const hasSecondary=selectedIgl.includes("secondary");
