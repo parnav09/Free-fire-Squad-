@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import "./PeerDailyEvaluationWorkspace.css";
+import PeerDailyEvaluationOperations from "./PeerDailyEvaluationOperations";
 
 type Criterion = {
   dimension_key: string;
@@ -221,6 +222,7 @@ export default function PeerDailyEvaluationWorkspace({client,teamId,userId}:Prop
           </div>
         </div>
       }
+      <PeerDailyEvaluationOperations client={client} teamId={teamId}/>
     </section>
   );
 }
