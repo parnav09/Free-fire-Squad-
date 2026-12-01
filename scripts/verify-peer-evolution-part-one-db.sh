@@ -186,6 +186,10 @@ begin
   if (select count(*) from public.peer_evolution_days where evaluation_date=(now() at time zone 'Asia/Kolkata')::date)<>3 then
     raise exception 'daily seed worker must create one IST evaluation day for every eligible team';
   end if;
+  if (select rubric_version_id from public.peer_evolution_days where team_id='10000000-0000-4000-8000-000000000001')
+     <> (select id from public.rubric_editor_versions where team_id='10000000-0000-4000-8000-000000000001' and version_number=1) then
+    raise exception 'future-effective active Rubric version must not replace the currently effective version';
+  end if;
 end;
 $daily_seed_check$;
 
