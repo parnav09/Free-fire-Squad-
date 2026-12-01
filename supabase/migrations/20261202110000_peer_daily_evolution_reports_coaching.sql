@@ -36,6 +36,7 @@ create table public.peer_evolution_report_snapshots (
   overall_score numeric(6,2) not null check (overall_score between 0 and 80),
   role_snapshot jsonb not null,
   rubric_snapshot jsonb not null,
+  weight_config_snapshot jsonb not null default '[]'::jsonb check(jsonb_typeof(weight_config_snapshot)='array'),
   feedback_summary jsonb not null default '{"themes":[]}'::jsonb,
   recommendations jsonb not null default '[]'::jsonb,
   created_at timestamptz not null default now(),
@@ -191,10 +192,10 @@ begin
 
   insert into public.peer_evolution_report_snapshots(
     day_id,team_id,target_member_id,target_user_id,report_version,
-    dimension_averages,overall_score,role_snapshot,rubric_snapshot,feedback_summary,recommendations
+    dimension_averages,overall_score,role_snapshot,rubric_snapshot,weight_config_snapshot,feedback_summary,recommendations
   ) values (
     p_day_id,v_day.team_id,v_target_member_id,p_target_user_id,v_version,
-    v_averages,v_score,coalesce(v_role,'{}'::jsonb),v_day.rubric_snapshot,
+    v_averages,v_score,coalesce(v_role,'{}'::jsonb),v_day.rubric_snapshot,v_day.weight_config_snapshot,
     coalesce(v_feedback,'{"themes":[]}'::jsonb),v_recommendations
   ) returning id into v_report_id;
 
@@ -237,7 +238,7 @@ begin
     'today',(select jsonb_build_object(
       'evaluation_date',d.evaluation_date,'overall_score',r.overall_score,
       'dimension_averages',r.dimension_averages,'role_snapshot',r.role_snapshot,
-      'rubric_snapshot',r.rubric_snapshot,'feedback_summary',r.feedback_summary,
+      'rubric_snapshot',r.rubric_snapshot,'weight_config_snapshot',r.weight_config_snapshot,'feedback_summary',r.feedback_summary,
       'recommendations',r.recommendations
     ) from latest r join public.peer_evolution_days d on d.id=r.day_id
       where d.evaluation_date=(now() at time zone 'Asia/Kolkata')::date),
