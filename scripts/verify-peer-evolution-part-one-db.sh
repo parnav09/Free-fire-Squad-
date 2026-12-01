@@ -612,7 +612,7 @@ begin
 end $peer_final$;
 SQL
 
-psql "$DATABASE_URL" -v ON_ERROR_STOP=1 <<'SQL'
+psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -v ROOT="$ROOT" <<'SQL'
 -- Part 10: default IST slots, owner-only schedule control, partial reminders, completion stop and idempotency.
 set role authenticated;
 select set_config('request.jwt.claim.sub','20000000-0000-4000-8000-000000000001',false);
@@ -897,7 +897,7 @@ begin
 end $$;
 reset role;
 set role postgres;
-\i "$ROOT/supabase/migrations/20261202130000_retire_legacy_daily_evolution.sql"
+\i :ROOT/supabase/migrations/20261202130000_retire_legacy_daily_evolution.sql
 
 do $$
 begin
