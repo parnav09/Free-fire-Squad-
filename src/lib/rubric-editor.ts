@@ -51,7 +51,7 @@ export function createRecommendedRubricCriteria():RecommendedCriterion[]{
  sniper_igl:"Fulfils the assigned Sniper responsibilities. IGL leadership is a separate overlay, not automatically implied.",
  substitute_flex:"Adapts to the active assignment and fulfils the responsibilities agreed for that session.",
  other:"Fulfils the specific responsibilities documented by the team."
- })[r]))}));
+ })[r]]))}));
 }
 export function validateRubricEditorCriteria(rows:Array<{dimensionKey:string;guidance:string;anchors:Record<string,string>}>){
  const errors:string[]=[];const keys=new Set(rows.map(x=>x.dimensionKey));
