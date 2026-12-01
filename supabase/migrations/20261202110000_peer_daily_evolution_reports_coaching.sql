@@ -141,7 +141,12 @@ begin
     group by k.dimension_key
   ) x;
 
-  select r.value into v_role
+  select jsonb_build_object(
+    'assigned_role',r.value->>'assigned_role',
+    'base_role_key',r.value->>'base_role_key',
+    'igl_assignment',coalesce(r.value->>'igl_assignment','none'),
+    'role_confirmed_at',r.value->>'role_confirmed_at'
+  ) into v_role
   from jsonb_array_elements(v_day.roster_snapshot) r(value)
   where r.value->>'user_id'=p_target_user_id::text
   limit 1;
