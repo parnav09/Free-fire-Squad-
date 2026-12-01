@@ -7,7 +7,40 @@ const legacy = readFileSync("supabase/migrations/20261201152641_daily_evolution_
 const retirement = readFileSync("supabase/migrations/20261202130000_retire_legacy_daily_evolution.sql", "utf8");
 const databaseAcceptance = readFileSync("scripts/verify-peer-evolution-part-one-db.sh", "utf8");
 const ui = readFileSync("src/components/PeerDailyEvaluationWorkspace.tsx", "utf8");
-const css = readFileSync("src/components/PeerDailyEvaluationWorkspace.css", "utf8");
+const css = readFileSync("src/components/PeerDailyEvaluationWorkspace.css", "utf8");\nconst activityMigration = readFileSync("supabase/migrations/20261202120000_peer_daily_evolution_reminders_activity.sql", "utf8");\nconst activityUi = readFileSync("src/components/PeerDailyEvaluationOperations.tsx", "utf8");\nconst activityCss = readFileSync("src/components/PeerDailyEvaluationOperations.css", "utf8");
+
+
+test("Activity Board RPC derives every evaluator status and aggregate from stored submissions", () => {
+  const rpcStart = activityMigration.indexOf("create or replace function public.peer_evolution_get_activity_at");
+  const rpcEnd = activityMigration.indexOf("create or replace function public.peer_evolution_get_activity(p_team_id uuid)", rpcStart);
+  assert.ok(rpcStart >= 0 && rpcEnd > rpcStart);
+  const core = activityMigration.slice(rpcStart, rpcEnd);
+  assert.match(core, /peer_evolution_activity_status\(/);
+  assert.match(core, /count\(\*\) filter\(where evaluator_status='Not Completed Today'\)::integer as not_completed_evaluators/);
+  assert.match(core, /'not_completed_evaluators',totals\.not_completed_evaluators/);
+  assert.doesNotMatch(core, /'not_completed_evaluators',0/);
+  assert.match(core, /left join public\.peer_evolution_submissions s on s\.assignment_id=a\.id/);
+  assert.match(activityMigration, /select public\.peer_evolution_get_activity_at\(p_team_id,now\(\)\)/);
+});
+
+test("Activity Board midnight acceptance exercises the aggregate RPC core against real day, assignment and submission rows", () => {
+  assert.match(databaseAcceptance, /peer_evolution_get_activity_at\(old_day\.team_id,midnight-interval '1 second'\)/);
+  assert.match(databaseAcceptance, /peer_evolution_get_activity_at\(old_day\.team_id,midnight\)/);
+  assert.match(databaseAcceptance, /not_completed_evaluators'<>'4'/);
+  assert.match(databaseAcceptance, /completed_ratings'<>'1'/);
+  assert.match(databaseAcceptance, /pending_ratings'<>'11'/);
+  assert.match(databaseAcceptance, /next-day Activity Board must switch to fresh stored cohort totals/);
+  assert.match(databaseAcceptance, /not_started_evaluators'<>'4'/);
+});
+
+test("Activity Board UI renders the Not Completed Today aggregate without exposing individual relationships", () => {
+  assert.match(activityUi, /activity\.not_completed_evaluators/);
+  assert.match(activityUi, /Not completed/);
+  assert.match(activityUi, /peer_evolution_get_activity/);
+  assert.match(activityCss, /aggregate-grid/);
+  assert.match(activityCss, /repeat\(4,minmax\(0,1fr\)\)/);
+  assert.doesNotMatch(activityUi, /evaluator_user_id|target_user_id|evaluator_name|player_number/);
+});
 
 test("legacy retirement is guarded, non-cascading and preserves unrelated feature data", () => {
   assert.ok(retirement.includes("if exists(select 1 from public.daily_evolution_evaluations)"));
