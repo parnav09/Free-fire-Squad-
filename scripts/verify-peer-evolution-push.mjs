@@ -10,9 +10,9 @@ const config=readFileSync("supabase/config.toml","utf8");
 const database=readFileSync("scripts/verify-peer-evolution-part-one-db.sh","utf8");
 
 test("Web Push subscriptions are private, RLS-protected and ownership-validated",()=>{
-  assert.match(migration,/create table private\.peer_evolution_push_subscriptions/);
+  assert.match(migration,/create table peer_private\.peer_evolution_push_subscriptions/);
   assert.match(migration,/enable row level security/);
-  assert.match(migration,/revoke all on private\.peer_evolution_push_subscriptions from public,anon,authenticated,service_role/);
+  assert.match(migration,/revoke all on peer_private\.peer_evolution_push_subscriptions from public,anon,authenticated,service_role/);
   assert.match(migration,/active_player_membership_required/);
   assert.match(migration,/push_endpoint_owned_by_another_user/);
   assert.match(migration,/on conflict\(team_id,user_id\) do update/);

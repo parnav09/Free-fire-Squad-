@@ -1,11 +1,11 @@
 -- Daily Evolution Web Push: private subscription vault, idempotent delivery queue and cron worker.
 -- No production secrets are embedded here. VAPID and cron credentials are configured out-of-band.
 
-create schema if not exists private;
-revoke all on schema private from public, anon, authenticated;
-grant usage on schema private to service_role;
+create schema if not exists peer_private;
+revoke all on schema peer_private from public, anon, authenticated;
+grant usage on schema peer_private to service_role;
 
-create table private.peer_evolution_push_subscriptions (
+create table peer_private.peer_evolution_push_subscriptions (
   id uuid primary key default gen_random_uuid(),
   team_id uuid not null references public.teams(id) on delete cascade,
   user_id uuid not null references auth.users(id) on delete cascade,
@@ -18,10 +18,10 @@ create table private.peer_evolution_push_subscriptions (
   unique(team_id, user_id)
 );
 create index peer_evolution_push_subscriptions_user_team_idx
-  on private.peer_evolution_push_subscriptions(user_id,team_id);
-alter table private.peer_evolution_push_subscriptions enable row level security;
-revoke all on private.peer_evolution_push_subscriptions from public,anon,authenticated,service_role;
-grant select,insert,update,delete on private.peer_evolution_push_subscriptions to service_role;
+  on peer_private.peer_evolution_push_subscriptions(user_id,team_id);
+alter table peer_private.peer_evolution_push_subscriptions enable row level security;
+revoke all on peer_private.peer_evolution_push_subscriptions from public,anon,authenticated,service_role;
+grant select,insert,update,delete on peer_private.peer_evolution_push_subscriptions to service_role;
 
 alter table public.peer_evolution_reminder_deliveries
   add column push_status text not null default 'not_queued'
@@ -66,13 +66,13 @@ begin
     raise exception 'active_player_membership_required' using errcode='42501';
   end if;
   if exists(
-    select 1 from private.peer_evolution_push_subscriptions ps
+    select 1 from peer_private.peer_evolution_push_subscriptions ps
     where ps.endpoint=p_endpoint and ps.user_id<>v_user_id
   ) then
     raise exception 'push_endpoint_owned_by_another_user' using errcode='42501';
   end if;
 
-  insert into private.peer_evolution_push_subscriptions(
+  insert into peer_private.peer_evolution_push_subscriptions(
     team_id,user_id,endpoint,p256dh,auth_key,expiration_time,updated_at
   ) values(
     p_team_id,v_user_id,p_endpoint,p_p256dh,p_auth_key,p_expiration_time,now()
@@ -83,7 +83,7 @@ begin
     auth_key=excluded.auth_key,
     expiration_time=excluded.expiration_time,
     updated_at=now()
-  where private.peer_evolution_push_subscriptions.user_id=v_user_id
+  where peer_private.peer_evolution_push_subscriptions.user_id=v_user_id
   returning id into v_id;
 
   if v_id is null then
@@ -105,7 +105,7 @@ begin
   if auth.uid() is null then
     raise exception 'authentication_required' using errcode='28000';
   end if;
-  delete from private.peer_evolution_push_subscriptions
+  delete from peer_private.peer_evolution_push_subscriptions
   where team_id=p_team_id and endpoint=p_endpoint and user_id=auth.uid();
   get diagnostics v_deleted=row_count;
   return v_deleted=1;
@@ -134,7 +134,7 @@ begin
   with candidates as (
     select rd.id
     from public.peer_evolution_reminder_deliveries rd
-    join private.peer_evolution_push_subscriptions ps
+    join peer_private.peer_evolution_push_subscriptions ps
       on ps.team_id=rd.team_id and ps.user_id=rd.evaluator_user_id
       and (ps.expiration_time is null or ps.expiration_time>now())
     where ((rd.push_status in ('pending','retry') and coalesce(rd.push_next_attempt_at,rd.created_at)<=now())
@@ -174,7 +174,7 @@ begin
   )),'[]'::jsonb)
   into v_result
   from claimed c
-  join private.peer_evolution_push_subscriptions ps
+  join peer_private.peer_evolution_push_subscriptions ps
     on ps.team_id=c.team_id and ps.user_id=c.evaluator_user_id
     and (ps.expiration_time is null or ps.expiration_time>now());
 
@@ -211,7 +211,7 @@ begin
   end if;
 
   if p_permanent_failure then
-    delete from private.peer_evolution_push_subscriptions
+    delete from peer_private.peer_evolution_push_subscriptions
     where team_id=v_delivery.team_id and user_id=v_delivery.evaluator_user_id;
   end if;
 
@@ -300,7 +300,7 @@ begin
 
         if v_delivery_id is not null then
           if exists(
-            select 1 from private.peer_evolution_push_subscriptions ps
+            select 1 from peer_private.peer_evolution_push_subscriptions ps
             where ps.team_id=v_day.team_id and ps.user_id=v_evaluator.evaluator_user_id
               and (ps.expiration_time is null or ps.expiration_time>now())
           ) then
@@ -385,7 +385,7 @@ begin
 end;
 $$;
 
-comment on table private.peer_evolution_push_subscriptions is
+comment on table peer_private.peer_evolution_push_subscriptions is
   'Private Web Push endpoint and encryption keys. Access only through ownership-checked RPCs and the server-side push worker.';
 comment on function public.peer_evolution_claim_push_deliveries(integer) is
   'Service-role-only queue claim with SKIP LOCKED, N-1 completion gate and retry-safe state transitions.';
