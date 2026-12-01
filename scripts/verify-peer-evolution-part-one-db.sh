@@ -667,6 +667,28 @@ begin
     raise exception 'reminder notification must not contain rating content';
   end if;
 end $$;
+set role postgres;
+select set_config('test.peer_activity_expected_total',(
+  select count(*)::text from public.peer_evolution_assignments
+  where team_id='10000000-0000-4000-8000-000000000001'
+),false);
+select set_config('test.peer_activity_completed_total',(
+  select count(*)::text from public.peer_evolution_submissions s
+  join public.peer_evolution_assignments a on a.id=s.assignment_id
+  where a.team_id='10000000-0000-4000-8000-000000000001' and s.status='submitted'
+),false);
+with progress as (
+  select a.evaluator_user_id,count(*)::integer as expected,
+    count(*) filter(where s.status='submitted')::integer as completed
+  from public.peer_evolution_assignments a
+  left join public.peer_evolution_submissions s on s.assignment_id=a.id
+  where a.team_id='10000000-0000-4000-8000-000000000001'
+  group by a.evaluator_user_id
+)
+select set_config('test.peer_activity_completed_evaluators',count(*) filter(where completed=expected and expected>0)::text,false),
+       set_config('test.peer_activity_in_progress_evaluators',count(*) filter(where completed>0 and completed<expected)::text,false),
+       set_config('test.peer_activity_not_started_evaluators',count(*) filter(where completed=0)::text,false)
+from progress;
 set role authenticated;
 select set_config('request.jwt.claim.sub','20000000-0000-4000-8000-000000000001',false);
 do $partial_activity$
@@ -679,25 +701,11 @@ declare activity jsonb;
   expected_status text;
 begin
   activity:=public.peer_evolution_get_activity('10000000-0000-4000-8000-000000000001');
-  select count(*)::integer into expected_total
-  from public.peer_evolution_assignments where team_id='10000000-0000-4000-8000-000000000001';
-  select count(*)::integer into completed_total
-  from public.peer_evolution_submissions s
-  join public.peer_evolution_assignments a on a.id=s.assignment_id
-  where a.team_id='10000000-0000-4000-8000-000000000001' and s.status='submitted';
-  with progress as (
-    select a.evaluator_user_id,count(*)::integer as expected,
-      count(*) filter(where s.status='submitted')::integer as completed
-    from public.peer_evolution_assignments a
-    left join public.peer_evolution_submissions s on s.assignment_id=a.id
-    where a.team_id='10000000-0000-4000-8000-000000000001'
-    group by a.evaluator_user_id
-  )
-  select count(*) filter(where completed=expected and expected>0)::integer,
-         count(*) filter(where completed>0 and completed<expected)::integer,
-         count(*) filter(where completed=0)::integer
-  into completed_evaluators,in_progress_evaluators,not_started_evaluators
-  from progress;
+  expected_total:=current_setting('test.peer_activity_expected_total')::integer;
+  completed_total:=current_setting('test.peer_activity_completed_total')::integer;
+  completed_evaluators:=current_setting('test.peer_activity_completed_evaluators')::integer;
+  in_progress_evaluators:=current_setting('test.peer_activity_in_progress_evaluators')::integer;
+  not_started_evaluators:=current_setting('test.peer_activity_not_started_evaluators')::integer;
   expected_status:=case when completed_total=0 then 'Not Started Today'
     when completed_total=expected_total then 'Completed Today' else 'In Progress' end;
   if activity->>'total_evaluators'<>'4'
