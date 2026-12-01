@@ -151,3 +151,14 @@ The new implementation is being built on `feat/daily-evolution-complete-new-buil
 - The disposable PostgreSQL acceptance script is now designed to apply the legacy migration, all peer migrations, 4/5/10 scenarios, and the guarded legacy retirement migration in an isolated database. It still needs a completed CI run before any database correctness claim is made.
 - Push notifications are not yet configured: production has `pg_cron` but no `pg_net` extension or VAPID credentials. The implementation currently provides the required in-app fallback and does not claim guaranteed push delivery.
 - No production migration, destructive data change, merge, or deployment has been performed.
+
+
+### Verification update — CI run #2118
+
+- The first disposable PostgreSQL run reached the new peer migrations and failed on a test assertion that compared assignment count to N instead of N−1. The assertion was corrected.
+- A rerun completed Chromium installation and PostgreSQL setup, and the standalone Rubric and Role Intelligence migration checks passed. The peer database script then failed in its administrative assertion block with `permission denied for table peer_evolution_assignments` after an authenticated-role test.
+- The test script now explicitly restores `postgres` after each authenticated-role test boundary. This is a test harness correction; no application permission was widened.
+- The peer day creation query now joins `rubric_editor_rubrics` and selects only the canonical `team_performance` rubric. The disposable fixture now models that existing registry relationship.
+- Coaching/trend tie-breaking is now deterministic for equal dimension values.
+- The responsive Playwright harness was added after that run; it has not yet completed in CI.
+- These fixes are committed, but no completed CI run for the latest branch head is available yet. Do not mark the build verified until the disposable DB, source-contract, TypeScript/build and responsive browser steps all pass.
