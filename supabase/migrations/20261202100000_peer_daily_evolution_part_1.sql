@@ -106,7 +106,7 @@ begin
 
   select tm.id into v_member_id
   from public.team_members tm
-  where tm.team_id = p_team_id and tm.user_id = v_user_id and tm.status = 'active' and tm.player_number is not null
+  where tm.team_id = p_team_id and tm.user_id = v_user_id and tm.status = 'active'
   limit 1;
   if v_member_id is null then
     raise exception 'active_team_membership_required' using errcode = '42501';
