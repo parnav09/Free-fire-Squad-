@@ -1,0 +1,362 @@
+-- Part 10: IST reminders, idempotent in-app delivery and privacy-safe completion activity.
+-- Push delivery is not enabled in this project (pg_net/web-push endpoint is absent);
+-- this migration implements the required in-app fallback without inventing credentials.
+
+create table public.peer_evolution_reminder_settings (
+  team_id uuid primary key references public.teams(id) on delete cascade,
+  timezone text not null default 'Asia/Kolkata' check(timezone='Asia/Kolkata'),
+  slot_1_time time not null default time '12:00',
+  slot_1_enabled boolean not null default true,
+  slot_2_time time not null default time '15:00',
+  slot_2_enabled boolean not null default true,
+  slot_3_time time not null default time '21:00',
+  slot_3_enabled boolean not null default true,
+  updated_by uuid references auth.users(id),
+  updated_at timestamptz not null default now(),
+  check(slot_1_time<>slot_2_time and slot_1_time<>slot_3_time and slot_2_time<>slot_3_time)
+);
+
+create table public.peer_evolution_reminder_deliveries (
+  id uuid primary key default gen_random_uuid(),
+  day_id uuid not null,
+  team_id uuid not null,
+  evaluator_user_id uuid not null,
+  slot_key text not null check(slot_key in ('slot_1','slot_2','slot_3')),
+  scheduled_local_time time not null,
+  created_at timestamptz not null default now(),
+  unique(day_id,evaluator_user_id,slot_key),
+  foreign key(day_id,team_id) references public.peer_evolution_days(id,team_id) on delete cascade
+);
+
+create table public.peer_evolution_in_app_notifications (
+  id uuid primary key default gen_random_uuid(),
+  delivery_id uuid not null unique references public.peer_evolution_reminder_deliveries(id) on delete cascade,
+  day_id uuid not null,
+  team_id uuid not null,
+  user_id uuid not null,
+  title text not null,
+  message text not null,
+  action_key text not null default 'rate_teammates',
+  created_at timestamptz not null default now(),
+  read_at timestamptz,
+  foreign key(day_id,team_id) references public.peer_evolution_days(id,team_id) on delete cascade
+);
+
+create index peer_evolution_notifications_user_idx
+  on public.peer_evolution_in_app_notifications(user_id,created_at desc);
+
+alter table public.peer_evolution_reminder_settings enable row level security;
+alter table public.peer_evolution_reminder_deliveries enable row level security;
+alter table public.peer_evolution_in_app_notifications enable row level security;
+revoke all on public.peer_evolution_reminder_settings,public.peer_evolution_reminder_deliveries,public.peer_evolution_in_app_notifications from public,anon,authenticated;
+
+create or replace function public.peer_evolution_seed_reminder_settings()
+returns trigger
+language plpgsql security definer set search_path=''
+as $$
+declare v_owner uuid;
+begin
+  select t.owner_id into v_owner from public.teams t where t.id=new.team_id;
+  insert into public.peer_evolution_reminder_settings(team_id,updated_by)
+  values(new.team_id,v_owner)
+  on conflict(team_id) do nothing;
+  return new;
+end;
+$$;
+create trigger peer_evolution_day_seed_reminder_settings
+after insert on public.peer_evolution_days
+for each row execute function public.peer_evolution_seed_reminder_settings();
+
+create or replace function public.peer_evolution_get_reminder_settings(p_team_id uuid)
+returns jsonb
+language plpgsql security definer set search_path=''
+as $$
+declare v_settings public.peer_evolution_reminder_settings;
+begin
+  if not exists(select 1 from public.team_members tm where tm.team_id=p_team_id and tm.user_id=auth.uid() and tm.status='active') then
+    raise exception 'active_team_membership_required' using errcode='42501';
+  end if;
+  select * into v_settings from public.peer_evolution_reminder_settings where team_id=p_team_id;
+  if not found then
+    return jsonb_build_object(
+      'timezone','Asia/Kolkata',
+      'slots',jsonb_build_array(
+        jsonb_build_object('key','slot_1','time','12:00','enabled',true),
+        jsonb_build_object('key','slot_2','time','15:00','enabled',true),
+        jsonb_build_object('key','slot_3','time','21:00','enabled',true)
+      )
+    );
+  end if;
+  return jsonb_build_object(
+    'timezone',v_settings.timezone,
+    'slots',jsonb_build_array(
+      jsonb_build_object('key','slot_1','time',to_char(v_settings.slot_1_time,'HH24:MI'),'enabled',v_settings.slot_1_enabled),
+      jsonb_build_object('key','slot_2','time',to_char(v_settings.slot_2_time,'HH24:MI'),'enabled',v_settings.slot_2_enabled),
+      jsonb_build_object('key','slot_3','time',to_char(v_settings.slot_3_time,'HH24:MI'),'enabled',v_settings.slot_3_enabled)
+    )
+  );
+end;
+$$;
+
+create or replace function public.peer_evolution_update_reminder_settings(
+  p_team_id uuid,
+  p_slot_1_time time,
+  p_slot_1_enabled boolean,
+  p_slot_2_time time,
+  p_slot_2_enabled boolean,
+  p_slot_3_time time,
+  p_slot_3_enabled boolean
+)
+returns jsonb
+language plpgsql security definer set search_path=''
+as $$
+begin
+  if not exists(select 1 from public.teams t where t.id=p_team_id and t.owner_id=auth.uid()) then
+    raise exception 'team_owner_only' using errcode='42501';
+  end if;
+  if p_slot_1_time is null or p_slot_2_time is null or p_slot_3_time is null
+     or p_slot_1_time=p_slot_2_time or p_slot_1_time=p_slot_3_time or p_slot_2_time=p_slot_3_time then
+    raise exception 'reminder_times_must_be_distinct' using errcode='22023';
+  end if;
+  insert into public.peer_evolution_reminder_settings(
+    team_id,timezone,slot_1_time,slot_1_enabled,slot_2_time,slot_2_enabled,slot_3_time,slot_3_enabled,updated_by,updated_at
+  ) values (
+    p_team_id,'Asia/Kolkata',p_slot_1_time,p_slot_1_enabled,p_slot_2_time,p_slot_2_enabled,p_slot_3_time,p_slot_3_enabled,auth.uid(),now()
+  )
+  on conflict(team_id) do update set
+    timezone='Asia/Kolkata',
+    slot_1_time=excluded.slot_1_time,slot_1_enabled=excluded.slot_1_enabled,
+    slot_2_time=excluded.slot_2_time,slot_2_enabled=excluded.slot_2_enabled,
+    slot_3_time=excluded.slot_3_time,slot_3_enabled=excluded.slot_3_enabled,
+    updated_by=auth.uid(),updated_at=now();
+  return public.peer_evolution_get_reminder_settings(p_team_id);
+end;
+$$;
+
+create or replace function public.peer_evolution_get_activity(p_team_id uuid)
+returns jsonb
+language plpgsql security definer set search_path=''
+as $$
+declare
+  v_day_id uuid;
+  v_result jsonb;
+  v_settings public.peer_evolution_reminder_settings;
+  v_local_time time := date_trunc('minute',now() at time zone 'Asia/Kolkata')::time;
+  v_last_reminder time := time '21:00';
+begin
+  if not exists(select 1 from public.team_members tm where tm.team_id=p_team_id and tm.user_id=auth.uid() and tm.status='active') then
+    raise exception 'active_team_membership_required' using errcode='42501';
+  end if;
+  select d.id into v_day_id from public.peer_evolution_days d
+  where d.team_id=p_team_id and d.evaluation_date=(now() at time zone 'Asia/Kolkata')::date;
+  if v_day_id is null then return jsonb_build_object('evaluation_date',(now() at time zone 'Asia/Kolkata')::date,'participants','[]'::jsonb); end if;
+
+  select * into v_settings from public.peer_evolution_reminder_settings where team_id=p_team_id;
+  if found then
+    v_last_reminder:=greatest(
+      case when v_settings.slot_1_enabled then v_settings.slot_1_time else time '00:00' end,
+      case when v_settings.slot_2_enabled then v_settings.slot_2_time else time '00:00' end,
+      case when v_settings.slot_3_enabled then v_settings.slot_3_time else time '00:00' end
+    );
+  end if;
+
+  with roster as (
+    select value as member
+    from public.peer_evolution_days d
+    cross join lateral jsonb_array_elements(d.roster_snapshot)
+    where d.id=v_day_id
+  ), progress as (
+    select r.member->>'user_id' as evaluator_user_id,
+      count(a.id)::integer as expected,
+      count(a.id) filter(where s.status='submitted')::integer as completed
+    from roster r
+    left join public.peer_evolution_assignments a
+      on a.day_id=v_day_id and a.evaluator_user_id=(r.member->>'user_id')::uuid
+    left join public.peer_evolution_submissions s on s.assignment_id=a.id
+    group by r.member
+  )
+  select jsonb_build_object(
+    'evaluation_date',(now() at time zone 'Asia/Kolkata')::date,
+    'participants',coalesce(jsonb_agg(jsonb_build_object(
+      'evaluator_name',r.member->>'display_name',
+      'player_number',nullif(r.member->>'player_number','')::integer,
+      'completed',p.completed,
+      'expected',p.expected,
+      'status',case
+        when p.completed=p.expected then 'Completed Today'
+        when v_local_time>=v_last_reminder then 'Not Completed Today'
+        when p.completed>0 then 'In Progress'
+        else 'Not Started Today' end,
+      'pairs',(
+        select coalesce(jsonb_agg(jsonb_build_object(
+          'target_name',target.value->>'display_name',
+          'target_player_number',nullif(target.value->>'player_number','')::integer,
+          'status',case when submission.status='submitted' then 'Submitted' else 'Pending' end
+        ) order by nullif(target.value->>'player_number','')::integer),'[]'::jsonb)
+        from public.peer_evolution_assignments a
+        join public.peer_evolution_days d on d.id=a.day_id
+        left join public.peer_evolution_submissions submission on submission.assignment_id=a.id
+        left join lateral jsonb_array_elements(d.roster_snapshot) target(value)
+          on target.value->>'member_id'=a.target_member_id::text
+        where a.day_id=v_day_id and a.evaluator_user_id=(r.member->>'user_id')::uuid
+      )
+    ) order by nullif(r.member->>'player_number','')::integer),'[]'::jsonb)
+  ) into v_result
+  from roster r join progress p on p.evaluator_user_id=r.member->>'user_id';
+
+  return v_result;
+end;
+$$;
+
+create or replace function public.peer_evolution_get_my_notifications(p_limit integer default 20)
+returns jsonb
+language sql security definer set search_path=''
+as $$
+  select coalesce(jsonb_agg(jsonb_build_object(
+    'id',n.id,'title',n.title,'message',n.message,'action_key',n.action_key,
+    'created_at',n.created_at,'read_at',n.read_at
+  ) order by n.created_at desc),'[]'::jsonb)
+  from public.peer_evolution_in_app_notifications n
+  where n.user_id=auth.uid()
+  limit greatest(1,least(coalesce(p_limit,20),50));
+$$;
+
+create or replace function public.peer_evolution_mark_notification_read(p_notification_id uuid)
+returns boolean
+language plpgsql security definer set search_path=''
+as $$
+declare v_count integer;
+begin
+  update public.peer_evolution_in_app_notifications
+  set read_at=coalesce(read_at,now())
+  where id=p_notification_id and user_id=auth.uid();
+  get diagnostics v_count=row_count;
+  return v_count=1;
+end;
+$$;
+
+create or replace function public.peer_evolution_run_reminders()
+returns integer
+language plpgsql security definer set search_path=''
+as $$
+declare
+  v_day record;
+  v_settings public.peer_evolution_reminder_settings;
+  v_slot record;
+  v_evaluator record;
+  v_expected integer;
+  v_completed integer;
+  v_delivery_id uuid;
+  v_created integer := 0;
+  v_now_local time := date_trunc('minute',now() at time zone 'Asia/Kolkata')::time;
+begin
+  for v_day in
+    select d.* from public.peer_evolution_days d
+    where d.evaluation_date=(now() at time zone 'Asia/Kolkata')::date
+  loop
+    select * into v_settings from public.peer_evolution_reminder_settings where team_id=v_day.team_id;
+    if not found then continue; end if;
+
+    for v_slot in
+      select 'slot_1'::text as slot_key,v_settings.slot_1_time as slot_time,v_settings.slot_1_enabled as enabled
+      union all select 'slot_2',v_settings.slot_2_time,v_settings.slot_2_enabled
+      union all select 'slot_3',v_settings.slot_3_time,v_settings.slot_3_enabled
+    loop
+      if not v_slot.enabled or v_slot.slot_time<>v_now_local then continue; end if;
+
+      for v_evaluator in
+        select distinct a.evaluator_user_id
+        from public.peer_evolution_assignments a where a.day_id=v_day.id
+      loop
+        select count(*)::integer,
+          count(*) filter(where s.status='submitted')::integer
+        into v_expected,v_completed
+        from public.peer_evolution_assignments a
+        left join public.peer_evolution_submissions s on s.assignment_id=a.id
+        where a.day_id=v_day.id and a.evaluator_user_id=v_evaluator.evaluator_user_id;
+
+        -- No early-stop threshold: reminders continue until every N-1 assignment is submitted.
+        if v_expected=0 or v_completed>=v_expected then continue; end if;
+
+        insert into public.peer_evolution_reminder_deliveries(
+          day_id,team_id,evaluator_user_id,slot_key,scheduled_local_time
+        ) values(v_day.id,v_day.team_id,v_evaluator.evaluator_user_id,v_slot.slot_key,v_slot.slot_time)
+        on conflict(day_id,evaluator_user_id,slot_key) do nothing
+        returning id into v_delivery_id;
+
+        if v_delivery_id is not null then
+          insert into public.peer_evolution_in_app_notifications(
+            delivery_id,day_id,team_id,user_id,title,message,action_key
+          ) values(
+            v_delivery_id,v_day.id,v_day.team_id,v_evaluator.evaluator_user_id,
+            'Daily Evaluation reminder',
+            'You still have teammate ratings to complete today.',
+            'rate_teammates'
+          )
+          on conflict(delivery_id) do nothing;
+          v_created:=v_created+1;
+        end if;
+        v_delivery_id:=null;
+      end loop;
+    end loop;
+  end loop;
+  return v_created;
+end;
+$$;
+
+create or replace function public.peer_evolution_seed_daily_days()
+returns integer
+language plpgsql security definer set search_path=''
+as $$
+declare
+  v_team record;
+  v_previous_claim text;
+  v_created integer := 0;
+begin
+  v_previous_claim:=current_setting('request.jwt.claim.sub',true);
+  for v_team in
+    select t.id,t.owner_id from public.teams t
+    where t.owner_id is not null and t.deletion_scheduled_at is null
+  loop
+    begin
+      perform set_config('request.jwt.claim.sub',v_team.owner_id::text,true);
+      perform public.peer_evolution_ensure_day(v_team.id);
+      v_created:=v_created+1;
+    exception when others then
+      raise warning 'Daily Evolution day seed skipped for team %: %',v_team.id,sqlerrm;
+    end;
+    perform set_config('request.jwt.claim.sub',coalesce(v_previous_claim,''),true);
+  end loop;
+  return v_created;
+end;
+$$;
+
+revoke all on function public.peer_evolution_get_reminder_settings(uuid) from public,anon;
+revoke all on function public.peer_evolution_update_reminder_settings(uuid,time,boolean,time,boolean,time,boolean) from public,anon;
+revoke all on function public.peer_evolution_get_activity(uuid) from public,anon;
+revoke all on function public.peer_evolution_get_my_notifications(integer) from public,anon;
+revoke all on function public.peer_evolution_mark_notification_read(uuid) from public,anon;
+revoke all on function public.peer_evolution_run_reminders() from public,anon,authenticated;
+revoke all on function public.peer_evolution_seed_daily_days() from public,anon,authenticated;
+grant execute on function public.peer_evolution_get_reminder_settings(uuid) to authenticated;
+grant execute on function public.peer_evolution_update_reminder_settings(uuid,time,boolean,time,boolean,time,boolean) to authenticated;
+grant execute on function public.peer_evolution_get_activity(uuid) to authenticated;
+grant execute on function public.peer_evolution_get_my_notifications(integer) to authenticated;
+grant execute on function public.peer_evolution_mark_notification_read(uuid) to authenticated;
+
+-- Install exactly one named daily seeding job and one named minute reminder job when pg_cron is available.
+do $$
+begin
+  if to_regprocedure('cron.schedule(text,text,text)') is not null then
+    if not exists(select 1 from cron.job where jobname='peer-evolution-daily-seed') then
+      perform cron.schedule('peer-evolution-daily-seed','30 18 * * *','select public.peer_evolution_seed_daily_days();');
+    end if;
+    if not exists(select 1 from cron.job where jobname='peer-evolution-reminders') then
+      perform cron.schedule('peer-evolution-reminders','* * * * *','select public.peer_evolution_run_reminders();');
+    end if;
+  end if;
+end;
+$$;
+
+comment on table public.peer_evolution_reminder_deliveries is 'Idempotency ledger keyed by evaluation day, evaluator and fixed reminder slot.';
+comment on table public.peer_evolution_in_app_notifications is 'Private in-app fallback notifications; no rating content or peer identity is included.';
