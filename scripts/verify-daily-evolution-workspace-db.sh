@@ -130,7 +130,7 @@ do $$ begin
    raise exception 'review ledger must not grant direct mutation';
  end if;
 end $$;
-do $ declare
+do $$ declare
  e public.daily_evolution_evaluations;
  v_draft_set_id uuid;
  v_child_count integer;
@@ -197,7 +197,7 @@ begin
  if jsonb_array_length(e.rubric_snapshot->'criteria')<>8 then
   raise exception 'historical rubric snapshot changed after draft weight-set deletion';
  end if;
-end $;
+end $$;
 SQL
 
 echo "PASS Daily Evolution: migration replay, eight-dimension snapshots, dual scoring, IGL overlay, immutable completion, owner/coach/IGL review authorization."
