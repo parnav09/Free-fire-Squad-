@@ -236,6 +236,36 @@ begin
 end $$;
 
 -- One evaluator can read only their own assignment list and save/edit only their own pair.
+-- Direct database writes cannot smuggle partial ratings or change an assignment's recipient.
+do $invalid_submission$
+declare a public.peer_evolution_assignments;
+begin
+  select * into a from public.peer_evolution_assignments
+  where team_id='10000000-0000-4000-8000-000000000002'
+    and evaluator_user_id='20000000-0000-4000-8000-000000000002'
+    and target_user_id='20000000-0000-4000-8000-000000000003';
+  begin
+    insert into public.peer_evolution_submissions(
+      assignment_id,day_id,team_id,evaluator_user_id,target_user_id,ratings,status,submitted_at
+    ) values(a.id,a.day_id,a.team_id,a.evaluator_user_id,a.target_user_id,'{"communication":7}'::jsonb,'submitted',now());
+    raise exception 'partial submitted ratings unexpectedly passed the database guard';
+  exception when sqlstate '22023' then null;
+  end;
+  begin
+    insert into public.peer_evolution_submissions(
+      assignment_id,day_id,team_id,evaluator_user_id,target_user_id,ratings,status,submitted_at
+    ) values(a.id,a.day_id,a.team_id,a.evaluator_user_id,'20000000-0000-4000-8000-000000000004',
+      '{"communication":7,"coordination_trade_support":7,"decision_making":7,"positioning":7,"map_awareness_rotation":7,"role_execution":7,"adaptability_response":7,"team_discipline_review":7}'::jsonb,
+      'submitted',now());
+    raise exception 'submission recipient mismatch unexpectedly passed the database guard';
+  exception when check_violation then null;
+  end;
+  if exists(select 1 from public.peer_evolution_submissions where assignment_id=a.id) then
+    raise exception 'invalid direct submissions must leave no stored row';
+  end if;
+end;
+$invalid_submission$;
+
 select set_config('test.owned_assignment_id',(
   select a.id::text from public.peer_evolution_assignments a
   join public.peer_evolution_days d on d.id=a.day_id
