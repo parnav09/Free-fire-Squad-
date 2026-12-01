@@ -456,7 +456,7 @@ begin
   result:=public.peer_evolution_get_my_evolution('10000000-0000-4000-8000-000000000001');
   raise notice 'recipient-scoped evolution RPC result: %',result;
   if coalesce((result->'history'->0->>'overall_score')::numeric,-1)<>65 then raise exception 'recipient report RPC did not return the eligible report: %',result; end if;
-  if result::text like '%evaluator_user_id%' or result::text like '%edited teammate feedback%' then
+  if result::text like '%evaluator_user_id%' or result::text like '%user_id%' or result::text like '%member_id%' or result::text like '%edited teammate feedback%' then
     raise exception 'recipient report RPC exposed evaluator identity or raw feedback';
   end if;
   trends:=public.peer_evolution_get_my_trends('10000000-0000-4000-8000-000000000001',7);
@@ -480,7 +480,13 @@ begin
   select * into current_day from public.peer_evolution_days
   where team_id='10000000-0000-4000-8000-000000000001'
     and evaluation_date=(now() at time zone 'Asia/Kolkata')::date;
-  select (member->>'member_id')::uuid,member
+  select (member->>'member_id')::uuid,
+    jsonb_build_object(
+      'assigned_role',member->>'assigned_role',
+      'base_role_key',member->>'base_role_key',
+      'igl_assignment',coalesce(member->>'igl_assignment','none'),
+      'role_confirmed_at',member->>'role_confirmed_at'
+    )
     into target_member,target_role
   from jsonb_array_elements(current_day.roster_snapshot) member
   where member->>'user_id'='20000000-0000-4000-8000-000000000002';
