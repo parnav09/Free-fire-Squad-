@@ -1,4 +1,4 @@
-name: SQUAD OS — Evolution Phase Two.1–2.12 Full Verification
+name: SQUAD OS — Evolution + Daily Evolution Part 3 Full Verification
 
 on:
   push:
@@ -57,6 +57,8 @@ jobs:
         run: |
           PGPASSWORD=postgres createdb -h localhost -U postgres squad_os_daily_evolution_ci
           DATABASE_URL=postgresql://postgres:postgres@localhost:5432/squad_os_daily_evolution_ci bash scripts/verify-daily-evolution-workspace-db.sh
+      - name: Verify Part 3 Daily Evolution source-contract suite
+        run: npm run test:daily-evolution
       - name: Verify Evolution Phase 2.2 canonical session migration against isolated disposable PostgreSQL
         run: |
           PGPASSWORD=postgres createdb -h localhost -U postgres squad_os_phase_two_2_ci
@@ -103,7 +105,7 @@ jobs:
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: evolution-phase-two-11-responsive-screenshots
+          name: squad-os-evolution-phase-two-11-responsive-screenshots
           path: test-results/phase-two-11/
           if-no-files-found: warn
           retention-days: 7
