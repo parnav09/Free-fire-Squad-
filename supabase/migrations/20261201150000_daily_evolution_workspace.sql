@@ -299,15 +299,15 @@ begin
     ) values(
       p_team_id,v_player.id,v_player.user_id,p_evaluation_date,v_rubric_version_id,v_weight_set_id,
       v_role_snapshot,v_rubric_snapshot,coalesce(p_summary_notes,'{}'::jsonb),coalesce(p_igl_ratings,'{}'::jsonb),
-      v_igl_score,v_weighted,v_average,v_completion,p_status,auth.uid(),auth.uid(),
-      case when p_status='completed' then now() else null end
+      v_igl_score,v_weighted,v_average,v_completion,'draft',auth.uid(),auth.uid(),
+      null
     ) returning id into v_eval_id;
   else
     update public.daily_evolution_evaluations set
       summary_notes=coalesce(p_summary_notes,'{}'::jsonb),igl_ratings=coalesce(p_igl_ratings,'{}'::jsonb),
       igl_score=v_igl_score,score_weighted=v_weighted,score_average=v_average,
-      completion_percent=v_completion,status=p_status,updated_by=auth.uid(),updated_at=now(),
-      completed_at=case when p_status='completed' then now() else null end
+      completion_percent=v_completion,status='draft',updated_by=auth.uid(),updated_at=now(),
+      completed_at=null
     where id=v_eval_id;
   end if;
 
@@ -315,6 +315,10 @@ begin
   insert into public.daily_evolution_ratings(evaluation_id,team_id,dimension_key,rating,evidence_notes)
   select v_eval_id,p_team_id,x->>'dimension_key',(x->>'rating')::smallint,coalesce(x->>'evidence_notes','')
   from jsonb_array_elements(p_ratings) x;
+
+  update public.daily_evolution_evaluations set status=p_status,updated_at=now(),
+    completed_at=case when p_status='completed' then now() else null end
+  where id=v_eval_id;
 
   return jsonb_build_object('id',v_eval_id,'status',p_status,'score_weighted',v_weighted,
     'score_average',v_average,'completion_percent',v_completion,'igl_score',v_igl_score);
