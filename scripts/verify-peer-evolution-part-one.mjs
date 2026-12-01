@@ -12,7 +12,8 @@ const css = readFileSync("src/components/PeerDailyEvaluationWorkspace.css", "utf
 test("legacy retirement is guarded, non-cascading and preserves unrelated feature data", () => {
   assert.ok(retirement.includes("if exists(select 1 from public.daily_evolution_evaluations)"));
   assert.ok(retirement.includes("legacy_daily_evolution_contains_data_retirement_aborted"));
-  assert.ok(!retirement.toLowerCase().includes("cascade"));
+  const executableRetirement = retirement.split(String.fromCharCode(10)).filter(line => !line.trim().startsWith("--")).join(" ");
+  assert.ok(!executableRetirement.toLowerCase().includes("cascade"));
   const droppedTables = retirement.split(String.fromCharCode(10)).filter(line => line.trim().toLowerCase().startsWith("drop table"));
   assert.ok(droppedTables.every(line => !/rubric_editor_|daily_scores|daily_score_feedback|character|pet|tournament|teams/i.test(line)));
   assert.ok(databaseAcceptance.includes("legacy retirement migration accepted non-empty Daily Evolution data"));
