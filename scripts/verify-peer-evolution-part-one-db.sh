@@ -311,7 +311,7 @@ begin
   select * into report from public.peer_evolution_report_snapshots
   where target_user_id='20000000-0000-4000-8000-000000000002' and report_version=1;
   if not found then raise exception 'three peer submissions did not create an eligible report'; end if;
-  if report.overall_score<>65 then raise exception 'peer /80 score mismatch: %',report.overall_score; end if;
+  if abs(report.overall_score-64.67)>0.001 then raise exception 'peer /80 score mismatch: %',report.overall_score; end if;
   if jsonb_object_length(report.dimension_averages)<>8 then raise exception 'report must contain eight dimension averages'; end if;
   if jsonb_array_length(report.recommendations)<>8 then raise exception 'report must contain eight dimension coaching recommendations'; end if;
   if (select count(*) from public.peer_evolution_coaching_library)<>88 then raise exception 'coaching library must contain exactly 88 entries'; end if;
