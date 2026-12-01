@@ -48,35 +48,6 @@ create table public.team_members(
   assigned_role text,
   joined_at timestamptz not null default now()
 );
-create table public.rubric_editor_dimensions(dimension_key text primary key);
-insert into public.rubric_editor_dimensions(dimension_key) values
- ('communication'),('coordination_trade_support'),('decision_making'),('positioning'),
- ('map_awareness_rotation'),('role_execution'),('adaptability_response'),('team_discipline_review');
-create table public.rubric_editor_rubrics(
-  id uuid primary key default gen_random_uuid(),
-  team_id uuid not null references public.teams(id),
-  rubric_key text not null
-);
-create table public.rubric_editor_versions(
-  id uuid primary key default gen_random_uuid(),
-  rubric_id uuid not null references public.rubric_editor_rubrics(id),
-  team_id uuid not null references public.teams(id),
-  version_number integer not null,
-  title text not null,
-  lifecycle_status text not null,
-  effective_from timestamptz
-);
-create table public.rubric_editor_criteria(
-  id uuid primary key default gen_random_uuid(),
-  rubric_version_id uuid not null references public.rubric_editor_versions(id),
-  team_id uuid not null references public.teams(id),
-  dimension_key text not null,
-  dimension_definition_version integer not null,
-  criteria_guidance text not null,
-  rating_anchors jsonb not null,
-  role_guidance jsonb not null,
-  sort_order integer not null
-);
 create table public.team_player_role_assignments(
   id uuid primary key default gen_random_uuid(),
   team_id uuid not null references public.teams(id),
@@ -85,30 +56,12 @@ create table public.team_player_role_assignments(
   igl_assignment text not null default 'none',
   confirmed_at timestamptz
 );
-create table public.rubric_editor_role_weight_sets(
-  id uuid primary key default gen_random_uuid(),
-  team_id uuid not null,
-  rubric_version_id uuid not null,
-  role_key text not null,
-  version_number integer not null,
-  lifecycle_status text not null,
-  effective_from timestamptz
-);
-create table public.rubric_editor_role_weights(
-  weight_set_id uuid not null,
-  team_id uuid not null,
-  dimension_key text not null,
-  dimension_definition_version integer not null,
-  weight_basis_points integer not null
-);
 insert into auth.users(id)
 select ('20000000-0000-4000-8000-'||lpad(n::text,12,'0'))::uuid from generate_series(1,10) n;
 insert into public.teams(id,owner_id) values
  ('10000000-0000-4000-8000-000000000001','20000000-0000-4000-8000-000000000001'),
  ('10000000-0000-4000-8000-000000000002','20000000-0000-4000-8000-000000000001'),
  ('10000000-0000-4000-8000-000000000003','20000000-0000-4000-8000-000000000001');
-insert into public.rubric_editor_rubrics(team_id,rubric_key)
-select id,'team_performance' from public.teams;
 insert into public.team_members(id,team_id,user_id,player_number,status,membership_role,display_name,assigned_role)
 select
  ('30000000-0000-4000-8000-'||lpad((t.n*100+m.n)::text,12,'0'))::uuid,
@@ -126,31 +79,65 @@ select tm.team_id,tm.id,'primary_rusher',
        case when tm.player_number=1 then 'primary' else 'none' end,
        case when tm.player_number=1 then now() else null end
 from public.team_members tm;
-
-insert into public.rubric_editor_versions(rubric_id,team_id,version_number,title,lifecycle_status,effective_from)
-select r.id,r.team_id,1,'Peer CI rubric','active',now()-interval '1 day' from public.rubric_editor_rubrics r;
-insert into public.rubric_editor_versions(rubric_id,team_id,version_number,title,lifecycle_status,effective_from)
-select r.id,r.team_id,2,'Future Peer CI rubric','active',now()+interval '1 day'
-from public.rubric_editor_rubrics r where r.team_id='10000000-0000-4000-8000-000000000001';
-insert into public.rubric_editor_criteria(rubric_version_id,team_id,dimension_key,dimension_definition_version,criteria_guidance,rating_anchors,role_guidance,sort_order)
-select v.id,v.team_id,d.key,1,'CI criteria for '||d.key,
-       (select jsonb_object_agg(n::text,'Anchor '||n) from generate_series(0,10) n),
-       '{}'::jsonb,d.sort_order
-from public.rubric_editor_versions v
-cross join (values
- ('communication',1),('coordination_trade_support',2),('decision_making',3),('positioning',4),
- ('map_awareness_rotation',5),('role_execution',6),('adaptability_response',7),('team_discipline_review',8)
-) d(key,sort_order);
-insert into public.rubric_editor_role_weight_sets(team_id,rubric_version_id,role_key,version_number,lifecycle_status)
-select team_id,id,'primary_rusher',1,'draft' from public.rubric_editor_versions;
-insert into public.rubric_editor_role_weights(weight_set_id,team_id,dimension_key,dimension_definition_version,weight_basis_points)
-select ws.id,ws.team_id,d.key,1,1250
-from public.rubric_editor_role_weight_sets ws
-cross join (values
- ('communication'),('coordination_trade_support'),('decision_making'),('positioning'),
- ('map_awareness_rotation'),('role_execution'),('adaptability_response'),('team_discipline_review')
-) d(key);
 SQL
+
+# Exercise the actual Rubric Studio schema, constraints and publication guards.
+psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f "$ROOT/supabase/migrations/20261130232457_standalone_rubric_role_weight_editor.sql"
+psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f "$ROOT/supabase/migrations/20261130233134_rubric_editor_helper_function_acl.sql"
+psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f "$ROOT/supabase/migrations/20261201004117_guided_rubric_studio_dimensions.sql"
+
+psql "$DATABASE_URL" -v ON_ERROR_STOP=1 <<'SQL'
+insert into public.rubric_editor_rubrics(team_id,rubric_key,created_by)
+select id,'team_performance',owner_id from public.teams;
+
+insert into public.rubric_editor_versions(rubric_id,team_id,version_number,title,lifecycle_status,effective_from,created_by)
+select r.id,r.team_id,1,'Peer CI rubric','draft',now()-interval '1 day',t.owner_id
+from public.rubric_editor_rubrics r join public.teams t on t.id=r.team_id;
+
+insert into public.rubric_editor_versions(rubric_id,team_id,version_number,title,lifecycle_status,effective_from,created_by)
+select r.id,r.team_id,2,'Future Peer CI rubric','draft',now()+interval '1 day',t.owner_id
+from public.rubric_editor_rubrics r join public.teams t on t.id=r.team_id
+where r.team_id='10000000-0000-4000-8000-000000000001';
+
+insert into public.rubric_editor_criteria(
+ rubric_version_id,team_id,dimension_key,dimension_definition_version,criteria_guidance,rating_anchors,role_guidance,sort_order,created_by
+)
+select v.id,v.team_id,d.dimension_key,d.definition_version,'CI criteria for '||d.dimension_key,
+       (select jsonb_object_agg(n::text,'Anchor '||n) from generate_series(0,10) n),
+       '{}'::jsonb,d.sort_order,t.owner_id
+from public.rubric_editor_versions v
+join public.teams t on t.id=v.team_id
+cross join public.rubric_editor_dimensions d
+where d.active;
+
+update public.rubric_editor_versions set lifecycle_status='active' where version_number=1;
+
+do $rubric_uniqueness$
+begin
+  begin
+    update public.rubric_editor_versions
+    set lifecycle_status='active'
+    where team_id='10000000-0000-4000-8000-000000000001' and version_number=2;
+    raise exception 'Rubric Studio allowed two active versions for one rubric';
+  exception when unique_violation then
+    null;
+  end;
+end;
+$rubric_uniqueness$;
+
+insert into public.rubric_editor_role_weight_sets(team_id,rubric_version_id,role_key,version_number,lifecycle_status,created_by)
+select v.team_id,v.id,'primary_rusher',1,'draft',t.owner_id
+from public.rubric_editor_versions v join public.teams t on t.id=v.team_id;
+
+insert into public.rubric_editor_role_weights(weight_set_id,team_id,dimension_key,dimension_definition_version,weight_basis_points,created_by)
+select ws.id,ws.team_id,d.dimension_key,d.definition_version,1250,t.owner_id
+from public.rubric_editor_role_weight_sets ws
+join public.teams t on t.id=ws.team_id
+cross join public.rubric_editor_dimensions d
+where d.active;
+SQL
+
+psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f "$ROOT/supabase/migrations/20261201152641_daily_evolution_workspace.sql"
 
 psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f "$ROOT/supabase/migrations/20261201152641_daily_evolution_workspace.sql"
 psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f "$ROOT/supabase/migrations/20261202100000_peer_daily_evolution_part_1.sql"
@@ -188,7 +175,7 @@ begin
   end if;
   if (select rubric_version_id from public.peer_evolution_days where team_id='10000000-0000-4000-8000-000000000001')
      <> (select id from public.rubric_editor_versions where team_id='10000000-0000-4000-8000-000000000001' and version_number=1) then
-    raise exception 'future-effective active Rubric version must not replace the currently effective version';
+    raise exception 'Rubric Studio's unique active version must be the selected source';
   end if;
 end;
 $daily_seed_check$;
