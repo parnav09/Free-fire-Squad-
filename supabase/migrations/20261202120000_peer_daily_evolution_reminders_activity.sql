@@ -243,7 +243,7 @@ begin
 end;
 $$;
 
-create or replace function public.peer_evolution_run_reminders()
+create or replace function public.peer_evolution_run_reminders(p_now_local time default null)
 returns integer
 language plpgsql security definer set search_path=''
 as $$
@@ -256,7 +256,7 @@ declare
   v_completed integer;
   v_delivery_id uuid;
   v_created integer := 0;
-  v_now_local time := date_trunc('minute',now() at time zone 'Asia/Kolkata')::time;
+  v_now_local time := coalesce(p_now_local,date_trunc('minute',now() at time zone 'Asia/Kolkata')::time);
 begin
   for v_day in
     select d.* from public.peer_evolution_days d
@@ -344,7 +344,7 @@ revoke all on function public.peer_evolution_update_reminder_settings(uuid,time,
 revoke all on function public.peer_evolution_get_activity(uuid) from public,anon;
 revoke all on function public.peer_evolution_get_my_notifications(integer) from public,anon;
 revoke all on function public.peer_evolution_mark_notification_read(uuid) from public,anon;
-revoke all on function public.peer_evolution_run_reminders() from public,anon,authenticated;
+revoke all on function public.peer_evolution_run_reminders(time) from public,anon,authenticated;
 revoke all on function public.peer_evolution_seed_daily_days() from public,anon,authenticated;
 grant execute on function public.peer_evolution_get_reminder_settings(uuid) to authenticated;
 grant execute on function public.peer_evolution_update_reminder_settings(uuid,time,boolean,time,boolean,time,boolean) to authenticated;
