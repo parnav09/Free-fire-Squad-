@@ -136,8 +136,8 @@ test("Part 10 activity and in-app reminders do not include evaluation content", 
 });
 
 test("Activity Board RPC and UI expose aggregate-only privacy-safe data", () => {
-  const activityStart = reminders.indexOf("create or replace function public.peer_evolution_get_activity(");
-  const activityEnd = reminders.indexOf("create or replace function public.peer_evolution_get_my_notifications",activityStart);
+  const activityStart = reminders.indexOf("create or replace function public.peer_evolution_get_activity_at(");
+  const activityEnd = reminders.indexOf("create or replace function public.peer_evolution_get_activity(p_team_id uuid)",activityStart);
   const activityFunction = activityStart>=0&&activityEnd>activityStart?reminders.slice(activityStart,activityEnd):"";
   assert.ok(activityFunction.length > 0, "activity RPC definition must be present");
   for (const forbidden of ["evaluator_name","evaluator_user_id","display_name","target_name","target_user_id","player_number","pairs","ratings","feedback","overall_score","submitted_at"]) {
@@ -146,7 +146,9 @@ test("Activity Board RPC and UI expose aggregate-only privacy-safe data", () => 
   for (const allowed of ["total_evaluators","completed_evaluators","in_progress_evaluators","not_started_evaluators","not_completed_evaluators","total_required_ratings","completed_ratings","pending_ratings"]) {
     assert.ok(activityFunction.includes("'" + allowed + "'"),"aggregate field missing: "+allowed);
   }
-  assert.match(activityFunction,/peer_evolution_activity_status/);\n  assert.match(reminders,/select public\\.peer_evolution_get_activity_at\\(p_team_id,now\\(\\)\\)/);\n  assert.match(operations,/anonymous team progress/);
+  assert.match(activityFunction,/peer_evolution_activity_status/);
+  assert.match(reminders,/select public\\.peer_evolution_get_activity_at\\(p_team_id,now\\(\\)\\)/);
+  assert.match(operations,/anonymous team progress/);
   assert.match(operations,/only team-wide totals are shown/i);
   assert.doesNotMatch(operations,/evaluator_name|evaluator_user_id|target_name|target_player_number|player_number|\.pairs|participants\.map/i);
   assert.match(databaseAcceptance,/activity RPC exposed a private identity or response-level field/);
