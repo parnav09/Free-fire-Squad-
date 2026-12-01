@@ -22,7 +22,7 @@ Do not drop or rewrite the old tables or migration history in the initial build.
 - Relevant older branches/PRs include Phase 3 and Phase 4.1 work (#149/#151); the new build branch is based directly on latest verified main and does not stack on those branches.
 - Latest Vercel production deployment is READY for main commit `121ad67061cf57bfa48d223f052001d478206688`. No deployment was triggered by this work.
 - The commit's GitHub combined status currently exposes a successful Vercel status; the commit-workflow-runs endpoint returned no PR-triggered workflow runs. This is not equivalent to a complete end-to-end CI pass.
-- Production migration ledger contains `20261201152641 daily_evolution_workspace` and `20261201152651 rubric_weight_set_delete_guards`. Checked-in filenames use `20261201150000_daily_evolution_workspace.sql` and `20261201170000_rubric_weight_set_delete_guards.sql`. Treat these as a ledger/filename provenance discrepancy; do not replay, rename, or rewrite applied migration history.
+- Production migration ledger confirms six applied versions: `20261130232457 standalone_rubric_role_weight_editor`, `20261130233134 rubric_editor_helper_function_acl`, `20261201004117 guided_rubric_studio_dimensions`, `20261201111547 role_intelligence_igl_overlay`, `20261201152641 daily_evolution_workspace`, and `20261201152651 rubric_weight_set_delete_guards`. The PR aligns all six checked-in filenames to these exact applied versions with their SQL contents unchanged. No production migration replay or schema/data change was performed.
 
 ## Existing implementation inventory
 

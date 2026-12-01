@@ -30,7 +30,7 @@ insert into public.team_members(team_id,user_id,status,membership_role) values
 ('20000000-0000-4000-8000-000000000001','10000000-0000-4000-8000-000000000001','active','owner'),
 ('20000000-0000-4000-8000-000000000001','10000000-0000-4000-8000-000000000002','active','player');
 SQL
-psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f "$ROOT/supabase/migrations/20261201090000_standalone_rubric_role_weight_editor.sql"
+psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f "$ROOT/supabase/migrations/20261130232457_standalone_rubric_role_weight_editor.sql"
 psql "$DATABASE_URL" -v ON_ERROR_STOP=1 <<'SQL'
 do $$
 begin
