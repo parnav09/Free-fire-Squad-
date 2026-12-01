@@ -49,7 +49,8 @@
     "test:tournament-day-dashboard": "node --test scripts/verify-tournament-day-dashboard.mjs",
     "test:rubric-role-weight-editor": "node --test scripts/verify-rubric-role-weight-editor.mjs",
     "test:role-intelligence-part-2": "node scripts/verify-role-intelligence-part-2.mjs",
-    "test:daily-evolution-peer": "node --test scripts/verify-peer-evolution-part-one.mjs scripts/verify-peer-evolution-reports.mjs"
+    "test:daily-evolution-peer": "node --test scripts/verify-peer-evolution-part-one.mjs scripts/verify-peer-evolution-reports.mjs",
+    "test:peer-daily-evolution-visual": "node scripts/run-peer-daily-evolution-visual.mjs"
   },
   "dependencies": {
     "@supabase/supabase-js": "2.117.1",
