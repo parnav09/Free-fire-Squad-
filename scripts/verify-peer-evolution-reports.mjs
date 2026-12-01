@@ -80,9 +80,9 @@ test("report and coaching data are not directly exposed to app roles", () => {
 test("My Evolution is recipient-scoped, read-only and displays only pooled reports", () => {
   assert.match(dashboard,/peer_evolution_get_my_evolution/);
   assert.match(dashboard,/peer_evolution_get_my_trends/);
-  assert.match(dashboard,/No eligible report yet/);
+  assert.match(dashboard,/Today's report is not ready yet/);
   assert.match(dashboard,/Individual ratings and evaluator identities are never shown/);
-  assert.match(dashboard,/SHARED FEEDBACK THEMES/);
+  assert.match(dashboard,/SHARED TEAM FEEDBACK/);
   assert.match(dashboard,/AUTOMATIC COACHING/);
   assert.doesNotMatch(dashboard,/peer_evolution_submissions|peer_evolution_assignments/);
   assert.doesNotMatch(dashboard,/<input|<textarea|<select/);
