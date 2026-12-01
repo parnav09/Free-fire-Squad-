@@ -10,3 +10,8 @@
 .rrwe-template-note span{font-size:11px;line-height:1.5;color:#9eb0ce}
 .rrwe-template-note button{justify-self:start}
 @media(max-width:620px){.rrwe-guide{grid-template-columns:1fr}.rrwe-guide-step{align-items:flex-start}.rrwe-guide-step>b{flex-basis:28px;height:28px}}
+
+.rrwe-tabs{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.rrwe-tabs button{min-height:46px;border:1px solid #304665;border-radius:11px;background:#0c1728;color:#aebfda;font:inherit;font-size:12px;font-weight:800;cursor:pointer}
+.rrwe-tabs button.active{border-color:#6b96e8;background:#172b4a;color:#e7efff;box-shadow:inset 0 0 0 1px #4265a0}
+@media(max-width:480px){.rrwe-tabs{grid-template-columns:1fr}}
