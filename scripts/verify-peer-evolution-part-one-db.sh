@@ -14,14 +14,14 @@ create table cron.job(
   active boolean not null default true
 );
 create function cron.schedule(text,text,text) returns bigint
-language plpgsql as $
+language plpgsql as $cron$
 declare v_jobid bigint;
 begin
   insert into cron.job(jobname,schedule,command) values($1,$2,$3)
   returning jobid into v_jobid;
   return v_jobid;
 end;
-$;
+$cron$;
 create schema if not exists auth;
 do $$ begin create role anon nologin; exception when duplicate_object then null; end $$;
 do $$ begin create role authenticated nologin; exception when duplicate_object then null; end $$;
@@ -151,7 +151,7 @@ psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f "$ROOT/supabase/migrations/2026120211
 psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f "$ROOT/supabase/migrations/20261202120000_peer_daily_evolution_reminders_activity.sql"
 
 psql "$DATABASE_URL" -v ON_ERROR_STOP=1 <<'SQL'
-do $
+do $test$
 begin
   if (select count(*) from cron.job where jobname like 'peer-evolution-%')<>2 then
     raise exception 'exactly two Daily Evaluation cron jobs must be registered';
@@ -168,7 +168,7 @@ begin
       and active) then
     raise exception 'minute reminder job must be active and call the server reminder worker';
   end if;
-end $;
+end $test$;
 SQL
 
 psql "$DATABASE_URL" -v ON_ERROR_STOP=1 <<'SQL'
