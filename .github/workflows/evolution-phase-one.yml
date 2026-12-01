@@ -59,6 +59,8 @@ jobs:
           DATABASE_URL=postgresql://postgres:postgres@localhost:5432/squad_os_peer_evolution_ci bash scripts/verify-peer-evolution-part-one-db.sh
       - name: Verify new peer Daily Evolution source-contract suite
         run: npm run test:daily-evolution-peer
+      - name: Verify Peer Daily Evolution responsive UI and 4/5/10 teammate interactions
+        run: npm run test:peer-daily-evolution-visual
       - name: Verify Evolution Phase 2.2 canonical session migration against isolated disposable PostgreSQL
         run: |
           PGPASSWORD=postgres createdb -h localhost -U postgres squad_os_phase_two_2_ci
