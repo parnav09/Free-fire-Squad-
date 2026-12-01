@@ -2,8 +2,7 @@
 -- No production secrets are embedded here. VAPID and cron credentials are configured out-of-band.
 
 create schema if not exists peer_private;
-revoke all on schema peer_private from public, anon, authenticated;
-grant usage on schema peer_private to service_role;
+revoke all on schema peer_private from public, anon, authenticated, service_role;
 
 create table peer_private.peer_evolution_push_subscriptions (
   id uuid primary key default gen_random_uuid(),
@@ -21,7 +20,6 @@ create index peer_evolution_push_subscriptions_user_team_idx
   on peer_private.peer_evolution_push_subscriptions(user_id,team_id);
 alter table peer_private.peer_evolution_push_subscriptions enable row level security;
 revoke all on peer_private.peer_evolution_push_subscriptions from public,anon,authenticated,service_role;
-grant select,insert,update,delete on peer_private.peer_evolution_push_subscriptions to service_role;
 
 alter table public.peer_evolution_reminder_deliveries
   add column push_status text not null default 'not_queued'

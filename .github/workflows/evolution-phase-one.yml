@@ -64,7 +64,7 @@ jobs:
         with:
           deno-version: v2.x
       - name: Type-check secure Web Push Edge Function
-        run: deno check supabase/functions/peer-evolution-push/index.ts
+        run: deno check --node-modules-dir=auto supabase/functions/peer-evolution-push/index.ts
       - name: Verify Peer Daily Evolution responsive UI and 4/5/10 teammate interactions
         run: npm run test:peer-daily-evolution-visual
       - name: Verify Evolution Phase 2.2 canonical session migration against isolated disposable PostgreSQL

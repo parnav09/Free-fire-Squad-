@@ -1213,7 +1213,9 @@ begin
       and d.slot_key='slot_3'
       and d.evaluator_user_id in ('20000000-0000-4000-8000-000000000003','20000000-0000-4000-8000-000000000004')
   ) then raise exception 'successful push subscription must not also create an immediate in-app duplicate'; end if;
-  if has_table_privilege('authenticated','peer_private.peer_evolution_push_subscriptions','SELECT') then
+  if has_table_privilege('authenticated','peer_private.peer_evolution_push_subscriptions','SELECT')
+     or has_table_privilege('service_role','peer_private.peer_evolution_push_subscriptions','SELECT')
+     or has_schema_privilege('service_role','peer_private','USAGE') then
     raise exception 'authenticated role must not read private push subscription keys';
   end if;
 end;
