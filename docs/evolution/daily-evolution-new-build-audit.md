@@ -237,3 +237,59 @@ The new implementation is being built on `feat/daily-evolution-complete-new-buil
 ### Release decision
 
 **Not complete / not verified for release.** The two confirmed Part 10 defects have been corrected and regression tests added, but the latest branch still needs a full post-correction CI run. The latest Vercel preview remains blocked/unverified, and push delivery remains unconfigured. PR #188 remains open and unmerged pending explicit approval.
+
+
+## Latest deep corrective audit — 2026-12-02 (PR #188)
+
+**Audited code head before documentation refresh:** `a442b057facda6569350a43a9d991d0b1dcc7883`  
+**PR #188:** open, Draft, unmerged.  
+**No production migration, merge, or deployment was performed.**
+
+### Fresh findings (rechecked; not carried forward from earlier audit without inspection)
+
+1. **Actual Activity Board RPC was not using the status helper. Confirmed defect.**
+   - `peer_evolution_get_activity` hardcoded `not_completed_evaluators = 0` and calculated the team status directly from totals.
+   - Corrected by extracting the real database aggregation into private `peer_evolution_get_activity_at(team_id, as_of)`. Each evaluator's actual assignment/submission counts are classified through `peer_evolution_activity_status`; all four evaluator buckets and the team status now come from stored database rows.
+   - The public `peer_evolution_get_activity(team_id)` delegates to the same core using server `now()`. The time-parameterized core is revoked from app roles; only the public server-clock RPC is granted to authenticated members.
+   - Activity UI now renders the Not Completed aggregate and its count. CSS grid supports four status buckets. The visual harness fixture was corrected from obsolete participant/pair payloads to the privacy-safe aggregate response and now asserts Not Completed rendering.
+   - The Activity Board continues to return aggregate-only metadata; no evaluator/target names, IDs, player slots, pair mappings, rating content, scores or feedback.
+
+2. **Actual aggregate-path IST midnight and next-day regression coverage added.**
+   - The disposable PostgreSQL suite now seeds real evaluation-day, roster, assignment and submission rows; invokes the same private aggregation core used by the public RPC immediately before IST midnight and at midnight; asserts all four incomplete evaluators, actual 1/12 completed and 11/12 pending counts, and the closed-day status.
+   - It then creates the next day's frozen cohort and assignments, invokes the same aggregate path at the new-day boundary, and asserts fresh 0/12 completed, 12 pending, four Not Started and zero Not Completed statuses.
+   - Existing helper boundary tests remain, but are no longer the only midnight coverage.
+   - A migration syntax defect was caught in the first rerun: a literal escaped newline before the new function revoke statement made psql parse `\\nrevoke` as an invalid command. Corrected in commit `a442b057facda6569350a43a9d991d0b1dcc7883`.
+
+3. **Push delivery was rechecked against the live Supabase project.**
+   - Live project: `xaixnqvyoswcvvkydrmh`.
+   - `pg_cron` 1.6.4 is installed. `pg_net` is available in the extension catalogue but **not installed**.
+   - Live Edge Functions are only `login-with-ign` and `account-recovery`; no push/web-push delivery function was found.
+   - Read-only database inspection found no push/VAPID-named database functions, cron jobs, or Vault secrets.
+   - Therefore push delivery remains **NOT CONFIGURED / NOT IMPLEMENTED**. Do not install an extension or claim delivery without VAPID credentials, a registered push-subscription flow, a delivery endpoint and permission/error handling. In-app notifications remain the implemented fallback.
+
+4. **Latest preview attempt.**
+   - Vercel project `squad-os`, project ID `prj_kB3RRTMCZcaLbAgyLjndJfr7UfAG`, Hobby team.
+   - A fresh preview lookup for the new branch head returned no deployment. A new preview deployment attempt for the exact branch commit was rejected with HTTP `402 payment_required`, resource `api-deployments-free-per-day`, retry after 24 hours.
+   - No stale preview is being treated as current evidence. Latest preview remains **BLOCKED / UNVERIFIED**.
+
+### CI evidence — exact commits matter
+
+- **Run #2311**: [successful full workflow](https://github.com/parnav09/Free-fire-Squad-/actions/runs/46752380015), commit `69f9e277be75448457b7d46e16052b47dfa5cef7`. This run passed the then-current PostgreSQL, source, responsive browser, typecheck and production bundle workflow. It predates the new Activity Board RPC correction and therefore is not evidence for those fixes.
+- **Run #2321**: [failed](https://github.com/parnav09/Free-fire-Squad-/actions/runs/46753805398), commit `b98045c5add9a526984cb0b5a4107443c6db15b7`. Disposable PostgreSQL stopped at the malformed literal escaped newline in the Activity Board migration; the later DB assertions did not run.
+- **Run #2326**: [running](https://github.com/parnav09/Free-fire-Squad-/actions/runs/46754180568), commit `a442b057facda6569350a43a9d991d0b1dcc7883`. This includes the corrected migration and the real-row midnight/next-day DB assertions, plus UI/source tests. It must finish successfully before the new logic is called verified.
+- Duplicate push/PR workflow runs were cancelled by the workflow concurrency behavior; only the run attached to the exact latest code head is used as evidence.
+
+### Updated status and release decision
+
+| Requirement | Current status | Evidence / remaining gate |
+|---|---|---|
+| Activity evaluator status buckets | Corrected in source | Actual aggregate core uses stored assignments/submissions and status helper; Run #2326 pending |
+| `not_completed_evaluators` | No longer hardcoded | Derived count from evaluator statuses; Run #2326 pending |
+| IST midnight / next-day RPC aggregation | Regression cases added against actual aggregate core and database rows | Run #2326 pending |
+| Activity Board UI | Corrected and visually asserted | Run #2326 pending |
+| Push notifications | Not configured | `pg_net` not installed; no push Edge Function, VAPID secret or endpoint |
+| Latest Vercel preview | Blocked / unverified | Fresh attempt returned 402 daily deployment limit |
+| Production migration | Not applied | Live migration ledger still has no `20261202*` peer migrations |
+| Merge / production deploy | Not performed | PR #188 remains Draft and unmerged |
+
+**Release decision: NOT VERIFIED / NOT READY.** Do not merge or deploy until the latest full workflow passes. Push remains an explicit limitation, not a claimed feature.
