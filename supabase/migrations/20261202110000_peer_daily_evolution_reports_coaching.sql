@@ -103,6 +103,8 @@ declare
     'map_awareness_rotation','role_execution','adaptability_response','team_discipline_review'
   ];
 begin
+  -- Serialize report-version creation per recipient/day so simultaneous peer submissions cannot race the version number.
+  perform pg_catalog.pg_advisory_xact_lock(pg_catalog.hashtextextended(p_day_id::text || ':' || p_target_user_id::text,0));
   select * into v_day from public.peer_evolution_days d where d.id=p_day_id;
   if not found then raise exception 'peer_evolution_day_not_found'; end if;
 
