@@ -12,6 +12,7 @@ const checks=[
  ["legacy Evaluation no longer contains Rubric Studio",()=>{const i=app.indexOf('{section==="Evaluation"');assert.ok(i>0);assert.doesNotMatch(app.slice(i,i+3500),/<RubricRoleWeightEditor/)}],
  ["legacy daily_scores remain separate",()=>{assert.doesNotMatch(ui,/daily_scores/);assert.match(app,/from\("daily_scores"\)/)}],
  ["both scoring methods shown",()=>{assert.match(ui,/ROLE-WEIGHTED SCORE/);assert.match(ui,/SIMPLE AVERAGE/);assert.match(sql,/score_weighted/);assert.match(sql,/score_average/)}],
+ ["player history loads without a current-date evaluation",()=>{assert.match(ui,/if\(!client\|\|!selectedMember\)/);assert.match(ui,/eq\("player_user_id",selectedMember\.user_id\)/)}],
  ["missing ratings stay unrated",()=>{assert.match(ui,/Not rated/);assert.match(ui,/rated dimensions only/)}],
  ["IGL overlay remains additional to 8 dimensions",()=>{assert.match(ui,/IGL LEADERSHIP OVERLAY/);assert.match(ui,/do not change the count of 8 core dimensions/)}],
  ["rubric and role snapshots stored",()=>{assert.match(sql,/rubric_snapshot jsonb not null/);assert.match(sql,/role_snapshot jsonb not null/)}],
