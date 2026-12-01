@@ -1,0 +1,122 @@
+#!/usr/bin/env bash
+set -euo pipefail
+: "${DATABASE_URL:?DATABASE_URL is required}"
+ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+psql "$DATABASE_URL" -v ON_ERROR_STOP=1 <<'SQL'
+create extension if not exists pgcrypto;
+create schema if not exists auth;
+do $$ begin create role anon nologin; exception when duplicate_object then null; end $$;
+do $$ begin create role authenticated nologin; exception when duplicate_object then null; end $$;
+create table auth.users(id uuid primary key);
+create or replace function auth.uid() returns uuid language sql stable as $$ select nullif(current_setting('request.jwt.claim.sub',true),'')::uuid $$;
+create table public.teams(id uuid primary key,timezone text not null default 'Asia/Kolkata');
+create table public.team_members(
+ id uuid primary key default gen_random_uuid(),team_id uuid not null references public.teams(id) on delete cascade,
+ user_id uuid not null references auth.users(id),player_number smallint,assigned_role text,
+ membership_role text not null default 'member',status text not null default 'active',display_name text
+);
+create table public.team_settings(id uuid primary key default gen_random_uuid(),team_id uuid not null references public.teams(id) on delete cascade,setting_key text not null,setting_value jsonb not null,updated_at timestamptz,unique(team_id,setting_key));
+insert into public.teams(id) values('10000000-0000-4000-8000-000000000001');
+insert into auth.users(id) values
+ ('20000000-0000-4000-8000-000000000001'),
+ ('20000000-0000-4000-8000-000000000002'),
+ ('20000000-0000-4000-8000-000000000003'),
+ ('20000000-0000-4000-8000-000000000004');
+insert into public.team_members(id,team_id,user_id,player_number,assigned_role,membership_role,status,display_name) values
+ ('30000000-0000-4000-8000-000000000001','10000000-0000-4000-8000-000000000001','20000000-0000-4000-8000-000000000001',1,'Primary Rusher','owner','active','Owner'),
+ ('30000000-0000-4000-8000-000000000002','10000000-0000-4000-8000-000000000001','20000000-0000-4000-8000-000000000002',2,'Sniper','member','active','IGL'),
+ ('30000000-0000-4000-8000-000000000003','10000000-0000-4000-8000-000000000001','20000000-0000-4000-8000-000000000003',3,'Secondary Rusher','coach','active','Coach'),
+ ('30000000-0000-4000-8000-000000000004','10000000-0000-4000-8000-000000000001','20000000-0000-4000-8000-000000000004',4,'Third Rusher','member','active','Player');
+SQL
+
+psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f "$ROOT/supabase/migrations/20261201090000_standalone_rubric_role_weight_editor.sql"
+psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f "$ROOT/supabase/migrations/20261201110000_guided_rubric_studio_dimensions.sql"
+psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f "$ROOT/supabase/migrations/20261201120000_role_intelligence_igl_overlay.sql"
+
+psql "$DATABASE_URL" -v ON_ERROR_STOP=1 <<'SQL'
+set role authenticated;
+select set_config('request.jwt.claim.sub','20000000-0000-4000-8000-000000000001',false);
+select public.save_team_player_role_assignment(
+ '30000000-0000-4000-8000-000000000002','sniper','primary','{"source":"daily-evolution-db-test"}'::jsonb
+);
+insert into public.rubric_editor_rubrics(team_id,rubric_key,created_by)
+values('10000000-0000-4000-8000-000000000001','team_performance',auth.uid());
+insert into public.rubric_editor_versions(rubric_id,team_id,version_number,title,description,lifecycle_status,created_by)
+select id,team_id,1,'CI Daily Evolution Rubric','Disposable integration fixture','draft',auth.uid()
+from public.rubric_editor_rubrics where team_id='10000000-0000-4000-8000-000000000001';
+insert into public.rubric_editor_criteria(
+ rubric_version_id,team_id,dimension_key,dimension_definition_version,criteria_guidance,rating_anchors,role_guidance,sort_order,created_by
+)
+select v.id,v.team_id,d.dimension_key,d.definition_version,'Verified criteria for '||d.label,
+ (select jsonb_object_agg(n::text,'Anchor '||n) from generate_series(0,10) n),
+ '{}'::jsonb,d.sort_order,auth.uid()
+from public.rubric_editor_versions v cross join public.rubric_editor_dimensions d
+where v.team_id='10000000-0000-4000-8000-000000000001';
+update public.rubric_editor_versions set lifecycle_status='active',effective_from=now()
+where team_id='10000000-0000-4000-8000-000000000001';
+insert into public.rubric_editor_role_weight_sets(team_id,rubric_version_id,role_key,version_number,lifecycle_status,created_by)
+select team_id,id,'sniper_igl',1,'draft',auth.uid()
+from public.rubric_editor_versions where team_id='10000000-0000-4000-8000-000000000001';
+insert into public.rubric_editor_role_weights(weight_set_id,team_id,dimension_key,dimension_definition_version,weight_basis_points,created_by)
+select s.id,s.team_id,d.dimension_key,d.definition_version,
+ (array[1700,1400,1600,1100,1700,900,700,900])[d.sort_order],auth.uid()
+from public.rubric_editor_role_weight_sets s cross join public.rubric_editor_dimensions d
+where s.team_id='10000000-0000-4000-8000-000000000001';
+update public.rubric_editor_role_weight_sets set lifecycle_status='active',effective_from=now()
+where team_id='10000000-0000-4000-8000-000000000001';
+reset role;
+SQL
+
+psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f "$ROOT/supabase/migrations/20261201150000_daily_evolution_workspace.sql"
+psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f "$ROOT/supabase/migrations/20261201150000_daily_evolution_workspace.sql"
+
+psql "$DATABASE_URL" -v ON_ERROR_STOP=1 <<'SQL'
+set role authenticated;
+select set_config('request.jwt.claim.sub','20000000-0000-4000-8000-000000000001',false);
+select public.save_daily_evolution_evaluation(
+ '10000000-0000-4000-8000-000000000001','30000000-0000-4000-8000-000000000002',current_date,
+ '[{"dimension_key":"communication","rating":8,"evidence_notes":"Clear calls"},{"dimension_key":"coordination_trade_support","rating":7,"evidence_notes":"Good spacing"},{"dimension_key":"decision_making","rating":8,"evidence_notes":"Timely reset"},{"dimension_key":"positioning","rating":6,"evidence_notes":"Held cover"},{"dimension_key":"map_awareness_rotation","rating":7,"evidence_notes":"Called zone"},{"dimension_key":"role_execution","rating":8,"evidence_notes":"Kept sniper role"},{"dimension_key":"adaptability_response","rating":7,"evidence_notes":"Adjusted plan"},{"dimension_key":"team_discipline_review","rating":8,"evidence_notes":"Accepted review"}]'::jsonb,
+ '{"call_quality":8,"tactical_direction":7,"accountability":9}'::jsonb,
+ '{"strengths":"Clear calls","improvement":"Earlier rotations","next_action":"Review rotations"}'::jsonb,
+ 'completed'
+);
+do $$ declare e public.daily_evolution_evaluations; begin
+ select * into e from public.daily_evolution_evaluations where player_user_id='20000000-0000-4000-8000-000000000002';
+ if e.status<>'completed' or e.completion_percent<>100 then raise exception 'completed status or coverage incorrect'; end if;
+ if e.score_weighted is null or e.score_average is null then raise exception 'both score methods must be stored'; end if;
+ if e.igl_score<>8 then raise exception 'IGL overlay score mismatch'; end if;
+ if e.role_snapshot->>'igl_assignment'<>'primary' then raise exception 'historical IGL assignment snapshot missing'; end if;
+ if jsonb_array_length(e.rubric_snapshot->'criteria')<>8 then raise exception 'eight-dimension rubric snapshot missing'; end if;
+end $$;
+do $$ begin
+ begin
+  update public.daily_evolution_evaluations set summary_notes='{}'::jsonb where player_user_id='20000000-0000-4000-8000-000000000002';
+  raise exception 'completed evaluation update unexpectedly succeeded';
+ exception when insufficient_privilege then null;
+ end;
+end $$;
+select set_config('request.jwt.claim.sub','20000000-0000-4000-8000-000000000002',false);
+select public.review_daily_evolution_evaluation((select id from public.daily_evolution_evaluations limit 1),'reviewed','IGL review');
+select set_config('request.jwt.claim.sub','20000000-0000-4000-8000-000000000003',false);
+select public.review_daily_evolution_evaluation((select id from public.daily_evolution_evaluations limit 1),'needs_follow_up','Coach follow-up');
+select set_config('request.jwt.claim.sub','20000000-0000-4000-8000-000000000001',false);
+select public.review_daily_evolution_evaluation((select id from public.daily_evolution_evaluations limit 1),'reviewed','Owner review');
+select set_config('request.jwt.claim.sub','20000000-0000-4000-8000-000000000004',false);
+do $$ begin
+ begin
+  perform public.review_daily_evolution_evaluation((select id from public.daily_evolution_evaluations limit 1),'reviewed','Should be denied');
+  raise exception 'ordinary player unexpectedly reviewed an evaluation';
+ exception when insufficient_privilege then null;
+ end;
+end $$;
+do $$ begin
+ if (select count(*) from public.daily_evolution_reviews)<>3 then raise exception 'authorized review history count mismatch'; end if;
+ if has_table_privilege('authenticated','public.daily_evolution_reviews','UPDATE')
+    or has_table_privilege('authenticated','public.daily_evolution_reviews','DELETE') then
+   raise exception 'review ledger must not grant direct mutation';
+ end if;
+end $$;
+reset role;
+SQL
+
+echo "PASS Daily Evolution: migration replay, eight-dimension snapshots, dual scoring, IGL overlay, immutable completion, owner/coach/IGL review authorization."
