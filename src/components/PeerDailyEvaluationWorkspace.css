@@ -38,7 +38,7 @@
 .peer-evolution-dimension-top b{font-size:13px;color:#e5ecee}
 .peer-evolution-dimension-top p{font-size:11px;line-height:1.5;color:#96a5aa;margin:5px 0 0}
 .peer-evolution-dimension-top label{display:grid;gap:5px;flex:0 0 110px;font-size:9px;letter-spacing:.08em;color:#91a4a8;font-weight:800}
-.peer-evolution-dimension select{width:100%;min-height:42px;background:#151d24;color:#e7eff0;border:1px solid #33444b;border-radius:9px;padding:8px;font-size:13px}
+.peer-evolution-dimension select{width:100%;min-height:44px;background:#151d24;color:#e7eff0;border:1px solid #33444b;border-radius:9px;padding:8px;font-size:13px}
 .peer-evolution-anchor{margin-top:10px;padding:9px 10px;border-radius:8px;background:rgba(121,169,161,.07);color:#a9c3bd;font-size:11px;line-height:1.5}
 .peer-evolution-evidence,.peer-evolution-feedback{display:grid;gap:6px;margin-top:10px;color:#8fa3a8;font-size:9px;font-weight:800;letter-spacing:.08em}
 .peer-evolution-evidence textarea,.peer-evolution-feedback textarea{width:100%;min-height:58px;resize:vertical;border:1px solid #2a3840;border-radius:9px;background:#080c12;color:#e3ebed;padding:10px;font:inherit;font-size:12px;letter-spacing:normal;font-weight:400;line-height:1.5;box-sizing:border-box}
