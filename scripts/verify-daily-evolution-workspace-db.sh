@@ -109,14 +109,14 @@ do $$ begin
  exception when insufficient_privilege then null;
  end;
 end $$;
-do $$ begin
+reset role;
+do $ begin
  if (select count(*) from public.daily_evolution_reviews)<>3 then raise exception 'authorized review history count mismatch'; end if;
  if has_table_privilege('authenticated','public.daily_evolution_reviews','UPDATE')
     or has_table_privilege('authenticated','public.daily_evolution_reviews','DELETE') then
    raise exception 'review ledger must not grant direct mutation';
  end if;
 end $;
-reset role;
 SQL
 
 echo "PASS Daily Evolution: migration replay, eight-dimension snapshots, dual scoring, IGL overlay, immutable completion, owner/coach/IGL review authorization."
