@@ -147,7 +147,7 @@ test("Activity Board RPC and UI expose aggregate-only privacy-safe data", () => 
     assert.ok(activityFunction.includes("'" + allowed + "'"),"aggregate field missing: "+allowed);
   }
   assert.match(activityFunction,/peer_evolution_activity_status/);
-  assert.match(reminders,/select public\\.peer_evolution_get_activity_at\\(p_team_id,now\\(\\)\\)/);
+  assert.ok(reminders.includes("select public.peer_evolution_get_activity_at(p_team_id,now());"));
   assert.match(operations,/anonymous team progress/);
   assert.match(operations,/only team-wide totals are shown/i);
   assert.doesNotMatch(operations,/evaluator_name|evaluator_user_id|target_name|target_player_number|player_number|\.pairs|participants\.map/i);
