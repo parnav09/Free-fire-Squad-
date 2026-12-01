@@ -434,6 +434,90 @@ end $$;
 reset role;
 set role postgres;
 
+-- Seed two immutable compatible historical snapshots: one inside 7 days and one inside 30 days only.
+psql "$DATABASE_URL" -v ON_ERROR_STOP=1 <<'SQL'
+do $trend_seed$
+declare
+  current_day public.peer_evolution_days;
+  target_member uuid;
+  historical_day uuid;
+  target_role jsonb;
+  offset_days integer;
+  score numeric;
+  average numeric;
+begin
+  select * into current_day from public.peer_evolution_days
+  where team_id='10000000-0000-4000-8000-000000000001'
+    and evaluation_date=(now() at time zone 'Asia/Kolkata')::date;
+  select (member->>'member_id')::uuid,member
+    into target_member,target_role
+  from jsonb_array_elements(current_day.roster_snapshot) member
+  where member->>'user_id'='20000000-0000-4000-8000-000000000002';
+
+  for offset_days,score,average in
+    select * from (values (10,40.00::numeric,5.00::numeric),(1,48.00::numeric,6.00::numeric)) history(offset_days,score,average)
+  loop
+    insert into public.peer_evolution_days(
+      team_id,evaluation_date,timezone,roster_snapshot,rubric_version_id,
+      rubric_snapshot,weight_config_snapshot,created_by
+    ) values(
+      current_day.team_id,current_day.evaluation_date-offset_days,current_day.timezone,
+      current_day.roster_snapshot,current_day.rubric_version_id,
+      current_day.rubric_snapshot,current_day.weight_config_snapshot,current_day.created_by
+    ) returning id into historical_day;
+
+    insert into public.peer_evolution_report_snapshots(
+      day_id,team_id,target_member_id,target_user_id,report_version,
+      dimension_averages,overall_score,role_snapshot,rubric_snapshot,
+      weight_config_snapshot,feedback_summary,recommendations
+    ) values(
+      historical_day,current_day.team_id,target_member,'20000000-0000-4000-8000-000000000002',1,
+      jsonb_build_object(
+        'communication',average,'coordination_trade_support',average,
+        'decision_making',average,'positioning',average,
+        'map_awareness_rotation',average,'role_execution',average,
+        'adaptability_response',average,'team_discipline_review',average
+      ),
+      score,target_role,current_day.rubric_snapshot,current_day.weight_config_snapshot,
+      '{"themes":[]}'::jsonb,'[]'::jsonb
+    );
+  end loop;
+end;
+$trend_seed$;
+SQL
+
+set role authenticated;
+select set_config('request.jwt.claim.sub','20000000-0000-4000-8000-000000000002',false);
+do $trend_check$
+declare
+  seven_day jsonb;
+  thirty_day jsonb;
+begin
+  seven_day:=public.peer_evolution_get_my_trends('10000000-0000-4000-8000-000000000001',7);
+  if seven_day->>'status'<>'available'
+     or jsonb_array_length(seven_day->'reports')<>2 then
+    raise exception '7-day trend must include only the two compatible reports inside its calendar boundary';
+  end if;
+  if seven_day->'insights'->>'sustained_change'<>'insufficient_history'
+     or seven_day->'insights'->>'most_improved_dimension' is null
+     or seven_day->'insights'->>'repeated_weakness' is null
+     or seven_day->'insights'->>'stable_area' is null then
+    raise exception 'two reports must provide comparison insights but not claim sustained change';
+  end if;
+  thirty_day:=public.peer_evolution_get_my_trends('10000000-0000-4000-8000-000000000001',30);
+  if thirty_day->>'status'<>'available'
+     or jsonb_array_length(thirty_day->'reports')<>3 then
+    raise exception '30-day trend must include all three compatible reports';
+  end if;
+  if thirty_day->'insights'->>'sustained_change'<>'sustained_improvement'
+     or (thirty_day->'insights'->>'overall_change')::numeric<>25 then
+    raise exception 'three rising reports must produce the correct sustained improvement result';
+  end if;
+end;
+$trend_check$;
+reset role;
+set role postgres;
+
 -- A legitimate same-day edit creates a new immutable report version; it does not rewrite v1.
 set role authenticated;
 select set_config('request.jwt.claim.sub','20000000-0000-4000-8000-000000000001',false);
