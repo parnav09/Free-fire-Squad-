@@ -6,6 +6,10 @@ const migration = readFileSync("supabase/migrations/20261202110000_peer_daily_ev
 const partOne = readFileSync("supabase/migrations/20261202100000_peer_daily_evolution_part_1.sql", "utf8");
 const dashboard = readFileSync("src/components/PeerMyEvolutionDashboard.tsx", "utf8");
 const dashboardCss = readFileSync("src/components/PeerMyEvolutionDashboard.css", "utf8");
+const reminders = readFileSync("supabase/migrations/20261202120000_peer_daily_evolution_reminders_activity.sql", "utf8");
+const operations = readFileSync("src/components/PeerDailyEvaluationOperations.tsx", "utf8");
+const operationsCss = readFileSync("src/components/PeerDailyEvaluationOperations.css", "utf8");
+const databaseAcceptance = readFileSync("scripts/verify-peer-evolution-part-one-db.sh", "utf8");
 
 const seedMatch = migration.match(/jsonb_to_recordset\(\$seed\$([\s\S]*?)\$seed\$::jsonb\)/);
 assert.ok(seedMatch, "coaching seed payload must be present");
@@ -91,4 +95,36 @@ test("My Evolution exposes 7-day and 30-day compatible trend windows and read-on
   assert.match(dashboard,/Read-only/);
   assert.match(dashboardCss,/@media\(max-width:760px\)/);
   assert.match(dashboardCss,/@media\(max-width:480px\)/);
+});
+
+test("Part 10 uses the fixed three-slot IST reminder policy and owner-only schedule writes", () => {
+  assert.match(reminders,/timezone text not null default 'Asia\\/Kolkata'/);
+  assert.match(reminders,/slot_1_time time not null default time '12:00'/);
+  assert.match(reminders,/slot_2_time time not null default time '15:00'/);
+  assert.match(reminders,/slot_3_time time not null default time '21:00'/);
+  assert.match(reminders,/slot_1_enabled boolean not null default true/);
+  assert.match(reminders,/slot_2_enabled boolean not null default true/);
+  assert.match(reminders,/slot_3_enabled boolean not null default true/);
+  assert.match(reminders,/where t.id=p_team_id and t.owner_id=auth.uid\(\)/);
+  assert.match(reminders,/unique\(day_id,evaluator_user_id,slot_key\)/);
+  assert.match(reminders,/unique delivery_id/);
+  assert.match(reminders,/v_completed>=v_expected/);
+  assert.match(reminders,/peer-evolution-reminders/);
+  assert.match(reminders,/peer-evolution-daily-seed/);
+});
+
+test("Part 10 activity and in-app reminders do not include evaluation content", () => {
+  assert.match(reminders,/peer_evolution_get_activity/);
+  assert.match(reminders,/peer_evolution_get_my_notifications/);
+  assert.match(reminders,/peer_evolution_mark_notification_read/);
+  assert.match(reminders,/pending evaluator/i);
+  assert.match(operations,/DAILY EVALUATION ACTIVITY/);
+  assert.match(operations,/Privacy notice: this board reveals who has or has not evaluated whom/);
+  assert.match(operations,/peer_evolution_get_activity/);
+  assert.match(operations,/peer_evolution_get_my_notifications/);
+  assert.match(operations,/Only the Team Owner can change reminder times/);
+  assert.match(operationsCss,/@media\(max-width:640px\)/);
+  assert.match(databaseAcceptance,/partial submissions must still trigger one idempotent reminder/);
+  assert.match(databaseAcceptance,/fully completed N-1 evaluator must not receive later reminders/);
+  assert.match(databaseAcceptance,/completion activity must never expose rating content/);
 });
