@@ -100,6 +100,11 @@ select
  'Player '||m.n,'primary_rusher'
 from (values (1,4),(2,5),(3,10)) t(n,capacity)
 cross join lateral generate_series(1,t.capacity) m(n);
+insert into public.team_player_role_assignments(team_id,team_member_id,base_role_key,igl_assignment,confirmed_at)
+select tm.team_id,tm.id,'primary_rusher',
+       case when tm.player_number=1 then 'primary' else 'none' end,
+       case when tm.player_number=1 then now() else null end
+from public.team_members tm;
 
 insert into public.rubric_editor_versions(rubric_id,team_id,version_number,title,lifecycle_status)
 select r.id,r.team_id,1,'Peer CI rubric','active' from public.rubric_editor_rubrics r;
@@ -160,6 +165,23 @@ begin
         and d.weight_config_snapshot->0->>'lifecycle_status'='draft'
         and jsonb_array_length(d.weight_config_snapshot->0->'weights')=8
     ) then raise exception 'versioned role-weight configuration snapshot missing for %',team; end if;
+    if not exists (
+      select 1 from public.peer_evolution_days d
+      cross join lateral jsonb_array_elements(d.roster_snapshot) member
+      where d.team_id=team and member->>'player_number'='1'
+        and member->>'base_role_key'='primary_rusher'
+        and member->>'igl_assignment'='primary'
+        and member->>'role_confirmed_at' is not null
+    ) then raise exception 'confirmed role/IGL assignment was not snapshotted for %',team; end if;
+    if not exists (
+      select 1 from public.peer_evolution_days d
+      cross join lateral jsonb_array_elements(d.roster_snapshot) member
+      where d.team_id=team and member->>'player_number'='2'
+        and member->>'base_role_key' is null
+        and member->>'assigned_role' is null
+        and member->>'igl_assignment'='none'
+        and member->>'role_confirmed_at' is null
+    ) then raise exception 'unconfirmed legacy role leaked into confirmed role snapshot for %',team; end if;
     if exists (
       select 1 from public.peer_evolution_assignments a
       join public.peer_evolution_days d on d.id=a.day_id
