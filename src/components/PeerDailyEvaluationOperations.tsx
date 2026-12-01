@@ -8,7 +8,7 @@ type ActivityPair={target_name:string;target_player_number:number|null;status:"S
 type Participant={evaluator_name:string;player_number:number|null;completed:number;expected:number;status:"Not Started Today"|"In Progress"|"Completed Today"|"Not Completed Today";pairs:ActivityPair[]};
 type Activity={evaluation_date:string;participants:Participant[]};
 type Notification={id:string;title:string;message:string;action_key:string;created_at:string;read_at:string|null};
-type Props={client:SupabaseClient|null;teamId:string};
+type Props={client:SupabaseClient|null;teamId:string;onRateTeammates?:()=>void};
 
 const DEFAULT_SLOTS:ReminderSlot[]=[
  {key:"slot_1",time:"12:00",enabled:true},
@@ -17,7 +17,7 @@ const DEFAULT_SLOTS:ReminderSlot[]=[
 ];
 const errorText=(e:unknown)=>e&&typeof e==="object"&&"message" in e?String((e as {message:unknown}).message):"Daily Evaluation activity could not be loaded.";
 
-export default function PeerDailyEvaluationOperations({client,teamId}:Props){
+export default function PeerDailyEvaluationOperations({client,teamId,onRateTeammates}:Props){
  const [settings,setSettings]=useState<ReminderSettings>({timezone:"Asia/Kolkata",can_edit:false,slots:DEFAULT_SLOTS});
  const [activity,setActivity]=useState<Activity|null>(null);
  const [notifications,setNotifications]=useState<Notification[]>([]);
@@ -116,7 +116,7 @@ export default function PeerDailyEvaluationOperations({client,teamId}:Props){
 
   <section className="peer-operations-card">
    <div className="peer-operations-title"><div><b>MY REMINDERS</b><small>Private in-app reminder fallback</small></div><span>{notifications.filter(item=>!item.read_at).length} UNREAD</span></div>
-   {!notifications.length?<p className="peer-operations-muted">No reminders yet.</p>:<div className="peer-operations-notifications">{notifications.map(item=><article key={item.id} className={item.read_at?"read":""}><div><b>{item.title}</b><small>{new Date(item.created_at).toLocaleString("en-IN",{timeZone:"Asia/Kolkata"})} IST</small></div><p>{item.message}</p>{!item.read_at&&<button type="button" onClick={()=>void markRead(item.id)}>Mark read</button>}</article>)}</div>}
+   {!notifications.length?<p className="peer-operations-muted">No reminders yet.</p>:<div className="peer-operations-notifications">{notifications.map(item=><article key={item.id} className={item.read_at?"read":""}><div><b>{item.title}</b><small>{new Date(item.created_at).toLocaleString("en-IN",{timeZone:"Asia/Kolkata"})} IST</small></div><p>{item.message}</p><div className="peer-operations-notification-actions">{item.action_key==="rate_teammates"&&<button type="button" onClick={()=>{onRateTeammates?.();void markRead(item.id);}}>Rate Teammates</button>}{!item.read_at&&<button type="button" onClick={()=>void markRead(item.id)}>Mark read</button>}</div></article>)}</div>}
   </section>
  </section>;
 }
