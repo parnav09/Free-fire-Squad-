@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import type { SupabaseClient } from "@supabase/supabase-js";
-import { RUBRIC_EDITOR_DIMENSIONS, RUBRIC_EDITOR_ROLES, createRecommendedRubricCriteria, validateRubricEditorCriteria, type RubricEditorRole } from "../lib/rubric-editor";
+import { RUBRIC_EDITOR_DIMENSIONS, RUBRIC_EDITOR_ROLES, createRecommendedRubricCriteria, getRecommendedRoleWeights, validateRubricEditorCriteria, type RubricEditorRole } from "../lib/rubric-editor";
 import "./RubricRoleWeightEditor.css";
 
 type Row = Record<string, any>;
@@ -15,7 +15,7 @@ export default function RubricRoleWeightEditor({client,teamId,membershipRole}:{c
  const [rubric,setRubric]=useState<Row|null>(null),[versions,setVersions]=useState<Row[]>([]),[versionId,setVersionId]=useState("");
  const [criteria,setCriteria]=useState<Criterion[]>(emptyCriteria);
  const [title,setTitle]=useState("Squad Performance Rubric"),[description,setDescription]=useState("Team rubric for structured player-development reviews.");
- const [role,setRole]=useState<RubricEditorRole>("primary_rusher"),[sets,setSets]=useState<Row[]>([]),[setId,setSetId]=useState(""),[weights,setWeights]=useState<Record<string,string>>({});
+ const [role,setRole]=useState<RubricEditorRole>("primary_rusher"),[sets,setSets]=useState<Row[]>([]),[setId,setSetId]=useState(""),[weights,setWeights]=useState<Record<string,string>>({});\n const [activePanel,setActivePanel]=useState<"criteria"|"weights">("criteria");
  const selectedVersion=versions.find(v=>v.id===versionId)??null;
  const selectedSet=sets.find(s=>s.id===setId&&s.role_key===role&&s.rubric_version_id===versionId)??null;
  const applicable=useMemo(()=>RUBRIC_EDITOR_DIMENSIONS.filter(d=>d.applicableRoles.includes(role)),[role]);
@@ -100,7 +100,7 @@ export default function RubricRoleWeightEditor({client,teamId,membershipRole}:{c
   setBusy("weight-create");setError("");setNotice("");
   try{const uid=await userId();const n=Math.max(0,...sets.filter(s=>s.rubric_version_id===versionId&&s.role_key===role).map(s=>Number(s.version_number)))+1;
    const q=await client.from("rubric_editor_role_weight_sets").insert({team_id:teamId,rubric_version_id:versionId,role_key:role,version_number:n,lifecycle_status:"draft",created_by:uid}).select("*").single();if(q.error)throw q.error;
-   setSets(old=>[q.data,...old]);setSetId(q.data.id);setWeights({});setNotice("Role-weight draft v"+n+" created. Enter each applicable dimension explicitly.");
+   setSets(old=>[q.data,...old]);setSetId(q.data.id);setWeights(getRecommendedRoleWeights(role));setNotice("Recommended role weights preloaded. Review or adjust them before saving and publishing.");
   }catch(e){setError(messageOf(e));}finally{setBusy("");}
  };
  const saveWeights=async()=>{
@@ -147,12 +147,12 @@ export default function RubricRoleWeightEditor({client,teamId,membershipRole}:{c
      </>}
      {!versions.length&&rubric&&canManage&&<button disabled={!!busy} onClick={()=>void createRubricDraft()}>Create first rubric draft</button>}
     </section>
-    <section className="rrwe-panel"><span className="rrwe-kicker">02 · ROLE WEIGHTAGE</span><h4>Role-specific configuration</h4>
+    <section className="rrwe-panel" style={{display:activePanel==="weights"?"grid":"none"}}><span className="rrwe-kicker">02 · ROLE WEIGHTAGE</span><h4>Role-specific configuration</h4>
      <label className="rrwe-field">Canonical player role<select value={role} onChange={e=>{setRole(e.target.value as RubricEditorRole);setSetId("");setWeights({});}}>{RUBRIC_EDITOR_ROLES.map(r=><option key={r.key} value={r.key}>{r.label}</option>)}</select></label>
      {selectedVersion&&<label className="rrwe-field">Rubric version<select value={versionId} onChange={e=>{setVersionId(e.target.value);setSetId("");setWeights({});}}>{versions.map(v=><option key={v.id} value={v.id}>v{v.version_number} · {v.lifecycle_status}</option>)}</select></label>}
      {sets.some(s=>s.role_key===role&&s.rubric_version_id===versionId)&&<label className="rrwe-field">Weight-set version<select value={setId} onChange={async e=>{const id=e.target.value;setSetId(id);const q=await client!.from("rubric_editor_role_weights").select("*").eq("team_id",teamId).eq("weight_set_id",id);if(q.error)setError(messageOf(q.error));else setWeights(Object.fromEntries((q.data??[]).map(x=>[x.dimension_key,String(x.weight_basis_points)])));}}>{sets.filter(s=>s.role_key===role&&s.rubric_version_id===versionId).map(s=><option key={s.id} value={s.id}>v{s.version_number} · {s.lifecycle_status.toUpperCase()}</option>)}</select></label>}
      {selectedVersion?.lifecycle_status==="active"&&!selectedSet&&canManage&&<button disabled={!!busy} onClick={()=>void createWeightDraft()}>Create role-weight draft</button>}
-     {selectedSet&&<><p className="rrwe-hint">{selectedSet.lifecycle_status.toUpperCase()} · Integer basis points · linked to rubric v{selectedVersion?.version_number}</p><div className="rrwe-weight-list">{applicable.map(d=><label key={d.key}>{d.label}<span><input type="number" min="0" max="10000" step="1" disabled={!canEditWeights} value={weights[d.key]??""} placeholder="Basis points" onChange={e=>setWeights(old=>({...old,[d.key]:e.target.value}))}/><small>bp</small></span></label>)}<div className={"rrwe-total "+(total===10000?"valid":"")}><span>Total basis points</span><b>{total.toLocaleString()} / 10,000</b></div></div></>}
+     {selectedSet&&<><p className="rrwe-hint">{selectedSet.lifecycle_status.toUpperCase()} · Integer basis points · linked to rubric v{selectedVersion?.version_number}. New drafts start with a role-specific recommended preset; review it before publishing.</p><div className="rrwe-weight-list">{applicable.map(d=><label key={d.key}>{d.label}<span><input type="number" min="0" max="10000" step="1" disabled={!canEditWeights} value={weights[d.key]??""} placeholder="Basis points" onChange={e=>setWeights(old=>({...old,[d.key]:e.target.value}))}/><small>bp</small></span></label>)}<div className={"rrwe-total "+(total===10000?"valid":"")}><span>Total basis points</span><b>{total.toLocaleString()} / 10,000</b></div></div></>}
      {canEditWeights&&<div className="rrwe-actions"><button className="rrwe-secondary" disabled={!!busy} onClick={()=>void saveWeights()}>{busy==="weight-save"?"Saving…":"Save weight draft"}</button><button disabled={!!busy||total!==10000} onClick={()=>void publishWeights()}>{busy==="weight-publish"?"Publishing…":"Publish weight set"}</button></div>}
      {selectedSet?.lifecycle_status==="active"&&canManage&&<button className="rrwe-danger" disabled={!!busy} onClick={()=>void retire("weights")}>Retire role-weight set</button>}
      {selectedVersion?.lifecycle_status!=="active"&&<p className="rrwe-hint">Publish an active rubric version before creating its role-weight sets.</p>}
