@@ -1143,3 +1143,169 @@ end $$;
 SQL
 
 echo "PASS peer Daily Evolution: dynamic 4/5/10 rosters, independent ownership, N-1 assignments, three-peer threshold, /80 aggregation, anonymous feedback themes, 88 coaching entries and immutable report versions."
+
+
+# Web Push acceptance: endpoint ownership, private storage, idempotent queue,
+# transient retry, success, and exhausted-retry in-app fallback.
+psql "$DATABASE_URL" -v ON_ERROR_STOP=1 <<'SQL'
+set role authenticated;
+select set_config('request.jwt.claim.sub','20000000-0000-4000-8000-000000000004',false);
+do $push_register$
+declare
+  local_now time := date_trunc('minute',now() at time zone 'Asia/Kolkata')::time;
+begin
+  if not public.peer_evolution_register_push_subscription(
+    '10000000-0000-4000-8000-000000000001',
+    'https://push.example.test/user-four',
+    repeat('A',88),repeat('B',24),null
+  ) then raise exception 'user four subscription registration failed'; end if;
+
+  perform set_config('request.jwt.claim.sub','20000000-0000-4000-8000-000000000003',true);
+  if not public.peer_evolution_register_push_subscription(
+    '10000000-0000-4000-8000-000000000001',
+    'https://push.example.test/user-three',
+    repeat('C',88),repeat('D',24),null
+  ) then raise exception 'user three subscription registration failed'; end if;
+
+  perform set_config('request.jwt.claim.sub','20000000-0000-4000-8000-000000000002',true);
+  begin
+    perform public.peer_evolution_register_push_subscription(
+      '10000000-0000-4000-8000-000000000001',
+      'https://push.example.test/user-four',
+      repeat('E',88),repeat('F',24),null
+    );
+    raise exception 'another user unexpectedly took ownership of a push endpoint';
+  exception when insufficient_privilege then null;
+  end;
+  if public.peer_evolution_unregister_push_subscription(
+    '10000000-0000-4000-8000-000000000001',
+    'https://push.example.test/user-four'
+  ) then raise exception 'a different user unexpectedly unsubscribed another user endpoint'; end if;
+
+  perform set_config('request.jwt.claim.sub','20000000-0000-4000-8000-000000000001',true);
+  perform public.peer_evolution_update_reminder_settings(
+    '10000000-0000-4000-8000-000000000001',
+    local_now,true,(local_now+interval '1 minute')::time,true,
+    (local_now+interval '2 minutes')::time,true
+  );
+end;
+$push_register$;
+reset role;
+set role postgres;
+
+select public.peer_evolution_run_reminders(
+  (date_trunc('minute',now() at time zone 'Asia/Kolkata')::time+interval '2 minutes')::time
+);
+
+do $push_queue$
+begin
+  if (select count(*) from public.peer_evolution_reminder_deliveries
+      where team_id='10000000-0000-4000-8000-000000000001'
+        and slot_key='slot_3'
+        and evaluator_user_id in ('20000000-0000-4000-8000-000000000003','20000000-0000-4000-8000-000000000004')
+        and push_status='pending')<>2 then
+    raise exception 'subscribed incomplete evaluators must be queued for Web Push';
+  end if;
+  if exists(
+    select 1 from public.peer_evolution_in_app_notifications n
+    join public.peer_evolution_reminder_deliveries d on d.id=n.delivery_id
+    where d.team_id='10000000-0000-4000-8000-000000000001'
+      and d.slot_key='slot_3'
+      and d.evaluator_user_id in ('20000000-0000-4000-8000-000000000003','20000000-0000-4000-8000-000000000004')
+  ) then raise exception 'successful push subscription must not also create an immediate in-app duplicate'; end if;
+  if has_table_privilege('authenticated','private.peer_evolution_push_subscriptions','SELECT') then
+    raise exception 'authenticated role must not read private push subscription keys';
+  end if;
+end;
+$push_queue$;
+
+-- Force one endpoint into the exhausted-attempt branch so the in-app fallback is verified.
+update public.peer_evolution_reminder_deliveries
+set push_attempts=4
+where team_id='10000000-0000-4000-8000-000000000001'
+  and evaluator_user_id='20000000-0000-4000-8000-000000000003'
+  and slot_key='slot_3';
+
+set role service_role;
+do $push_claim$
+declare
+  claimed jsonb;
+  item jsonb;
+begin
+  claimed:=public.peer_evolution_claim_push_deliveries(20);
+  if jsonb_array_length(claimed)<>2 then
+    raise exception 'push worker must claim exactly the two due subscribed reminders: %',claimed;
+  end if;
+  for item in select value from jsonb_array_elements(claimed)
+  loop
+    if item->>'user_id'='20000000-0000-4000-8000-000000000003' then
+      perform public.peer_evolution_record_push_result((item->>'delivery_id')::uuid,false,'simulated exhausted retry',false);
+    elsif item->>'user_id'='20000000-0000-4000-8000-000000000004' then
+      perform public.peer_evolution_record_push_result((item->>'delivery_id')::uuid,false,'simulated transient provider failure',false);
+    else
+      raise exception 'push queue returned a user outside the expected team roster';
+    end if;
+  end loop;
+end;
+$push_claim$;
+reset role;
+set role postgres;
+
+do $push_retry_check$
+begin
+  if (select push_status from public.peer_evolution_reminder_deliveries
+      where evaluator_user_id='20000000-0000-4000-8000-000000000003'
+        and team_id='10000000-0000-4000-8000-000000000001' and slot_key='slot_3')<>'fallback' then
+    raise exception 'exhausted push delivery must transition to in-app fallback';
+  end if;
+  if (select count(*) from public.peer_evolution_in_app_notifications n
+      join public.peer_evolution_reminder_deliveries d on d.id=n.delivery_id
+      where d.evaluator_user_id='20000000-0000-4000-8000-000000000003'
+        and d.team_id='10000000-0000-4000-8000-000000000001' and d.slot_key='slot_3')<>1 then
+    raise exception 'exhausted push delivery must create exactly one in-app fallback';
+  end if;
+  if (select push_status from public.peer_evolution_reminder_deliveries
+      where evaluator_user_id='20000000-0000-4000-8000-000000000004'
+        and team_id='10000000-0000-4000-8000-000000000001' and slot_key='slot_3')<>'retry' then
+    raise exception 'transient push failure must be scheduled for retry';
+  end if;
+end;
+$push_retry_check$;
+
+update public.peer_evolution_reminder_deliveries
+set push_next_attempt_at=now()
+where evaluator_user_id='20000000-0000-4000-8000-000000000004'
+  and team_id='10000000-0000-4000-8000-000000000001' and slot_key='slot_3';
+
+set role service_role;
+do $push_retry_success$
+declare claimed jsonb;
+begin
+  claimed:=public.peer_evolution_claim_push_deliveries(20);
+  if jsonb_array_length(claimed)<>1 then
+    raise exception 'only the transiently failed reminder should be claimed for retry: %',claimed;
+  end if;
+  perform public.peer_evolution_record_push_result(
+    ((claimed->0)->>'delivery_id')::uuid,true,null,false
+  );
+end;
+$push_retry_success$;
+reset role;
+set role postgres;
+
+do $push_final$
+begin
+  if (select push_status from public.peer_evolution_reminder_deliveries
+      where evaluator_user_id='20000000-0000-4000-8000-000000000004'
+        and team_id='10000000-0000-4000-8000-000000000001' and slot_key='slot_3')<>'sent' then
+    raise exception 'successful retry must transition the delivery to sent';
+  end if;
+  if (select count(*) from public.peer_evolution_reminder_deliveries
+      where team_id='10000000-0000-4000-8000-000000000001'
+        and slot_key='slot_3'
+        and evaluator_user_id in ('20000000-0000-4000-8000-000000000003','20000000-0000-4000-8000-000000000004'))<>2 then
+    raise exception 'one unique delivery per evaluator and reminder slot must be preserved';
+  end if;
+end;
+$push_final$;
+SQL

@@ -59,6 +59,12 @@ jobs:
           DATABASE_URL=postgresql://postgres:postgres@localhost:5432/squad_os_peer_evolution_ci bash scripts/verify-peer-evolution-part-one-db.sh
       - name: Verify new peer Daily Evolution source-contract suite
         run: npm run test:daily-evolution-peer
+      - name: Set up Deno for Edge Function type validation
+        uses: denoland/setup-deno@v2
+        with:
+          deno-version: v2.x
+      - name: Type-check secure Web Push Edge Function
+        run: deno check supabase/functions/peer-evolution-push/index.ts
       - name: Verify Peer Daily Evolution responsive UI and 4/5/10 teammate interactions
         run: npm run test:peer-daily-evolution-visual
       - name: Verify Evolution Phase 2.2 canonical session migration against isolated disposable PostgreSQL
