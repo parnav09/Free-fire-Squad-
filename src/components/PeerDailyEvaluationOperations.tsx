@@ -120,8 +120,9 @@ export default function PeerDailyEvaluationOperations({client,teamId,onRateTeamm
      <div className="peer-operations-aggregate-count"><strong>{activity.completed_ratings}/{activity.total_required_ratings}</strong><span>ratings completed · {activity.pending_ratings} pending</span></div>
      <div className="peer-operations-aggregate-grid">
       <div><b>{activity.completed_evaluators}</b><span>Completed</span></div>
-      <div><b>{activity.in_progress_evaluators}</b><span>In progress</span></div>
-      <div><b>{activity.not_started_evaluators}</b><span>Not started</span></div>\n      <div><b>{activity.not_completed_evaluators}</b><span>Not completed</span></div>
+      <div><b>{activity.in_progress_evaluators}</b><span>In Progress</span></div>
+      <div><b>{activity.not_started_evaluators}</b><span>Not Started</span></div>
+      <div><b>{activity.not_completed_evaluators}</b><span>Not Completed</span></div>
      </div>
     </div>}
    <p className="peer-operations-privacy">Privacy protection: only team-wide totals are shown. No evaluator, recipient, player slot, pair, rating, score, evidence, feedback or submission identity is exposed.</p>
