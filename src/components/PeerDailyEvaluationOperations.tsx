@@ -115,7 +115,7 @@ export default function PeerDailyEvaluationOperations({client,teamId,onRateTeamm
   </section>
 
   <section className="peer-operations-card">
-   <div className="peer-operations-title"><div><b>MY REMINDERS</b><small>Private in-app reminder fallback</small></div><span>{notifications.filter(item=>!item.read_at).length} UNREAD</span></div>
+   <div className="peer-operations-title"><div><b>MY REMINDERS</b><small>Push delivery is not configured; private in-app reminders are active</small></div><span>{notifications.filter(item=>!item.read_at).length} UNREAD</span></div>
    {!notifications.length?<p className="peer-operations-muted">No reminders yet.</p>:<div className="peer-operations-notifications">{notifications.map(item=><article key={item.id} className={item.read_at?"read":""}><div><b>{item.title}</b><small>{new Date(item.created_at).toLocaleString("en-IN",{timeZone:"Asia/Kolkata"})} IST</small></div><p>{item.message}</p><div className="peer-operations-notification-actions">{item.action_key==="rate_teammates"&&<button type="button" onClick={()=>{onRateTeammates?.();void markRead(item.id);}}>Rate Teammates</button>}{!item.read_at&&<button type="button" onClick={()=>void markRead(item.id)}>Mark read</button>}</div></article>)}</div>}
   </section>
  </section>;
