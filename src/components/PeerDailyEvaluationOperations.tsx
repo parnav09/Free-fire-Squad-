@@ -41,7 +41,7 @@ export default function PeerDailyEvaluationOperations({client,teamId}:Props){
    const next=settingsResult.data as ReminderSettings;
    setSettings({...next,slots:Array.isArray(next?.slots)?next.slots:DEFAULT_SLOTS});
    setActivity(activityResult.data as Activity);
-   setNotifications(Array.isArray(notificationResult.data)?notificationResult.data as Notification:[]);
+   setNotifications(Array.isArray(notificationResult.data)?notificationResult.data as Notification[]:[]);
   }catch(e){setError(errorText(e));}
   finally{setLoading(false);}
  },[client,teamId]);
