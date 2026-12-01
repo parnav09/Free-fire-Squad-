@@ -95,14 +95,30 @@ export default function DailyEvolutionWorkspace({client,teamId,members,userId,me
 
  useEffect(()=>{
   let cancelled=false;
-  if(!client||!selectedEvaluation){setRatings({});setEvidence({});setIglRatings({});setSummary({strengths:"",improvement:"",next_action:""});setReviews([]);setHistory([]);return;}
+  if(!client||!selectedMember){
+   setRatings({});setEvidence({});setIglRatings({});setSummary({strengths:"",improvement:"",next_action:""});setReviews([]);setHistory([]);
+   return;
+  }
   setDetailLoading(true);
   void (async()=>{
    try{
+    const historyRequest=client.from("daily_evolution_evaluations")
+     .select("id,evaluation_date,status,score_weighted,score_average,completion_percent,igl_score")
+     .eq("team_id",teamId).eq("player_user_id",selectedMember.user_id)
+     .order("evaluation_date",{ascending:false}).limit(12);
+    if(!selectedEvaluation){
+     const h=await historyRequest;
+     if(h.error)throw h.error;
+     if(cancelled)return;
+     setRatings({});setEvidence({});setIglRatings({});
+     setSummary({strengths:"",improvement:"",next_action:""});
+     setReviews([]);setHistory(h.data??[]);
+     return;
+    }
     const [r,rv,h]=await Promise.all([
      client.from("daily_evolution_ratings").select("dimension_key,rating,evidence_notes").eq("evaluation_id",selectedEvaluation.id),
      client.from("daily_evolution_reviews").select("*").eq("evaluation_id",selectedEvaluation.id).order("created_at",{ascending:false}),
-     client.from("daily_evolution_evaluations").select("id,evaluation_date,status,score_weighted,score_average,completion_percent,igl_score").eq("team_id",teamId).eq("player_user_id",selectedEvaluation.player_user_id).order("evaluation_date",{ascending:false}).limit(12)
+     historyRequest
     ]);
     if(r.error)throw r.error;if(rv.error)throw rv.error;if(h.error)throw h.error;if(cancelled)return;
     setRatings(Object.fromEntries((r.data??[]).map((x:Row)=>[x.dimension_key,String(x.rating)])));
@@ -113,7 +129,7 @@ export default function DailyEvolutionWorkspace({client,teamId,members,userId,me
    }catch(e){if(!cancelled)setError(messageOf(e));}finally{if(!cancelled)setDetailLoading(false);}
   })();
   return()=>{cancelled=true;};
- },[client,teamId,selectedEvaluation?.id]);
+ },[client,teamId,selectedMember?.id,selectedMember?.user_id,selectedEvaluation?.id]);
 
  const choosePlayer=(id:string)=>{setSelectedMemberId(id);setError("");setNotice("");};
  const save=async(status:"draft"|"completed")=>{
