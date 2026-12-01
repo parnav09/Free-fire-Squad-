@@ -57,6 +57,22 @@ create table public.team_player_role_assignments(
   igl_assignment text not null default 'none',
   confirmed_at timestamptz
 );
+create table public.rubric_editor_role_weight_sets(
+  id uuid primary key default gen_random_uuid(),
+  team_id uuid not null,
+  rubric_version_id uuid not null,
+  role_key text not null,
+  version_number integer not null,
+  lifecycle_status text not null,
+  effective_from timestamptz
+);
+create table public.rubric_editor_role_weights(
+  weight_set_id uuid not null,
+  team_id uuid not null,
+  dimension_key text not null,
+  dimension_definition_version integer not null,
+  weight_basis_points integer not null
+);
 insert into auth.users(id)
 select ('20000000-0000-4000-8000-'||lpad(n::text,12,'0'))::uuid from generate_series(1,10) n;
 insert into public.teams(id,owner_id) values
@@ -84,6 +100,15 @@ cross join (values
  ('communication',1),('coordination_trade_support',2),('decision_making',3),('positioning',4),
  ('map_awareness_rotation',5),('role_execution',6),('adaptability_response',7),('team_discipline_review',8)
 ) d(key,sort_order);
+insert into public.rubric_editor_role_weight_sets(team_id,rubric_version_id,role_key,version_number,lifecycle_status)
+select team_id,id,'primary_rusher',1,'draft' from public.rubric_editor_versions;
+insert into public.rubric_editor_role_weights(weight_set_id,team_id,dimension_key,dimension_definition_version,weight_basis_points)
+select ws.id,ws.team_id,d.key,1,1250
+from public.rubric_editor_role_weight_sets ws
+cross join (values
+ ('communication'),('coordination_trade_support'),('decision_making'),('positioning'),
+ ('map_awareness_rotation'),('role_execution'),('adaptability_response'),('team_discipline_review')
+) d(key);
 SQL
 
 psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f "$ROOT/supabase/migrations/20261202100000_peer_daily_evolution_part_1.sql"
@@ -114,6 +139,13 @@ begin
     join public.peer_evolution_days d on d.id=a.day_id
     where d.team_id=team;
     if actual<>expected then raise exception 'wrong N*(N-1) assignment count for %: % expected %',team,actual,expected; end if;
+    if not exists (
+      select 1 from public.peer_evolution_days d
+      where d.team_id=team
+        and jsonb_array_length(d.weight_config_snapshot)=1
+        and d.weight_config_snapshot->0->>'lifecycle_status'='draft'
+        and jsonb_array_length(d.weight_config_snapshot->0->'weights')=8
+    ) then raise exception 'versioned role-weight configuration snapshot missing for %',team; end if;
     if exists (
       select 1 from public.peer_evolution_assignments a
       join public.peer_evolution_days d on d.id=a.day_id
