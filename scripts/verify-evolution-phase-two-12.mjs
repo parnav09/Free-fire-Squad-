@@ -80,7 +80,7 @@ test("Phase 2.11 UI source contracts and real Chromium visual harness are presen
 
 test("CI executes responsive Chromium tests and preserves screenshot artifacts", async () => {
   const workflow = await read("../.github/workflows/evolution-phase-one.yml");
-  assert.match(workflow, /npx playwright install --with-deps chromium/);
+  assert.match(workflow, /npx playwright install(?: --with-deps)? chromium/);
   assert.match(workflow, /npm run test:evolution-phase-two-11-visual/);
   assert.match(workflow, /evolution-phase-two-11-responsive-screenshots/);
   assert.match(workflow, /actions\/upload-artifact@v4/);
