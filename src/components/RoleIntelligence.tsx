@@ -17,8 +17,8 @@ export default function RoleIntelligence({client,teamId,members,userId,membershi
  const active=useMemo(()=>members.filter(m=>m.status==="active"),[members]);
  const [assignments,setAssignments]=useState<Assignment[]>([]),[scores,setScores]=useState<Score[]>([]),[draft,setDraft]=useState<Record<string,{role:string;igl:"none"|"primary"|"secondary"}>>({}),[busy,setBusy]=useState(""),[error,setError]=useState(""),[notice,setNotice]=useState(""),[loading,setLoading]=useState(true);
  const load=useCallback(async()=>{if(!client||!teamId){setLoading(false);return;}setLoading(true);setError("");try{
- const [a,s]=await Promise.all([client.from("team_player_role_assignments").select("*").eq("team_id",teamId),client.from("daily_scores").select("player_id,score_date,communication,coordination,decision_making,role_execution,map_awareness").eq("team_id",teamId).order("score_date",{ascending:false}).limit(250)]);
- if(a.error)throw a.error;if(s.error)throw s.error;setAssignments(a.data??[]);setScores(s.data??[]);
+ const [a,scoreRows]=await Promise.all([client.from("team_player_role_assignments").select("*").eq("team_id",teamId),Promise.all(active.map(async member=>{const {data,error}=await client.from("daily_scores").select("player_id,score_date,communication,coordination,decision_making,role_execution,map_awareness").eq("team_id",teamId).eq("player_id",member.user_id).order("score_date",{ascending:false}).limit(1).maybeSingle();if(error)throw error;return data;}))]);
+ if(a.error)throw a.error;setAssignments(a.data??[]);setScores(scoreRows.filter(Boolean) as Score[]);
  const d:Record<string,{role:string;igl:"none"|"primary"|"secondary"}>={};active.forEach(m=>{const x=(a.data??[]).find((z:any)=>z.team_member_id===m.id);d[m.id]={role:x?.base_role_key??legacy(m.assigned_role),igl:x?.igl_assignment??"none"};});setDraft(d);
  }catch(e){setError(e instanceof Error?e.message:"Could not load role intelligence.");}finally{setLoading(false);}},[client,teamId,active]);
  useEffect(()=>{void load();},[load]);
