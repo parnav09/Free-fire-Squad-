@@ -121,7 +121,7 @@ test("Part 10 activity and in-app reminders do not include evaluation content", 
   assert.match(reminders,/peer_evolution_get_my_notifications/);
   assert.match(reminders,/peer_evolution_mark_notification_read/);
   assert.match(operations,/DAILY EVALUATION ACTIVITY/);
-  assert.match(operations,/Privacy notice: this board reveals who has or has not evaluated whom/);
+  assert.match(operations,/Privacy protection: only team-wide totals are shown/);
   assert.match(operations,/peer_evolution_get_activity/);
   assert.match(operations,/peer_evolution_get_my_notifications/);
   assert.match(operations,/Push delivery is not configured; private in-app reminders are active/);
@@ -132,7 +132,7 @@ test("Part 10 activity and in-app reminders do not include evaluation content", 
   assert.match(databaseAcceptance,/5-player and 10-player evaluators with partial submissions must both receive reminders/);
   assert.match(databaseAcceptance,/5-player evaluator must complete exactly 4\/4/);
   assert.match(databaseAcceptance,/10-player evaluator must complete exactly 9\/9/);
-  assert.match(databaseAcceptance,/completion activity must never expose rating content/);
+  assert.match(databaseAcceptance,/team activity must aggregate one completed evaluator without exposing who completed/);
 });
 
 test("Activity Board RPC and UI expose aggregate-only privacy-safe data", () => {
