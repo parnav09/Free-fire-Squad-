@@ -68,7 +68,7 @@ try{
   await owner.getByRole("button",{name:"Back to My Evolution"}).click();
   await owner.getByRole("button",{name:"30D"}).click();
   await owner.getByText("Sustained improvement").waitFor({state:"visible"});
-  const activityText=await owner.locator(".peer-operations-participants").innerText();
+  const activityText=await owner.locator(".peer-operations-aggregate").innerText();
   assert.doesNotMatch(activityText,/score|rating|feedback/i,"completion activity must not disclose evaluation content");
   await owner.close();
   console.log("Peer Daily Evolution responsive acceptance PASS: 390, 768, 1024, 1280, 1440; rating submission, completion activity privacy, report detail, trends, keyboard focus and 44px touch targets.");
