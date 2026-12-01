@@ -30,7 +30,7 @@ jobs:
           npm install --package-lock-only --ignore-scripts --no-audit --no-fund
           npm ci --no-audit --no-fund
       - name: Install Chromium for responsive UI acceptance
-        run: npx playwright install --with-deps chromium
+        run: npx playwright install chromium
       - name: Export resolved lockfile for repository pinning
         uses: actions/upload-artifact@v4
         with:
