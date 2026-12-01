@@ -24,6 +24,7 @@ test("the canonical eight rubric dimension identifiers are enforced", () => {
   assert.match(migration, /peer_evolution_submission_assignment_mismatch/);
   assert.match(migration, /rubric_editor_rubrics r/);
   assert.match(migration, /team_performance/);
+  assert.match(migration, /rv\.effective_from is null or rv\.effective_from <= now\(\)/);
   assert.match(migration, /case when ra\.confirmed_at is not null then ra\.base_role_key else null end/);
   assert.match(migration, /case when ra\.confirmed_at is not null then coalesce\(ra\.igl_assignment, 'none'\) else 'none' end/);
 });
