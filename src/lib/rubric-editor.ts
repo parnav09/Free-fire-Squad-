@@ -59,3 +59,14 @@ export function validateRubricEditorCriteria(rows:Array<{dimensionKey:string;gui
  for(const row of rows){if(!row.guidance.trim())errors.push(row.dimensionKey+": criteria guidance is required.");for(let n=0;n<=10;n++)if(!row.anchors[String(n)]?.trim())errors.push(row.dimensionKey+": rating anchor "+n+" is required.");}
  return errors;
 }
+export function getRecommendedRoleWeights(role:RubricEditorRole):Record<string,string>{
+ const presets:Record<RubricEditorRole,number[]> = {
+  primary_rusher:[1300,1700,1300,1300,1000,1500,1000,900],
+  secondary_rusher:[1400,1900,1300,1100,1200,1400,900,800],
+  third_rusher_flanker:[1300,1500,1400,1400,1400,1400,1000,1000],
+  sniper_igl:[1700,1400,1600,1100,1700,900,700,900],
+  substitute_flex:[1250,1250,1250,1250,1250,1250,1250,1250],
+  other:[1250,1250,1250,1250,1250,1250,1250,1250]
+ };
+ return Object.fromEntries(RUBRIC_EDITOR_DIMENSIONS.map((d,i)=>[d.key,String(presets[role][i])]));
+}
