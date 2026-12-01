@@ -199,9 +199,13 @@ begin
   exception when sqlstate '55000' then null;
   end;
 end $$;
+SQL
 
 
 
+
+
+psql "$DATABASE_URL" -v ON_ERROR_STOP=1 <<'SQL'
 -- Three independent peer submissions unlock an anonymous report; two must not.
 set role authenticated;
 select set_config('request.jwt.claim.sub','20000000-0000-4000-8000-000000000003',false);
@@ -270,8 +274,8 @@ end $$;
 set role authenticated;
 select set_config('request.jwt.claim.sub','20000000-0000-4000-8000-000000000002',false);
 do $$
-declare result jsonb;
-declare trends jsonb;
+result jsonb;
+  trends jsonb;
 begin
   result:=public.peer_evolution_get_my_evolution('10000000-0000-4000-8000-000000000001');
   if (result->'history'->0->>'overall_score')::numeric<>65 then raise exception 'recipient report RPC did not return the eligible report'; end if;
@@ -320,6 +324,7 @@ begin
     raise exception 'report snapshot unexpectedly mutable';
   exception when sqlstate '55000' then null;
   end;
-end $$;
+end $;
+SQL
 
 echo "PASS peer Daily Evolution: dynamic 4/5/10 rosters, independent ownership, N-1 assignments, three-peer threshold, /80 aggregation, anonymous feedback themes, 88 coaching entries and immutable report versions."
