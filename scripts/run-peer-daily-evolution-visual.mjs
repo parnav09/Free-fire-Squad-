@@ -60,7 +60,7 @@ try{
   await owner.getByRole("button",{name:/Submit rating/}).click();
   await owner.getByText("Rating submitted. This teammate has moved to your completed list.").waitFor({state:"visible"});
   assert.equal(await owner.locator(".peer-evolution-completed-heading span").innerText(),"1","submitted teammate must move into completed list");
-  const saveCalls=await owner.evaluate(()=>(window.__peerCalls??[]).filter((call:any)=>call.name==="peer_evolution_save_submission").length);
+  const saveCalls=await owner.evaluate(()=>(window.__peerCalls??[]).filter((call)=>call.name==="peer_evolution_save_submission").length);
   assert.equal(saveCalls,1,"rating submit must call its owned RPC exactly once");
   await owner.getByRole("button",{name:/View today's report/}).click();
   await owner.getByText("ROLE & RUBRIC SNAPSHOT").waitFor({state:"visible"});
