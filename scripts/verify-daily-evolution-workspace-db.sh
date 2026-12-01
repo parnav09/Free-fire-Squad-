@@ -71,6 +71,8 @@ SQL
 
 psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f "$ROOT/supabase/migrations/20261201150000_daily_evolution_workspace.sql"
 psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f "$ROOT/supabase/migrations/20261201150000_daily_evolution_workspace.sql"
+psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f "$ROOT/supabase/migrations/20261201170000_rubric_weight_set_delete_guards.sql"
+psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f "$ROOT/supabase/migrations/20261201170000_rubric_weight_set_delete_guards.sql"
 
 psql "$DATABASE_URL" -v ON_ERROR_STOP=1 <<'SQL'
 set role authenticated;
@@ -128,17 +130,74 @@ do $$ begin
    raise exception 'review ledger must not grant direct mutation';
  end if;
 end $$;
-delete from public.rubric_editor_role_weight_sets
-where id=(select weight_set_id from public.daily_evolution_evaluations
-          where player_user_id='20000000-0000-4000-8000-000000000002');
-do $$ declare e public.daily_evolution_evaluations; begin
+do $ declare
+ e public.daily_evolution_evaluations;
+ v_draft_set_id uuid;
+ v_child_count integer;
+ v_fk_count integer;
+begin
  select * into e from public.daily_evolution_evaluations
  where player_user_id='20000000-0000-4000-8000-000000000002';
- if not found then raise exception 'deleting role weight configuration removed immutable evaluation history'; end if;
+ if not found then raise exception 'completed evaluation history unexpectedly missing'; end if;
  if jsonb_array_length(e.rubric_snapshot->'criteria')<>8 then
-  raise exception 'historical rubric snapshot changed after role weight configuration deletion';
+  raise exception 'historical rubric snapshot changed';
  end if;
-end $$;
+
+ -- Published/non-draft role weights cannot be edited.
+ begin
+  update public.rubric_editor_role_weights
+     set weight_basis_points=weight_basis_points
+   where weight_set_id=e.weight_set_id;
+  raise exception 'editing weights of a non-draft set unexpectedly succeeded';
+ exception when sqlstate 'P0001' then
+  if sqlerrm<>'Role weights can only change while the parent set is draft.' then raise; end if;
+ end;
+
+ -- Published/non-draft parent sets cannot be deleted.
+ begin
+  delete from public.rubric_editor_role_weight_sets where id=e.weight_set_id;
+  raise exception 'deleting a non-draft weight set unexpectedly succeeded';
+ exception when sqlstate 'P0001' then
+  if sqlerrm<>'Only draft role-weight sets can be deleted.' then raise; end if;
+ end;
+
+ -- A draft parent deletion must cascade to its child weights.
+ insert into public.rubric_editor_role_weight_sets(
+   team_id,rubric_version_id,role_key,version_number,lifecycle_status,created_by
+ ) values (
+   e.team_id,e.rubric_version_id,'other',999,'draft',e.created_by
+ ) returning id into v_draft_set_id;
+
+ insert into public.rubric_editor_role_weights(
+   weight_set_id,team_id,dimension_key,dimension_definition_version,weight_basis_points,created_by
+ )
+ select v_draft_set_id,e.team_id,d.dimension_key,d.definition_version,1000,e.created_by
+ from public.rubric_editor_dimensions d
+ order by d.sort_order
+ limit 1;
+
+ delete from public.rubric_editor_role_weight_sets where id=v_draft_set_id;
+ select count(*) into v_child_count
+ from public.rubric_editor_role_weights where weight_set_id=v_draft_set_id;
+ if v_child_count<>0 then raise exception 'draft weight-set deletion did not cascade to role weights'; end if;
+
+ -- Evaluation snapshot identifiers intentionally have no cascading FK.
+ select count(*) into v_fk_count
+ from pg_constraint c
+ join pg_attribute a on a.attrelid=c.conrelid and a.attnum=any(c.conkey)
+ where c.contype='f'
+   and c.conrelid='public.daily_evolution_evaluations'::regclass
+   and a.attname in ('rubric_version_id','weight_set_id');
+ if v_fk_count<>0 then raise exception 'historical evaluation snapshot identifiers must not have foreign keys'; end if;
+
+ -- The completed evaluation and its immutable snapshots remain intact.
+ select * into e from public.daily_evolution_evaluations
+ where player_user_id='20000000-0000-4000-8000-000000000002';
+ if not found or e.status<>'completed' then raise exception 'completed evaluation was not preserved'; end if;
+ if jsonb_array_length(e.rubric_snapshot->'criteria')<>8 then
+  raise exception 'historical rubric snapshot changed after draft weight-set deletion';
+ end if;
+end $;
 SQL
 
 echo "PASS Daily Evolution: migration replay, eight-dimension snapshots, dual scoring, IGL overlay, immutable completion, owner/coach/IGL review authorization."
