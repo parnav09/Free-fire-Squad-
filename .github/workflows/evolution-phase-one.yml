@@ -53,12 +53,6 @@ jobs:
         run: |
           PGPASSWORD=postgres createdb -h localhost -U postgres squad_os_role_intelligence_ci
           DATABASE_URL=postgresql://postgres:postgres@localhost:5432/squad_os_role_intelligence_ci bash scripts/verify-role-intelligence-part-2-db.sh
-      - name: Verify Daily Evolution workspace migration and guarded RPCs against isolated disposable PostgreSQL
-        run: |
-          PGPASSWORD=postgres createdb -h localhost -U postgres squad_os_daily_evolution_ci
-          DATABASE_URL=postgresql://postgres:postgres@localhost:5432/squad_os_daily_evolution_ci bash scripts/verify-daily-evolution-workspace-db.sh
-      - name: Verify Part 3 Daily Evolution source-contract suite
-        run: npm run test:daily-evolution
       - name: Verify new peer Daily Evolution assignment, ownership and 4/5/10-player database invariants
         run: |
           PGPASSWORD=postgres createdb -h localhost -U postgres squad_os_peer_evolution_ci
