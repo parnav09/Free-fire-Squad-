@@ -90,7 +90,7 @@ export default function DailyEvolutionWorkspace({client,teamId,members,userId,me
   role_guidance:c.roleGuidance[selectedRole]??"",
   weight_basis_points:0
  })),[selectedRole]);
- const currentCriteria:Criterion[]=selectedEvaluation?(selectedSnapshotCriteria.length===8?selectedSnapshotCriteria:fallbackCriteria):(criteria.length?criteria.map(c=>({...c,weight_basis_points:selectedWeights[c.dimension_key]??0})):fallbackCriteria);
+ const currentCriteria:Criterion[]=selectedEvaluation?(selectedSnapshotCriteria.length===8?selectedSnapshotCriteria:fallbackCriteria):(criteria.length?criteria.map(c=>({...c,weight_basis_points:selectedWeights[c.dimension_key]??0})) as Criterion[]:fallbackCriteria);
  const isCompleted=selectedEvaluation?.status==="completed";
  const canEditDraft=!selectedEvaluation||selectedEvaluation.status==="draft"&&selectedEvaluation.created_by===userId;
  const hasConfig=selectedEvaluation?.status==="draft"&&currentCriteria.length===8||!!activeVersion&&!!roleWeightSet&&currentCriteria.length===8;
