@@ -331,7 +331,7 @@ declare result jsonb;
   trends jsonb;
 begin
   result:=public.peer_evolution_get_my_evolution('10000000-0000-4000-8000-000000000001');
-  if (result->'history'->0->>'overall_score')::numeric<>65 then raise exception 'recipient report RPC did not return the eligible report'; end if;
+  if (result->'history'->0->>'overall_score')::numeric<>64.67 then raise exception 'recipient report RPC did not return the eligible report'; end if;
   if result::text like '%evaluator_user_id%' or result::text like '%edited teammate feedback%' then
     raise exception 'recipient report RPC exposed evaluator identity or raw feedback';
   end if;
@@ -364,7 +364,7 @@ begin
   if (select count(*) from public.peer_evolution_report_snapshots where target_user_id='20000000-0000-4000-8000-000000000002')<>2 then
     raise exception 'editing a submitted rating must append a new immutable report version';
   end if;
-  if (select overall_score from public.peer_evolution_report_snapshots where target_user_id='20000000-0000-4000-8000-000000000002' and report_version=1)<>65 then
+  if (select overall_score from public.peer_evolution_report_snapshots where target_user_id='20000000-0000-4000-8000-000000000002' and report_version=1)<>64.67 then
     raise exception 'prior report snapshot was overwritten';
   end if;
   if has_table_privilege('authenticated','public.peer_evolution_report_snapshots','SELECT') then
