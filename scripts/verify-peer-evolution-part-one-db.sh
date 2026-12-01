@@ -324,4 +324,7 @@ begin
     raise exception 'report snapshot unexpectedly mutable';
   exception when sqlstate '55000' then null;
   end;
-end $;\nSQL\n\necho "PASS peer Daily Evolution: dynamic 4/5/10 rosters, independent ownership, N-1 assignments, three-peer threshold, /80 aggregation, anonymous feedback themes, 88 coaching entries and immutable report versions."
+end $;
+SQL
+
+echo "PASS peer Daily Evolution: dynamic 4/5/10 rosters, independent ownership, N-1 assignments, three-peer threshold, /80 aggregation, anonymous feedback themes, 88 coaching entries and immutable report versions."
