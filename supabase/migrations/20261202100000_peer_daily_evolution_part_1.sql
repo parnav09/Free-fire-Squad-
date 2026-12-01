@@ -73,7 +73,7 @@ as $
 begin
   raise exception 'peer_evolution_snapshot_is_immutable' using errcode = '55000';
 end;
-$;
+$$;
 
 create trigger peer_evolution_days_immutable
 before update on public.peer_evolution_days
