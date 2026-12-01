@@ -207,24 +207,31 @@ begin
     );
   end if;
 
-  with roster as (
-    select jsonb_array_length(d.roster_snapshot)::integer as evaluator_count
-    from public.peer_evolution_days d where d.id=v_day_id
+  with roster_members as (
+    select
+      (member.value->>'user_id')::uuid as evaluator_user_id,
+      jsonb_array_length(d.roster_snapshot)::integer as evaluator_count
+    from public.peer_evolution_days d
+    cross join lateral jsonb_array_elements(d.roster_snapshot) member(value)
+    where d.id=v_day_id
+  ), roster as (
+    select max(evaluator_count)::integer as evaluator_count from roster_members
   ), progress as (
     select
-      a.evaluator_user_id,
-      count(a.id)::integer as expected,
+      r.evaluator_user_id,
+      greatest(0,r.evaluator_count-1)::integer as expected,
       count(a.id) filter(where s.status='submitted')::integer as completed,
       public.peer_evolution_activity_status(
         count(a.id) filter(where s.status='submitted')::integer,
-        count(a.id)::integer,
+        greatest(0,r.evaluator_count-1)::integer,
         v_evaluation_date,
         p_as_of
       ) as evaluator_status
-    from public.peer_evolution_assignments a
+    from roster_members r
+    left join public.peer_evolution_assignments a
+      on a.day_id=v_day_id and a.evaluator_user_id=r.evaluator_user_id
     left join public.peer_evolution_submissions s on s.assignment_id=a.id
-    where a.day_id=v_day_id
-    group by a.evaluator_user_id
+    group by r.evaluator_user_id,r.evaluator_count
   ), totals as (
     select
       count(*)::integer as evaluator_rows,
