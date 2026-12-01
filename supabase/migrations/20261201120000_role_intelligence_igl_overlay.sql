@@ -30,7 +30,7 @@ revoke all on public.team_role_catalog,public.team_player_role_assignments from 
 grant select on public.team_role_catalog,public.team_player_role_assignments to authenticated;
 insert into public.team_player_role_assignments(team_id,team_member_id,base_role_key,igl_assignment,assignment_source)
 select tm.team_id,tm.id,case lower(coalesce(tm.assigned_role,'')) when 'primary rusher' then 'primary_rusher' when 'secondary rusher' then 'secondary_rusher' when 'third rusher' then 'third_rusher_flanker' when 'third rusher / flanker' then 'third_rusher_flanker' when 'sniper' then 'sniper' when 'sniper + igl' then 'sniper' when 'substitute' then 'substitute_flex' when 'substitute / flex' then 'substitute_flex' else 'other' end,
-case when lower(coalesce(tm.assigned_role,'')) like '%igl%' then 'primary' else 'none' end,'legacy_backfill'
+'none','legacy_backfill'
 from public.team_members tm where tm.status='active' on conflict(team_member_id) do nothing;
 with old_igl as(select team_id,nullif(trim(setting_value #>> '{}'),'') user_id from public.team_settings where setting_key='igl_user_id'),target as(select tm.id,tm.team_id from old_igl o join public.team_members tm on tm.team_id=o.team_id and tm.user_id::text=o.user_id and tm.status='active')
 update public.team_player_role_assignments a set igl_assignment='primary',assignment_source='legacy_backfill' from target t where a.team_member_id=t.id and not exists(select 1 from public.team_player_role_assignments x where x.team_id=t.team_id and x.igl_assignment='primary');
@@ -38,8 +38,8 @@ create or replace function public.sync_legacy_team_member_role_assignment() retu
 declare k text;
 begin
  k:=case lower(coalesce(new.assigned_role,'')) when 'primary rusher' then 'primary_rusher' when 'secondary rusher' then 'secondary_rusher' when 'third rusher' then 'third_rusher_flanker' when 'third rusher / flanker' then 'third_rusher_flanker' when 'sniper' then 'sniper' when 'sniper + igl' then 'sniper' when 'substitute' then 'substitute_flex' when 'substitute / flex' then 'substitute_flex' else 'other' end;
- insert into public.team_player_role_assignments(team_id,team_member_id,base_role_key,igl_assignment,assignment_source) values(new.team_id,new.id,k,case when lower(coalesce(new.assigned_role,'')) like '%igl%' then 'primary' else 'none' end,'legacy_backfill')
- on conflict(team_member_id) do update set base_role_key=excluded.base_role_key,igl_assignment=case when lower(coalesce(new.assigned_role,'')) like '%igl%' then 'primary' else team_player_role_assignments.igl_assignment end,updated_at=now();
+ insert into public.team_player_role_assignments(team_id,team_member_id,base_role_key,igl_assignment,assignment_source) values(new.team_id,new.id,k,'none','legacy_backfill')
+ on conflict(team_member_id) do update set base_role_key=excluded.base_role_key,igl_assignment=team_player_role_assignments.igl_assignment,updated_at=now();
  return new;
 end $$;
 revoke all on function public.sync_legacy_team_member_role_assignment() from public,anon,authenticated;
