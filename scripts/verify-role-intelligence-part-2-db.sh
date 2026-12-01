@@ -38,9 +38,9 @@ SQL
 psql "$DATABASE_URL" -v ON_ERROR_STOP=1 <<'SQL'
 insert into public.team_members(team_id,user_id,assigned_role,membership_role,status,display_name)
 values('10000000-0000-0000-0000-000000000003','20000000-0000-0000-0000-000000000004','Sniper + IGL','owner','active','New legacy IGL');
-do $ begin
+do $body$ begin
  if not exists(select 1 from public.team_player_role_assignments a join public.team_members m on m.id=a.team_member_id where m.user_id='20000000-0000-0000-0000-000000000004' and a.base_role_key='sniper' and a.igl_assignment='primary') then raise exception 'new legacy Sniper + IGL trigger mapping failed'; end if;
-end $;
+end $body$;
 SQL
 psql "$DATABASE_URL" -v ON_ERROR_STOP=1 <<'SQL'
 do $body$ declare n integer; begin
