@@ -10,6 +10,7 @@ create table public.peer_evolution_days (
   roster_snapshot jsonb not null check (jsonb_typeof(roster_snapshot) = 'array'),
   rubric_version_id uuid not null,
   rubric_snapshot jsonb not null check (jsonb_typeof(rubric_snapshot) = 'object'),
+  weight_config_snapshot jsonb not null default '[]'::jsonb check (jsonb_typeof(weight_config_snapshot) = 'array'),
   created_by uuid not null references auth.users(id),
   created_at timestamptz not null default now(),
   unique (team_id, evaluation_date),
@@ -96,6 +97,7 @@ declare
   v_roster jsonb;
   v_rubric jsonb;
   v_rubric_id uuid;
+  v_weight_snapshot jsonb;
   v_criteria_count integer;
   v_day_id uuid;
   v_member_count integer;
@@ -158,6 +160,29 @@ begin
     raise exception 'peer_evolution_active_eight_dimension_rubric_required' using errcode = '55000';
   end if;
 
+  -- Snapshot all versioned role-weight sets for this rubric, including drafts.
+  -- They are metadata only: the canonical peer /80 score remains unweighted.
+  select coalesce(jsonb_agg(jsonb_build_object(
+    'weight_set_id',ws.id,
+    'role_key',ws.role_key,
+    'version_number',ws.version_number,
+    'lifecycle_status',ws.lifecycle_status,
+    'effective_from',ws.effective_from,
+    'weights',coalesce(weight_rows.rows,'[]'::jsonb)
+  ) order by ws.role_key,ws.version_number),'[]'::jsonb)
+  into v_weight_snapshot
+  from public.rubric_editor_role_weight_sets ws
+  left join lateral (
+    select jsonb_agg(jsonb_build_object(
+      'dimension_key',w.dimension_key,
+      'dimension_definition_version',w.dimension_definition_version,
+      'weight_basis_points',w.weight_basis_points
+    ) order by w.dimension_key) as rows
+    from public.rubric_editor_role_weights w
+    where w.weight_set_id=ws.id and w.team_id=ws.team_id
+  ) weight_rows on true
+  where ws.team_id=p_team_id and ws.rubric_version_id=v_rubric_id;
+
   select jsonb_agg(jsonb_build_object(
     'member_id', tm.id,
     'user_id', tm.user_id,
@@ -176,9 +201,9 @@ begin
   where tm.team_id = p_team_id and tm.status = 'active' and tm.player_number is not null;
 
   insert into public.peer_evolution_days(
-    team_id, evaluation_date, timezone, roster_snapshot, rubric_version_id, rubric_snapshot, created_by
+    team_id, evaluation_date, timezone, roster_snapshot, rubric_version_id, rubric_snapshot, weight_config_snapshot, created_by
   ) values (
-    p_team_id, v_day, 'Asia/Kolkata', v_roster, v_rubric_id, v_rubric, v_user_id
+    p_team_id, v_day, 'Asia/Kolkata', v_roster, v_rubric_id, v_rubric, coalesce(v_weight_snapshot,'[]'::jsonb), v_user_id
   )
   on conflict (team_id, evaluation_date) do nothing;
 
