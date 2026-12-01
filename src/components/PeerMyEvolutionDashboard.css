@@ -19,7 +19,7 @@
 .peer-my-evolution-card-head small{font-size:10px;color:#87999e;line-height:1.5}
 .peer-my-evolution-card-head>strong{font-size:14px;color:#9fc6bb;white-space:nowrap}
 .peer-my-evolution-toggle{display:flex;gap:4px;padding:3px;border:1px solid #26343b;border-radius:9px;background:#080c11}
-.peer-my-evolution-toggle button{min-width:40px;min-height:32px;border:0;border-radius:7px;background:transparent;color:#89999e;font-size:10px;font-weight:800}
+.peer-my-evolution-toggle button{min-width:44px;min-height:44px;border:0;border-radius:7px;background:transparent;color:#89999e;font-size:10px;font-weight:800}
 .peer-my-evolution-toggle button.active{background:#1c3430;color:#b6d5ca}
 .peer-my-evolution-change{display:grid;gap:5px;padding:12px;border-radius:10px;background:#0e151b}
 .peer-my-evolution-change small,.peer-my-evolution-insights small,.peer-my-evolution-goal>small{font-size:9px;letter-spacing:.1em;color:#8fa2a7;font-weight:800}
@@ -36,7 +36,7 @@
 .peer-my-evolution-goal p b{color:#d5e2df}
 .peer-my-evolution-muted{font-size:12px;color:#93a2a7;line-height:1.6}
 .peer-my-evolution-history{display:flex;gap:8px;overflow:auto;padding-bottom:3px}
-.peer-my-evolution-history button{display:grid;gap:5px;min-width:120px;padding:10px;border:1px solid #28363c;border-radius:10px;background:#0d1218;color:#c9d6d8;text-align:left}
+.peer-my-evolution-history button{display:grid;gap:5px;min-width:120px;min-height:44px;padding:10px;border:1px solid #28363c;border-radius:10px;background:#0d1218;color:#c9d6d8;text-align:left}
 .peer-my-evolution-history button.active{border-color:#719d93;background:#14211f}
 .peer-my-evolution-history button span{font-size:10px;color:#91a1a5}
 .peer-my-evolution-history button b{font-size:12px;color:#d7e7e2}
@@ -84,7 +84,7 @@
 .peer-my-evolution-dimension-trends span{font-size:10px;color:#aebdc0}
 .peer-my-evolution-dimension-trends strong{font-size:10px;color:#c6d9d2}
 .peer-my-evolution-history button small{font-size:9px;color:#91b6aa}
-.peer-my-evolution-today>button{min-height:40px;padding:0 12px;border:1px solid #50776d;border-radius:9px;background:#15231f;color:#c5dfd6;font-size:10px;font-weight:800;white-space:nowrap}
+ .peer-my-evolution-today>button{min-height:44px;padding:0 12px;border:1px solid #50776d;border-radius:9px;background:#15231f;color:#c5dfd6;font-size:10px;font-weight:800;white-space:nowrap}
 .peer-my-evolution-coaching-overview{display:grid;grid-template-columns:1fr 1fr;gap:10px}
 .peer-my-evolution-coaching-overview article{padding:11px;border:1px solid rgba(148,163,184,.1);border-radius:9px;background:#0d141a}
 .peer-my-evolution-coaching-overview article>b{font-size:11px;color:#d5e4df}
