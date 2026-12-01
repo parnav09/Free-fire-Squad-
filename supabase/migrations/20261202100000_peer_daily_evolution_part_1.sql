@@ -53,6 +53,57 @@ create table public.peer_evolution_submissions (
   check ((status = 'draft' and submitted_at is null) or (status = 'submitted' and submitted_at is not null))
 );
 
+create or replace function public.peer_evolution_validate_submission()
+returns trigger
+language plpgsql
+security definer
+set search_path=''
+as $validate$
+declare
+  v_assignment public.peer_evolution_assignments;
+  v_expected text[] := array[
+    'communication','coordination_trade_support','decision_making','positioning',
+    'map_awareness_rotation','role_execution','adaptability_response','team_discipline_review'
+  ];
+  v_key text;
+begin
+  select * into v_assignment
+  from public.peer_evolution_assignments a
+  where a.id=new.assignment_id;
+  if not found
+     or new.day_id<>v_assignment.day_id
+     or new.team_id<>v_assignment.team_id
+     or new.evaluator_user_id<>v_assignment.evaluator_user_id
+     or new.target_user_id<>v_assignment.target_user_id then
+    raise exception 'peer_evolution_submission_assignment_mismatch' using errcode='23514';
+  end if;
+
+  if new.status='submitted' then
+    if jsonb_typeof(new.ratings)<>'object'
+       or not (new.ratings ?& v_expected)
+       or (new.ratings-v_expected)<>'{}'::jsonb then
+      raise exception 'peer_evolution_submitted_rating_must_have_exactly_eight_dimensions' using errcode='22023';
+    end if;
+    for v_key in select unnest(v_expected)
+    loop
+      if jsonb_typeof(new.ratings->v_key)<>'number'
+         or (new.ratings->>v_key)::numeric<0
+         or (new.ratings->>v_key)::numeric>10
+         or trunc((new.ratings->>v_key)::numeric)<>(new.ratings->>v_key)::numeric then
+        raise exception 'peer_evolution_submitted_rating_anchor_invalid' using errcode='22023';
+      end if;
+    end loop;
+  end if;
+  return new;
+end;
+$validate$;
+
+create trigger peer_evolution_submission_validate
+before insert or update on public.peer_evolution_submissions
+for each row execute function public.peer_evolution_validate_submission();
+
+revoke all on function public.peer_evolution_validate_submission() from public,anon,authenticated;
+
 create index peer_evolution_days_team_date_idx on public.peer_evolution_days(team_id, evaluation_date desc);
 create index peer_evolution_assignments_evaluator_idx on public.peer_evolution_assignments(day_id, evaluator_user_id);
 create index peer_evolution_assignments_target_idx on public.peer_evolution_assignments(day_id, target_user_id);
