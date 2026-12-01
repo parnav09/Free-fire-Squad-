@@ -7,7 +7,10 @@ const legacy = readFileSync("supabase/migrations/20261201152641_daily_evolution_
 const retirement = readFileSync("supabase/migrations/20261202130000_retire_legacy_daily_evolution.sql", "utf8");
 const databaseAcceptance = readFileSync("scripts/verify-peer-evolution-part-one-db.sh", "utf8");
 const ui = readFileSync("src/components/PeerDailyEvaluationWorkspace.tsx", "utf8");
-const css = readFileSync("src/components/PeerDailyEvaluationWorkspace.css", "utf8");\nconst activityMigration = readFileSync("supabase/migrations/20261202120000_peer_daily_evolution_reminders_activity.sql", "utf8");\nconst activityUi = readFileSync("src/components/PeerDailyEvaluationOperations.tsx", "utf8");\nconst activityCss = readFileSync("src/components/PeerDailyEvaluationOperations.css", "utf8");
+const css = readFileSync("src/components/PeerDailyEvaluationWorkspace.css", "utf8");
+const activityMigration = readFileSync("supabase/migrations/20261202120000_peer_daily_evolution_reminders_activity.sql", "utf8");
+const activityUi = readFileSync("src/components/PeerDailyEvaluationOperations.tsx", "utf8");
+const activityCss = readFileSync("src/components/PeerDailyEvaluationOperations.css", "utf8");
 
 
 test("Activity Board RPC derives every evaluator status and aggregate from stored submissions", () => {
@@ -15,12 +18,16 @@ test("Activity Board RPC derives every evaluator status and aggregate from store
   const rpcEnd = activityMigration.indexOf("create or replace function public.peer_evolution_get_activity(p_team_id uuid)", rpcStart);
   assert.ok(rpcStart >= 0 && rpcEnd > rpcStart);
   const core = activityMigration.slice(rpcStart, rpcEnd);
-  assert.match(core, /jsonb_array_elements\(d\.roster_snapshot\)/);\n  assert.match(core, /greatest\(0,r\.evaluator_count-1\)::integer as expected/);\n  assert.match(core, /peer_evolution_activity_status\(/);
+  assert.match(core, /jsonb_array_elements\(d\.roster_snapshot\)/);
+  assert.match(core, /greatest\(0,r\.evaluator_count-1\)::integer as expected/);
+  assert.match(core, /peer_evolution_activity_status\(/);
   assert.match(core, /count\(\*\) filter\(where evaluator_status='Not Completed Today'\)::integer as not_completed_evaluators/);
   assert.match(core, /'not_completed_evaluators',totals\.not_completed_evaluators/);
   assert.doesNotMatch(core, /'not_completed_evaluators',0/);
   assert.match(core, /left join public\.peer_evolution_submissions s on s\.assignment_id=a\.id/);
-  assert.match(activityMigration, /select public\.peer_evolution_get_activity_at\(p_team_id,now\(\)\)/);\n  assert.match(activityMigration, /revoke all on function public\.peer_evolution_get_activity_at\(uuid,timestamptz\) from public,anon,authenticated/);\n  assert.match(activityMigration, /grant execute on function public\.peer_evolution_get_activity\(uuid\) to authenticated/);
+  assert.match(activityMigration, /select public\.peer_evolution_get_activity_at\(p_team_id,now\(\)\)/);
+  assert.match(activityMigration, /revoke all on function public\.peer_evolution_get_activity_at\(uuid,timestamptz\) from public,anon,authenticated/);
+  assert.match(activityMigration, /grant execute on function public\.peer_evolution_get_activity\(uuid\) to authenticated/);
 });
 
 test("Activity Board midnight acceptance exercises the aggregate RPC core against real day, assignment and submission rows", () => {
