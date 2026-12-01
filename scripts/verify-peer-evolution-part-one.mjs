@@ -33,9 +33,10 @@ test("Activity Board RPC derives every evaluator status and aggregate from store
 test("Activity Board midnight acceptance exercises the aggregate RPC core against real day, assignment and submission rows", () => {
   assert.match(databaseAcceptance, /peer_evolution_get_activity_at\(old_day\.team_id,midnight-interval '1 second'\)/);
   assert.match(databaseAcceptance, /peer_evolution_get_activity_at\(old_day\.team_id,midnight\)/);
-  assert.match(databaseAcceptance, /not_completed_evaluators'<>'4'/);
-  assert.match(databaseAcceptance, /completed_ratings'<>'1'/);
-  assert.match(databaseAcceptance, /pending_ratings'<>'11'/);
+  assert.match(databaseAcceptance, /expected_not_completed_evaluators=0 or expected_completed_evaluators=0/);
+  assert.match(databaseAcceptance, /not_completed_evaluators\)\:\:integer<>expected_not_completed_evaluators/);
+  assert.match(databaseAcceptance, /completed_ratings\)\:\:integer<>expected_completed_ratings/);
+  assert.match(databaseAcceptance, /pending_ratings\)\:\:integer<>\(expected_ratings-expected_completed_ratings\)/);
   assert.match(databaseAcceptance, /next-day Activity Board must switch to fresh stored cohort totals/);
   assert.match(databaseAcceptance, /not_started_evaluators'<>'4'/);
 });
