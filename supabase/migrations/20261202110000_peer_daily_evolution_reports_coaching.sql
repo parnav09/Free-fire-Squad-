@@ -94,6 +94,8 @@ declare
   v_averages jsonb;
   v_score numeric(6,2);
   v_role jsonb;
+  v_previous_averages jsonb;
+  v_previous_focus text;
   v_feedback jsonb;
   v_recommendations jsonb;
   v_version integer;
@@ -143,6 +145,26 @@ begin
   where r.value->>'user_id'=p_target_user_id::text
   limit 1;
 
+  -- Carry forward only a compatible prior focus (same rubric, role and IGL assignment).
+  select r.dimension_averages into v_previous_averages
+  from public.peer_evolution_report_snapshots r
+  join public.peer_evolution_days previous_day on previous_day.id=r.day_id
+  where r.team_id=v_day.team_id
+    and r.target_user_id=p_target_user_id
+    and previous_day.evaluation_date<v_day.evaluation_date
+    and r.rubric_snapshot->>'rubric_version_id'=v_day.rubric_snapshot->>'rubric_version_id'
+    and r.role_snapshot->>'base_role_key' is not distinct from v_role->>'base_role_key'
+    and r.role_snapshot->>'igl_assignment' is not distinct from v_role->>'igl_assignment'
+  order by previous_day.evaluation_date desc,r.report_version desc
+  limit 1;
+
+  if v_previous_averages is not null then
+    select dimension.key into v_previous_focus
+    from jsonb_each_text(v_previous_averages) dimension
+    order by dimension.value::numeric asc
+    limit 1;
+  end if;
+
   v_feedback := public.peer_evolution_feedback_theme_summary(p_day_id,p_target_user_id);
 
   select coalesce(jsonb_agg(jsonb_build_object(
@@ -151,12 +173,17 @@ begin
     'what_to_improve',c.what_to_improve,
     'why_it_matters',c.why_it_matters,
     'next_match_action',c.next_match_action,
-    'practice_drill',c.practice_drill
+    'practice_drill',c.practice_drill,
+    'role_guidance',coalesce(criteria.value->'role_guidance'->(v_role->>'base_role_key'),'null'::jsonb),
+    'igl_assignment',coalesce(v_role->>'igl_assignment','none'),
+    'previous_focus',coalesce(a.key=v_previous_focus,false)
   ) order by c.dimension_key),'[]'::jsonb)
   into v_recommendations
   from jsonb_each_text(v_averages) a
   join public.peer_evolution_coaching_library c
-    on c.dimension_key=a.key and c.rating_anchor=greatest(0,least(10,round(a.value::numeric)::integer));
+    on c.dimension_key=a.key and c.rating_anchor=greatest(0,least(10,round(a.value::numeric)::integer))
+  left join lateral jsonb_array_elements(v_day.rubric_snapshot->'criteria') criteria(value)
+    on criteria.value->>'dimension_key'=a.key;
 
   select coalesce(max(report_version),0)+1 into v_version
   from public.peer_evolution_report_snapshots
