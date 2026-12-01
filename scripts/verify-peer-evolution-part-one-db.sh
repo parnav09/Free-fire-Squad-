@@ -332,4 +332,114 @@ begin
 end $peer_final$;
 SQL
 
+psql "$DATABASE_URL" -v ON_ERROR_STOP=1 <<'SQL'
+-- Part 10: default IST slots, owner-only schedule control, partial reminders, completion stop and idempotency.
+set role authenticated;
+select set_config('request.jwt.claim.sub','20000000-0000-4000-8000-000000000001',false);
+do $
+declare
+  settings jsonb;
+  now_ist time := date_trunc('minute',now() at time zone 'Asia/Kolkata')::time;
+begin
+  settings:=public.peer_evolution_get_reminder_settings('10000000-0000-4000-8000-000000000001');
+  if settings->>'timezone'<>'Asia/Kolkata' or settings->>'can_edit'<>'true' then
+    raise exception 'owner reminder settings must expose IST and owner edit permission';
+  end if;
+  if settings->'slots'->0->>'time'<>'12:00' or settings->'slots'->1->>'time'<>'15:00' or settings->'slots'->2->>'time'<>'21:00'
+     or not (settings->'slots'->0->>'enabled')::boolean
+     or not (settings->'slots'->1->>'enabled')::boolean
+     or not (settings->'slots'->2->>'enabled')::boolean then
+    raise exception 'all three default IST reminder slots must be enabled at 12:00, 15:00 and 21:00';
+  end if;
+  perform public.peer_evolution_update_reminder_settings(
+    '10000000-0000-4000-8000-000000000001',
+    now_ist,true,(now_ist+interval '1 minute')::time,true,(now_ist+interval '2 minutes')::time,true
+  );
+end $;
+reset role;
+
+-- The evaluator has completed only 1/3 targets at this point. A reminder must still be created.
+select public.peer_evolution_run_reminders();
+select public.peer_evolution_run_reminders();
+do $
+begin
+  if (select count(*) from public.peer_evolution_reminder_deliveries
+      where team_id='10000000-0000-4000-8000-000000000001'
+        and evaluator_user_id='20000000-0000-4000-8000-000000000001')<>1 then
+    raise exception 'partial submissions must still trigger one idempotent reminder';
+  end if;
+  if (select count(*) from public.peer_evolution_in_app_notifications
+      where user_id='20000000-0000-4000-8000-000000000001')<>1 then
+    raise exception 'reminder must create exactly one private in-app notification';
+  end if;
+  if exists(select 1 from public.peer_evolution_in_app_notifications
+      where message ilike '%score%' or message ilike '%rating%' or message ilike '%feedback%') then
+    raise exception 'reminder notification must not contain rating content';
+  end if;
+end $;
+
+-- Complete every remaining N-1 target; later enabled slots must not create another reminder.
+set role authenticated;
+select set_config('request.jwt.claim.sub','20000000-0000-4000-8000-000000000001',false);
+do $
+declare assignment uuid;
+begin
+  for assignment in
+    select a.id from public.peer_evolution_assignments a
+    join public.peer_evolution_days d on d.id=a.day_id
+    where d.team_id='10000000-0000-4000-8000-000000000001'
+      and a.evaluator_user_id=auth.uid()
+      and a.target_user_id<>'20000000-0000-4000-8000-000000000002'
+  loop
+    perform public.peer_evolution_save_submission(
+      assignment,
+      '{"communication":7,"coordination_trade_support":7,"decision_making":7,"positioning":7,"map_awareness_rotation":7,"role_execution":7,"adaptability_response":7,"team_discipline_review":7}'::jsonb,
+      '{}'::jsonb,'','submitted'
+    );
+  end loop;
+  perform public.peer_evolution_update_reminder_settings(
+    '10000000-0000-4000-8000-000000000001',
+    (date_trunc('minute',now() at time zone 'Asia/Kolkata')::time-interval '1 minute')::time,true,
+    date_trunc('minute',now() at time zone 'Asia/Kolkata')::time,true,
+    (date_trunc('minute',now() at time zone 'Asia/Kolkata')::time+interval '1 minute')::time,true
+  );
+end $;
+reset role;
+select public.peer_evolution_run_reminders();
+do $
+declare activity jsonb;
+begin
+  if (select count(*) from public.peer_evolution_reminder_deliveries
+      where team_id='10000000-0000-4000-8000-000000000001'
+        and evaluator_user_id='20000000-0000-4000-8000-000000000001')<>1 then
+    raise exception 'fully completed N-1 evaluator must not receive later reminders';
+  end if;
+  activity:=public.peer_evolution_get_activity('10000000-0000-4000-8000-000000000001');
+  if activity::text like '%ratings%' or activity::text like '%feedback%' or activity::text like '%overall_score%' or activity::text like '%evaluator_user_id%' then
+    raise exception 'completion activity must never expose rating content or evaluator IDs';
+  end if;
+  if not (activity->'participants') @? '$[*] ? (@.status == "Completed Today" && @.completed == 3 && @.expected == 3)' then
+    raise exception 'completion activity must show the full N-1 completion state';
+  end if;
+end $;
+
+-- A non-owner may view settings/activity but cannot alter the reminder schedule.
+set role authenticated;
+select set_config('request.jwt.claim.sub','20000000-0000-4000-8000-000000000002',false);
+do $
+begin
+  if (public.peer_evolution_get_reminder_settings('10000000-0000-4000-8000-000000000001')->>'can_edit')<>'false' then
+    raise exception 'non-owner must not receive schedule edit permission';
+  end if;
+  begin
+    perform public.peer_evolution_update_reminder_settings(
+      '10000000-0000-4000-8000-000000000001','12:00',true,'15:00',true,'21:00',true
+    );
+    raise exception 'non-owner unexpectedly changed reminder settings';
+  exception when insufficient_privilege then null;
+  end;
+end $;
+reset role;
+SQL
+
 echo "PASS peer Daily Evolution: dynamic 4/5/10 rosters, independent ownership, N-1 assignments, three-peer threshold, /80 aggregation, anonymous feedback themes, 88 coaching entries and immutable report versions."
