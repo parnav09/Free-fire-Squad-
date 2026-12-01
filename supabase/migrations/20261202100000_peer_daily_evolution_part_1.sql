@@ -280,6 +280,13 @@ begin
     raise exception 'assignment_not_owned_by_evaluator' using errcode = '42501';
   end if;
 
+  select * into v_existing
+  from public.peer_evolution_submissions s
+  where s.assignment_id = v_assignment.id;
+  if found and v_existing.status = 'submitted' and p_status = 'draft' then
+    raise exception 'submitted_peer_rating_cannot_be_reverted_to_draft' using errcode = '55000';
+  end if;
+
   select * into v_day
   from public.peer_evolution_days d
   where d.id = v_assignment.day_id and d.team_id = v_assignment.team_id;
