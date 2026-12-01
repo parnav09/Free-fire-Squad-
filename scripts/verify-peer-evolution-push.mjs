@@ -13,6 +13,8 @@ const reminderMigration=readFileSync("supabase/migrations/20261202120000_peer_da
 test("Web Push subscriptions are private, RLS-protected and ownership-validated",()=>{
   assert.match(migration,/create table peer_private\.peer_evolution_push_subscriptions/);
   assert.match(migration,/enable row level security/);
+  assert.match(migration,/revoke all on schema peer_private from public, anon, authenticated, service_role/);
+  assert.doesNotMatch(migration,/grant (?:usage|select|insert|update|delete)[^;]*peer_private/i);
   assert.match(migration,/revoke all on peer_private\.peer_evolution_push_subscriptions from public,anon,authenticated,service_role/);
   assert.match(migration,/active_player_membership_required/);
   assert.match(migration,/push_endpoint_owned_by_another_user/);
