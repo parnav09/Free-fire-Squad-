@@ -42,7 +42,7 @@ try{
     assert.deepEqual(statusLabels.map(label=>label.trim()),["Completed","In Progress","Not Started","Not Completed"],viewport.name+" status card labels/order must remain canonical");
     const statusGridText=await statusGrid.textContent()??"";
     assert.equal(statusGridText.includes("\\n"),false,viewport.name+" status grid must not render a literal backslash-n");
-    const statusColumns=await statusGrid.evaluate(el=>getComputedStyle(el).gridTemplateColumns.split(/\\s+/).filter(Boolean).length);
+    const statusColumns=await statusGrid.evaluate(el=>getComputedStyle(el).gridTemplateColumns.split(/\s+/).filter(Boolean).length);
     assert.equal(statusColumns,viewport.width<=640?2:4,viewport.name+" Activity Board status grid column count");
     const metrics=await page.evaluate(()=>({
       width:window.innerWidth,
