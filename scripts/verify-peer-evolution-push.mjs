@@ -67,6 +67,7 @@ test("Edge Function authenticates users, verifies scheduler secret and sends VAP
   assert.match(edge,/peer_evolution_unregister_push_subscription/);
   assert.match(edge,/peer_evolution_claim_push_deliveries/);
   assert.match(edge,/peer_evolution_record_push_result/);
+  assert.ok(edge.indexOf("peer_evolution_claim_push_deliveries") < edge.indexOf("vapid_configuration_missing"),"worker must claim due deliveries before recording missing-VAPID failures for retry/fallback");
   assert.match(edge,/statusCode === 404 \|\| statusCode === 410/);
   assert.doesNotMatch(edge,/VITE_WEB_PUSH_VAPID_PRIVATE_KEY/);
 });

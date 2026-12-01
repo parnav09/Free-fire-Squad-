@@ -118,19 +118,33 @@ async function handleScheduledDelivery(req: Request) {
     return json(401, { error: "invalid_scheduler_credential" });
   }
 
-  const vapidPublic = Deno.env.get("PEER_EVOLUTION_VAPID_PUBLIC_KEY") ?? "";
-  const vapidPrivate = Deno.env.get("PEER_EVOLUTION_VAPID_PRIVATE_KEY") ?? "";
-  const vapidSubject = Deno.env.get("PEER_EVOLUTION_VAPID_SUBJECT") ?? "";
-  if (!vapidPublic || !vapidPrivate || !vapidSubject) {
-    return json(503, { error: "vapid_configuration_missing" });
-  }
-
-  webpush.setVapidDetails(vapidSubject, vapidPublic, vapidPrivate);
   const admin = adminClient();
   const { data, error } = await admin.rpc("peer_evolution_claim_push_deliveries", { p_limit: 50 });
   if (error) return json(500, { error: "push_queue_claim_failed" });
 
   const deliveries = Array.isArray(data) ? data : [];
+  const vapidPublic = Deno.env.get("PEER_EVOLUTION_VAPID_PUBLIC_KEY") ?? "";
+  const vapidPrivate = Deno.env.get("PEER_EVOLUTION_VAPID_PRIVATE_KEY") ?? "";
+  const vapidSubject = Deno.env.get("PEER_EVOLUTION_VAPID_SUBJECT") ?? "";
+  if (!vapidPublic || !vapidPrivate || !vapidSubject) {
+    let recorded = 0;
+    for (const delivery of deliveries) {
+      const result = await admin.rpc("peer_evolution_record_push_result", {
+        p_delivery_id: delivery.delivery_id,
+        p_success: false,
+        p_error: "vapid_configuration_missing",
+        p_permanent_failure: false,
+      });
+      if (!result.error) recorded++;
+    }
+    return json(503, {
+      error: "vapid_configuration_missing",
+      claimed: deliveries.length,
+      retried_or_fallback: recorded,
+    });
+  }
+
+  webpush.setVapidDetails(vapidSubject, vapidPublic, vapidPrivate);
   let sent = 0;
   let retriedOrFallback = 0;
 
