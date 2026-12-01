@@ -202,11 +202,14 @@ begin
     '{"communication":8,"coordination_trade_support":8,"decision_making":7,"positioning":6,"map_awareness_rotation":8,"role_execution":7,"adaptability_response":8,"team_discipline_review":7}'::jsonb,
     '{"communication":"clear calls"}'::jsonb,'edited teammate feedback','submitted'
   );
-  if (select count(*) from public.peer_evolution_submissions where assignment_id=assignment)<>1 then
+end $;
+reset role;
+do $
+begin
+  if (select count(*) from public.peer_evolution_submissions)<>1 then
     raise exception 'editing must not create a second evaluator-target submission';
   end if;
-end $$;
-reset role;
+end $;
 
 -- A different evaluator cannot submit against another player's assignment.
 select set_config('test.foreign_assignment_id',(
@@ -263,12 +266,9 @@ select set_config('request.jwt.claim.sub','20000000-0000-4000-8000-000000000003'
 do $$
 declare assignment uuid;
 begin
-  select a.id into assignment
-  from public.peer_evolution_assignments a
-  join public.peer_evolution_days d on d.id=a.day_id
-  where d.team_id='10000000-0000-4000-8000-000000000001'
-    and a.evaluator_user_id=auth.uid()
-    and a.target_user_id='20000000-0000-4000-8000-000000000002';
+  select assignment_id into assignment
+  from public.peer_evolution_get_my_assignments('10000000-0000-4000-8000-000000000001')
+  where target_display_name='Player 2';
   perform public.peer_evolution_save_submission(
     assignment,
     '{"communication":8,"coordination_trade_support":8,"decision_making":8,"positioning":8,"map_awareness_rotation":8,"role_execution":8,"adaptability_response":8,"team_discipline_review":8}'::jsonb,
@@ -289,12 +289,9 @@ select set_config('request.jwt.claim.sub','20000000-0000-4000-8000-000000000004'
 do $$
 declare assignment uuid;
 begin
-  select a.id into assignment
-  from public.peer_evolution_assignments a
-  join public.peer_evolution_days d on d.id=a.day_id
-  where d.team_id='10000000-0000-4000-8000-000000000001'
-    and a.evaluator_user_id=auth.uid()
-    and a.target_user_id='20000000-0000-4000-8000-000000000002';
+  select assignment_id into assignment
+  from public.peer_evolution_get_my_assignments('10000000-0000-4000-8000-000000000001')
+  where target_display_name='Player 2';
   perform public.peer_evolution_save_submission(
     assignment,
     '{"communication":9,"coordination_trade_support":9,"decision_making":9,"positioning":9,"map_awareness_rotation":9,"role_execution":9,"adaptability_response":9,"team_discipline_review":9}'::jsonb,
@@ -344,12 +341,9 @@ select set_config('request.jwt.claim.sub','20000000-0000-4000-8000-000000000001'
 do $$
 declare assignment uuid;
 begin
-  select a.id into assignment
-  from public.peer_evolution_assignments a
-  join public.peer_evolution_days d on d.id=a.day_id
-  where d.team_id='10000000-0000-4000-8000-000000000001'
-    and a.evaluator_user_id=auth.uid()
-    and a.target_user_id='20000000-0000-4000-8000-000000000002';
+  select assignment_id into assignment
+  from public.peer_evolution_get_my_assignments('10000000-0000-4000-8000-000000000001')
+  where target_display_name='Player 2';
   perform public.peer_evolution_save_submission(
     assignment,
     '{"communication":7,"coordination_trade_support":8,"decision_making":7,"positioning":6,"map_awareness_rotation":8,"role_execution":7,"adaptability_response":8,"team_discipline_review":7}'::jsonb,
@@ -431,11 +425,8 @@ do $$
 declare assignment uuid;
 begin
   for assignment in
-    select a.id from public.peer_evolution_assignments a
-    join public.peer_evolution_days d on d.id=a.day_id
-    where d.team_id='10000000-0000-4000-8000-000000000001'
-      and a.evaluator_user_id=auth.uid()
-      and a.target_user_id<>'20000000-0000-4000-8000-000000000002'
+    select assignment_id from public.peer_evolution_get_my_assignments('10000000-0000-4000-8000-000000000001')
+    where target_display_name<>'Player 2'
   loop
     perform public.peer_evolution_save_submission(
       assignment,
@@ -476,23 +467,22 @@ do $$
 declare assignment uuid;
   local_now time := date_trunc('minute',now() at time zone 'Asia/Kolkata')::time;
 begin
-  select a.id into assignment from public.peer_evolution_assignments a
-  where a.team_id='10000000-0000-4000-8000-000000000002' and a.evaluator_user_id=auth.uid()
-  order by a.target_member_id limit 1;
+  select assignment_id into assignment from public.peer_evolution_get_my_assignments('10000000-0000-4000-8000-000000000002')
+  order by target_player_number limit 1;
   perform public.peer_evolution_save_submission(assignment,
     '{"communication":7,"coordination_trade_support":7,"decision_making":7,"positioning":7,"map_awareness_rotation":7,"role_execution":7,"adaptability_response":7,"team_discipline_review":7}'::jsonb,
     '{}'::jsonb,'','submitted');
-  select a.id into assignment from public.peer_evolution_assignments a
-  where a.team_id='10000000-0000-4000-8000-000000000003' and a.evaluator_user_id=auth.uid()
-  order by a.target_member_id limit 1;
+  select assignment_id into assignment from public.peer_evolution_get_my_assignments('10000000-0000-4000-8000-000000000003')
+  order by target_player_number limit 1;
   perform public.peer_evolution_save_submission(assignment,
     '{"communication":7,"coordination_trade_support":7,"decision_making":7,"positioning":7,"map_awareness_rotation":7,"role_execution":7,"adaptability_response":7,"team_discipline_review":7}'::jsonb,
     '{}'::jsonb,'','submitted');
-  update public.peer_evolution_reminder_settings
-  set slot_1_time=local_now,slot_1_enabled=true,
-      slot_2_time=(local_now+interval '1 minute')::time,slot_2_enabled=true,
-      slot_3_time=(local_now+interval '2 minutes')::time,slot_3_enabled=true
-  where team_id in ('10000000-0000-4000-8000-000000000002','10000000-0000-4000-8000-000000000003');
+  perform public.peer_evolution_update_reminder_settings(
+    '10000000-0000-4000-8000-000000000002',local_now,true,(local_now+interval '1 minute')::time,true,(local_now+interval '2 minutes')::time,true
+  );
+  perform public.peer_evolution_update_reminder_settings(
+    '10000000-0000-4000-8000-000000000003',local_now,true,(local_now+interval '1 minute')::time,true,(local_now+interval '2 minutes')::time,true
+  );
 end $$;
 reset role;
 select public.peer_evolution_run_reminders(date_trunc('minute',now() at time zone 'Asia/Kolkata')::time);
@@ -513,12 +503,11 @@ declare assignment uuid;
   local_now time := date_trunc('minute',now() at time zone 'Asia/Kolkata')::time;
 begin
   for assignment in
-    select a.id from public.peer_evolution_assignments a
-    where a.team_id in (
-      '10000000-0000-4000-8000-000000000002',
-      '10000000-0000-4000-8000-000000000003'
-    ) and a.evaluator_user_id=auth.uid()
-      and not exists(select 1 from public.peer_evolution_submissions s where s.assignment_id=a.id)
+    select assignment_id from public.peer_evolution_get_my_assignments('10000000-0000-4000-8000-000000000002')
+    where status<>'submitted'
+    union all
+    select assignment_id from public.peer_evolution_get_my_assignments('10000000-0000-4000-8000-000000000003')
+    where status<>'submitted'
   loop
     perform public.peer_evolution_save_submission(
       assignment,
@@ -526,13 +515,11 @@ begin
       '{}'::jsonb,'','submitted'
     );
   end loop;
-  update public.peer_evolution_reminder_settings
-  set slot_1_time=(local_now-interval '1 minute')::time,slot_1_enabled=true,
-      slot_2_time=local_now,slot_2_enabled=true,
-      slot_3_time=(local_now+interval '1 minute')::time,slot_3_enabled=true
-  where team_id in (
-    '10000000-0000-4000-8000-000000000002',
-    '10000000-0000-4000-8000-000000000003'
+  perform public.peer_evolution_update_reminder_settings(
+    '10000000-0000-4000-8000-000000000002',(local_now-interval '1 minute')::time,true,local_now,true,(local_now+interval '1 minute')::time,true
+  );
+  perform public.peer_evolution_update_reminder_settings(
+    '10000000-0000-4000-8000-000000000003',(local_now-interval '1 minute')::time,true,local_now,true,(local_now+interval '1 minute')::time,true
   );
 end $$;
 reset role;
