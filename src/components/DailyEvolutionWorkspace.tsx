@@ -46,8 +46,8 @@ export default function DailyEvolutionWorkspace({client,teamId,members,userId,me
  const evaluationByPlayer=useMemo(()=>new Map(evaluations.map(e=>[e.player_member_id,e])),[evaluations]);
  const selectedMember=activeMembers.find(m=>m.id===selectedMemberId)??activeMembers[0]??null;
  const selectedAssignment=selectedMember?assignmentByMember.get(selectedMember.id):undefined;
- const selectedRole=roleKey(selectedAssignment?.base_role_key??selectedMember?.assigned_role);
- const selectedIgl=selectedAssignment?.igl_assignment??(String(selectedMember?.assigned_role||"").toLowerCase()==="sniper + igl"?"primary":"none");
+ const selectedRole=roleKey(selectedEvaluation?.role_snapshot?.rubric_role_key??selectedAssignment?.base_role_key??selectedMember?.assigned_role);
+ const selectedIgl=selectedEvaluation?.role_snapshot?.igl_assignment??selectedAssignment?.igl_assignment??(String(selectedMember?.assigned_role||"").toLowerCase()==="sniper + igl"?"primary":"none");
  const selectedEvaluation=selectedMember?evaluationByPlayer.get(selectedMember.id)??null:null;
  const selectedSnapshotCriteria=(selectedEvaluation?.rubric_snapshot?.criteria??[]) as Criterion[];
  const roleWeightSet=weightSets.find(s=>s.role_key===selectedRole&&s.rubric_version_id===activeVersion?.id&&s.lifecycle_status==="active");
@@ -56,7 +56,7 @@ export default function DailyEvolutionWorkspace({client,teamId,members,userId,me
  const canReview=membershipRole==="owner"||membershipRole==="coach"||assignments.some(a=>a.team_member_id===members.find(m=>m.user_id===userId)?.id&&a.igl_assignment!=="none");
  const isCompleted=selectedEvaluation?.status==="completed";
  const canEditDraft=!selectedEvaluation||selectedEvaluation.status==="draft"&&selectedEvaluation.created_by===userId;
- const hasConfig=!!activeVersion&&!!roleWeightSet&&currentCriteria.length===8;
+ const hasConfig=selectedEvaluation?.status==="draft"&&currentCriteria.length===8||!!activeVersion&&!!roleWeightSet&&currentCriteria.length===8;
  const ratedCount=currentCriteria.filter(c=>ratings[c.dimension_key]!==undefined&&ratings[c.dimension_key]!=="").length;
  const simpleAverage=useMemo(()=>{const values=Object.values(ratings).filter(v=>v!=="").map(Number);return values.length?values.reduce((a,b)=>a+b,0)/values.length:null;},[ratings]);
  const weightedAverage=useMemo(()=>{let total=0,den=0;currentCriteria.forEach(c=>{const v=ratings[c.dimension_key];const w=Number(c.weight_basis_points??selectedWeights[c.dimension_key]??0);if(v!==undefined&&v!==""&&w>0){total+=Number(v)*w;den+=w;}});return den?total/den:null;},[ratings,currentCriteria,selectedWeights]);
