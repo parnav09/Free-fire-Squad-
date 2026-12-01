@@ -143,6 +143,8 @@ test("My Evolution is a separate navigation destination with a read-only report 
   assert.match(dashboard,/CONTINUED FOCUS FROM PREVIOUS COMPATIBLE REPORT/);
   assert.match(dashboard,/PRACTICE DRILL|Suggested drill/);
   assert.match(dashboard,/DIMENSION TRENDS/);
+  assert.match(dashboard,/Sustained improvement/);
+  assert.match(dashboard,/Insufficient history/);
   assert.doesNotMatch(dashboard,/at least three teammates/);
   assert.doesNotMatch(dashboard,/evaluator_user_id|peer_evolution_submissions|peer_evolution_assignments/);
 });
