@@ -44,7 +44,7 @@ test("Activity Board midnight acceptance exercises the aggregate RPC core agains
 
 test("Activity Board has exactly four named status cards and no literal newline artifact", () => {
   const gridStart = activityUi.indexOf('<div className="peer-operations-aggregate-grid">');
-  const gridEnd = activityUi.indexOf("</div>\\n    </div>}", gridStart);
+  const gridEnd = activityUi.indexOf("</div>" + String.fromCharCode(10) + "    </div>}", gridStart);
   assert.ok(gridStart >= 0 && gridEnd > gridStart, "status-card grid markup must be present");
   const gridMarkup = activityUi.slice(gridStart, gridEnd);
   const cards = gridMarkup.split(String.fromCharCode(10)).filter(line => line.includes("<div><b>{activity."));
