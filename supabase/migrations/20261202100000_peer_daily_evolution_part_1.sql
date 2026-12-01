@@ -106,7 +106,7 @@ begin
 
   select tm.id into v_member_id
   from public.team_members tm
-  where tm.team_id = p_team_id and tm.user_id = v_user_id and tm.status = 'active'
+  where tm.team_id = p_team_id and tm.user_id = v_user_id and tm.status = 'active' and tm.player_number is not null
   limit 1;
   if v_member_id is null then
     raise exception 'active_team_membership_required' using errcode = '42501';
@@ -114,7 +114,7 @@ begin
 
   select count(*) into v_member_count
   from public.team_members tm
-  where tm.team_id = p_team_id and tm.status = 'active';
+  where tm.team_id = p_team_id and tm.status = 'active' and tm.player_number is not null;
   if v_member_count < 4 or v_member_count > 10 then
     raise exception 'peer_evolution_requires_4_to_10_active_players' using errcode = '22023';
   end if;
@@ -162,7 +162,7 @@ begin
   from public.team_members tm
   left join public.team_player_role_assignments ra
     on ra.team_member_id = tm.id and ra.team_id = tm.team_id
-  where tm.team_id = p_team_id and tm.status = 'active';
+  where tm.team_id = p_team_id and tm.status = 'active' and tm.player_number is not null;
 
   insert into public.peer_evolution_days(
     team_id, evaluation_date, timezone, roster_snapshot, rubric_version_id, rubric_snapshot, created_by
