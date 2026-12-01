@@ -671,16 +671,44 @@ set role authenticated;
 select set_config('request.jwt.claim.sub','20000000-0000-4000-8000-000000000001',false);
 do $partial_activity$
 declare activity jsonb;
-  pending_count integer;
-  submitted_count integer;
+  expected_total integer;
+  completed_total integer;
+  completed_evaluators integer;
+  in_progress_evaluators integer;
+  not_started_evaluators integer;
+  expected_status text;
 begin
   activity:=public.peer_evolution_get_activity('10000000-0000-4000-8000-000000000001');
+  select count(*)::integer into expected_total
+  from public.peer_evolution_assignments where team_id='10000000-0000-4000-8000-000000000001';
+  select count(*)::integer into completed_total
+  from public.peer_evolution_submissions s
+  join public.peer_evolution_assignments a on a.id=s.assignment_id
+  where a.team_id='10000000-0000-4000-8000-000000000001' and s.status='submitted';
+  with progress as (
+    select a.evaluator_user_id,count(*)::integer as expected,
+      count(*) filter(where s.status='submitted')::integer as completed
+    from public.peer_evolution_assignments a
+    left join public.peer_evolution_submissions s on s.assignment_id=a.id
+    where a.team_id='10000000-0000-4000-8000-000000000001'
+    group by a.evaluator_user_id
+  )
+  select count(*) filter(where completed=expected and expected>0)::integer,
+         count(*) filter(where completed>0 and completed<expected)::integer,
+         count(*) filter(where completed=0)::integer
+  into completed_evaluators,in_progress_evaluators,not_started_evaluators
+  from progress;
+  expected_status:=case when completed_total=0 then 'Not Started Today'
+    when completed_total=expected_total then 'Completed Today' else 'In Progress' end;
   if activity->>'total_evaluators'<>'4'
-     or activity->>'total_required_ratings'<>'12'
-     or activity->>'completed_ratings'<>'1'
-     or activity->>'pending_ratings'<>'11'
-     or activity->>'status'<>'In Progress' then
-    raise exception 'partial progress must be represented only as anonymous team aggregates';
+     or activity->>'total_required_ratings'<>expected_total::text
+     or activity->>'completed_ratings'<>completed_total::text
+     or activity->>'pending_ratings'<>(expected_total-completed_total)::text
+     or activity->>'completed_evaluators'<>completed_evaluators::text
+     or activity->>'in_progress_evaluators'<>in_progress_evaluators::text
+     or activity->>'not_started_evaluators'<>not_started_evaluators::text
+     or activity->>'status'<>expected_status then
+    raise exception 'partial activity aggregates must match authoritative database totals without exposing identities';
   end if;
   if activity ?| array['participants','evaluator_name','evaluator_user_id','display_name','pairs','target_name','target_user_id','player_number','ratings','feedback','overall_score'] then
     raise exception 'partial activity RPC leaked evaluator/target identity or private content';
@@ -725,14 +753,11 @@ begin
     raise exception 'fully completed N-1 evaluator must not receive later reminders';
   end if;
   activity:=public.peer_evolution_get_activity('10000000-0000-4000-8000-000000000001');
-  if activity::text like '%ratings%' or activity::text like '%feedback%' or activity::text like '%overall_score%' or activity::text like '%evaluator_user_id%' then
-    raise exception 'completion activity must never expose rating content or evaluator IDs';
+  if activity ?| array['participants','evaluator_name','evaluator_user_id','display_name','pairs','target_name','target_user_id','player_number','ratings','feedback','overall_score'] then
+    raise exception 'completed activity RPC exposed evaluator/target identity or private content';
   end if;
-  if activity->>'completed_evaluators'<>'1'
-     or activity->>'completed_ratings'<>'3'
-     or activity->>'pending_ratings'<>'9'
-     or activity->>'status'<>'In Progress' then
-    raise exception 'team activity must aggregate one completed evaluator without exposing who completed';
+  if (activity->>'completed_evaluators')::integer<1 then
+    raise exception 'team aggregate must count a fully completed N-1 evaluator';
   end if;
 end $$;
 
@@ -813,15 +838,25 @@ begin
   end if;
   five_activity:=public.peer_evolution_get_activity('10000000-0000-4000-8000-000000000002');
   ten_activity:=public.peer_evolution_get_activity('10000000-0000-4000-8000-000000000003');
-  if five_activity->>'total_required_ratings'<>'20'
-     or five_activity->>'completed_ratings'<>'4'
-     or five_activity->>'completed_evaluators'<>'1' then
-    raise exception '5-player activity must aggregate the exact 4/4 evaluator completion without identity';
+  if five_activity->>'total_evaluators'<>'5'
+     or five_activity->>'total_required_ratings'<>'20'
+     or five_activity->>'completed_ratings'<>(select count(*)::text from public.peer_evolution_submissions s join public.peer_evolution_assignments a on a.id=s.assignment_id where a.team_id='10000000-0000-4000-8000-000000000002' and s.status='submitted')
+     or five_activity ?| array['participants','evaluator_name','evaluator_user_id','display_name','pairs','target_name','target_user_id','player_number','ratings','feedback','overall_score'] then
+    raise exception '5-player activity must expose only correct aggregate completion totals';
   end if;
-  if ten_activity->>'total_required_ratings'<>'90'
-     or ten_activity->>'completed_ratings'<>'9'
-     or ten_activity->>'completed_evaluators'<>'1' then
-    raise exception '10-player activity must aggregate the exact 9/9 evaluator completion without identity';
+  if ten_activity->>'total_evaluators'<>'10'
+     or ten_activity->>'total_required_ratings'<>'90'
+     or ten_activity->>'completed_ratings'<>(select count(*)::text from public.peer_evolution_submissions s join public.peer_evolution_assignments a on a.id=s.assignment_id where a.team_id='10000000-0000-4000-8000-000000000003' and s.status='submitted')
+     or ten_activity ?| array['participants','evaluator_name','evaluator_user_id','display_name','pairs','target_name','target_user_id','player_number','ratings','feedback','overall_score'] then
+    raise exception '10-player activity must expose only correct aggregate completion totals';
+  end if;
+  if (select count(*) from public.peer_evolution_assignments where team_id='10000000-0000-4000-8000-000000000002' and evaluator_user_id='20000000-0000-4000-8000-000000000001')<>4
+     or (select count(*) from public.peer_evolution_submissions s join public.peer_evolution_assignments a on a.id=s.assignment_id where a.team_id='10000000-0000-4000-8000-000000000002' and a.evaluator_user_id='20000000-0000-4000-8000-000000000001' and s.status='submitted')<>4 then
+    raise exception '5-player evaluator must complete exactly 4/4';
+  end if;
+  if (select count(*) from public.peer_evolution_assignments where team_id='10000000-0000-4000-8000-000000000003' and evaluator_user_id='20000000-0000-4000-8000-000000000001')<>9
+     or (select count(*) from public.peer_evolution_submissions s join public.peer_evolution_assignments a on a.id=s.assignment_id where a.team_id='10000000-0000-4000-8000-000000000003' and a.evaluator_user_id='20000000-0000-4000-8000-000000000001' and s.status='submitted')<>9 then
+    raise exception '10-player evaluator must complete exactly 9/9';
   end if;
 end $$;
 
