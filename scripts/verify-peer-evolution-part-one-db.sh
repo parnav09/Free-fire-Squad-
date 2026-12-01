@@ -15,7 +15,7 @@ $$;
 grant usage on schema auth to authenticated;
 grant execute on function auth.uid() to authenticated;
 
-create table public.teams(id uuid primary key);
+create table public.teams(id uuid primary key,owner_id uuid references auth.users(id),deletion_scheduled_at timestamptz);
 create table public.team_members(
   id uuid primary key,
   team_id uuid not null references public.teams(id),
@@ -59,10 +59,10 @@ create table public.team_player_role_assignments(
 );
 insert into auth.users(id)
 select ('20000000-0000-4000-8000-'||lpad(n::text,12,'0'))::uuid from generate_series(1,10) n;
-insert into public.teams(id) values
- ('10000000-0000-4000-8000-000000000001'),
- ('10000000-0000-4000-8000-000000000002'),
- ('10000000-0000-4000-8000-000000000003');
+insert into public.teams(id,owner_id) values
+ ('10000000-0000-4000-8000-000000000001','20000000-0000-4000-8000-000000000001'),
+ ('10000000-0000-4000-8000-000000000002','20000000-0000-4000-8000-000000000001'),
+ ('10000000-0000-4000-8000-000000000003','20000000-0000-4000-8000-000000000001');
 insert into public.team_members(id,team_id,user_id,player_number,status,membership_role,display_name,assigned_role)
 select
  ('30000000-0000-4000-8000-'||lpad((t.n*100+m.n)::text,12,'0'))::uuid,
@@ -88,6 +88,7 @@ SQL
 
 psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f "$ROOT/supabase/migrations/20261202100000_peer_daily_evolution_part_1.sql"
 psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f "$ROOT/supabase/migrations/20261202110000_peer_daily_evolution_reports_coaching.sql"
+psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f "$ROOT/supabase/migrations/20261202120000_peer_daily_evolution_reminders_activity.sql"
 
 psql "$DATABASE_URL" -v ON_ERROR_STOP=1 <<'SQL'
 set role authenticated;
