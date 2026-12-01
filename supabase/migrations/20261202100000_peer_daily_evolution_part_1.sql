@@ -194,6 +194,7 @@ begin
   join public.rubric_editor_criteria c
     on c.rubric_version_id = rv.id and c.team_id = rv.team_id
   where rv.team_id = p_team_id and rv.lifecycle_status = 'active'
+    and (rv.effective_from is null or rv.effective_from <= now())
   group by rv.id, rv.version_number, rv.title
   order by rv.version_number desc
   limit 1;
