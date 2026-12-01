@@ -897,7 +897,7 @@ begin
 end $$;
 reset role;
 set role postgres;
-\\i "$ROOT/supabase/migrations/20261202130000_retire_legacy_daily_evolution.sql"
+\i "$ROOT/supabase/migrations/20261202130000_retire_legacy_daily_evolution.sql"
 
 do $
 begin
