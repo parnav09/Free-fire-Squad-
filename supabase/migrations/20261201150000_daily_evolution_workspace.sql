@@ -381,7 +381,7 @@ end;
 $$;
 
 drop trigger if exists daily_evolution_immutable_guard on public.daily_evolution_evaluations;
-create trigger daily_evolution_immutable_guard before update or delete on public.daily_evolution_evaluations
+create trigger daily_evolution_immutable_guard before update on public.daily_evolution_evaluations
 for each row execute function public.daily_evolution_guard_completed();
 
 create or replace function public.daily_evolution_guard_rating_mutation()
@@ -398,7 +398,7 @@ end;
 $$;
 
 drop trigger if exists daily_evolution_ratings_guard on public.daily_evolution_ratings;
-create trigger daily_evolution_ratings_guard before insert or update or delete on public.daily_evolution_ratings
+create trigger daily_evolution_ratings_guard before insert or update on public.daily_evolution_ratings
 for each row execute function public.daily_evolution_guard_rating_mutation();
 
 create or replace function public.daily_evolution_reviews_immutable()
@@ -410,7 +410,7 @@ end;
 $$;
 
 drop trigger if exists daily_evolution_reviews_immutable on public.daily_evolution_reviews;
-create trigger daily_evolution_reviews_immutable before update or delete on public.daily_evolution_reviews
+create trigger daily_evolution_reviews_immutable before update on public.daily_evolution_reviews
 for each row execute function public.daily_evolution_reviews_immutable();
 
 revoke all on function public.daily_evolution_guard_completed() from public,anon,authenticated;
