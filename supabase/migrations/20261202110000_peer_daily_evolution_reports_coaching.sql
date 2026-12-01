@@ -266,14 +266,15 @@ declare
   v_count integer;
   v_first jsonb;
   v_last jsonb;
-  v_latest_date date;
-  v_earliest_date date;
   v_strongest text;
   v_focus text;
   v_improved text;
   v_stable text;
   v_weakness text;
-  v_result jsonb;
+  v_up_steps integer := 0;
+  v_down_steps integer := 0;
+  v_intervals integer := 0;
+  v_sustained_change text := 'insufficient_history';
 begin
   if p_window_days not in (7,30) then raise exception 'trend_window_must_be_7_or_30_days'; end if;
   if not exists(select 1 from public.team_members tm where tm.team_id=p_team_id and tm.user_id=auth.uid() and tm.status='active') then
@@ -301,9 +302,8 @@ begin
   select count(*),
     (array_agg(jsonb_build_object('date',evaluation_date,'overall_score',overall_score,'dimension_averages',dimension_averages) order by evaluation_date asc))[1],
     (array_agg(jsonb_build_object('date',evaluation_date,'overall_score',overall_score,'dimension_averages',dimension_averages) order by evaluation_date desc))[1],
-    min(evaluation_date),max(evaluation_date),
     jsonb_agg(jsonb_build_object('date',evaluation_date,'overall_score',overall_score,'dimension_averages',dimension_averages) order by evaluation_date asc)
-  into v_count,v_first,v_last,v_earliest_date,v_latest_date,v_reports
+  into v_count,v_first,v_last,v_reports
   from latest;
 
   if coalesce(v_count,0)<2 then
@@ -312,16 +312,17 @@ begin
 
   select key into v_strongest from jsonb_each_text(v_last->'dimension_averages') order by value::numeric desc limit 1;
   select key into v_focus from jsonb_each_text(v_last->'dimension_averages') order by value::numeric asc limit 1;
-  select current_dim.key into v_improved
-  from jsonb_each_text(v_last->'dimension_averages') as current_dim(key,value)
-  order by (current_dim.value::numeric - coalesce((v_first->'dimension_averages'->>current_dim.key)::numeric,current_dim.value::numeric)) desc
-  limit 1;
-  select current_dim.key into v_stable
-  from jsonb_each_text(v_last->'dimension_averages') as current_dim(key,value)
-  order by abs(current_dim.value::numeric - coalesce((v_first->'dimension_averages'->>current_dim.key)::numeric,current_dim.value::numeric)) asc
-  limit 1;
 
   if v_count>=3 then
+    select current_dim.key into v_improved
+    from jsonb_each_text(v_last->'dimension_averages') as current_dim(key,value)
+    order by (current_dim.value::numeric - coalesce((v_first->'dimension_averages'->>current_dim.key)::numeric,current_dim.value::numeric)) desc
+    limit 1;
+    select current_dim.key into v_stable
+    from jsonb_each_text(v_last->'dimension_averages') as current_dim(key,value)
+    order by abs(current_dim.value::numeric - coalesce((v_first->'dimension_averages'->>current_dim.key)::numeric,current_dim.value::numeric)) asc
+    limit 1;
+
     with latest as (
       select distinct on (r.day_id) r.*,d.evaluation_date
       from public.peer_evolution_report_snapshots r
@@ -338,6 +339,34 @@ begin
       group by k.key
     )
     select key into v_weakness from averages order by average_value asc limit 1;
+
+    with latest as (
+      select distinct on (r.day_id) r.overall_score,d.evaluation_date
+      from public.peer_evolution_report_snapshots r
+      join public.peer_evolution_days d on d.id=r.day_id
+      where r.team_id=p_team_id and r.target_user_id=auth.uid()
+        and d.evaluation_date >= (now() at time zone 'Asia/Kolkata')::date-(p_window_days-1)
+        and r.rubric_snapshot->>'rubric_version_id'=v_reference_rubric
+        and r.role_snapshot->>'base_role_key' is not distinct from v_reference_role
+        and r.role_snapshot->>'igl_assignment' is not distinct from v_reference_igl
+      order by r.day_id,r.report_version desc
+    ), ordered as (
+      select overall_score,lag(overall_score) over(order by evaluation_date) as previous_score
+      from latest
+    )
+    select count(*) filter(where previous_score is not null and overall_score>previous_score),
+      count(*) filter(where previous_score is not null and overall_score<previous_score),
+      count(*) filter(where previous_score is not null)
+    into v_up_steps,v_down_steps,v_intervals
+    from ordered;
+
+    if v_intervals>=2 and v_up_steps>=ceil(v_intervals*0.67) and (v_last->>'overall_score')::numeric>(v_first->>'overall_score')::numeric then
+      v_sustained_change:='sustained_improvement';
+    elsif v_intervals>=2 and v_down_steps>=ceil(v_intervals*0.67) and (v_last->>'overall_score')::numeric<(v_first->>'overall_score')::numeric then
+      v_sustained_change:='sustained_decline';
+    else
+      v_sustained_change:='mixed_or_fluctuating';
+    end if;
   end if;
 
   return jsonb_build_object(
@@ -345,6 +374,7 @@ begin
     'insights',jsonb_build_object(
       'strongest_dimension',v_strongest,'most_improved_dimension',v_improved,
       'repeated_weakness',v_weakness,'stable_area',v_stable,'current_focus',v_focus,
+      'sustained_change',v_sustained_change,
       'overall_change',round((v_last->>'overall_score')::numeric-(v_first->>'overall_score')::numeric,2)
     ),
     'goal',jsonb_build_object(
