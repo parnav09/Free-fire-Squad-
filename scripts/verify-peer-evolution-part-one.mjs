@@ -19,6 +19,9 @@ test("the canonical eight rubric dimension identifiers are enforced", () => {
     assert.ok(migration.includes("'" + key + "'"));
   }
   assert.match(migration, /peer_evolution_active_eight_dimension_rubric_required/);
+  assert.match(migration, /peer_evolution_validate_submission/);
+  assert.match(migration, /peer_evolution_submitted_rating_must_have_exactly_eight_dimensions/);
+  assert.match(migration, /peer_evolution_submission_assignment_mismatch/);
   assert.match(migration, /rubric_editor_rubrics r/);
   assert.match(migration, /team_performance/);
   assert.match(migration, /case when ra\.confirmed_at is not null then ra\.base_role_key else null end/);
