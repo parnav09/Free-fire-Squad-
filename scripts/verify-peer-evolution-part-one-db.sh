@@ -897,12 +897,9 @@ begin
 end $$;
 reset role;
 set role postgres;
-SQL
+\\i "$ROOT/supabase/migrations/20261202130000_retire_legacy_daily_evolution.sql"
 
-psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f "$ROOT/supabase/migrations/20261202130000_retire_legacy_daily_evolution.sql"
-
-psql "$DATABASE_URL" -v ON_ERROR_STOP=1 <<'SQL'
-do $$
+do $
 begin
   if to_regclass('public.daily_evolution_evaluations') is not null
      or to_regclass('public.daily_evolution_ratings') is not null
