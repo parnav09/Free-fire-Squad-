@@ -172,7 +172,7 @@ begin
   end if;
 
   perform pg_advisory_xact_lock(hashtextextended(p_team_id::text||':'||p_player_member_id::text||':'||p_evaluation_date::text,0));
-  select p_evaluation_date::timestamp at time zone coalesce(t.timezone,'Asia/Kolkata') into v_eval_at from public.teams t where t.id=p_team_id;
+  select least(now(),((p_evaluation_date+1)::timestamp at time zone coalesce(t.timezone,'Asia/Kolkata'))-interval '1 microsecond') into v_eval_at from public.teams t where t.id=p_team_id;
   if v_eval_at is null then raise exception 'team_not_found' using errcode='P0002'; end if;
 
   select * into v_player from public.team_members tm
