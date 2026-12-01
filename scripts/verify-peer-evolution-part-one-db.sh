@@ -897,6 +897,67 @@ begin
 end;
 $ist_boundaries$;
 
+-- Exercise the same aggregate core used by the public Activity Board RPC with
+-- real roster/assignment/submission rows on both sides of IST midnight.
+set role postgres;
+select set_config('request.jwt.claim.sub','20000000-0000-4000-8000-000000000001',false);
+do $activity_midnight_rpc$
+declare
+  old_day public.peer_evolution_days;
+  new_day_id uuid;
+  activity jsonb;
+  midnight timestamptz;
+begin
+  select * into old_day from public.peer_evolution_days
+  where team_id='10000000-0000-4000-8000-000000000001'
+  order by evaluation_date desc limit 1;
+  midnight:=((old_day.evaluation_date+1)::timestamp at time zone 'Asia/Kolkata');
+
+  activity:=public.peer_evolution_get_activity_at(old_day.team_id,midnight-interval '1 second');
+  if activity->>'evaluation_date'<>old_day.evaluation_date::text
+     or activity->>'not_completed_evaluators'<>'0'
+     or activity->>'status'='Not Completed Today' then
+    raise exception 'actual Activity Board aggregate must remain open immediately before IST midnight: %',activity;
+  end if;
+
+  activity:=public.peer_evolution_get_activity_at(old_day.team_id,midnight);
+  if activity->>'evaluation_date'<>old_day.evaluation_date::text
+     or activity->>'not_completed_evaluators'<>'4'
+     or activity->>'completed_ratings'<>'1'
+     or activity->>'pending_ratings'<>'11'
+     or activity->>'status'<>'Not Completed Today' then
+    raise exception 'actual Activity Board aggregate must close all four evaluator statuses at IST midnight from stored rows: %',activity;
+  end if;
+
+  insert into public.peer_evolution_days(
+    team_id,evaluation_date,timezone,roster_snapshot,rubric_version_id,
+    rubric_snapshot,weight_config_snapshot,created_by
+  ) values(
+    old_day.team_id,old_day.evaluation_date+1,old_day.timezone,old_day.roster_snapshot,
+    old_day.rubric_version_id,old_day.rubric_snapshot,old_day.weight_config_snapshot,
+    old_day.created_by
+  ) returning id into new_day_id;
+
+  insert into public.peer_evolution_assignments(
+    day_id,team_id,evaluator_member_id,evaluator_user_id,target_member_id,target_user_id
+  )
+  select new_day_id,a.team_id,a.evaluator_member_id,a.evaluator_user_id,a.target_member_id,a.target_user_id
+  from public.peer_evolution_assignments a where a.day_id=old_day.id;
+
+  activity:=public.peer_evolution_get_activity_at(old_day.team_id,midnight);
+  if activity->>'evaluation_date'<>(old_day.evaluation_date+1)::text
+     or activity->>'total_evaluators'<>'4'
+     or activity->>'not_completed_evaluators'<>'0'
+     or activity->>'not_started_evaluators'<>'4'
+     or activity->>'total_required_ratings'<>'12'
+     or activity->>'completed_ratings'<>'0'
+     or activity->>'pending_ratings'<>'12'
+     or activity->>'status'<>'Not Started Today' then
+    raise exception 'next-day Activity Board must switch to fresh stored cohort totals: %',activity;
+  end if;
+end;
+$activity_midnight_rpc$;
+
 set role authenticated;
 select set_config('request.jwt.claim.sub','20000000-0000-4000-8000-000000000002',false);
 do $not_completed$
