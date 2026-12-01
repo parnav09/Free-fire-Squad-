@@ -43,7 +43,8 @@ test("recipient reports unlock only after three valid submitted peer ratings", (
 
 test("peer /80 report is the sum of eight unweighted dimension means", () => {
   assert.match(migration,/avg\(\(s\.ratings->>k\.dimension_key\)::numeric\)/i);
-  assert.match(migration,/sum\(\(value #>> '\{\}'\)::numeric\)/i);
+  assert.match(migration,/select round\(sum\(x\.dimension_average\),2\) into v_score/i);
+  assert.match(migration,/group by k\.dimension_key/i);
   assert.match(migration,/overall_score numeric\(6,2\) not null check \(overall_score between 0 and 80\)/i);
 });
 
@@ -56,7 +57,8 @@ test("reports retain immutable rubric, role, feedback-theme and coaching snapsho
 
 test("anonymous report output contains themes only and never raw peer comments", () => {
   assert.match(migration,/peer_evolution_feedback_theme_summary/);
-  assert.match(migration,/having count\(\*\) >= 2/i);
+  assert.match(migration,/where \(select count\(\*\) from comments c/i);
+  assert.match(migration,/\) >= 2/i);
   assert.doesNotMatch(migration,/jsonb_build_object\('comment',|jsonb_build_object\('feedback',/i);
   assert.match(migration,/peer_evolution_get_my_evolution/);
   assert.match(migration,/r\.target_user_id=auth\.uid\(\)/);
@@ -85,7 +87,7 @@ test("My Evolution is recipient-scoped, read-only and displays only pooled repor
   assert.match(dashboard,/SHARED TEAM FEEDBACK/);
   assert.match(dashboard,/AUTOMATIC COACHING/);
   assert.doesNotMatch(dashboard,/peer_evolution_submissions|peer_evolution_assignments/);
-  assert.doesNotMatch(dashboard,/<input(?:\\s|>)|<textarea(?:\\s|>)|<select(?:\\s|>)/);
+  assert.doesNotMatch(dashboard,/<(?:input|textarea|select)(?:\s|>)/i);
 });
 
 test("My Evolution exposes 7-day and 30-day compatible trend windows and read-only goals", () => {
