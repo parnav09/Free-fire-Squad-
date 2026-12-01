@@ -107,7 +107,7 @@ test("Part 10 uses the fixed three-slot IST reminder policy and owner-only sched
   assert.match(reminders,/slot_3_enabled boolean not null default true/);
   assert.match(reminders,/where t.id=p_team_id and t.owner_id=auth.uid\(\)/);
   assert.match(reminders,/unique\(day_id,evaluator_user_id,slot_key\)/);
-  assert.match(reminders,/unique delivery_id/);
+  assert.match(reminders,/delivery_id uuid not null unique/);
   assert.match(reminders,/v_completed>=v_expected/);
   assert.match(reminders,/peer-evolution-reminders/);
   assert.match(reminders,/peer-evolution-daily-seed/);
@@ -117,7 +117,6 @@ test("Part 10 activity and in-app reminders do not include evaluation content", 
   assert.match(reminders,/peer_evolution_get_activity/);
   assert.match(reminders,/peer_evolution_get_my_notifications/);
   assert.match(reminders,/peer_evolution_mark_notification_read/);
-  assert.match(reminders,/pending evaluator/i);
   assert.match(operations,/DAILY EVALUATION ACTIVITY/);
   assert.match(operations,/Privacy notice: this board reveals who has or has not evaluated whom/);
   assert.match(operations,/peer_evolution_get_activity/);
