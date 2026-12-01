@@ -335,6 +335,56 @@ begin
 end;
 $$;
 
+create or replace function public.peer_evolution_fallback_unconfigured_push(p_reason text)
+returns integer
+language plpgsql security definer set search_path=''
+as $$
+declare v_count integer;
+begin
+  update public.peer_evolution_reminder_deliveries rd
+  set push_status='cancelled',push_next_attempt_at=null,push_claimed_at=null
+  where rd.push_status in ('pending','retry','sending')
+    and exists(select 1 from public.peer_evolution_days d where d.id=rd.day_id
+      and (select count(*) from public.peer_evolution_assignments a
+           where a.day_id=rd.day_id and a.evaluator_user_id=rd.evaluator_user_id)
+          = jsonb_array_length(d.roster_snapshot)-1
+      and (select count(*) from public.peer_evolution_assignments a
+           join public.peer_evolution_submissions s on s.assignment_id=a.id and s.status='submitted'
+           where a.day_id=rd.day_id and a.evaluator_user_id=rd.evaluator_user_id)
+          >= jsonb_array_length(d.roster_snapshot)-1);
+
+  with fallback as (
+    update public.peer_evolution_reminder_deliveries rd
+    set push_status='fallback',
+        push_next_attempt_at=null,
+        push_claimed_at=null,
+        push_last_error=left(coalesce(p_reason,'push_transport_not_configured'),500)
+    where rd.push_status in ('pending','retry')
+       or (rd.push_status='sending' and rd.push_claimed_at<now()-interval '5 minutes')
+    and exists(select 1 from public.peer_evolution_days d where d.id=rd.day_id
+      and (select count(*) from public.peer_evolution_assignments a
+           where a.day_id=rd.day_id and a.evaluator_user_id=rd.evaluator_user_id)
+          = jsonb_array_length(d.roster_snapshot)-1
+      and (select count(*) from public.peer_evolution_assignments a
+           join public.peer_evolution_submissions s on s.assignment_id=a.id and s.status='submitted'
+           where a.day_id=rd.day_id and a.evaluator_user_id=rd.evaluator_user_id)
+          < jsonb_array_length(d.roster_snapshot)-1)
+    returning rd.id,rd.day_id,rd.team_id,rd.evaluator_user_id
+  )
+  insert into public.peer_evolution_in_app_notifications(
+    delivery_id,day_id,team_id,user_id,title,message,action_key
+  )
+  select f.id,f.day_id,f.team_id,f.evaluator_user_id,
+    'Daily Evaluation reminder',
+    'You still have teammate ratings to complete today.',
+    'rate_teammates'
+  from fallback f
+  on conflict(delivery_id) do nothing;
+  get diagnostics v_count=row_count;
+  return v_count;
+end;
+$$;
+
 create or replace function public.peer_evolution_invoke_push_worker()
 returns void
 language plpgsql security definer set search_path=''
@@ -344,6 +394,7 @@ declare
   v_secret text;
 begin
   if to_regnamespace('net') is null or to_regnamespace('vault') is null then
+    perform public.peer_evolution_fallback_unconfigured_push('push_transport_not_configured');
     return;
   end if;
   execute 'select decrypted_secret from vault.decrypted_secrets where name=$1'
@@ -351,6 +402,7 @@ begin
   execute 'select decrypted_secret from vault.decrypted_secrets where name=$1'
     into v_secret using 'peer_evolution_push_cron_secret';
   if coalesce(v_url,'')='' or coalesce(v_secret,'')='' then
+    perform public.peer_evolution_fallback_unconfigured_push('push_scheduler_credentials_missing');
     return;
   end if;
   execute 'select net.http_post(url := $1, headers := $2, body := $3)'
@@ -365,6 +417,7 @@ revoke all on function public.peer_evolution_unregister_push_subscription(uuid,t
 revoke all on function public.peer_evolution_claim_push_deliveries(integer) from public,anon,authenticated;
 revoke all on function public.peer_evolution_record_push_result(uuid,boolean,text,boolean) from public,anon,authenticated;
 revoke all on function public.peer_evolution_invoke_push_worker() from public,anon,authenticated;
+revoke all on function public.peer_evolution_fallback_unconfigured_push(text) from public,anon,authenticated,service_role;
 grant execute on function public.peer_evolution_register_push_subscription(uuid,text,text,text,timestamptz) to authenticated;
 grant execute on function public.peer_evolution_unregister_push_subscription(uuid,text) to authenticated;
 grant execute on function public.peer_evolution_claim_push_deliveries(integer) to service_role;

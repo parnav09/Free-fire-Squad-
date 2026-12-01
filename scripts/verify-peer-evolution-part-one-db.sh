@@ -1311,3 +1311,34 @@ begin
 end;
 $push_final$;
 SQL
+
+
+-- If the transport/Vault scheduler is absent, pending Web Push reminders must
+-- immediately fall back to one private in-app notification rather than remain stuck.
+insert into public.peer_evolution_reminder_deliveries(
+  day_id,team_id,evaluator_user_id,slot_key,scheduled_local_time,push_status
+)
+select d.id,d.team_id,'20000000-0000-4000-8000-000000000004','slot_1',time '12:00','pending'
+from public.peer_evolution_days d
+where d.team_id='10000000-0000-4000-8000-000000000001'
+on conflict(day_id,evaluator_user_id,slot_key) do update set push_status='pending';
+
+select public.peer_evolution_fallback_unconfigured_push('simulated_scheduler_not_configured');
+
+do $push_unconfigured_fallback$
+begin
+  if (select push_status from public.peer_evolution_reminder_deliveries
+      where team_id='10000000-0000-4000-8000-000000000001'
+        and evaluator_user_id='20000000-0000-4000-8000-000000000004'
+        and slot_key='slot_1')<>'fallback' then
+    raise exception 'unconfigured push scheduler must transition pending reminder to fallback';
+  end if;
+  if (select count(*) from public.peer_evolution_in_app_notifications n
+      join public.peer_evolution_reminder_deliveries d on d.id=n.delivery_id
+      where d.team_id='10000000-0000-4000-8000-000000000001'
+        and d.evaluator_user_id='20000000-0000-4000-8000-000000000004'
+        and d.slot_key='slot_1')<>1 then
+    raise exception 'unconfigured scheduler must create exactly one in-app fallback';
+  end if;
+end;
+$push_unconfigured_fallback$;
