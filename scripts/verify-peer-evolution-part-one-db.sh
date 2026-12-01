@@ -5,6 +5,23 @@ ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 
 psql "$DATABASE_URL" -v ON_ERROR_STOP=1 <<'SQL'
 create extension if not exists pgcrypto;
+create schema cron;
+create table cron.job(
+  jobid bigserial primary key,
+  jobname text not null unique,
+  schedule text not null,
+  command text not null,
+  active boolean not null default true
+);
+create function cron.schedule(text,text,text) returns bigint
+language plpgsql as $
+declare v_jobid bigint;
+begin
+  insert into cron.job(jobname,schedule,command) values($1,$2,$3)
+  returning jobid into v_jobid;
+  return v_jobid;
+end;
+$;
 create schema if not exists auth;
 do $$ begin create role anon nologin; exception when duplicate_object then null; end $$;
 do $$ begin create role authenticated nologin; exception when duplicate_object then null; end $$;
@@ -134,13 +151,35 @@ psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f "$ROOT/supabase/migrations/2026120211
 psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f "$ROOT/supabase/migrations/20261202120000_peer_daily_evolution_reminders_activity.sql"
 
 psql "$DATABASE_URL" -v ON_ERROR_STOP=1 <<'SQL'
-set role authenticated;
-select set_config('request.jwt.claim.sub','20000000-0000-4000-8000-000000000001',false);
-select public.peer_evolution_ensure_day('10000000-0000-4000-8000-000000000001');
-select public.peer_evolution_ensure_day('10000000-0000-4000-8000-000000000002');
-select public.peer_evolution_ensure_day('10000000-0000-4000-8000-000000000003');
-reset role;
-set role postgres;
+do $
+begin
+  if (select count(*) from cron.job where jobname like 'peer-evolution-%')<>2 then
+    raise exception 'exactly two Daily Evaluation cron jobs must be registered';
+  end if;
+  if not exists(select 1 from cron.job where jobname='peer-evolution-daily-seed'
+      and schedule='30 18 * * *'
+      and command='select public.peer_evolution_seed_daily_days();'
+      and active) then
+    raise exception 'daily seed job must be active at 00:00 IST';
+  end if;
+  if not exists(select 1 from cron.job where jobname='peer-evolution-reminders'
+      and schedule='* * * * *'
+      and command='select public.peer_evolution_run_reminders();'
+      and active) then
+    raise exception 'minute reminder job must be active and call the server reminder worker';
+  end if;
+end $;
+SQL
+
+psql "$DATABASE_URL" -v ON_ERROR_STOP=1 <<'SQL'
+-- Execute the same privileged worker the daily cron job invokes; it seeds each team as its actual owner.
+select public.peer_evolution_seed_daily_days();
+do $
+begin
+  if (select count(*) from public.peer_evolution_days where evaluation_date=(now() at time zone 'Asia/Kolkata')::date)<>3 then
+    raise exception 'daily seed worker must create one IST evaluation day for every eligible team';
+  end if;
+end $;
 
 do $$
 declare expected integer;
@@ -284,6 +323,36 @@ SQL
 
 
 
+
+# Race two authenticated requests against one evaluator-target assignment.
+concurrent_assignment="$(psql "$DATABASE_URL" -Atq -c "select id from public.peer_evolution_assignments where team_id='10000000-0000-4000-8000-000000000002' and evaluator_user_id='20000000-0000-4000-8000-000000000002' and target_user_id='20000000-0000-4000-8000-000000000003' limit 1")"
+if [ -z "$concurrent_assignment" ]; then
+  echo "FAIL concurrent submission test: assignment not found" >&2
+  exit 1
+fi
+if [ "$(psql "$DATABASE_URL" -Atq -c "select count(*) from public.peer_evolution_submissions where assignment_id='$concurrent_assignment'")" != "0" ]; then
+  echo "FAIL concurrent submission test: fixture assignment already has a submission" >&2
+  exit 1
+fi
+concurrent_pids=()
+for attempt in 1 2; do
+  psql "$DATABASE_URL" -v ON_ERROR_STOP=1 >"/tmp/peer-evolution-concurrent-${attempt}.log" 2>&1 <<SQL &
+set role authenticated;
+select set_config('request.jwt.claim.sub','20000000-0000-4000-8000-000000000002',false);
+select public.peer_evolution_save_submission(
+  '${concurrent_assignment}'::uuid,
+  '{"communication":7,"coordination_trade_support":7,"decision_making":7,"positioning":7,"map_awareness_rotation":7,"role_execution":7,"adaptability_response":7,"team_discipline_review":7}'::jsonb,
+  '{}'::jsonb,'','submitted'
+);
+SQL
+  concurrent_pids+=("$!")
+done
+for pid in "${concurrent_pids[@]}"; do wait "$pid"; done
+if [ "$(psql "$DATABASE_URL" -Atq -c "select count(*) from public.peer_evolution_submissions where assignment_id='$concurrent_assignment'")" != "1" ]; then
+  echo "FAIL concurrent submission test: expected one evaluator-target-day submission" >&2
+  cat /tmp/peer-evolution-concurrent-1.log /tmp/peer-evolution-concurrent-2.log >&2
+  exit 1
+fi
 
 psql "$DATABASE_URL" -v ON_ERROR_STOP=1 <<'SQL'
 -- Three independent peer submissions unlock an anonymous report; two must not.
