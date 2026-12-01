@@ -175,7 +175,7 @@ begin
   end if;
   if (select rubric_version_id from public.peer_evolution_days where team_id='10000000-0000-4000-8000-000000000001')
      <> (select id from public.rubric_editor_versions where team_id='10000000-0000-4000-8000-000000000001' and version_number=1) then
-    raise exception 'Rubric Studio's unique active version must be the selected source';
+    raise exception 'Rubric Studio unique active version must be the selected source';
   end if;
 end;
 $daily_seed_check$;
