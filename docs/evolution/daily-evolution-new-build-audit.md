@@ -293,3 +293,55 @@ The new implementation is being built on `feat/daily-evolution-complete-new-buil
 | Merge / production deploy | Not performed | PR #188 remains Draft and unmerged |
 
 **Release decision: NOT VERIFIED / NOT READY.** Do not merge or deploy until the latest full workflow passes. Push remains an explicit limitation, not a claimed feature.
+
+
+## Final verification refresh — 2026-12-02
+
+**Latest fully verified application-code commit:** `0a4173deb61557992808936a64171ecf5c4be5db`  
+**CI:** [Run #2352 — SUCCESS](https://github.com/parnav09/Free-fire-Squad-/actions/runs/46755534883)  
+**Run head SHA:** `0a4173deb61557992808936a64171ecf5c4be5db`
+
+### What the successful run actually covered
+
+All job steps completed successfully:
+
+- Disposable PostgreSQL setup.
+- Rubric Studio / Role Weightage Editor schema acceptance.
+- Role Intelligence Part 2 migration/backfill checks.
+- Peer Daily Evolution database acceptance, including the new real-row IST midnight and next-day aggregate cases.
+- Peer Daily Evolution source-contract suite.
+- Responsive Playwright UI acceptance across 390, 768, 1024, 1280 and 1440 px, including 4/5/10-player interaction, completion activity privacy, and Not Completed Today rendering.
+- Remaining Evolution Phase Two migration/integrity regression steps.
+- Responsive UI/touch target/permission/offline write guard.
+- Typecheck, foundation contracts, character data, Phase Two audits, and production bundle build.
+
+The previous failures were test/migration defects and were corrected before this passing run:
+- Run #2321 failed on a literal escaped newline in the migration; corrected.
+- Run #2326 reached the DB midnight assertion but exposed that the fixture had accumulated five completed ratings rather than one. The test now computes expected status/counts independently from actual stored rows rather than assuming a fixed submission fixture.
+- Run #2340 failed because a source-contract assertion rejected the legitimate no-evaluation-day fallback value of zero. The assertion now scopes to the actual aggregation branch.
+- Run #2350 failed on the same stale source-contract assumption; the final corrected source-contract suite passed in Run #2352.
+
+### Activity Board implementation details now verified
+
+- Public `peer_evolution_get_activity(team_id)` delegates to the same private aggregate implementation using server `now()`.
+- The private time-parameterized aggregation core is not executable by app roles.
+- Evaluator rows are sourced from the frozen roster snapshot, not merely whichever assignment rows happen to exist. Expected ratings per evaluator are derived as roster size minus one; submitted counts are joined from actual assignment/submission records.
+- Every evaluator status is classified by `peer_evolution_activity_status`. The `not_completed_evaluators` field is now an actual aggregate, not a hardcoded constant.
+- If the current IST day has not yet been seeded just after midnight, the RPC can still return the previous day's closed aggregate. Once the new day's frozen cohort exists, the response switches to the new day's fresh counts.
+- The database regression suite exercised pre-midnight, midnight and next-day states using actual roster/assignment/submission rows. It compared returned aggregate totals/status buckets with independently calculated database counts.
+- UI displays the Not Completed aggregate count. Mobile layout uses two columns for the four status buckets; larger layouts use four.
+- The Activity Board remains aggregate-only. No participant-level evaluator-target relationships or evaluation content are returned.
+
+### Vercel and push checks, rechecked after the passing CI
+
+- Latest exact SHA preview lookup: no deployment record found.
+- A new deployment attempt for exact SHA `0a4173deb61557992808936a64171ecf5c4be5db` again returned Vercel HTTP `402 payment_required`, resource `api-deployments-free-per-day`, retry after 24 hours. Latest preview is **BLOCKED / UNVERIFIED**; no older preview is substituted.
+- Supabase live migration ledger still ends at `20261201152651`; none of the peer migrations have been applied.
+- `pg_cron` 1.6.4 is installed. `pg_net` is catalogue-available but not installed. Only `login-with-ign` and `account-recovery` Edge Functions exist. No push/VAPID secret names, push endpoint, subscription handler or push delivery job were found. Push remains **NOT CONFIGURED / NOT IMPLEMENTED**; in-app reminders are the fallback.
+
+### Final state
+
+- Parts 1–10 code and test workflow passed on the exact application-code SHA above.
+- Push delivery and latest Vercel preview remain explicit limitations.
+- No peer migration has been applied to production; no production schema/data changes, merge, or deployment occurred.
+- PR #188 remains Draft, open and unmerged. Production release still requires explicit approval and a preview that can be built/verified.
