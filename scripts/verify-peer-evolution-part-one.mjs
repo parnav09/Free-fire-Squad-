@@ -1,0 +1,59 @@
+import { readFileSync } from "node:fs";
+import test from "node:test";
+import assert from "node:assert/strict";
+
+const migration = readFileSync("supabase/migrations/20261202100000_peer_daily_evolution_part_1.sql", "utf8");
+const legacy = readFileSync("supabase/migrations/20261201150000_daily_evolution_workspace.sql", "utf8");
+
+test("peer model uses one isolated namespace and does not create duplicates", () => {
+  for (const table of ["peer_evolution_days","peer_evolution_assignments","peer_evolution_submissions"]) {
+    assert.equal((migration.match(new RegExp("create table public\\."+table+"\\s*\\(", "gi")) || []).length, 1);
+  }
+  assert.doesNotMatch(migration, /create table if not exists/i);
+});
+
+test("the canonical eight rubric dimension identifiers are enforced", () => {
+  for (const key of ["communication","coordination_trade_support","decision_making","positioning","map_awareness_rotation","role_execution","adaptability_response","team_discipline_review"]) {
+    assert.ok(migration.includes("'" + key + "'"));
+  }
+  assert.match(migration, /peer_evolution_active_eight_dimension_rubric_required/);
+});
+
+test("daily cohort snapshots support 4 through 10 active player slots", () => {
+  assert.match(migration, /jsonb_array_length\(roster_snapshot\) between 4 and 10/i);
+  assert.match(migration, /v_member_count < 4 or v_member_count > 10/i);
+  assert.match(migration, /jsonb_array_elements\(d\.roster_snapshot\)/i);
+  assert.match(migration, /on conflict \(day_id, evaluator_member_id, target_member_id\) do nothing/i);
+});
+
+test("self-rating and duplicate evaluator-target submissions are blocked at the database boundary", () => {
+  assert.match(migration, /check \(evaluator_member_id <> target_member_id\)/i);
+  assert.match(migration, /check \(evaluator_user_id <> target_user_id\)/i);
+  assert.match(migration, /assignment_id uuid not null unique/i);
+  assert.match(migration, /for update/i);
+});
+
+test("submissions are evaluator-owned, date-locked, editable without duplicate rows", () => {
+  assert.match(migration, /v_assignment\.evaluator_user_id <> auth\.uid\(\)/i);
+  assert.match(migration, /evaluation_day_is_closed/i);
+  assert.match(migration, /on conflict \(assignment_id\) do update/i);
+  assert.match(migration, /submitted_peer_rating_cannot_be_reverted_to_draft/i);
+});
+
+test("raw submission and roster tables are not directly readable by app roles", () => {
+  assert.match(migration, /enable row level security/i);
+  assert.match(migration, /revoke all on public\.peer_evolution_days, public\.peer_evolution_assignments, public\.peer_evolution_submissions from public, anon, authenticated/i);
+  assert.match(migration, /peer_evolution_get_my_assignments/i);
+});
+
+test("roster and assignment snapshots are immutable", () => {
+  assert.match(migration, /peer_evolution_guard_snapshot_update/i);
+  assert.match(migration, /before update on public\.peer_evolution_days/i);
+  assert.match(migration, /before update on public\.peer_evolution_assignments/i);
+});
+
+test("the new migration does not rewrite legacy Daily Scores or Rubric source tables", () => {
+  assert.doesNotMatch(migration, /update public\.daily_scores|delete from public\.daily_scores|truncate[^;]*daily_scores/i);
+  assert.doesNotMatch(migration, /drop table[^;]*(rubric_editor_|daily_scores)/i);
+  assert.match(legacy, /create table if not exists public\.daily_evolution_evaluations/i);
+});
