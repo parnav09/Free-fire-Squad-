@@ -135,6 +135,33 @@ test("Part 10 activity and in-app reminders do not include evaluation content", 
   assert.match(databaseAcceptance,/completion activity must never expose rating content/);
 });
 
+test("Activity Board RPC and UI expose aggregate-only privacy-safe data", () => {
+  const activityFunction = reminders.match(/create or replace function public\\.peer_evolution_get_activity\\([\\s\\S]*?\\n\\$\\$;/i)?.[0] ?? "";
+  assert.ok(activityFunction.length > 0, "activity RPC definition must be present");
+  for (const forbidden of ["evaluator_name","evaluator_user_id","display_name","target_name","target_user_id","player_number","pairs","ratings","feedback","overall_score","submitted_at"]) {
+    assert.doesNotMatch(activityFunction,new RegExp(forbidden,"i"),"activity RPC must not expose "+forbidden);
+  }
+  for (const allowed of ["total_evaluators","completed_evaluators","in_progress_evaluators","not_started_evaluators","total_required_ratings","completed_ratings","pending_ratings"]) {
+    assert.ok(activityFunction.includes("'" + allowed + "'"),"aggregate field missing: "+allowed);
+  }
+  assert.match(operations,/anonymous team progress/);
+  assert.match(operations,/only team-wide totals are shown/i);
+  assert.doesNotMatch(operations,/evaluator_name|evaluator_user_id|target_name|target_player_number|player_number|\.pairs|participants\.map/i);
+  assert.match(databaseAcceptance,/activity RPC exposed a private identity or response-level field/);
+  assert.match(databaseAcceptance,/partial activity RPC leaked evaluator\/target identity or private content/);
+  assert.match(databaseAcceptance,/activity RPC exposed identity, pairs, ratings or feedback/);
+});
+
+test("Not Completed Today is gated by the end of the Asia/Kolkata day, not the final reminder", () => {
+  assert.match(reminders,/p_as_of >= \\(\\(p_evaluation_date \\+ 1\\)::timestamp at time zone 'Asia\\/Kolkata'\\)/);
+  assert.match(databaseAcceptance,/before first reminder, incomplete work must remain Not Started Today/);
+  assert.match(databaseAcceptance,/between reminders, partial work must remain In Progress/);
+  assert.match(databaseAcceptance,/passing the final reminder must not mark work Not Completed Today/);
+  assert.match(databaseAcceptance,/before IST midnight, partial work must remain In Progress/);
+  assert.match(databaseAcceptance,/only after the IST evaluation day ends/);
+  assert.match(databaseAcceptance,/next IST day must start a fresh Not Started Today cycle/);
+});
+
 test("My Evolution is a separate navigation destination with a read-only report detail page", () => {
   assert.match(app,/"My Evolution"/);
   assert.match(app,/section==="My Evolution"/);
