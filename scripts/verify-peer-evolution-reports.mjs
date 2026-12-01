@@ -132,7 +132,7 @@ test("Part 10 activity and in-app reminders do not include evaluation content", 
   assert.match(databaseAcceptance,/5-player and 10-player evaluators with partial submissions must both receive reminders/);
   assert.match(databaseAcceptance,/5-player evaluator must complete exactly 4\/4/);
   assert.match(databaseAcceptance,/10-player evaluator must complete exactly 9\/9/);
-  assert.match(databaseAcceptance,/team activity must aggregate one completed evaluator without exposing who completed/);
+  assert.match(databaseAcceptance,/team aggregate must count a fully completed N-1 evaluator/);
 });
 
 test("Activity Board RPC and UI expose aggregate-only privacy-safe data", () => {
