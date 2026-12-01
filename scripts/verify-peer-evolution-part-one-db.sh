@@ -422,7 +422,7 @@ begin
     raise exception 'reminder must create exactly one private in-app notification';
   end if;
   if exists(select 1 from public.peer_evolution_in_app_notifications
-      where message ilike '%score%' or message ilike '%rating%' or message ilike '%feedback%') then
+      where message ilike '%score%' or message ilike '%feedback%' or message ~ '[0-9]+([.][0-9]+)?/80') then
     raise exception 'reminder notification must not contain rating content';
   end if;
 end $$;
