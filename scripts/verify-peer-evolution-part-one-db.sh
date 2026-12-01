@@ -174,12 +174,13 @@ SQL
 psql "$DATABASE_URL" -v ON_ERROR_STOP=1 <<'SQL'
 -- Execute the same privileged worker the daily cron job invokes; it seeds each team as its actual owner.
 select public.peer_evolution_seed_daily_days();
-do $
+do $daily_seed_check$
 begin
   if (select count(*) from public.peer_evolution_days where evaluation_date=(now() at time zone 'Asia/Kolkata')::date)<>3 then
     raise exception 'daily seed worker must create one IST evaluation day for every eligible team';
   end if;
-end $;
+end;
+$daily_seed_check$;
 
 do $$
 declare expected integer;
