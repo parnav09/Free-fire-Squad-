@@ -40,7 +40,6 @@ create table public.rubric_editor_rubrics(
   team_id uuid not null references public.teams(id),
   rubric_key text not null
 );
-insert into public.rubric_editor_rubrics(team_id,rubric_key) select id,'team_performance' from public.teams;
 create table public.rubric_editor_versions(
   id uuid primary key default gen_random_uuid(),
   rubric_id uuid not null references public.rubric_editor_rubrics(id),
@@ -90,6 +89,8 @@ insert into public.teams(id,owner_id) values
  ('10000000-0000-4000-8000-000000000001','20000000-0000-4000-8000-000000000001'),
  ('10000000-0000-4000-8000-000000000002','20000000-0000-4000-8000-000000000001'),
  ('10000000-0000-4000-8000-000000000003','20000000-0000-4000-8000-000000000001');
+insert into public.rubric_editor_rubrics(team_id,rubric_key)
+select id,'team_performance' from public.teams;
 insert into public.team_members(id,team_id,user_id,player_number,status,membership_role,display_name,assigned_role)
 select
  ('30000000-0000-4000-8000-'||lpad((t.n*100+m.n)::text,12,'0'))::uuid,
