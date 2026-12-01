@@ -10,6 +10,7 @@ const reminders = readFileSync("supabase/migrations/20261202120000_peer_daily_ev
 const operations = readFileSync("src/components/PeerDailyEvaluationOperations.tsx", "utf8");
 const operationsCss = readFileSync("src/components/PeerDailyEvaluationOperations.css", "utf8");
 const databaseAcceptance = readFileSync("scripts/verify-peer-evolution-part-one-db.sh", "utf8");
+const app = readFileSync("src/App.tsx", "utf8");
 
 const seedMatch = migration.match(/jsonb_to_recordset\(\$seed\$([\s\S]*?)\$seed\$::jsonb\)/);
 assert.ok(seedMatch, "coaching seed payload must be present");
@@ -126,4 +127,17 @@ test("Part 10 activity and in-app reminders do not include evaluation content", 
   assert.match(databaseAcceptance,/partial submissions must still trigger one idempotent reminder/);
   assert.match(databaseAcceptance,/fully completed N-1 evaluator must not receive later reminders/);
   assert.match(databaseAcceptance,/completion activity must never expose rating content/);
+});
+
+test("My Evolution is a separate navigation destination with a read-only report detail page", () => {
+  assert.match(app,/"My Evolution"/);
+  assert.match(app,/section==="My Evolution"/);
+  assert.match(app,/PeerMyEvolutionDashboard/);
+  assert.match(dashboard,/Back to My Evolution/);
+  assert.match(dashboard,/PREVIOUS COMPARABLE REPORT/);
+  assert.match(dashboard,/ROLE & RUBRIC SNAPSHOT/);
+  assert.match(dashboard,/PRACTICE DRILL|Suggested drill/);
+  assert.match(dashboard,/DIMENSION TRENDS/);
+  assert.doesNotMatch(dashboard,/at least three teammates/);
+  assert.doesNotMatch(dashboard,/evaluator_user_id|peer_evolution_submissions|peer_evolution_assignments/);
 });
