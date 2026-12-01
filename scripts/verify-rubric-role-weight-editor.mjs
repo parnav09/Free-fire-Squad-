@@ -17,7 +17,12 @@ test("guided registry contains eight performance dimensions and six compatible r
  for(const key of ["communication","coordination_trade_support","decision_making","positioning","map_awareness_rotation","role_execution","adaptability_response","team_discipline_review"])assert.match(registry,new RegExp(key));
  for(const key of ["primary_rusher","secondary_rusher","third_rusher_flanker","sniper_igl","substitute_flex","other"])assert.match(registry,new RegExp(key));
 });
-test("guided presets and role weight recommendations are available without changing score tables",()=>{\n assert.match(registry,/createRecommendedRubricCriteria/);assert.match(registry,/getRecommendedRoleWeights/);\n assert.match(editor,/Recommended framework is preloaded/);assert.match(editor,/Restore recommended framework/);\n assert.match(editor,/activePanel/);\n});\ntest("only active owners and coaches can author while members can read",()=>{
+test("guided presets and role weight recommendations are available without changing score tables",()=>{
+ assert.match(registry,/createRecommendedRubricCriteria/);assert.match(registry,/getRecommendedRoleWeights/);
+ assert.match(editor,/Recommended framework is preloaded/);assert.match(editor,/Restore recommended framework/);
+ assert.match(editor,/activePanel/);
+});
+test("only active owners and coaches can author while members can read",()=>{
  assert.match(sql,/rubric_editor_can_manage/);assert.match(sql,/membership_role in \('owner','coach'\)/);
  assert.match(sql,/rubric_editor_is_member/);assert.match(editor,/membershipRole==="owner"\|\|membershipRole==="coach"/);
  assert.match(editor,/AUTHORIZED EDITOR/);assert.match(editor,/READ ONLY/);
