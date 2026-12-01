@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import type { SupabaseClient } from "@supabase/supabase-js";
-import { RUBRIC_EDITOR_DIMENSIONS, type RubricEditorRole } from "../lib/rubric-editor";
+import { createRecommendedRubricCriteria, RUBRIC_EDITOR_DIMENSIONS, type RubricEditorRole } from "../lib/rubric-editor";
 import "./DailyEvolutionWorkspace.css";
 
 type Member = { id:string; user_id:string; display_name:string; player_number:number|null; assigned_role:string|null; membership_role:string; status:string };
@@ -13,7 +13,7 @@ const IGL_CRITERIA = [
   {key:"tactical_direction",label:"Tactical Direction & Decision Ownership",hint:"Directions connect the squad's information, timing and objective."},
   {key:"accountability",label:"Leadership & Accountability",hint:"The IGL reviews decisions constructively and owns follow-up actions."},
 ] as const;
-const todayFor=(timezone:string)=>{const parts=new Intl.DateTimeFormat("en-CA",{timeZone:timezone,year:"numeric",month:"2-digit",day:"2-digit"}).formatToParts(new Date());const v=(k:string)=>parts.find(p=>p.type===k)?.value??"01";return v("year")+"-"+v("month")+"-"+v("day");};
+const todayFor=(timezone:string)=>{let parts:Intl.DateTimeFormatPart[];try{parts=new Intl.DateTimeFormat("en-CA",{timeZone:timezone,year:"numeric",month:"2-digit",day:"2-digit"}).formatToParts(new Date());}catch{parts=new Intl.DateTimeFormat("en-CA",{timeZone:"Asia/Kolkata",year:"numeric",month:"2-digit",day:"2-digit"}).formatToParts(new Date());}const v=(k:string)=>parts.find(p=>p.type===k)?.value??"01";return v("year")+"-"+v("month")+"-"+v("day");};
 const roleKey=(base:string|null|undefined):RubricEditorRole=>{const v=(base||"").toLowerCase();if(v==="sniper")return "sniper_igl";if(["primary_rusher","secondary_rusher","third_rusher_flanker","substitute_flex","other"].includes(v))return v as RubricEditorRole;if(v.includes("primary"))return "primary_rusher";if(v.includes("secondary"))return "secondary_rusher";if(v.includes("third"))return "third_rusher_flanker";if(v.includes("sniper"))return "sniper_igl";if(v.includes("substitute"))return "substitute_flex";return "other";};
 const messageOf=(e:unknown)=>e&&typeof e==="object"&&"message" in e?String((e as {message:unknown}).message):"Daily Evolution request failed.";
 const labelForRole=(key:string)=>({primary_rusher:"Primary Rusher",secondary_rusher:"Secondary Rusher",third_rusher_flanker:"Third Rusher / Flanker",sniper:"Sniper",sniper_igl:"Sniper",substitute_flex:"Substitute / Flex",other:"Other"} as Record<string,string>)[key]??key;
@@ -54,7 +54,17 @@ export default function DailyEvolutionWorkspace({client,teamId,members,userId,me
  const selectedSnapshotCriteria=(selectedEvaluation?.rubric_snapshot?.criteria??[]) as Criterion[];
  const roleWeightSet=weightSets.find(s=>s.role_key===selectedRole&&s.rubric_version_id===activeVersion?.id&&s.lifecycle_status==="active");
  const selectedWeights=roleWeightSet?weightsBySet[roleWeightSet.id]??{}:{};
- const currentCriteria=(selectedEvaluation?selectedSnapshotCriteria:criteria.map(c=>({...c,weight_basis_points:selectedWeights[c.dimension_key]??0}))) as Criterion[];
+ // Keep the eight canonical dimensions visible even when a team has not yet published
+ // its rubric criteria/role weights or a read query is temporarily unavailable.
+ const fallbackCriteria=useMemo(()=>createRecommendedRubricCriteria().map(c=>({
+  dimension_key:c.dimensionKey,
+  label:RUBRIC_EDITOR_DIMENSIONS.find(d=>d.key===c.dimensionKey)?.label??c.dimensionKey,
+  guidance:c.guidance,
+  anchors:c.anchors,
+  role_guidance:c.roleGuidance[selectedRole]??"",
+  weight_basis_points:0
+ })),[selectedRole]);
+ const currentCriteria=(selectedEvaluation?selectedSnapshotCriteria:(criteria.length?criteria.map(c=>({...c,weight_basis_points:selectedWeights[c.dimension_key]??0})):fallbackCriteria)) as Criterion[];
  const isCompleted=selectedEvaluation?.status==="completed";
  const canEditDraft=!selectedEvaluation||selectedEvaluation.status==="draft"&&selectedEvaluation.created_by===userId;
  const hasConfig=selectedEvaluation?.status==="draft"&&currentCriteria.length===8||!!activeVersion&&!!roleWeightSet&&currentCriteria.length===8;
@@ -88,10 +98,13 @@ export default function DailyEvolutionWorkspace({client,teamId,members,userId,me
     setCriteria((c.data??[]).map((x:Row)=>({dimension_key:x.dimension_key,label:labels.get(x.dimension_key)??x.dimension_key,guidance:x.criteria_guidance,anchors:x.rating_anchors,role_guidance:x.role_guidance,weight_basis_points:0})));
     const grouped:Record<string,Record<string,number>>={};(allWeights.data??[]).forEach((x:Row)=>{grouped[x.weight_set_id]??={};grouped[x.weight_set_id][x.dimension_key]=Number(x.weight_basis_points);});setWeightsBySet(grouped);
    }else{setCriteria([]);setWeightsBySet({});}
-   if(!selectedMemberId&&visibleMembers[0])setSelectedMemberId(visibleMembers[0].id);
   }catch(e){setError(messageOf(e));}finally{setLoading(false);}
- },[client,teamId,date,visibleMembers,selectedMemberId]);
+ },[client,teamId,date]);
  useEffect(()=>{void load();},[load]);
+ useEffect(()=>{
+  if(!visibleMembers.length){if(selectedMemberId)setSelectedMemberId("");return;}
+  if(!selectedMemberId||!visibleMembers.some(m=>m.id===selectedMemberId))setSelectedMemberId(visibleMembers[0].id);
+ },[visibleMembers,selectedMemberId]);
 
  useEffect(()=>{
   let cancelled=false;
@@ -157,7 +170,7 @@ export default function DailyEvolutionWorkspace({client,teamId,members,userId,me
    <div><small>ACTIVE ROSTER</small><strong>{visibleMembers.length}</strong></div><div><small>COMPLETED</small><strong>{evaluatedCount}</strong></div><div><small>PENDING</small><strong>{pendingCount}</strong></div><div><small>DIMENSIONS</small><strong>8</strong></div>
   </div>
   {!loading&&!activeVersion&&<div className="dew-setup"><b>Rubric setup required</b><p>No Active Rubric Version is published for this team. Drafts are preserved; Daily Evolution will not invent criteria or weights.</p><button type="button" onClick={onOpenRubric}>Open Rubric Studio</button></div>}
-  {error&&<p className="dew-error" role="alert">{error}</p>}{notice&&<p className="dew-notice" role="status">{notice}</p>}
+  {error&&<div className="dew-error" role="alert"><span>{error}</span><button type="button" className="dew-retry" onClick={()=>void load()} disabled={loading}>Retry load</button></div>}{notice&&<p className="dew-notice" role="status">{notice}</p>}
   {loading?<p className="dew-loading">Loading roster and daily evaluations…</p>:<div className="dew-layout">
    <aside className="dew-roster"><div className="dew-roster-head"><b>TEAM ROSTER</b><span>{visibleMembers.length} players</span></div>
     {visibleMembers.map(m=>{const e=evaluationByPlayer.get(m.id);const selected=m.id===selectedMember?.id;return <button type="button" key={m.id} className={"dew-player "+(selected?"active":"")} onClick={()=>choosePlayer(m.id)}><span className="dew-player-number">P{m.player_number??"—"}</span><span className="dew-player-copy"><b>{m.display_name}</b><small>{labelForRole(assignmentByMember.get(m.id)?.base_role_key??m.assigned_role??"Other")}{assignmentByMember.get(m.id)?.igl_assignment!=="none"&&assignmentByMember.get(m.id)?.igl_assignment?" · IGL":""}</small></span><span className={"dew-status "+(e?.status==="completed"?"done":e?.status==="draft"?"draft":"pending")}>{e?.status==="completed"?"Done":e?.status==="draft"?"Draft":"Pending"}</span></button>})}
