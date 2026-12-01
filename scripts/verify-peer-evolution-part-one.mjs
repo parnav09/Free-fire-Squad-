@@ -19,6 +19,8 @@ test("the canonical eight rubric dimension identifiers are enforced", () => {
     assert.ok(migration.includes("'" + key + "'"));
   }
   assert.match(migration, /peer_evolution_active_eight_dimension_rubric_required/);
+  assert.match(migration, /rubric_editor_rubrics r/);
+  assert.match(migration, /team_performance/);
 });
 
 test("daily cohort snapshots support 4 through 10 active player slots", () => {
