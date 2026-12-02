@@ -173,7 +173,6 @@ try{
   assert.equal(await member.locator(".peer-operations-slot input").first().isDisabled(),true,"non-owner reminder controls must be read-only");
   await member.close();
   console.log("Peer Daily Evolution responsive acceptance PASS: 320, 360, 390, 412, 430, landscape 844, 768, 1024, 1280, 1440; 4/5/10-player UI rosters; button hitboxes, text clipping/overlap, no horizontal overflow, rating submission, privacy, report detail, trends and keyboard focus. Reminder Settings: three slots, 10 responsive viewports, owner/member permission states.");
-}finally{ 320, 360, 390, 412, 430, landscape 844, 768, 1024, 1280, 1440; 4/5/10-player UI rosters; button hitboxes, text clipping/overlap, no horizontal overflow, rating submission, privacy, report detail, trends and keyboard focus.");
 }finally{
   if(browser)await browser.close();
   vite.kill("SIGTERM");
