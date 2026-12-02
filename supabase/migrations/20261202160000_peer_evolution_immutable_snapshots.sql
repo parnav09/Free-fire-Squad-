@@ -26,30 +26,27 @@ create trigger peer_evolution_assignments_no_delete
 before delete on public.peer_evolution_assignments
 for each row execute function public.peer_evolution_guard_historical_delete();
 
--- A submitted evaluation is a final record. Drafts remain editable; a draft
--- may transition to submitted through the existing validated save RPC.
+-- Submitted evaluations cannot be changed through direct SQL writes.
+-- The validated, evaluator-owned save RPC may correct a same-day submission;
+-- report snapshots preserve the resulting historical versions.
 create or replace function public.peer_evolution_guard_submitted_immutability()
 returns trigger
 language plpgsql
 set search_path = ''
-as $$
+as $
 begin
-  if tg_op = 'DELETE' then
-    if old.status = 'submitted' then
-      raise exception 'peer_evolution_submitted_record_is_immutable'
+  if old.status = 'submitted' then
+    if tg_op = 'DELETE'
+       or current_setting('peer_evolution.validated_submission_write', true) is distinct from 'on' then
+      raise exception 'peer_evolution_submitted_record_requires_validated_save'
         using errcode = '55000';
     end if;
-    return old;
   end if;
 
-  if old.status = 'submitted' then
-    raise exception 'peer_evolution_submitted_record_is_immutable'
-      using errcode = '55000';
-  end if;
-
+  if tg_op = 'DELETE' then return old; end if;
   return new;
 end;
-$$;
+$;
 
 drop trigger if exists peer_evolution_submissions_final_immutable on public.peer_evolution_submissions;
 create trigger peer_evolution_submissions_final_immutable
@@ -71,7 +68,7 @@ revoke all on function public.peer_evolution_guard_submitted_immutability()
 comment on function public.peer_evolution_guard_historical_delete() is
   'Rejects direct deletion of immutable peer-evolution day, assignment and report history.';
 comment on function public.peer_evolution_guard_submitted_immutability() is
-  'Prevents updates or deletion after a peer evaluation has been submitted; drafts remain editable.';
+  'Blocks direct writes to submitted evaluations while permitting same-day corrections through the validated save RPC.';
 
 
 -- Preserve the IGL rubric identity/version deletion guards from Task 1.
