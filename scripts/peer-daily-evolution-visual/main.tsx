@@ -1,5 +1,8 @@
 import React from "react";
 import ReactDOM from "react-dom/client";
+import "../../src/styles/tokens.css";
+import "../../src/styles.css";
+import "../../src/styles/foundation.css";
 import PeerDailyEvaluationWorkspace from "../../src/components/PeerDailyEvaluationWorkspace";
 import PeerMyEvolutionDashboard from "../../src/components/PeerMyEvolutionDashboard";
 
