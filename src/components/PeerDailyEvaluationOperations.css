@@ -74,3 +74,34 @@
 .peer-operations-push-control button{min-height:44px;padding:0 12px;border:1px solid #557f73;border-radius:8px;background:#19312a;color:#cce2d8;font-size:10px;font-weight:800;white-space:nowrap}
 .peer-operations-push-control button:disabled{opacity:.55}
 @media(max-width:640px){.peer-operations-push-control{align-items:stretch;flex-direction:column}.peer-operations-push-control button{width:100%;white-space:normal}}
+
+
+/* Match the original navy/blue Daily Evolution styling. */
+.peer-evolution-operations{color:#e8efff}
+.peer-evolution-operations-head>div>span{color:#83adff}
+.peer-evolution-operations-head h3{color:#e8efff}
+.peer-evolution-operations-head p{color:#91a2c1}
+.peer-evolution-operations-head>button{border:1px solid #304260;background:#14243c;color:#cfe0ff}
+.peer-operations-card{border:1px solid #263954;border-radius:13px;background:#0a1423}
+.peer-operations-title b{color:#dce8ff}
+.peer-operations-title small,.peer-operations-slot label>span{color:#91a2c1}
+.peer-operations-title>span{color:#a8c5ff}
+.peer-operations-slot,.peer-operations-aggregate,.peer-operations-notifications article,.peer-operations-push-control{border-color:#293d5b;background:#0c1728}
+.peer-operations-slot input[type=time]{border-color:#304260;background:#070d18;color:#edf3ff}
+.peer-operations-switch input{accent-color:#6b96e8}
+.peer-operations-save{border-color:#6689d5;background:#244e9f;color:#fff}
+.peer-operations-muted,.peer-operations-policy,.peer-operations-privacy{color:#91a2c1}
+.peer-operations-policy,.peer-operations-privacy{border-color:#293d5b}
+.peer-operations-notifications article b,.peer-operations-push-control b{color:#e8efff}
+.peer-operations-notifications article small,.peer-operations-push-control small,.peer-operations-push-control>span{color:#91a2c1}
+.peer-operations-notifications article p{color:#c4d1e5}
+.peer-operations-notifications article button{border-color:#3a5279;background:#14243c;color:#cfe0ff}
+.peer-operations-error{border-color:#8d4658;background:#321b25;color:#ffd1da}
+.peer-operations-notice{background:#102a25;color:#a7e9d0}
+.peer-operations-aggregate-status b{color:#a8c5ff}
+.peer-operations-aggregate-progress{background:#1a3155}
+.peer-operations-aggregate-progress i{background:#6b96e8}
+.peer-operations-aggregate-count strong,.peer-operations-aggregate-grid b{color:#e8efff}
+.peer-operations-aggregate-count span,.peer-operations-aggregate-grid span{color:#91a2c1}
+.peer-operations-push-control button{border-color:#6689d5;background:#244e9f;color:#fff}
+.peer-evolution-operations :is(button,input,select,textarea):focus-visible{outline:2px solid #9bbcff}
