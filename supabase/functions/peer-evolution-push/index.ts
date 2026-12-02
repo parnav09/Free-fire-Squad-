@@ -112,20 +112,33 @@ async function handleSubscriptionAction(req: Request, body: Record<string, unkno
 }
 
 async function handleScheduledDelivery(req: Request) {
-  const expected = Deno.env.get("PEER_EVOLUTION_PUSH_CRON_SECRET") ?? "";
+  const admin = adminClient();
+  const { data: runtimeConfig, error: configError } = await admin.rpc("peer_evolution_get_push_runtime_config");
+  if (configError || !runtimeConfig || typeof runtimeConfig !== "object") {
+    return json(503, { error: "push_runtime_config_unavailable" });
+  }
+
+  const expected = typeof runtimeConfig.peer_evolution_push_cron_secret === "string"
+    ? runtimeConfig.peer_evolution_push_cron_secret
+    : "";
   const supplied = req.headers.get("x-peer-evolution-push-cron-secret") ?? "";
   if (!expected || !constantTimeEquals(expected, supplied)) {
     return json(401, { error: "invalid_scheduler_credential" });
   }
 
-  const admin = adminClient();
   const { data, error } = await admin.rpc("peer_evolution_claim_push_deliveries", { p_limit: 50 });
   if (error) return json(500, { error: "push_queue_claim_failed" });
 
   const deliveries = Array.isArray(data) ? data : [];
-  const vapidPublic = Deno.env.get("PEER_EVOLUTION_VAPID_PUBLIC_KEY") ?? "";
-  const vapidPrivate = Deno.env.get("PEER_EVOLUTION_VAPID_PRIVATE_KEY") ?? "";
-  const vapidSubject = Deno.env.get("PEER_EVOLUTION_VAPID_SUBJECT") ?? "";
+  const vapidPublic = typeof runtimeConfig.peer_evolution_vapid_public_key === "string"
+    ? runtimeConfig.peer_evolution_vapid_public_key
+    : "";
+  const vapidPrivate = typeof runtimeConfig.peer_evolution_vapid_private_key === "string"
+    ? runtimeConfig.peer_evolution_vapid_private_key
+    : "";
+  const vapidSubject = typeof runtimeConfig.peer_evolution_vapid_subject === "string"
+    ? runtimeConfig.peer_evolution_vapid_subject
+    : "";
   if (!vapidPublic || !vapidPrivate || !vapidSubject) {
     let recorded = 0;
     for (const delivery of deliveries) {
