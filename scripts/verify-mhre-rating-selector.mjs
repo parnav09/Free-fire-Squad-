@@ -17,7 +17,7 @@ test("MHRE preserves the canonical 0–10 eleven-position rating scale", () => {
   assert.match(selector, /length: MAX - MIN \+ 1/);
   assert.match(selector, /aria-valuemin=\{MIN\}/);
   assert.match(selector, /aria-valuemax=\{MAX\}/);
-  assert.match(partOneMigration, /between 0 and 10|between 0 and 10/i);
+  assert.match(partOneMigration, /rating_must_be_integer_0_to_10/);
   assert.match(iglMigration, /'0','1','2','3','4','5','6','7','8','9','10'/);
 });
 
