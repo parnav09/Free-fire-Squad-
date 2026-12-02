@@ -193,7 +193,7 @@ $$;
 -- Capture the active IGL rubric and role eligibility when a peer evaluation day is created.
 create or replace function public.peer_evolution_igl_ensure_default_rubric(p_team_id uuid)
 returns void language plpgsql security definer set search_path=''
-as $
+as $$
 declare v_owner uuid; v_rubric uuid; v_version uuid; v_number integer;
 begin
   select owner_id into v_owner from public.teams where id=p_team_id;
@@ -239,7 +239,7 @@ begin
   set lifecycle_status='active',effective_from=now()
   where id=v_version and team_id=p_team_id;
 end;
-$;
+$$;
 
 create or replace function public.peer_evolution_igl_attach_day_snapshot()
 returns trigger language plpgsql security definer set search_path=''
