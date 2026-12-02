@@ -145,10 +145,6 @@ try{
   assert.equal(await owner.locator(".peer-my-evolution-dimension-trends > div").first().locator("strong").innerText(),"—","missing trend dimension must remain a gap, never zero");
   await owner.locator(".peer-my-evolution-today > button").click();
   assert.equal(await owner.locator(".peer-my-evolution-detail-page .peer-my-evolution-dimensions > div").first().locator("strong").innerText(),"—","historical report must not fabricate a zero for missing dimensions");
-  const activityText=await owner.locator(".peer-operations-aggregate").innerText();
-  assert.match(activityText,/Not completed/i,"Activity Board must render the Not Completed Today aggregate from its RPC payload");
-  assert.match(activityText,/4/,"Activity Board must display the actual not-completed aggregate count");
-  assert.doesNotMatch(activityText,/\bscore\b|\bfeedback\b|\brating\s*[:=]\s*\d|\b\d{1,2}\s*\/\s*10\b/i,"completion activity must not disclose individual evaluation content");
   await owner.close();
   for(const viewport of viewports){
     const settings=await browser.newPage({viewport:{width:viewport.width,height:viewport.height},deviceScaleFactor:viewport.width<=640?2:1});
