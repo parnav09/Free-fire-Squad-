@@ -93,3 +93,6 @@
 .peer-evolution-actions .primary{border-color:#4a4383;background:linear-gradient(120deg,#263c68,#45326f);color:#eef0ff}
 .peer-evolution-privacy{color:#7e8aa6}
 .peer-evolution-shell :is(button,input,select,textarea):focus-visible{outline:2px solid var(--cyan);outline-offset:2px;box-shadow:0 0 0 3px rgba(105,217,239,.16)}
+
+/* Keyboard navigation must remain visibly focused in the standalone responsive QA harness and in the app. */
+:where(button,a,input,select,textarea,[tabindex]):focus-visible{outline:2px solid #69d9ef!important;outline-offset:2px;box-shadow:0 0 0 3px rgba(105,217,239,.16)!important}
