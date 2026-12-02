@@ -53,7 +53,7 @@ export default function PeerIglRubricStudio({client,teamId,membershipRole}:Props
    if(q.error)throw q.error;
    const rows=(q.data??[]) as Version[];setVersions(rows);
    const active=rows.find(v=>v.lifecycle_status==="active");
-   const next=rows.some(v=>v.id===versionId)?versionId:(active?.id??rows[0]?.id??"");
+   const next=active?.id??rows[0]?.id??"";
    setVersionId(next);
    if(next)await loadCriteria(next);
    else setCriteria(makeDefaults());
@@ -91,17 +91,17 @@ export default function PeerIglRubricStudio({client,teamId,membershipRole}:Props
   if(criteria.some(c=>!c.title.trim()||!c.description.trim()||Array.from({length:11},(_,n)=>c.rating_anchors[String(n)]).some(v=>!String(v??"").trim()))){setError("Complete each criterion and all 11 rating anchors.");return;}
   setBusy(true);setError("");setNotice("");
   try{
-   const uid=await userId();
    for(const c of criteria){const q=await client.from("peer_evolution_igl_criteria").upsert({...c,version_id:selected.id,team_id:teamId},{onConflict:"version_id,criterion_key"});if(q.error)throw q.error;}
    const v=await client.from("peer_evolution_igl_rubric_versions").update({title:title.trim(),description:description.trim()}).eq("team_id",teamId).eq("id",selected.id).eq("lifecycle_status","draft");if(v.error)throw v.error;
-   void uid;setNotice("Draft saved. Publishing locks this version; later edits require a new version.");
+   setNotice("Draft saved. Publishing locks this version; later edits require a new version.");
   }catch(e){setError(errorText(e));}finally{setBusy(false);}
  };
  const publish=async()=>{
   if(!client||!selected||selected.lifecycle_status!=="draft"||!canManage)return;
-  await saveDraft();
   setBusy(true);setError("");setNotice("");
   try{
+   for(const c of criteria){const saved=await client.from("peer_evolution_igl_criteria").upsert({...c,version_id:selected.id,team_id:teamId},{onConflict:"version_id,criterion_key"});if(saved.error)throw saved.error;}
+   const meta=await client.from("peer_evolution_igl_rubric_versions").update({title:title.trim(),description:description.trim()}).eq("team_id",teamId).eq("id",selected.id).eq("lifecycle_status","draft");if(meta.error)throw meta.error;
    const q=await client.rpc("peer_evolution_igl_publish_version",{p_team_id:teamId,p_version_id:selected.id});
    if(q.error)throw q.error;
    setNotice("IGL rubric v"+selected.version_number+" is now active. New evaluation days will snapshot this version.");
