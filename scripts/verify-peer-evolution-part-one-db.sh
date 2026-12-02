@@ -259,10 +259,10 @@ begin
   end if;
   insert into public.peer_evolution_days(
     team_id,evaluation_date,timezone,roster_snapshot,rubric_version_id,rubric_snapshot,weight_config_snapshot,created_by
-  ) values(d.team_id,d.evaluation_date+1,d.timezone,d.roster_snapshot,d.rubric_version_id,d.rubric_snapshot-'igl_rubric_snapshot',
+  ) values(d.team_id,d.evaluation_date-1,d.timezone,d.roster_snapshot,d.rubric_version_id,d.rubric_snapshot-'igl_rubric_snapshot',
     d.weight_config_snapshot,d.created_by);
   if (select rubric_snapshot->'igl_rubric_snapshot'->>'version_number'
-      from public.peer_evolution_days where team_id=d.team_id and evaluation_date=d.evaluation_date+1)<>'2' then
+      from public.peer_evolution_days where team_id=d.team_id and evaluation_date=d.evaluation_date-1)<>'2' then
     raise exception 'new evaluation day did not use the newly active IGL rubric version';
   end if;
 end;
