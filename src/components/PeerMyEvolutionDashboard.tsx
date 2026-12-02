@@ -113,7 +113,7 @@ export default function PeerMyEvolutionDashboard({client,teamId,userId}:Props){
      </>}
     </section>
     <section className="peer-my-evolution-card peer-my-evolution-goal"><div className="peer-my-evolution-card-head"><div><b>CURRENT DEVELOPMENT GOAL</b><small>Read-only · derived from eligible reports</small></div></div>
-     {trends?.goal?<><small>FOCUS DIMENSION</small><h3>{label(trends.goal.current_focus)}</h3><p>Next improvement target: <b>{trends.goal.improvement_target?.toFixed(1)}/10</b></p><p>Change across this window: <b>{signedValue(trends.goal.progress)}</b></p>{goalRecommendation&&<p>Suggested drill: <b>{goalRecommendation.practice_drill}</b></p>}</>:<p className="peer-my-evolution-muted">A development goal appears when compatible trend history is available.</p>}
+     {trends?.goal?<><small>FOCUS DIMENSION</small><h3>{label(trends.goal.current_focus)}</h3><p>Next improvement target: <b>{trends.goal.improvement_target==null?"—":`${trends.goal.improvement_target.toFixed(1)}/10`}</b></p><p>Change across this window: <b>{signedValue(trends.goal.progress)}</b></p>{goalRecommendation&&<p>Suggested drill: <b>{goalRecommendation.practice_drill}</b></p>}</>:<p className="peer-my-evolution-muted">A development goal appears when compatible trend history is available.</p>}
     </section>
    </div>
    <section className="peer-my-evolution-card"><div className="peer-my-evolution-card-head"><div><b>DAILY PERFORMANCE HISTORY</b><small>Open a date to view its saved report</small></div></div>
