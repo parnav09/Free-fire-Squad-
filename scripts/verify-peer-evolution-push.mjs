@@ -109,3 +109,14 @@ test("private VAPID credentials are not present in frontend or checked-in enviro
   assert.doesNotMatch(operations,/VAPID_PRIVATE_KEY|CRON_SECRET|SERVICE_ROLE_KEY/);
   assert.doesNotMatch(serviceWorker,/VAPID_PRIVATE_KEY|CRON_SECRET|SERVICE_ROLE_KEY/);
 });
+
+
+test("scheduled push worker retrieves secrets from Vault through a service-role-only RPC",()=>{
+  assert.match(edge,/peer_evolution_get_push_runtime_config/);
+  assert.doesNotMatch(edge,/Deno\.env\.get\("PEER_EVOLUTION_PUSH_CRON_SECRET"\)/);
+  assert.doesNotMatch(edge,/Deno\.env\.get\("PEER_EVOLUTION_VAPID_(?:PUBLIC|PRIVATE)_KEY"\)/);
+  assert.match(forwardFixMigration,/vault\.decrypted_secrets/);
+  assert.match(forwardFixMigration,/peer_evolution_push_cron_secret/);
+  assert.match(forwardFixMigration,/peer_evolution_vapid_private_key/);
+  assert.match(forwardFixMigration,/grant execute on function public\.peer_evolution_get_push_runtime_config\(\) to service_role/i);
+});
