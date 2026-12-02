@@ -41,6 +41,142 @@ $$;
 revoke all on function public.peer_evolution_get_my_notifications(uuid, integer) from public, anon;
 grant execute on function public.peer_evolution_get_my_notifications(uuid, integer) to authenticated;
 
+-- Preserve the established same-day correction flow while rejecting direct writes.
+create or replace function public.peer_evolution_save_submission(
+  p_assignment_id uuid,
+  p_ratings jsonb,
+  p_evidence jsonb default '{}'::jsonb,
+  p_teammate_feedback text default '',
+  p_status text default 'draft'
+)
+returns jsonb
+language plpgsql
+security definer
+set search_path = ''
+as $$
+declare
+  v_assignment public.peer_evolution_assignments;
+  v_day public.peer_evolution_days;
+  v_existing public.peer_evolution_submissions;
+  v_expected text[] := array[
+    'communication','coordination_trade_support','decision_making','positioning',
+    'map_awareness_rotation','role_execution','adaptability_response','team_discipline_review'
+  ];
+  v_key text;
+  v_count integer;
+  v_submission_id uuid;
+begin
+  if auth.uid() is null then
+    raise exception 'authentication_required' using errcode = '28000';
+  end if;
+  if p_status not in ('draft','submitted') then
+    raise exception 'invalid_submission_status' using errcode = '22023';
+  end if;
+  if jsonb_typeof(coalesce(p_ratings, '{}'::jsonb)) <> 'object'
+     or jsonb_typeof(coalesce(p_evidence, '{}'::jsonb)) <> 'object' then
+    raise exception 'ratings_and_evidence_must_be_objects' using errcode = '22023';
+  end if;
+  if char_length(coalesce(p_teammate_feedback,'')) > 1200 then
+    raise exception 'teammate_feedback_too_long' using errcode = '22023';
+  end if;
+
+  select * into v_assignment
+  from public.peer_evolution_assignments a
+  where a.id = p_assignment_id
+  for update;
+  if not found or v_assignment.evaluator_user_id <> auth.uid() then
+    raise exception 'assignment_not_owned_by_evaluator' using errcode = '42501';
+  end if;
+
+  select * into v_existing
+  from public.peer_evolution_submissions s
+  where s.assignment_id = v_assignment.id;
+  if found and v_existing.status = 'submitted' and p_status = 'draft' then
+    raise exception 'submitted_peer_rating_cannot_be_reverted_to_draft' using errcode = '55000';
+  end if;
+
+  select * into v_day
+  from public.peer_evolution_days d
+  where d.id = v_assignment.day_id and d.team_id = v_assignment.team_id;
+  if not found or v_day.evaluation_date <> (now() at time zone 'Asia/Kolkata')::date then
+    raise exception 'evaluation_day_is_closed' using errcode = '22023';
+  end if;
+
+  if not exists (
+    select 1 from public.team_members tm
+    where tm.team_id = v_assignment.team_id
+      and tm.user_id = auth.uid() and tm.status = 'active'
+  ) then
+    raise exception 'active_team_membership_required' using errcode = '42501';
+  end if;
+
+  for v_key in select jsonb_object_keys(coalesce(p_ratings, '{}'::jsonb))
+  loop
+    if not (v_key = any(v_expected)) then
+      raise exception 'unknown_rating_dimension' using errcode = '22023';
+    end if;
+    if jsonb_typeof(p_ratings->v_key) <> 'number'
+       or (p_ratings->>v_key)::numeric < 0 or (p_ratings->>v_key)::numeric > 10
+       or trunc((p_ratings->>v_key)::numeric) <> (p_ratings->>v_key)::numeric then
+      raise exception 'rating_must_be_integer_0_to_10' using errcode = '22023';
+    end if;
+  end loop;
+
+  if p_status = 'submitted' and (
+    (select count(*) from jsonb_object_keys(coalesce(p_ratings, '{}'::jsonb))) <> 8
+    or exists (select 1 from unnest(v_expected) as expected_keys(key) where not (coalesce(p_ratings, '{}'::jsonb) ? expected_keys.key))
+  ) then
+    raise exception 'all_eight_dimensions_required_to_submit' using errcode = '22023';
+  end if;
+
+  if exists (
+    select 1 from jsonb_object_keys(coalesce(p_evidence, '{}'::jsonb)) as evidence_keys(key)
+    where not (evidence_keys.key = any(v_expected))
+  ) or exists (
+    select 1 from jsonb_each(coalesce(p_evidence, '{}'::jsonb)) as evidence_values(key,value)
+    where jsonb_typeof(evidence_values.value) <> 'string'
+       or char_length(evidence_values.value #>> '{}') > 1200
+  ) then
+    raise exception 'unknown_evidence_dimension' using errcode = '22023';
+  end if;
+
+  -- Only this ownership-checked RPC may revise an already-submitted evaluation.
+  perform set_config('peer_evolution.validated_submission_write','on',true);
+
+  insert into public.peer_evolution_submissions(
+    assignment_id, day_id, team_id, evaluator_user_id, target_user_id,
+    ratings, evidence, teammate_feedback, status, submitted_at
+  ) values (
+    v_assignment.id, v_assignment.day_id, v_assignment.team_id,
+    auth.uid(), v_assignment.target_user_id,
+    coalesce(p_ratings, '{}'::jsonb), coalesce(p_evidence, '{}'::jsonb),
+    coalesce(p_teammate_feedback,''), p_status,
+    case when p_status='submitted' then now() else null end
+  )
+  on conflict (assignment_id) do update set
+    ratings = excluded.ratings,
+    evidence = excluded.evidence,
+    teammate_feedback = excluded.teammate_feedback,
+    status = excluded.status,
+    submitted_at = case when excluded.status='submitted' then now() else null end,
+    updated_at = now()
+  where public.peer_evolution_submissions.evaluator_user_id = auth.uid()
+  returning id into v_submission_id;
+
+  if v_submission_id is null then
+    raise exception 'submission_not_owned_by_evaluator' using errcode = '42501';
+  end if;
+
+  perform set_config('peer_evolution.validated_submission_write','off',true);
+
+  return jsonb_build_object(
+    'submission_id', v_submission_id,
+    'status', p_status,
+    'evaluation_date', v_day.evaluation_date
+  );
+end;
+$$;
+
 create or replace function public.peer_evolution_claim_push_deliveries(p_limit integer default 25)
 returns jsonb
 language plpgsql security definer set search_path=''
