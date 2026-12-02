@@ -172,7 +172,7 @@ begin
   if v_count<>3 or exists(
     select 1 from public.peer_evolution_igl_criteria c
     where c.version_id=p_version_id and c.team_id=p_team_id
-      and (jsonb_object_length(c.rating_anchors)<>11 or
+      and ((select count(*) from jsonb_object_keys(c.rating_anchors))<>11 or
         (select count(*) from jsonb_each_text(c.rating_anchors) a
          where a.key in ('0','1','2','3','4','5','6','7','8','9','10') and length(trim(a.value))>0)<>11)
   ) then
