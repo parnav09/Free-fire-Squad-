@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "react";
+import type { CSSProperties, KeyboardEvent } from "react";
 
 type Props = {
   value: string;
@@ -12,39 +13,33 @@ type Props = {
 const MIN = 0;
 const MAX = 10;
 
-function playTick(enabled: boolean, locked = false) {
-  if (!enabled || typeof window === "undefined") return;
+function vibrate(enabled: boolean, locked = false) {
+  if (!enabled || typeof navigator === "undefined" || typeof navigator.vibrate !== "function") return;
   try {
-    const AudioContextConstructor = window.AudioContext
-      ?? (window as typeof window & { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
-    if (!AudioContextConstructor) return;
-    const context = new AudioContextConstructor();
-    if (context.state === "suspended") void context.resume();
+    navigator.vibrate(locked ? [9, 20, 12] : 6);
+  } catch {
+    // Haptics are an enhancement; selection remains fully functional without them.
+  }
+}
+
+function playTick(context: AudioContext | null, enabled: boolean, locked = false) {
+  if (!enabled || !context || context.state !== "running") return;
+  try {
     const oscillator = context.createOscillator();
     const gain = context.createGain();
     const now = context.currentTime;
     oscillator.type = "sine";
-    oscillator.frequency.setValueAtTime(locked ? 660 : 520, now);
-    oscillator.frequency.exponentialRampToValueAtTime(locked ? 880 : 620, now + 0.035);
+    oscillator.frequency.setValueAtTime(locked ? 650 : 500, now);
+    oscillator.frequency.exponentialRampToValueAtTime(locked ? 820 : 590, now + 0.03);
     gain.gain.setValueAtTime(0.0001, now);
-    gain.gain.exponentialRampToValueAtTime(locked ? 0.035 : 0.018, now + 0.008);
-    gain.gain.exponentialRampToValueAtTime(0.0001, now + (locked ? 0.095 : 0.055));
+    gain.gain.exponentialRampToValueAtTime(locked ? 0.028 : 0.014, now + 0.008);
+    gain.gain.exponentialRampToValueAtTime(0.0001, now + (locked ? 0.085 : 0.05));
     oscillator.connect(gain);
     gain.connect(context.destination);
     oscillator.start(now);
-    oscillator.stop(now + (locked ? 0.1 : 0.06));
-    window.setTimeout(() => void context.close(), 180);
+    oscillator.stop(now + (locked ? 0.09 : 0.055));
   } catch {
-    // Audio is an enhancement only; selection must never depend on it.
-  }
-}
-
-function vibrate(enabled: boolean, locked = false) {
-  if (!enabled || typeof navigator === "undefined" || typeof navigator.vibrate !== "function") return;
-  try {
-    navigator.vibrate(locked ? [10, 24, 14] : 7);
-  } catch {
-    // Haptics are not available in every browser or installed PWA.
+    // Browser audio restrictions must never block rating selection.
   }
 }
 
@@ -58,18 +53,35 @@ export default function MagneticHapticRatingSelector({
 }: Props) {
   const railRef = useRef<HTMLDivElement>(null);
   const scrollTimerRef = useRef<number | null>(null);
-  const lastFeedbackIndexRef = useRef<number | null>(null);
-  const [preview, setPreview] = useState<number | null>(value === "" ? null : Number(value));
+  const audioContextRef = useRef<AudioContext | null>(null);
+  const lastTickIndexRef = useRef<number | null>(null);
+  const lastLockIndexRef = useRef<number | null>(null);
+  const lastCommittedIndexRef = useRef<number | null>(value === "" ? null : Number(value));
   const selected = value === "" ? null : Number(value);
+  const [preview, setPreview] = useState<number | null>(selected);
   const shown = preview ?? selected;
+
+  const unlockAudio = useCallback(() => {
+    if (!soundEnabled || typeof window === "undefined") return;
+    try {
+      const AudioContextConstructor = window.AudioContext
+        ?? (window as typeof window & { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
+      if (!AudioContextConstructor) return;
+      if (!audioContextRef.current || audioContextRef.current.state === "closed") {
+        audioContextRef.current = new AudioContextConstructor();
+      }
+      if (audioContextRef.current.state === "suspended") void audioContextRef.current.resume();
+    } catch {
+      // Sound is optional and may be blocked by the browser.
+    }
+  }, [soundEnabled]);
 
   const indexFromCenter = useCallback(() => {
     const rail = railRef.current;
     if (!rail) return null;
     const center = rail.getBoundingClientRect().left + rail.clientWidth / 2;
     const cells = [...rail.querySelectorAll<HTMLElement>("[data-rating-index]")];
-    if (!cells.length) return null;
-    let nearest = 0;
+    let nearest: number | null = null;
     let distance = Number.POSITIVE_INFINITY;
     cells.forEach((cell) => {
       const index = Number(cell.dataset.ratingIndex);
@@ -93,11 +105,18 @@ export default function MagneticHapticRatingSelector({
     });
   }, []);
 
-  const feedbackFor = useCallback((index: number, locked = false) => {
-    if (lastFeedbackIndexRef.current === index && !locked) return;
-    lastFeedbackIndexRef.current = index;
-    vibrate(hapticsEnabled, locked);
-    playTick(soundEnabled, locked);
+  const tick = useCallback((index: number) => {
+    if (lastTickIndexRef.current === index) return;
+    lastTickIndexRef.current = index;
+    vibrate(hapticsEnabled);
+    playTick(audioContextRef.current, soundEnabled);
+  }, [hapticsEnabled, soundEnabled]);
+
+  const lock = useCallback((index: number) => {
+    if (lastLockIndexRef.current === index) return;
+    lastLockIndexRef.current = index;
+    vibrate(hapticsEnabled, true);
+    playTick(audioContextRef.current, soundEnabled, true);
   }, [hapticsEnabled, soundEnabled]);
 
   const commit = useCallback(() => {
@@ -106,49 +125,47 @@ export default function MagneticHapticRatingSelector({
     if (nearest === null) return;
     const safeValue = Math.min(MAX, Math.max(MIN, nearest));
     setPreview(safeValue);
-    if (String(safeValue) !== value) onChange(String(safeValue));
-    feedbackFor(safeValue, true);
-  }, [disabled, feedbackFor, indexFromCenter, onChange, value]);
+    if (lastCommittedIndexRef.current === safeValue) return;
+    lastCommittedIndexRef.current = safeValue;
+    onChange(String(safeValue));
+    lock(safeValue);
+  }, [disabled, indexFromCenter, lock, onChange]);
 
   const choose = useCallback((index: number) => {
     if (disabled) return;
     const safeValue = Math.min(MAX, Math.max(MIN, index));
     setPreview(safeValue);
     centerIndex(safeValue);
-    if (String(safeValue) !== value) onChange(String(safeValue));
-    feedbackFor(safeValue, true);
-  }, [centerIndex, disabled, feedbackFor, onChange, value]);
+    if (lastCommittedIndexRef.current !== safeValue) {
+      lastCommittedIndexRef.current = safeValue;
+      onChange(String(safeValue));
+      lock(safeValue);
+    }
+  }, [centerIndex, disabled, lock, onChange]);
 
   useEffect(() => {
-    if (selected === null) {
-      setPreview(null);
-      return;
-    }
+    lastCommittedIndexRef.current = selected;
     setPreview(selected);
-    centerIndex(selected, "auto");
+    if (selected !== null) centerIndex(selected, "auto");
   }, [centerIndex, selected]);
 
-  useEffect(() => {
-    const rail = railRef.current;
-    if (!rail) return;
-    const handleScrollEnd = () => commit();
-    rail.addEventListener("scrollend", handleScrollEnd);
-    return () => {
-      rail.removeEventListener("scrollend", handleScrollEnd);
-      if (scrollTimerRef.current !== null) window.clearTimeout(scrollTimerRef.current);
-    };
-  }, [commit]);
+  useEffect(() => () => {
+    if (scrollTimerRef.current !== null) window.clearTimeout(scrollTimerRef.current);
+    if (audioContextRef.current && audioContextRef.current.state !== "closed") {
+      void audioContextRef.current.close();
+    }
+  }, []);
 
   const handleScroll = () => {
     const nearest = indexFromCenter();
     if (nearest === null) return;
     setPreview(nearest);
-    if (lastFeedbackIndexRef.current !== nearest) feedbackFor(nearest);
+    tick(nearest);
     if (scrollTimerRef.current !== null) window.clearTimeout(scrollTimerRef.current);
-    scrollTimerRef.current = window.setTimeout(commit, 130);
+    scrollTimerRef.current = window.setTimeout(commit, 140);
   };
 
-  const handleKeyDown = (event: React.KeyboardEvent<HTMLDivElement>) => {
+  const handleKeyDown = (event: KeyboardEvent<HTMLDivElement>) => {
     if (disabled) return;
     let next = selected ?? 5;
     if (event.key === "ArrowLeft" || event.key === "ArrowDown") next -= 1;
@@ -157,6 +174,7 @@ export default function MagneticHapticRatingSelector({
     else if (event.key === "End") next = MAX;
     else return;
     event.preventDefault();
+    unlockAudio();
     choose(Math.min(MAX, Math.max(MIN, next)));
   };
 
@@ -177,6 +195,7 @@ export default function MagneticHapticRatingSelector({
         aria-valuenow={selected ?? undefined}
         aria-valuetext={selected === null ? "Not rated" : `${selected} out of 10`}
         aria-disabled={disabled}
+        onPointerDown={unlockAudio}
         onScroll={handleScroll}
         onKeyDown={handleKeyDown}
         onClick={(event) => {
@@ -187,17 +206,15 @@ export default function MagneticHapticRatingSelector({
         <div className="mhre-rail-track" aria-hidden="true">
           <span className="mhre-rail-progress" style={{ width: `${(shown ?? 0) / MAX * 100}%` }} />
         </div>
-        <div className="mhre-rail-items">
-          {Array.from({ length: MAX - MIN + 1 }, (_, offset) => {
-            const index = MIN + offset;
-            const distance = shown === null ? 99 : Math.abs(index - shown);
+        <div className="mhre-rail-items" aria-hidden="true">
+          {Array.from({ length: MAX - MIN + 1 }, (_, index) => {
+            const distance = shown === null ? 4 : Math.abs(index - shown);
             return (
               <span
                 className={`mhre-number ${selected === index ? "is-selected" : ""} ${preview === index ? "is-preview" : ""}`}
                 data-rating-index={index}
                 key={index}
-                aria-hidden="true"
-                style={{ "--mhre-distance": Math.min(distance, 4) } as React.CSSProperties}
+                style={{ "--mhre-distance": Math.min(distance, 4) } as CSSProperties}
               >
                 {index}
               </span>
@@ -206,8 +223,8 @@ export default function MagneticHapticRatingSelector({
         </div>
       </div>
       <div className="mhre-scale-labels" aria-hidden="true">
-        <span>MINIMUM · 0</span>
-        <span>MAXIMUM · 10</span>
+        <span>0 · MIN</span>
+        <span>10 · MAX</span>
       </div>
       <span className="mhre-sr-only" aria-live="polite">
         {selected === null ? `${label}: not rated` : `${label}: ${selected} out of 10`}
