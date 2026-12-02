@@ -68,6 +68,19 @@ try{
     await page.close();
   }
 
+  for(const rosterSize of [4,5,10]){
+    const rosterPage=await browser.newPage({viewport:{width:390,height:844},deviceScaleFactor:2});
+    await rosterPage.goto(base+"?roster="+rosterSize,{waitUntil:"networkidle"});
+    await rosterPage.locator(".peer-evolution-shell").waitFor({state:"visible"});
+    assert.equal(await rosterPage.locator(".peer-evolution-roster button").count(),rosterSize-1,rosterSize+"-player team must show exactly N-1 teammate targets");
+    assert.equal(await rosterPage.locator(".peer-evolution-dimension select").count(),8,rosterSize+"-player team must retain all eight core dimensions");
+    const rosterMetrics=await rosterPage.evaluate(()=>({width:window.innerWidth,documentWidth:document.documentElement.scrollWidth,bodyWidth:document.body.scrollWidth,shortButtons:[...document.querySelectorAll(".peer-evolution-shell button")].filter(el=>el.getBoundingClientRect().width<44||el.getBoundingClientRect().height<44).length}));
+    assert.ok(rosterMetrics.documentWidth<=rosterMetrics.width+1&&rosterMetrics.bodyWidth<=rosterMetrics.width+1,rosterSize+"-player roster overflows on Android-width screen: "+JSON.stringify(rosterMetrics));
+    assert.equal(rosterMetrics.shortButtons,0,rosterSize+"-player roster has undersized target buttons");
+    await rosterPage.screenshot({path:resolve(root,"test-results/peer-daily-evolution/roster-"+rosterSize+".png"),fullPage:true});
+    await rosterPage.close();
+  }
+
   const owner=await browser.newPage({viewport:{width:1280,height:800}});
   await owner.goto(base,{waitUntil:"networkidle"});
   await owner.getByRole("button",{name:/Rate Teammates/}).click();
@@ -94,7 +107,7 @@ try{
   assert.match(activityText,/4/,"Activity Board must display the actual not-completed aggregate count");
   assert.doesNotMatch(activityText,/\bscore\b|\bfeedback\b|\brating\s*[:=]\s*\d|\b\d{1,2}\s*\/\s*10\b/i,"completion activity must not disclose individual evaluation content");
   await owner.close();
-  console.log("Peer Daily Evolution responsive acceptance PASS: 320, 360, 390, 412, 430, landscape 844, 768, 1024, 1280, 1440; button hitboxes, text clipping/overlap, no horizontal overflow, rating submission, privacy, report detail, trends and keyboard focus.");
+  console.log("Peer Daily Evolution responsive acceptance PASS: 320, 360, 390, 412, 430, landscape 844, 768, 1024, 1280, 1440; 4/5/10-player UI rosters; button hitboxes, text clipping/overlap, no horizontal overflow, rating submission, privacy, report detail, trends and keyboard focus.");
 }finally{
   if(browser)await browser.close();
   vite.kill("SIGTERM");
