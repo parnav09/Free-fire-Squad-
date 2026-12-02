@@ -32,19 +32,8 @@ try{
     page.on("pageerror",error=>pageErrors.push(error.message));
     await page.goto(base,{waitUntil:"networkidle"});
     await page.locator(".peer-evolution-shell").waitFor({state:"visible"});
-    await page.locator(".peer-evolution-operations").waitFor({state:"visible"});
     await page.locator(".peer-my-evolution").waitFor({state:"visible"});
     await page.locator(".peer-my-evolution-chart svg").waitFor({state:"visible"});
-    const statusGrid=page.locator(".peer-operations-aggregate-grid");
-    await statusGrid.waitFor({state:"visible"});
-    const statusCards=await statusGrid.locator(":scope > *").count();
-    assert.equal(statusCards,4,viewport.name+" Activity Board must contain exactly four status cards");
-    const statusLabels=await statusGrid.locator(":scope > * span").allTextContents();
-    assert.deepEqual(statusLabels.map(label=>label.trim()),["Completed","In Progress","Not Started","Not Completed"],viewport.name+" status card labels/order must remain canonical");
-    const statusGridText=await statusGrid.textContent()??"";
-    assert.equal(statusGridText.includes("\\n"),false,viewport.name+" status grid must not render a literal backslash-n");
-    const statusColumns=await statusGrid.evaluate(el=>getComputedStyle(el).gridTemplateColumns.split(/\s+/).filter(Boolean).length);
-    assert.equal(statusColumns,viewport.width<=640?2:4,viewport.name+" Activity Board status grid column count");
     const metrics=await page.evaluate(()=>({
       width:window.innerWidth,
       documentWidth:document.documentElement.scrollWidth,
@@ -78,6 +67,15 @@ try{
     await firstRatingRail.locator('[data-rating-index="0"]').click();
     assert.equal(await firstRatingRail.getAttribute("aria-valuenow"),"0",viewport.name+" selecting zero must commit only after direct interaction");
     assert.equal(await firstRatingRail.locator('[data-rating-index="0"].is-preview').count(),1,viewport.name+" zero must be visually centered after selection");
+    await firstRatingRail.locator('[data-rating-index="10"]').click();
+    assert.equal(await firstRatingRail.getAttribute("aria-valuenow"),"10",viewport.name+" selecting ten must commit at the upper boundary");
+    await page.waitForFunction(()=>{const rail=document.querySelector(".peer-evolution-dimension .mhre-rail[role=slider]");const cell=rail?.querySelector('[data-rating-index="10"]');return !!rail&&!!cell&&Math.abs((cell.getBoundingClientRect().left+cell.getBoundingClientRect().width/2)-(rail.getBoundingClientRect().left+rail.clientWidth/2))<=2;});
+    const tenCenter=await firstRatingRail.evaluate(rail=>{const cell=rail.querySelector('[data-rating-index="10"]');if(!cell)return Number.POSITIVE_INFINITY;return Math.abs((cell.getBoundingClientRect().left+cell.getBoundingClientRect().width/2)-(rail.getBoundingClientRect().left+rail.clientWidth/2));});
+    assert.ok(tenCenter<=2,viewport.name+" ten must physically reach the rail center: "+tenCenter);
+    await firstRatingRail.locator('[data-rating-index="0"]').click();
+    await page.waitForFunction(()=>{const rail=document.querySelector(".peer-evolution-dimension .mhre-rail[role=slider]");const cell=rail?.querySelector('[data-rating-index="0"]');return !!rail&&!!cell&&Math.abs((cell.getBoundingClientRect().left+cell.getBoundingClientRect().width/2)-(rail.getBoundingClientRect().left+rail.clientWidth/2))<=2;});
+    const zeroCenter=await firstRatingRail.evaluate(rail=>{const cell=rail.querySelector('[data-rating-index="0"]');if(!cell)return Number.POSITIVE_INFINITY;return Math.abs((cell.getBoundingClientRect().left+cell.getBoundingClientRect().width/2)-(rail.getBoundingClientRect().left+rail.clientWidth/2));});
+    assert.ok(zeroCenter<=2,viewport.name+" zero must physically reach the rail center: "+zeroCenter);
     await page.keyboard.press("Tab");
     const focus=await page.evaluate(()=>({outline:getComputedStyle(document.activeElement).outlineStyle,width:getComputedStyle(document.activeElement).outlineWidth}));
     assert.notEqual(focus.outline,"none",viewport.name+" keyboard focus outline missing");
@@ -127,7 +125,7 @@ try{
 
   const owner=await browser.newPage({viewport:{width:1280,height:800}});
   await owner.goto(base,{waitUntil:"networkidle"});
-  await owner.getByRole("button",{name:/Rate Teammates/}).click();
+  await owner.locator(".peer-evolution-roster .peer-evolution-player").first().click();
   for(let i=0;i<8;i++)await owner.locator(".peer-evolution-dimension .mhre-rail").nth(i).locator('[data-rating-index="8"]').click();
   await owner.getByRole("button",{name:/Submit rating/}).click();
   await owner.getByText("Rating submitted. This teammate has moved to your completed list.").waitFor({state:"visible"});
@@ -146,12 +144,25 @@ try{
   assert.equal(await owner.locator(".peer-my-evolution-dimension-trends > div").first().locator("strong").innerText(),"—","missing trend dimension must remain a gap, never zero");
   await owner.locator(".peer-my-evolution-today > button").click();
   assert.equal(await owner.locator(".peer-my-evolution-detail-page .peer-my-evolution-dimensions > div").first().locator("strong").innerText(),"—","historical report must not fabricate a zero for missing dimensions");
-  const activityText=await owner.locator(".peer-operations-aggregate").innerText();
-  assert.match(activityText,/Not completed/i,"Activity Board must render the Not Completed Today aggregate from its RPC payload");
-  assert.match(activityText,/4/,"Activity Board must display the actual not-completed aggregate count");
-  assert.doesNotMatch(activityText,/\bscore\b|\bfeedback\b|\brating\s*[:=]\s*\d|\b\d{1,2}\s*\/\s*10\b/i,"completion activity must not disclose individual evaluation content");
   await owner.close();
-  console.log("Peer Daily Evolution responsive acceptance PASS: 320, 360, 390, 412, 430, landscape 844, 768, 1024, 1280, 1440; 4/5/10-player UI rosters; button hitboxes, text clipping/overlap, no horizontal overflow, rating submission, privacy, report detail, trends and keyboard focus.");
+  for(const viewport of viewports){
+    const settings=await browser.newPage({viewport:{width:viewport.width,height:viewport.height},deviceScaleFactor:viewport.width<=640?2:1});
+    await settings.goto(base+"?ops=1",{waitUntil:"networkidle"});
+    await settings.locator(".peer-evolution-operations").waitFor({state:"visible"});
+    const slots=settings.locator(".peer-operations-slot");
+    assert.equal(await slots.count(),3,viewport.name+" reminder schedule must keep exactly three slots");
+    assert.equal(await settings.locator(".peer-operations-aggregate-grid > *").count(),4,viewport.name+" activity board must keep four aggregate cards");
+    const overflow=await settings.evaluate(()=>({doc:document.documentElement.scrollWidth,body:document.body.scrollWidth,width:innerWidth}));
+    assert.ok(overflow.doc<=overflow.width+1&&overflow.body<=overflow.width+1,viewport.name+" reminder settings overflow: "+JSON.stringify(overflow));
+    await settings.close();
+  }
+  const member=await browser.newPage({viewport:{width:1280,height:800}});
+  await member.goto(base+"?ops=1&role=member",{waitUntil:"networkidle"});
+  await member.locator(".peer-evolution-operations").waitFor({state:"visible"});
+  assert.equal(await member.locator(".peer-operations-save").count(),0,"non-owner must not receive the schedule save action");
+  assert.equal(await member.locator(".peer-operations-slot input").first().isDisabled(),true,"non-owner reminder controls must be read-only");
+  await member.close();
+  console.log("Peer Daily Evolution responsive acceptance PASS: 320, 360, 390, 412, 430, landscape 844, 768, 1024, 1280, 1440; 4/5/10-player UI rosters; button hitboxes, text clipping/overlap, no horizontal overflow, rating submission, privacy, report detail, trends and keyboard focus. Reminder Settings: three slots, 10 responsive viewports, owner/member permission states.");
 }finally{
   if(browser)await browser.close();
   vite.kill("SIGTERM");

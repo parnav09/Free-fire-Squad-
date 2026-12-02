@@ -106,10 +106,9 @@ export default function MagneticHapticRatingSelector({
     if (scrollTimerRef.current !== null) window.clearTimeout(scrollTimerRef.current);
     if (suppressTimerRef.current !== null) window.clearTimeout(suppressTimerRef.current);
     suppressTimerRef.current = window.setTimeout(() => { suppressScrollRef.current = false; }, behavior === "smooth" ? 420 : 60);
-    rail.scrollTo({
-      left: cell.getBoundingClientRect().left - rail.getBoundingClientRect().left + rail.scrollLeft + cell.offsetWidth / 2 - rail.clientWidth / 2,
-      behavior,
-    });
+    const targetLeft = cell.getBoundingClientRect().left - rail.getBoundingClientRect().left + rail.scrollLeft + cell.offsetWidth / 2 - rail.clientWidth / 2;
+    const maxLeft = Math.max(0, rail.scrollWidth - rail.clientWidth);
+    rail.scrollTo({ left: Math.min(maxLeft, Math.max(0, targetLeft)), behavior });
   }, []);
 
   const tick = useCallback((index: number) => {
@@ -163,6 +162,21 @@ export default function MagneticHapticRatingSelector({
     }
     centerIndex(selected ?? 5, "auto");
   }, [centerIndex, selected]);
+
+  useEffect(() => {
+    const rail = railRef.current;
+    if (!rail) return;
+    const updateEdgeSpace = () => {
+      // Real scrollable end-cap space lets both edge values reach the exact center.
+      const cellWidth = rail.querySelector<HTMLElement>("[data-rating-index]")?.getBoundingClientRect().width ?? 48;
+      rail.style.setProperty("--mhre-edge-space", `${Math.max(0, (rail.clientWidth - cellWidth) / 2)}px`);
+    };
+    updateEdgeSpace();
+    const observer = typeof ResizeObserver !== "undefined" ? new ResizeObserver(updateEdgeSpace) : null;
+    observer?.observe(rail);
+    window.addEventListener("resize", updateEdgeSpace);
+    return () => { observer?.disconnect(); window.removeEventListener("resize", updateEdgeSpace); };
+  }, []);
 
   useEffect(() => () => {
     if (scrollTimerRef.current !== null) window.clearTimeout(scrollTimerRef.current);
@@ -219,6 +233,7 @@ export default function MagneticHapticRatingSelector({
         }}
       >
         <div className="mhre-rail-items" aria-hidden="true">
+          <span className="mhre-edge-spacer" />
           {Array.from({ length: MAX - MIN + 1 }, (_, index) => {
             const distance = shown === null ? 4 : Math.abs(index - shown);
             return (
@@ -232,6 +247,7 @@ export default function MagneticHapticRatingSelector({
               </span>
             );
           })}
+          <span className="mhre-edge-spacer" />
         </div>
       </div>
       <div className="mhre-scale-labels" aria-hidden="true">

@@ -105,3 +105,6 @@
 .peer-operations-aggregate-count span,.peer-operations-aggregate-grid span{color:#91a2c1}
 .peer-operations-push-control button{border-color:#6689d5;background:#244e9f;color:#fff}
 .peer-evolution-operations :is(button,input,select,textarea):focus-visible{outline:2px solid #9bbcff}
+
+@media(min-width:641px) and (max-width:900px){.peer-operations-slots{grid-template-columns:repeat(2,minmax(0,1fr))}.peer-operations-slot:last-child{grid-column:1/-1}}
+@media(min-width:901px){.peer-evolution-operations{max-width:1120px}}
