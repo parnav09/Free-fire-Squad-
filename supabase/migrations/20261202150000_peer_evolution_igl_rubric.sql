@@ -106,6 +106,10 @@ begin
   if old.lifecycle_status not in ('draft','active') then
     raise exception 'peer_evolution_igl_published_version_is_immutable' using errcode='55000';
   end if;
+  if new.lifecycle_status is distinct from old.lifecycle_status
+     and current_setting('app.peer_evolution_igl_publish',true) is distinct from 'on' then
+    raise exception 'igl_version_lifecycle_must_use_publish_rpc' using errcode='42501';
+  end if;
   if old.lifecycle_status='active' and new.lifecycle_status='retired'
      and (to_jsonb(new)-'lifecycle_status')=(to_jsonb(old)-'lifecycle_status') then
     return new;
@@ -151,6 +155,7 @@ begin
   ) then
     raise exception 'igl_rubric_requires_three_criteria_and_eleven_anchors_each' using errcode='22023';
   end if;
+  perform set_config('app.peer_evolution_igl_publish','on',true);
   update public.peer_evolution_igl_rubric_versions
   set lifecycle_status='retired'
   where team_id=p_team_id and lifecycle_status='active';
@@ -238,6 +243,20 @@ create trigger peer_evolution_igl_submission_validate
 before insert or update on public.peer_evolution_submissions
 for each row execute function public.peer_evolution_igl_validate_submission();
 
+create or replace function public.peer_evolution_get_my_igl_ratings(p_assignment_id uuid)
+returns jsonb language plpgsql security definer set search_path=''
+as $
+declare v_result jsonb;
+begin
+  select s.igl_ratings into v_result
+  from public.peer_evolution_submissions s
+  join public.peer_evolution_assignments a on a.id=s.assignment_id
+  where a.id=p_assignment_id and a.evaluator_user_id=auth.uid();
+  if not found then return '{}'::jsonb; end if;
+  return coalesce(v_result,'{}'::jsonb);
+end;
+$;
+
 create or replace function public.peer_evolution_save_igl_ratings(p_assignment_id uuid,p_igl_ratings jsonb)
 returns boolean language plpgsql security definer set search_path=''
 as $$
@@ -246,9 +265,8 @@ declare v_assignment public.peer_evolution_assignments; v_day public.peer_evolut
 begin
   if auth.uid() is null then raise exception 'authentication_required' using errcode='28000'; end if;
   if jsonb_typeof(coalesce(p_igl_ratings,'{}'::jsonb))<>'object'
-     or not (coalesce(p_igl_ratings,'{}'::jsonb) ?& v_expected)
-     or (coalesce(p_igl_ratings,'{}'::jsonb)-v_expected)<>'{}'::jsonb then
-    raise exception 'exactly_three_igl_ratings_required' using errcode='22023';
+     or exists(select 1 from jsonb_object_keys(coalesce(p_igl_ratings,'{}'::jsonb)) k where not (k=any(v_expected))) then
+    raise exception 'invalid_igl_rating_keys' using errcode='22023';
   end if;
   foreach v_key in array v_expected loop
     if jsonb_typeof(p_igl_ratings->v_key)<>'number'
@@ -282,8 +300,10 @@ revoke all on function public.peer_evolution_igl_attach_day_snapshot() from publ
 revoke all on function public.peer_evolution_igl_validate_submission() from public,anon,authenticated;
 revoke all on function public.peer_evolution_igl_publish_version(uuid,uuid) from public,anon;
 revoke all on function public.peer_evolution_save_igl_ratings(uuid,jsonb) from public,anon;
+revoke all on function public.peer_evolution_get_my_igl_ratings(uuid) from public,anon;
 grant execute on function public.peer_evolution_igl_publish_version(uuid,uuid) to authenticated;
 grant execute on function public.peer_evolution_save_igl_ratings(uuid,jsonb) to authenticated;
+grant execute on function public.peer_evolution_get_my_igl_ratings(uuid) to authenticated;
 
 comment on table public.peer_evolution_igl_rubric_versions is 'Independent versioned IGL criteria for the peer-evaluation system; separate from legacy Owner/Coach/IGL data.';
 comment on column public.peer_evolution_days.rubric_snapshot is 'Immutable core rubric snapshot with an independently versioned igl_rubric_snapshot overlay.';
