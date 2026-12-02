@@ -262,7 +262,7 @@ export default function PeerDailyEvaluationWorkspace({client,teamId,userId}:Prop
               </label>
               <div className="peer-evolution-actions">
                 <button type="button" className="secondary" disabled={!!busy} onClick={()=>void save("draft")}>{busy==="draft"?"Saving…":"Save draft"}</button>
-                <button type="button" className="primary" disabled={!!busy||ratedCount!==8} onClick={()=>void save("submitted")}>{busy==="submitted"?"Submitting…":isSubmitted?"Update rating":"Submit rating"}</button>
+                <button type="button" className="primary" disabled={!!busy||ratedCount!==8||(isIglTarget&&iglRatedCount!==3)} onClick={()=>void save("submitted")}>{busy==="submitted"?"Submitting…":isSubmitted?"Update rating":"Submit rating"}</button>
               </div>
               <p className="peer-evolution-privacy">Your individual ratings and feedback are private. Teammates only receive an eligible anonymous report.</p>
             </>}
