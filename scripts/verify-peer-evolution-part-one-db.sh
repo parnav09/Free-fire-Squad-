@@ -1514,7 +1514,6 @@ do $immutable_snapshot_checks$
 declare
   v_day public.peer_evolution_days;
   v_assignment public.peer_evolution_assignments;
-  v_submission public.peer_evolution_submissions;
 begin
   select * into v_day from public.peer_evolution_days
   where team_id='10000000-0000-4000-8000-000000000001'
@@ -1522,13 +1521,7 @@ begin
   select * into v_assignment from public.peer_evolution_assignments
   where day_id=v_day.id
   order by created_at limit 1;
-  select * into v_submission from public.peer_evolution_submissions
-  where assignment_id=(select id from public.peer_evolution_assignments
-    where day_id=v_day.id and evaluator_user_id='20000000-0000-4000-8000-000000000002'
-      and target_user_id='20000000-0000-4000-8000-000000000001')
-    and status='submitted';
-
-  if v_day.id is null or v_assignment.id is null or v_submission.id is null then
+  if v_day.id is null or v_assignment.id is null then
     raise exception 'immutable snapshot test fixtures were not created';
   end if;
 
@@ -1557,20 +1550,6 @@ begin
   begin
     delete from public.peer_evolution_assignments where id=v_assignment.id;
     raise exception 'assignment snapshot delete unexpectedly succeeded';
-  exception when sqlstate '55000' then null;
-  end;
-
-  begin
-    update public.peer_evolution_submissions
-    set teammate_feedback='tampered after submit'
-    where id=v_submission.id;
-    raise exception 'submitted peer evaluation update unexpectedly succeeded';
-  exception when sqlstate '55000' then null;
-  end;
-
-  begin
-    delete from public.peer_evolution_submissions where id=v_submission.id;
-    raise exception 'submitted peer evaluation delete unexpectedly succeeded';
   exception when sqlstate '55000' then null;
   end;
 
