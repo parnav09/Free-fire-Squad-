@@ -5,12 +5,13 @@ create table public.peer_evolution_igl_rubrics (
   id uuid primary key default gen_random_uuid(),
   team_id uuid not null unique references public.teams(id) on delete cascade,
   created_by uuid not null references auth.users(id),
-  created_at timestamptz not null default now()
+  created_at timestamptz not null default now(),
+  unique(id,team_id)
 );
 
 create table public.peer_evolution_igl_rubric_versions (
   id uuid primary key default gen_random_uuid(),
-  rubric_id uuid not null references public.peer_evolution_igl_rubrics(id) on delete cascade,
+  rubric_id uuid not null,
   team_id uuid not null references public.teams(id) on delete cascade,
   version_number integer not null check(version_number > 0),
   title text not null default 'IGL Performance Criteria' check(char_length(title) between 1 and 120),
@@ -20,7 +21,8 @@ create table public.peer_evolution_igl_rubric_versions (
   created_at timestamptz not null default now(),
   effective_from timestamptz,
   unique(team_id,version_number),
-  unique(id,team_id)
+  unique(id,team_id),
+  foreign key(rubric_id,team_id) references public.peer_evolution_igl_rubrics(id,team_id) on delete cascade
 );
 
 create unique index peer_evolution_one_active_igl_rubric_per_team
@@ -307,3 +309,10 @@ grant execute on function public.peer_evolution_get_my_igl_ratings(uuid) to auth
 
 comment on table public.peer_evolution_igl_rubric_versions is 'Independent versioned IGL criteria for the peer-evaluation system; separate from legacy Owner/Coach/IGL data.';
 comment on column public.peer_evolution_days.rubric_snapshot is 'Immutable core rubric snapshot with an independently versioned igl_rubric_snapshot overlay.';
+
+-- Historical versions and rubric identities are never deletable by clients.
+revoke all on public.peer_evolution_igl_rubrics,public.peer_evolution_igl_rubric_versions,public.peer_evolution_igl_criteria from anon,authenticated;
+grant select,insert,update on public.peer_evolution_igl_rubrics to authenticated;
+grant select,insert,update on public.peer_evolution_igl_rubric_versions to authenticated;
+grant select,insert,update on public.peer_evolution_igl_criteria to authenticated;
+
