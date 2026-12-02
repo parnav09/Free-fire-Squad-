@@ -54,30 +54,34 @@ as $$
   );
 $$;
 
+create or replace function public.peer_evolution_igl_is_member(p_team_id uuid)
+returns boolean
+language sql stable security definer set search_path=''
+as $
+  select exists(
+    select 1 from public.team_members tm
+    where tm.team_id=p_team_id and tm.user_id=auth.uid() and tm.status='active'
+  );
+$;
+
 alter table public.peer_evolution_igl_rubrics enable row level security;
 alter table public.peer_evolution_igl_rubric_versions enable row level security;
 alter table public.peer_evolution_igl_criteria enable row level security;
 
 create policy peer_evolution_igl_rubric_read on public.peer_evolution_igl_rubrics
-for select to authenticated using (
-  exists(select 1 from public.team_members tm where tm.team_id=peer_evolution_igl_rubrics.team_id and tm.user_id=auth.uid() and tm.status='active')
-);
+for select to authenticated using(public.peer_evolution_igl_is_member(team_id));
 create policy peer_evolution_igl_rubric_manage on public.peer_evolution_igl_rubrics
 for all to authenticated using(public.peer_evolution_igl_is_editor(team_id))
 with check(public.peer_evolution_igl_is_editor(team_id));
 
 create policy peer_evolution_igl_version_read on public.peer_evolution_igl_rubric_versions
-for select to authenticated using (
-  exists(select 1 from public.team_members tm where tm.team_id=peer_evolution_igl_rubric_versions.team_id and tm.user_id=auth.uid() and tm.status='active')
-);
+for select to authenticated using(public.peer_evolution_igl_is_member(team_id));
 create policy peer_evolution_igl_version_manage on public.peer_evolution_igl_rubric_versions
 for all to authenticated using(public.peer_evolution_igl_is_editor(team_id))
 with check(public.peer_evolution_igl_is_editor(team_id));
 
 create policy peer_evolution_igl_criteria_read on public.peer_evolution_igl_criteria
-for select to authenticated using (
-  exists(select 1 from public.team_members tm where tm.team_id=peer_evolution_igl_criteria.team_id and tm.user_id=auth.uid() and tm.status='active')
-);
+for select to authenticated using(public.peer_evolution_igl_is_member(team_id));
 create policy peer_evolution_igl_criteria_manage on public.peer_evolution_igl_criteria
 for all to authenticated using(public.peer_evolution_igl_is_editor(team_id))
 with check(public.peer_evolution_igl_is_editor(team_id));
@@ -324,6 +328,7 @@ end;
 $$;
 
 revoke all on function public.peer_evolution_igl_is_editor(uuid) from public,anon;
+revoke all on function public.peer_evolution_igl_is_member(uuid) from public,anon;
 revoke all on function public.peer_evolution_igl_guard_criteria() from public,anon,authenticated;
 revoke all on function public.peer_evolution_igl_guard_new_version() from public,anon,authenticated;
 revoke all on function public.peer_evolution_igl_guard_version() from public,anon,authenticated;
@@ -333,6 +338,7 @@ revoke all on function public.peer_evolution_igl_publish_version(uuid,uuid) from
 revoke all on function public.peer_evolution_save_igl_ratings(uuid,jsonb) from public,anon;
 revoke all on function public.peer_evolution_get_my_igl_ratings(uuid) from public,anon;
 grant execute on function public.peer_evolution_igl_is_editor(uuid) to authenticated;
+grant execute on function public.peer_evolution_igl_is_member(uuid) to authenticated;
 grant execute on function public.peer_evolution_igl_publish_version(uuid,uuid) to authenticated;
 grant execute on function public.peer_evolution_save_igl_ratings(uuid,jsonb) to authenticated;
 grant execute on function public.peer_evolution_get_my_igl_ratings(uuid) to authenticated;
