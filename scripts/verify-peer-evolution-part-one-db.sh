@@ -148,7 +148,7 @@ psql "$DATABASE_URL" -v ON_ERROR_STOP=1 <<'SQL'
 do $test$
 begin
   if (select count(*) from cron.job where jobname like 'peer-evolution-%')<>3 then
-    raise exception 'exactly two Daily Evaluation cron jobs must be registered';
+    raise exception 'exactly three Daily Evaluation cron jobs must be registered';
   end if;
   if not exists(select 1 from cron.job where jobname='peer-evolution-daily-seed'
       and schedule='30 18 * * *'
