@@ -79,10 +79,10 @@ try{
     assert.equal(await firstRatingRail.locator('[data-rating-index="0"].is-preview').count(),1,viewport.name+" zero must be visually centered after selection");
     await firstRatingRail.locator('[data-rating-index="10"]').click();
     assert.equal(await firstRatingRail.getAttribute("aria-valuenow"),"10",viewport.name+" selecting ten must commit at the upper boundary");
-    const tenCenter=await firstRatingRail.evaluate(rail=>{const cell=rail.querySelector('[data-rating-index="10"]')!;return Math.abs((cell.getBoundingClientRect().left+cell.getBoundingClientRect().width/2)-(rail.getBoundingClientRect().left+rail.clientWidth/2));});
+    const tenCenter=await firstRatingRail.evaluate(rail=>{const cell=rail.querySelector('[data-rating-index="10"]');if(!cell)return Number.POSITIVE_INFINITY;return Math.abs((cell.getBoundingClientRect().left+cell.getBoundingClientRect().width/2)-(rail.getBoundingClientRect().left+rail.clientWidth/2));});
     assert.ok(tenCenter<=2,viewport.name+" ten must physically reach the rail center: "+tenCenter);
     await firstRatingRail.locator('[data-rating-index="0"]').click();
-    const zeroCenter=await firstRatingRail.evaluate(rail=>{const cell=rail.querySelector('[data-rating-index="0"]')!;return Math.abs((cell.getBoundingClientRect().left+cell.getBoundingClientRect().width/2)-(rail.getBoundingClientRect().left+rail.clientWidth/2));});
+    const zeroCenter=await firstRatingRail.evaluate(rail=>{const cell=rail.querySelector('[data-rating-index="0"]');if(!cell)return Number.POSITIVE_INFINITY;return Math.abs((cell.getBoundingClientRect().left+cell.getBoundingClientRect().width/2)-(rail.getBoundingClientRect().left+rail.clientWidth/2));});
     assert.ok(zeroCenter<=2,viewport.name+" zero must physically reach the rail center: "+zeroCenter);
     await page.keyboard.press("Tab");
     const focus=await page.evaluate(()=>({outline:getComputedStyle(document.activeElement).outlineStyle,width:getComputedStyle(document.activeElement).outlineWidth}));
