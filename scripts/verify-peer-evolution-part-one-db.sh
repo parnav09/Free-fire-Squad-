@@ -268,6 +268,7 @@ begin
   end if;
 end;
 $igl_version_history_check$;
+rollback;
 do $daily_seed_check$
 begin
   if (select count(*) from public.peer_evolution_days where evaluation_date=(now() at time zone 'Asia/Kolkata')::date)<>3 then
