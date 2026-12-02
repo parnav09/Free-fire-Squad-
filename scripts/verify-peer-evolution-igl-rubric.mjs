@@ -2,11 +2,13 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import {readFile} from "node:fs/promises";
 
-const [migration,studio,workspace,reportMigration]=await Promise.all([
+const [migration,studio,workspace,reportMigration,immutableMigration,coreMigration]=await Promise.all([
  readFile(new URL("../supabase/migrations/20261202150000_peer_evolution_igl_rubric.sql",import.meta.url),"utf8"),
  readFile(new URL("../src/components/PeerIglRubricStudio.tsx",import.meta.url),"utf8"),
  readFile(new URL("../src/components/PeerDailyEvaluationWorkspace.tsx",import.meta.url),"utf8"),
- readFile(new URL("../supabase/migrations/20261202110000_peer_daily_evolution_reports_coaching.sql",import.meta.url),"utf8")
+ readFile(new URL("../supabase/migrations/20261202110000_peer_daily_evolution_reports_coaching.sql",import.meta.url),"utf8"),
+ readFile(new URL("../supabase/migrations/20261202160000_peer_evolution_immutable_snapshots.sql",import.meta.url),"utf8"),
+ readFile(new URL("../supabase/migrations/20261202100000_peer_daily_evolution_part_1.sql",import.meta.url),"utf8")
 ]);
 
 test("IGL criteria use isolated peer-evolution tables, not legacy Owner/Coach/IGL storage",()=>{
@@ -53,4 +55,46 @@ test("Rubric Studio supports draft creation, version selection and active public
 test("historical report builder carries the day rubric snapshot and role snapshot",()=>{
  assert.match(reportMigration,/v_day\.rubric_snapshot/);
  assert.match(reportMigration,/v_role/);
+});
+
+
+test("database guards prevent deletion of historical days, assignments and reports",()=>{
+ assert.match(coreMigration,/peer_evolution_days_immutable/);
+ assert.match(coreMigration,/peer_evolution_assignments_immutable/);
+ assert.match(immutableMigration,/peer_evolution_days_no_delete/);
+ assert.match(immutableMigration,/peer_evolution_assignments_no_delete/);
+ assert.match(immutableMigration,/peer_evolution_report_snapshots_no_delete/);
+ assert.match(immutableMigration,/peer_evolution_historical_snapshot_cannot_be_deleted/);
+});
+
+test("submitted peer evaluations cannot be updated or deleted; drafts remain editable",()=>{
+ assert.match(immutableMigration,/peer_evolution_submissions_final_immutable/);
+ assert.match(immutableMigration,/old\.status = 'submitted'/);
+ assert.match(immutableMigration,/peer_evolution_submitted_record_is_immutable/);
+ assert.match(immutableMigration,/Drafts remain editable/);
+});
+
+test("IGL rubric and player roles are frozen inside the immutable day snapshot",()=>{
+ assert.match(migration,/peer_evolution_igl_attach_day_snapshot/);
+ assert.match(immutableMigration,/day\/role\/rubric snapshots/);
+ assert.match(coreMigration,/peer_evolution_guard_snapshot_update/);
+});
+
+
+const forwardFixMigration = await readFile(new URL("../supabase/migrations/20261202170000_peer_daily_evolution_forward_fixes.sql", import.meta.url), "utf8");
+
+test("forward migration scopes notifications and cancels stale push queue claims", () => {
+ assert.match(forwardFixMigration, /drop function if exists public\\.peer_evolution_get_my_notifications\\(integer\\)/);
+ assert.match(forwardFixMigration, /peer_evolution_get_my_notifications\\([\\s\\S]*p_team_id uuid[\\s\\S]*p_limit integer/);
+ assert.match(forwardFixMigration, /n\\.team_id = p_team_id/);
+ assert.match(forwardFixMigration, /rd\\.push_status in \\('pending','retry'\\)/);
+ assert.match(forwardFixMigration, /rs\\.slot_1_enabled and rs\\.slot_1_time=rd\\.scheduled_local_time/);
+});
+
+test("final immutability migration preserves IGL history and submitted-record guards", () => {
+ assert.match(immutableMigration, /peer_evolution_igl_guard_rubric_delete/);
+ assert.match(immutableMigration, /peer_evolution_igl_rubric_identity_no_delete/);
+ assert.match(immutableMigration, /peer_evolution_igl_rubric_version_no_delete/);
+ assert.match(immutableMigration, /peer_evolution_submissions_final_immutable/);
+ assert.doesNotMatch(immutableMigration, /peer_evolution_guard_submitted_immutability\\(\\)[\\s\\S]{0,120}security definer/i);
 });
