@@ -2,13 +2,15 @@ import { readFile } from "node:fs/promises";
 import test from "node:test";
 import assert from "node:assert/strict";
 
-const [selector,selectorCss,workspace,workspaceCss,partOneMigration,iglMigration] = await Promise.all([
+const [selector,selectorCss,workspace,workspaceCss,partOneMigration,iglMigration,app,operations] = await Promise.all([
   readFile(new URL("../src/components/MagneticHapticRatingSelector.tsx", import.meta.url), "utf8"),
   readFile(new URL("../src/components/MagneticHapticRatingSelector.css", import.meta.url), "utf8"),
   readFile(new URL("../src/components/PeerDailyEvaluationWorkspace.tsx", import.meta.url), "utf8"),
   readFile(new URL("../src/components/PeerDailyEvaluationWorkspace.css", import.meta.url), "utf8"),
   readFile(new URL("../supabase/migrations/20261202100000_peer_daily_evolution_part_1.sql", import.meta.url), "utf8"),
   readFile(new URL("../supabase/migrations/20261202150000_peer_evolution_igl_rubric.sql", import.meta.url), "utf8"),
+  readFile(new URL("../src/App.tsx", import.meta.url), "utf8"),
+  readFile(new URL("../src/components/PeerDailyEvaluationOperations.tsx", import.meta.url), "utf8"),
 ]);
 
 test("MHRE preserves the canonical 0–10 eleven-position rating scale", () => {
@@ -103,4 +105,23 @@ test("rating rail has firm magnetic end stops and no horizontal progress line", 
   assert.match(selectorCss, /overscroll-behavior-x:none/);
   assert.doesNotMatch(selector, /mhre-rail-track|mhre-rail-progress/);
   assert.doesNotMatch(selectorCss, /mhre-rail-track|mhre-rail-progress/);
+});
+
+test("edge ratings 0 and 10 have real scrollable end caps and can be centered",()=>{
+  assert.match(selector,/mhre-edge-spacer/);
+  assert.match(selector,/ResizeObserver\(updateEdgeSpace\)/);
+  assert.match(selector,/rail\.scrollWidth - rail\.clientWidth/);
+  assert.match(selector,/cellWidth/);
+  assert.match(selectorCss,/\.mhre-edge-spacer/);
+  assert.match(selectorCss,/scroll-snap-stop:always/);
+});
+
+test("reminder operations are reachable from Settings and removed from the Daily Evaluation workspace",()=>{
+  assert.match(app,/"Reminder Settings"/);
+  assert.match(app,/onClick=\{\(\)=>setSection\("Reminder Settings"\)\}/);
+  assert.match(app,/section==="Reminder Settings"/);
+  assert.match(app,/Back to Settings/);
+  assert.doesNotMatch(workspace,/<PeerDailyEvaluationOperations/);
+  assert.match(operations,/Only the Team Owner can change reminder times or enabled slots/);
+  assert.match(operations,/settings\.can_edit\|\|saving/);
 });
