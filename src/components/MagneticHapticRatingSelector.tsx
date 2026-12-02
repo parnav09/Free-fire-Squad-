@@ -138,7 +138,7 @@ export default function MagneticHapticRatingSelector({
     lastCommittedIndexRef.current = safeValue;
     onChange(String(safeValue));
     lock(safeValue);
-  }, [disabled, indexFromCenter, lock, onChange]);
+  }, [centerIndex, disabled, indexFromCenter, lock, onChange]);
 
   const choose = useCallback((index: number) => {
     if (disabled) return;
