@@ -198,3 +198,5 @@
 .peer-my-evolution-coaching-overview article small{color:#91a2c1}
 .peer-my-evolution :is(button,input,select,textarea):focus-visible{outline:2px solid #9bbcff;outline-offset:2px}
 
+
+.peer-my-evolution{background:#080e19;color:#e8efff;border-color:#263954}
