@@ -55,6 +55,8 @@ export default function MagneticHapticRatingSelector({
 }: Props) {
   const railRef = useRef<HTMLDivElement>(null);
   const scrollTimerRef = useRef<number | null>(null);
+  const suppressTimerRef = useRef<number | null>(null);
+  const suppressScrollRef = useRef(false);
   const lastTickIndexRef = useRef<number | null>(null);
   const lastLockIndexRef = useRef<number | null>(null);
   const lastCommittedIndexRef = useRef<number | null>(value === "" ? null : Number(value));
@@ -100,6 +102,9 @@ export default function MagneticHapticRatingSelector({
     const rail = railRef.current;
     const cell = rail?.querySelector<HTMLElement>(`[data-rating-index="${index}"]`);
     if (!rail || !cell) return;
+    suppressScrollRef.current = true;
+    if (suppressTimerRef.current !== null) window.clearTimeout(suppressTimerRef.current);
+    suppressTimerRef.current = window.setTimeout(() => { suppressScrollRef.current = false; }, behavior === "smooth" ? 420 : 60);
     rail.scrollTo({
       left: cell.getBoundingClientRect().left - rail.getBoundingClientRect().left + rail.scrollLeft + cell.offsetWidth / 2 - rail.clientWidth / 2,
       behavior,
@@ -154,12 +159,14 @@ export default function MagneticHapticRatingSelector({
 
   useEffect(() => () => {
     if (scrollTimerRef.current !== null) window.clearTimeout(scrollTimerRef.current);
+    if (suppressTimerRef.current !== null) window.clearTimeout(suppressTimerRef.current);
   }, []);
 
   const handleScroll = () => {
     const nearest = indexFromCenter();
     if (nearest === null) return;
     setPreview(nearest);
+    if (suppressScrollRef.current) return;
     tick(nearest);
     if (scrollTimerRef.current !== null) window.clearTimeout(scrollTimerRef.current);
     scrollTimerRef.current = window.setTimeout(commit, 140);
@@ -196,7 +203,7 @@ export default function MagneticHapticRatingSelector({
         aria-valuenow={selected ?? undefined}
         aria-valuetext={selected === null ? "Not rated" : `${selected} out of 10`}
         aria-disabled={disabled}
-        onPointerDown={unlockAudio}
+        onPointerDown={() => { suppressScrollRef.current = false; unlockAudio(); }}
         onScroll={handleScroll}
         onKeyDown={handleKeyDown}
         onClick={(event) => {
