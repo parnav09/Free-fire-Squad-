@@ -191,6 +191,56 @@ end;
 $$;
 
 -- Capture the active IGL rubric and role eligibility when a peer evaluation day is created.
+create or replace function public.peer_evolution_igl_ensure_default_rubric(p_team_id uuid)
+returns void language plpgsql security definer set search_path=''
+as $
+declare v_owner uuid; v_rubric uuid; v_version uuid; v_number integer;
+begin
+  select owner_id into v_owner from public.teams where id=p_team_id;
+  if not found or v_owner is null then
+    raise exception 'team_owner_required_for_default_igl_rubric' using errcode='55000';
+  end if;
+  insert into public.peer_evolution_igl_rubrics(team_id,created_by)
+  values(p_team_id,v_owner) on conflict(team_id) do nothing;
+  select id into v_rubric from public.peer_evolution_igl_rubrics
+  where team_id=p_team_id for update;
+  if exists(select 1 from public.peer_evolution_igl_rubric_versions
+    where team_id=p_team_id and lifecycle_status='active') then
+    return;
+  end if;
+  select coalesce(max(version_number),0)+1 into v_number
+  from public.peer_evolution_igl_rubric_versions where team_id=p_team_id;
+  insert into public.peer_evolution_igl_rubric_versions(
+    rubric_id,team_id,version_number,title,description,created_by
+  ) values(
+    v_rubric,p_team_id,v_number,'IGL Performance Criteria',
+    'Default peer IGL criteria. Create a new version in Rubric Studio to customize these standards.',v_owner
+  ) returning id into v_version;
+  insert into public.peer_evolution_igl_criteria(
+    version_id,team_id,criterion_key,title,description,rating_anchors,sort_order
+  )
+  select v_version,p_team_id,k.criterion_key,k.title,k.description,
+    (select jsonb_object_agg(n::text,case
+      when n=0 then 'No observable evidence of the expected behaviour.'
+      when n<=2 then 'Rarely demonstrates the expected behaviour; major gaps remain.'
+      when n<=4 then 'Inconsistent performance; important information or follow-through is often missing.'
+      when n<=6 then 'Meets a basic standard in routine situations; difficult situations reveal gaps.'
+      when n<=8 then 'Usually effective, clear and dependable, including under pressure.'
+      when n=9 then 'Excellent performance; precise, timely and adaptable in difficult situations.'
+      else 'Exceptional performance; consistently sets the team standard and creates positive impact.'
+    end) from generate_series(0,10) n),k.sort_order
+  from (values
+    ('call_quality','Call Quality','Clarity, timing, brevity and usefulness of calls; communicates information teammates can act on.',1),
+    ('tactical_direction','Tactical Direction','Quality of rotation, positioning, engagement and disengagement direction; adapts to zone, resources and opponent pressure.',2),
+    ('accountability_review','Accountability & Review','Owns decisions and outcomes, reviews calls honestly, accepts feedback and converts lessons into next-match adjustments.',3)
+  ) k(criterion_key,title,description,sort_order);
+  perform set_config('app.peer_evolution_igl_publish','on',true);
+  update public.peer_evolution_igl_rubric_versions
+  set lifecycle_status='active',effective_from=now()
+  where id=v_version and team_id=p_team_id;
+end;
+$;
+
 create or replace function public.peer_evolution_igl_attach_day_snapshot()
 returns trigger language plpgsql security definer set search_path=''
 as $$
@@ -222,7 +272,28 @@ begin
     and (v.effective_from is null or v.effective_from<=now())
   order by v.version_number desc limit 1;
   if v_has_igl and v_snapshot is null then
-    raise exception 'active_igl_rubric_required_for_confirmed_igl_players' using errcode='55000';
+    perform public.peer_evolution_igl_ensure_default_rubric(new.team_id);
+    select jsonb_build_object(
+      'rubric_version_id',v.id,'version_number',v.version_number,'title',v.title,
+      'description',v.description,
+      'eligible_member_ids',coalesce((
+        select jsonb_agg(p.value->>'member_id') from jsonb_array_elements(new.roster_snapshot) p(value)
+        where coalesce(p.value->>'igl_assignment','none') in ('primary','secondary')
+      ),'[]'::jsonb),
+      'criteria',coalesce((
+        select jsonb_agg(jsonb_build_object(
+          'criterion_key',c.criterion_key,'title',c.title,'description',c.description,
+          'rating_anchors',c.rating_anchors,'sort_order',c.sort_order
+        ) order by c.sort_order)
+        from public.peer_evolution_igl_criteria c where c.version_id=v.id and c.team_id=v.team_id
+      ),'[]'::jsonb)
+    ) into v_snapshot
+    from public.peer_evolution_igl_rubric_versions v
+    where v.team_id=new.team_id and v.lifecycle_status='active'
+    order by v.version_number desc limit 1;
+    if v_snapshot is null then
+      raise exception 'active_igl_rubric_required_for_confirmed_igl_players' using errcode='55000';
+    end if;
   end if;
   new.rubric_snapshot:=new.rubric_snapshot||jsonb_build_object(
     'igl_rubric_snapshot',coalesce(v_snapshot,'{}'::jsonb)
@@ -333,6 +404,7 @@ revoke all on function public.peer_evolution_igl_guard_criteria() from public,an
 revoke all on function public.peer_evolution_igl_guard_new_version() from public,anon,authenticated;
 revoke all on function public.peer_evolution_igl_guard_version() from public,anon,authenticated;
 revoke all on function public.peer_evolution_igl_attach_day_snapshot() from public,anon,authenticated;
+revoke all on function public.peer_evolution_igl_ensure_default_rubric(uuid) from public,anon,authenticated;
 revoke all on function public.peer_evolution_igl_validate_submission() from public,anon,authenticated;
 revoke all on function public.peer_evolution_igl_publish_version(uuid,uuid) from public,anon;
 revoke all on function public.peer_evolution_save_igl_ratings(uuid,jsonb) from public,anon;
