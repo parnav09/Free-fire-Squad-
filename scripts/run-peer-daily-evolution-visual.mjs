@@ -32,7 +32,6 @@ try{
     page.on("pageerror",error=>pageErrors.push(error.message));
     await page.goto(base,{waitUntil:"networkidle"});
     await page.locator(".peer-evolution-shell").waitFor({state:"visible"});
-    await page.locator(".peer-evolution-operations").waitFor({state:"visible"});
     await page.locator(".peer-my-evolution").waitFor({state:"visible"});
     await page.locator(".peer-my-evolution-chart svg").waitFor({state:"visible"});
     const statusGrid=page.locator(".peer-operations-aggregate-grid");
@@ -151,7 +150,25 @@ try{
   assert.match(activityText,/4/,"Activity Board must display the actual not-completed aggregate count");
   assert.doesNotMatch(activityText,/\bscore\b|\bfeedback\b|\brating\s*[:=]\s*\d|\b\d{1,2}\s*\/\s*10\b/i,"completion activity must not disclose individual evaluation content");
   await owner.close();
-  console.log("Peer Daily Evolution responsive acceptance PASS: 320, 360, 390, 412, 430, landscape 844, 768, 1024, 1280, 1440; 4/5/10-player UI rosters; button hitboxes, text clipping/overlap, no horizontal overflow, rating submission, privacy, report detail, trends and keyboard focus.");
+  for(const viewport of viewports){
+    const settings=await browser.newPage({viewport:{width:viewport.width,height:viewport.height},deviceScaleFactor:viewport.width<=640?2:1});
+    await settings.goto(base+"?ops=1",{waitUntil:"networkidle"});
+    await settings.locator(".peer-evolution-operations").waitFor({state:"visible"});
+    const slots=settings.locator(".peer-operations-slot");
+    assert.equal(await slots.count(),3,viewport.name+" reminder schedule must keep exactly three slots");
+    assert.equal(await settings.locator(".peer-operations-aggregate-grid > *").count(),4,viewport.name+" activity board must keep four aggregate cards");
+    const overflow=await settings.evaluate(()=>({doc:document.documentElement.scrollWidth,body:document.body.scrollWidth,width:innerWidth}));
+    assert.ok(overflow.doc<=overflow.width+1&&overflow.body<=overflow.width+1,viewport.name+" reminder settings overflow: "+JSON.stringify(overflow));
+    await settings.close();
+  }
+  const member=await browser.newPage({viewport:{width:1280,height:800}});
+  await member.goto(base+"?ops=1&role=member",{waitUntil:"networkidle"});
+  await member.locator(".peer-evolution-operations").waitFor({state:"visible"});
+  assert.equal(await member.locator(".peer-operations-save").count(),0,"non-owner must not receive the schedule save action");
+  assert.equal(await member.locator(".peer-operations-slot input").first().isDisabled(),true,"non-owner reminder controls must be read-only");
+  await member.close();
+  console.log("Peer Daily Evolution responsive acceptance PASS: 320, 360, 390, 412, 430, landscape 844, 768, 1024, 1280, 1440; 4/5/10-player UI rosters; button hitboxes, text clipping/overlap, no horizontal overflow, rating submission, privacy, report detail, trends and keyboard focus. Reminder Settings: three slots, 10 responsive viewports, owner/member permission states.");
+}finally{ 320, 360, 390, 412, 430, landscape 844, 768, 1024, 1280, 1440; 4/5/10-player UI rosters; button hitboxes, text clipping/overlap, no horizontal overflow, rating submission, privacy, report detail, trends and keyboard focus.");
 }finally{
   if(browser)await browser.close();
   vite.kill("SIGTERM");
