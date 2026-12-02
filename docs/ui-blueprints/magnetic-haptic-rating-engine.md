@@ -8,7 +8,9 @@
 **Version:** 1.0  
 **Prepared:** 2026-12-02
 
-> **Scope lock:** This document specifies a premium replacement for the *interaction and visual presentation* of the existing 1–10 rating selector. It does not redesign Daily Evolution, change the rating model, change evaluation dimensions, or modify any backend behavior. It must fit the current Squad OS application as it exists. This is a documentation-only branch; do not open a pull request, merge, deploy, run migrations, or alter production data as part of saving or reviewing this blueprint.
+> **Canonical-scale correction (verified against the existing app and production schema):** The existing Daily Evolution peer-rating controls use integers **0–10 inclusive (11 positions)**, including the IGL rubric. This selector must preserve that exact scale. An earlier draft of this blueprint said 1–10; that was inaccurate and must not be implemented. No saved rating, rubric anchor, score, or backend constraint may be transformed.
+
+> **Scope lock:** This document specifies a premium replacement for the *interaction and visual presentation* of the existing 0–10 (11 positions) rating selector. It does not redesign Daily Evolution, change the rating model, change evaluation dimensions, or modify any backend behavior. It must fit the current Squad OS application as it exists. This is a documentation-only branch; do not open a pull request, merge, deploy, run migrations, or alter production data as part of saving or reviewing this blueprint.
 
 ---
 
@@ -19,14 +21,14 @@ Replace the current plain tap/select rating control with a precise, tactile, hor
 The final interaction combines three concepts:
 
 1. **Precision Haptic Slider** — continuous finger tracking, a clear selected value, and discrete haptic feedback at valid values.
-2. **Magnetic Number Rail** — ten discrete positions, center focus, and deterministic snapping to one valid number.
-3. **Infinite-Feel Number Carousel** — horizontal movement, depth/fade hierarchy, and a natural sense of a moving number rail while preserving hard 1–10 boundaries.
+2. **Magnetic Number Rail** — eleven discrete positions, center focus, and deterministic snapping to one valid number.
+3. **Infinite-Feel Number Carousel** — horizontal movement, depth/fade hierarchy, and a natural sense of a moving number rail while preserving hard 0–10 (11 positions) boundaries.
 
 The result is the **Magnetic Haptic Rating Engine (MHRE)**: fluid while the user moves, mechanically precise when the user releases.
 
 ### 1.1 User promise
 
-A reviewer can select any integer from 1 through 10 by:
+A reviewer can select any integer from 0 through 10 by:
 - dragging horizontally;
 - tapping a visible number;
 - using keyboard/accessibility controls where available.
@@ -60,7 +62,7 @@ The selected integer is always unambiguous, visibly confirmed, and passed to the
 
 - No Supabase schema changes or migrations.
 - No RPC, Edge Function, trigger, RLS, policy, cron, or database changes.
-- No changes to 1–10 rating semantics, allowed values, validation, or calculation.
+- No changes to 0–10 (11 positions) rating semantics, allowed values, validation, or calculation.
 - No changes to the eight canonical peer-evaluation dimensions or IGL criteria.
 - No changes to rubric anchors, rubric snapshots, scoring weights, aggregation, reports, trends, history, privacy, anonymity, or submission rules.
 - No changes to assignment selection, draft, submit, correction, or save workflows.
@@ -143,7 +145,7 @@ MHRE consists of a compact group that can be placed inside each existing rating 
 
 1. **Dimension context** — existing dimension title and rubric guidance remain unchanged.
 2. **Current value display** — selected number displayed prominently as `N / 10`.
-3. **Horizontal number rail** — exactly ten valid values: 1, 2, 3, 4, 5, 6, 7, 8, 9, 10.
+3. **Horizontal number rail** — exactly eleven valid values: 0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10.
 4. **Center focus marker** — indicates which number will be committed when the user releases.
 5. **Progress/position indicator** — optional thin rail fill; must not be the only way to identify the value.
 6. **Feedback status** — subtle state indicator only if useful; avoid adding persistent clutter.
@@ -155,7 +157,7 @@ MHRE consists of a compact group that can be placed inside each existing rating 
 - Format: `08 / 10` or `8 / 10`; use one consistent format across the entire app. Preferred: `08 / 10` for a technical precision feel, provided screen-reader text announces “8 out of 10”.
 - The selected value must be visible without requiring the user to infer it from colour, position, or haptic feedback.
 - Inactive numbers remain visible and legible.
-- The 1 and 10 endpoints must always be visible or discoverable through the rail's bounded position; never simulate an actually infinite range.
+- The 0 and 10 endpoints must always be visible or discoverable through the rail's bounded position; never simulate an actually infinite range.
 
 ### 4.3 Selected-value visual hierarchy
 
@@ -183,7 +185,7 @@ MHRE consists of a compact group that can be placed inside each existing rating 
 
 On pointer/touch release:
 1. Determine the nearest valid integer position.
-2. Clamp to the range 1–10.
+2. Clamp to the range 0–10 (11 positions).
 3. Animate to the exact center of that value's snap position.
 4. Commit that integer once.
 5. Trigger one soft lock-confirmation haptic where supported.
@@ -295,7 +297,7 @@ The component must be designed for four primary classes. Breakpoints below are d
 - Use one full-width horizontal rail inside the existing dimension card.
 - Keep the selected-value display above the rail, centered or aligned to the existing card content.
 - Do not force all ten numbers to remain equally large at once on a 320px viewport. Use a moving viewport/window with adjacent values visible and endpoints discoverable by scrolling.
-- Maintain a comfortable visible hit area per value; where ten equally sized hitboxes cannot fit, allow tap-on-visible-values plus drag-to-select. Do not create overlapping invisible hitboxes.
+- Maintain a comfortable visible hit area per value; where eleven equally sized hitboxes cannot fit, allow tap-on-visible-values plus drag-to-select. Do not create overlapping invisible hitboxes.
 - Avoid horizontal page overflow.
 - Dimension title, helper text, and rating control stack vertically when needed.
 - Feedback toggles should not consume the width of the rail; place them in a compact settings row or shared control.
@@ -314,7 +316,7 @@ The component must be designed for four primary classes. Breakpoints below are d
 
 ### 8.3 Tablet
 
-**Target widths:** 761–1024 CSS px.
+**Target widths:** 760–10 (11 positions)24 CSS px.
 
 - Keep the existing Daily Evolution tablet layout and card hierarchy.
 - Rail can use more horizontal breathing room; selected number remains visually anchored.
@@ -455,7 +457,7 @@ The visual component may represent these states, but it must not redefine busine
 
 ### 11.2 Existing rating compatibility
 
-- Only integers 1–10 may be emitted.
+- Only integers 0–10 (11 positions) may be emitted.
 - Do not emit strings unless the current form state expects strings; if it does, use the same conversion boundary as the current selector.
 - Do not alter the current validation rule for required dimensions.
 - Do not change how IGL-specific criteria are rated.
@@ -528,7 +530,7 @@ Only the committed value is passed to the existing form callback. Preview and an
 - Keep dimension title, description, rubric guidance, evidence entry, teammate feedback, progress indicators, privacy messaging, and actions in their existing locations.
 - Preserve current card order and page structure.
 - Do not change the surrounding UI to make room; adapt the selector to the existing control slot.
-- Apply the same selector to the IGL criteria only if those existing controls use the same 1–10 rating scale and product owner confirms parity. Otherwise preserve their existing control until separately approved.
+- Apply the same selector to the IGL criteria only if those existing controls use the same 0–10 (11 positions) rating scale and product owner confirms parity. Otherwise preserve their existing control until separately approved.
 
 ### 13.2 Existing data flow
 
@@ -544,7 +546,7 @@ No other route or data flow is allowed.
 ### 13.3 No hidden scoring transformations
 
 The selector must not:
-- normalize 1–10 into 0–100;
+- normalize 0–10 (11 positions) into 0–100;
 - map the number to a label that changes the score;
 - apply role weights;
 - average ratings;
@@ -635,8 +637,8 @@ Use existing settings patterns if available. Do not invent a new settings page s
 
 - Initial unanswered state remains unanswered.
 - Existing value is displayed correctly.
-- All integers 1–10 can be selected.
-- No value outside 1–10 is emitted.
+- All integers 0–10 (11 positions) can be selected.
+- No value outside 0–10 (11 positions) is emitted.
 - Tap selects the exact tapped number.
 - Drag selects the nearest integer.
 - Midpoint tie-break is deterministic.
@@ -698,7 +700,7 @@ Any of the following fails acceptance:
 - hitboxes below the required target size without a justified accessible alternative;
 - accidental selection while vertically scrolling the page;
 - horizontal page overflow;
-- a rail that cannot reach 1 or 10;
+- a rail that cannot reach 0 or 10;
 - selected display differing from form state;
 - animation ending between values;
 - inaccessible focus or keyboard trap;
@@ -742,7 +744,7 @@ Any of the following fails acceptance:
 - [ ] Safe areas and bottom navigation respected.
 
 ### Regression and scope
-- [ ] Existing 1–10 values unchanged.
+- [ ] Existing 0–10 (11 positions) values unchanged.
 - [ ] Existing unanswered semantics unchanged.
 - [ ] Existing form state/save path unchanged.
 - [ ] Existing database/RPC/schema untouched.
