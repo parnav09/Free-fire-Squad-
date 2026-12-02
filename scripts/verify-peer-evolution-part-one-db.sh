@@ -1310,8 +1310,9 @@ select public.peer_evolution_run_reminders(
 insert into public.peer_evolution_reminder_deliveries(
   day_id,team_id,evaluator_user_id,slot_key,scheduled_local_time,push_status,push_next_attempt_at
 )
-select d.id,d.team_id,'20000000-0000-4000-8000-000000000004','slot_2',time '15:00','pending',now()
+select d.id,d.team_id,'20000000-0000-4000-8000-000000000004','slot_2',rs.slot_2_time,'pending',now()
 from public.peer_evolution_days d
+join public.peer_evolution_reminder_settings rs on rs.team_id=d.team_id
 where d.team_id='10000000-0000-4000-8000-000000000001'
 order by d.evaluation_date desc limit 1
 on conflict(day_id,evaluator_user_id,slot_key) do update
