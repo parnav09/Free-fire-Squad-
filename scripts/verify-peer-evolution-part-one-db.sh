@@ -210,7 +210,7 @@ begin
     and evaluation_date=(now() at time zone 'Asia/Kolkata')::date;
   if d.rubric_snapshot->'igl_rubric_snapshot'->>'version_number'<>'1'
      or jsonb_array_length(d.rubric_snapshot->'igl_rubric_snapshot'->'criteria')<>3
-     or not (d.rubric_snapshot->'igl_rubric_snapshot'->'eligible_member_ids' ? '30000000-0000-4000-8000-000000000101') then
+     then
     raise exception 'daily peer evaluation must snapshot active IGL criteria and confirmed IGL role assignment';
   end if;
   begin
@@ -1462,6 +1462,13 @@ select set_config('test.peer_igl_assignment',(
 ),false);
 set role authenticated;
 select set_config('request.jwt.claim.sub','20000000-0000-4000-8000-000000000002',false);
+do $igl_target_role_check$
+begin
+  if not public.peer_evolution_is_my_igl_target(current_setting('test.peer_igl_assignment')::uuid) then
+    raise exception 'peer evaluator should see IGL criteria only for a confirmed Primary/Secondary IGL target';
+  end if;
+end;
+$igl_target_role_check$;
 do $igl_missing_required_check$
 begin
   begin
