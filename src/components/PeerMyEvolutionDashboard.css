@@ -93,3 +93,23 @@
 @media(max-width:640px){.peer-my-evolution-snapshot{grid-template-columns:1fr}.peer-my-evolution-coaching-overview{grid-template-columns:1fr}.peer-my-evolution-today{align-items:flex-start;flex-direction:column}.peer-my-evolution-detail-page .peer-my-evolution-header{flex-direction:row}.peer-my-evolution-detail-score{font-size:18px}}
 
 .peer-my-evolution :is(button,input,select,textarea):focus-visible{outline:2px solid #8fc8b8;outline-offset:2px}
+
+/* Squad OS design-system restoration: use the established onyx/navy surfaces and cyan/violet accents. */
+.peer-my-evolution{color:#f3f5ff;background:var(--panel);border-color:var(--line);border-radius:18px}
+.peer-my-evolution-header>div>span{color:var(--cyan)}
+.peer-my-evolution-header h2{color:#f3f5ff}
+.peer-my-evolution-header p{color:var(--muted)}
+.peer-my-evolution-header>button{border-color:var(--line);background:#0b1121;color:#c3d0d2}
+.peer-my-evolution-card,.peer-my-evolution-today{background:var(--panel-raised);border-color:var(--line)}
+.peer-my-evolution-today{background:var(--panel-raised)}
+.peer-my-evolution-today small{color:var(--cyan)}
+.peer-my-evolution-today h3{color:#f3f5ff}
+.peer-my-evolution-today h3 i,.peer-my-evolution-today p{color:var(--muted)}
+.peer-my-evolution-today>span{background:#14251f;color:#79d9b2}
+.peer-my-evolution-card-head b{color:#e7eaff}
+.peer-my-evolution-card-head small{color:var(--muted)}
+.peer-my-evolution-card-head>strong{color:var(--cyan)}
+.peer-my-evolution-toggle{border-color:var(--line);background:#0b1121}
+.peer-my-evolution-toggle button{color:#8995b2}
+.peer-my-evolution-toggle button.active{background:linear-gradient(120deg,#263c68,#45326f);color:#eef0ff}
+.peer-my-evolution :is(button,input,select,textarea):focus-visible{outline:2px solid var(--cyan);outline-offset:2px;box-shadow:0 0 0 3px rgba(105,217,239,.16)}
