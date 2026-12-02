@@ -110,7 +110,7 @@ try{
   const owner=await browser.newPage({viewport:{width:1280,height:800}});
   await owner.goto(base,{waitUntil:"networkidle"});
   await owner.getByRole("button",{name:/Rate Teammates/}).click();
-  for(let i=0;i<8;i++)await owner.locator(".peer-evolution-dimension select").nth(i).selectOption("8");
+  for(let i=0;i<8;i++)await owner.locator(".peer-evolution-dimension .mhre-rail").nth(i).locator('[data-rating-index="8"]').click();
   await owner.getByRole("button",{name:/Submit rating/}).click();
   await owner.getByText("Rating submitted. This teammate has moved to your completed list.").waitFor({state:"visible"});
   assert.equal(await owner.locator(".peer-evolution-completed-heading span").innerText(),"1","submitted teammate must move into completed list");
