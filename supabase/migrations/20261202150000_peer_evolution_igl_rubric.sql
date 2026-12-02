@@ -334,7 +334,7 @@ for each row execute function public.peer_evolution_igl_validate_submission();
 
 create or replace function public.peer_evolution_is_my_igl_target(p_assignment_id uuid)
 returns boolean language plpgsql security definer set search_path=''
-as $
+as $$
 declare v_result boolean;
 begin
   select exists(
@@ -348,7 +348,7 @@ begin
   ) into v_result;
   return coalesce(v_result,false);
 end;
-$;
+$$;
 
 create or replace function public.peer_evolution_get_my_igl_ratings(p_assignment_id uuid)
 returns jsonb language plpgsql security definer set search_path=''
