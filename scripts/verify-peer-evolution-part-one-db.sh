@@ -231,11 +231,25 @@ begin
   where version_id=(d.rubric_snapshot->'igl_rubric_snapshot'->>'rubric_version_id')::uuid;
   update public.peer_evolution_igl_criteria set description='New version only'
   where version_id=v2 and criterion_key='call_quality';
-  set local role authenticated;
-  perform set_config('request.jwt.claim.sub','20000000-0000-4000-8000-000000000001',true);
-  perform public.peer_evolution_igl_publish_version('10000000-0000-4000-8000-000000000001',v2);
-  reset role;
-  if (select lifecycle_status from public.peer_evolution_igl_rubric_versions where id=(d.rubric_snapshot->'igl_rubric_snapshot'->>'rubric_version_id')::uuid)<>'retired'
+  perform set_config('test.peer_igl_v2',v2::text,false);
+end;
+$igl_snapshot_check$;
+set role authenticated;
+select set_config('request.jwt.claim.sub','20000000-0000-4000-8000-000000000001',false);
+select public.peer_evolution_igl_publish_version(
+ '10000000-0000-4000-8000-000000000001',current_setting('test.peer_igl_v2')::uuid
+);
+reset role;
+set role postgres;
+do $igl_version_history_check$
+declare d public.peer_evolution_days; v2 uuid;
+begin
+  select * into d from public.peer_evolution_days
+  where team_id='10000000-0000-4000-8000-000000000001'
+    and evaluation_date=(now() at time zone 'Asia/Kolkata')::date;
+  v2:=current_setting('test.peer_igl_v2')::uuid;
+  if (select lifecycle_status from public.peer_evolution_igl_rubric_versions
+      where id=(d.rubric_snapshot->'igl_rubric_snapshot'->>'rubric_version_id')::uuid)<>'retired'
      or (select lifecycle_status from public.peer_evolution_igl_rubric_versions where id=v2)<>'active' then
     raise exception 'new IGL version must become active while old version retires';
   end if;
@@ -252,22 +266,35 @@ begin
     raise exception 'new evaluation day did not use the newly active IGL rubric version';
   end if;
 end;
-$igl_snapshot_check$;
+$igl_version_history_check$;
+set role authenticated;
+select set_config('request.jwt.claim.sub','20000000-0000-4000-8000-000000000002',false);
+select public.peer_evolution_save_submission(a.id,'{}'::jsonb,'{}'::jsonb,'','draft')
+from public.peer_evolution_assignments a
+where a.team_id='10000000-0000-4000-8000-000000000001'
+  and a.evaluator_user_id='20000000-0000-4000-8000-000000000002'
+  and a.target_user_id='20000000-0000-4000-8000-000000000001';
+select public.peer_evolution_save_igl_ratings(a.id,'{"call_quality":7,"tactical_direction":8,"accountability_review":7}'::jsonb)
+from public.peer_evolution_assignments a
+where a.team_id='10000000-0000-4000-8000-000000000001'
+  and a.evaluator_user_id='20000000-0000-4000-8000-000000000002'
+  and a.target_user_id='20000000-0000-4000-8000-000000000001';
+select public.peer_evolution_save_submission(a.id,
+  '{"communication":7,"coordination_trade_support":7,"decision_making":7,"positioning":7,"map_awareness_rotation":7,"role_execution":7,"adaptability_response":7,"team_discipline_review":7}'::jsonb,
+  '{}'::jsonb,'','submitted')
+from public.peer_evolution_assignments a
+where a.team_id='10000000-0000-4000-8000-000000000001'
+  and a.evaluator_user_id='20000000-0000-4000-8000-000000000002'
+  and a.target_user_id='20000000-0000-4000-8000-000000000001';
+reset role;
+set role postgres;
 do $igl_submission_check$
-declare a public.peer_evolution_assignments; result jsonb;
+declare a public.peer_evolution_assignments;
 begin
   select * into a from public.peer_evolution_assignments
   where team_id='10000000-0000-4000-8000-000000000001'
     and evaluator_user_id='20000000-0000-4000-8000-000000000002'
     and target_user_id='20000000-0000-4000-8000-000000000001';
-  set local role authenticated;
-  perform set_config('request.jwt.claim.sub','20000000-0000-4000-8000-000000000002',true);
-  result:=public.peer_evolution_save_submission(a.id,'{}'::jsonb,'{}'::jsonb,'','draft');
-  perform public.peer_evolution_save_igl_ratings(a.id,'{"call_quality":7,"tactical_direction":8,"accountability_review":7}'::jsonb);
-  result:=public.peer_evolution_save_submission(a.id,
-    '{"communication":7,"coordination_trade_support":7,"decision_making":7,"positioning":7,"map_awareness_rotation":7,"role_execution":7,"adaptability_response":7,"team_discipline_review":7}'::jsonb,
-    '{}'::jsonb,'','submitted');
-  reset role;
   if (select igl_ratings->>'tactical_direction' from public.peer_evolution_submissions where assignment_id=a.id)<>'8' then
     raise exception 'peer IGL ratings were not stored separately from the core /80 ratings';
   end if;
