@@ -267,16 +267,20 @@ begin
   end if;
 end;
 $igl_version_history_check$;
+set role postgres;
+select set_config('test.peer_igl_assignment',(
+  select id::text from public.peer_evolution_assignments
+  where team_id='10000000-0000-4000-8000-000000000001'
+    and evaluator_user_id='20000000-0000-4000-8000-000000000002'
+    and target_user_id='20000000-0000-4000-8000-000000000001'
+),false);
 set role authenticated;
 select set_config('request.jwt.claim.sub','20000000-0000-4000-8000-000000000002',false);
 do $igl_missing_required_check$
 begin
   begin
     perform public.peer_evolution_save_submission(
-      (select a.id from public.peer_evolution_assignments a
-       where a.team_id='10000000-0000-4000-8000-000000000001'
-         and a.evaluator_user_id='20000000-0000-4000-8000-000000000002'
-         and a.target_user_id='20000000-0000-4000-8000-000000000001'),
+      current_setting('test.peer_igl_assignment')::uuid,
       '{"communication":7,"coordination_trade_support":7,"decision_making":7,"positioning":7,"map_awareness_rotation":7,"role_execution":7,"adaptability_response":7,"team_discipline_review":7}'::jsonb,
       '{}'::jsonb,'','submitted'
     );
@@ -285,23 +289,11 @@ begin
   end;
 end;
 $igl_missing_required_check$;
-select public.peer_evolution_save_submission(a.id,'{}'::jsonb,'{}'::jsonb,'','draft')
-from public.peer_evolution_assignments a
-where a.team_id='10000000-0000-4000-8000-000000000001'
-  and a.evaluator_user_id='20000000-0000-4000-8000-000000000002'
-  and a.target_user_id='20000000-0000-4000-8000-000000000001';
-select public.peer_evolution_save_igl_ratings(a.id,'{"call_quality":7,"tactical_direction":8,"accountability_review":7}'::jsonb)
-from public.peer_evolution_assignments a
-where a.team_id='10000000-0000-4000-8000-000000000001'
-  and a.evaluator_user_id='20000000-0000-4000-8000-000000000002'
-  and a.target_user_id='20000000-0000-4000-8000-000000000001';
-select public.peer_evolution_save_submission(a.id,
+select public.peer_evolution_save_submission(current_setting('test.peer_igl_assignment')::uuid,'{}'::jsonb,'{}'::jsonb,'','draft');
+select public.peer_evolution_save_igl_ratings(current_setting('test.peer_igl_assignment')::uuid,'{"call_quality":7,"tactical_direction":8,"accountability_review":7}'::jsonb);
+select public.peer_evolution_save_submission(current_setting('test.peer_igl_assignment')::uuid,
   '{"communication":7,"coordination_trade_support":7,"decision_making":7,"positioning":7,"map_awareness_rotation":7,"role_execution":7,"adaptability_response":7,"team_discipline_review":7}'::jsonb,
-  '{}'::jsonb,'','submitted')
-from public.peer_evolution_assignments a
-where a.team_id='10000000-0000-4000-8000-000000000001'
-  and a.evaluator_user_id='20000000-0000-4000-8000-000000000002'
-  and a.target_user_id='20000000-0000-4000-8000-000000000001';
+  '{}'::jsonb,'','submitted');
 reset role;
 set role postgres;
 do $igl_submission_check$
