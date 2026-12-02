@@ -52,6 +52,10 @@ try{
       shortButtons:[...document.querySelectorAll(".peer-evolution-shell button,.peer-evolution-operations button,.peer-my-evolution button")].filter(el=>getComputedStyle(el).display!=="none").map(el=>({width:el.getBoundingClientRect().width,height:el.getBoundingClientRect().height})).filter(rect=>rect.width<44||rect.height<44),
       clippedButtons:[...document.querySelectorAll(".peer-evolution-shell button,.peer-evolution-operations button,.peer-my-evolution button")].filter(el=>getComputedStyle(el).display!=="none").filter(el=>el.scrollWidth>el.clientWidth+2||el.scrollHeight>el.clientHeight+2).map(el=>({text:(el.innerText||"").trim(),scrollWidth:el.scrollWidth,clientWidth:el.clientWidth,scrollHeight:el.scrollHeight,clientHeight:el.clientHeight})),
       overlappingButtons:(()=>{const buttons=[...document.querySelectorAll(".peer-evolution-shell button,.peer-evolution-operations button,.peer-my-evolution button")].filter(el=>getComputedStyle(el).display!=="none").map(el=>({text:(el.innerText||"").trim(),r:el.getBoundingClientRect()}));const overlaps=[];for(let i=0;i<buttons.length;i++)for(let j=i+1;j<buttons.length;j++){const a=buttons[i].r,b=buttons[j].r;const w=Math.min(a.right,b.right)-Math.max(a.left,b.left),h=Math.min(a.bottom,b.bottom)-Math.max(a.top,b.top);if(w>1&&h>1)overlaps.push([buttons[i].text,buttons[j].text]);}return overlaps;})(),
+      ratingRails:[...document.querySelectorAll(".peer-evolution-dimension .mhre-rail[role=slider]")].map(el=>({min:el.getAttribute("aria-valuemin"),max:el.getAttribute("aria-valuemax"),width:el.getBoundingClientRect().width,height:el.getBoundingClientRect().height})),
+      shortRatingCells:[...document.querySelectorAll(".mhre-number")].map(el=>({width:el.getBoundingClientRect().width,height:el.getBoundingClientRect().height})).filter(rect=>rect.width<44||rect.height<44),
+      overlappingRatingCells:(()=>{const rails=[...document.querySelectorAll(".mhre-rail-items")];const overlaps=[];for(const rail of rails){const cells=[...rail.querySelectorAll(".mhre-number")].map(el=>({text:el.textContent,r:el.getBoundingClientRect()}));for(let i=0;i<cells.length;i++)for(let j=i+1;j<cells.length;j++){const a=cells[i].r,b=cells[j].r;const w=Math.min(a.right,b.right)-Math.max(a.left,b.left),h=Math.min(a.bottom,b.bottom)-Math.max(a.top,b.top);if(w>1&&h>1)overlaps.push([cells[i].text,cells[j].text]);}}return overlaps;})(),
+      clippedRatingReadouts:[...document.querySelectorAll(".mhre-value-readout")].filter(el=>el.scrollWidth>el.clientWidth+1||el.scrollHeight>el.clientHeight+1).length,
       shortFields:[...document.querySelectorAll(".peer-evolution-shell select,.peer-evolution-shell textarea,.peer-evolution-operations input[type=time],.peer-my-evolution input,.peer-my-evolution select,.peer-my-evolution textarea")].filter(el=>getComputedStyle(el).display!=="none").map(el=>({width:el.getBoundingClientRect().width,height:el.getBoundingClientRect().height})).filter(rect=>rect.width<44||rect.height<44)
     }));
     assert.ok(metrics.documentWidth<=metrics.width+1,viewport.name+" horizontal document overflow: "+JSON.stringify(metrics));
@@ -60,6 +64,11 @@ try{
     assert.equal(metrics.clippedButtons.length,0,viewport.name+" has clipped or colliding button text: "+JSON.stringify(metrics.clippedButtons));
     assert.equal(metrics.overlappingButtons.length,0,viewport.name+" has overlapping button hitboxes: "+JSON.stringify(metrics.overlappingButtons));
     assert.equal(metrics.shortFields.length,0,viewport.name+" has undersized fields: "+JSON.stringify(metrics.shortFields));
+    assert.equal(metrics.ratingRails.length,8,viewport.name+" must render all eight canonical rating rails");
+    assert.ok(metrics.ratingRails.every(rail=>rail.min==="0"&&rail.max==="10"&&rail.height>=44),viewport.name+" rating rail scale or hit area is incorrect: "+JSON.stringify(metrics.ratingRails));
+    assert.equal(metrics.shortRatingCells.length,0,viewport.name+" has undersized rating number targets: "+JSON.stringify(metrics.shortRatingCells));
+    assert.equal(metrics.overlappingRatingCells.length,0,viewport.name+" has overlapping rating number cells: "+JSON.stringify(metrics.overlappingRatingCells));
+    assert.equal(metrics.clippedRatingReadouts,0,viewport.name+" has clipped selected rating readouts");
     await page.keyboard.press("Tab");
     const focus=await page.evaluate(()=>({outline:getComputedStyle(document.activeElement).outlineStyle,width:getComputedStyle(document.activeElement).outlineWidth}));
     assert.notEqual(focus.outline,"none",viewport.name+" keyboard focus outline missing");
@@ -73,7 +82,7 @@ try{
     await rosterPage.goto(base+"?roster="+rosterSize,{waitUntil:"networkidle"});
     await rosterPage.locator(".peer-evolution-shell").waitFor({state:"visible"});
     assert.equal(await rosterPage.locator(".peer-evolution-roster button").count(),rosterSize-1,rosterSize+"-player team must show exactly N-1 teammate targets");
-    assert.equal(await rosterPage.locator(".peer-evolution-dimension select").count(),8,rosterSize+"-player team must retain all eight core dimensions");
+    assert.equal(await rosterPage.locator(".peer-evolution-dimension .mhre-rail[role=slider]").count(),8,rosterSize+"-player team must retain all eight magnetic rating controls");
     const rosterMetrics=await rosterPage.evaluate(()=>({width:window.innerWidth,documentWidth:document.documentElement.scrollWidth,bodyWidth:document.body.scrollWidth,shortButtons:[...document.querySelectorAll(".peer-evolution-shell button")].filter(el=>el.getBoundingClientRect().width<44||el.getBoundingClientRect().height<44).length}));
     assert.ok(rosterMetrics.documentWidth<=rosterMetrics.width+1&&rosterMetrics.bodyWidth<=rosterMetrics.width+1,rosterSize+"-player roster overflows on Android-width screen: "+JSON.stringify(rosterMetrics));
     assert.equal(rosterMetrics.shortButtons,0,rosterSize+"-player roster has undersized target buttons");
@@ -110,7 +119,7 @@ try{
   const owner=await browser.newPage({viewport:{width:1280,height:800}});
   await owner.goto(base,{waitUntil:"networkidle"});
   await owner.getByRole("button",{name:/Rate Teammates/}).click();
-  for(let i=0;i<8;i++)await owner.locator(".peer-evolution-dimension select").nth(i).selectOption("8");
+  for(let i=0;i<8;i++)await owner.locator(".peer-evolution-dimension .mhre-rail").nth(i).locator('[data-rating-index="8"]').click();
   await owner.getByRole("button",{name:/Submit rating/}).click();
   await owner.getByText("Rating submitted. This teammate has moved to your completed list.").waitFor({state:"visible"});
   assert.equal(await owner.locator(".peer-evolution-completed-heading span").innerText(),"1","submitted teammate must move into completed list");

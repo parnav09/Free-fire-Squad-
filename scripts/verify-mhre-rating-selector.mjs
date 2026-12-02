@@ -1,0 +1,90 @@
+import { readFile } from "node:fs/promises";
+import test from "node:test";
+import assert from "node:assert/strict";
+
+const [selector,selectorCss,workspace,workspaceCss,partOneMigration,iglMigration] = await Promise.all([
+  readFile(new URL("../src/components/MagneticHapticRatingSelector.tsx", import.meta.url), "utf8"),
+  readFile(new URL("../src/components/MagneticHapticRatingSelector.css", import.meta.url), "utf8"),
+  readFile(new URL("../src/components/PeerDailyEvaluationWorkspace.tsx", import.meta.url), "utf8"),
+  readFile(new URL("../src/components/PeerDailyEvaluationWorkspace.css", import.meta.url), "utf8"),
+  readFile(new URL("../supabase/migrations/20261202100000_peer_daily_evolution_part_1.sql", import.meta.url), "utf8"),
+  readFile(new URL("../supabase/migrations/20261202150000_peer_evolution_igl_rubric.sql", import.meta.url), "utf8"),
+]);
+
+test("MHRE preserves the canonical 0–10 eleven-position rating scale", () => {
+  assert.match(selector, /const MIN = 0/);
+  assert.match(selector, /const MAX = 10/);
+  assert.match(selector, /length: MAX - MIN \+ 1/);
+  assert.match(selector, /aria-valuemin=\{MIN\}/);
+  assert.match(selector, /aria-valuemax=\{MAX\}/);
+  assert.match(partOneMigration, /rating_must_be_integer_0_to_10/);
+  assert.match(iglMigration, /'0','1','2','3','4','5','6','7','8','9','10'/);
+});
+
+test("unanswered is not silently converted into a score", () => {
+  assert.match(selector, /value === "" \? null/);
+  assert.match(selector, /shown === null \? "—"/);
+  assert.match(selector, /selected === null \? `\$\{label\}: not rated`/);
+  assert.match(selector, /centerIndex\(5, "auto"\)/);
+  assert.match(selector, /suppressScrollRef\.current = true/);
+  assert.match(selector, /disabled \|\| suppressScrollRef\.current/);
+});
+
+test("selector provides native horizontal scroll, magnetic snapping, keyboard and direct selection", () => {
+  assert.match(selector, /onScroll=\{handleScroll\}/);
+  assert.match(selector, /scrollTo\(/);
+  assert.match(selector, /ArrowLeft/);
+  assert.match(selector, /ArrowRight/);
+  assert.match(selector, /event\.key === "Home"/);
+  assert.match(selector, /event\.key === "End"/);
+  assert.match(selector, /data-rating-index/);
+  assert.match(selectorCss, /overflow-x:auto/);
+  assert.match(selectorCss, /scroll-snap-type:x mandatory/);
+  assert.match(selectorCss, /scroll-snap-align:center/);
+});
+
+test("haptic and sound feedback are optional, independently controlled and failure-safe", () => {
+  assert.match(selector, /navigator\.vibrate/);
+  assert.match(selector, /AudioContext/);
+  assert.match(selector, /if \(!enabled/);
+  assert.match(selector, /catch \{/);
+  assert.match(workspace, /hapticsEnabled/);
+  assert.match(workspace, /soundEnabled/);
+  assert.match(workspace, /aria-pressed=\{hapticsEnabled\}/);
+  assert.match(workspace, /aria-pressed=\{soundEnabled\}/);
+});
+
+test("core and IGL ratings both use the same isolated selector adapter", () => {
+  assert.equal((workspace.match(/<MagneticHapticRatingSelector/g) ?? []).length, 2);
+  assert.match(workspace, /onChange=\{value=>setRatings/);
+  assert.match(workspace, /onChange=\{value=>setIglRatings/);
+  assert.match(workspace, /peer_evolution_save_submission/);
+  assert.match(workspace, /peer_evolution_save_igl_ratings/);
+  assert.doesNotMatch(workspace, /from\(["']peer_evolution_(days|assignments|submissions)["']\)/);
+});
+
+test("selector visual system uses existing onyx/cyan tokens and accessible focus states", () => {
+  assert.match(selectorCss, /--brand-onyx-900/);
+  assert.match(selectorCss, /--brand-cyan-300/);
+  assert.match(selectorCss, /:focus-visible/);
+  assert.match(selectorCss, /prefers-reduced-motion:reduce/);
+  assert.match(selectorCss, /min-height:68px/);
+  assert.match(selectorCss, /flex:0 0 48px/);
+  assert.match(workspaceCss, /--cyan/);
+});
+
+test("feedback controls meet the app touch target contract and wrap on narrow screens", () => {
+  assert.match(selectorCss, /min-height:44px/);
+  assert.match(selectorCss, /flex-wrap:wrap/);
+  assert.match(selectorCss, /max-width:100%/);
+  assert.match(selectorCss, /@media\(max-width:420px\)/);
+});
+
+test("MHRE does not introduce backend schema, RPC, scoring or submission changes", () => {
+  assert.match(workspace, /peer_evolution_save_submission/);
+  assert.match(workspace, /peer_evolution_save_igl_ratings/);
+  assert.match(workspace, /const payload = Object\.fromEntries/);
+  assert.match(workspace, /Number\(value\)/);
+  assert.match(workspace, /ratedCount!==8/);
+  assert.match(workspace, /iglRatedCount!==3/);
+});
