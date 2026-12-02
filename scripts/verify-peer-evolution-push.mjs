@@ -58,10 +58,9 @@ test("Edge Function authenticates users, verifies scheduler secret and sends VAP
   assert.match(edge,/npm:web-push@3\.6\.7/);
   assert.match(edge,/setVapidDetails/);
   assert.match(edge,/sendNotification/);
-  assert.match(edge,/PEER_EVOLUTION_VAPID_PUBLIC_KEY/);
-  assert.match(edge,/PEER_EVOLUTION_VAPID_PRIVATE_KEY/);
-  assert.match(edge,/PEER_EVOLUTION_VAPID_SUBJECT/);
-  assert.match(edge,/PEER_EVOLUTION_PUSH_CRON_SECRET/);
+  assert.match(edge,/peer_evolution_get_push_runtime_config/);
+  assert.doesNotMatch(edge,/Deno\.env\.get\("PEER_EVOLUTION_VAPID_(?:PUBLIC|PRIVATE)_KEY"\)/);
+  assert.doesNotMatch(edge,/Deno\.env\.get\("PEER_EVOLUTION_PUSH_CRON_SECRET"\)/);
   assert.match(edge,/constantTimeEquals/);
   assert.match(edge,/auth\.getUser\(token\)/);
   assert.match(edge,/peer_evolution_register_push_subscription/);
