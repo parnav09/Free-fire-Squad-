@@ -116,6 +116,24 @@ language plpgsql security definer set search_path=''
 as $$
 declare v_result jsonb;
 begin
+  -- Schedule edits and slot cancellations must invalidate queued, not-yet-sent pushes.
+  -- This is checked again at claim time so an already queued delivery cannot outlive
+  -- the owner's latest saved settings.
+  update public.peer_evolution_reminder_deliveries rd
+  set push_status='cancelled',push_next_attempt_at=null,push_claimed_at=null
+  where rd.push_status in ('pending','retry','sending')
+    and not exists(
+      select 1
+      from public.peer_evolution_reminder_settings rs
+      where rs.team_id=rd.team_id
+        and case rd.slot_key
+          when 'slot_1' then rs.slot_1_enabled and rs.slot_1_time=rd.scheduled_local_time
+          when 'slot_2' then rs.slot_2_enabled and rs.slot_2_time=rd.scheduled_local_time
+          when 'slot_3' then rs.slot_3_enabled and rs.slot_3_time=rd.scheduled_local_time
+          else false
+        end
+    );
+
   -- A completed evaluator must never receive a delayed retry from an earlier slot.
   update public.peer_evolution_reminder_deliveries rd
   set push_status='cancelled',push_next_attempt_at=null,push_claimed_at=null
