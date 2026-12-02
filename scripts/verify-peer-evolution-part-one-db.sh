@@ -143,6 +143,37 @@ psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f "$ROOT/supabase/migrations/2026120210
 psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f "$ROOT/supabase/migrations/20261202110000_peer_daily_evolution_reports_coaching.sql"
 psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f "$ROOT/supabase/migrations/20261202120000_peer_daily_evolution_reminders_activity.sql"
 psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f "$ROOT/supabase/migrations/20261202140000_peer_daily_evolution_web_push.sql"
+psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f "$ROOT/supabase/migrations/20261202150000_peer_evolution_igl_rubric.sql"
+
+# Seed and publish an isolated IGL rubric for each fixture team before daily snapshots are created.
+psql "$DATABASE_URL" -v ON_ERROR_STOP=1 <<'SQL'
+insert into public.peer_evolution_igl_rubrics(team_id,created_by)
+select id,owner_id from public.teams;
+insert into public.peer_evolution_igl_rubric_versions(rubric_id,team_id,version_number,title,description,lifecycle_status,created_by)
+select r.id,r.team_id,1,'Peer IGL v1','Independent peer IGL criteria','draft',t.owner_id
+from public.peer_evolution_igl_rubrics r join public.teams t on t.id=r.team_id;
+insert into public.peer_evolution_igl_criteria(version_id,team_id,criterion_key,title,description,rating_anchors,sort_order)
+select v.id,v.team_id,k.key,k.title,k.description,
+  (select jsonb_object_agg(n::text,k.title||' anchor '||n) from generate_series(0,10) n),k.sort_order
+from public.peer_evolution_igl_rubric_versions v
+cross join (values
+ ('call_quality','Call Quality','Clear, timely and actionable calls.',1),
+ ('tactical_direction','Tactical Direction','Useful rotation, engagement and disengagement direction.',2),
+ ('accountability_review','Accountability & Review','Owns decisions and turns outcomes into learning.',3)
+) k(key,title,description,sort_order);
+set role authenticated;
+select set_config('request.jwt.claim.sub','20000000-0000-4000-8000-000000000001',false);
+do $publish_seed$
+declare r record;
+begin
+ for r in select id,team_id from public.peer_evolution_igl_rubric_versions loop
+   perform public.peer_evolution_igl_publish_version(r.team_id,r.id);
+ end loop;
+end;
+$publish_seed$;
+reset role;
+set role postgres;
+SQL
 
 psql "$DATABASE_URL" -v ON_ERROR_STOP=1 <<'SQL'
 do $test$
@@ -171,6 +202,77 @@ SQL
 psql "$DATABASE_URL" -v ON_ERROR_STOP=1 <<'SQL'
 -- Execute the same privileged worker the daily cron job invokes; it seeds each team as its actual owner.
 select public.peer_evolution_seed_daily_days();
+do $igl_snapshot_check$
+declare d public.peer_evolution_days; v2 uuid; rubric uuid; owner uuid;
+begin
+  select * into d from public.peer_evolution_days
+  where team_id='10000000-0000-4000-8000-000000000001'
+    and evaluation_date=(now() at time zone 'Asia/Kolkata')::date;
+  if d.rubric_snapshot->'igl_rubric_snapshot'->>'version_number'<>'1'
+     or jsonb_array_length(d.rubric_snapshot->'igl_rubric_snapshot'->'criteria')<>3
+     or not (d.rubric_snapshot->'igl_rubric_snapshot'->'eligible_member_ids' ? '30000000-0000-4000-8000-000000000101') then
+    raise exception 'daily peer evaluation must snapshot active IGL criteria and confirmed IGL role assignment';
+  end if;
+  begin
+    update public.peer_evolution_igl_criteria set title='tampered'
+    where version_id=(d.rubric_snapshot->'igl_rubric_snapshot'->>'rubric_version_id')::uuid;
+    raise exception 'published IGL criteria unexpectedly mutable';
+  exception when sqlstate '55000' then null;
+  end;
+  select id into rubric from public.peer_evolution_igl_rubrics
+  where team_id='10000000-0000-4000-8000-000000000001';
+  select owner_id into owner from public.teams where id='10000000-0000-4000-8000-000000000001';
+  insert into public.peer_evolution_igl_rubric_versions(rubric_id,team_id,version_number,title,description,lifecycle_status,created_by)
+  values(rubric,'10000000-0000-4000-8000-000000000001',2,'Peer IGL v2','Revised criteria','draft',owner)
+  returning id into v2;
+  insert into public.peer_evolution_igl_criteria(version_id,team_id,criterion_key,title,description,rating_anchors,sort_order)
+  select v2,team_id,criterion_key,title,description,rating_anchors,sort_order
+  from public.peer_evolution_igl_criteria
+  where version_id=(d.rubric_snapshot->'igl_rubric_snapshot'->>'rubric_version_id')::uuid;
+  update public.peer_evolution_igl_criteria set description='New version only'
+  where version_id=v2 and criterion_key='call_quality';
+  set local role authenticated;
+  perform set_config('request.jwt.claim.sub','20000000-0000-4000-8000-000000000001',true);
+  perform public.peer_evolution_igl_publish_version('10000000-0000-4000-8000-000000000001',v2);
+  reset role;
+  if (select lifecycle_status from public.peer_evolution_igl_rubric_versions where id=(d.rubric_snapshot->'igl_rubric_snapshot'->>'rubric_version_id')::uuid)<>'retired'
+     or (select lifecycle_status from public.peer_evolution_igl_rubric_versions where id=v2)<>'active' then
+    raise exception 'new IGL version must become active while old version retires';
+  end if;
+  if (select rubric_snapshot->'igl_rubric_snapshot'->>'version_number'
+      from public.peer_evolution_days where id=d.id)<>'1' then
+    raise exception 'publishing a new IGL rubric version changed an existing daily snapshot';
+  end if;
+  insert into public.peer_evolution_days(
+    team_id,evaluation_date,timezone,roster_snapshot,rubric_version_id,rubric_snapshot,weight_config_snapshot,created_by
+  ) values(d.team_id,d.evaluation_date+1,d.timezone,d.roster_snapshot,d.rubric_version_id,d.rubric_snapshot-'igl_rubric_snapshot',
+    d.weight_config_snapshot,d.created_by);
+  if (select rubric_snapshot->'igl_rubric_snapshot'->>'version_number'
+      from public.peer_evolution_days where team_id=d.team_id and evaluation_date=d.evaluation_date+1)<>'2' then
+    raise exception 'new evaluation day did not use the newly active IGL rubric version';
+  end if;
+end;
+$igl_snapshot_check$;
+do $igl_submission_check$
+declare a public.peer_evolution_assignments; result jsonb;
+begin
+  select * into a from public.peer_evolution_assignments
+  where team_id='10000000-0000-4000-8000-000000000001'
+    and evaluator_user_id='20000000-0000-4000-8000-000000000002'
+    and target_user_id='20000000-0000-4000-8000-000000000001';
+  set local role authenticated;
+  perform set_config('request.jwt.claim.sub','20000000-0000-4000-8000-000000000002',true);
+  result:=public.peer_evolution_save_submission(a.id,'{}'::jsonb,'{}'::jsonb,'','draft');
+  perform public.peer_evolution_save_igl_ratings(a.id,'{"call_quality":7,"tactical_direction":8,"accountability_review":7}'::jsonb);
+  result:=public.peer_evolution_save_submission(a.id,
+    '{"communication":7,"coordination_trade_support":7,"decision_making":7,"positioning":7,"map_awareness_rotation":7,"role_execution":7,"adaptability_response":7,"team_discipline_review":7}'::jsonb,
+    '{}'::jsonb,'','submitted');
+  reset role;
+  if (select igl_ratings->>'tactical_direction' from public.peer_evolution_submissions where assignment_id=a.id)<>'8' then
+    raise exception 'peer IGL ratings were not stored separately from the core /80 ratings';
+  end if;
+end;
+$igl_submission_check$;
 do $daily_seed_check$
 begin
   if (select count(*) from public.peer_evolution_days where evaluation_date=(now() at time zone 'Asia/Kolkata')::date)<>3 then
