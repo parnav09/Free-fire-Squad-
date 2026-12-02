@@ -170,10 +170,10 @@ export default function MagneticHapticRatingSelector({
   }, []);
 
   const handleScroll = () => {
+    if (suppressScrollRef.current) return;
     const nearest = indexFromCenter();
     if (nearest === null) return;
     setPreview(nearest);
-    if (suppressScrollRef.current) return;
     tick(nearest);
     if (scrollTimerRef.current !== null) window.clearTimeout(scrollTimerRef.current);
     scrollTimerRef.current = window.setTimeout(commit, 140);
