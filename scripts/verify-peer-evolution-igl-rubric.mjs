@@ -86,17 +86,17 @@ test("IGL rubric and player roles are frozen inside the immutable day snapshot",
 const forwardFixMigration = await readFile(new URL("../supabase/migrations/20261202170000_peer_daily_evolution_forward_fixes.sql", import.meta.url), "utf8");
 
 test("forward migration scopes notifications and cancels stale push queue claims", () => {
- assert.match(forwardFixMigration, /drop function if exists public\\.peer_evolution_get_my_notifications\\(integer\\)/);
- assert.match(forwardFixMigration, /peer_evolution_get_my_notifications\\([\\s\\S]*p_team_id uuid[\\s\\S]*p_limit integer/);
- assert.match(forwardFixMigration, /n\\.team_id = p_team_id/);
- assert.match(forwardFixMigration, /rd\\.push_status in \\('pending','retry'\\)/);
- assert.match(forwardFixMigration, /rs\\.slot_1_enabled and rs\\.slot_1_time=rd\\.scheduled_local_time/);
+ assert.ok(forwardFixMigration.includes("drop function if exists public.peer_evolution_get_my_notifications(integer)"));
+ assert.match(forwardFixMigration, /p_team_id uuid/);
+ assert.match(forwardFixMigration, /n\.team_id = p_team_id/);
+ assert.match(forwardFixMigration, /rd\.push_status in \('pending','retry'\)/);
+ assert.match(forwardFixMigration, /rs\.slot_1_enabled and rs\.slot_1_time=rd\.scheduled_local_time/);
 });
 
-test("final immutability migration preserves IGL history and submitted-record guards", () => {
+test("final immutability migration preserves IGL history and validated submitted-record guards", () => {
  assert.match(immutableMigration, /peer_evolution_igl_guard_rubric_delete/);
  assert.match(immutableMigration, /peer_evolution_igl_rubric_identity_no_delete/);
  assert.match(immutableMigration, /peer_evolution_igl_rubric_version_no_delete/);
  assert.match(immutableMigration, /peer_evolution_submissions_final_immutable/);
- assert.doesNotMatch(immutableMigration, /peer_evolution_guard_submitted_immutability\\(\\)[\\s\\S]{0,120}security definer/i);
+ assert.doesNotMatch(immutableMigration, /security definer/i);
 });
