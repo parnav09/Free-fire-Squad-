@@ -67,11 +67,13 @@ test("database guards prevent deletion of historical days, assignments and repor
  assert.match(immutableMigration,/peer_evolution_historical_snapshot_cannot_be_deleted/);
 });
 
-test("submitted peer evaluations cannot be updated or deleted; drafts remain editable",()=>{
+test("submitted evaluations require the validated same-day save RPC for corrections",()=>{
  assert.match(immutableMigration,/peer_evolution_submissions_final_immutable/);
- assert.match(immutableMigration,/old\.status = 'submitted'/);
- assert.match(immutableMigration,/peer_evolution_submitted_record_is_immutable/);
- assert.match(immutableMigration,/Drafts remain editable/);
+ assert.match(immutableMigration,/peer_evolution.validated_submission_write/);
+ assert.match(immutableMigration,/peer_evolution_submitted_record_requires_validated_save/);
+ assert.match(forwardFixMigration,/set_config\\('peer_evolution\\.validated_submission_write','on',true\\)/);
+ assert.match(forwardFixMigration,/set_config\\('peer_evolution\\.validated_submission_write','off',true\\)/);
+ assert.match(forwardFixMigration,/create or replace function public\\.peer_evolution_save_submission/);
 });
 
 test("IGL rubric and player roles are frozen inside the immutable day snapshot",()=>{
