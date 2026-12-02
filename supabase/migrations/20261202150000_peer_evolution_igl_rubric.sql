@@ -101,6 +101,21 @@ create trigger peer_evolution_igl_criteria_draft_only
 before insert or update or delete on public.peer_evolution_igl_criteria
 for each row execute function public.peer_evolution_igl_guard_criteria();
 
+
+create or replace function public.peer_evolution_igl_guard_new_version()
+returns trigger language plpgsql set search_path=''
+as $
+begin
+  if new.lifecycle_status<>'draft' then
+    raise exception 'new_igl_rubric_versions_must_start_as_draft' using errcode='22023';
+  end if;
+  return new;
+end;
+$;
+create trigger peer_evolution_igl_new_version_draft_only
+before insert on public.peer_evolution_igl_rubric_versions
+for each row execute function public.peer_evolution_igl_guard_new_version();
+
 create or replace function public.peer_evolution_igl_guard_version()
 returns trigger language plpgsql set search_path=''
 as $$
@@ -287,6 +302,13 @@ begin
   if v_igl not in ('primary','secondary') then
     raise exception 'target_is_not_a_confirmed_igl' using errcode='22023';
   end if;
+  if v_day.evaluation_date<>(now() at time zone 'Asia/Kolkata')::date then
+    raise exception 'evaluation_day_is_closed' using errcode='22023';
+  end if;
+  if not exists(select 1 from public.team_members tm
+    where tm.team_id=v_assignment.team_id and tm.user_id=auth.uid() and tm.status='active') then
+    raise exception 'active_team_membership_required' using errcode='42501';
+  end if;
   update public.peer_evolution_submissions
   set igl_ratings=p_igl_ratings,updated_at=now()
   where assignment_id=p_assignment_id and evaluator_user_id=auth.uid();
@@ -297,6 +319,7 @@ $$;
 
 revoke all on function public.peer_evolution_igl_is_editor(uuid) from public,anon;
 revoke all on function public.peer_evolution_igl_guard_criteria() from public,anon,authenticated;
+revoke all on function public.peer_evolution_igl_guard_new_version() from public,anon,authenticated;
 revoke all on function public.peer_evolution_igl_guard_version() from public,anon,authenticated;
 revoke all on function public.peer_evolution_igl_attach_day_snapshot() from public,anon,authenticated;
 revoke all on function public.peer_evolution_igl_validate_submission() from public,anon,authenticated;
