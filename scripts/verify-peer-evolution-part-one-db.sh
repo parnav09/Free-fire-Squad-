@@ -1510,7 +1510,7 @@ SQL
 
 
 
-# Historical snapshot immutability: day/role/rubric snapshots and submitted evaluations.
+# Historical snapshot immutability: day/role/rubric snapshots; submitted corrections stay RPC-only.
 psql "$DATABASE_URL" -v ON_ERROR_STOP=1 <<'SQL'
 do $immutable_history$
 declare
@@ -1600,4 +1600,4 @@ end;
 $immutable_history$;
 SQL
 
-echo "PASS peer Daily Evolution: day/role/rubric snapshots reject database mutation; submitted evaluations reject update/delete; live role edits do not rewrite historical snapshots."
+echo "PASS peer Daily Evolution: day/role/rubric snapshots reject database mutation; submitted evaluations allow only validated RPC corrections; live role edits do not rewrite historical snapshots."
