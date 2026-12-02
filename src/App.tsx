@@ -7,6 +7,7 @@ import PlacementPicker from "./components/PlacementPicker";
 import RubricRoleWeightEditor from "./components/RubricRoleWeightEditor";
 import RoleIntelligence from "./components/RoleIntelligence";
 import PeerDailyEvaluationWorkspace from "./components/PeerDailyEvaluationWorkspace";
+import PeerDailyEvaluationOperations from "./components/PeerDailyEvaluationOperations";
 import PeerMyEvolutionDashboard from "./components/PeerMyEvolutionDashboard";
 import DailyEvolutionErrorBoundary from "./components/DailyEvolutionErrorBoundary";
 import { currentISOWeekKey, initialPlayers, makeSquareTeamLogo, readPlayers, safeStorageGetItem, safeStorageRemoveItem, safeStorageSetItem, type Player } from "./app/foundation-utils";
@@ -40,7 +41,7 @@ function UiIcon({ name, size = 16 }: { name: UiIconName; size?: number }) {
   return <svg className="ui-icon" width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" focusable="false">{paths[name]}</svg>;
 }
 
-type Section = "Overview" | "Sessions" | "Tournament" | "StratForge" | "Training Legacy" | "Players" | "Evaluation" | "Assignments" | "Analytics" | "Weekly Review" | "Player Trends" | "Evolution" | "My Evolution" | "Rubric Studio" | "Profile" | "Settings";
+type Section = "Overview" | "Sessions" | "Tournament" | "StratForge" | "Training Legacy" | "Players" | "Evaluation" | "Assignments" | "Analytics" | "Weekly Review" | "Player Trends" | "Evolution" | "My Evolution" | "Rubric Studio" | "Profile" | "Settings" | "Reminder Settings";
 function readLocalRecord<T extends Record<string, unknown>>(key: string, fallback: T): T {
   const raw = safeStorageGetItem(key);
   if (raw === null) return fallback;
@@ -1281,6 +1282,10 @@ export default function App() {
             <div className="section-heading"><div><h2>Settings</h2></div></div>
             <section className="connection-panel language-settings-panel"><div><div className="eyebrow">PREFERENCES</div><h3>Display language</h3><p>Choose English or Hindi + English for the Drill Library and Character Database. Your preference is saved on this device.</p></div><div className="pt-language-toggle settings-language-toggle" role="group" aria-label="Drill language"><button type="button" className={drillLanguage==="en"?"active":""} onClick={()=>changeDrillLanguage("en")}>EN</button><button type="button" className={drillLanguage==="hi-en"?"active":""} onClick={()=>changeDrillLanguage("hi-en")}>HI+EN</button></div></section>
             {signedIn&&teamUiCapabilities.canManageTeamSettings&&<section className="connection-panel roster-edit-settings"><div className="owner-power-head"><div><div className="eyebrow">TEAM PREFERENCES</div><h3>Roster management</h3><p>Keep the Players page in clean member-view mode by default. Enable editing only when you need to adjust slots or roles.</p></div><span className={"owner-power-status "+(rosterEditEnabled?"is-on":"is-off")}>{rosterEditEnabled?"EDITING ON":"VIEW ONLY"}</span></div><label className="owner-power-toggle-row"><span><strong>{rosterEditEnabled?"Roster editing enabled":"Roster editing hidden"}</strong><small>{rosterEditEnabled?"Owner assignment controls are visible in the Player roster.":"You see the same clean player cards as team members."}</small></span><input className="owner-power-switch" type="checkbox" role="switch" checked={rosterEditEnabled} onChange={e=>{const next=e.target.checked;setRosterEditEnabled(next);if(team?.id)safeStorageSetItem("squad-os-roster-edit:"+team.id,next?"on":"off");setNotice(next?"Roster editing enabled for this device.":"Roster returned to member view.");}}/><span className="owner-power-switch-ui" aria-hidden="true"/></label><div className="owner-power-foot"><span className="owner-power-dot"/><small>This changes only the owner’s interface. Team roles and permissions remain server-controlled.</small></div></section>}
+            {signedIn&&team&&<section className="connection-panel profile-settings-entry reminder-settings-entry">
+              <div><div className="eyebrow">TEAM DAILY EVOLUTION</div><h3>Daily Evaluation Reminders</h3><p>Open the existing reminder schedule, notification controls and completion activity. Only the Team Owner can change the three daily reminder times.</p></div>
+              <button className="primary-button" type="button" onClick={()=>setSection("Reminder Settings")}>Open Reminders</button>
+            </section>}
             <section className="connection-panel profile-settings-entry">
               <div><div className="eyebrow">ACCOUNT</div><h3>Player profile</h3><p>View and update your IGN, account details, player slot, role and IGL information.</p></div>
               <button className="primary-button" type="button" onClick={()=>setSection("Profile")}>Open Profile </button>
@@ -1325,6 +1330,10 @@ export default function App() {
               </>}
           </>}
           {(section==="Weekly Review"||section==="Player Trends")&&<Suspense fallback={<section className="connection-panel" role="status">Loading legacy player snapshot…</section>}><PlayerWeeklyInsights members={teamMembers} assignments={assignmentRows} evaluations={evalHistory}/></Suspense>}
+          {section==="Reminder Settings" && <>
+            <div className="section-heading"><div><h2>Daily Evaluation Reminders</h2><p>Team schedule · Indian Standard Time</p></div><button className="secondary-button" type="button" onClick={()=>setSection("Settings")}><UiIcon name="arrow-left"/> Back to Settings</button></div>
+            {signedIn&&team&&supabase?<PeerDailyEvaluationOperations client={supabase} teamId={team.id} onRateTeammates={()=>setSection("Evolution")}/>:<section className="connection-panel"><h3>Team reminders unavailable</h3><p>Sign in and select a team to view its reminder settings.</p></section>}
+          </>}
           {section==="Analytics" && <Suspense fallback={<section className="connection-panel" role="status">Loading analytics…</section>}>
             <AnalyticsSection totalMatches={totalMatches} points={points} analyticsMatches={analyticsMatches} rosterSize={players.length}/>
           </Suspense>}
