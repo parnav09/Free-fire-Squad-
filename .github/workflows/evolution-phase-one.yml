@@ -67,6 +67,14 @@ jobs:
         run: deno check --node-modules-dir=auto supabase/functions/peer-evolution-push/index.ts
       - name: Verify Peer Daily Evolution responsive UI and 4/5/10 teammate interactions
         run: npm run test:peer-daily-evolution-visual
+      - name: Upload Peer Daily Evolution responsive screenshots
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: squad-os-peer-daily-evolution-responsive-screenshots
+          path: test-results/peer-daily-evolution/
+          if-no-files-found: warn
+          retention-days: 7
       - name: Verify Evolution Phase 2.2 canonical session migration against isolated disposable PostgreSQL
         run: |
           PGPASSWORD=postgres createdb -h localhost -U postgres squad_os_phase_two_2_ci
