@@ -57,12 +57,12 @@ $$;
 create or replace function public.peer_evolution_igl_is_member(p_team_id uuid)
 returns boolean
 language sql stable security definer set search_path=''
-as $
+as $$
   select exists(
     select 1 from public.team_members tm
     where tm.team_id=p_team_id and tm.user_id=auth.uid() and tm.status='active'
   );
-$;
+$$;
 
 alter table public.peer_evolution_igl_rubrics enable row level security;
 alter table public.peer_evolution_igl_rubric_versions enable row level security;
