@@ -140,3 +140,61 @@
 .peer-my-evolution-chart .peer-trend-point{fill:var(--violet);stroke:var(--panel);stroke-width:2;vector-effect:non-scaling-stroke}
 .peer-my-evolution-chart-scale{display:flex;justify-content:space-between;gap:10px;color:var(--muted);font-size:9px;font-variant-numeric:tabular-nums}
 .peer-my-evolution-chart-scale span{min-width:0;overflow-wrap:anywhere}
+
+
+/* Restore original Daily Evolution navy/blue palette without replacing newer report and trend UI. */
+.peer-my-evolution-card,.peer-my-evolution-today{background:#0a1423;border-color:#293d5b;border-radius:13px}
+.peer-my-evolution-today{background:linear-gradient(115deg,rgba(50,91,150,.18),rgba(10,20,35,.96))}
+.peer-my-evolution-today small,.peer-my-evolution-card-head small{color:#91a2c1}
+.peer-my-evolution-today h3{color:#e8efff}
+.peer-my-evolution-today h3 i,.peer-my-evolution-today p{color:#91a2c1}
+.peer-my-evolution-today>span{color:#8be0c0;background:#102a25}
+.peer-my-evolution-card-head b{color:#dce8ff}
+.peer-my-evolution-card-head>strong{color:#a8c5ff}
+.peer-my-evolution-toggle{border-color:#304260;background:#070d18}
+.peer-my-evolution-toggle button{color:#91a2c1}
+.peer-my-evolution-toggle button.active{background:#1a3155;color:#cfe0ff}
+.peer-my-evolution-change{background:#0c1728}
+.peer-my-evolution-change small,.peer-my-evolution-insights small,.peer-my-evolution-goal>small{color:#91a2c1}
+.peer-my-evolution-change strong,.peer-my-evolution-goal h3{color:#e8efff}
+.peer-my-evolution-insights>div{border-color:#293d5b}
+.peer-my-evolution-insights b{color:#dce8ff}
+.peer-my-evolution-series>div{background:#14243c}
+.peer-my-evolution-series span{color:#91a2c1}
+.peer-my-evolution-series b,.peer-my-evolution-goal p b{color:#cfe0ff}
+.peer-my-evolution-goal p,.peer-my-evolution-muted{color:#91a2c1}
+.peer-my-evolution-history button{border-color:#304260;background:#0d192b;color:#e8efff}
+.peer-my-evolution-history button.active{border-color:#6b96e8;background:#152a48}
+.peer-my-evolution-history button span{color:#91a2c1}
+.peer-my-evolution-history button b{color:#e8efff}
+.peer-my-evolution-dimensions span{color:#b8c8e2}
+.peer-my-evolution-dimensions strong{color:#e8efff}
+.peer-my-evolution-dimensions i{background:#1a3155}
+.peer-my-evolution-dimensions i span{background:#6b96e8}
+.peer-my-evolution-themes{border-color:#293d5b}
+.peer-my-evolution-themes>b,.peer-my-evolution-dimension-trends>b{color:#91a2c1}
+.peer-my-evolution-themes>span{background:#14243c;color:#cfe0ff}
+.peer-my-evolution-coaching{border-color:#293d5b}
+.peer-my-evolution-coaching article{border-color:#293d5b}
+.peer-my-evolution-coaching article>div b,.peer-my-evolution-coaching article p{color:#dce8ff}
+.peer-my-evolution-coaching article>div span{color:#a8c5ff}
+.peer-my-evolution-coaching article small{color:#91a2c1}
+.peer-my-evolution-empty{border-color:#304260;color:#b8c8e2}
+.peer-my-evolution-empty b{color:#e8efff}
+.peer-my-evolution-empty p{color:#91a2c1}
+.peer-my-evolution-error{border-color:#8d4658;color:#ffd1da;background:#321b25}
+.peer-my-evolution-back{border-color:#3a5279;background:#14243c;color:#cfe0ff}
+.peer-my-evolution-detail-score,.peer-my-evolution-comparison>strong{color:#a8c5ff}
+.peer-my-evolution-comparison{border-color:#293d5b}
+.peer-my-evolution-comparison>b{color:#91a2c1}
+.peer-my-evolution-comparison>div span,.peer-my-evolution-dimension-trends>div{background:#14243c;color:#b8c8e2}
+.peer-my-evolution-comparison>div b,.peer-my-evolution-dimension-trends strong{color:#cfe0ff}
+.peer-my-evolution-snapshot>div,.peer-my-evolution-coaching-overview article{border-color:#293d5b;background:#0c1728}
+.peer-my-evolution-snapshot small{color:#91a2c1}
+.peer-my-evolution-snapshot b,.peer-my-evolution-coaching-overview article>b{color:#e8efff}
+.peer-my-evolution-history button small{color:#a8c5ff}
+.peer-my-evolution-today>button{border-color:#6689d5;background:#244e9f;color:#fff}
+.peer-my-evolution-coaching-overview article p{color:#c4d1e5}
+.peer-my-evolution-coaching-overview article small{color:#91a2c1}
+.peer-my-evolution :is(button,input,select,textarea):focus-visible{outline:2px solid #9bbcff;outline-offset:2px}
+
