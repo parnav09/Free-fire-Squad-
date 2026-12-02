@@ -144,6 +144,7 @@ psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f "$ROOT/supabase/migrations/2026120211
 psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f "$ROOT/supabase/migrations/20261202120000_peer_daily_evolution_reminders_activity.sql"
 psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f "$ROOT/supabase/migrations/20261202140000_peer_daily_evolution_web_push.sql"
 psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f "$ROOT/supabase/migrations/20261202150000_peer_evolution_igl_rubric.sql"
+psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f "$ROOT/supabase/migrations/20261202160000_peer_evolution_immutable_snapshots.sql"
 
 # Seed and publish an isolated IGL rubric for each fixture team before daily snapshots are created.
 psql "$DATABASE_URL" -v ON_ERROR_STOP=1 <<'SQL'
@@ -1506,3 +1507,78 @@ $igl_submission_check$;
 
 SQL
 
+
+-- Task 2: prove the database rejects snapshot tampering and submitted-record mutation.
+set role postgres;
+do $immutable_snapshot_checks$
+declare
+  v_day public.peer_evolution_days;
+  v_assignment public.peer_evolution_assignments;
+  v_submission public.peer_evolution_submissions;
+begin
+  select * into v_day from public.peer_evolution_days
+  where team_id='10000000-0000-4000-8000-000000000001'
+    and evaluation_date=(now() at time zone 'Asia/Kolkata')::date;
+  select * into v_assignment from public.peer_evolution_assignments
+  where day_id=v_day.id
+  order by created_at limit 1;
+  select * into v_submission from public.peer_evolution_submissions
+  where assignment_id=(select id from public.peer_evolution_assignments
+    where day_id=v_day.id and evaluator_user_id='20000000-0000-4000-8000-000000000002'
+      and target_user_id='20000000-0000-4000-8000-000000000001')
+    and status='submitted';
+
+  if v_day.id is null or v_assignment.id is null or v_submission.id is null then
+    raise exception 'immutable snapshot test fixtures were not created';
+  end if;
+
+  begin
+    update public.peer_evolution_days
+    set roster_snapshot='[]'::jsonb
+    where id=v_day.id;
+    raise exception 'day roster/role/rubric snapshot update unexpectedly succeeded';
+  exception when sqlstate '55000' then null;
+  end;
+
+  begin
+    delete from public.peer_evolution_days where id=v_day.id;
+    raise exception 'day snapshot delete unexpectedly succeeded';
+  exception when sqlstate '55000' then null;
+  end;
+
+  begin
+    update public.peer_evolution_assignments
+    set target_user_id='20000000-0000-4000-8000-000000000003'
+    where id=v_assignment.id;
+    raise exception 'assignment snapshot update unexpectedly succeeded';
+  exception when sqlstate '55000' then null;
+  end;
+
+  begin
+    delete from public.peer_evolution_assignments where id=v_assignment.id;
+    raise exception 'assignment snapshot delete unexpectedly succeeded';
+  exception when sqlstate '55000' then null;
+  end;
+
+  begin
+    update public.peer_evolution_submissions
+    set teammate_feedback='tampered after submit'
+    where id=v_submission.id;
+    raise exception 'submitted peer evaluation update unexpectedly succeeded';
+  exception when sqlstate '55000' then null;
+  end;
+
+  begin
+    delete from public.peer_evolution_submissions where id=v_submission.id;
+    raise exception 'submitted peer evaluation delete unexpectedly succeeded';
+  exception when sqlstate '55000' then null;
+  end;
+
+  begin
+    delete from public.peer_evolution_igl_rubric_versions
+    where id=(v_day.rubric_snapshot->'igl_rubric_snapshot'->>'rubric_version_id')::uuid;
+    raise exception 'historical IGL rubric version delete unexpectedly succeeded';
+  exception when sqlstate '55000' then null;
+  end;
+end;
+$immutable_snapshot_checks$;
