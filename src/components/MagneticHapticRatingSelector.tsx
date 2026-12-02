@@ -195,6 +195,7 @@ export default function MagneticHapticRatingSelector({
         aria-label={`${label} rating`}
         aria-valuemin={MIN}
         aria-valuemax={MAX}
+        aria-orientation="horizontal"
         aria-valuenow={selected ?? undefined}
         aria-valuetext={selected === null ? "Not rated" : `${selected} out of 10`}
         aria-disabled={disabled}
