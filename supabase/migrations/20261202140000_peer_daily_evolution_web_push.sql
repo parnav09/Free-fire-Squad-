@@ -121,7 +121,8 @@ begin
   -- the owner's latest saved settings.
   update public.peer_evolution_reminder_deliveries rd
   set push_status='cancelled',push_next_attempt_at=null,push_claimed_at=null
-  where rd.push_status in ('pending','retry','sending')
+  where (rd.push_status in ('pending','retry')
+       or (rd.push_status='sending' and rd.push_claimed_at<now()-interval '5 minutes'))
     and not exists(
       select 1
       from public.peer_evolution_reminder_settings rs
