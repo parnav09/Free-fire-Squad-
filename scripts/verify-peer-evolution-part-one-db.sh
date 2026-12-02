@@ -1457,6 +1457,7 @@ set role postgres;
 select set_config('test.peer_igl_assignment',(
   select id::text from public.peer_evolution_assignments
   where team_id='10000000-0000-4000-8000-000000000001'
+    and day_id=(select id from public.peer_evolution_days where team_id='10000000-0000-4000-8000-000000000001' and evaluation_date=(now() at time zone 'Asia/Kolkata')::date)
     and evaluator_user_id='20000000-0000-4000-8000-000000000002'
     and target_user_id='20000000-0000-4000-8000-000000000001'
 ),false);
@@ -1494,6 +1495,7 @@ declare a public.peer_evolution_assignments;
 begin
   select * into a from public.peer_evolution_assignments
   where team_id='10000000-0000-4000-8000-000000000001'
+    and day_id=(select id from public.peer_evolution_days where team_id='10000000-0000-4000-8000-000000000001' and evaluation_date=(now() at time zone 'Asia/Kolkata')::date)
     and evaluator_user_id='20000000-0000-4000-8000-000000000002'
     and target_user_id='20000000-0000-4000-8000-000000000001';
   if (select igl_ratings->>'tactical_direction' from public.peer_evolution_submissions where assignment_id=a.id)<>'8' then
