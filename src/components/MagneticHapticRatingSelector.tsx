@@ -168,7 +168,8 @@ export default function MagneticHapticRatingSelector({
     if (!rail) return;
     const updateEdgeSpace = () => {
       // Real scrollable end-cap space lets both edge values reach the exact center.
-      rail.style.setProperty("--mhre-edge-space", `${Math.max(0, (rail.clientWidth - 48) / 2)}px`);
+      const cellWidth = rail.querySelector<HTMLElement>("[data-rating-index]")?.getBoundingClientRect().width ?? 48;
+      rail.style.setProperty("--mhre-edge-space", `${Math.max(0, (rail.clientWidth - cellWidth) / 2)}px`);
     };
     updateEdgeSpace();
     const observer = typeof ResizeObserver !== "undefined" ? new ResizeObserver(updateEdgeSpace) : null;
