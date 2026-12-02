@@ -29,7 +29,7 @@ test("evaluation day snapshots the active IGL rubric and frozen IGL role eligibi
  assert.match(migration,/'igl_rubric_snapshot'/);
  assert.match(migration,/peer_evolution_is_my_igl_target/);
  assert.match(migration,/active_igl_rubric_required_for_confirmed_igl_players/);
- assert.match(workspace,/eligible_member_ids\?\.includes\(selected\.target_member_id\)/);
+ assert.match(workspace,/is_igl_target===true/);
  assert.match(workspace,/peer_evolution_get_my_igl_ratings/);
 });
 
