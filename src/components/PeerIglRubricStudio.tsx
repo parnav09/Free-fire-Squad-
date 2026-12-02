@@ -68,6 +68,7 @@ export default function PeerIglRubricStudio({client,teamId,membershipRole}:Props
  },[client,teamId]);
  useEffect(()=>{void load();},[load]);
  useEffect(()=>{if(versionId)void loadCriteria(versionId).catch(e=>setError(errorText(e)));},[versionId,loadCriteria]);
+ useEffect(()=>{if(selected){setTitle(selected.title);setDescription(selected.description);}},[selected?.id]);
  const userId=async()=>{if(!client)throw new Error("Database client unavailable.");const u=await client.auth.getUser();if(u.error||!u.data.user)throw u.error??new Error("Sign in again.");return u.data.user.id;};
  const createDraft=async()=>{
   if(!client||!canManage)return;
@@ -114,7 +115,7 @@ export default function PeerIglRubricStudio({client,teamId,membershipRole}:Props
   {error&&<p className="peer-igl-error" role="alert">{error}</p>}{notice&&<p className="peer-igl-notice" role="status">{notice}</p>}
   {loading?<p>Loading IGL rubric versions…</p>:<>
    {versions.length>0&&<label className="peer-igl-version">Version<select value={versionId} onChange={e=>setVersionId(e.target.value)}>{versions.map(v=><option key={v.id} value={v.id}>v{v.version_number} · {v.lifecycle_status.toUpperCase()}</option>)}</select></label>}
-   {selected&&<><div className="peer-igl-fields"><label>Rubric title<input disabled={!canManage||selected.lifecycle_status!=="draft"} value={titleFor(selected,title)} onChange={e=>setTitle(e.target.value)}/></label><label>Description<textarea disabled={!canManage||selected.lifecycle_status!=="draft"} value={descriptionFor(selected,description)} onChange={e=>setDescription(e.target.value)}/></label></div>
+   {selected&&<><div className="peer-igl-fields"><label>Rubric title<input disabled={!canManage||selected.lifecycle_status!=="draft"} value={title} onChange={e=>setTitle(e.target.value)}/></label><label>Description<textarea disabled={!canManage||selected.lifecycle_status!=="draft"} value={description} onChange={e=>setDescription(e.target.value)}/></label></div>
     <p className="peer-igl-status">Selected version: <b>v{selected.version_number} · {selected.lifecycle_status.toUpperCase()}</b>{selected.lifecycle_status==="active"?" · Used for newly created evaluation days.":selected.lifecycle_status==="retired"?" · Historical only.":" · Editable draft."}</p>
    </>}
    {!selected&&<p className="peer-igl-empty">No IGL rubric exists yet. Create the first draft, then publish it to make it active.</p>}
