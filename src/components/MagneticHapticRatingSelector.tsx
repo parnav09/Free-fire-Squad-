@@ -103,6 +103,7 @@ export default function MagneticHapticRatingSelector({
     const cell = rail?.querySelector<HTMLElement>(`[data-rating-index="${index}"]`);
     if (!rail || !cell) return;
     suppressScrollRef.current = true;
+    if (scrollTimerRef.current !== null) window.clearTimeout(scrollTimerRef.current);
     if (suppressTimerRef.current !== null) window.clearTimeout(suppressTimerRef.current);
     suppressTimerRef.current = window.setTimeout(() => { suppressScrollRef.current = false; }, behavior === "smooth" ? 420 : 60);
     rail.scrollTo({
@@ -126,7 +127,7 @@ export default function MagneticHapticRatingSelector({
   }, [hapticsEnabled, soundEnabled]);
 
   const commit = useCallback(() => {
-    if (disabled) return;
+    if (disabled || suppressScrollRef.current) return;
     const nearest = indexFromCenter();
     if (nearest === null) return;
     const safeValue = Math.min(MAX, Math.max(MIN, nearest));
