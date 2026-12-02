@@ -42,21 +42,43 @@ export default function PeerDailyEvaluationOperations({client,teamId,onRateTeamm
  const load=useCallback(async()=>{
   if(!client||!teamId){setLoading(false);return;}
   setLoading(true);setError("");
+  const failures:string[]=[];
   try{
-   const [settingsResult,activityResult,notificationResult]=await Promise.all([
+   const [settingsResult,activityResult,notificationResult]=await Promise.allSettled([
     client.rpc("peer_evolution_get_reminder_settings",{p_team_id:teamId}),
     client.rpc("peer_evolution_get_activity",{p_team_id:teamId}),
-    client.rpc("peer_evolution_get_my_notifications",{p_limit:20})
+    client.rpc("peer_evolution_get_my_notifications",{p_team_id:teamId,p_limit:20})
    ]);
-   if(settingsResult.error)throw settingsResult.error;
-   if(activityResult.error)throw activityResult.error;
-   if(notificationResult.error)throw notificationResult.error;
-   const next=settingsResult.data as ReminderSettings;
-   setSettings({...next,slots:Array.isArray(next?.slots)?next.slots:DEFAULT_SLOTS});
-   setActivity(activityResult.data as Activity);
-   setNotifications(Array.isArray(notificationResult.data)?notificationResult.data as Notification[]:[]);
-  }catch(e){setError(errorText(e));}
-  finally{setLoading(false);}
+   if(settingsResult.status==="rejected"){
+    failures.push("Reminder settings: "+errorText(settingsResult.reason));
+   }else if(settingsResult.value.error){
+    failures.push("Reminder settings: "+errorText(settingsResult.value.error));
+   }else{
+    const next=settingsResult.value.data as ReminderSettings|null;
+    setSettings({...((next??{timezone:"Asia/Kolkata",can_edit:false}) as ReminderSettings),slots:Array.isArray(next?.slots)?next.slots:DEFAULT_SLOTS});
+   }
+   if(activityResult.status==="rejected"){
+    failures.push("Completion activity: "+errorText(activityResult.reason));
+    setActivity(null);
+   }else if(activityResult.value.error){
+    failures.push("Completion activity: "+errorText(activityResult.value.error));
+    setActivity(null);
+   }else{
+    setActivity(activityResult.value.data as Activity);
+   }
+   if(notificationResult.status==="rejected"){
+    failures.push("In-app reminders: "+errorText(notificationResult.reason));
+    setNotifications([]);
+   }else if(notificationResult.value.error){
+    failures.push("In-app reminders: "+errorText(notificationResult.value.error));
+    setNotifications([]);
+   }else{
+    setNotifications(Array.isArray(notificationResult.value.data)?notificationResult.value.data as Notification[]:[]);
+   }
+   if(failures.length)setError(failures.join(" · "));
+  }catch(e){
+   setError(errorText(e));
+  }finally{setLoading(false);}
  },[client,teamId]);
 
  useEffect(()=>{void load();},[load]);

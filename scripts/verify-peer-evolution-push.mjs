@@ -9,6 +9,7 @@ const serviceWorker=readFileSync("public/sw.js","utf8");
 const config=readFileSync("supabase/config.toml","utf8");
 const database=readFileSync("scripts/verify-peer-evolution-part-one-db.sh","utf8");
 const reminderMigration=readFileSync("supabase/migrations/20261202120000_peer_daily_evolution_reminders_activity.sql","utf8");
+const forwardFixMigration=readFileSync("supabase/migrations/20261202170000_peer_daily_evolution_forward_fixes.sql","utf8");
 
 test("Web Push subscriptions are private, RLS-protected and ownership-validated",()=>{
   assert.match(migration,/create table peer_private\.peer_evolution_push_subscriptions/);
@@ -57,10 +58,9 @@ test("Edge Function authenticates users, verifies scheduler secret and sends VAP
   assert.match(edge,/npm:web-push@3\.6\.7/);
   assert.match(edge,/setVapidDetails/);
   assert.match(edge,/sendNotification/);
-  assert.match(edge,/PEER_EVOLUTION_VAPID_PUBLIC_KEY/);
-  assert.match(edge,/PEER_EVOLUTION_VAPID_PRIVATE_KEY/);
-  assert.match(edge,/PEER_EVOLUTION_VAPID_SUBJECT/);
-  assert.match(edge,/PEER_EVOLUTION_PUSH_CRON_SECRET/);
+  assert.match(edge,/peer_evolution_get_push_runtime_config/);
+  assert.doesNotMatch(edge,/Deno\.env\.get\("PEER_EVOLUTION_VAPID_(?:PUBLIC|PRIVATE)_KEY"\)/);
+  assert.doesNotMatch(edge,/Deno\.env\.get\("PEER_EVOLUTION_PUSH_CRON_SECRET"\)/);
   assert.match(edge,/constantTimeEquals/);
   assert.match(edge,/auth\.getUser\(token\)/);
   assert.match(edge,/peer_evolution_register_push_subscription/);
@@ -87,8 +87,35 @@ test("browser push permission, subscribe/unsubscribe and service-worker display 
   assert.match(config,/verify_jwt = false/);
 });
 
+
+test("edited or disabled reminder slots cancel queued push work before delivery",()=>{
+  assert.match(forwardFixMigration,/not exists\(\s*select 1\s*from public\.peer_evolution_reminder_settings rs[\s\S]*?when 'slot_1' then rs\.slot_1_enabled and rs\.slot_1_time=rd\.scheduled_local_time[\s\S]*?when 'slot_2' then rs\.slot_2_enabled and rs\.slot_2_time=rd\.scheduled_local_time[\s\S]*?when 'slot_3' then rs\.slot_3_enabled and rs\.slot_3_time=rd\.scheduled_local_time/i);
+  assert.match(forwardFixMigration,/set push_status='cancelled',push_next_attempt_at=null,push_claimed_at=null/i);
+  assert.match(reminderMigration,/timezone text not null default 'Asia\/Kolkata' check\(timezone='Asia\/Kolkata'\)/);
+  assert.match(reminderMigration,/unique\(day_id,evaluator_user_id,slot_key\)/);
+  assert.match(reminderMigration,/v_now_local time := coalesce\(p_now_local,date_trunc\('minute',now\(\) at time zone 'Asia\/Kolkata'\)::time\)/);
+});
+
+test("expired Web Push endpoints are removed and fall back to one in-app reminder",()=>{
+  assert.match(edge,/statusCode === 404 \|\| statusCode === 410/);
+  assert.match(edge,/p_permanent_failure: permanent/);
+  assert.match(migration,/if p_permanent_failure then[\s\S]*?delete from peer_private\.peer_evolution_push_subscriptions[\s\S]*?if p_permanent_failure or v_delivery\.push_attempts>=4 then[\s\S]*?push_status='fallback'/);
+  assert.match(migration,/on conflict\(delivery_id\) do nothing/);
+});
+
 test("private VAPID credentials are not present in frontend or checked-in environment files",()=>{
   assert.match(operations,/VITE_WEB_PUSH_VAPID_PUBLIC_KEY/);
   assert.doesNotMatch(operations,/VAPID_PRIVATE_KEY|CRON_SECRET|SERVICE_ROLE_KEY/);
   assert.doesNotMatch(serviceWorker,/VAPID_PRIVATE_KEY|CRON_SECRET|SERVICE_ROLE_KEY/);
+});
+
+
+test("scheduled push worker retrieves secrets from Vault through a service-role-only RPC",()=>{
+  assert.match(edge,/peer_evolution_get_push_runtime_config/);
+  assert.doesNotMatch(edge,/Deno\.env\.get\("PEER_EVOLUTION_PUSH_CRON_SECRET"\)/);
+  assert.doesNotMatch(edge,/Deno\.env\.get\("PEER_EVOLUTION_VAPID_(?:PUBLIC|PRIVATE)_KEY"\)/);
+  assert.match(forwardFixMigration,/vault\.decrypted_secrets/);
+  assert.match(forwardFixMigration,/peer_evolution_push_cron_secret/);
+  assert.match(forwardFixMigration,/peer_evolution_vapid_private_key/);
+  assert.match(forwardFixMigration,/grant execute on function public\.peer_evolution_get_push_runtime_config\(\) to service_role/i);
 });
