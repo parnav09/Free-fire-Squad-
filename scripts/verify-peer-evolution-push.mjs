@@ -9,6 +9,7 @@ const serviceWorker=readFileSync("public/sw.js","utf8");
 const config=readFileSync("supabase/config.toml","utf8");
 const database=readFileSync("scripts/verify-peer-evolution-part-one-db.sh","utf8");
 const reminderMigration=readFileSync("supabase/migrations/20261202120000_peer_daily_evolution_reminders_activity.sql","utf8");
+const forwardFixMigration=readFileSync("supabase/migrations/20261202170000_peer_daily_evolution_forward_fixes.sql","utf8");
 
 test("Web Push subscriptions are private, RLS-protected and ownership-validated",()=>{
   assert.match(migration,/create table peer_private\.peer_evolution_push_subscriptions/);
@@ -89,8 +90,8 @@ test("browser push permission, subscribe/unsubscribe and service-worker display 
 
 
 test("edited or disabled reminder slots cancel queued push work before delivery",()=>{
-  assert.match(migration,/not exists\(\s*select 1\s*from public\.peer_evolution_reminder_settings rs[\s\S]*?when 'slot_1' then rs\.slot_1_enabled and rs\.slot_1_time=rd\.scheduled_local_time[\s\S]*?when 'slot_2' then rs\.slot_2_enabled and rs\.slot_2_time=rd\.scheduled_local_time[\s\S]*?when 'slot_3' then rs\.slot_3_enabled and rs\.slot_3_time=rd\.scheduled_local_time/i);
-  assert.match(migration,/set push_status='cancelled',push_next_attempt_at=null,push_claimed_at=null/i);
+  assert.match(forwardFixMigration,/not exists\(\s*select 1\s*from public\.peer_evolution_reminder_settings rs[\s\S]*?when 'slot_1' then rs\.slot_1_enabled and rs\.slot_1_time=rd\.scheduled_local_time[\s\S]*?when 'slot_2' then rs\.slot_2_enabled and rs\.slot_2_time=rd\.scheduled_local_time[\s\S]*?when 'slot_3' then rs\.slot_3_enabled and rs\.slot_3_time=rd\.scheduled_local_time/i);
+  assert.match(forwardFixMigration,/set push_status='cancelled',push_next_attempt_at=null,push_claimed_at=null/i);
   assert.match(reminderMigration,/timezone text not null default 'Asia\/Kolkata' check\(timezone='Asia\/Kolkata'\)/);
   assert.match(reminderMigration,/unique\(day_id,evaluator_user_id,slot_key\)/);
   assert.match(reminderMigration,/v_now_local time := coalesce\(p_now_local,date_trunc\('minute',now\(\) at time zone 'Asia\/Kolkata'\)::time\)/);
