@@ -34,6 +34,7 @@ const client:any={rpc:async(name:string,args:any={})=>{
  return {data:null,error:null};
 }};
 (window as any).__peerCalls=calls;
+(window as any).__peerRemoveDimension=(key:string)=>{delete today.dimension_averages[key];for(const report of history)delete report.dimension_averages[key];for(const report of trends.reports)delete report.dimension_averages[key];};
 document.body.style.cssText="margin:0;background:#05060b;color:#e7edf0;font-family:Inter,system-ui,sans-serif";
 const root=ReactDOM.createRoot(document.getElementById("root")!);
 root.render(<React.StrictMode><main style={{display:"grid",gap:20,padding:16,minWidth:0}}><PeerDailyEvaluationWorkspace client={client} teamId={teamId} userId={userId}/><PeerMyEvolutionDashboard client={client} teamId={teamId} userId={userId}/></main></React.StrictMode>);
