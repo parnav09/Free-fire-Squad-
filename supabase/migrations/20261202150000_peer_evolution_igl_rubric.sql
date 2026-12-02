@@ -311,15 +311,21 @@ begin
   select coalesce(p.value->>'igl_assignment','none') into v_igl
   from jsonb_array_elements(v_day.roster_snapshot) p(value)
   where p.value->>'user_id'=v_assignment.target_user_id::text limit 1;
-  if new.status='submitted' and v_igl in ('primary','secondary') then
-    if not (new.igl_ratings ?& v_expected) or (new.igl_ratings-v_expected)<>'{}'::jsonb then
+  if v_igl in ('primary','secondary') then
+    if new.status='submitted'
+       and (not (new.igl_ratings ?& v_expected) or (new.igl_ratings-v_expected)<>'{}'::jsonb) then
       raise exception 'all_three_igl_criteria_required_for_igl_player' using errcode='22023';
     end if;
+    if (new.igl_ratings-v_expected)<>'{}'::jsonb then
+      raise exception 'invalid_igl_rating_keys' using errcode='22023';
+    end if;
     foreach v_key in array v_expected loop
-      if jsonb_typeof(new.igl_ratings->v_key)<>'number'
-         or (new.igl_ratings->>v_key)::numeric<0 or (new.igl_ratings->>v_key)::numeric>10
-         or trunc((new.igl_ratings->>v_key)::numeric)<>(new.igl_ratings->>v_key)::numeric then
-        raise exception 'igl_rating_must_be_integer_0_to_10' using errcode='22023';
+      if new.igl_ratings ? v_key then
+        if jsonb_typeof(new.igl_ratings->v_key)<>'number'
+           or (new.igl_ratings->>v_key)::numeric<0 or (new.igl_ratings->>v_key)::numeric>10
+           or trunc((new.igl_ratings->>v_key)::numeric)<>(new.igl_ratings->>v_key)::numeric then
+          raise exception 'igl_rating_must_be_integer_0_to_10' using errcode='22023';
+        end if;
       end if;
     end loop;
   elsif coalesce(new.igl_ratings,'{}'::jsonb)<>'{}'::jsonb then
