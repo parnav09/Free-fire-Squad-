@@ -269,6 +269,22 @@ end;
 $igl_version_history_check$;
 set role authenticated;
 select set_config('request.jwt.claim.sub','20000000-0000-4000-8000-000000000002',false);
+do $igl_missing_required_check$
+begin
+  begin
+    perform public.peer_evolution_save_submission(
+      (select a.id from public.peer_evolution_assignments a
+       where a.team_id='10000000-0000-4000-8000-000000000001'
+         and a.evaluator_user_id='20000000-0000-4000-8000-000000000002'
+         and a.target_user_id='20000000-0000-4000-8000-000000000001'),
+      '{"communication":7,"coordination_trade_support":7,"decision_making":7,"positioning":7,"map_awareness_rotation":7,"role_execution":7,"adaptability_response":7,"team_discipline_review":7}'::jsonb,
+      '{}'::jsonb,'','submitted'
+    );
+    raise exception 'IGL target submitted without all three IGL ratings';
+  exception when sqlstate '22023' then null;
+  end;
+end;
+$igl_missing_required_check$;
 select public.peer_evolution_save_submission(a.id,'{}'::jsonb,'{}'::jsonb,'','draft')
 from public.peer_evolution_assignments a
 where a.team_id='10000000-0000-4000-8000-000000000001'
