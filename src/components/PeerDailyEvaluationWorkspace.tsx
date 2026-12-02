@@ -248,6 +248,7 @@ export default function PeerDailyEvaluationWorkspace({client,teamId,userId}:Prop
               {isIglTarget&&<section className="peer-evolution-igl-section">
                 <div className="peer-evolution-dimension-heading"><b>IGL PERFORMANCE OVERLAY</b><span>{iglRatedCount}/3 rated · v{iglSnapshot?.version_number??"—"}</span></div>
                 <p>These additional criteria apply because this teammate has a confirmed IGL assignment. They are separate from the core /80 score.</p>
+                {iglRatedCount<3&&<p className="peer-evolution-privacy">Rate all three IGL criteria before submitting this evaluation. Drafts can still be saved.</p>}
                 {iglCriteria.map(item=><article className="peer-evolution-dimension" key={item.criterion_key}>
                   <div className="peer-evolution-dimension-top"><div><b>{item.title}</b><p>{item.description}</p></div><label>RATING
                     <select value={iglRatings[item.criterion_key]??""} onChange={e=>setIglRatings(current=>({...current,[item.criterion_key]:e.target.value}))}>
