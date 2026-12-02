@@ -130,3 +130,13 @@
 .peer-evolution-shell :where(.peer-evolution-layout,.peer-evolution-form,.peer-evolution-roster,.peer-evolution-dimension),
 .peer-evolution-operations :where(.peer-operations-card,.peer-operations-slot,.peer-operations-push-control),
 .peer-my-evolution :where(.peer-my-evolution-grid,.peer-my-evolution-card,.peer-my-evolution-snapshot,.peer-my-evolution-insights){min-width:0}
+
+
+/* Responsive overall trend chart, using the same Squad OS cyan/violet system. */
+.peer-my-evolution-chart{display:grid;gap:7px;min-width:0;margin-top:14px;padding:10px 10px 8px;border:1px solid var(--line);border-radius:11px;background:var(--panel)}
+.peer-my-evolution-chart svg{display:block;width:100%;height:clamp(112px,16vw,156px);overflow:visible}
+.peer-my-evolution-chart .peer-trend-gridline{stroke:var(--line);stroke-width:1;stroke-dasharray:4 5}
+.peer-my-evolution-chart .peer-trend-line{fill:none;stroke:var(--cyan);stroke-width:3;stroke-linecap:round;stroke-linejoin:round;vector-effect:non-scaling-stroke}
+.peer-my-evolution-chart .peer-trend-point{fill:var(--violet);stroke:var(--panel);stroke-width:2;vector-effect:non-scaling-stroke}
+.peer-my-evolution-chart-scale{display:flex;justify-content:space-between;gap:10px;color:var(--muted);font-size:9px;font-variant-numeric:tabular-nums}
+.peer-my-evolution-chart-scale span{min-width:0;overflow-wrap:anywhere}
