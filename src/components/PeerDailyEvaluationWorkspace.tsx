@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import "./PeerDailyEvaluationWorkspace.css";
+import "./DailyEvolutionWorkspace.css";
 import PeerDailyEvaluationOperations from "./PeerDailyEvaluationOperations";
 
 type Criterion = {
@@ -182,21 +183,21 @@ export default function PeerDailyEvaluationWorkspace({client,teamId,userId}:Prop
   };
 
   if (!client || !teamId) {
-    return <section className="peer-evolution-shell"><div className="peer-evolution-empty">Select a team to open Daily Evaluation.</div></section>;
+    return <section className="dew-shell peer-evolution-shell"><div className="dew-empty peer-evolution-empty">Select a team to open Daily Evaluation.</div></section>;
   }
 
   return (
-    <section className="peer-evolution-shell">
-      <header className="peer-evolution-header">
+    <section className="dew-shell peer-evolution-shell">
+      <header className="dew-header peer-evolution-header">
         <div>
-          <span className="peer-evolution-eyebrow">SQUAD DEVELOPMENT</span>
+          <span className="dew-eyebrow peer-evolution-eyebrow">SQUAD DEVELOPMENT</span>
           <h2>Daily Evaluation</h2>
           <p>Give each teammate an independent rating based on today's teamwork.</p>
         </div>
-        <div className="peer-evolution-date"><small>EVALUATION DAY · IST</small><strong>{todayIST()}</strong></div>
+        <div className="dew-date peer-evolution-date"><small>EVALUATION DAY · IST</small><strong>{todayIST()}</strong></div>
       </header>
 
-      <div className="peer-evolution-progress">
+      <div className="dew-progress peer-evolution-progress">
         <div><small>COMPLETED</small><strong>{submitted.length}/{assignments.length}</strong></div>
         <div><small>REMAINING</small><strong>{pending.length}</strong></div>
         <div className="peer-evolution-progress-track" aria-label={`${submitted.length} of ${assignments.length} teammate ratings completed`}>
@@ -204,34 +205,34 @@ export default function PeerDailyEvaluationWorkspace({client,teamId,userId}:Prop
         </div>
       </div>
 
-      {error && <div className="peer-evolution-error" role="alert">{error}<button type="button" onClick={()=>void load()}>Retry</button></div>}
-      {notice && <p className="peer-evolution-notice" role="status">{notice}</p>}
-      {loading ? <p className="peer-evolution-loading">Loading today's teammate assignments…</p> :
-        assignments.length===0 ? <div className="peer-evolution-empty">Daily Evaluation is unavailable until your team has 4–10 active player slots and an active eight-dimension Rubric.</div> :
-        <div className="peer-evolution-layout">
-          <aside className="peer-evolution-roster">
-            <div className="peer-evolution-list-heading"><b>TO RATE</b><span>{pending.length}</span></div>
-            {pending.map(row=><button type="button" key={row.assignment_id} className={selectedId===row.assignment_id?"active":""} onClick={()=>choose(row)}>
-              <span className="peer-evolution-slot">P{row.target_player_number??"—"}</span>
+      {error && <div className="dew-error peer-evolution-error" role="alert">{error}<button type="button" onClick={()=>void load()}>Retry</button></div>}
+      {notice && <p className="dew-notice peer-evolution-notice" role="status">{notice}</p>}
+      {loading ? <p className="dew-loading peer-evolution-loading">Loading today's teammate assignments…</p> :
+        assignments.length===0 ? <div className="dew-empty peer-evolution-empty">Daily Evaluation is unavailable until your team has 4–10 active player slots and an active eight-dimension Rubric.</div> :
+        <div className="dew-layout peer-evolution-layout">
+          <aside className="dew-roster peer-evolution-roster">
+            <div className="dew-roster-head peer-evolution-list-heading"><b>TO RATE</b><span>{pending.length}</span></div>
+            {pending.map(row=><button type="button" key={row.assignment_id} className={"dew-player peer-evolution-player "+(selectedId===row.assignment_id?"active":"")} onClick={()=>choose(row)}>
+              <span className="dew-player-number peer-evolution-slot">P{row.target_player_number??"—"}</span>
               <span><b>{row.target_display_name}</b><small>{row.status==="draft"?"Draft saved":"Not started"}</small></span>
             </button>)}
             <div className="peer-evolution-list-heading peer-evolution-completed-heading"><b>COMPLETED</b><span>{submitted.length}</span></div>
-            {submitted.map(row=><button type="button" key={row.assignment_id} className={selectedId===row.assignment_id?"active":""} onClick={()=>choose(row)}>
-              <span className="peer-evolution-slot">P{row.target_player_number??"—"}</span>
+            {submitted.map(row=><button type="button" key={row.assignment_id} className={"dew-player peer-evolution-player "+(selectedId===row.assignment_id?"active":"")} onClick={()=>choose(row)}>
+              <span className="dew-player-number peer-evolution-slot">P{row.target_player_number??"—"}</span>
               <span><b>{row.target_display_name}</b><small>Submitted · edit available today</small></span>
-              <span className="peer-evolution-check">✓</span>
+              <span className="peer-evolution-check dew-status done">✓</span>
             </button>)}
           </aside>
 
-          <div className="peer-evolution-form">
-            {!selected ? <div className="peer-evolution-empty">Choose a teammate to begin.</div> : <>
-              <div className="peer-evolution-target">
+          <div className="dew-main peer-evolution-form">
+            {!selected ? <div className="dew-empty peer-evolution-empty">Choose a teammate to begin.</div> : <>
+              <div className="dew-player-title peer-evolution-target">
                 <div><small>YOUR RATING FOR</small><h3>{selected.target_display_name}</h3><p>Use the Rubric anchors and concrete observations from today's team play.</p></div>
-                <span className={isSubmitted?"submitted":"pending"}>{isSubmitted?"Submitted":"In progress"}</span>
+                <span className={"dew-status "+(isSubmitted?"done":"pending")}>{isSubmitted?"Submitted":"In progress"}</span>
               </div>
-              <div className="peer-evolution-dimension-heading"><b>CORE PERFORMANCE DIMENSIONS</b><span>{ratedCount}/8 rated</span></div>
-              {criteria.map(item=><article className="peer-evolution-dimension" key={item.dimension_key}>
-                <div className="peer-evolution-dimension-top">
+              <div className="dew-section-head peer-evolution-dimension-heading"><b>CORE PERFORMANCE DIMENSIONS</b><span>{ratedCount}/8 rated</span></div>
+              {criteria.map(item=><article className="dew-dimension peer-evolution-dimension" key={item.dimension_key}>
+                <div className="dew-dimension-top peer-evolution-dimension-top">
                   <div><b>{LABELS[item.dimension_key]??item.dimension_key}</b><p>{item.criteria_guidance}</p></div>
                   <label>RATING
                     <select value={ratings[item.dimension_key]??""} onChange={e=>setRatings(current=>({...current,[item.dimension_key]:e.target.value}))}>
@@ -240,32 +241,32 @@ export default function PeerDailyEvaluationWorkspace({client,teamId,userId}:Prop
                     </select>
                   </label>
                 </div>
-                <div className="peer-evolution-anchor">{ratings[item.dimension_key]!==undefined && ratings[item.dimension_key]!=="" ? item.rating_anchors?.[ratings[item.dimension_key]]??"Selected rating" : "Choose a rating to view its Rubric anchor."}</div>
-                <label className="peer-evolution-evidence">EVIDENCE / OBSERVATION
+                <div className="dew-anchor peer-evolution-anchor">{ratings[item.dimension_key]!==undefined && ratings[item.dimension_key]!=="" ? item.rating_anchors?.[ratings[item.dimension_key]]??"Selected rating" : "Choose a rating to view its Rubric anchor."}</div>
+                <label className="dew-evidence peer-evolution-evidence">EVIDENCE / OBSERVATION
                   <textarea value={evidence[item.dimension_key]??""} maxLength={1200} onChange={e=>setEvidence(current=>({...current,[item.dimension_key]:e.target.value}))} placeholder="Optional: add a concrete observation from a match or practice."/>
                 </label>
               </article>)}
-              {isIglTarget&&<section className="peer-evolution-igl-section">
-                <div className="peer-evolution-dimension-heading"><b>IGL PERFORMANCE OVERLAY</b><span>{iglRatedCount}/3 rated · v{iglSnapshot?.version_number??"—"}</span></div>
+              {isIglTarget&&<section className="dew-dimension peer-evolution-igl-section">
+                <div className="dew-section-head peer-evolution-dimension-heading"><b>IGL PERFORMANCE OVERLAY</b><span>{iglRatedCount}/3 rated · v{iglSnapshot?.version_number??"—"}</span></div>
                 <p>These additional criteria apply because this teammate has a confirmed IGL assignment. They are separate from the core /80 score.</p>
-                {iglRatedCount<3&&<p className="peer-evolution-privacy">Rate all three IGL criteria before submitting this evaluation. Drafts can still be saved.</p>}
-                {iglCriteria.map(item=><article className="peer-evolution-dimension" key={item.criterion_key}>
-                  <div className="peer-evolution-dimension-top"><div><b>{item.title}</b><p>{item.description}</p></div><label>RATING
+                {iglRatedCount<3&&<p className="dew-privacy peer-evolution-privacy">Rate all three IGL criteria before submitting this evaluation. Drafts can still be saved.</p>}
+                {iglCriteria.map(item=><article className="dew-dimension peer-evolution-dimension" key={item.criterion_key}>
+                  <div className="dew-dimension-top peer-evolution-dimension-top"><div><b>{item.title}</b><p>{item.description}</p></div><label>RATING
                     <select value={iglRatings[item.criterion_key]??""} onChange={e=>setIglRatings(current=>({...current,[item.criterion_key]:e.target.value}))}>
                       <option value="">Not rated</option>{Array.from({length:11},(_,index)=><option value={index} key={index}>{index}/10</option>)}
                     </select>
                   </label></div>
-                  <div className="peer-evolution-anchor">{iglRatings[item.criterion_key]!==undefined&&iglRatings[item.criterion_key]!==""?item.rating_anchors?.[iglRatings[item.criterion_key]]??"Selected rating":"Choose a rating to view its IGL anchor."}</div>
+                  <div className="dew-anchor peer-evolution-anchor">{iglRatings[item.criterion_key]!==undefined&&iglRatings[item.criterion_key]!==""?item.rating_anchors?.[iglRatings[item.criterion_key]]??"Selected rating":"Choose a rating to view its IGL anchor."}</div>
                 </article>)}
               </section>}
-              <label className="peer-evolution-feedback">TEAMMATE FEEDBACK <span>OPTIONAL</span>
+              <label className="dew-notes peer-evolution-feedback">TEAMMATE FEEDBACK <span>OPTIONAL</span>
                 <textarea value={feedback} maxLength={1200} onChange={e=>setFeedback(e.target.value)} placeholder="A constructive suggestion or positive observation for this teammate."/>
               </label>
-              <div className="peer-evolution-actions">
+              <div className="dew-actions peer-evolution-actions">
                 <button type="button" className="secondary" disabled={!!busy} onClick={()=>void save("draft")}>{busy==="draft"?"Saving…":"Save draft"}</button>
                 <button type="button" className="primary" disabled={!!busy||ratedCount!==8||(isIglTarget&&iglRatedCount!==3)} onClick={()=>void save("submitted")}>{busy==="submitted"?"Submitting…":isSubmitted?"Update rating":"Submit rating"}</button>
               </div>
-              <p className="peer-evolution-privacy">Your individual ratings and feedback are private. Teammates only receive an eligible anonymous report.</p>
+              <p className="dew-privacy peer-evolution-privacy">Your individual ratings and feedback are private. Teammates only receive an eligible anonymous report.</p>
             </>}
           </div>
         </div>
