@@ -112,3 +112,5 @@
 .peer-evolution-shell :where(.peer-evolution-layout,.peer-evolution-form,.peer-evolution-roster,.peer-evolution-dimension),
 .peer-evolution-operations :where(.peer-operations-card,.peer-operations-slot,.peer-operations-push-control),
 .peer-my-evolution :where(.peer-my-evolution-grid,.peer-my-evolution-card,.peer-my-evolution-snapshot,.peer-my-evolution-insights){min-width:0}
+
+.peer-evolution-igl-section{display:grid;gap:12px;margin:18px 0;padding:14px;border:1px solid rgba(83,157,210,.28);border-radius:14px;background:rgba(13,24,42,.52)}.peer-evolution-igl-section>p{margin:0;color:var(--text-muted,#9aabc2);font-size:12px;line-height:1.5}.peer-evolution-igl-section .peer-evolution-dimension{border-color:rgba(83,157,210,.2)}
