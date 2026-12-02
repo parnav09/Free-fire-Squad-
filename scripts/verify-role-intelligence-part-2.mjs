@@ -1,5 +1,5 @@
 import {readFileSync} from "node:fs";import assert from "node:assert/strict";
-const sql=readFileSync("supabase/migrations/20261201120000_role_intelligence_igl_overlay.sql","utf8"),ui=readFileSync("src/components/RoleIntelligence.tsx","utf8"),app=readFileSync("src/App.tsx","utf8"),css=readFileSync("src/components/RoleIntelligence.css","utf8");
+const sql=readFileSync("supabase/migrations/20261201111547_role_intelligence_igl_overlay.sql","utf8"),ui=readFileSync("src/components/RoleIntelligence.tsx","utf8"),app=readFileSync("src/App.tsx","utf8"),css=readFileSync("src/components/RoleIntelligence.css","utf8");
 const checks=[
 ["normalized base roles are separate from IGL overlay",()=>{for(const k of ["primary_rusher","secondary_rusher","third_rusher_flanker","sniper","substitute_flex","other"])assert.ok(sql.includes(k));assert.match(sql,/igl_assignment text not null default 'none'/)}],
 ["one primary IGL is enforced while secondary IGLs can be shared",()=>{assert.match(sql,/where igl_assignment='primary'/);assert.match(ui,/Secondary IGL/)}],

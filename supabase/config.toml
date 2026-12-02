@@ -1,0 +1,2 @@
+[functions.peer-evolution-push]
+verify_jwt = false

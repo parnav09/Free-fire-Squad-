@@ -2,7 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import {readFile} from "node:fs/promises";
 const root=new URL("../",import.meta.url);
-const sql=await readFile(new URL("supabase/migrations/20261201090000_standalone_rubric_role_weight_editor.sql",root),"utf8");
+const sql=await readFile(new URL("supabase/migrations/20261130232457_standalone_rubric_role_weight_editor.sql",root),"utf8");
 const editor=await readFile(new URL("src/components/RubricRoleWeightEditor.tsx",root),"utf8");
 const css=await readFile(new URL("src/components/RubricRoleWeightEditor.css",root),"utf8");
 const app=await readFile(new URL("src/App.tsx",root),"utf8");

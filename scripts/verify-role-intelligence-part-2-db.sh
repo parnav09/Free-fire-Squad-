@@ -24,7 +24,7 @@ insert into public.team_members(id,team_id,user_id,assigned_role,membership_role
 ('30000000-0000-0000-0000-000000000003','10000000-0000-0000-0000-000000000002','20000000-0000-0000-0000-000000000003','Sniper + IGL','member','active','Legacy IGL');
 insert into public.team_settings(team_id,setting_key,setting_value) values('10000000-0000-0000-0000-000000000001','igl_user_id',to_jsonb('20000000-0000-0000-0000-000000000002'::text));
 SQL
-psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f "$ROOT/supabase/migrations/20261201120000_role_intelligence_igl_overlay.sql"
+psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f "$ROOT/supabase/migrations/20261201111547_role_intelligence_igl_overlay.sql"
 psql "$DATABASE_URL" -v ON_ERROR_STOP=1 <<'SQL'
 do $$ begin
  if (select count(*) from public.team_player_role_assignments)<>3 then raise exception 'legacy role backfill row count mismatch'; end if;
