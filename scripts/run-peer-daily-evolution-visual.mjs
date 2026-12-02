@@ -34,6 +34,7 @@ try{
     await page.locator(".peer-evolution-shell").waitFor({state:"visible"});
     await page.locator(".peer-evolution-operations").waitFor({state:"visible"});
     await page.locator(".peer-my-evolution").waitFor({state:"visible"});
+    await page.locator(".peer-my-evolution-chart svg").waitFor({state:"visible"});
     const statusGrid=page.locator(".peer-operations-aggregate-grid");
     await statusGrid.waitFor({state:"visible"});
     const statusCards=await statusGrid.locator(":scope > *").count();
