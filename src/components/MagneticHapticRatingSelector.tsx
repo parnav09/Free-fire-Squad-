@@ -223,7 +223,7 @@ export default function MagneticHapticRatingSelector({
                 className={`mhre-number ${selected === index ? "is-selected" : ""} ${preview === index ? "is-preview" : ""}`}
                 data-rating-index={index}
                 key={index}
-                style={{ "--mhre-distance": Math.min(distance, 4), "--mhre-opacity": Math.max(0.36, 1 - distance * 0.14), "--mhre-scale": Math.max(0.82, 1 - distance * 0.045) } as CSSProperties}
+                style={{ "--mhre-distance": Math.min(distance, 4), "--mhre-opacity": Math.max(0.36, 1 - distance * 0.14), "--mhre-scale": 1 } as CSSProperties}
               >
                 {index}
               </span>
