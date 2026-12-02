@@ -1,6 +1,6 @@
 -- Database-level immutability for peer Daily Evolution history.
 -- Apply after 20261202150000_peer_evolution_igl_rubric.sql.
--- Day/role/rubric snapshots are frozen. They contain the complete roster/role assignment, core rubric,
+-- day/role/rubric snapshots are frozen. They contain the complete roster/role assignment, core rubric,
 -- role weights and the versioned IGL rubric overlay.
 
 create or replace function public.peer_evolution_guard_historical_delete()
