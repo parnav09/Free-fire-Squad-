@@ -762,6 +762,24 @@ end $$;
 reset role;
 set role postgres;
 
+-- Verify reminder instants and day boundaries are interpreted in Asia/Kolkata,
+-- including both sides of the year; this zone has no daylight-saving clock shift.
+do $reminder_timezone$
+begin
+  if timezone('Asia/Kolkata',timestamptz '2026-01-01 18:30:00+00')<>timestamp '2026-01-02 00:00:00'
+     or timezone('Asia/Kolkata',timestamptz '2026-07-01 18:30:00+00')<>timestamp '2026-07-02 00:00:00' then
+    raise exception 'reminder timezone conversion or IST date rollover is incorrect';
+  end if;
+  begin
+    update public.peer_evolution_reminder_settings
+    set timezone='UTC'
+    where team_id='10000000-0000-4000-8000-000000000001';
+    raise exception 'reminder settings unexpectedly accepted a non-IST timezone';
+  exception when check_violation then null;
+  end;
+end;
+$reminder_timezone$;
+
 -- The evaluator has completed only 1/3 targets at this point. A reminder must still be created.
 select public.peer_evolution_run_reminders(date_trunc('minute',now() at time zone 'Asia/Kolkata')::time);
 select public.peer_evolution_run_reminders(date_trunc('minute',now() at time zone 'Asia/Kolkata')::time);
