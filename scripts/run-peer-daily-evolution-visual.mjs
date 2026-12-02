@@ -81,6 +81,32 @@ try{
     await rosterPage.close();
   }
 
+  // Dedicated IGL Criteria Studio acceptance: the previous harness only mounted
+  // the evaluator and My Evolution screens, so this covers the new version editor too.
+  for(const viewport of [{name:"igl-phone-320",width:320,height:760},{name:"igl-phone-360",width:360,height:800},{name:"igl-phone-390",width:390,height:844},{name:"igl-phone-412",width:412,height:915},{name:"igl-phone-430",width:430,height:932},{name:"igl-tablet-portrait",width:768,height:1024},{name:"igl-laptop",width:1280,height:800},{name:"igl-desktop",width:1440,height:900}]){
+    const page=await browser.newPage({viewport:{width:viewport.width,height:viewport.height},deviceScaleFactor:viewport.width<=640?2:1});
+    const pageErrors=[];page.on("pageerror",error=>pageErrors.push(error.message));
+    await page.goto(base+"?igl=1",{waitUntil:"networkidle"});
+    const studio=page.locator(".peer-igl-studio");
+    await studio.waitFor({state:"visible"});
+    assert.equal(await studio.locator(".peer-igl-criterion").count(),3,viewport.name+" must show all three versioned IGL criteria");
+    assert.equal(await studio.locator(".peer-igl-anchors textarea").count(),0,viewport.name+" anchors must remain collapsed until requested");
+    await studio.locator("details summary").first().click();
+    assert.equal(await studio.locator(".peer-igl-anchors textarea").count(),11,viewport.name+" expanded criterion must expose 11 rating anchors");
+    const metrics=await page.evaluate(()=>({
+      width:window.innerWidth,documentWidth:document.documentElement.scrollWidth,bodyWidth:document.body.scrollWidth,
+      shortButtons:[...document.querySelectorAll(".peer-igl-studio button")].map(el=>({w:el.getBoundingClientRect().width,h:el.getBoundingClientRect().height})).filter(x=>x.w<44||x.h<44),
+      clippedText:[...document.querySelectorAll(".peer-igl-studio button,.peer-igl-studio h3,.peer-igl-studio h4,.peer-igl-studio label")].filter(el=>el.scrollWidth>el.clientWidth+2).map(el=>(el.textContent||"").trim()),
+      shortFields:[...document.querySelectorAll(".peer-igl-studio input,.peer-igl-studio textarea,.peer-igl-studio select")].map(el=>({w:el.getBoundingClientRect().width,h:el.getBoundingClientRect().height})).filter(x=>x.w<44||x.h<44)
+    }));
+    assert.ok(metrics.documentWidth<=metrics.width+1&&metrics.bodyWidth<=metrics.width+1,viewport.name+" IGL studio horizontal overflow: "+JSON.stringify(metrics));
+    assert.equal(metrics.shortButtons.length,0,viewport.name+" IGL studio buttons below 44px: "+JSON.stringify(metrics.shortButtons));
+    assert.equal(metrics.shortFields.length,0,viewport.name+" IGL studio fields below 44px: "+JSON.stringify(metrics.shortFields));
+    assert.deepEqual(pageErrors,[],viewport.name+" IGL studio runtime errors");
+    await page.screenshot({path:resolve(root,"test-results/peer-daily-evolution/"+viewport.name+".png"),fullPage:true});
+    await page.close();
+  }
+
   const owner=await browser.newPage({viewport:{width:1280,height:800}});
   await owner.goto(base,{waitUntil:"networkidle"});
   await owner.getByRole("button",{name:/Rate Teammates/}).click();
