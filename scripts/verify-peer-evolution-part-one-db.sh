@@ -145,6 +145,7 @@ psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f "$ROOT/supabase/migrations/2026120212
 psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f "$ROOT/supabase/migrations/20261202140000_peer_daily_evolution_web_push.sql"
 psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f "$ROOT/supabase/migrations/20261202150000_peer_evolution_igl_rubric.sql"
 psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f "$ROOT/supabase/migrations/20261202160000_peer_evolution_immutable_snapshots.sql"
+psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f "$ROOT/supabase/migrations/20261202160000_peer_evolution_immutable_snapshots.sql"
 
 # Seed and publish an isolated IGL rubric for each fixture team before daily snapshots are created.
 psql "$DATABASE_URL" -v ON_ERROR_STOP=1 <<'SQL'
@@ -1582,3 +1583,85 @@ begin
   end;
 end;
 $immutable_snapshot_checks$;
+
+
+# Historical snapshot immutability: day/role/rubric snapshots and submitted evaluations.
+psql "$DATABASE_URL" -v ON_ERROR_STOP=1 <<'SQL'
+do $immutable_history$
+declare
+  v_day_id uuid;
+  v_assignment_id uuid;
+  v_submission_id uuid;
+begin
+  select id into v_day_id
+  from public.peer_evolution_days
+  where team_id='10000000-0000-4000-8000-000000000001'
+    and evaluation_date=(now() at time zone 'Asia/Kolkata')::date;
+  if v_day_id is null then raise exception 'expected current peer evaluation day fixture'; end if;
+
+  begin
+    update public.peer_evolution_days set roster_snapshot=roster_snapshot where id=v_day_id;
+    raise exception 'day snapshot unexpectedly accepted UPDATE';
+  exception when sqlstate '55000' then null;
+  end;
+  begin
+    delete from public.peer_evolution_days where id=v_day_id;
+    raise exception 'day snapshot unexpectedly accepted DELETE';
+  exception when sqlstate '55000' then null;
+  end;
+
+  select id into v_assignment_id from public.peer_evolution_assignments
+  where day_id=v_day_id order by id limit 1;
+  begin
+    update public.peer_evolution_assignments set evaluator_user_id=evaluator_user_id where id=v_assignment_id;
+    raise exception 'assignment snapshot unexpectedly accepted UPDATE';
+  exception when sqlstate '55000' then null;
+  end;
+  begin
+    delete from public.peer_evolution_assignments where id=v_assignment_id;
+    raise exception 'assignment snapshot unexpectedly accepted DELETE';
+  exception when sqlstate '55000' then null;
+  end;
+
+  update public.team_player_role_assignments
+  set igl_assignment='none'
+  where team_id='10000000-0000-4000-8000-000000000001'
+    and team_member_id='30000000-0000-4000-8000-000000000101';
+  if not exists(
+    select 1 from public.peer_evolution_days d
+    cross join lateral jsonb_array_elements(d.roster_snapshot) p(value)
+    where d.id=v_day_id
+      and p.value->>'user_id'='20000000-0000-4000-8000-000000000001'
+      and p.value->>'igl_assignment'='primary'
+  ) then
+    raise exception 'live role assignment edit changed the historical role snapshot';
+  end if;
+
+  select s.id into v_submission_id
+  from public.peer_evolution_submissions s
+  join public.peer_evolution_assignments a on a.id=s.assignment_id
+  where a.day_id=v_day_id
+    and a.evaluator_user_id='20000000-0000-4000-8000-000000000002'
+    and a.target_user_id='20000000-0000-4000-8000-000000000001'
+    and s.status='submitted';
+  if v_submission_id is null then raise exception 'submitted IGL fixture missing'; end if;
+
+  begin
+    update public.peer_evolution_submissions set teammate_feedback='tampered' where id=v_submission_id;
+    raise exception 'submitted evaluation unexpectedly accepted UPDATE';
+  exception when sqlstate '55000' then null;
+  end;
+  begin
+    delete from public.peer_evolution_submissions where id=v_submission_id;
+    raise exception 'submitted evaluation unexpectedly accepted DELETE';
+  exception when sqlstate '55000' then null;
+  end;
+
+  if (select status from public.peer_evolution_submissions where id=v_submission_id)<>'submitted' then
+    raise exception 'submitted evaluation state changed after blocked mutations';
+  end if;
+end;
+$immutable_history$;
+SQL
+
+echo "PASS peer Daily Evolution: day/role/rubric snapshots reject database mutation; submitted evaluations reject update/delete; live role edits do not rewrite historical snapshots."
