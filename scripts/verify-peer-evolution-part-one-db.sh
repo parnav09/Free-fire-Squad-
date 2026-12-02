@@ -267,47 +267,6 @@ begin
   end if;
 end;
 $igl_version_history_check$;
-set role postgres;
-select set_config('test.peer_igl_assignment',(
-  select id::text from public.peer_evolution_assignments
-  where team_id='10000000-0000-4000-8000-000000000001'
-    and evaluator_user_id='20000000-0000-4000-8000-000000000002'
-    and target_user_id='20000000-0000-4000-8000-000000000001'
-),false);
-set role authenticated;
-select set_config('request.jwt.claim.sub','20000000-0000-4000-8000-000000000002',false);
-do $igl_missing_required_check$
-begin
-  begin
-    perform public.peer_evolution_save_submission(
-      current_setting('test.peer_igl_assignment')::uuid,
-      '{"communication":7,"coordination_trade_support":7,"decision_making":7,"positioning":7,"map_awareness_rotation":7,"role_execution":7,"adaptability_response":7,"team_discipline_review":7}'::jsonb,
-      '{}'::jsonb,'','submitted'
-    );
-    raise exception 'IGL target submitted without all three IGL ratings';
-  exception when sqlstate '22023' then null;
-  end;
-end;
-$igl_missing_required_check$;
-select public.peer_evolution_save_submission(current_setting('test.peer_igl_assignment')::uuid,'{}'::jsonb,'{}'::jsonb,'','draft');
-select public.peer_evolution_save_igl_ratings(current_setting('test.peer_igl_assignment')::uuid,'{"call_quality":7,"tactical_direction":8,"accountability_review":7}'::jsonb);
-select public.peer_evolution_save_submission(current_setting('test.peer_igl_assignment')::uuid,
-  '{"communication":7,"coordination_trade_support":7,"decision_making":7,"positioning":7,"map_awareness_rotation":7,"role_execution":7,"adaptability_response":7,"team_discipline_review":7}'::jsonb,
-  '{}'::jsonb,'','submitted');
-reset role;
-set role postgres;
-do $igl_submission_check$
-declare a public.peer_evolution_assignments;
-begin
-  select * into a from public.peer_evolution_assignments
-  where team_id='10000000-0000-4000-8000-000000000001'
-    and evaluator_user_id='20000000-0000-4000-8000-000000000002'
-    and target_user_id='20000000-0000-4000-8000-000000000001';
-  if (select igl_ratings->>'tactical_direction' from public.peer_evolution_submissions where assignment_id=a.id)<>'8' then
-    raise exception 'peer IGL ratings were not stored separately from the core /80 ratings';
-  end if;
-end;
-$igl_submission_check$;
 do $daily_seed_check$
 begin
   if (select count(*) from public.peer_evolution_days where evaluation_date=(now() at time zone 'Asia/Kolkata')::date)<>3 then
@@ -1490,6 +1449,49 @@ begin
   end if;
 end;
 $push_unconfigured_fallback$;
+
+set role postgres;
+set role postgres;
+select set_config('test.peer_igl_assignment',(
+  select id::text from public.peer_evolution_assignments
+  where team_id='10000000-0000-4000-8000-000000000001'
+    and evaluator_user_id='20000000-0000-4000-8000-000000000002'
+    and target_user_id='20000000-0000-4000-8000-000000000001'
+),false);
+set role authenticated;
+select set_config('request.jwt.claim.sub','20000000-0000-4000-8000-000000000002',false);
+do $igl_missing_required_check$
+begin
+  begin
+    perform public.peer_evolution_save_submission(
+      current_setting('test.peer_igl_assignment')::uuid,
+      '{"communication":7,"coordination_trade_support":7,"decision_making":7,"positioning":7,"map_awareness_rotation":7,"role_execution":7,"adaptability_response":7,"team_discipline_review":7}'::jsonb,
+      '{}'::jsonb,'','submitted'
+    );
+    raise exception 'IGL target submitted without all three IGL ratings';
+  exception when sqlstate '22023' then null;
+  end;
+end;
+$igl_missing_required_check$;
+select public.peer_evolution_save_submission(current_setting('test.peer_igl_assignment')::uuid,'{}'::jsonb,'{}'::jsonb,'','draft');
+select public.peer_evolution_save_igl_ratings(current_setting('test.peer_igl_assignment')::uuid,'{"call_quality":7,"tactical_direction":8,"accountability_review":7}'::jsonb);
+select public.peer_evolution_save_submission(current_setting('test.peer_igl_assignment')::uuid,
+  '{"communication":7,"coordination_trade_support":7,"decision_making":7,"positioning":7,"map_awareness_rotation":7,"role_execution":7,"adaptability_response":7,"team_discipline_review":7}'::jsonb,
+  '{}'::jsonb,'','submitted');
+reset role;
+set role postgres;
+do $igl_submission_check$
+declare a public.peer_evolution_assignments;
+begin
+  select * into a from public.peer_evolution_assignments
+  where team_id='10000000-0000-4000-8000-000000000001'
+    and evaluator_user_id='20000000-0000-4000-8000-000000000002'
+    and target_user_id='20000000-0000-4000-8000-000000000001';
+  if (select igl_ratings->>'tactical_direction' from public.peer_evolution_submissions where assignment_id=a.id)<>'8' then
+    raise exception 'peer IGL ratings were not stored separately from the core /80 ratings';
+  end if;
+end;
+$igl_submission_check$;
 
 SQL
 
