@@ -156,7 +156,7 @@ export default function MagneticHapticRatingSelector({
     lastCommittedIndexRef.current = selected;
     lastTickIndexRef.current = selected;
     lastLockIndexRef.current = selected;
-    setPreview(selected);
+    setPreview(selected ?? 5);
     if (selected === null) {
       lastTickIndexRef.current = 5;
       lastLockIndexRef.current = 5;
