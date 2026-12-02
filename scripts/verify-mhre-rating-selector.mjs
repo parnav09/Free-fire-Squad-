@@ -26,6 +26,8 @@ test("unanswered is not silently converted into a score", () => {
   assert.match(selector, /selected === null \? "—"/);
   assert.match(selector, /selected === null \? `\$\{label\}: not rated`/);
   assert.match(selector, /centerIndex\(5, "auto"\)/);
+  assert.match(selector, /suppressScrollRef\.current = true/);
+  assert.match(selector, /disabled \|\| suppressScrollRef\.current/);
 });
 
 test("selector provides native horizontal scroll, magnetic snapping, keyboard and direct selection", () => {
