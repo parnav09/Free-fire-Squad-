@@ -304,8 +304,16 @@ create or replace function public.peer_evolution_igl_validate_submission()
 returns trigger language plpgsql security definer set search_path=''
 as $$
 declare v_day public.peer_evolution_days; v_assignment public.peer_evolution_assignments;
-  v_igl text; v_key text; v_expected text[]:=array['call_quality','tactical_direction','accountability_review'];
+  v_igl text; v_key text; v_existing_igl jsonb; v_expected text[]:=array['call_quality','tactical_direction','accountability_review'];
 begin
+  -- The existing core save RPC uses INSERT .. ON CONFLICT. Preserve the separately
+  -- saved IGL draft ratings on its BEFORE INSERT candidate row.
+  if tg_op='INSERT' and coalesce(new.igl_ratings,'{}'::jsonb)='{}'::jsonb then
+    select s.igl_ratings into v_existing_igl
+    from public.peer_evolution_submissions s
+    where s.assignment_id=new.assignment_id and s.evaluator_user_id=new.evaluator_user_id;
+    if found then new.igl_ratings:=coalesce(v_existing_igl,'{}'::jsonb); end if;
+  end if;
   select * into v_assignment from public.peer_evolution_assignments a where a.id=new.assignment_id;
   select * into v_day from public.peer_evolution_days d where d.id=v_assignment.day_id;
   select coalesce(p.value->>'igl_assignment','none') into v_igl
