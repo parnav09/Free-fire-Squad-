@@ -101,7 +101,7 @@ export default function MagneticHapticRatingSelector({
     const cell = rail?.querySelector<HTMLElement>(`[data-rating-index="${index}"]`);
     if (!rail || !cell) return;
     rail.scrollTo({
-      left: cell.offsetLeft + cell.offsetWidth / 2 - rail.clientWidth / 2,
+      left: cell.getBoundingClientRect().left - rail.getBoundingClientRect().left + rail.scrollLeft + cell.offsetWidth / 2 - rail.clientWidth / 2,
       behavior,
     });
   }, []);
