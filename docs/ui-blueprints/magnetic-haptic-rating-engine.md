@@ -1,7 +1,7 @@
 # SQUAD OS — Magnetic Haptic Rating Engine (MHRE)
 
 **Document type:** UI/UX blueprint and implementation contract only  
-**Status:** Design specification — not implementation-ready until the acceptance checklist is signed off  
+**Status:** Design specification — implementation in progress on a separate feature branch; acceptance checklist remains release-gating  
 **Blueprint branch:** `docs/magnetic-haptic-rating-engine-blueprint`  
 **Document path:** `docs/ui-blueprints/magnetic-haptic-rating-engine.md`  
 **Target module:** Daily Evolution → existing peer-evaluation rating controls  
@@ -76,7 +76,7 @@ The selected integer is always unambiguous, visibly confirmed, and passed to the
 
 The current rating state and current save function remain authoritative. MHRE is a presentation/input adapter only:
 
-`pointer / tap / keyboard → selected integer 1…10 → existing rating state → existing validation → existing save flow`
+`pointer / tap / keyboard → selected integer 0…10 → existing rating state → existing validation → existing save flow`
 
 No second rating state may become a competing source of truth. Any transient animation value must be separate from the committed selected integer and must never be persisted.
 
@@ -316,7 +316,7 @@ The component must be designed for four primary classes. Breakpoints below are d
 
 ### 8.3 Tablet
 
-**Target widths:** 760–10 (11 positions)24 CSS px.
+**Target widths:** 761–1024 CSS px.
 
 - Keep the existing Daily Evolution tablet layout and card hierarchy.
 - Rail can use more horizontal breathing room; selected number remains visually anchored.
@@ -756,7 +756,7 @@ Any of the following fails acceptance:
 
 ## 20. Implementation sequencing (future work only)
 
-This blueprint is not authorization to begin implementation. When implementation is separately requested, use this sequence:
+The implementation branch is following this sequence. The blueprint remains the product/QA contract; it does not independently authorize merge or deployment:
 
 1. Re-inspect the current main branch and exact Daily Evolution rating control.
 2. Confirm the live value representation and all current call sites.
