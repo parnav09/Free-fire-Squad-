@@ -7,7 +7,7 @@ type Criterion={criterion_key:string;title:string;description:string;rating_anch
 type Props={client:SupabaseClient|null;teamId:string;membershipRole:string};
 const KEYS=["call_quality","tactical_direction","accountability_review"] as const;
 const LABELS:Record<string,string>={call_quality:"Call Quality",tactical_direction:"Tactical Direction",accountability_review:"Accountability & Review"};
-const anchorText=(key:string,n:number)=>{
+const anchorText=(n:number)=>{
  const levels=[
   "No usable evidence; the behaviour was absent or actively disrupted the team.",
   "Very rarely demonstrated; calls or actions were usually unclear or mistimed.",
@@ -26,7 +26,7 @@ const anchorText=(key:string,n:number)=>{
 const makeDefaults=():Criterion[]=>KEYS.map((key,i)=>({
  criterion_key:key,title:LABELS[key],
  description:key==="call_quality"?"Clarity, timing, brevity and usefulness of calls; communicates information teammates can act on.":key==="tactical_direction"?"Quality of rotation, positioning, engagement and disengagement direction; adapts plans to zone, resources and opponent pressure.":"Owns decisions and outcomes, reviews calls honestly, accepts feedback and converts lessons into clear next-match adjustments.",
- rating_anchors:Object.fromEntries(Array.from({length:11},(_,n)=>[String(n),anchorText(key,n)])),sort_order:i+1
+ rating_anchors:Object.fromEntries(Array.from({length:11},(_,n)=>[String(n),anchorText(n)])),sort_order:i+1
 }));
 const errorText=(e:unknown)=>e&&typeof e==="object"&&"message" in e?String(e.message):"IGL rubric request failed.";
 
