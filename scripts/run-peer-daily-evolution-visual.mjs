@@ -82,6 +82,12 @@ try{
   await owner.getByRole("button",{name:"Back to My Evolution"}).click();
   await owner.getByRole("button",{name:"30D"}).click();
   await owner.getByText("Sustained improvement").waitFor({state:"visible"});
+  await owner.evaluate(()=>window.__peerRemoveDimension("communication"));
+  await owner.locator(".peer-my-evolution-header > button").click();
+  assert.equal(await owner.locator(".peer-my-evolution-dimensions > div").first().locator("strong").innerText(),"—","missing current dimension must render as unavailable, never zero");
+  assert.equal(await owner.locator(".peer-my-evolution-dimension-trends > div").first().locator("strong").innerText(),"—","missing trend dimension must remain a gap, never zero");
+  await owner.locator(".peer-my-evolution-today > button").click();
+  assert.equal(await owner.locator(".peer-my-evolution-detail-page .peer-my-evolution-dimensions > div").first().locator("strong").innerText(),"—","historical report must not fabricate a zero for missing dimensions");
   const activityText=await owner.locator(".peer-operations-aggregate").innerText();
   assert.match(activityText,/Not completed/i,"Activity Board must render the Not Completed Today aggregate from its RPC payload");
   assert.match(activityText,/4/,"Activity Board must display the actual not-completed aggregate count");
