@@ -79,7 +79,7 @@ export default function PeerIglRubricStudio({client,teamId,membershipRole}:Props
    const next=Math.max(0,...versions.map(v=>v.version_number))+1;
    const v=await client.from("peer_evolution_igl_rubric_versions").insert({rubric_id:id,team_id:teamId,version_number:next,title,description,lifecycle_status:"draft",created_by:uid}).select("*").single();
    if(v.error)throw v.error;
-   const source=selected?.lifecycle_status==="active"?criteria:makeDefaults();
+   const source=selected?criteria:makeDefaults();
    const rows=source.map(c=>({...c,version_id:v.data.id,team_id:teamId}));
    const saved=await client.from("peer_evolution_igl_criteria").insert(rows);if(saved.error)throw saved.error;
    setVersions(old=>[v.data,...old]);setVersionId(v.data.id);setCriteria(source.map(c=>({...c,rating_anchors:{...c.rating_anchors}})));
