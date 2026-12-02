@@ -23,9 +23,10 @@ test("MHRE preserves the canonical 0–10 eleven-position rating scale", () => {
 
 test("unanswered is not silently converted into a score", () => {
   assert.match(selector, /value === "" \? null/);
-  assert.match(selector, /shown === null \? "—"/);
+  assert.match(selector, /selected === null \? "—"/);
   assert.match(selector, /selected === null \? `\$\{label\}: not rated`/);
-  assert.match(selector, /centerIndex\(5, "auto"\)/);
+  assert.match(selector, /centerIndex\(selected \?\? 5, "auto"\)/);
+  assert.match(selector, /setPreview\(selected \?\? 5\)/);
   assert.match(selector, /suppressScrollRef\.current = true/);
   assert.match(selector, /disabled \|\| suppressScrollRef\.current/);
 });
