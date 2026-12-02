@@ -13,6 +13,7 @@ type Props = {
 
 const MIN = 0;
 const MAX = 10;
+let sharedAudioContext: AudioContext | null = null;
 
 function vibrate(enabled: boolean, locked = false) {
   if (!enabled || typeof navigator === "undefined" || typeof navigator.vibrate !== "function") return;
@@ -54,7 +55,6 @@ export default function MagneticHapticRatingSelector({
 }: Props) {
   const railRef = useRef<HTMLDivElement>(null);
   const scrollTimerRef = useRef<number | null>(null);
-  const audioContextRef = useRef<AudioContext | null>(null);
   const lastTickIndexRef = useRef<number | null>(null);
   const lastLockIndexRef = useRef<number | null>(null);
   const lastCommittedIndexRef = useRef<number | null>(value === "" ? null : Number(value));
@@ -68,10 +68,10 @@ export default function MagneticHapticRatingSelector({
       const AudioContextConstructor = window.AudioContext
         ?? (window as typeof window & { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
       if (!AudioContextConstructor) return;
-      if (!audioContextRef.current || audioContextRef.current.state === "closed") {
-        audioContextRef.current = new AudioContextConstructor();
+      if (!sharedAudioContext || sharedAudioContext.state === "closed") {
+        sharedAudioContext = new AudioContextConstructor();
       }
-      if (audioContextRef.current.state === "suspended") void audioContextRef.current.resume();
+      if (sharedAudioContext.state === "suspended") void sharedAudioContext.resume();
     } catch {
       // Sound is optional and may be blocked by the browser.
     }
@@ -110,14 +110,14 @@ export default function MagneticHapticRatingSelector({
     if (lastTickIndexRef.current === index) return;
     lastTickIndexRef.current = index;
     vibrate(hapticsEnabled);
-    playTick(audioContextRef.current, soundEnabled);
+    playTick(sharedAudioContext, soundEnabled);
   }, [hapticsEnabled, soundEnabled]);
 
   const lock = useCallback((index: number) => {
     if (lastLockIndexRef.current === index) return;
     lastLockIndexRef.current = index;
     vibrate(hapticsEnabled, true);
-    playTick(audioContextRef.current, soundEnabled, true);
+    playTick(sharedAudioContext, soundEnabled, true);
   }, [hapticsEnabled, soundEnabled]);
 
   const commit = useCallback(() => {
@@ -154,9 +154,6 @@ export default function MagneticHapticRatingSelector({
 
   useEffect(() => () => {
     if (scrollTimerRef.current !== null) window.clearTimeout(scrollTimerRef.current);
-    if (audioContextRef.current && audioContextRef.current.state !== "closed") {
-      void audioContextRef.current.close();
-    }
   }, []);
 
   const handleScroll = () => {
