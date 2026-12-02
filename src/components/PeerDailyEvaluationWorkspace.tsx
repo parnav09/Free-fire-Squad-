@@ -11,6 +11,7 @@ type Criterion = {
   role_guidance: Record<string,string>;
   sort_order: number;
 };
+type IglCriterion = {criterion_key:string;title:string;description:string;rating_anchors:Record<string,string>;sort_order:number};
 type PeerAssignment = {
   assignment_id: string;
   target_member_id: string;
@@ -21,7 +22,8 @@ type PeerAssignment = {
   evidence: Record<string,string>;
   teammate_feedback: string;
   submitted_at: string | null;
-  rubric_snapshot: { rubric_version_id?:string; version_number?:number; title?:string; criteria?:Criterion[] };
+  rubric_snapshot: { rubric_version_id?:string; version_number?:number; title?:string; criteria?:Criterion[]; igl_rubric_snapshot?:{rubric_version_id?:string;version_number?:number;title?:string;criteria?:IglCriterion[];eligible_member_ids?:string[]} };
+  igl_ratings?:Record<string,number>;
 };
 type Props = {
   client: SupabaseClient | null;
@@ -64,6 +66,7 @@ export default function PeerDailyEvaluationWorkspace({client,teamId,userId}:Prop
   const [assignments,setAssignments] = useState<PeerAssignment[]>([]);
   const [selectedId,setSelectedId] = useState("");
   const [ratings,setRatings] = useState<Record<string,string>>({});
+  const [iglRatings,setIglRatings] = useState<Record<string,string>>({});
   const [evidence,setEvidence] = useState<Record<string,string>>({});
   const [feedback,setFeedback] = useState("");
   const [busy,setBusy] = useState("");
@@ -79,8 +82,13 @@ export default function PeerDailyEvaluationWorkspace({client,teamId,userId}:Prop
       const result = await client.rpc("peer_evolution_get_my_assignments",{p_team_id:teamId});
       if (result.error) throw result.error;
       const rows = Array.isArray(result.data) ? result.data as PeerAssignment[] : [];
-      setAssignments(rows);
-      setSelectedId(current => rows.some(row=>row.assignment_id===current) ? current : (rows.find(row=>row.status!=="submitted")?.assignment_id ?? rows[0]?.assignment_id ?? ""));
+      const withIgl = await Promise.all(rows.map(async row=>{
+        const saved = await client.rpc("peer_evolution_get_my_igl_ratings",{p_assignment_id:row.assignment_id});
+        if(saved.error) throw saved.error;
+        return {...row,igl_ratings:(saved.data??{}) as Record<string,number>};
+      }));
+      setAssignments(withIgl);
+      setSelectedId(current => withIgl.some(row=>row.assignment_id===current) ? current : (withIgl.find(row=>row.status!=="submitted")?.assignment_id ?? withIgl[0]?.assignment_id ?? ""));
     } catch (e) {
       setError(messageOf(e));
     } finally {
@@ -99,10 +107,11 @@ export default function PeerDailyEvaluationWorkspace({client,teamId,userId}:Prop
   },[selected?.rubric_snapshot]);
 
   useEffect(()=>{
-    if (!selected) { setRatings({}); setEvidence({}); setFeedback(""); return; }
+    if (!selected) { setRatings({}); setEvidence({}); setFeedback(""); setIglRatings({}); return; }
     setRatings(Object.fromEntries(Object.entries(selected.ratings??{}).map(([key,value])=>[key,String(value)])));
     setEvidence(Object.fromEntries(Object.entries(selected.evidence??{}).map(([key,value])=>[key,String(value)])));
     setFeedback(selected.teammate_feedback??"");
+    setIglRatings(Object.fromEntries(Object.entries(selected.igl_ratings??{}).map(([key,value])=>[key,String(value)])));
     setError("");
     setNotice("");
   },[selectedId,selected?.assignment_id]);
@@ -110,6 +119,10 @@ export default function PeerDailyEvaluationWorkspace({client,teamId,userId}:Prop
   const pending = assignments.filter(row=>row.status!=="submitted");
   const submitted = assignments.filter(row=>row.status==="submitted");
   const ratedCount = DIMENSIONS.filter(key=>ratings[key]!==undefined && ratings[key]!=="").length;
+  const iglSnapshot=selected?.rubric_snapshot?.igl_rubric_snapshot;
+  const isIglTarget=!!selected&&!!iglSnapshot?.eligible_member_ids?.includes(selected.target_member_id);
+  const iglCriteria=Array.isArray(iglSnapshot?.criteria)?iglSnapshot!.criteria!.slice().sort((a,b)=>a.sort_order-b.sort_order):[];
+  const iglRatedCount=iglCriteria.filter(item=>iglRatings[item.criterion_key]!==undefined&&iglRatings[item.criterion_key]!=="").length;
   const isSubmitted = selected?.status==="submitted";
   const openPendingRating = () => {
     const next = pending[0];
@@ -123,19 +136,31 @@ export default function PeerDailyEvaluationWorkspace({client,teamId,userId}:Prop
       setError("Rate all eight performance dimensions before submitting.");
       return;
     }
+    if (status==="submitted" && isIglTarget && (iglCriteria.length!==3 || iglRatedCount!==3)) {
+      setError("Rate all three IGL criteria before submitting this IGL evaluation.");
+      return;
+    }
     setBusy(status);
     setError("");
     setNotice("");
     try {
       const payload = Object.fromEntries(Object.entries(ratings).filter(([,value])=>value!=="").map(([key,value])=>[key,Number(value)]));
-      const result = await client.rpc("peer_evolution_save_submission",{
-        p_assignment_id:selected.assignment_id,
-        p_ratings:payload,
-        p_evidence:evidence,
-        p_teammate_feedback:feedback,
-        p_status:status
-      });
-      if (result.error) throw result.error;
+      const saveCore=async(nextStatus:"draft"|"submitted")=>{
+        const result=await client.rpc("peer_evolution_save_submission",{
+          p_assignment_id:selected.assignment_id,p_ratings:payload,p_evidence:evidence,
+          p_teammate_feedback:feedback,p_status:nextStatus
+        });
+        if(result.error)throw result.error;
+      };
+      if(isIglTarget){
+        await saveCore("draft");
+        const iglPayload=Object.fromEntries(Object.entries(iglRatings).filter(([,value])=>value!=="").map(([key,value])=>[key,Number(value)]));
+        const iglSave=await client.rpc("peer_evolution_save_igl_ratings",{p_assignment_id:selected.assignment_id,p_igl_ratings:iglPayload});
+        if(iglSave.error)throw iglSave.error;
+        if(status==="submitted")await saveCore("submitted");
+      }else{
+        await saveCore(status);
+      }
       setNotice(status==="submitted" ? "Rating submitted. This teammate has moved to your completed list." : "Draft saved. You can continue later today.");
       await load();
     } catch (e) {
@@ -215,6 +240,18 @@ export default function PeerDailyEvaluationWorkspace({client,teamId,userId}:Prop
                   <textarea value={evidence[item.dimension_key]??""} maxLength={1200} onChange={e=>setEvidence(current=>({...current,[item.dimension_key]:e.target.value}))} placeholder="Optional: add a concrete observation from a match or practice."/>
                 </label>
               </article>)}
+              {isIglTarget&&<section className="peer-evolution-igl-section">
+                <div className="peer-evolution-dimension-heading"><b>IGL PERFORMANCE OVERLAY</b><span>{iglRatedCount}/3 rated · v{iglSnapshot?.version_number??"—"}</span></div>
+                <p>These additional criteria apply because this teammate has a confirmed IGL assignment. They are separate from the core /80 score.</p>
+                {iglCriteria.map(item=><article className="peer-evolution-dimension" key={item.criterion_key}>
+                  <div className="peer-evolution-dimension-top"><div><b>{item.title}</b><p>{item.description}</p></div><label>RATING
+                    <select value={iglRatings[item.criterion_key]??""} onChange={e=>setIglRatings(current=>({...current,[item.criterion_key]:e.target.value}))}>
+                      <option value="">Not rated</option>{Array.from({length:11},(_,index)=><option value={index} key={index}>{index}/10</option>)}
+                    </select>
+                  </label></div>
+                  <div className="peer-evolution-anchor">{iglRatings[item.criterion_key]!==undefined&&iglRatings[item.criterion_key]!==""?item.rating_anchors?.[iglRatings[item.criterion_key]]??"Selected rating":"Choose a rating to view its IGL anchor."}</div>
+                </article>)}
+              </section>}
               <label className="peer-evolution-feedback">TEAMMATE FEEDBACK <span>OPTIONAL</span>
                 <textarea value={feedback} maxLength={1200} onChange={e=>setFeedback(e.target.value)} placeholder="A constructive suggestion or positive observation for this teammate."/>
               </label>
