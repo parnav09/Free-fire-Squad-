@@ -22,8 +22,9 @@ type PeerAssignment = {
   evidence: Record<string,string>;
   teammate_feedback: string;
   submitted_at: string | null;
-  rubric_snapshot: { rubric_version_id?:string; version_number?:number; title?:string; criteria?:Criterion[]; igl_rubric_snapshot?:{rubric_version_id?:string;version_number?:number;title?:string;criteria?:IglCriterion[];eligible_member_ids?:string[]} };
+  rubric_snapshot: { rubric_version_id?:string; version_number?:number; title?:string; criteria?:Criterion[]; igl_rubric_snapshot?:{rubric_version_id?:string;version_number?:number;title?:string;criteria?:IglCriterion[];} };
   igl_ratings?:Record<string,number>;
+  is_igl_target?:boolean;
 };
 type Props = {
   client: SupabaseClient | null;
@@ -83,9 +84,13 @@ export default function PeerDailyEvaluationWorkspace({client,teamId,userId}:Prop
       if (result.error) throw result.error;
       const rows = Array.isArray(result.data) ? result.data as PeerAssignment[] : [];
       const withIgl = await Promise.all(rows.map(async row=>{
-        const saved = await client.rpc("peer_evolution_get_my_igl_ratings",{p_assignment_id:row.assignment_id});
+        const [saved,role] = await Promise.all([
+          client.rpc("peer_evolution_get_my_igl_ratings",{p_assignment_id:row.assignment_id}),
+          client.rpc("peer_evolution_is_my_igl_target",{p_assignment_id:row.assignment_id})
+        ]);
         if(saved.error) throw saved.error;
-        return {...row,igl_ratings:(saved.data??{}) as Record<string,number>};
+        if(role.error) throw role.error;
+        return {...row,igl_ratings:(saved.data??{}) as Record<string,number>,is_igl_target:role.data===true};
       }));
       setAssignments(withIgl);
       setSelectedId(current => withIgl.some(row=>row.assignment_id===current) ? current : (withIgl.find(row=>row.status!=="submitted")?.assignment_id ?? withIgl[0]?.assignment_id ?? ""));
@@ -120,7 +125,7 @@ export default function PeerDailyEvaluationWorkspace({client,teamId,userId}:Prop
   const submitted = assignments.filter(row=>row.status==="submitted");
   const ratedCount = DIMENSIONS.filter(key=>ratings[key]!==undefined && ratings[key]!=="").length;
   const iglSnapshot=selected?.rubric_snapshot?.igl_rubric_snapshot;
-  const isIglTarget=!!selected&&!!iglSnapshot?.eligible_member_ids?.includes(selected.target_member_id);
+  const isIglTarget=selected?.is_igl_target===true;
   const iglCriteria=Array.isArray(iglSnapshot?.criteria)?iglSnapshot!.criteria!.slice().sort((a,b)=>a.sort_order-b.sort_order):[];
   const iglRatedCount=iglCriteria.filter(item=>iglRatings[item.criterion_key]!==undefined&&iglRatings[item.criterion_key]!=="").length;
   const isSubmitted = selected?.status==="submitted";
