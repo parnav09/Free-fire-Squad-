@@ -23,9 +23,10 @@ test("MHRE preserves the canonical 0–10 eleven-position rating scale", () => {
 
 test("unanswered is not silently converted into a score", () => {
   assert.match(selector, /value === "" \? null/);
-  assert.match(selector, /shown === null \? "—"/);
+  assert.match(selector, /selected === null \? "—"/);
   assert.match(selector, /selected === null \? `\$\{label\}: not rated`/);
-  assert.match(selector, /centerIndex\(5, "auto"\)/);
+  assert.match(selector, /centerIndex\(selected \?\? 5, "auto"\)/);
+  assert.match(selector, /setPreview\(selected \?\? 5\)/);
   assert.match(selector, /suppressScrollRef\.current = true/);
   assert.match(selector, /disabled \|\| suppressScrollRef\.current/);
 });
@@ -87,4 +88,19 @@ test("MHRE does not introduce backend schema, RPC, scoring or submission changes
   assert.match(workspace, /Number\(value\)/);
   assert.match(workspace, /ratedCount!==8/);
   assert.match(workspace, /iglRatedCount!==3/);
+});
+
+test("unanswered selector highlights the centered midpoint without selecting or displaying a score", () => {
+  assert.ok(selector.includes("useState<number | null>(selected ?? 5)"));
+  assert.ok(selector.includes('<strong>{selected === null ? "—" : String(selected).padStart(2, "0")}</strong>'));
+  assert.ok(selector.includes('className={`mhre-number ${preview === index ? "is-preview" : ""}`}'));
+  assert.doesNotMatch(selector, /selected === index \\? "is-selected"/);
+  assert.ok(selector.includes('centerIndex(selected ?? 5, "auto")'));
+});
+
+test("rating rail has firm magnetic end stops and no horizontal progress line", () => {
+  assert.match(selectorCss, /scroll-snap-stop:always/);
+  assert.match(selectorCss, /overscroll-behavior-x:none/);
+  assert.doesNotMatch(selector, /mhre-rail-track|mhre-rail-progress/);
+  assert.doesNotMatch(selectorCss, /mhre-rail-track|mhre-rail-progress/);
 });

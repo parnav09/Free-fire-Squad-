@@ -61,7 +61,7 @@ export default function MagneticHapticRatingSelector({
   const lastLockIndexRef = useRef<number | null>(null);
   const lastCommittedIndexRef = useRef<number | null>(value === "" ? null : Number(value));
   const selected = value === "" ? null : Number(value);
-  const [preview, setPreview] = useState<number | null>(selected);
+  const [preview, setPreview] = useState<number | null>(selected ?? 5);
   const shown = preview ?? selected;
 
   const unlockAudio = useCallback(() => {
@@ -132,11 +132,13 @@ export default function MagneticHapticRatingSelector({
     if (nearest === null) return;
     const safeValue = Math.min(MAX, Math.max(MIN, nearest));
     setPreview(safeValue);
+    // Re-center after momentum settles so 0 and 10 remain firm magnetic stops.
+    centerIndex(safeValue);
     if (lastCommittedIndexRef.current === safeValue) return;
     lastCommittedIndexRef.current = safeValue;
     onChange(String(safeValue));
     lock(safeValue);
-  }, [disabled, indexFromCenter, lock, onChange]);
+  }, [centerIndex, disabled, indexFromCenter, lock, onChange]);
 
   const choose = useCallback((index: number) => {
     if (disabled) return;
@@ -154,14 +156,12 @@ export default function MagneticHapticRatingSelector({
     lastCommittedIndexRef.current = selected;
     lastTickIndexRef.current = selected;
     lastLockIndexRef.current = selected;
-    setPreview(selected);
+    setPreview(selected ?? 5);
     if (selected === null) {
       lastTickIndexRef.current = 5;
       lastLockIndexRef.current = 5;
-      centerIndex(5, "auto");
-      return;
     }
-    centerIndex(selected, "auto");
+    centerIndex(selected ?? 5, "auto");
   }, [centerIndex, selected]);
 
   useEffect(() => () => {
@@ -195,7 +195,7 @@ export default function MagneticHapticRatingSelector({
   return (
     <div className={`mhre-selector ${disabled ? "is-disabled" : ""}`}>
       <div className="mhre-value-readout" aria-hidden="true">
-        <strong>{shown === null ? "—" : String(shown).padStart(2, "0")}</strong>
+        <strong>{selected === null ? "—" : String(selected).padStart(2, "0")}</strong>
         <span>/ 10</span>
       </div>
       <div
@@ -218,15 +218,12 @@ export default function MagneticHapticRatingSelector({
           if (target) choose(Number(target.dataset.ratingIndex));
         }}
       >
-        <div className="mhre-rail-track" aria-hidden="true">
-          <span className="mhre-rail-progress" style={{ width: `${(shown ?? 0) / MAX * 100}%` }} />
-        </div>
         <div className="mhre-rail-items" aria-hidden="true">
           {Array.from({ length: MAX - MIN + 1 }, (_, index) => {
             const distance = shown === null ? 4 : Math.abs(index - shown);
             return (
               <span
-                className={`mhre-number ${selected === index ? "is-selected" : ""} ${preview === index ? "is-preview" : ""}`}
+                className={`mhre-number ${preview === index ? "is-preview" : ""}`}
                 data-rating-index={index}
                 key={index}
                 style={{ "--mhre-distance": Math.min(distance, 4), "--mhre-opacity": Math.max(0.36, 1 - distance * 0.14), "--mhre-scale": 1 } as CSSProperties}
