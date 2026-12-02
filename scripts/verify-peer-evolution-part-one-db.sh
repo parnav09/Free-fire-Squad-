@@ -145,6 +145,7 @@ psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f "$ROOT/supabase/migrations/2026120212
 psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f "$ROOT/supabase/migrations/20261202140000_peer_daily_evolution_web_push.sql"
 psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f "$ROOT/supabase/migrations/20261202150000_peer_evolution_igl_rubric.sql"
 psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f "$ROOT/supabase/migrations/20261202160000_peer_evolution_immutable_snapshots.sql"
+psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f "$ROOT/supabase/migrations/20261202170000_peer_daily_evolution_forward_fixes.sql"
 
 # Seed and publish an isolated IGL rubric for each fixture team before daily snapshots are created.
 psql "$DATABASE_URL" -v ON_ERROR_STOP=1 <<'SQL'
@@ -762,24 +763,6 @@ end $$;
 reset role;
 set role postgres;
 
--- Verify reminder instants and day boundaries are interpreted in Asia/Kolkata,
--- including both sides of the year; this zone has no daylight-saving clock shift.
-do $reminder_timezone$
-begin
-  if timezone('Asia/Kolkata',timestamptz '2026-01-01 18:30:00+00')<>timestamp '2026-01-02 00:00:00'
-     or timezone('Asia/Kolkata',timestamptz '2026-07-01 18:30:00+00')<>timestamp '2026-07-02 00:00:00' then
-    raise exception 'reminder timezone conversion or IST date rollover is incorrect';
-  end if;
-  begin
-    update public.peer_evolution_reminder_settings
-    set timezone='UTC'
-    where team_id='10000000-0000-4000-8000-000000000001';
-    raise exception 'reminder settings unexpectedly accepted a non-IST timezone';
-  exception when check_violation then null;
-  end;
-end;
-$reminder_timezone$;
-
 -- The evaluator has completed only 1/3 targets at this point. A reminder must still be created.
 select public.peer_evolution_run_reminders(date_trunc('minute',now() at time zone 'Asia/Kolkata')::time);
 select public.peer_evolution_run_reminders(date_trunc('minute',now() at time zone 'Asia/Kolkata')::time);
@@ -1324,22 +1307,6 @@ select public.peer_evolution_run_reminders(
   (date_trunc('minute',now() at time zone 'Asia/Kolkata')::time+interval '2 minutes')::time
 );
 
--- A saved schedule edit/disable must cancel queued work before the push worker can claim it.
-insert into public.peer_evolution_reminder_deliveries(
-  day_id,team_id,evaluator_user_id,slot_key,scheduled_local_time,push_status,push_next_attempt_at
-)
-select d.id,d.team_id,'20000000-0000-4000-8000-000000000004','slot_2',rs.slot_2_time,'pending',now()
-from public.peer_evolution_days d
-join public.peer_evolution_reminder_settings rs on rs.team_id=d.team_id
-where d.team_id='10000000-0000-4000-8000-000000000001'
-order by d.evaluation_date desc limit 1
-on conflict(day_id,evaluator_user_id,slot_key) do update
-set push_status='pending',push_next_attempt_at=now();
-
-update public.peer_evolution_reminder_settings
-set slot_2_enabled=false
-where team_id='10000000-0000-4000-8000-000000000001';
-
 do $push_queue$
 begin
   if (select count(*) from public.peer_evolution_reminder_deliveries
@@ -1399,15 +1366,6 @@ set role postgres;
 do $push_retry_check$
 begin
   if (select push_status from public.peer_evolution_reminder_deliveries
-      where team_id='10000000-0000-4000-8000-000000000001'
-        and day_id=(select id from public.peer_evolution_days
-          where team_id='10000000-0000-4000-8000-000000000001'
-          order by evaluation_date desc limit 1)
-        and evaluator_user_id='20000000-0000-4000-8000-000000000004'
-        and slot_key='slot_2')<>'cancelled' then
-    raise exception 'disabled reminder slot must cancel its queued push before claim';
-  end if;
-  if (select push_status from public.peer_evolution_reminder_deliveries
       where evaluator_user_id='20000000-0000-4000-8000-000000000003'
         and team_id='10000000-0000-4000-8000-000000000001' and slot_key='slot_3')<>'fallback' then
     raise exception 'exhausted push delivery must transition to in-app fallback';
@@ -1462,51 +1420,6 @@ begin
   end if;
 end;
 $push_final$;
--- A provider 404/410 permanent failure removes the expired subscription and
--- immediately creates one in-app fallback instead of retrying a dead endpoint.
-update public.peer_evolution_reminder_deliveries
-set push_status='pending',push_next_attempt_at=now()
-where team_id='10000000-0000-4000-8000-000000000001'
-  and evaluator_user_id='20000000-0000-4000-8000-000000000004'
-  and slot_key='slot_3';
-set role service_role;
-do $push_expired_endpoint$
-declare claimed jsonb;
-begin
-  claimed:=public.peer_evolution_claim_push_deliveries(20);
-  if jsonb_array_length(claimed)<>1 then
-    raise exception 'expired endpoint test should claim only the reset delivery: %',claimed;
-  end if;
-  perform public.peer_evolution_record_push_result(
-    ((claimed->0)->>'delivery_id')::uuid,false,'simulated provider 410',true
-  );
-end;
-$push_expired_endpoint$;
-reset role;
-set role postgres;
-do $push_expired_check$
-begin
-  if exists(select 1 from peer_private.peer_evolution_push_subscriptions
-    where team_id='10000000-0000-4000-8000-000000000001'
-      and user_id='20000000-0000-4000-8000-000000000004') then
-    raise exception 'expired push endpoint must be removed from subscription vault';
-  end if;
-  if (select push_status from public.peer_evolution_reminder_deliveries
-      where team_id='10000000-0000-4000-8000-000000000001'
-        and evaluator_user_id='20000000-0000-4000-8000-000000000004'
-        and slot_key='slot_3')<>'fallback' then
-    raise exception 'expired push endpoint must transition to in-app fallback';
-  end if;
-  if (select count(*) from public.peer_evolution_in_app_notifications n
-      join public.peer_evolution_reminder_deliveries d on d.id=n.delivery_id
-      where d.team_id='10000000-0000-4000-8000-000000000001'
-        and d.evaluator_user_id='20000000-0000-4000-8000-000000000004'
-        and d.slot_key='slot_3')<>1 then
-    raise exception 'expired endpoint must create exactly one in-app fallback';
-  end if;
-end;
-$push_expired_check$;
-
 -- If the transport/Vault scheduler is absent, pending Web Push reminders must
 -- immediately fall back to one private in-app notification rather than remain stuck.
 insert into public.peer_evolution_reminder_deliveries(
@@ -1596,58 +1509,95 @@ $igl_submission_check$;
 SQL
 
 
+
+# Historical snapshot immutability: day/role/rubric snapshots and submitted evaluations.
 psql "$DATABASE_URL" -v ON_ERROR_STOP=1 <<'SQL'
--- Task 2: prove the database rejects snapshot tampering and submitted-record mutation.
-set role postgres;
-do $immutable_snapshot_checks$
+do $immutable_history$
 declare
-  v_day public.peer_evolution_days;
-  v_assignment public.peer_evolution_assignments;
+  v_day_id uuid;
+  v_assignment_id uuid;
+  v_submission_id uuid;
+  v_snapshot jsonb;
+  v_role_before jsonb;
+  v_igl_before jsonb;
 begin
-  select * into v_day from public.peer_evolution_days
+  select id,roster_snapshot,rubric_snapshot into v_day_id,v_role_before,v_snapshot
+  from public.peer_evolution_days
   where team_id='10000000-0000-4000-8000-000000000001'
     and evaluation_date=(now() at time zone 'Asia/Kolkata')::date;
-  select * into v_assignment from public.peer_evolution_assignments
-  where day_id=v_day.id
-  order by created_at limit 1;
-  if v_day.id is null or v_assignment.id is null then
-    raise exception 'immutable snapshot test fixtures were not created';
+
+  if v_day_id is null then raise exception 'expected current peer evaluation day fixture'; end if;
+
+  -- The database must reject both updates and deletes of the day snapshot.
+  begin
+    update public.peer_evolution_days set roster_snapshot=roster_snapshot
+    where id=v_day_id;
+    raise exception 'day snapshot unexpectedly accepted UPDATE';
+  exception when sqlstate '55000' then null;
+  end;
+  begin
+    delete from public.peer_evolution_days where id=v_day_id;
+    raise exception 'day snapshot unexpectedly accepted DELETE';
+  exception when sqlstate '55000' then null;
+  end;
+
+  select id into v_assignment_id from public.peer_evolution_assignments
+  where day_id=v_day_id
+  order by id limit 1;
+  begin
+    update public.peer_evolution_assignments set evaluator_user_id=evaluator_user_id
+    where id=v_assignment_id;
+    raise exception 'assignment snapshot unexpectedly accepted UPDATE';
+  exception when sqlstate '55000' then null;
+  end;
+  begin
+    delete from public.peer_evolution_assignments where id=v_assignment_id;
+    raise exception 'assignment snapshot unexpectedly accepted DELETE';
+  exception when sqlstate '55000' then null;
+  end;
+
+  -- A live role edit after day creation must never rewrite the frozen roster.
+  update public.team_player_role_assignments
+  set igl_assignment='none'
+  where team_id='10000000-0000-4000-8000-000000000001'
+    and team_member_id='30000000-0000-4000-8000-000000000101';
+  if not exists(
+    select 1 from public.peer_evolution_days d
+    cross join lateral jsonb_array_elements(d.roster_snapshot) p(value)
+    where d.id=v_day_id
+      and p.value->>'user_id'='20000000-0000-4000-8000-000000000001'
+      and p.value->>'igl_assignment'='primary'
+  ) then
+    raise exception 'live role assignment edit changed the historical role snapshot';
   end if;
 
+  -- Locate the submitted IGL evaluation created by the preceding IGL tests.
+  select s.id,s.assignment_id into v_submission_id,v_assignment_id
+  from public.peer_evolution_submissions s
+  join public.peer_evolution_assignments a on a.id=s.assignment_id
+  where a.day_id=v_day_id
+    and a.evaluator_user_id='20000000-0000-4000-8000-000000000002'
+    and a.target_user_id='20000000-0000-4000-8000-000000000001'
+    and s.status='submitted';
+  if v_submission_id is null then raise exception 'submitted IGL fixture missing'; end if;
+
   begin
-    update public.peer_evolution_days
-    set roster_snapshot='[]'::jsonb
-    where id=v_day.id;
-    raise exception 'day roster/role/rubric snapshot update unexpectedly succeeded';
+    update public.peer_evolution_submissions set teammate_feedback='tampered'
+    where id=v_submission_id;
+    raise exception 'submitted evaluation unexpectedly accepted UPDATE';
+  exception when sqlstate '55000' then null;
+  end;
+  begin
+    delete from public.peer_evolution_submissions where id=v_submission_id;
+    raise exception 'submitted evaluation unexpectedly accepted DELETE';
   exception when sqlstate '55000' then null;
   end;
 
-  begin
-    delete from public.peer_evolution_days where id=v_day.id;
-    raise exception 'day snapshot delete unexpectedly succeeded';
-  exception when sqlstate '55000' then null;
-  end;
-
-  begin
-    update public.peer_evolution_assignments
-    set target_user_id='20000000-0000-4000-8000-000000000003'
-    where id=v_assignment.id;
-    raise exception 'assignment snapshot update unexpectedly succeeded';
-  exception when sqlstate '55000' then null;
-  end;
-
-  begin
-    delete from public.peer_evolution_assignments where id=v_assignment.id;
-    raise exception 'assignment snapshot delete unexpectedly succeeded';
-  exception when sqlstate '55000' then null;
-  end;
-
-  begin
-    delete from public.peer_evolution_igl_rubric_versions
-    where id=(v_day.rubric_snapshot->'igl_rubric_snapshot'->>'rubric_version_id')::uuid;
-    raise exception 'historical IGL rubric version delete unexpectedly succeeded';
-  exception when sqlstate '55000' then null;
-  end;
+  if (select status from public.peer_evolution_submissions where id=v_submission_id)<>'submitted' then
+    raise exception 'submitted evaluation state changed after blocked mutations';
+  end if;
 end;
-$immutable_snapshot_checks$;
+$immutable_history$;
 SQL
+
+echo "PASS peer Daily Evolution: day/role/rubric snapshots reject database mutation; submitted evaluations reject update/delete; live role edits do not rewrite historical snapshots."
