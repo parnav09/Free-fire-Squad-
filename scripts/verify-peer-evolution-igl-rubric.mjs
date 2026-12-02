@@ -54,3 +54,26 @@ test("historical report builder carries the day rubric snapshot and role snapsho
  assert.match(reportMigration,/v_day\.rubric_snapshot/);
  assert.match(reportMigration,/v_role/);
 });
+
+
+test("database guards prevent deletion of historical days, assignments and reports",()=>{
+ assert.match(coreMigration,/peer_evolution_days_immutable/);
+ assert.match(coreMigration,/peer_evolution_assignments_immutable/);
+ assert.match(immutableMigration,/peer_evolution_days_no_delete/);
+ assert.match(immutableMigration,/peer_evolution_assignments_no_delete/);
+ assert.match(immutableMigration,/peer_evolution_report_snapshots_no_delete/);
+ assert.match(immutableMigration,/peer_evolution_historical_snapshot_cannot_be_deleted/);
+});
+
+test("submitted peer evaluations cannot be updated or deleted; drafts remain editable",()=>{
+ assert.match(immutableMigration,/peer_evolution_submissions_final_immutable/);
+ assert.match(immutableMigration,/old\\.status = 'submitted'/);
+ assert.match(immutableMigration,/peer_evolution_submitted_record_is_immutable/);
+ assert.match(immutableMigration,/Drafts remain editable/);
+});
+
+test("IGL rubric and player roles are frozen inside the immutable day snapshot",()=>{
+ assert.match(migration,/peer_evolution_igl_attach_day_snapshot/);
+ assert.match(immutableMigration,/day\\/role\\/rubric snapshots/);
+ assert.match(coreMigration,/peer_evolution_guard_snapshot_update/);
+});
