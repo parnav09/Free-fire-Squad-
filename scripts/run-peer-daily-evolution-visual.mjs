@@ -25,9 +25,9 @@ try{
   await ready();
   browser=await chromium.launch({headless:true});
   mkdirSync(resolve(root,"test-results/peer-daily-evolution"),{recursive:true});
-  const viewports=[{name:"phone",width:390,height:844},{name:"tablet-portrait",width:768,height:1024},{name:"tablet-landscape",width:1024,height:768},{name:"laptop",width:1280,height:800},{name:"desktop",width:1440,height:900}];
+  const viewports=[{name:"phone-320",width:320,height:760},{name:"phone-360",width:360,height:800},{name:"phone-390",width:390,height:844},{name:"phone-412",width:412,height:915},{name:"phone-430",width:430,height:932},{name:"phone-landscape",width:844,height:390},{name:"tablet-portrait",width:768,height:1024},{name:"tablet-landscape",width:1024,height:768},{name:"laptop",width:1280,height:800},{name:"desktop",width:1440,height:900}];
   for(const viewport of viewports){
-    const page=await browser.newPage({viewport:{width:viewport.width,height:viewport.height},deviceScaleFactor:1});
+    const page=await browser.newPage({viewport:{width:viewport.width,height:viewport.height},deviceScaleFactor:viewport.width<=640?2:1});
     const pageErrors=[];
     page.on("pageerror",error=>pageErrors.push(error.message));
     await page.goto(base,{waitUntil:"networkidle"});
@@ -48,12 +48,16 @@ try{
       width:window.innerWidth,
       documentWidth:document.documentElement.scrollWidth,
       bodyWidth:document.body.scrollWidth,
-      shortButtons:[...document.querySelectorAll(".peer-evolution-shell button,.peer-evolution-operations button,.peer-my-evolution button")].filter(el=>getComputedStyle(el).display!=="none").map(el=>Math.round(el.getBoundingClientRect().height)).filter(height=>height<44),
+      shortButtons:[...document.querySelectorAll(".peer-evolution-shell button,.peer-evolution-operations button,.peer-my-evolution button")].filter(el=>getComputedStyle(el).display!=="none").map(el=>({width:el.getBoundingClientRect().width,height:el.getBoundingClientRect().height})).filter(rect=>rect.width<44||rect.height<44),
+      clippedButtons:[...document.querySelectorAll(".peer-evolution-shell button,.peer-evolution-operations button,.peer-my-evolution button")].filter(el=>getComputedStyle(el).display!=="none").filter(el=>el.scrollWidth>el.clientWidth+2||el.scrollHeight>el.clientHeight+2).map(el=>({text:(el.innerText||"").trim(),scrollWidth:el.scrollWidth,clientWidth:el.clientWidth,scrollHeight:el.scrollHeight,clientHeight:el.clientHeight})),
+      overlappingButtons:(()=>{const buttons=[...document.querySelectorAll(".peer-evolution-shell button,.peer-evolution-operations button,.peer-my-evolution button")].filter(el=>getComputedStyle(el).display!=="none").map(el=>({text:(el.innerText||"").trim(),r:el.getBoundingClientRect()}));const overlaps=[];for(let i=0;i<buttons.length;i++)for(let j=i+1;j<buttons.length;j++){const a=buttons[i].r,b=buttons[j].r;const w=Math.min(a.right,b.right)-Math.max(a.left,b.left),h=Math.min(a.bottom,b.bottom)-Math.max(a.top,b.top);if(w>1&&h>1)overlaps.push([buttons[i].text,buttons[j].text]);}return overlaps;})(),
       shortFields:[...document.querySelectorAll(".peer-evolution-shell select,.peer-evolution-shell textarea,.peer-evolution-operations input[type=time],.peer-my-evolution input,.peer-my-evolution select,.peer-my-evolution textarea")].filter(el=>getComputedStyle(el).display!=="none").map(el=>Math.round(el.getBoundingClientRect().height)).filter(height=>height<44)
     }));
     assert.ok(metrics.documentWidth<=metrics.width+1,viewport.name+" horizontal document overflow: "+JSON.stringify(metrics));
     assert.ok(metrics.bodyWidth<=metrics.width+1,viewport.name+" horizontal body overflow: "+JSON.stringify(metrics));
     assert.equal(metrics.shortButtons.length,0,viewport.name+" has undersized button hitboxes: "+JSON.stringify(metrics.shortButtons));
+    assert.equal(metrics.clippedButtons.length,0,viewport.name+" has clipped or colliding button text: "+JSON.stringify(metrics.clippedButtons));
+    assert.equal(metrics.overlappingButtons.length,0,viewport.name+" has overlapping button hitboxes: "+JSON.stringify(metrics.overlappingButtons));
     assert.equal(metrics.shortFields.length,0,viewport.name+" has undersized fields: "+JSON.stringify(metrics.shortFields));
     await page.keyboard.press("Tab");
     const focus=await page.evaluate(()=>({outline:getComputedStyle(document.activeElement).outlineStyle,width:getComputedStyle(document.activeElement).outlineWidth}));
@@ -83,7 +87,7 @@ try{
   assert.match(activityText,/4/,"Activity Board must display the actual not-completed aggregate count");
   assert.doesNotMatch(activityText,/\bscore\b|\bfeedback\b|\brating\s*[:=]\s*\d|\b\d{1,2}\s*\/\s*10\b/i,"completion activity must not disclose individual evaluation content");
   await owner.close();
-  console.log("Peer Daily Evolution responsive acceptance PASS: 390, 768, 1024, 1280, 1440; rating submission, completion activity privacy, report detail, trends, keyboard focus and 44px touch targets.");
+  console.log("Peer Daily Evolution responsive acceptance PASS: 320, 360, 390, 412, 430, landscape 844, 768, 1024, 1280, 1440; button hitboxes, text clipping/overlap, no horizontal overflow, rating submission, privacy, report detail, trends and keyboard focus.");
 }finally{
   if(browser)await browser.close();
   vite.kill("SIGTERM");
