@@ -10,7 +10,7 @@
 
 > **Canonical-scale correction (verified against the existing app and production schema):** The existing Daily Evolution peer-rating controls use integers **0–10 inclusive (11 positions)**, including the IGL rubric. This selector must preserve that exact scale. An earlier draft of this blueprint said 1–10; that was inaccurate and must not be implemented. No saved rating, rubric anchor, score, or backend constraint may be transformed.
 
-> **Scope lock:** This document specifies a premium replacement for the *interaction and visual presentation* of the existing 0–10 (11 positions) rating selector. It does not redesign Daily Evolution, change the rating model, change evaluation dimensions, or modify any backend behavior. It must fit the current Squad OS application as it exists. This is a documentation-only branch; do not open a pull request, merge, deploy, run migrations, or alter production data as part of saving or reviewing this blueprint.
+> **Scope lock:** This document specifies a premium replacement for the *interaction and visual presentation* of the existing 0–10 (11 positions) rating selector. It does not redesign Daily Evolution, change the rating model, change evaluation dimensions, or modify any backend behavior. It must fit the current Squad OS application as it exists. The implementation is tracked separately on the feature branch; this document does not itself authorize merging, deploying, running migrations, or altering production data.
 
 ---
 
