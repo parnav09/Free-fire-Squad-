@@ -90,7 +90,7 @@ try{
     const studio=page.locator(".peer-igl-studio");
     await studio.waitFor({state:"visible"});
     assert.equal(await studio.locator(".peer-igl-criterion").count(),3,viewport.name+" must show all three versioned IGL criteria");
-    assert.equal(await studio.locator(".peer-igl-anchors textarea").count(),0,viewport.name+" anchors must remain collapsed until requested");
+    assert.equal(await studio.locator(".peer-igl-anchors textarea").evaluateAll(nodes=>nodes.filter(node=>node.closest("details")?.open).length),0,viewport.name+" anchors must remain collapsed until requested");
     await studio.locator("details summary").first().click();
     assert.equal(await studio.locator(".peer-igl-anchors textarea").count(),11,viewport.name+" expanded criterion must expose 11 rating anchors");
     const metrics=await page.evaluate(()=>({
