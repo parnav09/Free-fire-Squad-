@@ -268,3 +268,36 @@ $$;
 
 comment on function public.peer_evolution_claim_push_deliveries(integer) is
   'Claims only valid reminder deliveries; cancels queued rows for disabled or changed slots before sending.';
+
+
+-- Edge Function reads these values only through a service-role-only RPC.
+-- Secrets themselves remain in Supabase Vault, never in source or Edge Function env.
+create or replace function public.peer_evolution_get_push_runtime_config()
+returns jsonb
+language plpgsql
+security definer
+set search_path = ''
+as $push_config$
+declare
+  v_config jsonb;
+begin
+  select coalesce(jsonb_object_agg(name, decrypted_secret), '{}'::jsonb)
+  into v_config
+  from vault.decrypted_secrets
+  where name in (
+    'peer_evolution_push_function_url',
+    'peer_evolution_push_cron_secret',
+    'peer_evolution_vapid_public_key',
+    'peer_evolution_vapid_private_key',
+    'peer_evolution_vapid_subject'
+  );
+
+  return v_config;
+end;
+$push_config$;
+
+revoke all on function public.peer_evolution_get_push_runtime_config() from public, anon, authenticated;
+grant execute on function public.peer_evolution_get_push_runtime_config() to service_role;
+
+comment on function public.peer_evolution_get_push_runtime_config() is
+  'Returns Web Push runtime credentials from Vault to service_role only; never exposed to app roles.';
