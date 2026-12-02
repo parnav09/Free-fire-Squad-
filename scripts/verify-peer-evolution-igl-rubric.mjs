@@ -1,0 +1,56 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import {readFile} from "node:fs/promises";
+
+const [migration,studio,workspace,reportMigration]=await Promise.all([
+ readFile(new URL("../supabase/migrations/20261202150000_peer_evolution_igl_rubric.sql",import.meta.url),"utf8"),
+ readFile(new URL("../src/components/PeerIglRubricStudio.tsx",import.meta.url),"utf8"),
+ readFile(new URL("../src/components/PeerDailyEvaluationWorkspace.tsx",import.meta.url),"utf8"),
+ readFile(new URL("../supabase/migrations/20261202110000_peer_daily_evolution_reports_coaching.sql",import.meta.url),"utf8")
+]);
+
+test("IGL criteria use isolated peer-evolution tables, not legacy Owner/Coach/IGL storage",()=>{
+ for(const table of ["peer_evolution_igl_rubrics","peer_evolution_igl_rubric_versions","peer_evolution_igl_criteria"]) assert.match(migration,new RegExp("create table public\\."+table));
+ assert.doesNotMatch(migration,/daily_evolution_(?:evaluations|rubrics|igl)/i);
+ assert.match(migration,/Independent, versioned IGL criteria for the peer-evaluation system/);
+});
+
+test("rubric versions are draft-first, single-active and published criteria are immutable",()=>{
+ assert.match(migration,/peer_evolution_one_active_igl_rubric_per_team/);
+ assert.match(migration,/new_igl_rubric_versions_must_start_as_draft/);
+ assert.match(migration,/peer_evolution_igl_published_criteria_are_immutable/);
+ assert.match(migration,/peer_evolution_igl_published_version_is_immutable/);
+ assert.match(migration,/peer_evolution_igl_publish_version/);
+ assert.match(migration,/jsonb_object_length\(c\.rating_anchors\)<>11/);
+});
+
+test("evaluation day snapshots the active IGL rubric and frozen IGL role eligibility",()=>{
+ assert.match(migration,/peer_evolution_igl_attach_day_snapshot/);
+ assert.match(migration,/'igl_rubric_snapshot'/);
+ assert.match(migration,/'eligible_member_ids'/);
+ assert.match(migration,/active_igl_rubric_required_for_confirmed_igl_players/);
+ assert.match(workspace,/eligible_member_ids\?\.includes\(selected\.target_member_id\)/);
+ assert.match(workspace,/peer_evolution_get_my_igl_ratings/);
+});
+
+test("IGL ratings remain separate from core eight-dimension /80 ratings",()=>{
+ assert.match(migration,/add column igl_ratings jsonb/);
+ assert.match(migration,/all_three_igl_criteria_required_for_igl_player/);
+ assert.match(migration,/peer_evolution_save_igl_ratings/);
+ assert.match(workspace,/IGL PERFORMANCE OVERLAY/);
+ assert.match(workspace,/p_igl_ratings:iglPayload/);
+ assert.match(workspace,/CORE PERFORMANCE DIMENSIONS/);
+});
+
+test("Rubric Studio supports draft creation, version selection and active publication",()=>{
+ assert.match(studio,/Create new version/);
+ assert.match(studio,/Save draft/);
+ assert.match(studio,/Publish \/ make active/);
+ assert.match(studio,/peer_evolution_igl_publish_version/);
+ assert.match(studio,/peer_evolution_igl_rubric_versions/);
+});
+
+test("historical report builder carries the day rubric snapshot and role snapshot",()=>{
+ assert.match(reportMigration,/v_day\.rubric_snapshot/);
+ assert.match(reportMigration,/v_role/);
+});
