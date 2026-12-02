@@ -57,7 +57,7 @@ alter table public.peer_evolution_igl_criteria enable row level security;
 
 create policy peer_evolution_igl_rubric_read on public.peer_evolution_igl_rubrics
 for select to authenticated using (
-  exists(select 1 from public.team_members tm where tm.team_id=team_id and tm.user_id=auth.uid() and tm.status='active')
+  exists(select 1 from public.team_members tm where tm.team_id=peer_evolution_igl_rubrics.team_id and tm.user_id=auth.uid() and tm.status='active')
 );
 create policy peer_evolution_igl_rubric_manage on public.peer_evolution_igl_rubrics
 for all to authenticated using(public.peer_evolution_igl_is_editor(team_id))
@@ -65,7 +65,7 @@ with check(public.peer_evolution_igl_is_editor(team_id));
 
 create policy peer_evolution_igl_version_read on public.peer_evolution_igl_rubric_versions
 for select to authenticated using (
-  exists(select 1 from public.team_members tm where tm.team_id=team_id and tm.user_id=auth.uid() and tm.status='active')
+  exists(select 1 from public.team_members tm where tm.team_id=peer_evolution_igl_rubric_versions.team_id and tm.user_id=auth.uid() and tm.status='active')
 );
 create policy peer_evolution_igl_version_manage on public.peer_evolution_igl_rubric_versions
 for all to authenticated using(public.peer_evolution_igl_is_editor(team_id))
@@ -73,7 +73,7 @@ with check(public.peer_evolution_igl_is_editor(team_id));
 
 create policy peer_evolution_igl_criteria_read on public.peer_evolution_igl_criteria
 for select to authenticated using (
-  exists(select 1 from public.team_members tm where tm.team_id=team_id and tm.user_id=auth.uid() and tm.status='active')
+  exists(select 1 from public.team_members tm where tm.team_id=peer_evolution_igl_criteria.team_id and tm.user_id=auth.uid() and tm.status='active')
 );
 create policy peer_evolution_igl_criteria_manage on public.peer_evolution_igl_criteria
 for all to authenticated using(public.peer_evolution_igl_is_editor(team_id))
@@ -103,6 +103,13 @@ create or replace function public.peer_evolution_igl_guard_version()
 returns trigger language plpgsql set search_path=''
 as $$
 begin
+  if old.lifecycle_status not in ('draft','active') then
+    raise exception 'peer_evolution_igl_published_version_is_immutable' using errcode='55000';
+  end if;
+  if old.lifecycle_status='active' and new.lifecycle_status='retired'
+     and (to_jsonb(new)-'lifecycle_status')=(to_jsonb(old)-'lifecycle_status') then
+    return new;
+  end if;
   if old.lifecycle_status<>'draft' then
     raise exception 'peer_evolution_igl_published_version_is_immutable' using errcode='55000';
   end if;
@@ -168,6 +175,7 @@ begin
   select jsonb_build_object(
     'rubric_version_id',v.id,'version_number',v.version_number,'title',v.title,
     'description',v.description,
+    'eligible_member_ids',coalesce((select jsonb_agg(p.value->>'member_id') from jsonb_array_elements(new.roster_snapshot) p(value) where coalesce(p.value->>'igl_assignment','none') in ('primary','secondary')),'[]'::jsonb),
     'criteria',coalesce((
       select jsonb_agg(jsonb_build_object(
         'criterion_key',c.criterion_key,'title',c.title,'description',c.description,
