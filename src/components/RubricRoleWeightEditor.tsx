@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { RUBRIC_EDITOR_DIMENSIONS, RUBRIC_EDITOR_ROLES, createRecommendedRubricCriteria, getRecommendedRoleWeights, validateRubricEditorCriteria, type RubricEditorRole } from "../lib/rubric-editor";
 import "./RubricRoleWeightEditor.css";
+import PeerIglRubricStudio from "./PeerIglRubricStudio";
 
 type Row = Record<string, any>;
 type Criterion = {dimensionKey:string;definitionVersion:number;guidance:string;anchors:Record<string,string>;roleGuidance:Record<string,string>};
@@ -161,5 +162,6 @@ export default function RubricRoleWeightEditor({client,teamId,membershipRole}:{c
    </div>
    <button className="rrwe-refresh" disabled={!!busy} onClick={()=>void load()}>Refresh configuration</button>
   </>}
+  <PeerIglRubricStudio client={client} teamId={teamId} membershipRole={membershipRole}/>
  </section>;
 }
