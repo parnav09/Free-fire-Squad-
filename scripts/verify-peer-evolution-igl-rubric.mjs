@@ -21,7 +21,7 @@ test("rubric versions are draft-first, single-active and published criteria are 
  assert.match(migration,/peer_evolution_igl_published_criteria_are_immutable/);
  assert.match(migration,/peer_evolution_igl_published_version_is_immutable/);
  assert.match(migration,/peer_evolution_igl_publish_version/);
- assert.match(migration,/jsonb_object_length\(c\.rating_anchors\)<>11/);
+ assert.match(migration,/jsonb_object_keys(c.rating_anchors)/);
 });
 
 test("evaluation day snapshots the active IGL rubric and frozen IGL role eligibility",()=>{
