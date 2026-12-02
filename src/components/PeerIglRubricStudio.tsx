@@ -8,7 +8,6 @@ type Props={client:SupabaseClient|null;teamId:string;membershipRole:string};
 const KEYS=["call_quality","tactical_direction","accountability_review"] as const;
 const LABELS:Record<string,string>={call_quality:"Call Quality",tactical_direction:"Tactical Direction",accountability_review:"Accountability & Review"};
 const anchorText=(key:string,n:number)=>{
- const subject=LABELS[key].toLowerCase();
  const levels=[
   "No usable evidence; the behaviour was absent or actively disrupted the team.",
   "Very rarely demonstrated; calls or actions were usually unclear or mistimed.",
@@ -127,5 +126,3 @@ export default function PeerIglRubricStudio({client,teamId,membershipRole}:Props
   </>}
  </section>;
 }
-function titleFor(v:Version,current:string){return current==="IGL Performance Criteria"?v.title:current;}
-function descriptionFor(v:Version,current:string){return current==="Versioned peer-evaluation standards for confirmed Primary and Secondary IGLs."?v.description:current;}
