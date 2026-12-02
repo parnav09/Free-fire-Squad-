@@ -1358,6 +1358,9 @@ begin
   ) then raise exception 'successful push subscription must not also create an immediate in-app duplicate'; end if;
   if (select push_status from public.peer_evolution_reminder_deliveries
       where team_id='10000000-0000-4000-8000-000000000001'
+        and day_id=(select id from public.peer_evolution_days
+          where team_id='10000000-0000-4000-8000-000000000001'
+          order by evaluation_date desc limit 1)
         and evaluator_user_id='20000000-0000-4000-8000-000000000004'
         and slot_key='slot_2')<>'cancelled' then
     raise exception 'disabled reminder slot must cancel its queued push before claim';
