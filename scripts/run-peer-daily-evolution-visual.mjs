@@ -69,6 +69,15 @@ try{
     assert.equal(metrics.shortRatingCells.length,0,viewport.name+" has undersized rating number targets: "+JSON.stringify(metrics.shortRatingCells));
     assert.equal(metrics.overlappingRatingCells.length,0,viewport.name+" has overlapping rating number cells: "+JSON.stringify(metrics.overlappingRatingCells));
     assert.equal(metrics.clippedRatingReadouts,0,viewport.name+" has clipped selected rating readouts");
+    const firstRatingRail=page.locator(".peer-evolution-dimension .mhre-rail[role=slider]").first();
+    assert.equal(await firstRatingRail.getAttribute("aria-valuenow"),null,viewport.name+" unanswered rating must remain unselected");
+    assert.equal(await firstRatingRail.locator('[data-rating-index="5"].is-preview').count(),1,viewport.name+" midpoint must carry the centered visual state");
+    assert.equal(await firstRatingRail.locator(".is-selected").count(),0,viewport.name+" must not show a stale selected-number style");
+    assert.equal(await firstRatingRail.locator(".mhre-rail-track,.mhre-rail-progress").count(),0,viewport.name+" must not render the horizontal blue progress line");
+    assert.equal(await firstRatingRail.locator('[data-rating-index="0"]').evaluate(el=>getComputedStyle(el).scrollSnapStop),"always",viewport.name+" zero boundary must use mandatory snap-stop");
+    await firstRatingRail.locator('[data-rating-index="0"]').click();
+    assert.equal(await firstRatingRail.getAttribute("aria-valuenow"),"0",viewport.name+" selecting zero must commit only after direct interaction");
+    assert.equal(await firstRatingRail.locator('[data-rating-index="0"].is-preview').count(),1,viewport.name+" zero must be visually centered after selection");
     await page.keyboard.press("Tab");
     const focus=await page.evaluate(()=>({outline:getComputedStyle(document.activeElement).outlineStyle,width:getComputedStyle(document.activeElement).outlineWidth}));
     assert.notEqual(focus.outline,"none",viewport.name+" keyboard focus outline missing");
