@@ -31,6 +31,8 @@ type Props = {
   client: SupabaseClient | null;
   teamId: string;
   userId: string;
+  autoOpenPending?: boolean;
+  onPendingRatingOpened?: () => void;
 };
 
 const DIMENSIONS = [
@@ -64,7 +66,7 @@ const messageOf = (error: unknown) =>
     ? String((error as {message:unknown}).message)
     : "Daily Evaluation could not be saved.";
 
-export default function PeerDailyEvaluationWorkspace({client,teamId,userId}:Props) {
+export default function PeerDailyEvaluationWorkspace({client,teamId,userId,autoOpenPending=false,onPendingRatingOpened}:Props) {
   const [assignments,setAssignments] = useState<PeerAssignment[]>([]);
   const [selectedId,setSelectedId] = useState("");
   const [ratings,setRatings] = useState<Record<string,string>>({});
@@ -132,11 +134,17 @@ export default function PeerDailyEvaluationWorkspace({client,teamId,userId}:Prop
   const iglCriteria=Array.isArray(iglSnapshot?.criteria)?iglSnapshot!.criteria!.slice().sort((a,b)=>a.sort_order-b.sort_order):[];
   const iglRatedCount=iglCriteria.filter(item=>iglRatings[item.criterion_key]!==undefined&&iglRatings[item.criterion_key]!=="").length;
   const isSubmitted = selected?.status==="submitted";
-  const openPendingRating = () => {
+  const openPendingRating = useCallback(() => {
     const next = pending[0];
     if (next) setSelectedId(next.assignment_id);
     if (typeof window!=="undefined") window.scrollTo({top:0,behavior:"smooth"});
-  };
+  },[pending]);
+
+  useEffect(()=>{
+    if(!autoOpenPending||loading)return;
+    openPendingRating();
+    onPendingRatingOpened?.();
+  },[autoOpenPending,loading,onPendingRatingOpened,openPendingRating]);
 
   const save = async (status:"draft"|"submitted") => {
     if (!client || !selected) return;
