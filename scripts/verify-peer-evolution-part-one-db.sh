@@ -1508,6 +1508,7 @@ $igl_submission_check$;
 SQL
 
 
+psql "$DATABASE_URL" -v ON_ERROR_STOP=1 <<'SQL'
 -- Task 2: prove the database rejects snapshot tampering and submitted-record mutation.
 set role postgres;
 do $immutable_snapshot_checks$
@@ -1561,3 +1562,4 @@ begin
   end;
 end;
 $immutable_snapshot_checks$;
+SQL
