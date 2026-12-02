@@ -253,11 +253,6 @@ begin
   select jsonb_build_object(
     'rubric_version_id',v.id,'version_number',v.version_number,'title',v.title,
     'description',v.description,
-    'eligible_member_ids',coalesce((
-      select jsonb_agg(p.value->>'member_id')
-      from jsonb_array_elements(new.roster_snapshot) p(value)
-      where coalesce(p.value->>'igl_assignment','none') in ('primary','secondary')
-    ),'[]'::jsonb),
     'criteria',coalesce((
       select jsonb_agg(jsonb_build_object(
         'criterion_key',c.criterion_key,'title',c.title,'description',c.description,
@@ -276,10 +271,6 @@ begin
     select jsonb_build_object(
       'rubric_version_id',v.id,'version_number',v.version_number,'title',v.title,
       'description',v.description,
-      'eligible_member_ids',coalesce((
-        select jsonb_agg(p.value->>'member_id') from jsonb_array_elements(new.roster_snapshot) p(value)
-        where coalesce(p.value->>'igl_assignment','none') in ('primary','secondary')
-      ),'[]'::jsonb),
       'criteria',coalesce((
         select jsonb_agg(jsonb_build_object(
           'criterion_key',c.criterion_key,'title',c.title,'description',c.description,
@@ -340,6 +331,24 @@ $$;
 create trigger peer_evolution_igl_submission_validate
 before insert or update on public.peer_evolution_submissions
 for each row execute function public.peer_evolution_igl_validate_submission();
+
+create or replace function public.peer_evolution_is_my_igl_target(p_assignment_id uuid)
+returns boolean language plpgsql security definer set search_path=''
+as $
+declare v_result boolean;
+begin
+  select exists(
+    select 1
+    from public.peer_evolution_assignments a
+    join public.peer_evolution_days d on d.id=a.day_id
+    cross join lateral jsonb_array_elements(d.roster_snapshot) p(value)
+    where a.id=p_assignment_id and a.evaluator_user_id=auth.uid()
+      and p.value->>'user_id'=a.target_user_id::text
+      and coalesce(p.value->>'igl_assignment','none') in ('primary','secondary')
+  ) into v_result;
+  return coalesce(v_result,false);
+end;
+$;
 
 create or replace function public.peer_evolution_get_my_igl_ratings(p_assignment_id uuid)
 returns jsonb language plpgsql security definer set search_path=''
@@ -409,11 +418,13 @@ revoke all on function public.peer_evolution_igl_validate_submission() from publ
 revoke all on function public.peer_evolution_igl_publish_version(uuid,uuid) from public,anon;
 revoke all on function public.peer_evolution_save_igl_ratings(uuid,jsonb) from public,anon;
 revoke all on function public.peer_evolution_get_my_igl_ratings(uuid) from public,anon;
+revoke all on function public.peer_evolution_is_my_igl_target(uuid) from public,anon;
 grant execute on function public.peer_evolution_igl_is_editor(uuid) to authenticated;
 grant execute on function public.peer_evolution_igl_is_member(uuid) to authenticated;
 grant execute on function public.peer_evolution_igl_publish_version(uuid,uuid) to authenticated;
 grant execute on function public.peer_evolution_save_igl_ratings(uuid,jsonb) to authenticated;
 grant execute on function public.peer_evolution_get_my_igl_ratings(uuid) to authenticated;
+grant execute on function public.peer_evolution_is_my_igl_target(uuid) to authenticated;
 
 comment on table public.peer_evolution_igl_rubric_versions is 'Independent versioned IGL criteria for the peer-evaluation system; separate from legacy Owner/Coach/IGL data.';
 comment on column public.peer_evolution_days.rubric_snapshot is 'Immutable core rubric snapshot with an independently versioned igl_rubric_snapshot overlay.';
