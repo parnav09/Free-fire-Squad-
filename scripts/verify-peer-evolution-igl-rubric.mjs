@@ -2,13 +2,14 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import {readFile} from "node:fs/promises";
 
-const [migration,studio,workspace,reportMigration,immutableMigration,coreMigration]=await Promise.all([
+const [migration,studio,workspace,reportMigration,immutableMigration,coreMigration,forwardFixMigration]=await Promise.all([
  readFile(new URL("../supabase/migrations/20261202150000_peer_evolution_igl_rubric.sql",import.meta.url),"utf8"),
  readFile(new URL("../src/components/PeerIglRubricStudio.tsx",import.meta.url),"utf8"),
  readFile(new URL("../src/components/PeerDailyEvaluationWorkspace.tsx",import.meta.url),"utf8"),
  readFile(new URL("../supabase/migrations/20261202110000_peer_daily_evolution_reports_coaching.sql",import.meta.url),"utf8"),
  readFile(new URL("../supabase/migrations/20261202160000_peer_evolution_immutable_snapshots.sql",import.meta.url),"utf8"),
- readFile(new URL("../supabase/migrations/20261202100000_peer_daily_evolution_part_1.sql",import.meta.url),"utf8")
+ readFile(new URL("../supabase/migrations/20261202100000_peer_daily_evolution_part_1.sql",import.meta.url),"utf8"),
+ readFile(new URL("../supabase/migrations/20261202170000_peer_daily_evolution_forward_fixes.sql",import.meta.url),"utf8")
 ]);
 
 test("IGL criteria use isolated peer-evolution tables, not legacy Owner/Coach/IGL storage",()=>{
@@ -82,8 +83,6 @@ test("IGL rubric and player roles are frozen inside the immutable day snapshot",
  assert.match(coreMigration,/peer_evolution_guard_snapshot_update/);
 });
 
-
-const forwardFixMigration = await readFile(new URL("../supabase/migrations/20261202170000_peer_daily_evolution_forward_fixes.sql", import.meta.url), "utf8");
 
 test("forward migration scopes notifications and cancels stale push queue claims", () => {
  assert.ok(forwardFixMigration.includes("drop function if exists public.peer_evolution_get_my_notifications(integer)"));
