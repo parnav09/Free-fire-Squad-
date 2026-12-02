@@ -3,6 +3,7 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import "./PeerDailyEvaluationWorkspace.css";
 import "./DailyEvolutionWorkspace.css";
 import PeerDailyEvaluationOperations from "./PeerDailyEvaluationOperations";
+import MagneticHapticRatingSelector from "./MagneticHapticRatingSelector";
 
 type Criterion = {
   dimension_key: string;
@@ -75,6 +76,8 @@ export default function PeerDailyEvaluationWorkspace({client,teamId,userId}:Prop
   const [loading,setLoading] = useState(true);
   const [error,setError] = useState("");
   const [notice,setNotice] = useState("");
+  const [hapticsEnabled,setHapticsEnabled] = useState(true);
+  const [soundEnabled,setSoundEnabled] = useState(true);
 
   const load = useCallback(async () => {
     if (!client || !teamId) { setAssignments([]); setLoading(false); return; }
@@ -231,15 +234,17 @@ export default function PeerDailyEvaluationWorkspace({client,teamId,userId}:Prop
                 <span className={"dew-status "+(isSubmitted?"done":"pending")}>{isSubmitted?"Submitted":"In progress"}</span>
               </div>
               <div className="dew-section-head peer-evolution-dimension-heading"><b>CORE PERFORMANCE DIMENSIONS</b><span>{ratedCount}/8 rated</span></div>
+              <div className="mhre-feedback-settings" aria-label="Rating feedback preferences">
+                <span className="mhre-feedback-caption">SELECTOR FEEDBACK</span>
+                <button type="button" className={hapticsEnabled?"is-enabled":""} aria-pressed={hapticsEnabled} onClick={()=>setHapticsEnabled(current=>!current)}>Haptics <b>{hapticsEnabled?"ON":"OFF"}</b></button>
+                <button type="button" className={soundEnabled?"is-enabled":""} aria-pressed={soundEnabled} onClick={()=>setSoundEnabled(current=>!current)}>Sound <b>{soundEnabled?"ON":"OFF"}</b></button>
+              </div>
               {criteria.map(item=><article className="dew-dimension peer-evolution-dimension" key={item.dimension_key}>
                 <div className="dew-dimension-top peer-evolution-dimension-top">
                   <div><b>{LABELS[item.dimension_key]??item.dimension_key}</b><p>{item.criteria_guidance}</p></div>
-                  <label>RATING
-                    <select value={ratings[item.dimension_key]??""} onChange={e=>setRatings(current=>({...current,[item.dimension_key]:e.target.value}))}>
-                      <option value="">Not rated</option>
-                      {Array.from({length:11},(_,index)=><option value={index} key={index}>{index}/10</option>)}
-                    </select>
-                  </label>
+                  <div className="mhre-rating-control"><span className="mhre-rating-label">RATING</span>
+                    <MagneticHapticRatingSelector label={LABELS[item.dimension_key]??item.dimension_key} value={ratings[item.dimension_key]??""} disabled={!!busy} hapticsEnabled={hapticsEnabled} soundEnabled={soundEnabled} onChange={value=>setRatings(current=>({...current,[item.dimension_key]:value}))}/>
+                  </div>
                 </div>
                 <div className="dew-anchor peer-evolution-anchor">{ratings[item.dimension_key]!==undefined && ratings[item.dimension_key]!=="" ? item.rating_anchors?.[ratings[item.dimension_key]]??"Selected rating" : "Choose a rating to view its Rubric anchor."}</div>
                 <label className="dew-evidence peer-evolution-evidence">EVIDENCE / OBSERVATION
@@ -251,11 +256,9 @@ export default function PeerDailyEvaluationWorkspace({client,teamId,userId}:Prop
                 <p>These additional criteria apply because this teammate has a confirmed IGL assignment. They are separate from the core /80 score.</p>
                 {iglRatedCount<3&&<p className="dew-privacy peer-evolution-privacy">Rate all three IGL criteria before submitting this evaluation. Drafts can still be saved.</p>}
                 {iglCriteria.map(item=><article className="dew-dimension peer-evolution-dimension" key={item.criterion_key}>
-                  <div className="dew-dimension-top peer-evolution-dimension-top"><div><b>{item.title}</b><p>{item.description}</p></div><label>RATING
-                    <select value={iglRatings[item.criterion_key]??""} onChange={e=>setIglRatings(current=>({...current,[item.criterion_key]:e.target.value}))}>
-                      <option value="">Not rated</option>{Array.from({length:11},(_,index)=><option value={index} key={index}>{index}/10</option>)}
-                    </select>
-                  </label></div>
+                  <div className="dew-dimension-top peer-evolution-dimension-top"><div><b>{item.title}</b><p>{item.description}</p></div><div className="mhre-rating-control"><span className="mhre-rating-label">RATING</span>
+                    <MagneticHapticRatingSelector label={item.title} value={iglRatings[item.criterion_key]??""} disabled={!!busy} hapticsEnabled={hapticsEnabled} soundEnabled={soundEnabled} onChange={value=>setIglRatings(current=>({...current,[item.criterion_key]:value}))}/>
+                  </div></div>
                   <div className="dew-anchor peer-evolution-anchor">{iglRatings[item.criterion_key]!==undefined&&iglRatings[item.criterion_key]!==""?item.rating_anchors?.[iglRatings[item.criterion_key]]??"Selected rating":"Choose a rating to view its IGL anchor."}</div>
                 </article>)}
               </section>}
