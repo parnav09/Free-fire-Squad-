@@ -148,7 +148,7 @@ psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f "$ROOT/supabase/migrations/2026120215
 # Seed and publish an isolated IGL rubric for each fixture team before daily snapshots are created.
 psql "$DATABASE_URL" -v ON_ERROR_STOP=1 <<'SQL'
 insert into public.peer_evolution_igl_rubrics(team_id,created_by)
-select id,owner_id from public.teams;
+select id,owner_id from public.teams where id<>'10000000-0000-4000-8000-000000000003';
 insert into public.peer_evolution_igl_rubric_versions(rubric_id,team_id,version_number,title,description,lifecycle_status,created_by)
 select r.id,r.team_id,1,'Peer IGL v1','Independent peer IGL criteria','draft',t.owner_id
 from public.peer_evolution_igl_rubrics r join public.teams t on t.id=r.team_id;
@@ -320,6 +320,16 @@ do $daily_seed_check$
 begin
   if (select count(*) from public.peer_evolution_days where evaluation_date=(now() at time zone 'Asia/Kolkata')::date)<>3 then
     raise exception 'daily seed worker must create one IST evaluation day for every eligible team';
+  end if;
+  if not exists(
+    select 1 from public.peer_evolution_days d
+    join public.peer_evolution_igl_rubric_versions v on v.id=(d.rubric_snapshot->'igl_rubric_snapshot'->>'rubric_version_id')::uuid
+    where d.team_id='10000000-0000-4000-8000-000000000003'
+      and d.evaluation_date=(now() at time zone 'Asia/Kolkata')::date
+      and v.lifecycle_status='active' and v.version_number=1
+      and jsonb_array_length(d.rubric_snapshot->'igl_rubric_snapshot'->'criteria')=3
+  ) then
+    raise exception 'teams without a configured IGL rubric must receive an active versioned default before day creation';
   end if;
   if (select rubric_version_id from public.peer_evolution_days where team_id='10000000-0000-4000-8000-000000000001')
      <> (select id from public.rubric_editor_versions where team_id='10000000-0000-4000-8000-000000000001' and version_number=1) then
