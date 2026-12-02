@@ -1,98 +1,98 @@
 .peer-my-evolution{display:grid;gap:15px;color:#e6edef;background:#05060b;border:1px solid rgba(148,163,184,.12);border-radius:18px;padding:clamp(14px,2vw,24px);min-width:0}
 .peer-my-evolution-header{display:flex;justify-content:space-between;align-items:flex-start;gap:16px}
-.peer-my-evolution-header>div>span{font-size:10px;letter-spacing:.15em;color:#7faea8;font-weight:800}
+.peer-my-evolution-header>div>span{font-size:10px;letter-spacing:.15em;color:#7f9dae;font-weight:800}
 .peer-my-evolution-header h2{font-size:clamp(22px,3vw,30px);margin:5px 0;color:#f0f5f6}
 .peer-my-evolution-header p{font-size:12px;color:#96a6ab;margin:0;line-height:1.5}
 .peer-my-evolution-header>button{min-height:44px;padding:0 14px;border:1px solid #35464c;border-radius:10px;background:#111820;color:#d4e0e2;font-size:12px;font-weight:800}
 .peer-my-evolution-header>button:disabled{opacity:.5}
 .peer-my-evolution-card,.peer-my-evolution-today{background:#090d13;border:1px solid rgba(148,163,184,.12);border-radius:14px;padding:15px;min-width:0}
-.peer-my-evolution-today{display:flex;justify-content:space-between;align-items:center;gap:15px;background:linear-gradient(115deg,rgba(70,112,102,.14),rgba(10,14,20,.95))}
+.peer-my-evolution-today{display:flex;justify-content:space-between;align-items:center;gap:15px;background:linear-gradient(115deg,rgba(70,97,112,.14),rgba(10,14,20,.95))}
 .peer-my-evolution-today small{font-size:9px;letter-spacing:.12em;color:#8ea7a7;font-weight:800}
-.peer-my-evolution-today h3{font-size:30px;margin:6px 0;color:#e7f2ef;font-variant-numeric:tabular-nums}
+.peer-my-evolution-today h3{font-size:30px;margin:6px 0;color:#e7eef2;font-variant-numeric:tabular-nums}
 .peer-my-evolution-today h3 i{font-size:13px;color:#9eafb2;font-style:normal}
 .peer-my-evolution-today p{font-size:11px;color:#95a5aa;margin:0}
-.peer-my-evolution-today>span{font-size:9px;font-weight:800;letter-spacing:.1em;padding:7px 9px;border-radius:20px;color:#9cc7b6;background:#14251f;white-space:nowrap}
+.peer-my-evolution-today>span{font-size:9px;font-weight:800;letter-spacing:.1em;padding:7px 9px;border-radius:20px;color:#9cb7c7;background:#141f25;white-space:nowrap}
 .peer-my-evolution-grid{display:grid;grid-template-columns:minmax(0,1.4fr) minmax(240px,.8fr);gap:14px}
 .peer-my-evolution-card-head{display:flex;justify-content:space-between;align-items:flex-start;gap:12px;margin-bottom:14px}
 .peer-my-evolution-card-head>div{display:grid;gap:4px}
 .peer-my-evolution-card-head b{font-size:11px;letter-spacing:.1em;color:#c2d0d2}
 .peer-my-evolution-card-head small{font-size:10px;color:#87999e;line-height:1.5}
-.peer-my-evolution-card-head>strong{font-size:14px;color:#9fc6bb;white-space:nowrap}
+.peer-my-evolution-card-head>strong{font-size:14px;color:#9fb8c6;white-space:nowrap}
 .peer-my-evolution-toggle{display:flex;gap:4px;padding:3px;border:1px solid #26343b;border-radius:9px;background:#080c11}
 .peer-my-evolution-toggle button{min-width:44px;min-height:44px;border:0;border-radius:7px;background:transparent;color:#89999e;font-size:10px;font-weight:800}
-.peer-my-evolution-toggle button.active{background:#1c3430;color:#b6d5ca}
+.peer-my-evolution-toggle button.active{background:#1c2b34;color:#b6cad5}
 .peer-my-evolution-change{display:grid;gap:5px;padding:12px;border-radius:10px;background:#0e151b}
 .peer-my-evolution-change small,.peer-my-evolution-insights small,.peer-my-evolution-goal>small{font-size:9px;letter-spacing:.1em;color:#8fa2a7;font-weight:800}
-.peer-my-evolution-change strong{font-size:22px;color:#e5efed;font-variant-numeric:tabular-nums}
+.peer-my-evolution-change strong{font-size:22px;color:#e5ebef;font-variant-numeric:tabular-nums}
 .peer-my-evolution-insights{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:12px}
 .peer-my-evolution-insights>div{display:grid;gap:5px;padding:9px;border:1px solid rgba(148,163,184,.1);border-radius:9px;min-width:0}
-.peer-my-evolution-insights b{font-size:11px;color:#d4e0e1;overflow-wrap:anywhere}
+.peer-my-evolution-insights b{font-size:11px;color:#d4dce1;overflow-wrap:anywhere}
 .peer-my-evolution-series{display:flex;gap:7px;overflow:auto;margin-top:12px;padding-bottom:3px}
 .peer-my-evolution-series>div{display:grid;gap:4px;min-width:54px;text-align:center;padding:7px 5px;border-radius:8px;background:#111820}
 .peer-my-evolution-series span{font-size:9px;color:#89999e}
-.peer-my-evolution-series b{font-size:11px;color:#c4d9d3}
-.peer-my-evolution-goal h3{font-size:19px;color:#e3eeeb;margin:7px 0 12px}
+.peer-my-evolution-series b{font-size:11px;color:#c4d1d9}
+.peer-my-evolution-goal h3{font-size:19px;color:#e3eaee;margin:7px 0 12px}
 .peer-my-evolution-goal p{font-size:12px;color:#9ba9ad;line-height:1.5}
-.peer-my-evolution-goal p b{color:#d5e2df}
+.peer-my-evolution-goal p b{color:#d5dde2}
 .peer-my-evolution-muted{font-size:12px;color:#93a2a7;line-height:1.6}
 .peer-my-evolution-history{display:flex;gap:8px;overflow:auto;padding-bottom:3px}
 .peer-my-evolution-history button{display:grid;gap:5px;min-width:120px;min-height:44px;padding:10px;border:1px solid #28363c;border-radius:10px;background:#0d1218;color:#c9d6d8;text-align:left}
-.peer-my-evolution-history button.active{border-color:#719d93;background:#14211f}
+.peer-my-evolution-history button.active{border-color:#718d9d;background:#141c21}
 .peer-my-evolution-history button span{font-size:10px;color:#91a1a5}
-.peer-my-evolution-history button b{font-size:12px;color:#d7e7e2}
+.peer-my-evolution-history button b{font-size:12px;color:#d7e1e7}
 .peer-my-evolution-dimensions{display:grid;grid-template-columns:1fr 1fr;gap:12px 18px}
 .peer-my-evolution-dimensions>div{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:6px;align-items:center}
 .peer-my-evolution-dimensions span{font-size:11px;color:#aebdc0;overflow-wrap:anywhere}
-.peer-my-evolution-dimensions strong{font-size:11px;color:#dbe8e5;font-variant-numeric:tabular-nums}
+.peer-my-evolution-dimensions strong{font-size:11px;color:#dbe3e8;font-variant-numeric:tabular-nums}
 .peer-my-evolution-dimensions i{grid-column:1/-1;height:5px;border-radius:20px;background:#1c272d;overflow:hidden}
-.peer-my-evolution-dimensions i span{display:block;height:100%;border-radius:20px;background:#76a99c}
+.peer-my-evolution-dimensions i span{display:block;height:100%;border-radius:20px;background:#7696a9}
 .peer-my-evolution-themes{display:flex;align-items:center;flex-wrap:wrap;gap:7px;margin-top:17px;padding-top:14px;border-top:1px solid rgba(148,163,184,.1)}
 .peer-my-evolution-themes>b{font-size:9px;letter-spacing:.1em;color:#91a4a8;margin-right:4px}
-.peer-my-evolution-themes>span{padding:6px 8px;border-radius:20px;background:#14201f;color:#a9c9c0;font-size:10px}
+.peer-my-evolution-themes>span{padding:6px 8px;border-radius:20px;background:#141c20;color:#a9bdc9;font-size:10px}
 .peer-my-evolution-themes>small{font-size:10px;color:#839399}
 .peer-my-evolution-coaching{margin-top:18px;padding-top:14px;border-top:1px solid rgba(148,163,184,.1)}
 .peer-my-evolution-coaching article{padding:12px 0;border-top:1px solid rgba(148,163,184,.08)}
 .peer-my-evolution-coaching article>div{display:flex;justify-content:space-between;gap:12px}
-.peer-my-evolution-coaching article>div b{font-size:12px;color:#d8e4e2}
-.peer-my-evolution-coaching article>div span{font-size:10px;color:#a7c8bd}
+.peer-my-evolution-coaching article>div b{font-size:12px;color:#d8e0e4}
+.peer-my-evolution-coaching article>div span{font-size:10px;color:#a7bcc8}
 .peer-my-evolution-coaching article p{font-size:11px;line-height:1.6;color:#b2c0c2;margin:7px 0}
 .peer-my-evolution-coaching article small{display:block;font-size:10px;line-height:1.5;color:#8e9ea3}
-.peer-my-evolution-coaching article strong{color:#c5d9d2}
+.peer-my-evolution-coaching article strong{color:#c5d2d9}
 .peer-my-evolution-empty{padding:26px 18px;text-align:center;border:1px dashed #35434a;border-radius:13px;color:#a2b0b4;font-size:13px;line-height:1.6}
-.peer-my-evolution-empty b{color:#e0e9e9}
+.peer-my-evolution-empty b{color:#e0e6e9}
 .peer-my-evolution-empty p{max-width:560px;margin:7px auto 0;color:#8fa0a5;font-size:12px}
 .peer-my-evolution-error{padding:11px 13px;border:1px solid rgba(202,131,112,.3);border-radius:10px;color:#e3b3a5;background:rgba(202,131,112,.08);font-size:12px}
 @media(max-width:760px){.peer-my-evolution-grid{grid-template-columns:minmax(0,1fr)}}
 @media(max-width:480px){.peer-my-evolution{padding:12px}.peer-my-evolution-header{flex-direction:column}.peer-my-evolution-today{align-items:flex-start;flex-direction:column}.peer-my-evolution-dimensions{grid-template-columns:minmax(0,1fr)}.peer-my-evolution-insights{grid-template-columns:1fr 1fr}.peer-my-evolution-card{padding:12px}}
 
-.peer-my-evolution-back{display:block;min-height:44px;width:fit-content;margin:0 0 12px;padding:7px 10px;border:1px solid #34454a;border-radius:8px;background:#10171c;color:#b9cfca;font-size:10px;font-weight:800}
-.peer-my-evolution-detail-score{font-size:22px;color:#a9d0c4;white-space:nowrap;font-variant-numeric:tabular-nums}
+.peer-my-evolution-back{display:block;min-height:44px;width:fit-content;margin:0 0 12px;padding:7px 10px;border:1px solid #34454a;border-radius:8px;background:#10171c;color:#b9c7cf;font-size:10px;font-weight:800}
+.peer-my-evolution-detail-score{font-size:22px;color:#a9c2d0;white-space:nowrap;font-variant-numeric:tabular-nums}
 .peer-my-evolution-dimensions>div>small{grid-column:1/-1;font-size:10px;line-height:1.5;color:#87999e}
 .peer-my-evolution-comparison{display:grid;gap:10px;margin-top:17px;padding-top:14px;border-top:1px solid rgba(148,163,184,.1)}
 .peer-my-evolution-comparison>b{font-size:9px;letter-spacing:.1em;color:#91a4a8}
-.peer-my-evolution-comparison>strong{font-size:18px;color:#b5d2c9}
+.peer-my-evolution-comparison>strong{font-size:18px;color:#b5c7d2}
 .peer-my-evolution-comparison>div{display:grid;grid-template-columns:1fr 1fr;gap:7px}
 .peer-my-evolution-comparison>div span{display:flex;justify-content:space-between;gap:7px;padding:7px;border-radius:7px;background:#10171d;font-size:10px;color:#9eafb2}
-.peer-my-evolution-comparison>div b{color:#c6d9d2}
+.peer-my-evolution-comparison>div b{color:#c6d2d9}
 .peer-my-evolution-snapshot{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:9px}
 .peer-my-evolution-snapshot>div{display:grid;gap:6px;padding:10px;border:1px solid rgba(148,163,184,.1);border-radius:9px;background:#0d141a;min-width:0}
 .peer-my-evolution-snapshot small{font-size:9px;letter-spacing:.08em;color:#8b9da2}
-.peer-my-evolution-snapshot b{font-size:11px;color:#d2e0dd;overflow-wrap:anywhere}
+.peer-my-evolution-snapshot b{font-size:11px;color:#d2dbe0;overflow-wrap:anywhere}
 .peer-my-evolution-dimension-trends{display:grid;grid-template-columns:1fr 1fr;gap:7px;margin-top:14px}
 .peer-my-evolution-dimension-trends>b{grid-column:1/-1;font-size:9px;letter-spacing:.1em;color:#91a4a8}
 .peer-my-evolution-dimension-trends>div{display:flex;justify-content:space-between;gap:8px;padding:7px;border-radius:7px;background:#10171d}
 .peer-my-evolution-dimension-trends span{font-size:10px;color:#aebdc0}
-.peer-my-evolution-dimension-trends strong{font-size:10px;color:#c6d9d2}
-.peer-my-evolution-history button small{font-size:9px;color:#91b6aa}
- .peer-my-evolution-today>button{min-height:44px;padding:0 12px;border:1px solid #50776d;border-radius:9px;background:#15231f;color:#c5dfd6;font-size:10px;font-weight:800;white-space:nowrap}
+.peer-my-evolution-dimension-trends strong{font-size:10px;color:#c6d2d9}
+.peer-my-evolution-history button small{font-size:9px;color:#91a8b6}
+ .peer-my-evolution-today>button{min-height:44px;padding:0 12px;border:1px solid #506977;border-radius:9px;background:#151e23;color:#c5d5df;font-size:10px;font-weight:800;white-space:nowrap}
 .peer-my-evolution-coaching-overview{display:grid;grid-template-columns:1fr 1fr;gap:10px}
 .peer-my-evolution-coaching-overview article{padding:11px;border:1px solid rgba(148,163,184,.1);border-radius:9px;background:#0d141a}
-.peer-my-evolution-coaching-overview article>b{font-size:11px;color:#d5e4df}
+.peer-my-evolution-coaching-overview article>b{font-size:11px;color:#d5dfe4}
 .peer-my-evolution-coaching-overview article p{font-size:11px;line-height:1.5;color:#b3c0c2}
 .peer-my-evolution-coaching-overview article small{font-size:10px;line-height:1.5;color:#8fa6a0}
 @media(max-width:640px){.peer-my-evolution-snapshot{grid-template-columns:1fr}.peer-my-evolution-coaching-overview{grid-template-columns:1fr}.peer-my-evolution-today{align-items:flex-start;flex-direction:column}.peer-my-evolution-detail-page .peer-my-evolution-header{flex-direction:row}.peer-my-evolution-detail-score{font-size:18px}}
 
-.peer-my-evolution :is(button,input,select,textarea):focus-visible{outline:2px solid #8fc8b8;outline-offset:2px}
+.peer-my-evolution :is(button,input,select,textarea):focus-visible{outline:2px solid #8fb3c8;outline-offset:2px}
 
 /* Squad OS design-system restoration: use the established onyx/navy surfaces and cyan/violet accents. */
 .peer-my-evolution{color:#f3f5ff;background:var(--panel);border-color:var(--line);border-radius:18px}
@@ -105,7 +105,7 @@
 .peer-my-evolution-today small{color:var(--cyan)}
 .peer-my-evolution-today h3{color:#f3f5ff}
 .peer-my-evolution-today h3 i,.peer-my-evolution-today p{color:var(--muted)}
-.peer-my-evolution-today>span{background:#14251f;color:#79d9b2}
+.peer-my-evolution-today>span{background:#141f25;color:#79b6d9}
 .peer-my-evolution-card-head b{color:#e7eaff}
 .peer-my-evolution-card-head small{color:var(--muted)}
 .peer-my-evolution-card-head>strong{color:var(--cyan)}
@@ -113,3 +113,20 @@
 .peer-my-evolution-toggle button{color:#8995b2}
 .peer-my-evolution-toggle button.active{background:linear-gradient(120deg,#263c68,#45326f);color:#eef0ff}
 .peer-my-evolution :is(button,input,select,textarea):focus-visible{outline:2px solid var(--cyan);outline-offset:2px;box-shadow:0 0 0 3px rgba(105,217,239,.16)}
+
+
+/* Consistent Squad OS interaction geometry across all Daily Evolution surfaces. */
+.peer-evolution-shell button,.peer-evolution-operations button,.peer-my-evolution button{
+ box-sizing:border-box;min-width:44px;min-height:44px;max-width:100%;line-height:1.35;overflow-wrap:anywhere;
+}
+.peer-evolution-shell :is(input,select,textarea),.peer-evolution-operations :is(input,select,textarea),.peer-my-evolution :is(input,select,textarea){
+ box-sizing:border-box;max-width:100%;min-width:0;
+}
+.peer-evolution-shell :where(button,a,input,select,textarea,[tabindex]):focus-visible,
+.peer-evolution-operations :where(button,a,input,select,textarea,[tabindex]):focus-visible,
+.peer-my-evolution :where(button,a,input,select,textarea,[tabindex]):focus-visible{
+ outline:2px solid var(--cyan);outline-offset:2px;box-shadow:0 0 0 3px rgba(105,217,239,.16);
+}
+.peer-evolution-shell :where(.peer-evolution-layout,.peer-evolution-form,.peer-evolution-roster,.peer-evolution-dimension),
+.peer-evolution-operations :where(.peer-operations-card,.peer-operations-slot,.peer-operations-push-control),
+.peer-my-evolution :where(.peer-my-evolution-grid,.peer-my-evolution-card,.peer-my-evolution-snapshot,.peer-my-evolution-insights){min-width:0}
