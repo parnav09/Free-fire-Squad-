@@ -33,7 +33,7 @@ create or replace function public.peer_evolution_guard_submitted_immutability()
 returns trigger
 language plpgsql
 set search_path = ''
-as $
+as $submitted_guard$
 begin
   if old.status = 'submitted' then
     if tg_op = 'DELETE'
@@ -46,7 +46,7 @@ begin
   if tg_op = 'DELETE' then return old; end if;
   return new;
 end;
-$;
+$submitted_guard$;
 
 drop trigger if exists peer_evolution_submissions_final_immutable on public.peer_evolution_submissions;
 create trigger peer_evolution_submissions_final_immutable
