@@ -5,6 +5,7 @@ import "../../src/styles.css";
 import "../../src/styles/foundation.css";
 import PeerDailyEvaluationWorkspace from "../../src/components/PeerDailyEvaluationWorkspace";
 import PeerMyEvolutionDashboard from "../../src/components/PeerMyEvolutionDashboard";
+import PeerIglRubricStudio from "../../src/components/PeerIglRubricStudio";
 
 const teamId="10000000-0000-4000-8000-000000000001";
 const userId="20000000-0000-4000-8000-000000000001";
@@ -41,4 +42,15 @@ const client:any={rpc:async(name:string,args:any={})=>{
 (window as any).__peerRemoveDimension=(key:string)=>{delete today.dimension_averages[key];for(const report of history)delete report.dimension_averages[key];for(const report of trends.reports)delete report.dimension_averages[key];};
 document.body.style.cssText="margin:0;background:#05060b;color:#e7edf0;font-family:Inter,system-ui,sans-serif";
 const root=ReactDOM.createRoot(document.getElementById("root")!);
-root.render(<React.StrictMode><main style={{display:"grid",gap:20,padding:16,minWidth:0}}><PeerDailyEvaluationWorkspace client={client} teamId={teamId} userId={userId}/><PeerMyEvolutionDashboard client={client} teamId={teamId} userId={userId}/></main></React.StrictMode>);
+const showIglStudio=new URLSearchParams(window.location.search).get("igl")==="1";
+if(showIglStudio){
+ const iglVersion={id:"igl-version-1",rubric_id:"igl-rubric-1",version_number:1,title:"IGL Performance Criteria",description:"Versioned peer-evaluation standards for confirmed Primary and Secondary IGLs.",lifecycle_status:"active",created_at:"2026-12-02T00:00:00.000Z"};
+ const iglCriteria=["call_quality","tactical_direction","accountability_review"].map((key,index)=>({criterion_key:key,title:["Call Quality","Tactical Direction","Accountability & Review"][index],description:["Clarity, timing, brevity and usefulness of calls; communicates information teammates can act on.","Quality of rotation, positioning, engagement and disengagement direction; adapts plans to zone, resources and opponent pressure.","Owns decisions and outcomes, reviews calls honestly, accepts feedback and converts lessons into clear next-match adjustments."][index],rating_anchors:Object.fromEntries(Array.from({length:11},(_,n)=>[String(n),`Anchor ${n}: ${["No usable evidence; the behaviour was absent or actively disrupted the team.","Very rarely demonstrated; calls or actions were usually unclear or mistimed.","Inconsistent and frequently incomplete; teammates often lacked usable direction.","Below the expected standard; important information or follow-through was often missing.","Developing; some useful moments, but reliability and timing remain inconsistent.","Meets a basic standard in routine situations; harder situations still expose gaps.","Usually effective; information and decisions are clear in most situations.","Strong and dependable; adapts well and helps teammates act with confidence.","Very strong; consistently improves team coordination under pressure.","Excellent; precise, timely and adaptable performance across difficult situations.","Exceptional; consistently sets the team standard and creates clear positive impact."][n]}.`])),sort_order:index+1}));
+ const iglClient:any={auth:{getUser:async()=>({data:{user:{id:userId}},error:null})},from:(table:string)=>{
+  const q:any={select:()=>q,eq:()=>q,order:async()=>({data:table==="peer_evolution_igl_rubric_versions"?[iglVersion]:table==="peer_evolution_igl_criteria"?iglCriteria:null,error:null}),maybeSingle:async()=>({data:table==="peer_evolution_igl_rubrics"?{id:"igl-rubric-1"}:null,error:null})};
+  return q;
+ }};
+ root.render(<React.StrictMode><main style={{display:"grid",gap:20,padding:16,minWidth:0}}><PeerIglRubricStudio client={iglClient} teamId={teamId} membershipRole="owner"/></main></React.StrictMode>);
+}else{
+ root.render(<React.StrictMode><main style={{display:"grid",gap:20,padding:16,minWidth:0}}><PeerDailyEvaluationWorkspace client={client} teamId={teamId} userId={userId}/><PeerMyEvolutionDashboard client={client} teamId={teamId} userId={userId}/></main></React.StrictMode>);
+}
