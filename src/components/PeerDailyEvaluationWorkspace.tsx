@@ -153,7 +153,7 @@ export default function PeerDailyEvaluationWorkspace({client,teamId,userId}:Prop
         if(result.error)throw result.error;
       };
       if(isIglTarget){
-        await saveCore("draft");
+        if(selected.status!=="submitted")await saveCore("draft");
         const iglPayload=Object.fromEntries(Object.entries(iglRatings).filter(([,value])=>value!=="").map(([key,value])=>[key,Number(value)]));
         const iglSave=await client.rpc("peer_evolution_save_igl_ratings",{p_assignment_id:selected.assignment_id,p_igl_ratings:iglPayload});
         if(iglSave.error)throw iglSave.error;
