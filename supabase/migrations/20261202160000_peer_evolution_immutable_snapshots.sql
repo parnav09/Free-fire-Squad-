@@ -1,31 +1,88 @@
--- Task 2: database-enforced immutability for peer Daily Evolution snapshots.
--- Safe to apply after the Part 1 and versioned IGL rubric migrations.
--- This migration does not touch the legacy Daily Evolution workflow.
+-- Database-level immutability for peer Daily Evolution history.
+-- Apply after 20261202150000_peer_evolution_igl_rubric.sql.
+-- Day snapshots contain the complete roster/role assignment, core rubric,
+-- role weights and the versioned IGL rubric overlay.
 
--- The core migration already blocks UPDATE on day snapshots and assignments.
--- Add the missing DELETE guards so historical roster/role/rubric snapshots cannot
--- be removed through a privileged application path.
+create or replace function public.peer_evolution_guard_historical_delete()
+returns trigger
+language plpgsql
+set search_path = ''
+as $$
+begin
+  raise exception 'peer_evolution_historical_snapshot_cannot_be_deleted'
+    using errcode = '55000';
+end;
+$$;
+
+-- UPDATE is already rejected by the Part 1 day/assignment triggers.
+-- These DELETE guards close the remaining direct database mutation path.
 drop trigger if exists peer_evolution_days_no_delete on public.peer_evolution_days;
 create trigger peer_evolution_days_no_delete
 before delete on public.peer_evolution_days
-for each row execute function public.peer_evolution_guard_snapshot_update();
+for each row execute function public.peer_evolution_guard_historical_delete();
 
 drop trigger if exists peer_evolution_assignments_no_delete on public.peer_evolution_assignments;
 create trigger peer_evolution_assignments_no_delete
 before delete on public.peer_evolution_assignments
-for each row execute function public.peer_evolution_guard_snapshot_update();
+for each row execute function public.peer_evolution_guard_historical_delete();
 
--- Rubric identity and historical versions are referenced by immutable snapshots.
--- Draft versions may still be edited through the existing guarded workflow, but
--- version rows and rubric identities themselves cannot be deleted once created.
+-- A submitted evaluation is a final record. Drafts remain editable; a draft
+-- may transition to submitted through the existing validated save RPC.
+create or replace function public.peer_evolution_guard_submitted_immutability()
+returns trigger
+language plpgsql
+set search_path = ''
+as $$
+begin
+  if tg_op = 'DELETE' then
+    if old.status = 'submitted' then
+      raise exception 'peer_evolution_submitted_record_is_immutable'
+        using errcode = '55000';
+    end if;
+    return old;
+  end if;
+
+  if old.status = 'submitted' then
+    raise exception 'peer_evolution_submitted_record_is_immutable'
+      using errcode = '55000';
+  end if;
+
+  return new;
+end;
+$$;
+
+drop trigger if exists peer_evolution_submissions_final_immutable on public.peer_evolution_submissions;
+create trigger peer_evolution_submissions_final_immutable
+before update or delete on public.peer_evolution_submissions
+for each row execute function public.peer_evolution_guard_submitted_immutability();
+
+-- Report snapshots are derived historical outputs and must not be rewritten
+-- or removed independently of their source evaluation day.
+drop trigger if exists peer_evolution_report_snapshots_no_delete on public.peer_evolution_report_snapshots;
+create trigger peer_evolution_report_snapshots_no_delete
+before delete on public.peer_evolution_report_snapshots
+for each row execute function public.peer_evolution_guard_historical_delete();
+
+revoke all on function public.peer_evolution_guard_historical_delete()
+  from public, anon, authenticated;
+revoke all on function public.peer_evolution_guard_submitted_immutability()
+  from public, anon, authenticated;
+
+comment on function public.peer_evolution_guard_historical_delete() is
+  'Rejects direct deletion of immutable peer-evolution day, assignment and report history.';
+comment on function public.peer_evolution_guard_submitted_immutability() is
+  'Prevents updates or deletion after a peer evaluation has been submitted; drafts remain editable.';
+
+
+-- Preserve the IGL rubric identity/version deletion guards from Task 1.
 create or replace function public.peer_evolution_igl_guard_rubric_delete()
 returns trigger
 language plpgsql
-set search_path=''
+set search_path = ''
 as $$
 begin
   raise exception 'peer_evolution_igl_rubric_history_is_immutable'
-    using errcode='55000';
+    using errcode = '55000';
 end;
 $$;
 
@@ -39,7 +96,6 @@ create trigger peer_evolution_igl_rubric_version_no_delete
 before delete on public.peer_evolution_igl_rubric_versions
 for each row execute function public.peer_evolution_igl_guard_rubric_delete();
 
-revoke all on function public.peer_evolution_igl_guard_rubric_delete() from public,anon,authenticated;
-
+revoke all on function public.peer_evolution_igl_guard_rubric_delete() from public, anon, authenticated;
 comment on function public.peer_evolution_igl_guard_rubric_delete() is
   'Prevents deletion of IGL rubric identities and historical versions referenced by immutable daily snapshots.';
