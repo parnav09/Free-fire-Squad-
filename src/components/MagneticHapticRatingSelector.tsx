@@ -155,7 +155,13 @@ export default function MagneticHapticRatingSelector({
     lastTickIndexRef.current = selected;
     lastLockIndexRef.current = selected;
     setPreview(selected);
-    if (selected !== null) centerIndex(selected, "auto");
+    if (selected === null) {
+      lastTickIndexRef.current = 5;
+      lastLockIndexRef.current = 5;
+      centerIndex(5, "auto");
+      return;
+    }
+    centerIndex(selected, "auto");
   }, [centerIndex, selected]);
 
   useEffect(() => () => {
