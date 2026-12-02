@@ -1306,6 +1306,21 @@ select public.peer_evolution_run_reminders(
   (date_trunc('minute',now() at time zone 'Asia/Kolkata')::time+interval '2 minutes')::time
 );
 
+-- A saved schedule edit/disable must cancel queued work before the push worker can claim it.
+insert into public.peer_evolution_reminder_deliveries(
+  day_id,team_id,evaluator_user_id,slot_key,scheduled_local_time,push_status,push_next_attempt_at
+)
+select d.id,d.team_id,'20000000-0000-4000-8000-000000000004','slot_2',time '15:00','pending',now()
+from public.peer_evolution_days d
+where d.team_id='10000000-0000-4000-8000-000000000001'
+order by d.evaluation_date desc limit 1
+on conflict(day_id,evaluator_user_id,slot_key) do update
+set push_status='pending',push_next_attempt_at=now();
+
+update public.peer_evolution_reminder_settings
+set slot_2_enabled=false
+where team_id='10000000-0000-4000-8000-000000000001';
+
 do $push_queue$
 begin
   if (select count(*) from public.peer_evolution_reminder_deliveries
@@ -1322,6 +1337,12 @@ begin
       and d.slot_key='slot_3'
       and d.evaluator_user_id in ('20000000-0000-4000-8000-000000000003','20000000-0000-4000-8000-000000000004')
   ) then raise exception 'successful push subscription must not also create an immediate in-app duplicate'; end if;
+  if (select push_status from public.peer_evolution_reminder_deliveries
+      where team_id='10000000-0000-4000-8000-000000000001'
+        and evaluator_user_id='20000000-0000-4000-8000-000000000004'
+        and slot_key='slot_2')<>'cancelled' then
+    raise exception 'disabled reminder slot must cancel its queued push before claim';
+  end if;
   if has_table_privilege('authenticated','peer_private.peer_evolution_push_subscriptions','SELECT')
      or has_table_privilege('service_role','peer_private.peer_evolution_push_subscriptions','SELECT')
      or has_schema_privilege('service_role','peer_private','USAGE') then
@@ -1419,6 +1440,51 @@ begin
   end if;
 end;
 $push_final$;
+-- A provider 404/410 permanent failure removes the expired subscription and
+-- immediately creates one in-app fallback instead of retrying a dead endpoint.
+update public.peer_evolution_reminder_deliveries
+set push_status='pending',push_next_attempt_at=now()
+where team_id='10000000-0000-4000-8000-000000000001'
+  and evaluator_user_id='20000000-0000-4000-8000-000000000004'
+  and slot_key='slot_3';
+set role service_role;
+do $push_expired_endpoint$
+declare claimed jsonb;
+begin
+  claimed:=public.peer_evolution_claim_push_deliveries(20);
+  if jsonb_array_length(claimed)<>1 then
+    raise exception 'expired endpoint test should claim only the reset delivery: %',claimed;
+  end if;
+  perform public.peer_evolution_record_push_result(
+    ((claimed->0)->>'delivery_id')::uuid,false,'simulated provider 410',true
+  );
+end;
+$push_expired_endpoint$;
+reset role;
+set role postgres;
+do $push_expired_check$
+begin
+  if exists(select 1 from peer_private.peer_evolution_push_subscriptions
+    where team_id='10000000-0000-4000-8000-000000000001'
+      and user_id='20000000-0000-4000-8000-000000000004') then
+    raise exception 'expired push endpoint must be removed from subscription vault';
+  end if;
+  if (select push_status from public.peer_evolution_reminder_deliveries
+      where team_id='10000000-0000-4000-8000-000000000001'
+        and evaluator_user_id='20000000-0000-4000-8000-000000000004'
+        and slot_key='slot_3')<>'fallback' then
+    raise exception 'expired push endpoint must transition to in-app fallback';
+  end if;
+  if (select count(*) from public.peer_evolution_in_app_notifications n
+      join public.peer_evolution_reminder_deliveries d on d.id=n.delivery_id
+      where d.team_id='10000000-0000-4000-8000-000000000001'
+        and d.evaluator_user_id='20000000-0000-4000-8000-000000000004'
+        and d.slot_key='slot_3')<>1 then
+    raise exception 'expired endpoint must create exactly one in-app fallback';
+  end if;
+end;
+$push_expired_check$;
+
 -- If the transport/Vault scheduler is absent, pending Web Push reminders must
 -- immediately fall back to one private in-app notification rather than remain stuck.
 insert into public.peer_evolution_reminder_deliveries(
