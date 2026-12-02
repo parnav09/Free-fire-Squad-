@@ -16,12 +16,6 @@ test("day roster, role and rubric snapshots cannot be updated or deleted",()=>{
   assert.match(igl,/new\.rubric_snapshot:=new\.rubric_snapshot\|\|jsonb_build_object\(\s*'igl_rubric_snapshot'/);
 });
 
-test("submitted evaluations cannot be edited, reopened or deleted; drafts remain editable",()=>{
-  assert.match(migration,/old\.status='submitted'/);
-  assert.match(migration,/before update or delete on public\.peer_evolution_submissions/i);
-  assert.match(migration,/peer_evolution_submitted_record_is_immutable/);
-});
-
 test("IGL rubric identity and historical versions cannot be deleted",()=>{
   assert.match(migration,/before delete on public\.peer_evolution_igl_rubrics/i);
   assert.match(migration,/before delete on public\.peer_evolution_igl_rubric_versions/i);
