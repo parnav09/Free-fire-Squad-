@@ -87,6 +87,22 @@ test("browser push permission, subscribe/unsubscribe and service-worker display 
   assert.match(config,/verify_jwt = false/);
 });
 
+
+test("edited or disabled reminder slots cancel queued push work before delivery",()=>{
+  assert.match(migration,/not exists\(\s*select 1\s*from public\.peer_evolution_reminder_settings rs[\s\S]*?when 'slot_1' then rs\.slot_1_enabled and rs\.slot_1_time=rd\.scheduled_local_time[\s\S]*?when 'slot_2' then rs\.slot_2_enabled and rs\.slot_2_time=rd\.scheduled_local_time[\s\S]*?when 'slot_3' then rs\.slot_3_enabled and rs\.slot_3_time=rd\.scheduled_local_time/i);
+  assert.match(migration,/set push_status='cancelled',push_next_attempt_at=null,push_claimed_at=null/i);
+  assert.match(reminderMigration,/timezone text not null default 'Asia\/Kolkata' check\(timezone='Asia\/Kolkata'\)/);
+  assert.match(reminderMigration,/unique\(day_id,evaluator_user_id,slot_key\)/);
+  assert.match(reminderMigration,/v_now_local time := coalesce\(p_now_local,date_trunc\('minute',now\(\) at time zone 'Asia\/Kolkata'\)::time\)/);
+});
+
+test("expired Web Push endpoints are removed and fall back to one in-app reminder",()=>{
+  assert.match(edge,/statusCode === 404 \|\| statusCode === 410/);
+  assert.match(edge,/p_permanent_failure: permanent/);
+  assert.match(migration,/if p_permanent_failure then[\s\S]*?delete from peer_private\.peer_evolution_push_subscriptions[\s\S]*?if p_permanent_failure or v_delivery\.push_attempts>=4 then[\s\S]*?push_status='fallback'/);
+  assert.match(migration,/on conflict\(delivery_id\) do nothing/);
+});
+
 test("private VAPID credentials are not present in frontend or checked-in environment files",()=>{
   assert.match(operations,/VITE_WEB_PUSH_VAPID_PUBLIC_KEY/);
   assert.doesNotMatch(operations,/VAPID_PRIVATE_KEY|CRON_SECRET|SERVICE_ROLE_KEY/);
