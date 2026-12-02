@@ -2,11 +2,13 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import {readFile} from "node:fs/promises";
 
-const [migration,studio,workspace,reportMigration]=await Promise.all([
+const [migration,studio,workspace,reportMigration,immutableMigration,coreMigration]=await Promise.all([
  readFile(new URL("../supabase/migrations/20261202150000_peer_evolution_igl_rubric.sql",import.meta.url),"utf8"),
  readFile(new URL("../src/components/PeerIglRubricStudio.tsx",import.meta.url),"utf8"),
  readFile(new URL("../src/components/PeerDailyEvaluationWorkspace.tsx",import.meta.url),"utf8"),
- readFile(new URL("../supabase/migrations/20261202110000_peer_daily_evolution_reports_coaching.sql",import.meta.url),"utf8")
+ readFile(new URL("../supabase/migrations/20261202110000_peer_daily_evolution_reports_coaching.sql",import.meta.url),"utf8"),
+ readFile(new URL("../supabase/migrations/20261202160000_peer_evolution_immutable_snapshots.sql",import.meta.url),"utf8"),
+ readFile(new URL("../supabase/migrations/20261202100000_peer_daily_evolution_part_1.sql",import.meta.url),"utf8")
 ]);
 
 test("IGL criteria use isolated peer-evolution tables, not legacy Owner/Coach/IGL storage",()=>{
@@ -53,4 +55,24 @@ test("Rubric Studio supports draft creation, version selection and active public
 test("historical report builder carries the day rubric snapshot and role snapshot",()=>{
  assert.match(reportMigration,/v_day\.rubric_snapshot/);
  assert.match(reportMigration,/v_role/);
+});
+
+
+test("historical day, assignment and report snapshots reject database DELETE",()=>{
+ assert.match(immutableMigration,/peer_evolution_days_no_delete/);
+ assert.match(immutableMigration,/peer_evolution_assignments_no_delete/);
+ assert.match(immutableMigration,/peer_evolution_report_snapshots_no_delete/);
+ assert.match(coreMigration,/peer_evolution_guard_snapshot_update/);
+});
+
+test("submitted peer evaluations cannot be updated or deleted while drafts remain editable",()=>{
+ assert.match(immutableMigration,/peer_evolution_submitted_record_immutable/);
+ assert.match(immutableMigration,/old\.status='submitted'/);
+ assert.match(immutableMigration,/peer_evolution_submitted_record_is_immutable/);
+});
+
+test("IGL rubric identities and version rows cannot be deleted from historical snapshots",()=>{
+ assert.match(immutableMigration,/peer_evolution_igl_rubric_identity_no_delete/);
+ assert.match(immutableMigration,/peer_evolution_igl_rubric_version_no_delete/);
+ assert.match(immutableMigration,/peer_evolution_igl_rubric_history_is_immutable/);
 });
