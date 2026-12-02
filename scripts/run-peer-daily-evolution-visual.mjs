@@ -73,7 +73,7 @@ try{
     await rosterPage.goto(base+"?roster="+rosterSize,{waitUntil:"networkidle"});
     await rosterPage.locator(".peer-evolution-shell").waitFor({state:"visible"});
     assert.equal(await rosterPage.locator(".peer-evolution-roster button").count(),rosterSize-1,rosterSize+"-player team must show exactly N-1 teammate targets");
-    assert.equal(await rosterPage.locator(".peer-evolution-dimension select").count(),8,rosterSize+"-player team must retain all eight core dimensions");
+    assert.equal(await rosterPage.locator(".peer-evolution-dimension .mhre-rail[role=slider]").count(),8,rosterSize+"-player team must retain all eight magnetic rating controls");
     const rosterMetrics=await rosterPage.evaluate(()=>({width:window.innerWidth,documentWidth:document.documentElement.scrollWidth,bodyWidth:document.body.scrollWidth,shortButtons:[...document.querySelectorAll(".peer-evolution-shell button")].filter(el=>el.getBoundingClientRect().width<44||el.getBoundingClientRect().height<44).length}));
     assert.ok(rosterMetrics.documentWidth<=rosterMetrics.width+1&&rosterMetrics.bodyWidth<=rosterMetrics.width+1,rosterSize+"-player roster overflows on Android-width screen: "+JSON.stringify(rosterMetrics));
     assert.equal(rosterMetrics.shortButtons,0,rosterSize+"-player roster has undersized target buttons");
