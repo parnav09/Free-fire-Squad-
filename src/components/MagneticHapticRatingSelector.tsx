@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { CSSProperties, KeyboardEvent } from "react";
+import "./MagneticHapticRatingSelector.css";
 
 type Props = {
   value: string;
@@ -145,6 +146,8 @@ export default function MagneticHapticRatingSelector({
 
   useEffect(() => {
     lastCommittedIndexRef.current = selected;
+    lastTickIndexRef.current = selected;
+    lastLockIndexRef.current = selected;
     setPreview(selected);
     if (selected !== null) centerIndex(selected, "auto");
   }, [centerIndex, selected]);
@@ -214,7 +217,7 @@ export default function MagneticHapticRatingSelector({
                 className={`mhre-number ${selected === index ? "is-selected" : ""} ${preview === index ? "is-preview" : ""}`}
                 data-rating-index={index}
                 key={index}
-                style={{ "--mhre-distance": Math.min(distance, 4) } as CSSProperties}
+                style={{ "--mhre-distance": Math.min(distance, 4), "--mhre-opacity": Math.max(0.36, 1 - distance * 0.14), "--mhre-scale": Math.max(0.82, 1 - distance * 0.045) } as CSSProperties}
               >
                 {index}
               </span>
