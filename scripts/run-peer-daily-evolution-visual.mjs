@@ -92,7 +92,7 @@ try{
     assert.equal(await studio.locator(".peer-igl-criterion").count(),3,viewport.name+" must show all three versioned IGL criteria");
     assert.equal(await studio.locator(".peer-igl-anchors textarea").evaluateAll(nodes=>nodes.filter(node=>node.closest("details")?.open).length),0,viewport.name+" anchors must remain collapsed until requested");
     await studio.locator("details summary").first().click();
-    assert.equal(await studio.locator(".peer-igl-anchors textarea").count(),11,viewport.name+" expanded criterion must expose 11 rating anchors");
+    assert.equal(await studio.locator(".peer-igl-anchors textarea").evaluateAll(nodes=>nodes.filter(node=>node.closest("details")?.open).length),11,viewport.name+" expanded criterion must expose 11 rating anchors");
     const metrics=await page.evaluate(()=>({
       width:window.innerWidth,documentWidth:document.documentElement.scrollWidth,bodyWidth:document.body.scrollWidth,
       shortButtons:[...document.querySelectorAll(".peer-igl-studio button")].map(el=>({w:el.getBoundingClientRect().width,h:el.getBoundingClientRect().height})).filter(x=>x.w<44||x.h<44),
