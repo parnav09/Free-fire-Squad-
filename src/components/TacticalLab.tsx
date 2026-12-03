@@ -252,3 +252,15 @@ export default function TacticalLab({teamId,initialLanguage="en",onLanguageChang
  {resource==="practice"&&<div className="tl-practice"><div className="tl-check-heading"><b>{tx("Daily drills",language)}</b><span>{done}/5</span></div><div className="tl-progress"><i style={{width:(done/5*100)+"%"}}/></div>{checklist(DRILLS,drills,setDrills)}<div className="tl-check-heading tl-audit-heading"><b>{tx("Post-match VOD audit",language)}</b><span>{audited}/5</span></div>{checklist(AUDIT,audit,setAudit)}</div>}</article></aside></div></div>}
  </section>;
 }
+  "Entry": "Entry",
+  "Space": "Jagah",
+  "CQC": "Close fight",
+  "Trade": "P2 sync",
+  "Endgame": "Endgame",
+  "COMPOUND REFERENCE": "Compound",
+  "ZONE REFERENCE": "Zone",
+  "STEP": "STEP",
+  "SETUP": "SETUP",
+  "INFO CHECK": "INFO CHECK",
+  "SYNC": "SYNC",
+  "RESET": "RESET",
