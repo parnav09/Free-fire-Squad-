@@ -41,23 +41,23 @@
 
 /* Language-safe sizing: Hinglish copy can be longer; reserve key interaction areas and wrap rather than clip. */
 .tactical-lab [data-language="hinglish"]{overflow-wrap:anywhere}
-.tl-workspace[data-language="hinglish"] .tl-card,
-.tl-workspace[data-language="hinglish"] .tl-kpi-strip>div{min-width:0}
-.tl-workspace[data-language="hinglish"] .tl-card-heading h4,
-.tl-workspace[data-language="hinglish"] .tl-kpi-strip b,
-.tl-workspace[data-language="hinglish"] .tl-phase-duty p,
-.tl-workspace[data-language="hinglish"] .tl-comms-detail>b,
-.tl-workspace[data-language="hinglish"] .tl-callout p,
-.tl-workspace[data-language="hinglish"] .tl-meta-card p,
-.tl-workspace[data-language="hinglish"] .tl-execution-row b,
-.tl-workspace[data-language="hinglish"] .tl-check-row span{overflow-wrap:anywhere;hyphens:none}
-.tl-workspace[data-language="hinglish"] .tl-callout{min-height:58px;align-items:flex-start}
-.tl-workspace[data-language="hinglish"] .tl-board-caption{min-height:48px}
-.tl-workspace[data-language="hinglish"] .tl-phase-duty{min-height:76px}
-.tl-workspace[data-language="hinglish"] .tl-meta-card{min-height:88px}
+.tactical-lab[data-language="hinglish"] .tl-card,
+.tactical-lab[data-language="hinglish"] .tl-kpi-strip>div{min-width:0}
+.tactical-lab[data-language="hinglish"] .tl-card-heading h4,
+.tactical-lab[data-language="hinglish"] .tl-kpi-strip b,
+.tactical-lab[data-language="hinglish"] .tl-phase-duty p,
+.tactical-lab[data-language="hinglish"] .tl-comms-detail>b,
+.tactical-lab[data-language="hinglish"] .tl-callout p,
+.tactical-lab[data-language="hinglish"] .tl-meta-card p,
+.tactical-lab[data-language="hinglish"] .tl-execution-row b,
+.tactical-lab[data-language="hinglish"] .tl-check-row span{overflow-wrap:anywhere;hyphens:none}
+.tactical-lab[data-language="hinglish"] .tl-callout{min-height:58px;align-items:flex-start}
+.tactical-lab[data-language="hinglish"] .tl-board-caption{min-height:48px}
+.tactical-lab[data-language="hinglish"] .tl-phase-duty{min-height:76px}
+.tactical-lab[data-language="hinglish"] .tl-meta-card{min-height:88px}
 .tl-language button{white-space:nowrap}
 @media(max-width:760px){
- .tl-workspace[data-language="hinglish"] .tl-callout{min-height:64px}
- .tl-workspace[data-language="hinglish"] .tl-phase-duty{min-height:88px}
- .tl-workspace[data-language="hinglish"] .tl-board-legend span{min-width:0;overflow-wrap:anywhere}
+ .tactical-lab[data-language="hinglish"] .tl-callout{min-height:64px}
+ .tactical-lab[data-language="hinglish"] .tl-phase-duty{min-height:88px}
+ .tactical-lab[data-language="hinglish"] .tl-board-legend span{min-width:0;overflow-wrap:anywhere}
 }
