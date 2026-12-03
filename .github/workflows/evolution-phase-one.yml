@@ -28,7 +28,7 @@ jobs:
           BASE_REF="${{ github.event.pull_request.base.ref || github.event.repository.default_branch }}"
           git fetch origin "$BASE_REF" --depth=1
           CHANGED_FILES="$(git diff --name-only FETCH_HEAD...HEAD)"
-          if printf '%s\\n' "$CHANGED_FILES" | grep -Eiq '^(supabase/migrations/.*evolution_phase_two_(2|3|4|5|6|7|8|9|10)|scripts/verify-evolution-phase-two-(2|3|4|5|6|7|8|9|10)-db\\.sh)$'; then
+          if printf '%s\n' "$CHANGED_FILES" | grep -Eiq '^(supabase/migrations/.*evolution_phase_two_(2|3|4|5|6|7|8|9|10)|scripts/verify-evolution-phase-two-(2|3|4|5|6|7|8|9|10)-db\.sh)$'; then
             echo "run_evolution_phase_two_db=true" >> "$GITHUB_OUTPUT"
           else
             echo "run_evolution_phase_two_db=false" >> "$GITHUB_OUTPUT"
