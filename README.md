@@ -2,6 +2,14 @@
 
 Free Fire squad operations, tournament tracking and player development workspace.
 
+## Evolution continuation (read before Evolution work)
+
+- [ChatGPT / developer handoff](docs/evolution/CHATGPT-HANDOFF.md) — mandatory instructions for a fresh chat to resume the next phase.
+- [Evolution live status register](docs/evolution/STATUS.md) — phase-by-phase implementation, PRs, blockers and next actions.
+- [Independent-delivery blueprint PR #176](https://github.com/parnav09/Free-fire-Squad-/pull/176) — independent phase delivery model (not merged at last status refresh).
+
+Repository contributors and coding agents must follow [AGENTS.md](AGENTS.md).
+
 ## Current implementation
 
 The production web app is deployed on Vercel and connected to the FF Squad Supabase project.
