@@ -120,3 +120,51 @@
 @media(max-width:390px){
  .tactical-lab[data-language="hinglish"] .tl-execution-row{grid-template-columns:minmax(0,1fr)}
 }
+
+
+/* Final bilingual layout guard: grid children may shrink; content may grow vertically. */
+.tactical-lab[data-language="hinglish"] *,
+.tactical-lab[data-language="hinglish"] *::before,
+.tactical-lab[data-language="hinglish"] *::after{box-sizing:border-box}
+.tactical-lab[data-language="hinglish"] .tl-layout,
+.tactical-lab[data-language="hinglish"] .tl-overview-grid,
+.tactical-lab[data-language="hinglish"] .tl-secondary-column,
+.tactical-lab[data-language="hinglish"] .tl-meta-grid,
+.tactical-lab[data-language="hinglish"] .tl-execution-list,
+.tactical-lab[data-language="hinglish"] .tl-practice,
+.tactical-lab[data-language="hinglish"] .tl-card,
+.tactical-lab[data-language="hinglish"] .tl-card-heading,
+.tactical-lab[data-language="hinglish"] .tl-radar-wrap,
+.tactical-lab[data-language="hinglish"] .tl-phase-visual,
+.tactical-lab[data-language="hinglish"] .tl-comms-detail{min-width:0;max-width:100%}
+.tactical-lab[data-language="hinglish"] .tl-card,
+.tactical-lab[data-language="hinglish"] .tl-meta-card,
+.tactical-lab[data-language="hinglish"] .tl-phase-duty,
+.tactical-lab[data-language="hinglish"] .tl-radio-rule,
+.tactical-lab[data-language="hinglish"] .tl-callout,
+.tactical-lab[data-language="hinglish"] .tl-execution-row,
+.tactical-lab[data-language="hinglish"] .tl-check-row{height:auto;min-height:0}
+.tactical-lab[data-language="hinglish"] .tl-card :where(h1,h2,h3,h4,p,b,strong,small,span,label){overflow-wrap:break-word;overflow-wrap:anywhere}
+.tactical-lab[data-language="hinglish"] .tl-overview-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:16px}
+.tactical-lab[data-language="hinglish"] .tl-phase-svg,
+.tactical-lab[data-language="hinglish"] .tl-radar-svg,
+.tactical-lab[data-language="hinglish"] .tl-board-svg{display:block;width:100%;max-width:100%;height:auto}
+.tactical-lab[data-language="hinglish"] .tl-radar-label{font-size:7px;letter-spacing:0}
+.tactical-lab[data-language="hinglish"] .tl-chart-label{font-size:8px}
+.tactical-lab[data-language="hinglish"] .tl-board-label{font-size:7px;letter-spacing:0}
+@media(max-width:1120px){
+ .tactical-lab[data-language="hinglish"] .tl-layout{grid-template-columns:minmax(0,1fr)}
+ .tactical-lab[data-language="hinglish"] .tl-secondary-column{grid-template-columns:repeat(2,minmax(0,1fr))}
+}
+@media(max-width:760px){
+ .tactical-lab[data-language="hinglish"] .tl-overview-grid,
+ .tactical-lab[data-language="hinglish"] .tl-secondary-column{grid-template-columns:minmax(0,1fr)}
+ .tactical-lab[data-language="hinglish"] .tl-callout{display:flex;flex-wrap:wrap}
+ .tactical-lab[data-language="hinglish"] .tl-callout p{flex:1 1 100%;min-width:0}
+ .tactical-lab[data-language="hinglish"] .tl-callout button{align-self:flex-start}
+ .tactical-lab[data-language="hinglish"] .tl-board-visual{grid-template-columns:minmax(0,1fr)}
+}
+@media(max-width:390px){
+ .tactical-lab[data-language="hinglish"] .tl-execution-row{grid-template-columns:minmax(0,1fr)}
+ .tactical-lab[data-language="hinglish"] .tl-board-legend{grid-template-columns:minmax(0,1fr)}
+}
