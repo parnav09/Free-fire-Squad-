@@ -1,282 +1,84 @@
 import { useState } from "react";
 import "./TacticalLab.css";
 
-export type TacticalLabWorkspaceId = "p1" | "p2" | "p3" | "p4" | "igl" | "analysis" | "coach";
-export type TacticalLabLanguage = "en" | "hinglish";
-export type TacticalLabPhase = "early" | "mid" | "endgame";
-export type TacticalLabStepId = "step-1" | "step-2" | "step-3" | "step-4";
-export type TacticalLabPanelId = "loadout" | "execution" | "drills";
-export type TacticalLabPlayerId = "p1" | "p2" | "p3" | "p4";
+type Workspace = "p1"|"p2"|"p3"|"p4"|"igl"|"secondary-igl"|"analysis"|"coach";
+type Phase = "early"|"mid"|"endgame";
+type Recipient = "p2"|"p3"|"p4"|"igl";
+const NAV:{id:Workspace;label:string;short:string}[]=[
+{id:"p1",label:"P1 · Primary Rusher",short:"P1"},{id:"p2",label:"P2 · Secondary Rusher",short:"P2"},
+{id:"p3",label:"P3 · Nader + 3rd Rusher",short:"P3"},{id:"p4",label:"P4 · Sniper",short:"P4"},
+{id:"igl",label:"IGL · Shot-Caller",short:"IGL"},{id:"secondary-igl",label:"Secondary IGL",short:"2ND IGL"},
+{id:"analysis",label:"Analysis",short:"DATA"},{id:"coach",label:"Coach",short:"COACH"}];
+const AXES=[["Entry awareness",85,"First-contact information quality and timing."],["Space creation",85,"Contribution to usable team positioning."],["CQC composure",80,"Decision stability under close-range pressure."],["Trade synergy",90,"How consistently P1 stays connected to P2."],["Endgame survival",85,"Late-circle continuity and team availability."]] as const;
+const PHASES:{id:Phase;label:string;activity:number;risk:number;priority:string;official:string;scrim:string}[]=[
+{id:"early",label:"Early Game",activity:62,risk:32,priority:"Landing clarity",official:"Prioritise landing coordination, reliable information and a stable opening position.",scrim:"Test communication speed and role clarity without losing squad connection."},
+{id:"mid",label:"Mid Rotation",activity:74,risk:46,priority:"Information advantage",official:"Keep forward information current and protect the squad’s rotation options.",scrim:"Review route calls, spacing and whether the squad responds together."},
+{id:"endgame",label:"Endgame",activity:82,risk:61,priority:"Squad continuity",official:"Preserve team availability and report changing space, cover and nearby pressure.",scrim:"Measure composure, regroup discipline and decision quality in compressed zones."}];
+const COMMS:Record<Recipient,{label:string;trigger:string;calls:string[];rule:string}>={
+p2:{label:"P2 · Secondary Rusher",trigger:"P1 changes position or needs a coordinated regroup.",calls:["P2, I’m ahead on your right. Keep spacing.","Route is uncertain. Hold for confirmation.","I’m regrouping with you now."],rule:"One location update, one status, then wait for acknowledgement."},
+p3:{label:"P3 · Nader + 3rd Rusher",trigger:"An area is unchecked or the squad needs a shared status update.",calls:["P3, upper floor is unchecked. Hold.","I’m at the west side of the compound.","Wait for the IGL’s next movement call."],rule:"Report confirmed information only. Do not turn assumptions into callouts."},
+p4:{label:"P4 · Sniper",trigger:"P1 needs to confirm visibility, cover or squad movement status.",calls:["P4, visibility is limited from my position.","Covered route is available from my side.","Confirm your position before we move."],rule:"Keep the update concise and state whether the information is confirmed."},
+igl:{label:"IGL / Secondary IGL",trigger:"First contact, changing pressure, route uncertainty or regroup.",calls:["Front area occupied. Two teams visible.","Our current route is uncertain. Recommend holding.","Squad is regrouped and ready for your next call."],rule:"P1 reports the frontline picture; the designated IGL retains macro authority."}};
+const DRILLS=["Landing coordination review · 10 min","Forward information drill · 10 min","Rotation communication drill · 15 min","Squad synchronization review · 15 min","VOD decision explanation · 15 min"];
+const AUDIT=["Did I communicate before changing position?","Were my location reports accurate?","Did I maintain squad connection?","Did I separate confirmed information from assumptions?","Did I adapt as the match phase changed?"];
 
-export interface TacticalLabAttribute {
-  id: string;
-  labelKey: string;
-  descriptionKey?: string;
-  value?: number;
+function Radar(){
+ const [active,setActive]=useState(0),cx=150,cy=145,r=98;
+ const point=(i:number,v:number)=>{const a=-Math.PI/2+i*Math.PI*2/5,rr=r*v/100;return [cx+Math.cos(a)*rr,cy+Math.sin(a)*rr];};
+ const polygon=AXES.map((a,i)=>point(i,a[1]).join(",")).join(" ");
+ return <div className="tl-radar-wrap"><svg viewBox="0 0 300 290" className="tl-radar-svg" role="img" aria-label="P1 five-axis benchmark radar">
+ {([25,50,75,100] as const).map(n=><polygon key={n} points={AXES.map((_,i)=>point(i,n).join(",")).join(" ")} className="tl-radar-grid"/> )}
+ {AXES.map((a,i)=>{const p=point(i,100);return <line key={a[0]} x1={cx} y1={cy} x2={p[0]} y2={p[1]} className="tl-radar-axis"/>;})}
+ <polygon points={polygon} className="tl-radar-area"/>
+ {AXES.map((a,i)=>{const p=point(i,a[1]);return <circle key={a[0]} cx={p[0]} cy={p[1]} r={active===i?7:4} className="tl-radar-point"/>;})}
+ {AXES.map((a,i)=>{const p=point(i,130);return <text key={a[0]} x={p[0]} y={p[1]} textAnchor="middle" className="tl-radar-label">{["Entry","Space","CQC","Trade","Endgame"][i]}</text>;})}
+ </svg><div className="tl-radar-detail"><strong>{AXES[active][1]}<small>/100</small></strong><div><b>{AXES[active][0]}</b><p>{AXES[active][2]}</p></div></div>
+ <div className="tl-radar-pills">{AXES.map((a,i)=><button key={a[0]} type="button" className={active===i?"is-active":""} aria-pressed={active===i} onClick={()=>setActive(i)}>{a[0]}</button>)}</div>
+ <small className="tl-data-note">Provisional rubric targets · not measured player results</small></div>;
+}
+function PhaseChart({phase,onPhase}:{phase:Phase;onPhase:(v:Phase)=>void}){
+ const current=PHASES.find(p=>p.id===phase)!;
+ const coords=(key:"activity"|"risk")=>PHASES.map((p,i)=>(24+i*104)+","+(124-p[key]*.85)).join(" ");
+ return <div className="tl-phase-visual"><div className="tl-chart-legend"><span>● Activity intensity</span><span>● Exposure risk</span></div>
+ <svg viewBox="0 0 256 150" className="tl-phase-svg" role="img" aria-label="Illustrative phase tempo graph">{[30,70,110].map(y=><line key={y} x1="18" x2="240" y1={y} y2={y} className="tl-chart-grid"/>)}<polyline points={coords("activity")} className="tl-chart-line tl-chart-line-activity"/><polyline points={coords("risk")} className="tl-chart-line tl-chart-line-risk"/>
+ {PHASES.map((p,i)=><g key={p.id} onClick={()=>onPhase(p.id)}><circle cx={24+i*104} cy={124-p.activity*.85} r={phase===p.id?7:5} className="tl-chart-point-activity"/><circle cx={24+i*104} cy={124-p.risk*.85} r={phase===p.id?6:4} className="tl-chart-point-risk"/></g>)}
+ {PHASES.map((p,i)=><text key={p.id} x={24+i*104} y="145" textAnchor="middle" className="tl-chart-label">{["Early","Mid","End"][i]}</text>)}</svg>
+ <div className="tl-phase-tabs">{PHASES.map(p=><button type="button" key={p.id} className={phase===p.id?"is-active":""} aria-pressed={phase===p.id} onClick={()=>onPhase(p.id)}>{p.label}</button>)}</div>
+ <div className="tl-phase-brief"><div className="tl-phase-stat"><small>PRIORITY</small><b>{current.priority}</b></div><div className="tl-phase-duty"><small>OFFICIAL MATCH</small><p>{current.official}</p></div><div className="tl-phase-duty"><small>T1 / T2 SCRIM</small><p>{current.scrim}</p></div></div><small className="tl-data-note">Illustrative relative values · not tournament telemetry</small></div>;
+}
+function Board({scenario,step}:{scenario:"compound"|"zone";step:number}){
+ const xs=scenario==="compound"?[[150,165,185,180],[105,112,138,145],[65,75,88,95],[250,250,250,240]]:[[105,130,150,168],[65,80,108,132],[45,58,72,95],[245,235,225,215]];
+ const ys=scenario==="compound"?[[250,220,190,180],[270,260,238,220],[315,300,286,270],[85,100,115,125]]:[[270,245,220,195],[300,285,260,235],[210,205,195,185],[105,120,140,155]];
+ return <svg viewBox="0 0 320 350" className="tl-board-svg" role="img" aria-label="Abstract team spacing and route review board"><defs><pattern id="tl-board-grid" width="20" height="20" patternUnits="userSpaceOnUse"><path d="M20 0H0V20" className="tl-board-grid-line" fill="none"/></pattern></defs><rect width="320" height="350" fill="url(#tl-board-grid)"/>
+ {scenario==="compound"?<><rect x="104" y="70" width="125" height="125" rx="8" className="tl-board-structure"/><path d="M104 130H229M166 70V195" className="tl-board-structure-line"/><text x="166" y="56" textAnchor="middle" className="tl-board-label">COMPOUND REFERENCE</text></>:<><circle cx="165" cy="175" r="116" className="tl-zone-outer"/><circle cx="165" cy="175" r="70" className="tl-zone-inner"/><path d="M28 310Q115 245 165 175T280 62" className="tl-board-route"/><text x="165" y="38" textAnchor="middle" className="tl-board-label">ZONE REFERENCE</text></>}
+ <path d={"M"+xs[0][step-1]+" "+ys[0][step-1]+" L"+xs[1][step-1]+" "+ys[1][step-1]+" L"+xs[2][step-1]+" "+ys[2][step-1]} className="tl-board-connection"/><path d={"M"+xs[3][step-1]+" "+ys[3][step-1]+" L"+xs[1][step-1]+" "+ys[1][step-1]} className="tl-board-sightline"/>
+ {["P1","P2","P3","P4"].map((id,i)=><g key={id} transform={"translate("+xs[i][step-1]+" "+ys[i][step-1]+")"}><circle r="15" className={"tl-node tl-node-"+id.toLowerCase()}/><text y="4" textAnchor="middle" className="tl-node-text">{id}</text></g>)}<text x="12" y="337" className="tl-board-label">STEP {step} / 4 · {["SETUP","INFO CHECK","SYNC","RESET"][step-1]}</text></svg>;
 }
 
-export interface TacticalLabPhaseContent {
-  titleKey: string;
-  priorityKeys?: string[];
-  learningCardKeys?: string[];
-}
-
-export interface TacticalLabBoardNode {
-  playerId: TacticalLabPlayerId;
-  x: number;
-  y: number;
-}
-
-export interface TacticalLabBoardStep {
-  id: TacticalLabStepId;
-  titleKey: string;
-  descriptionKey?: string;
-  nodes?: TacticalLabBoardNode[];
-}
-
-export interface TacticalLabCommsItem {
-  senderId: TacticalLabWorkspaceId | TacticalLabPlayerId;
-  recipientId: TacticalLabPlayerId;
-  phaseId: TacticalLabPhase;
-  situationKey: string;
-  calloutKey: string;
-  responseKey?: string;
-}
-
-export interface TacticalLabWorkspaceBlueprint {
-  id: TacticalLabWorkspaceId;
-  titleKey: string;
-  descriptionKey?: string;
-  attributes?: TacticalLabAttribute[];
-  phases?: Partial<Record<TacticalLabPhase, TacticalLabPhaseContent>>;
-  boardSteps?: TacticalLabBoardStep[];
-  comms?: TacticalLabCommsItem[];
-  loadoutKeys?: string[];
-  executionLessonKeys?: string[];
-  drillChecklistKeys?: string[];
-}
-
-export interface TacticalLabContentBundle {
-  version: string;
-  workspaces: Partial<Record<TacticalLabWorkspaceId, TacticalLabWorkspaceBlueprint>>;
-  translations?: Partial<Record<TacticalLabLanguage, Record<string, string>>>;
-}
-
-export interface TacticalLabProps {
-  teamId?: string | null;
-  content?: TacticalLabContentBundle;
-  initialLanguage?: TacticalLabLanguage;
-  onLanguageChange?: (language: TacticalLabLanguage) => void;
-  onWorkspaceChange?: (workspace: TacticalLabWorkspaceId) => void;
-}
-
-const WORKSPACES: ReadonlyArray<{ id: TacticalLabWorkspaceId; label: string; shortLabel: string }> = [
-  { id: "p1", label: "P1 · Primary Rusher", shortLabel: "P1" },
-  { id: "p2", label: "P2 · Secondary Rusher", shortLabel: "P2" },
-  { id: "p3", label: "P3 · Nader + 3rd Rusher", shortLabel: "P3" },
-  { id: "p4", label: "P4 · Sniper", shortLabel: "P4" },
-  { id: "igl", label: "IGL · Shot-Caller", shortLabel: "IGL" },
-  { id: "analysis", label: "Analysis", shortLabel: "Analysis" },
-  { id: "coach", label: "Coach", shortLabel: "Coach" },
-];
-
-const PHASES: ReadonlyArray<{ id: TacticalLabPhase; label: string }> = [
-  { id: "early", label: "Early Game" },
-  { id: "mid", label: "Mid Rotation" },
-  { id: "endgame", label: "Endgame" },
-];
-
-const STEPS: ReadonlyArray<{ id: TacticalLabStepId; label: string }> = [
-  { id: "step-1", label: "Step 1" },
-  { id: "step-2", label: "Step 2" },
-  { id: "step-3", label: "Step 3" },
-  { id: "step-4", label: "Step 4" },
-];
-
-const RECIPIENTS: ReadonlyArray<{ id: TacticalLabPlayerId; label: string }> = [
-  { id: "p1", label: "To P1" },
-  { id: "p2", label: "To P2" },
-  { id: "p3", label: "To P3" },
-  { id: "p4", label: "To P4" },
-];
-
-const PANELS: ReadonlyArray<{ id: TacticalLabPanelId; label: string }> = [
-  { id: "loadout", label: "Loadout" },
-  { id: "execution", label: "DO's / DON'Ts" },
-  { id: "drills", label: "Drill Checklist" },
-];
-
-export default function TacticalLab({
-  teamId,
-  content,
-  initialLanguage = "en",
-  onLanguageChange,
-  onWorkspaceChange,
-}: TacticalLabProps) {
-  const [workspace, setWorkspace] = useState<TacticalLabWorkspaceId>("p1");
-  const [language, setLanguage] = useState<TacticalLabLanguage>(initialLanguage);
-  const [phase, setPhase] = useState<TacticalLabPhase>("early");
-  const [step, setStep] = useState<TacticalLabStepId>("step-1");
-  const [recipient, setRecipient] = useState<TacticalLabPlayerId>("p2");
-  const [panel, setPanel] = useState<TacticalLabPanelId>("loadout");
-
-  const activeBlueprint = content?.workspaces[workspace];
-  const translate = (key?: string) => {
-    if (!key) return undefined;
-    return content?.translations?.[language]?.[key]
-      ?? content?.translations?.en?.[key]
-      ?? undefined;
-  };
-  const workspaceTitle = translate(activeBlueprint?.titleKey) ?? WORKSPACES.find((item) => item.id === workspace)?.label ?? "Tactical Lab";
-
-  const selectWorkspace = (next: TacticalLabWorkspaceId) => {
-    setWorkspace(next);
-    setPhase("early");
-    setStep("step-1");
-    setPanel("loadout");
-    onWorkspaceChange?.(next);
-  };
-
-  const selectLanguage = (next: TacticalLabLanguage) => {
-    setLanguage(next);
-    onLanguageChange?.(next);
-  };
-
-  return (
-    <section className="tactical-lab" data-team-id={teamId ?? undefined} aria-label="Tactical Lab">
-      <header className="tl-header">
-        <div className="tl-heading">
-          <span className="tl-eyebrow">SQUAD OS / TEAM INTELLIGENCE</span>
-          <h2>Tactical Lab</h2>
-          <p>Role and command workspace</p>
-        </div>
-        <div className="tl-language" role="group" aria-label="Interface language">
-          <button type="button" className={language === "en" ? "is-active" : ""} aria-pressed={language === "en"} onClick={() => selectLanguage("en")}>EN</button>
-          <button type="button" className={language === "hinglish" ? "is-active" : ""} aria-pressed={language === "hinglish"} onClick={() => selectLanguage("hinglish")}>HINGLISH</button>
-        </div>
-      </header>
-
-      <nav className="tl-workspace-nav" role="tablist" aria-label="Role and command selector">
-        {WORKSPACES.map((item) => (
-          <button
-            key={item.id}
-            type="button"
-            role="tab"
-            aria-selected={workspace === item.id}
-            className={workspace === item.id ? "is-active" : ""}
-            onClick={() => selectWorkspace(item.id)}
-          >
-            <span className="tl-workspace-short">{item.shortLabel}</span>
-            <span className="tl-workspace-label">{item.label}</span>
-          </button>
-        ))}
-      </nav>
-
-      <div
-        key={workspace}
-        className="tl-workspace tl-workspace-enter"
-        role="tabpanel"
-        aria-label={workspaceTitle}
-      >
-          <div className="tl-workspace-heading">
-            <div>
-              <span className="tl-eyebrow">{WORKSPACES.find((item) => item.id === workspace)?.shortLabel} WORKSPACE</span>
-              <h3>{workspaceTitle}</h3>
-            </div>
-            <span className="tl-ready-indicator"><i aria-hidden="true" /> Blueprint slot ready</span>
-          </div>
-
-          <div className="tl-layout">
-            <div className="tl-primary-column">
-              <div className="tl-overview-grid">
-                <article className="tl-card tl-radar-card">
-                  <div className="tl-card-heading">
-                    <div><span className="tl-card-kicker">ROLE DNA</span><h4>Role Radar</h4></div>
-                    <span className="tl-card-index">01</span>
-                  </div>
-                  <div className="tl-radar-slot" aria-label="Empty role radar chart container">
-                    <div className="tl-radar-rings" aria-hidden="true"><span /><span /><span /></div>
-                    <div className="tl-slot-caption">Radar visualization slot</div>
-                  </div>
-                </article>
-
-                <article className="tl-card tl-phase-card">
-                  <div className="tl-card-heading">
-                    <div><span className="tl-card-kicker">MATCH FLOW</span><h4>Phase Timeline</h4></div>
-                    <span className="tl-card-index">02</span>
-                  </div>
-                  <div className="tl-phase-switcher" role="group" aria-label="Match phase">
-                    {PHASES.map((item) => (
-                      <button key={item.id} type="button" className={phase === item.id ? "is-active" : ""} aria-pressed={phase === item.id} onClick={() => setPhase(item.id)}>
-                        {item.label}
-                      </button>
-                    ))}
-                  </div>
-                  <div className="tl-phase-track" aria-hidden="true">
-                    {PHASES.map((item) => <span key={item.id} className={phase === item.id ? "is-active" : ""} />)}
-                  </div>
-                  <div className="tl-phase-caption">{PHASES.find((item) => item.id === phase)?.label}</div>
-                </article>
-              </div>
-
-              <article className="tl-card tl-board-card">
-                <div className="tl-card-heading">
-                  <div><span className="tl-card-kicker">TACTICAL SIMULATOR</span><h4>2D Tactical Whiteboard</h4></div>
-                  <span className="tl-card-index">03</span>
-                </div>
-                <div className="tl-board-frame" data-phase={phase} data-step={step} aria-label="Empty interactive tactical board container">
-                  <div className="tl-board-grid" aria-hidden="true" />
-                  <div className="tl-board-center">
-                    <span className="tl-board-mark" aria-hidden="true" />
-                    <span>Tactical canvas slot</span>
-                  </div>
-                  <span className="tl-board-corner tl-board-corner-a" aria-hidden="true" />
-                  <span className="tl-board-corner tl-board-corner-b" aria-hidden="true" />
-                </div>
-                <div className="tl-board-controls">
-                  <span className="tl-control-label">PLAYBACK STAGES</span>
-                  <div className="tl-step-switcher" role="group" aria-label="Tactical board steps">
-                    {STEPS.map((item) => (
-                      <button key={item.id} type="button" className={step === item.id ? "is-active" : ""} aria-pressed={step === item.id} onClick={() => setStep(item.id)}>{item.label}</button>
-                    ))}
-                  </div>
-                </div>
-              </article>
-            </div>
-
-            <aside className="tl-secondary-column">
-              <article className="tl-card tl-comms-card">
-                <div className="tl-card-heading">
-                  <div><span className="tl-card-kicker">SQUAD COMMUNICATION</span><h4>1-on-1 Comms Switchboard</h4></div>
-                  <span className="tl-card-index">04</span>
-                </div>
-                <div className="tl-recipient-switcher" role="group" aria-label="Communication recipient">
-                  {RECIPIENTS.map((item) => (
-                    <button key={item.id} type="button" className={recipient === item.id ? "is-active" : ""} aria-pressed={recipient === item.id} onClick={() => setRecipient(item.id)}>{item.label}</button>
-                  ))}
-                </div>
-                <div className="tl-empty-slot" data-recipient={recipient}>
-                  <span className="tl-slot-caption">Communication content slot</span>
-                </div>
-              </article>
-
-              <article className="tl-card tl-guides-card">
-                <div className="tl-card-heading">
-                  <div><span className="tl-card-kicker">ROLE RESOURCES</span><h4>Playbook & Training</h4></div>
-                  <span className="tl-card-index">05</span>
-                </div>
-                <div className="tl-resource-tabs" role="tablist" aria-label="Role resources">
-                  {PANELS.map((item) => (
-                    <button key={item.id} type="button" role="tab" aria-selected={panel === item.id} className={panel === item.id ? "is-active" : ""} onClick={() => setPanel(item.id)}>{item.label}</button>
-                  ))}
-                </div>
-                <div className="tl-empty-slot tl-resource-slot" data-panel={panel}>
-                  <span className="tl-slot-caption">Content injection slot</span>
-                </div>
-              </article>
-            </aside>
-          </div>
-      </div>
-    </section>
-  );
+export default function TacticalLab({teamId,initialLanguage="en",onLanguageChange}:{teamId?:string|null;initialLanguage?:"en"|"hinglish";onLanguageChange?:(language:"en"|"hinglish")=>void}){
+ const [workspace,setWorkspace]=useState<Workspace>("p1"),[language,setLanguage]=useState<"en"|"hinglish">(initialLanguage),[phase,setPhase]=useState<Phase>("early"),[scenario,setScenario]=useState<"compound"|"zone">("compound"),[step,setStep]=useState(1),[recipient,setRecipient]=useState<Recipient>("p2"),[resource,setResource]=useState<"meta"|"execution"|"practice">("meta"),[drills,setDrills]=useState(DRILLS.map(()=>false)),[audit,setAudit]=useState(AUDIT.map(()=>false));
+ const comms=COMMS[recipient],done=drills.filter(Boolean).length,audited=audit.filter(Boolean).length;
+ const copy=(value:string)=>{if(navigator.clipboard?.writeText)void navigator.clipboard.writeText(value);};
+ const checklist=(items:string[],values:boolean[],setter:(v:boolean[])=>void)=><div className="tl-checklist">{items.map((item,i)=><label className="tl-check-row" key={item}><input type="checkbox" checked={values[i]} onChange={()=>setter(values.map((v,n)=>n===i?!v:v))}/><span>{item}</span></label>)}</div>;
+ return <section className="tactical-lab" data-team-id={teamId??undefined} data-language={language} aria-label="Tactical Lab">
+ <header className="tl-header"><div className="tl-heading"><span className="tl-eyebrow">SQUAD OS / TEAM INTELLIGENCE</span><h2>Tactical Lab</h2><p>Role intelligence · Performance workspace</p></div><div className="tl-language"><button type="button" className={language==="en"?"is-active":""} aria-pressed={language==="en"} onClick={()=>{setLanguage("en");onLanguageChange?.("en");}}>EN</button><button type="button" className={language==="hinglish"?"is-active":""} aria-pressed={language==="hinglish"} onClick={()=>{setLanguage("hinglish");onLanguageChange?.("hinglish");}}>HINGLISH</button></div></header>
+ <nav className="tl-workspace-nav" role="tablist" aria-label="Role and command selector">{NAV.map(item=><button key={item.id} type="button" role="tab" aria-selected={workspace===item.id} className={workspace===item.id?"is-active":""} onClick={()=>{setWorkspace(item.id);setPhase("early");setStep(1);}}><span className="tl-workspace-short">{item.short}</span><span className="tl-workspace-label">{item.label}</span></button>)}</nav>
+ {workspace!=="p1"?<div className="tl-workspace tl-workspace-empty" role="tabpanel"><span className="tl-eyebrow">WORKSPACE RESERVED</span><h3>{NAV.find(n=>n.id===workspace)?.label}</h3><p>This dedicated tab is reserved for its own playbook. P1 content remains isolated in P1 · Primary Rusher.</p></div>:<div className="tl-workspace tl-workspace-enter" role="tabpanel" aria-label="P1 Primary Rusher">
+ <div className="tl-workspace-heading"><div><span className="tl-eyebrow">P1 / ROLE INTELLIGENCE</span><h3>Primary Rusher <span className="tl-heading-tag">FIRST-CONTACT SPECIALIST</span></h3></div><span className="tl-ready-indicator"><i/> P1 blueprint active</span></div>
+ <div className="tl-kpi-strip"><div><small>CORE MISSION</small><b>Information → Space → Team continuity</b></div><div><small>ROLE PARTNER</small><b>P2 · Trade coordination</b></div><div><small>COMMAND LINE</small><b>IGL retains macro authority</b></div></div>
+ <div className="tl-layout"><div className="tl-primary-column"><div className="tl-overview-grid">
+ <article className="tl-card"><div className="tl-card-heading"><div><span className="tl-card-kicker">01 / ROLE DNA</span><h4>P1 Attribute Radar</h4></div><span className="tl-card-index">5 AXIS</span></div><Radar/></article>
+ <article className="tl-card"><div className="tl-card-heading"><div><span className="tl-card-kicker">02 / MATCH FLOW</span><h4>Phase Tempo & Exposure</h4></div><span className="tl-card-index">PHASE FILTER</span></div><PhaseChart phase={phase} onPhase={setPhase}/></article></div>
+ <article className="tl-card"><div className="tl-card-heading"><div><span className="tl-card-kicker">03 / TEAM POSITIONING</span><h4>Interactive 2D Whiteboard</h4></div><span className="tl-card-index">4 STEP REVIEW</span></div>
+ <div className="tl-board-toolbar"><div className="tl-toggle-group"><button type="button" className={scenario==="compound"?"is-active":""} onClick={()=>{setScenario("compound");setStep(1);}}>Board A · Compound awareness</button><button type="button" className={scenario==="zone"?"is-active":""} onClick={()=>{setScenario("zone");setStep(1);}}>Board B · Zone regroup</button></div><span>STEP {step} / 4</span></div><div className="tl-board-visual"><Board scenario={scenario} step={step}/><div className="tl-board-legend"><span>P1 · Forward info</span><span>P2 · Team link</span><span>P3 · Support info</span><span>P4 · Overwatch info</span></div></div>
+ <div className="tl-step-controls">{["Setup","Info check","Sync","Reset"].map((label,i)=><button type="button" key={label} className={step===i+1?"is-active":""} aria-pressed={step===i+1} onClick={()=>setStep(i+1)}><b>0{i+1}</b>{label}</button>)}</div><p className="tl-board-caption">{["Establish each teammate’s current position and known map information.","Separate confirmed information from unchecked areas and unknowns.","Review P1–P2 spacing and the squad’s shared status before a decision.","Confirm everyone’s status and record the next IGL-led team decision."][step-1]}</p></article></div>
+ <aside className="tl-secondary-column"><article className="tl-card"><div className="tl-card-heading"><div><span className="tl-card-kicker">04 / RADIO DISCIPLINE</span><h4>P1 Comms Switchboard</h4></div><span className="tl-card-index">1:1</span></div>
+ <div className="tl-recipient-switcher">{(["p2","p3","p4","igl"] as Recipient[]).map(id=><button key={id} type="button" className={recipient===id?"is-active":""} aria-pressed={recipient===id} onClick={()=>setRecipient(id)}>{id==="igl"?"IGL / 2nd":id.toUpperCase()}</button>)}</div>
+ <div className="tl-comms-detail"><span className="tl-card-kicker">TO {comms.label.toUpperCase()}</span><b>{comms.trigger}</b>{comms.calls.map(call=><div className="tl-callout" key={call}><p>“{call}”</p><button type="button" onClick={()=>copy(call)}>Copy</button></div>)}<div className="tl-radio-rule"><small>RADIO RULE</small><p>{comms.rule}</p></div></div></article>
+ <article className="tl-card"><div className="tl-card-heading"><div><span className="tl-card-kicker">05 / ROLE RESOURCES</span><h4>Meta & Development</h4></div><span className="tl-card-index">P1 KIT</span></div>
+ <div className="tl-resource-tabs"><button type="button" className={resource==="meta"?"is-active":""} onClick={()=>setResource("meta")}>Meta status</button><button type="button" className={resource==="execution"?"is-active":""} onClick={()=>setResource("execution")}>Do / Avoid</button><button type="button" className={resource==="practice"?"is-active":""} onClick={()=>setResource("practice")}>Practice</button></div>
+ {resource==="meta"&&<div className="tl-meta-grid">{[["Weapon reference","Patch verification pending","No unverified OB combination is presented as current meta."],["Character skills","Verify in current client","Use live skill descriptions and a team-approved build record."],["Pet & utility","Versioned reference","Record choices with patch and review date."],["Tactical Market","Team-configured","Keep the squad-approved preset and availability notes here."]].map(row=><div className="tl-meta-card" key={row[0]}><small>{row[0]}</small><b>{row[1]}</b><p>{row[2]}</p></div>)}<div className="tl-meta-warning"><b>Patch integrity</b><span>Recommendations stay unpublished until the OB version and official patch source are verified.</span></div></div>}
+ {resource==="execution"&&<div className="tl-execution-list">{[["Share position and status","Unannounced movement","Communicate before changing the squad picture."],["Verified information","Unconfirmed callouts","Label unknowns and update the team when confirmed."],["Connected movement","Squad separation","Use a clear regroup acknowledgement."],["Phase awareness","One-speed decisions","Reassess priorities as the match phase changes."],["Own the VOD","Blame-first review","Explain the information available at decision time."]].map(row=><div className="tl-execution-row" key={row[0]}><div><small>WIN</small><b>{row[0]}</b></div><div><small>AVOID</small><b>{row[1]}</b></div><p>{row[2]}</p></div>)}</div>}
+ {resource==="practice"&&<div className="tl-practice"><div className="tl-check-heading"><b>Daily drills</b><span>{done}/5</span></div><div className="tl-progress"><i style={{width:(done/5*100)+"%"}}/></div>{checklist(DRILLS,drills,setDrills)}<div className="tl-check-heading tl-audit-heading"><b>Post-match VOD audit</b><span>{audited}/5</span></div>{checklist(AUDIT,audit,setAudit)}</div>}</article></aside></div></div>}
+ </section>;
 }
