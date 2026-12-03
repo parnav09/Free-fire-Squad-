@@ -23,11 +23,12 @@ test("language and structural controls are wired to React state", () => {
   assert.match(component, /onWorkspaceChange\?\./);
 });
 
-test("workspace transitions use Motion and respect reduced-motion preferences", () => {
-  assert.match(component, /AnimatePresence/);
-  assert.match(component, /motion\.div/);
-  assert.match(component, /useReducedMotion/);
-  assert.ok(pkg.dependencies["framer-motion"]);
+test("workspace transitions use dependency-free CSS and respect reduced-motion preferences", () => {
+  assert.match(component, /tl-workspace-enter/);
+  assert.doesNotMatch(component, /framer-motion|AnimatePresence|motion\.div/);
+  assert.match(styles, /@keyframes tl-workspace-enter/);
+  assert.match(styles, /prefers-reduced-motion: reduce/);
+  assert.equal(pkg.dependencies["framer-motion"], undefined);
 });
 
 test("the UI shell is responsive and uses existing design tokens", () => {
