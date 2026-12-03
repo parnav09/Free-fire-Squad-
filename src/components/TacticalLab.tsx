@@ -1,5 +1,4 @@
 import { useState } from "react";
-import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
 import "./TacticalLab.css";
 
 export type TacticalLabWorkspaceId = "p1" | "p2" | "p3" | "p4" | "igl" | "analysis" | "coach";
@@ -114,7 +113,6 @@ export default function TacticalLab({
   onLanguageChange,
   onWorkspaceChange,
 }: TacticalLabProps) {
-  const reduceMotion = useReducedMotion();
   const [workspace, setWorkspace] = useState<TacticalLabWorkspaceId>("p1");
   const [language, setLanguage] = useState<TacticalLabLanguage>(initialLanguage);
   const [phase, setPhase] = useState<TacticalLabPhase>("early");
@@ -174,17 +172,12 @@ export default function TacticalLab({
         ))}
       </nav>
 
-      <AnimatePresence mode="wait" initial={false}>
-        <motion.div
-          key={workspace}
-          className="tl-workspace"
-          initial={{ opacity: 0, y: reduceMotion ? 0 : 8 }}
-          animate={{ opacity: 1, y: 0 }}
-          exit={{ opacity: 0, y: reduceMotion ? 0 : -5 }}
-          transition={{ duration: reduceMotion ? 0.01 : 0.22, ease: [0.22, 1, 0.36, 1] }}
-          role="tabpanel"
-          aria-label={workspaceTitle}
-        >
+      <div
+        key={workspace}
+        className="tl-workspace tl-workspace-enter"
+        role="tabpanel"
+        aria-label={workspaceTitle}
+      >
           <div className="tl-workspace-heading">
             <div>
               <span className="tl-eyebrow">{WORKSPACES.find((item) => item.id === workspace)?.shortLabel} WORKSPACE</span>
@@ -283,8 +276,7 @@ export default function TacticalLab({
               </article>
             </aside>
           </div>
-        </motion.div>
-      </AnimatePresence>
+      </div>
     </section>
   );
 }
