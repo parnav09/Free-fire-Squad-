@@ -1,0 +1,275 @@
+/* Tactical Lab UI shell — uses the existing Squad OS design tokens only. */
+.tactical-lab {
+  display: grid;
+  gap: 18px;
+  width: 100%;
+  min-width: 0;
+  color: var(--color-text-primary);
+}
+.tl-header, .tl-workspace-heading, .tl-card-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  min-width: 0;
+}
+.tl-header { padding: 2px 0 4px; }
+.tl-heading { min-width: 0; }
+.tl-eyebrow, .tl-card-kicker, .tl-control-label {
+  display: block;
+  color: var(--color-text-muted);
+  font-size: 9px;
+  font-weight: 800;
+  letter-spacing: .15em;
+  line-height: 1.4;
+}
+.tl-heading h2 {
+  margin: 6px 0 3px;
+  color: var(--color-text-primary);
+  font-size: clamp(23px, 2.5vw, 30px);
+  line-height: 1.1;
+  letter-spacing: -.045em;
+}
+.tl-heading p {
+  margin: 0;
+  color: var(--color-text-muted);
+  font-size: 12px;
+  line-height: 1.5;
+}
+.tl-language {
+  display: inline-flex;
+  flex: 0 0 auto;
+  gap: 3px;
+  padding: 4px;
+  border: 1px solid var(--color-border);
+  border-radius: 12px;
+  background: var(--color-surface);
+}
+.tl-language button {
+  min-width: 48px;
+  min-height: 44px;
+  padding: 0 12px;
+  border: 1px solid transparent;
+  border-radius: 9px;
+  background: transparent;
+  color: var(--color-text-muted);
+  font-size: 10px;
+  font-weight: 800;
+  letter-spacing: .06em;
+  cursor: pointer;
+  touch-action: manipulation;
+}
+.tl-language button.is-active {
+  border-color: var(--color-border-strong);
+  background: var(--color-surface-elevated);
+  color: var(--color-text-primary);
+}
+.tl-workspace-nav {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: 7px;
+  min-width: 0;
+  padding: 7px;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-panel);
+  background: color-mix(in srgb, var(--color-surface) 92%, transparent);
+}
+.tl-workspace-nav button {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 3px;
+  min-width: 0;
+  min-height: 54px;
+  padding: 7px 6px;
+  border: 1px solid transparent;
+  border-radius: 11px;
+  background: transparent;
+  color: var(--color-text-secondary);
+  text-align: center;
+  cursor: pointer;
+  transition: background var(--motion-standard) var(--ease-standard), border-color var(--motion-standard) var(--ease-standard), color var(--motion-standard) var(--ease-standard);
+}
+.tl-workspace-nav button:hover { background: var(--surface-hover); color: var(--color-text-primary); }
+.tl-workspace-nav button.is-active {
+  border-color: var(--color-border-strong);
+  background: linear-gradient(135deg, color-mix(in srgb, var(--color-accent) 13%, var(--color-surface-raised)), color-mix(in srgb, var(--color-accent-secondary) 12%, var(--color-surface)));
+  color: var(--color-text-primary);
+  box-shadow: inset 0 1px 0 rgba(255,255,255,.035);
+}
+.tl-workspace-short { display: none; color: var(--color-accent); font-size: 9px; font-weight: 850; letter-spacing: .08em; }
+.tl-workspace-label { font-size: clamp(9px, .78vw, 11px); font-weight: 750; line-height: 1.25; overflow-wrap: anywhere; }
+.tl-workspace { display: grid; gap: 16px; min-width: 0; }
+.tl-workspace-heading { padding: 3px 2px 0; }
+.tl-workspace-heading h3 { margin: 5px 0 0; font-size: clamp(17px, 1.8vw, 21px); line-height: 1.2; letter-spacing: -.025em; }
+.tl-ready-indicator {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  flex: 0 0 auto;
+  padding: 7px 10px;
+  border: 1px solid var(--color-border);
+  border-radius: 999px;
+  color: var(--color-text-muted);
+  background: var(--color-surface);
+  font-size: 9px;
+  font-weight: 750;
+  letter-spacing: .04em;
+  white-space: nowrap;
+}
+.tl-ready-indicator i { width: 6px; height: 6px; border-radius: 50%; background: var(--color-success); box-shadow: 0 0 10px color-mix(in srgb, var(--color-success) 45%, transparent); }
+.tl-layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1.28fr) minmax(320px, .82fr);
+  gap: 16px;
+  align-items: start;
+  min-width: 0;
+}
+.tl-primary-column, .tl-secondary-column { display: grid; gap: 16px; min-width: 0; }
+.tl-overview-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; min-width: 0; }
+.tl-card {
+  min-width: 0;
+  padding: clamp(14px, 1.6vw, 20px);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-panel);
+  background: linear-gradient(150deg, color-mix(in srgb, var(--color-surface-raised) 78%, var(--color-surface)), var(--color-surface));
+  box-shadow: 0 12px 34px rgba(0,0,0,.12), inset 0 1px 0 rgba(255,255,255,.018);
+}
+.tl-card-heading { align-items: flex-start; }
+.tl-card-heading h4 { margin: 5px 0 0; color: var(--color-text-primary); font-size: 14px; line-height: 1.3; letter-spacing: -.015em; }
+.tl-card-index { color: var(--color-text-muted); font-size: 9px; font-weight: 800; letter-spacing: .1em; }
+.tl-radar-slot {
+  position: relative;
+  display: grid;
+  place-items: center;
+  min-height: 210px;
+  margin-top: 10px;
+  overflow: hidden;
+}
+.tl-radar-rings {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: min(72%, 180px);
+  aspect-ratio: 1;
+  border: 1px solid var(--color-border);
+  border-radius: 50%;
+  background: radial-gradient(circle, transparent 0 22%, var(--color-border) 22.4% 22.8%, transparent 23.2% 47%, var(--color-border) 47.4% 47.8%, transparent 48.2% 72%, var(--color-border) 72.4% 72.8%, transparent 73.2%);
+}
+.tl-radar-rings::before, .tl-radar-rings::after { content: ""; position: absolute; background: var(--color-border); }
+.tl-radar-rings::before { width: 1px; height: 100%; }
+.tl-radar-rings::after { width: 100%; height: 1px; }
+.tl-radar-rings span { position: absolute; width: 70.7%; height: 70.7%; border: 1px solid var(--color-border); transform: rotate(45deg); }
+.tl-radar-rings span:nth-child(2) { width: 50%; height: 50%; }
+.tl-radar-rings span:nth-child(3) { width: 25%; height: 25%; }
+.tl-slot-caption { color: var(--color-text-muted); font-size: 10px; line-height: 1.5; text-align: center; }
+.tl-radar-slot > .tl-slot-caption { position: absolute; bottom: 7px; }
+.tl-phase-card { display: flex; flex-direction: column; }
+.tl-phase-switcher { display: grid; gap: 7px; margin-top: 18px; }
+.tl-phase-switcher button, .tl-step-switcher button, .tl-recipient-switcher button, .tl-resource-tabs button {
+  min-width: 0;
+  min-height: 44px;
+  padding: 9px 11px;
+  border: 1px solid var(--color-border);
+  border-radius: 10px;
+  background: var(--color-surface-raised);
+  color: var(--color-text-secondary);
+  font-size: 11px;
+  font-weight: 700;
+  line-height: 1.25;
+  cursor: pointer;
+  touch-action: manipulation;
+  transition: background var(--motion-standard) var(--ease-standard), border-color var(--motion-standard) var(--ease-standard), color var(--motion-standard) var(--ease-standard);
+}
+.tl-phase-switcher button.is-active, .tl-step-switcher button.is-active, .tl-recipient-switcher button.is-active, .tl-resource-tabs button.is-active {
+  border-color: var(--color-border-strong);
+  background: color-mix(in srgb, var(--color-accent) 12%, var(--color-surface-raised));
+  color: var(--color-text-primary);
+}
+.tl-phase-track { display: grid; grid-template-columns: repeat(3, 1fr); gap: 5px; margin-top: auto; padding-top: 24px; }
+.tl-phase-track span { height: 4px; border-radius: 999px; background: var(--color-border-strong); }
+.tl-phase-track span.is-active { background: var(--color-accent); box-shadow: 0 0 12px color-mix(in srgb, var(--color-accent) 35%, transparent); }
+.tl-phase-caption { margin-top: 9px; color: var(--color-text-muted); font-size: 10px; }
+.tl-board-frame {
+  position: relative;
+  display: grid;
+  place-items: center;
+  min-height: clamp(240px, 27vw, 370px);
+  margin-top: 14px;
+  overflow: hidden;
+  border: 1px solid var(--color-border);
+  border-radius: 13px;
+  background: radial-gradient(ellipse at center, color-mix(in srgb, var(--color-surface-elevated) 65%, transparent), var(--color-canvas));
+}
+.tl-board-grid {
+  position: absolute;
+  inset: 0;
+  opacity: .7;
+  background-image: linear-gradient(to right, var(--color-border) 1px, transparent 1px), linear-gradient(to bottom, var(--color-border) 1px, transparent 1px);
+  background-size: 8.333% 16.666%;
+  mask-image: linear-gradient(90deg, transparent, #000 10%, #000 90%, transparent);
+}
+.tl-board-center { position: relative; display: grid; justify-items: center; gap: 12px; color: var(--color-text-muted); font-size: 11px; letter-spacing: .03em; }
+.tl-board-mark { width: 36px; height: 36px; border: 1px solid var(--color-border-strong); border-radius: 12px; background: var(--color-surface-raised); box-shadow: 0 0 32px color-mix(in srgb, var(--color-accent-secondary) 12%, transparent); }
+.tl-board-corner { position: absolute; width: 22px; height: 22px; border-color: var(--color-border-strong); border-style: solid; opacity: .65; }
+.tl-board-corner-a { top: 12px; left: 12px; border-width: 1px 0 0 1px; }
+.tl-board-corner-b { right: 12px; bottom: 12px; border-width: 0 1px 1px 0; }
+.tl-board-controls { display: flex; align-items: center; justify-content: space-between; gap: 14px; margin-top: 14px; }
+.tl-step-switcher { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; min-width: 0; }
+.tl-step-switcher button { min-width: 68px; }
+.tl-recipient-switcher { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 7px; margin-top: 16px; }
+.tl-empty-slot {
+  display: grid;
+  place-items: center;
+  min-height: 104px;
+  margin-top: 12px;
+  padding: 14px;
+  border: 1px dashed var(--color-border-strong);
+  border-radius: 12px;
+  background: color-mix(in srgb, var(--color-surface-raised) 48%, transparent);
+}
+.tl-resource-tabs { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; margin-top: 16px; }
+.tl-resource-tabs button { padding: 8px 7px; font-size: 10px; }
+.tl-resource-slot { min-height: 144px; }
+.tl-workspace-nav button:focus-visible, .tl-language button:focus-visible, .tl-card button:focus-visible { outline: var(--focus-outline); outline-offset: 2px; box-shadow: var(--focus-ring); }
+@media (max-width: 1100px) {
+  .tl-workspace-nav { display: flex; overflow-x: auto; overscroll-behavior-x: contain; scroll-snap-type: x proximity; scrollbar-width: thin; }
+  .tl-workspace-nav button { flex: 0 0 150px; scroll-snap-align: start; }
+  .tl-layout { grid-template-columns: minmax(0, 1fr); }
+  .tl-secondary-column { grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: start; }
+}
+@media (max-width: 760px) {
+  .tactical-lab { gap: 14px; }
+  .tl-header { align-items: flex-start; }
+  .tl-workspace-nav { margin-right: -2px; padding: 5px; }
+  .tl-workspace-nav button { flex-basis: 146px; min-height: 52px; }
+  .tl-workspace-short { display: block; }
+  .tl-workspace-label { font-size: 10px; }
+  .tl-workspace-heading { align-items: flex-start; flex-direction: column; gap: 9px; }
+  .tl-overview-grid { grid-template-columns: minmax(0, 1fr); }
+  .tl-radar-slot { min-height: 190px; }
+  .tl-phase-switcher { grid-template-columns: repeat(3, minmax(0, 1fr)); margin-top: 14px; }
+  .tl-phase-switcher button { padding: 8px 6px; font-size: 10px; }
+  .tl-phase-track { padding-top: 18px; }
+  .tl-board-frame { min-height: clamp(210px, 62vw, 320px); }
+  .tl-board-controls { align-items: stretch; flex-direction: column; gap: 9px; }
+  .tl-step-switcher button { min-width: 0; }
+  .tl-secondary-column { grid-template-columns: minmax(0, 1fr); }
+  .tl-recipient-switcher { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 5px; }
+  .tl-recipient-switcher button { padding: 8px 4px; font-size: 10px; }
+  .tl-resource-tabs { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .tl-resource-tabs button { padding: 8px 4px; font-size: 9px; overflow-wrap: anywhere; }
+}
+@media (max-width: 380px) {
+  .tl-header { gap: 8px; }
+  .tl-language { padding: 3px; }
+  .tl-language button { min-width: 42px; padding: 0 8px; font-size: 9px; }
+  .tl-workspace-nav button { flex-basis: 140px; }
+  .tl-phase-switcher { grid-template-columns: minmax(0, 1fr); }
+  .tl-recipient-switcher { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .tl-resource-tabs { grid-template-columns: minmax(0, 1fr); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .tl-workspace-nav button, .tl-phase-switcher button, .tl-step-switcher button, .tl-recipient-switcher button, .tl-resource-tabs button, .tl-language button { transition-duration: .01ms; }
+}
