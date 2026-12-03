@@ -28,122 +28,7 @@ jobs:
           BASE_REF="${{ github.event.pull_request.base.ref || github.event.repository.default_branch }}"
           git fetch origin "$BASE_REF" --depth=1
           CHANGED_FILES="$(git diff --name-only FETCH_HEAD...HEAD)"
-          if printf '%s\\n' "$CHANGED_FILES" | grep -Eiq '^(supabase/migrations/.*evolution_phase_two_(2|3|4|5|6|7|8|9|10)|scripts/verify-evolution-phase-two-(2|3|4|5|6|7|8|9|10)-db\\.sh)      - name: Set up Node
-        uses: actions/setup-node@v4
-        with:
-          node-version: 22.12.0
-      - name: Resolve and install dependencies
-        run: |
-          npm install --package-lock-only --ignore-scripts --no-audit --no-fund
-          npm ci --no-audit --no-fund
-      - name: Install Chromium for responsive UI acceptance
-        run: npx playwright install chromium
-      - name: Export resolved lockfile for repository pinning
-        uses: actions/upload-artifact@v4
-        with:
-          name: resolved-npm-lockfile
-          path: package-lock.json
-          if-no-files-found: error
-          retention-days: 1
-      - name: Install and start disposable local PostgreSQL (free GitHub runner)
-        run: |
-          sudo apt-get update
-          sudo apt-get install --yes postgresql postgresql-client
-          sudo service postgresql start
-          sudo -u postgres psql -c "ALTER USER postgres WITH PASSWORD 'postgres';"
-          PGPASSWORD=postgres createdb -h localhost -U postgres squad_os_ci
-      - name: Verify standalone Rubric & Role Weightage Editor schema against isolated disposable PostgreSQL
-        run: |
-          PGPASSWORD=postgres createdb -h localhost -U postgres squad_os_rubric_editor_ci
-          DATABASE_URL=postgresql://postgres:postgres@localhost:5432/squad_os_rubric_editor_ci bash scripts/verify-rubric-role-weight-editor-db.sh
-      - name: Verify Role Intelligence Part 2 migration and legacy role backfill
-        run: |
-          PGPASSWORD=postgres createdb -h localhost -U postgres squad_os_role_intelligence_ci
-          DATABASE_URL=postgresql://postgres:postgres@localhost:5432/squad_os_role_intelligence_ci bash scripts/verify-role-intelligence-part-2-db.sh
-      - name: Verify new peer Daily Evolution assignment, ownership and 4/5/10-player database invariants
-        run: |
-          PGPASSWORD=postgres createdb -h localhost -U postgres squad_os_peer_evolution_ci
-          DATABASE_URL=postgresql://postgres:postgres@localhost:5432/squad_os_peer_evolution_ci bash scripts/verify-peer-evolution-part-one-db.sh
-      - name: Verify new peer Daily Evolution source-contract suite
-        run: npm run test:daily-evolution-peer
-      - name: Set up Deno for Edge Function type validation
-        uses: denoland/setup-deno@v2
-        with:
-          deno-version: v2.x
-      - name: Type-check secure Web Push Edge Function
-        run: deno check --node-modules-dir=auto supabase/functions/peer-evolution-push/index.ts
-      - name: Verify Peer Daily Evolution responsive UI and 4/5/10 teammate interactions
-        run: npm run test:peer-daily-evolution-visual
-      - name: Upload Peer Daily Evolution responsive screenshots
-        if: always()
-        uses: actions/upload-artifact@v4
-        with:
-          name: squad-os-peer-daily-evolution-responsive-screenshots
-          path: test-results/peer-daily-evolution/
-          if-no-files-found: warn
-          retention-days: 7
-      - name: Verify Evolution Phase 2.2 canonical session migration against isolated disposable PostgreSQL
-        if: steps.db_scope.outputs.run_evolution_phase_two_db == 'true'
-        run: |
-          PGPASSWORD=postgres createdb -h localhost -U postgres squad_os_phase_two_2_ci
-          DATABASE_URL=postgresql://postgres:postgres@localhost:5432/squad_os_phase_two_2_ci bash scripts/verify-evolution-phase-two-2-db.sh
-      - name: Verify Evolution Phase Two.3 match identity migration against isolated disposable PostgreSQL
-        if: steps.db_scope.outputs.run_evolution_phase_two_db == 'true'
-        run: |
-          PGPASSWORD=postgres createdb -h localhost -U postgres squad_os_phase_two_3_ci
-          DATABASE_URL=postgresql://postgres:postgres@localhost:5432/squad_os_phase_two_3_ci bash scripts/verify-evolution-phase-two-3-db.sh
-      - name: Verify Evolution Phase Two.4 session lifecycle migration against isolated disposable PostgreSQL
-        if: steps.db_scope.outputs.run_evolution_phase_two_db == 'true'
-        run: |
-          PGPASSWORD=postgres createdb -h localhost -U postgres squad_os_phase_two_4_ci
-          DATABASE_URL=postgresql://postgres:postgres@localhost:5432/squad_os_phase_two_4_ci bash scripts/verify-evolution-phase-two-4-db.sh
-      - name: Verify Evolution Phase Two.5 session roster snapshot against isolated disposable PostgreSQL
-        if: steps.db_scope.outputs.run_evolution_phase_two_db == 'true'
-        run: |
-          PGPASSWORD=postgres createdb -h localhost -U postgres squad_os_phase_two_5_ci
-          DATABASE_URL=postgresql://postgres:postgres@localhost:5432/squad_os_phase_two_5_ci bash scripts/verify-evolution-phase-two-5-db.sh
-      - name: Verify Evolution Phase Two.6 role snapshot against isolated disposable PostgreSQL
-        if: steps.db_scope.outputs.run_evolution_phase_two_db == 'true'
-        run: |
-          PGPASSWORD=postgres createdb -h localhost -U postgres squad_os_phase_two_6_ci
-          DATABASE_URL=postgresql://postgres:postgres@localhost:5432/squad_os_phase_two_6_ci bash scripts/verify-evolution-phase-two-6-db.sh
-      - name: Verify Evolution Phase Two.7 substitution tracking against isolated disposable PostgreSQL
-        if: steps.db_scope.outputs.run_evolution_phase_two_db == 'true'
-        run: |
-          PGPASSWORD=postgres createdb -h localhost -U postgres squad_os_phase_two_7_ci
-          DATABASE_URL=postgresql://postgres:postgres@localhost:5432/squad_os_phase_two_7_ci bash scripts/verify-evolution-phase-two-7-db.sh
-      - name: Verify Evolution Phase Two.8 result verification against isolated disposable PostgreSQL
-        if: steps.db_scope.outputs.run_evolution_phase_two_db == 'true'
-        run: |
-          PGPASSWORD=postgres createdb -h localhost -U postgres squad_os_phase_two_8_ci
-          DATABASE_URL=postgresql://postgres:postgres@localhost:5432/squad_os_phase_two_8_ci bash scripts/verify-evolution-phase-two-8-db.sh
-      - name: Verify Evolution Phase Two.9 module integration against isolated disposable PostgreSQL
-        if: steps.db_scope.outputs.run_evolution_phase_two_db == 'true'
-        run: |
-          PGPASSWORD=postgres createdb -h localhost -U postgres squad_os_phase_two_9_ci
-          DATABASE_URL=postgresql://postgres:postgres@localhost:5432/squad_os_phase_two_9_ci bash scripts/verify-evolution-phase-two-9-db.sh
-      - name: Verify Evolution Phase Two.10 database integrity against isolated disposable PostgreSQL
-        if: steps.db_scope.outputs.run_evolution_phase_two_db == 'true'
-        run: |
-          PGPASSWORD=postgres createdb -h localhost -U postgres squad_os_phase_two_10_ci
-          DATABASE_URL=postgresql://postgres:postgres@localhost:5432/squad_os_phase_two_10_ci bash scripts/verify-evolution-phase-two-10-db.sh
-      - name: Verify staged B migration against disposable PostgreSQL
-        run: bash scripts/verify-evolution-phase-one-5-b-db.sh
-      - name: Verify staged security trigger ACL hardening
-        run: bash scripts/verify-evolution-security-trigger-acls.sh
-      - name: Verify responsive UI, touch targets, permissions and offline write guard
-        run: npm run test:evolution-phase-two-11-visual
-      - name: Upload responsive UI screenshots
-        if: always()
-        uses: actions/upload-artifact@v4
-        with:
-          name: squad-os-evolution-phase-two-11-responsive-screenshots
-          path: test-results/phase-two-11/
-          if-no-files-found: warn
-          retention-days: 7
-      - name: Verify typecheck, foundation contracts, character data, Evolution Phase Two.1–2.11 audits and production bundle
-        run: npm run build
-; then
+          if printf '%s\\n' "$CHANGED_FILES" | grep -Eiq '^(supabase/migrations/.*evolution_phase_two_(2|3|4|5|6|7|8|9|10)|scripts/verify-evolution-phase-two-(2|3|4|5|6|7|8|9|10)-db\\.sh)$'; then
             echo "run_evolution_phase_two_db=true" >> "$GITHUB_OUTPUT"
           else
             echo "run_evolution_phase_two_db=false" >> "$GITHUB_OUTPUT"
@@ -203,38 +88,47 @@ jobs:
           if-no-files-found: warn
           retention-days: 7
       - name: Verify Evolution Phase 2.2 canonical session migration against isolated disposable PostgreSQL
+        if: steps.db_scope.outputs.run_evolution_phase_two_db == 'true'
         run: |
           PGPASSWORD=postgres createdb -h localhost -U postgres squad_os_phase_two_2_ci
           DATABASE_URL=postgresql://postgres:postgres@localhost:5432/squad_os_phase_two_2_ci bash scripts/verify-evolution-phase-two-2-db.sh
       - name: Verify Evolution Phase Two.3 match identity migration against isolated disposable PostgreSQL
+        if: steps.db_scope.outputs.run_evolution_phase_two_db == 'true'
         run: |
           PGPASSWORD=postgres createdb -h localhost -U postgres squad_os_phase_two_3_ci
           DATABASE_URL=postgresql://postgres:postgres@localhost:5432/squad_os_phase_two_3_ci bash scripts/verify-evolution-phase-two-3-db.sh
       - name: Verify Evolution Phase Two.4 session lifecycle migration against isolated disposable PostgreSQL
+        if: steps.db_scope.outputs.run_evolution_phase_two_db == 'true'
         run: |
           PGPASSWORD=postgres createdb -h localhost -U postgres squad_os_phase_two_4_ci
           DATABASE_URL=postgresql://postgres:postgres@localhost:5432/squad_os_phase_two_4_ci bash scripts/verify-evolution-phase-two-4-db.sh
       - name: Verify Evolution Phase Two.5 session roster snapshot against isolated disposable PostgreSQL
+        if: steps.db_scope.outputs.run_evolution_phase_two_db == 'true'
         run: |
           PGPASSWORD=postgres createdb -h localhost -U postgres squad_os_phase_two_5_ci
           DATABASE_URL=postgresql://postgres:postgres@localhost:5432/squad_os_phase_two_5_ci bash scripts/verify-evolution-phase-two-5-db.sh
       - name: Verify Evolution Phase Two.6 role snapshot against isolated disposable PostgreSQL
+        if: steps.db_scope.outputs.run_evolution_phase_two_db == 'true'
         run: |
           PGPASSWORD=postgres createdb -h localhost -U postgres squad_os_phase_two_6_ci
           DATABASE_URL=postgresql://postgres:postgres@localhost:5432/squad_os_phase_two_6_ci bash scripts/verify-evolution-phase-two-6-db.sh
       - name: Verify Evolution Phase Two.7 substitution tracking against isolated disposable PostgreSQL
+        if: steps.db_scope.outputs.run_evolution_phase_two_db == 'true'
         run: |
           PGPASSWORD=postgres createdb -h localhost -U postgres squad_os_phase_two_7_ci
           DATABASE_URL=postgresql://postgres:postgres@localhost:5432/squad_os_phase_two_7_ci bash scripts/verify-evolution-phase-two-7-db.sh
       - name: Verify Evolution Phase Two.8 result verification against isolated disposable PostgreSQL
+        if: steps.db_scope.outputs.run_evolution_phase_two_db == 'true'
         run: |
           PGPASSWORD=postgres createdb -h localhost -U postgres squad_os_phase_two_8_ci
           DATABASE_URL=postgresql://postgres:postgres@localhost:5432/squad_os_phase_two_8_ci bash scripts/verify-evolution-phase-two-8-db.sh
       - name: Verify Evolution Phase Two.9 module integration against isolated disposable PostgreSQL
+        if: steps.db_scope.outputs.run_evolution_phase_two_db == 'true'
         run: |
           PGPASSWORD=postgres createdb -h localhost -U postgres squad_os_phase_two_9_ci
           DATABASE_URL=postgresql://postgres:postgres@localhost:5432/squad_os_phase_two_9_ci bash scripts/verify-evolution-phase-two-9-db.sh
       - name: Verify Evolution Phase Two.10 database integrity against isolated disposable PostgreSQL
+        if: steps.db_scope.outputs.run_evolution_phase_two_db == 'true'
         run: |
           PGPASSWORD=postgres createdb -h localhost -U postgres squad_os_phase_two_10_ci
           DATABASE_URL=postgresql://postgres:postgres@localhost:5432/squad_os_phase_two_10_ci bash scripts/verify-evolution-phase-two-10-db.sh
