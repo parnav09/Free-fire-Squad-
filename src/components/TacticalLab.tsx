@@ -23,7 +23,6 @@ const DRILLS=["Landing coordination review · 10 min","Forward information drill
 const AUDIT=["Did I communicate before changing position?","Were my location reports accurate?","Did I maintain squad connection?","Did I separate confirmed information from assumptions?","Did I adapt as the match phase changed?"];
 const P1_LANGUAGE_DATA={en:{} as Record<string,string>,hinglish:{
   "Entry awareness": "Entry ka dhyaan",
-  "First-contact information quality and timing.": "Sabse pehle saamne ki sahi info aur sahi time par call dena.",
   "Space creation": "Team ke liye aage badhne ki jagah",
   "Contribution to usable team positioning.": "Team ko aage badhne layak jagah dilane mein madad.",
   "CQC composure": "Close fight mein control",
@@ -31,10 +30,8 @@ const P1_LANGUAGE_DATA={en:{} as Record<string,string>,hinglish:{
   "Trade synergy": "P2 ke saath coordination",
   "How consistently P1 stays connected to P2.": "P1 kitni baar P2 ke saath connected rehta hai.",
   "Endgame survival": "Endgame mein tikna",
-  "Late-circle continuity and team availability.": "Chhote Zone mein team ke saath bane rehna aur available rehna.",
   "Early Game": "Early Game",
   "Mid Rotation": "Mid Rotation",
-  "Endgame": "Endgame",
   "Landing clarity": "Landing clear rakhna",
   "Information advantage": "Pehle sahi info lena",
   "Squad continuity": "Squad ko saath rakhna",
@@ -44,21 +41,14 @@ const P1_LANGUAGE_DATA={en:{} as Record<string,string>,hinglish:{
   "Review route calls, spacing and whether the squad responds together.": "Route ki calls, team ke beech ka gap aur sab saath move kar rahe hain ya nahi, check karo.",
   "Preserve team availability and report changing space, cover and nearby pressure.": "Team ko ready rakho aur jagah, Cover aur aas-paas ke pressure ki update dete raho.",
   "Measure composure, regroup discipline and decision quality in compressed zones.": "Chhote Zone mein calm rehna, saath regroup karna aur sahi faisle lena check karo.",
-  "Primary Rusher": "Primary Rusher",
   "FIRST-CONTACT SPECIALIST": "SABSE PEHLE INFO LENE WALA",
-  "P1 blueprint active": "P1 playbook active",
-  "CORE MISSION": "MAIN KAAM",
   "Information → Space → Team continuity": "Info → Team ke liye jagah → Squad saath rahe",
-  "ROLE PARTNER": "SAATHI ROLE",
   "P2 · Trade coordination": "P2 · Ek doosre ko support",
-  "COMMAND LINE": "COMMAND",
   "IGL retains macro authority": "Bada decision IGL hi lega",
   "P1 Attribute Radar": "P1 Skills Radar",
   "5 AXIS": "5 SKILLS",
-  "MATCH FLOW": "MATCH FLOW",
   "Phase Tempo & Exposure": "Har Phase ka pressure",
   "PHASE FILTER": "PHASE CHUNO",
-  "TEAM POSITIONING": "TEAM KI POSITION",
   "Interactive 2D Whiteboard": "2D Team Board",
   "4 STEP REVIEW": "4 STEP CHECK",
   "Establish each teammate’s current position and known map information.": "Har teammate ki current position aur map ki confirmed info clear karo.",
@@ -67,14 +57,6 @@ const P1_LANGUAGE_DATA={en:{} as Record<string,string>,hinglish:{
   "Confirm everyone’s status and record the next IGL-led team decision.": "Sabka status confirm karo, phir IGL ke next team call ka wait karo.",
   "Board A · Compound awareness": "Board A · Compound ki info",
   "Board B · Zone regroup": "Board B · Zone mein regroup",
-  "SETUP": "SETUP",
-  "INFO CHECK": "INFO CHECK",
-  "SYNC": "SQUAD SYNC",
-  "RESET": "RESET",
-  "P1 · Forward info": "P1 · Aage ki info",
-  "P2 · Team link": "P2 · Squad link",
-  "P3 · Support info": "P3 · Support info",
-  "P4 · Overwatch info": "P4 · Door se info",
   "RADIO DISCIPLINE": "VOICE CHAT",
   "P1 Comms Switchboard": "P1 Comms Board",
   "1:1": "1:1 COMMS",
@@ -86,24 +68,10 @@ const P1_LANGUAGE_DATA={en:{} as Record<string,string>,hinglish:{
   "An area is unchecked or the squad needs a shared status update.": "Koi area check nahi hua ya squad ko ek jaisi status update chahiye.",
   "P1 needs to confirm visibility, cover or squad movement status.": "P1 ko visibility, Cover ya squad ki movement confirm karni ho.",
   "First contact, changing pressure, route uncertainty or regroup.": "Pehla contact, badhta pressure, route clear na hona ya regroup.",
-  "P2, I’m ahead on your right. Keep spacing.": "P2, main tere right aage hoon. Gap bana ke rakh.",
-  "Route is uncertain. Hold for confirmation.": "Route clear nahi hai. Confirm hone tak ruk.",
-  "I’m regrouping with you now.": "Main ab tere paas regroup kar raha hoon.",
-  "P3, upper floor is unchecked. Hold.": "P3, upper floor abhi check nahi hua. Ruk ke reh.",
-  "I’m at the west side of the compound.": "Main compound ke west side par hoon.",
-  "Wait for the IGL’s next movement call.": "IGL ki next movement call ka wait kar.",
-  "P4, visibility is limited from my position.": "P4, meri position se saamne clear nahi dikh raha.",
-  "Covered route is available from my side.": "Meri side se covered route mil raha hai.",
-  "Confirm your position before we move.": "Move karne se pehle apni position confirm kar.",
-  "Front area occupied. Two teams visible.": "Aage wala area occupied hai. Do teams dikh rahi hain.",
-  "Our current route is uncertain. Recommend holding.": "Apna route abhi clear nahi hai. Filhaal hold karte hain.",
-  "Squad is regrouped and ready for your next call.": "Squad regroup ho gayi hai. Next call ke liye ready hain.",
   "One location update, one status, then wait for acknowledgement.": "Ek baar location bata, status de aur saamne wale ke reply ka wait kar.",
   "Report confirmed information only. Do not turn assumptions into callouts.": "Sirf pakki info bol. Andaze ko callout mat bana.",
   "Keep the update concise and state whether the information is confirmed.": "Call chhoti rakh aur bata info confirm hai ya nahi.",
   "P1 reports the frontline picture; the designated IGL retains macro authority.": "P1 saamne ka haal batayega; bade decision designated IGL hi lega.",
-  "ROLE RESOURCES": "ROLE KI DETAILS",
-  "Meta & Development": "Meta aur Practice",
   "P1 KIT": "P1 LOADOUT",
   "Meta status": "Meta status",
   "Do / Avoid": "Karo / Mat karo",
@@ -121,7 +89,6 @@ const P1_LANGUAGE_DATA={en:{} as Record<string,string>,hinglish:{
   "Team-configured": "Team ke hisaab se",
   "Keep the squad-approved preset and availability notes here.": "Squad ka approved preset aur kya available hai, yahan note karo.",
   "Patch integrity": "Patch ki sahi info",
-  "Recommendations stay unpublished until the OB version and official patch source are verified.": "OB version aur official patch source confirm hone tak recommendation final nahi hogi.",
   "Share position and status": "Apni position aur status batao",
   "Unannounced movement": "Bina bataye move karna",
   "Communicate before changing the squad picture.": "Position badalne se pehle squad ko batao.",
@@ -150,16 +117,8 @@ const P1_LANGUAGE_DATA={en:{} as Record<string,string>,hinglish:{
   "Did I separate confirmed information from assumptions?": "Kya maine pakki info aur andaze ko alag rakha?",
   "Did I adapt as the match phase changed?": "Kya match ka phase badalne par maine apna plan badla?",
   "Illustrative phase tempo graph": "Phase ke hisaab se pressure ka example graph",
-  "Illustrative relative values · not tournament telemetry": "Ye sirf example values hain · tournament ka live data nahi",
-  "Provisional rubric targets · not measured player results": "Ye target values hain · player ka measured result nahi",
-  "Entry": "Entry",
-  "Space": "Team ki jagah",
-  "CQC": "Close fight",
-  "Trade": "P2 support",
   "Activity intensity": "Activity ka level",
   "Exposure risk": "Risk ka level",
-  "COMPOUND REFERENCE": "Compound ka map",
-  "ZONE REFERENCE": "Zone ka map",
   "Step": "Step",
   "P1 five-axis benchmark radar": "P1 ke 5 skills ka radar",
   "Abstract team spacing and route review board": "Squad ke gap aur route ko samajhne ka example board",
@@ -263,7 +222,7 @@ function Board({scenario,step,language}:{scenario:"compound"|"zone";step:number;
  return <svg viewBox="0 0 320 350" className="tl-board-svg" role="img" aria-label={tx("Abstract team spacing and route review board",language)}><defs><pattern id="tl-board-grid" width="20" height="20" patternUnits="userSpaceOnUse"><path d="M20 0H0V20" className="tl-board-grid-line" fill="none"/></pattern></defs><rect width="320" height="350" fill="url(#tl-board-grid)"/>
  {scenario==="compound"?<><rect x="104" y="70" width="125" height="125" rx="8" className="tl-board-structure"/><path d="M104 130H229M166 70V195" className="tl-board-structure-line"/><text x="166" y="56" textAnchor="middle" className="tl-board-label">{tx("COMPOUND REFERENCE",language)}</text></>:<><circle cx="165" cy="175" r="116" className="tl-zone-outer"/><circle cx="165" cy="175" r="70" className="tl-zone-inner"/><path d="M28 310Q115 245 165 175T280 62" className="tl-board-route"/><text x="165" y="38" textAnchor="middle" className="tl-board-label">{tx("ZONE REFERENCE",language)}</text></>}
  <path d={"M"+xs[0][step-1]+" "+ys[0][step-1]+" L"+xs[1][step-1]+" "+ys[1][step-1]+" L"+xs[2][step-1]+" "+ys[2][step-1]} className="tl-board-connection"/><path d={"M"+xs[3][step-1]+" "+ys[3][step-1]+" L"+xs[1][step-1]+" "+ys[1][step-1]} className="tl-board-sightline"/>
- {["P1","P2","P3","P4"].map((id,i)=><g key={id} transform={"translate("+xs[i][step-1]+" "+ys[i][step-1]+")"}><circle r="15" className={"tl-node tl-node-"+id.toLowerCase()}/><text y="4" textAnchor="middle" className="tl-node-text">{id}</text></g>)}<text x="12" y="337" className="tl-board-label">STEP {step} / 4 · {["SETUP","INFO CHECK","SYNC","RESET"][step-1]}</text></svg>;
+ {["P1","P2","P3","P4"].map((id,i)=><g key={id} transform={"translate("+xs[i][step-1]+" "+ys[i][step-1]+")"}><circle r="15" className={"tl-node tl-node-"+id.toLowerCase()}/><text y="4" textAnchor="middle" className="tl-node-text">{id}</text></g>)}<text x="12" y="337" className="tl-board-label">{tx("STEP",language)} {step} / 4 · {tx(["SETUP","INFO CHECK","SYNC","RESET"][step-1],language)}</text></svg>;
 }
 
 export default function TacticalLab({teamId,initialLanguage="en",onLanguageChange}:{teamId?:string|null;initialLanguage?:"en"|"hinglish";onLanguageChange?:(language:"en"|"hinglish")=>void}){
@@ -273,7 +232,7 @@ export default function TacticalLab({teamId,initialLanguage="en",onLanguageChang
  const checklist=(items:string[],values:boolean[],setter:(v:boolean[])=>void)=><div className="tl-checklist">{items.map((item,i)=><label className="tl-check-row" key={item}><input type="checkbox" checked={values[i]} onChange={()=>setter(values.map((v,n)=>n===i?!v:v))}/><span>{tx(item,language)}</span></label>)}</div>;
  return <section className="tactical-lab" data-team-id={teamId??undefined} data-language={language} aria-label="Tactical Lab">
  <header className="tl-header"><div className="tl-heading"><span className="tl-eyebrow">{tx("TEAM INTELLIGENCE",language)}</span><h2>Tactical Lab</h2><p>{tx("Role intelligence · Performance workspace",language)}</p></div><div className="tl-language"><button type="button" className={language==="en"?"is-active":""} aria-pressed={language==="en"} onClick={()=>{setLanguage("en");onLanguageChange?.("en");}}>EN</button><button type="button" className={language==="hinglish"?"is-active":""} aria-pressed={language==="hinglish"} onClick={()=>{setLanguage("hinglish");onLanguageChange?.("hinglish");}}>HINGLISH</button></div></header>
- <nav className="tl-workspace-nav" role="tablist" aria-label="Role and command selector">{NAV.map(item=><button key={item.id} type="button" role="tab" aria-selected={workspace===item.id} className={workspace===item.id?"is-active":""} onClick={()=>{setWorkspace(item.id);setPhase("early");setStep(1);}}><span className="tl-workspace-short">{item.short}</span><span className="tl-workspace-label">{item.label}</span></button>)}</nav>
+ <nav className="tl-workspace-nav" role="tablist" aria-label={tx("Role and command selector",language)}>{NAV.map(item=><button key={item.id} type="button" role="tab" aria-selected={workspace===item.id} className={workspace===item.id?"is-active":""} onClick={()=>{setWorkspace(item.id);setPhase("early");setStep(1);}}><span className="tl-workspace-short">{item.short}</span><span className="tl-workspace-label">{item.label}</span></button>)}</nav>
  {workspace!=="p1"?<div className="tl-workspace tl-workspace-empty" role="tabpanel"><span className="tl-eyebrow">{tx("WORKSPACE RESERVED",language)}</span><h3>{NAV.find(n=>n.id===workspace)?.label}</h3><p>{tx("This dedicated tab is reserved for its own playbook. P1 content remains isolated in P1 · Primary Rusher.",language)}</p></div>:<div className="tl-workspace tl-workspace-enter" role="tabpanel" aria-label={tx("P1 Primary Rusher",language)}>
  <div className="tl-workspace-heading"><div><span className="tl-eyebrow">{tx("P1 / ROLE INTELLIGENCE",language)}</span><h3>{tx("Primary Rusher",language)} <span className="tl-heading-tag">{tx("FIRST-CONTACT SPECIALIST",language)}</span></h3></div><span className="tl-ready-indicator"><i/> {tx("P1 blueprint active",language)}</span></div>
  <div className="tl-kpi-strip"><div><small>{tx("CORE MISSION",language)}</small><b>{tx("Information → Space → Team continuity",language)}</b></div><div><small>{tx("ROLE PARTNER",language)}</small><b>{tx("P2 · Trade coordination",language)}</b></div><div><small>{tx("COMMAND LINE",language)}</small><b>{tx("IGL retains macro authority",language)}</b></div></div>
