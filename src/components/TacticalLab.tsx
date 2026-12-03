@@ -21,7 +21,7 @@ p4:{label:"P4 · Sniper",trigger:"P1 needs to confirm visibility, cover or squad
 igl:{label:"IGL / Secondary IGL",trigger:"First contact, changing pressure, route uncertainty or regroup.",calls:["Front area occupied. Two teams visible.","Our current route is uncertain. Recommend holding.","Squad is regrouped and ready for your next call."],rule:"P1 reports the frontline picture; the designated IGL retains macro authority."}};
 const DRILLS=["Landing coordination review · 10 min","Forward information drill · 10 min","Rotation communication drill · 15 min","Squad synchronization review · 15 min","VOD decision explanation · 15 min"];
 const AUDIT=["Did I communicate before changing position?","Were my location reports accurate?","Did I maintain squad connection?","Did I separate confirmed information from assumptions?","Did I adapt as the match phase changed?"];
-const HINGLISH_COPY:Record<string,string>={
+const P1_LANGUAGE_DATA={en:{} as Record<string,string>,hinglish:{
   "Entry awareness": "Entry ka dhyaan",
   "First-contact information quality and timing.": "Sabse pehle saamne ki sahi info aur sahi time par call dena.",
   "Space creation": "Team ke liye aage badhne ki jagah",
@@ -229,8 +229,8 @@ const HINGLISH_COPY:Record<string,string>={
   "TEAM POSITIONING": "TEAM KI POSITION",
   "MATCH FLOW": "MATCH FLOW",
   "ROLE RESOURCES": "ROLE KI DETAILS",
-};
-function tx(value:string,language:"en"|"hinglish"){return language==="hinglish"?(HINGLISH_COPY[value]??value):value;}
+}};
+function tx(value:string,language:"en"|"hinglish"){return P1_LANGUAGE_DATA[language][value]??value;}
 
 
 function Radar({language}:{language:"en"|"hinglish"}){
