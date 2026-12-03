@@ -37,3 +37,27 @@
 @media(max-width:390px){.tl-kpi-strip{grid-template-columns:1fr}.tl-kpi-strip>div:first-child{grid-column:auto}.tl-recipient-switcher{grid-template-columns:repeat(2,minmax(0,1fr))}.tl-step-controls{grid-template-columns:repeat(2,minmax(0,1fr))}.tl-execution-row{grid-template-columns:1fr}.tl-execution-row p{grid-column:auto}}
 @media(prefers-reduced-motion:reduce){.tl-language button,.tl-workspace-nav button,.tl-phase-tabs button,.tl-step-controls button,.tl-recipient-switcher button,.tl-resource-tabs button,.tl-toggle-group button,.tl-progress i{transition:none}}
 .tl-workspace-enter{animation:tl-enter .2s ease both}@keyframes tl-enter{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:translateY(0)}}@media(prefers-reduced-motion:reduce){.tl-workspace-enter{animation:none}}
+
+
+/* Language-safe sizing: Hinglish copy can be longer; reserve key interaction areas and wrap rather than clip. */
+.tactical-lab [data-language="hinglish"]{overflow-wrap:anywhere}
+.tl-workspace[data-language="hinglish"] .tl-card,
+.tl-workspace[data-language="hinglish"] .tl-kpi-strip>div{min-width:0}
+.tl-workspace[data-language="hinglish"] .tl-card-heading h4,
+.tl-workspace[data-language="hinglish"] .tl-kpi-strip b,
+.tl-workspace[data-language="hinglish"] .tl-phase-duty p,
+.tl-workspace[data-language="hinglish"] .tl-comms-detail>b,
+.tl-workspace[data-language="hinglish"] .tl-callout p,
+.tl-workspace[data-language="hinglish"] .tl-meta-card p,
+.tl-workspace[data-language="hinglish"] .tl-execution-row b,
+.tl-workspace[data-language="hinglish"] .tl-check-row span{overflow-wrap:anywhere;hyphens:none}
+.tl-workspace[data-language="hinglish"] .tl-callout{min-height:58px;align-items:flex-start}
+.tl-workspace[data-language="hinglish"] .tl-board-caption{min-height:48px}
+.tl-workspace[data-language="hinglish"] .tl-phase-duty{min-height:76px}
+.tl-workspace[data-language="hinglish"] .tl-meta-card{min-height:88px}
+.tl-language button{white-space:nowrap}
+@media(max-width:760px){
+ .tl-workspace[data-language="hinglish"] .tl-callout{min-height:64px}
+ .tl-workspace[data-language="hinglish"] .tl-phase-duty{min-height:88px}
+ .tl-workspace[data-language="hinglish"] .tl-board-legend span{min-width:0;overflow-wrap:anywhere}
+}
