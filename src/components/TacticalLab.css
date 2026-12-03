@@ -61,3 +61,62 @@
  .tactical-lab[data-language="hinglish"] .tl-phase-duty{min-height:88px}
  .tactical-lab[data-language="hinglish"] .tl-board-legend span{min-width:0;overflow-wrap:anywhere}
 }
+
+/* P1 bilingual anti-collision hardening */
+.tactical-lab[data-language="hinglish"] .tl-header,
+.tactical-lab[data-language="hinglish"] .tl-workspace-heading,
+.tactical-lab[data-language="hinglish"] .tl-card-heading,
+.tactical-lab[data-language="hinglish"] .tl-callout,
+.tactical-lab[data-language="hinglish"] .tl-radar-detail,
+.tactical-lab[data-language="hinglish"] .tl-execution-row,
+.tactical-lab[data-language="hinglish"] .tl-check-row{min-width:0}
+.tactical-lab[data-language="hinglish"] .tl-header{flex-wrap:wrap}
+.tactical-lab[data-language="hinglish"] .tl-heading{min-width:0;flex:1 1 180px}
+.tactical-lab[data-language="hinglish"] .tl-layout,
+.tactical-lab[data-language="hinglish"] .tl-overview-grid,
+.tactical-lab[data-language="hinglish"] .tl-secondary-column,
+.tactical-lab[data-language="hinglish"] .tl-execution-row{grid-template-columns:repeat(2,minmax(0,1fr));column-gap:16px;row-gap:12px}
+.tactical-lab[data-language="hinglish"] .tl-layout{grid-template-columns:minmax(0,1.28fr) minmax(0,.82fr)}
+.tactical-lab[data-language="hinglish"] .tl-primary-column,
+.tactical-lab[data-language="hinglish"] .tl-secondary-column,
+.tactical-lab[data-language="hinglish"] .tl-card,
+.tactical-lab[data-language="hinglish"] .tl-meta-card,
+.tactical-lab[data-language="hinglish"] .tl-phase-duty,
+.tactical-lab[data-language="hinglish"] .tl-radio-rule,
+.tactical-lab[data-language="hinglish"] .tl-board-visual{min-width:0;height:auto}
+.tactical-lab[data-language="hinglish"] .tl-callout{align-items:flex-start}
+.tactical-lab[data-language="hinglish"] .tl-callout p{flex:1 1 0;min-width:0;overflow-wrap:break-word;overflow-wrap:anywhere}
+.tactical-lab[data-language="hinglish"] .tl-callout button{flex:0 0 auto}
+.tactical-lab[data-language="hinglish"] .tl-execution-row>div{min-width:0}
+.tactical-lab[data-language="hinglish"] .tl-execution-row b,
+.tactical-lab[data-language="hinglish"] .tl-execution-row p,
+.tactical-lab[data-language="hinglish"] .tl-meta-card b,
+.tactical-lab[data-language="hinglish"] .tl-meta-card p,
+.tactical-lab[data-language="hinglish"] .tl-phase-stat b,
+.tactical-lab[data-language="hinglish"] .tl-phase-duty p,
+.tactical-lab[data-language="hinglish"] .tl-radio-rule p,
+.tactical-lab[data-language="hinglish"] .tl-board-caption,
+.tactical-lab[data-language="hinglish"] .tl-check-row span{min-width:0;overflow-wrap:break-word;overflow-wrap:anywhere}
+.tactical-lab[data-language="hinglish"] .tl-radar-label,
+.tactical-lab[data-language="hinglish"] .tl-board-label{font-size:7px;letter-spacing:0}
+.tactical-lab[data-language="hinglish"] .tl-radar-svg,
+.tactical-lab[data-language="hinglish"] .tl-board-svg{max-width:100%;overflow:visible}
+.tactical-lab[data-language="hinglish"] .tl-board-legend{min-width:0}
+@media(max-width:1120px){
+ .tactical-lab[data-language="hinglish"] .tl-layout{grid-template-columns:minmax(0,1fr)}
+ .tactical-lab[data-language="hinglish"] .tl-secondary-column{grid-template-columns:repeat(2,minmax(0,1fr))}
+}
+@media(max-width:760px){
+ .tactical-lab[data-language="hinglish"] .tl-header{align-items:flex-start}
+ .tactical-lab[data-language="hinglish"] .tl-language{flex:0 0 auto}
+ .tactical-lab[data-language="hinglish"] .tl-overview-grid,
+ .tactical-lab[data-language="hinglish"] .tl-secondary-column{grid-template-columns:minmax(0,1fr)}
+ .tactical-lab[data-language="hinglish"] .tl-execution-row{grid-template-columns:repeat(2,minmax(0,1fr))}
+ .tactical-lab[data-language="hinglish"] .tl-callout{flex-wrap:wrap}
+ .tactical-lab[data-language="hinglish"] .tl-callout p{flex:1 1 100%}
+ .tactical-lab[data-language="hinglish"] .tl-radar-detail{align-items:flex-start}
+ .tactical-lab[data-language="hinglish"] .tl-board-legend{grid-template-columns:repeat(2,minmax(0,1fr))}
+}
+@media(max-width:390px){
+ .tactical-lab[data-language="hinglish"] .tl-execution-row{grid-template-columns:minmax(0,1fr)}
+}
