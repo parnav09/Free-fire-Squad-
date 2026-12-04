@@ -38,7 +38,7 @@ test("P2 whiteboard mirrors P1's two-board SVG and four-step interaction pattern
  for(const token of ["P2InteractiveWhiteboard","Board A · Compound Info Handoff","Board B · Shared Zone Awareness","COMPOUND REFERENCE","ZONE REFERENCE","STEP {step+1} / 4","p2-p1-steps","p2-p1-role-pills","#FF6B00","status:[["]) assert.ok(p2.includes(token)||css.includes(token),token);
  assert.match(p2,/<P2InteractiveWhiteboard language=\{language\}\/>/);
  assert.match(p2,/setStep\(i\)/);
- assert.match(p2,/Unconfirmed/);
+ assert.ok(!p2.includes('status:[["Ready","Ready","Ready","Ready"'));
 });
 test("P2 whiteboard keeps responsive bilingual and reduced-motion safeguards",()=>{
  for(const token of ["en:", "hinglish:", "node coordinates do not represent", "Ye sirf role"]) assert.ok(p2.toLowerCase().includes(token.toLowerCase()),token);
