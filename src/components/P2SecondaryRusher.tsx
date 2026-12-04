@@ -72,6 +72,73 @@ function Radar({language}:{language:Language}) {
   </div>;
 }
 
+
+function P2InteractiveWhiteboard({language}:{language:Language}) {
+  const [board,setBoard]=useState<0|1>(0);
+  const [step,setStep]=useState(0);
+  const t=language==="en"?{
+    kicker:"03 / TEAM POSITIONING",title:"Interactive 2D Whiteboard",badge:"+ STEP REVIEW",
+    boards:["Board A · Compound Info Handoff","Board B · Shared Zone Awareness"],
+    steps:["01 Setup","02 Info check","03 Sync","04 Reset"],
+    labels:["COMPOUND REFERENCE","ZONE REFERENCE"],hub:"SHARED TEAM INFO",
+    roles:["P1 · Primary update","P2 · Support handoff","P3 · Support update","P4 · Awareness update"],
+    status:[["Plan pending","Ready to relay","Update pending","Awaiting update"],["Update verified","Handoff checked","Details checked","Info confirmed"],["Acknowledged","Handoff synced","Support synced","Awareness synced"],["Next check-in set","Loop closed","Follow-up set","Review noted"]],
+    descriptions:[
+      ["Set the shared update owners","Separate confirmed details from unknown items","Acknowledge each role update and align the shared summary","Record open items and agree on the next check-in"],
+      ["Start a shared team-status review","Mark changes, gaps and unconfirmed information","Confirm that every role has the same current summary","Close resolved items and note what needs review"]
+    ],
+    captions:[
+      ["Confirm who owns each update and who needs to receive it.","Mark each detail as confirmed, pending or unknown before sharing.","Each role acknowledges the same verified team summary.","Record unresolved items and the next communication check-in."],
+      ["Start with each role's current availability and update status.","Identify mismatched, missing or unconfirmed team information.","Read back the shared summary and confirm common understanding.","Record what is resolved and what should be checked next."]
+    ],
+    note:"Abstract role-and-information canvas only. Node coordinates do not represent an in-game map or player positions."
+  }:{
+    kicker:"03 / TEAM POSITIONING",title:"Interactive 2D Whiteboard",badge:"+ STEP REVIEW",
+    boards:["Board A · Compound Info Handoff","Board B · Shared Zone Awareness"],
+    steps:["01 Setup","02 Info check","03 Sync","04 Reset"],
+    labels:["COMPOUND REFERENCE","ZONE REFERENCE"],hub:"TEAM KI SHARED INFO",
+    roles:["P1 · Primary update","P2 · Support handoff","P3 · Support update","P4 · Awareness update"],
+    status:[["Plan pending","Relay ke liye ready","Update pending","Update ka wait"],["Update verified","Handoff checked","Details checked","Info confirm"],["Acknowledged","Handoff synced","Support synced","Awareness synced"],["Next check-in set","Loop close","Follow-up set","Review noted"]],
+    descriptions:[
+      ["Shared update owners set karo","Confirmed info aur unknown points alag rakho","Har role update acknowledge karke shared summary sync karo","Open points note karo aur next check-in decide karo"],
+      ["Team status ka shared review start karo","Changes, gaps aur unconfirmed info mark karo","Confirm karo ki sabke paas same current summary hai","Resolved points close karo aur next review note karo"]
+    ],
+    captions:[
+      ["Confirm karo kaun update dega aur kisko receive karna hai.","Share karne se pehle har detail ko confirmed, pending ya unknown mark karo.","Har role same verified team summary acknowledge kare.","Pending points aur next communication check-in record karo."],
+      ["Har role ki current availability aur update status se start karo.","Missing, mismatch ya unconfirmed team info identify karo.","Shared summary read-back karke common understanding confirm karo.","Resolved points aur next check-in mein kya dekhna hai note karo."]
+    ],
+    note:"Ye sirf role aur information canvas hai. Nodes ki coordinates in-game map ya player positions nahi dikhati."
+  };
+  const colors=["p1","p2","p3","p4"];
+  const points=board===0
+    ? [[[104,84],[310,72],[516,84],[310,236]],[[126,104],[310,88],[494,104],[310,218]],[[150,116],[310,104],[470,116],[310,198]],[[126,104],[310,88],[494,104],[310,218]]]
+    : [[[112,82],[508,82],[112,226],[508,226]],[[150,90],[470,90],[150,218],[470,218]],[[184,112],[436,112],[184,196],[436,196]],[[150,90],[470,90],[150,218],[470,218]]];
+  const nodes=points[step];
+  const linkPairs=board===0?[[0,1],[1,2],[1,3],[0,3]]:[[0,1],[1,3],[3,2],[2,0],[0,3]];
+  const path=linkPairs.map(([a,b])=>"M"+nodes[a][0]+" "+nodes[a][1]+" L"+nodes[b][0]+" "+nodes[b][1]).join(" ");
+  return <article className="p2-card p2-wide p2-whiteboard">
+    <div className="p2-card-head p2-board-heading"><div><span>{t.kicker}</span><h3>{t.title}</h3></div><div className="p2-board-counter"><b>{t.badge}</b><em>STEP {step+1} / 4</em></div></div>
+    <div className="p2-board-toolbar">{t.boards.map((label,i)=><button key={label} type="button" className={board===i?"active":""} aria-pressed={board===i} onClick={()=>{setBoard(i as 0|1);setStep(0);}}>{label}</button>)}</div>
+    <div className="p2-board-visual-wrap">
+      <div className="p2-board-canvas">
+        <svg className="p2-board-svg" viewBox="0 0 620 310" role="img" aria-label={t.labels[board]+" abstract team information canvas"}>
+          <defs><pattern id="p2-p1-grid" width="20" height="20" patternUnits="userSpaceOnUse"><path d="M20 0H0V20" className="p2-p1-grid-line"/></pattern></defs>
+          <rect width="620" height="310" rx="12" fill="url(#p2-p1-grid)"/>
+          {board===0?<><rect x="218" y="34" width="184" height="238" rx="10" className="p2-p1-reference"/><path d="M218 112H402M310 34V272" className="p2-p1-reference-line"/></>:<><circle cx="310" cy="155" r="124" className="p2-p1-zone-outer"/><circle cx="310" cy="155" r="78" className="p2-p1-zone-inner"/><circle cx="310" cy="155" r="34" className="p2-p1-zone-core"/></>}
+          <text x="310" y="22" textAnchor="middle" className="p2-p1-canvas-label">{t.labels[board]}</text>
+          <path d={path} className="p2-p1-links"/>
+          {nodes.map(([x,y],i)=><g key={i} className={"p2-p1-node "+colors[i]} style={{transform:"translate("+x+"px, "+y+"px)"}}><circle r={i===1?19:15}/><text y="4" textAnchor="middle">{["P1","P2","P3","P4"][i]}</text></g>)}
+          <rect x="225" y="282" width="170" height="20" rx="7" className="p2-p1-hub"/><text x="310" y="295" textAnchor="middle" className="p2-p1-hub-text">{t.hub}</text>
+        </svg>
+      </div>
+      <aside className="p2-p1-role-pills"><small>LIVE ROLE STATUS</small>{t.roles.map((role,i)=><div key={role} className={"p2-p1-role-pill "+colors[i]}><span className="p2-p1-role-dot"/><span className="p2-p1-role-name">{role}</span><b>{t.status[step][i]}</b></div>)}</aside>
+    </div>
+    <div className="p2-p1-steps">{t.steps.map((label,i)=><button type="button" key={label} className={step===i?"active":""} aria-pressed={step===i} onClick={()=>setStep(i)}><b>{label.slice(0,2)}</b><span>{label.slice(3)}</span></button>)}</div>
+    <div className="p2-p1-caption" key={board+"-"+step}><div><small>{t.steps[step]}</small><p>{t.captions[board][step]}</p></div><div className="p2-p1-step-arrows"><button type="button" disabled={step===0} onClick={()=>setStep(v=>Math.max(0,v-1))}>Previous</button><button type="button" disabled={step===3} onClick={()=>setStep(v=>Math.min(3,v+1))}>Next</button></div></div>
+    <p className="p2-p1-note">{t.note}</p>
+  </article>;
+}
+
 export default function P2SecondaryRusher({language="en"}:{language?:Language}) {
   const t=copy[language], [phase,setPhase]=useState<Phase>("early"), [recipient,setRecipient]=useState<Recipient>("p1");
   const [scores,setScores]=useState<number[]>([3,3,3,3,3]), [phaseScores,setPhaseScores]=useState<number[]>([3,3,3]);
@@ -93,17 +160,18 @@ export default function P2SecondaryRusher({language="en"}:{language?:Language}) 
           <div className="p2-phase-copy"><small>{t.official}</small><b>{t.priorities[phaseIndex]}</b><p>{t.officialText[phaseIndex]}</p><small>{t.scrim}</small><p>{t.scrimText[phaseIndex]}</p></div>
         </div>
       </article>
-      <article className="p2-card p2-wide"><div className="p2-card-head"><div><span>03 / {t.assessmentKicker}</span><h3>{t.assessmentTitle}</h3><p>{t.assessmentNote}</p></div><em>03</em></div>
+      <P2InteractiveWhiteboard language={language}/>
+      <article className="p2-card p2-wide"><div className="p2-card-head"><div><span>04 / {t.assessmentKicker}</span><h3>{t.assessmentTitle}</h3><p>{t.assessmentNote}</p></div><em>03</em></div>
         <div className="p2-assessment-row"><div className="p2-self-ratings">{t.dimensions.map((label,i)=><label key={label}><span>{label}</span><input type="range" min="1" max="5" step="1" value={scores[i]} onChange={e=>setScores(old=>old.map((v,n)=>n===i?Number(e.target.value):v))}/><b>{scores[i]}{t.outOfFive}</b></label>)}</div>
           <div className="p2-scorecard"><b>{t.scorecard}</b><small>{t.scorecardNote}</small>{t.phases.map((label,i)=><label key={label}><span>{label}</span><select value={phaseScores[i]} onChange={e=>setPhaseScores(old=>old.map((v,n)=>n===i?Number(e.target.value):v))}>{[1,2,3,4,5].map(n=><option key={n} value={n}>{n}/5</option>)}</select></label>)}</div>
         </div>
       </article>
-      <article className="p2-card"><div className="p2-card-head"><div><span>04 / {t.commsKicker}</span><h3>{recipients[recipientIndex]}</h3></div><em>04</em></div>
+      <article className="p2-card"><div className="p2-card-head"><div><span>05 / {t.commsKicker}</span><h3>{recipients[recipientIndex]}</h3></div><em>04</em></div>
         <div className="p2-recipient-tabs">{(["p1","p3","p4","igl"] as Recipient[]).map((id,i)=><button key={id} type="button" className={recipient===id?"active":""} aria-pressed={recipient===id} onClick={()=>setRecipient(id)}>{["P1","P3","P4","IGL"][i]}</button>)}</div>
         <p className="p2-trigger">{t.triggers[recipientIndex]}</p><div className="p2-callouts">{t.calls[recipientIndex].map(line=><div key={line}><p>“{line}”</p><button type="button" onClick={()=>copyCall(line)}>{copied===line?t.copied:t.copy}</button></div>)}</div>
         <div className="p2-radio"><small>{t.radio}</small><p>{t.radioText}</p></div>
       </article>
-      <article className="p2-card"><div className="p2-card-head"><div><span>05 / {t.dailyKicker}</span><h3>{t.dailyTitle}</h3></div><em>05</em></div>
+      <article className="p2-card"><div className="p2-card-head"><div><span>06 / {t.dailyKicker}</span><h3>{t.dailyTitle}</h3></div><em>05</em></div>
         <div className="p2-completion"><span>{t.drillsTitle}</span><b>{drills.filter(Boolean).length}/5</b><i><span style={{width:completion+"%"}}/></i></div>
         <div className="p2-checks">{t.drills.map((item,i)=><label key={item} className={drills[i]?"is-checked":""}><input type="checkbox" checked={drills[i]} onChange={()=>setDrills(old=>old.map((v,n)=>n===i?!v:v))}/><span>{item}</span></label>)}</div>
         <div className="p2-audit"><small>{t.auditTitle}</small>{t.audits.map((item,i)=><label key={item} className={audit[i]?"is-checked":""}><input type="checkbox" checked={audit[i]} onChange={()=>setAudit(old=>old.map((v,n)=>n===i?!v:v))}/><span>{item}</span></label>)}</div>
