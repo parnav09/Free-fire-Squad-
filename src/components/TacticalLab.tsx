@@ -1,5 +1,6 @@
 import { useState } from "react";
 import "./TacticalLab.css";
+import P2SecondaryRusher from "./P2SecondaryRusher";
 
 type Workspace = "p1"|"p2"|"p3"|"p4"|"igl"|"secondary-igl"|"analysis"|"coach";
 type Phase = "early"|"mid"|"endgame";
@@ -63,7 +64,7 @@ export default function TacticalLab({teamId,initialLanguage="en",onLanguageChang
  return <section className="tactical-lab" data-team-id={teamId??undefined} data-language={language} aria-label="Tactical Lab">
  <header className="tl-header"><div className="tl-heading"><span className="tl-eyebrow">SQUAD OS / TEAM INTELLIGENCE</span><h2>Tactical Lab</h2><p>Role intelligence · Performance workspace</p></div><div className="tl-language"><button type="button" className={language==="en"?"is-active":""} aria-pressed={language==="en"} onClick={()=>{setLanguage("en");onLanguageChange?.("en");}}>EN</button><button type="button" className={language==="hinglish"?"is-active":""} aria-pressed={language==="hinglish"} onClick={()=>{setLanguage("hinglish");onLanguageChange?.("hinglish");}}>HINGLISH</button></div></header>
  <nav className="tl-workspace-nav" role="tablist" aria-label="Role and command selector">{NAV.map(item=><button key={item.id} type="button" role="tab" aria-selected={workspace===item.id} className={workspace===item.id?"is-active":""} onClick={()=>{setWorkspace(item.id);setPhase("early");setStep(1);}}><span className="tl-workspace-short">{item.short}</span><span className="tl-workspace-label">{item.label}</span></button>)}</nav>
- {workspace!=="p1"?<div className="tl-workspace tl-workspace-empty" role="tabpanel"><span className="tl-eyebrow">WORKSPACE RESERVED</span><h3>{NAV.find(n=>n.id===workspace)?.label}</h3><p>This dedicated tab is reserved for its own playbook. P1 content remains isolated in P1 · Primary Rusher.</p></div>:<div className="tl-workspace tl-workspace-enter" role="tabpanel" aria-label="P1 Primary Rusher">
+ {workspace==="p2"?<div className="tl-workspace" role="tabpanel" aria-label="P2 Secondary Rusher"><P2SecondaryRusher language={language}/></div>:workspace!=="p1"?<div className="tl-workspace tl-workspace-empty" role="tabpanel"><span className="tl-eyebrow">WORKSPACE RESERVED</span><h3>{NAV.find(n=>n.id===workspace)?.label}</h3><p>This dedicated tab is reserved for its own playbook. P1 content remains isolated in P1 · Primary Rusher.</p></div>:<div className="tl-workspace tl-workspace-enter" role="tabpanel" aria-label="P1 Primary Rusher">
  <div className="tl-workspace-heading"><div><span className="tl-eyebrow">P1 / ROLE INTELLIGENCE</span><h3>Primary Rusher <span className="tl-heading-tag">FIRST-CONTACT SPECIALIST</span></h3></div><span className="tl-ready-indicator"><i/> P1 blueprint active</span></div>
  <div className="tl-kpi-strip"><div><small>CORE MISSION</small><b>Information → Space → Team continuity</b></div><div><small>ROLE PARTNER</small><b>P2 · Trade coordination</b></div><div><small>COMMAND LINE</small><b>IGL retains macro authority</b></div></div>
  <div className="tl-layout"><div className="tl-primary-column"><div className="tl-overview-grid">
