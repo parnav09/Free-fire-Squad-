@@ -1,15 +1,10 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useState, type Dispatch, type SetStateAction } from "react";
 import "./P2SecondaryRusher.css";
 
 type Language = "en" | "hinglish";
 type Phase = "early" | "mid" | "endgame";
 type Recipient = "p1" | "p3" | "p4" | "igl";
-
-function useP2StoredState<T>(key:string, initial:T):[T,React.Dispatch<React.SetStateAction<T>>] {
-  const [value,setValue]=useState<T>(()=>{try{const raw=localStorage.getItem(key);return raw?JSON.parse(raw) as T:initial;}catch{return initial;}});
-  useEffect(()=>{try{localStorage.setItem(key,JSON.stringify(value));}catch{}},[key,value]);
-  return [value,setValue];
-}
+function useP2StoredState<T>(key:string,initial:T):[T,Dispatch<SetStateAction<T>>]{const [value,setValue]=useState<T>(()=>{try{const raw=localStorage.getItem(key);return raw?JSON.parse(raw) as T:initial;}catch{return initial;}});useEffect(()=>{try{localStorage.setItem(key,JSON.stringify(value));}catch{}},[key,value]);return [value,setValue];}
 
 
 const copy = {
@@ -58,7 +53,7 @@ const copy = {
 } as const;
 
 const phaseKeys: Phase[] = ["early","mid","endgame"];
-const axisScores = [84,78,82,91,86];
+
 
 function Radar({language}:{language:Language}) {
   const t=copy[language], [active,setActive]=useState(0), cx=150, cy=132, radius=82;
@@ -80,6 +75,65 @@ function Radar({language}:{language:Language}) {
 }
 
 
+type FieldResourcesProps = {
+  language: Language;
+  drills: readonly string[];
+  audits: readonly string[];
+  drillDone: boolean[];
+  auditDone: boolean[];
+  onToggleDrill: (index: number) => void;
+  onToggleAudit: (index: number) => void;
+};
+
+const fieldCopy = {
+  en: {
+    kicker:"05 / FIELD RESOURCES", title:"Meta & Development", tabs:["Meta Notes","Do / Avoid","Practice"],
+    metaTitle:"Prepare to be the team's reliable second voice",
+    metaCards:[
+      ["Role readiness","Know your primary responsibility, backup communication duty and the team's agreed review routine before each session."],
+      ["Flexible support mindset","Stay familiar with the team's approved role options and shared inventory checklist. Report availability clearly; avoid assuming a teammate has an item or task covered."],
+      ["Resource accountability","Track team supplies at a high level, report shortages early and keep the shared status accurate. The IGL owns final team decisions."]
+    ],
+    doTitle:"Clear updates beat extra noise",
+    dos:["Keep teammate-status updates short, specific and verified.","Acknowledge handoffs so the sender knows the message landed.","Separate confirmed facts from estimates or unknown details.","Keep the shared team checklist current.","Review official matches and custom scrims against their own rules."],
+    avoids:["Avoid duplicate or overlapping calls.","Avoid presenting guesses as confirmed information.","Avoid silent handoffs or assumed responsibilities.","Avoid letting an outdated status remain uncorrected.","Avoid treating a custom-room experiment as an official rule."],
+    practiceTitle:"Daily drills", auditTitle:"Post-match VOD audit", completed:"completed", outOfFive:"/5"
+  },
+  hinglish: {
+    kicker:"05 / FIELD RESOURCES", title:"Meta & Development", tabs:["Meta Notes","Do / Avoid","Practice"],
+    metaTitle:"Team ki reliable second voice bano",
+    metaCards:[
+      ["Role readiness","Har session se pehle apni main responsibility, backup communication duty aur team ka review routine clear rakho."],
+      ["Flexible support mindset","Team ke approved role options aur shared inventory checklist se updated raho. Availability clearly batao; assume mat karo ki kisi teammate ne item ya task handle kar liya."],
+      ["Resource accountability","Team supplies ka high-level status track karo, shortage jaldi report karo aur shared info updated rakho. Final team decision IGL ka hoga."]
+    ],
+    doTitle:"Clear updates do, extra noise nahi",
+    dos:["Teammate-status update short, specific aur verified rakho.","Handoff acknowledge karo taaki sender ko pata chale message mil gaya.","Confirmed fact ko estimate ya unknown detail se alag rakho.","Team ki shared checklist updated rakho.","Official match aur custom scrim ko unke alag rules ke hisaab se review karo."],
+    avoids:["Duplicate ya overlapping calls avoid karo.","Guess ko confirmed info ki tarah mat bolo.","Bina reply ke handoff ya assumed responsibility avoid karo.","Purana status galat ho toh use update karna mat bhoolo.","Custom-room experiment ko official rule mat samjho."],
+    practiceTitle:"Daily drills", auditTitle:"Post-match VOD audit", completed:"complete", outOfFive:"/5"
+  }
+} as const;
+
+function FieldResources({language,drills,audits,drillDone,auditDone,onToggleDrill,onToggleAudit}:FieldResourcesProps) {
+  const f=fieldCopy[language];
+  const [tab,setTab]=useState(0);
+  const done=drillDone.filter(Boolean).length;
+  return <article className="p2-card p2-field-card">
+    <div className="p2-card-head"><div><span>{f.kicker}</span><h3>{f.title}</h3></div><em>05</em></div>
+    <div className="p2-field-tabs" role="tablist" aria-label={f.title}>
+      {f.tabs.map((label,i)=><button key={label} type="button" role="tab" aria-selected={tab===i} className={tab===i?"active":""} onClick={()=>setTab(i)}>{label}</button>)}
+    </div>
+    <div className="p2-field-content" key={tab}>
+      {tab===0&&<div className="p2-field-meta"><small>ROLE PREPARATION</small><h4>{f.metaTitle}</h4><div className="p2-field-meta-grid">{f.metaCards.map((item,i)=><section key={item[0]}><b>0{i+1}</b><h5>{item[0]}</h5><p>{item[1]}</p></section>)}</div></div>}
+      {tab===1&&<div className="p2-field-do"><small>COMMUNICATION STANDARD</small><h4>{f.doTitle}</h4><div className="p2-field-do-grid"><section><h5><i>+</i> DO</h5>{f.dos.map(item=><p key={item}><b>✓</b><span>{item}</span></p>)}</section><section><h5><i>−</i> AVOID</h5>{f.avoids.map(item=><p key={item}><b>—</b><span>{item}</span></p>)}</section></div></div>}
+      {tab===2&&<div className="p2-field-practice">
+        <div className="p2-completion"><span>{f.practiceTitle}</span><b>{done}{f.outOfFive}</b><i><span style={{width:(done/5*100)+"%"}}/></i></div>
+        <div className="p2-checks">{drills.map((item,i)=><label key={item} className={drillDone[i]?"is-checked":""}><input type="checkbox" checked={drillDone[i]} onChange={()=>onToggleDrill(i)}/><span>{item}</span></label>)}</div>
+        <div className="p2-audit"><small>{f.auditTitle}</small>{audits.map((item,i)=><label key={item} className={auditDone[i]?"is-checked":""}><input type="checkbox" checked={auditDone[i]} onChange={()=>onToggleAudit(i)}/><span>{item}</span></label>)}</div>
+      </div>}
+    </div>
+  </article>;
+}
 
 function P2InteractiveWhiteboard({language}:{language:Language}) {
   const [board,setBoard]=useP2StoredState<0|1>("squad-os:p2:whiteboard:board",0);
@@ -143,32 +197,18 @@ function P2InteractiveWhiteboard({language}:{language:Language}) {
 
 
 
-function CommunicationMix({language}:{language:Language}) {
- const [phase,setPhase]=useState(0);
- const data=[[42,33,25],[38,35,27],[34,30,36]];
- const names=language==="en"?["Status Relay & ACK","Coordination / Hold Calls","IGL Summary / Clarification"]:["Status Relay & ACK","Coordination / Hold Calls","IGL Summary / Clarification"];
- const colors=["#57C785","#E7B84B","#6D9CFF"];
- const values=data[phase], total=values.reduce((a,b)=>a+b,0);
- let offset=0;
- const segments=values.map((v,i)=>{const part=v/total*100,start=offset;offset+=part;return {v,start,part,color:colors[i]};});
- return <div className="p2-mix">
-  <div className="p2-mix-head"><b>Communication & Handoff Mix</b><small>{language==="en"?"Illustrative coaching balance · not match telemetry":"Example coaching balance · live match data nahi"}</small></div>
-  <div className="p2-mix-tabs">{["Early Game","Mid Rotation","Endgame"].map((x,i)=><button type="button" key={x} className={phase===i?"active":""} onClick={()=>setPhase(i)}>{language==="en"?x:["Early Game","Mid Rotation","Endgame"][i]}</button>)}</div>
-  <div className="p2-mix-body"><div className="p2-donut" style={{background:"conic-gradient("+segments.map(s=>s.color+" "+s.start+"% "+(s.start+s.part)+"%").join(",")+")"}}><div><b>{total}%</b><small>100% mix</small></div></div><div className="p2-mix-legend">{segments.map((s,i)=><div key={names[i]}><i style={{background:s.color}}/><span>{names[i]}</span><b>{s.v}%</b></div>)}</div></div>
-  <div className="p2-quality-gauge"><div><span>{language==="en"?"Status handoff quality":"Status handoff quality"}</span><b>{Math.round((values[0]+values[2])/2)}%</b></div><i><span style={{width:Math.round((values[0]+values[2])/2)+"%"}}/></i></div>
- </div>;
-}
+
+function CommunicationMix({language}:{language:Language}){const [phase,setPhase]=useState(0);const data=[[42,33,25],[38,35,27],[34,30,36]];const names=["Status Relay & ACK","Coordination / Hold Calls","IGL Summary / Clarification"];const colors=["#57C785","#E7B84B","#6D9CFF"];const values=data[phase];let offset=0;const segments=values.map((v,i)=>{const start=offset,part=v;offset+=part;return {v,start,part,color:colors[i]};});return <div className="p2-mix"><div className="p2-mix-head"><b>Communication & Handoff Mix</b><small>{language==="en"?"Illustrative coaching balance · not match telemetry":"Example coaching balance · live match data nahi"}</small></div><div className="p2-mix-tabs">{["Early Game","Mid Rotation","Endgame"].map((x,i)=><button type="button" key={x} className={phase===i?"active":""} onClick={()=>setPhase(i)}>{x}</button>)}</div><div className="p2-mix-body"><div className="p2-donut" style={{background:"conic-gradient("+segments.map(s=>s.color+" "+s.start+"% "+(s.start+s.part)+"%").join(",")+")"}}><div><b>100%</b><small>phase mix</small></div></div><div className="p2-mix-legend">{segments.map((s,i)=><div key={names[i]}><i style={{background:s.color}}/><span>{names[i]}</span><b>{s.v}%</b></div>)}</div></div><div className="p2-quality-gauge"><div><span>{language==="en"?"Status handoff quality":"Status handoff quality"}</span><b>{Math.round((values[0]+values[2])/2)}%</b></div><i><span style={{width:Math.round((values[0]+values[2])/2)+"%"}}/></i></div></div>}
 
 export default function P2SecondaryRusher({language="en"}:{language?:Language}) {
   const t=copy[language], [phase,setPhase]=useState<Phase>("early"), [recipient,setRecipient]=useState<Recipient>("p1");
   const [scores,setScores]=useP2StoredState<number[]>("squad-os:p2:scores",[3,3,3,3,3]), [phaseScores,setPhaseScores]=useP2StoredState<number[]>("squad-os:p2:phase-scores",[3,3,3]);
   const [drills,setDrills]=useP2StoredState<boolean[]>("squad-os:p2:drills",[false,false,false,false,false]), [audit,setAudit]=useP2StoredState<boolean[]>("squad-os:p2:audit",[false,false,false,false,false]), [copied,setCopied]=useState("");
   const phaseIndex=phaseKeys.indexOf(phase), recipientIndex=(["p1","p3","p4","igl"] as Recipient[]).indexOf(recipient);
-  const completion=useMemo(()=>Math.round(drills.filter(Boolean).length/5*100),[drills]);
   const copyCall=(value:string)=>{if(navigator.clipboard?.writeText) void navigator.clipboard.writeText(value).then(()=>setCopied(value));};
-  const practiceRate=(drills.filter(Boolean).length+audit.filter(Boolean).length)/10;
-  const radarValues=scores.map((score,i)=>Math.round(Math.min(100,Math.max(0,(score/5)*75+(phaseScores.reduce((a,b)=>a+b,0)/15)*15+practiceRate*10))));
   const recipients=[t.toP1,t.toP3,t.toP4,t.toIgl];
+  const practiceRate=(drills.filter(Boolean).length+audit.filter(Boolean).length)/10;
+  const radarValues=scores.map(score=>Math.round(Math.min(100,Math.max(0,(score/5)*75+(phaseScores.reduce((a,b)=>a+b,0)/15)*15+practiceRate*10))));
   return <section className="p2-dashboard" aria-label="P2 Secondary Rusher" data-language={language}>
     <header className="p2-heading"><div><span className="p2-eyebrow">{t.eyebrow}</span><h2>{t.title}</h2><p>{t.subtitle}</p></div><span className="p2-status"><i/>{t.status}</span></header>
     <div className="p2-kpis">
@@ -181,9 +221,10 @@ export default function P2SecondaryRusher({language="en"}:{language?:Language}) 
         <div className="p2-phase-graph"><div className="p2-graph-bars">{[58,72,86].map((height,i)=><button type="button" key={i} aria-label={phaseKeys[i]} onClick={()=>setPhase(phaseKeys[i])} className={phaseIndex===i?"selected":""}><i style={{height:height+"%"}}/><span>{["E","M","L"][i]}</span></button>)}</div>
           <div className="p2-phase-copy"><small>{t.official}</small><b>{t.priorities[phaseIndex]}</b><p>{t.officialText[phaseIndex]}</p><small>{t.scrim}</small><p>{t.scrimText[phaseIndex]}</p></div>
         </div>
+        <CommunicationMix language={language}/>
       </article>
       <P2InteractiveWhiteboard language={language}/>
-      <article className="p2-card p2-wide"><div className="p2-card-head"><div><span>04 / {t.assessmentKicker}</span><h3>{t.assessmentTitle}</h3><p>{t.assessmentNote}</p></div><em>03</em></div>
+      <article className="p2-card p2-wide"><div className="p2-card-head"><div><span>03 / {t.assessmentKicker}</span><h3>{t.assessmentTitle}</h3><p>{t.assessmentNote}</p></div><em>03</em></div>
         <div className="p2-assessment-row"><div className="p2-self-ratings">{t.dimensions.map((label,i)=><label key={label}><span>{label}</span><input type="range" min="1" max="5" step="1" value={scores[i]} onChange={e=>setScores(old=>old.map((v,n)=>n===i?Number(e.target.value):v))}/><b>{scores[i]}{t.outOfFive}</b></label>)}</div>
           <div className="p2-scorecard"><b>{t.scorecard}</b><small>{t.scorecardNote}</small>{t.phases.map((label,i)=><label key={label}><span>{label}</span><select value={phaseScores[i]} onChange={e=>setPhaseScores(old=>old.map((v,n)=>n===i?Number(e.target.value):v))}>{[1,2,3,4,5].map(n=><option key={n} value={n}>{n}/5</option>)}</select></label>)}</div>
         </div>
@@ -191,24 +232,9 @@ export default function P2SecondaryRusher({language="en"}:{language?:Language}) 
       <article className="p2-card"><div className="p2-card-head"><div><span>04 / {t.commsKicker}</span><h3>{recipients[recipientIndex]}</h3></div><em>04</em></div>
         <div className="p2-recipient-tabs">{(["p1","p3","p4","igl"] as Recipient[]).map((id,i)=><button key={id} type="button" className={recipient===id?"active":""} aria-pressed={recipient===id} onClick={()=>setRecipient(id)}>{["P1","P3","P4","IGL"][i]}</button>)}</div>
         <p className="p2-trigger">{t.triggers[recipientIndex]}</p><div className="p2-callouts">{t.calls[recipientIndex].map(line=><div key={line}><p>“{line}”</p><button type="button" onClick={()=>copyCall(line)}>{copied===line?t.copied:t.copy}</button></div>)}</div>
-        
-        <div className="p2-call-composer">
-          <small>SMART CALL COMPOSER</small>
-          <div className="p2-composer-fields">
-            <select id="p2-call-tag" defaultValue="STATUS"><option>STATUS</option><option>CONFIRMED</option><option>UNKNOWN</option><option>HANDOFF</option><option>ACK</option><option>CORRECTION</option><option>DECISION</option></select>
-            <select id="p2-call-recipient" defaultValue="P1"><option>P1</option><option>P3</option><option>P4</option><option>IGL</option></select>
-          </div>
-          <textarea id="p2-call-text" rows={2} placeholder={language==="en"?"Write a short, factual one-line update":"Short aur factual update likho"}/>
-          <div className="p2-composer-actions"><button type="button" onClick={()=>{const tag=(document.getElementById("p2-call-tag") as HTMLSelectElement).value;const to=(document.getElementById("p2-call-recipient") as HTMLSelectElement).value;const msg=(document.getElementById("p2-call-text") as HTMLTextAreaElement).value.trim();if(msg)copyCall("["+tag+"] TO "+to+": "+msg);}}>Copy Call</button><button type="button" onClick={()=>{const tag=(document.getElementById("p2-call-tag") as HTMLSelectElement).value;const to=(document.getElementById("p2-call-recipient") as HTMLSelectElement).value;const msg=(document.getElementById("p2-call-text") as HTMLTextAreaElement).value.trim();if(msg){try{const key="squad-os:p2:custom-calls";const old=JSON.parse(localStorage.getItem(key)||"[]");localStorage.setItem(key,JSON.stringify([{tag,to,msg,at:new Date().toISOString()},...old].slice(0,20)));setCopied("saved");}catch{}}}}>Save Custom Call</button></div>
-          <details className="p2-call-dictionary"><summary>Role Boundaries & Call Dictionary</summary><p><b>Owns:</b> Status relay, confirmation and unknown tagging. <b>Avoids:</b> Guessing facts or overriding IGL final calls.</p><div>{["STATUS","CONFIRMED","UNKNOWN","HANDOFF","ACK","CORRECTION","DECISION","CHECK-IN"].map((x,i)=><span key={x}><b>{x}</b><small>{["Current status","Verified information","Not yet verified","Transfer update ownership","Message received","Correct earlier update","IGL final call","Next review point"][i]}</small></span>)}</div></details>
-        </div>
-        <div className="p2-radio"><small>{t.radio}</small><p>{t.radioText}</p></div>
+        <div className="p2-call-composer"><small>SMART CALL COMPOSER</small><div className="p2-composer-fields"><select id="p2-call-tag" defaultValue="STATUS"><option>STATUS</option><option>CONFIRMED</option><option>UNKNOWN</option><option>HANDOFF</option><option>ACK</option><option>CORRECTION</option><option>DECISION</option><option>CHECK-IN</option></select><select id="p2-call-recipient" defaultValue="P1"><option>P1</option><option>P3</option><option>P4</option><option>IGL</option></select></div><textarea id="p2-call-text" rows={2} placeholder={language==="en"?"Write a short factual update":"Short factual update likho"}/><div className="p2-composer-actions"><button type="button" onClick={()=>{const tag=(document.getElementById("p2-call-tag") as HTMLSelectElement).value,to=(document.getElementById("p2-call-recipient") as HTMLSelectElement).value,msg=(document.getElementById("p2-call-text") as HTMLTextAreaElement).value.trim();if(msg)copyCall("["+tag+"] TO "+to+": "+msg);}}>Copy Call</button><button type="button" onClick={()=>{const tag=(document.getElementById("p2-call-tag") as HTMLSelectElement).value,to=(document.getElementById("p2-call-recipient") as HTMLSelectElement).value,msg=(document.getElementById("p2-call-text") as HTMLTextAreaElement).value.trim();if(msg){try{const key="squad-os:p2:custom-calls",old=JSON.parse(localStorage.getItem(key)||"[]");localStorage.setItem(key,JSON.stringify([{tag,to,msg,at:new Date().toISOString()},...old].slice(0,20)));setCopied("saved");}catch{}}}}>Save Custom Call</button></div><details className="p2-call-dictionary"><summary>Role Boundaries & Call Dictionary</summary><p><b>Owns:</b> Status relay, confirmation and unknown tagging. <b>Avoids:</b> Guessing facts or overriding IGL final calls.</p><div>{["STATUS","CONFIRMED","UNKNOWN","HANDOFF","ACK","CORRECTION","DECISION","CHECK-IN"].map((x,i)=><span key={x}><b>{x}</b><small>{["Current status","Verified information","Not yet verified","Transfer update ownership","Message received","Correct earlier update","IGL final call","Next review point"][i]}</small></span>)}</div></details></div><div className="p2-radio"><small>{t.radio}</small><p>{t.radioText}</p></div>
       </article>
-      <article className="p2-card"><div className="p2-card-head"><div><span>05 / {t.dailyKicker}</span><h3>{t.dailyTitle}</h3></div><em>05</em></div>
-        <div className="p2-completion"><span>{t.drillsTitle}</span><b>{drills.filter(Boolean).length}/5</b><i><span style={{width:completion+"%"}}/></i></div>
-        <div className="p2-checks">{t.drills.map((item,i)=><label key={item} className={drills[i]?"is-checked":""}><input type="checkbox" checked={drills[i]} onChange={()=>setDrills(old=>old.map((v,n)=>n===i?!v:v))}/><span>{item}</span></label>)}</div>
-        <div className="p2-audit"><small>{t.auditTitle}</small>{t.audits.map((item,i)=><label key={item} className={audit[i]?"is-checked":""}><input type="checkbox" checked={audit[i]} onChange={()=>setAudit(old=>old.map((v,n)=>n===i?!v:v))}/><span>{item}</span></label>)}</div>
-      </article>
+      <FieldResources language={language} drills={t.drills} audits={t.audits} drillDone={drills} auditDone={audit} onToggleDrill={i=>setDrills(old=>old.map((v,n)=>n===i?!v:v))} onToggleAudit={i=>setAudit(old=>old.map((v,n)=>n===i?!v:v))}/>
     </div>
   </section>;
 }
