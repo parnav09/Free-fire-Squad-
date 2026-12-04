@@ -4,7 +4,6 @@ import "./P2CoordinationInsights.css";
 type Lang = "en" | "hinglish";
 type Player = "P1" | "P2" | "P3" | "P4";
 type Status = "Ready" | "Busy" | "Unavailable" | "Unknown";
-type Phase = "Early" | "Mid" | "Endgame";
 
 const copy = {
   en: {
