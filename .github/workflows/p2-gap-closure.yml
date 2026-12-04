@@ -1,0 +1,34 @@
+name: P2 Secondary Rusher — Isolated Verification
+
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [feat/p2-secondary-rusher-gap-closure]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: p2-gap-closure-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  p2-isolated:
+    if: github.event_name != 'pull_request' || github.head_ref == 'feat/p2-secondary-rusher-gap-closure'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22.12.0
+          cache: npm
+      - name: Install locked dependencies
+        run: npm ci --no-audit --no-fund
+      - name: TypeScript validation
+        run: npx tsc --noEmit
+      - name: P2 scope and bilingual contract
+        run: node --test scripts/verify-p2-gap-closure.mjs
+      - name: Production bundle
+        run: npx vite build
