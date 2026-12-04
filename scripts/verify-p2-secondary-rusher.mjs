@@ -10,7 +10,7 @@ test("P2 is mounted once in its existing workspace",()=>{
  assert.equal((lab.match(/<P2SecondaryRusher/g)||[]).length,1);
 });
 test("P2 contains exactly the five requested single-instance modules",()=>{
- for(const token of ["01 / {t.radarKicker}","02 / {t.phaseKicker}","03 / {t.assessmentKicker}","04 / {t.commsKicker}","05 / {t.dailyKicker}"]) assert.ok(p2.includes(token),token);
+ for(const token of ["01 / {t.radarKicker}","02 / {t.phaseKicker}","04 / {t.assessmentKicker}","05 / {t.commsKicker}","06 / {t.dailyKicker}"]) assert.ok(p2.includes(token),token);
  for(const removed of ["P2TeamCoordinationModels","P2CoordinationInsights","TEAM STATUS MATRIX","COMMUNICATION TIMELINE","Four-player information loop","PATCH REFERENCE INTEGRITY","RESEARCH NOTES","PERSISTENT PRACTICE TRACKER"]) assert.ok(!p2.includes(removed),removed);
 });
 test("P2 radar uses the five requested personal dimensions and self-rating sliders",()=>{
@@ -33,4 +33,14 @@ test("EN and Roman Hinglish parity plus responsive safeguards remain",()=>{
 test("P2 adds no database writes or combat/loadout recommendations",()=>{
  assert.doesNotMatch(p2,/\.from\(["'][^"']+["']\)\.(insert|upsert|update|delete)/);
  assert.doesNotMatch(p2,/weapon loadout|gun build|best character combo|combat build recommendation/i);
+});
+test("P2 whiteboard mirrors P1's two-board SVG and four-step interaction pattern",()=>{
+ for(const token of ["P2InteractiveWhiteboard","Board A · Compound Info Handoff","Board B · Shared Zone Awareness","COMPOUND REFERENCE","ZONE REFERENCE","STEP {step+1} / 4","p2-p1-steps","p2-p1-role-pills","#FF6B00","status:[["]) assert.ok(p2.includes(token)||css.includes(token),token);
+ assert.match(p2,/<P2InteractiveWhiteboard language=\{language\}\/>/);
+ assert.match(p2,/setStep\(i\)/);
+ assert.match(p2,/Unconfirmed/);
+});
+test("P2 whiteboard keeps responsive bilingual and reduced-motion safeguards",()=>{
+ for(const token of ["en:", "hinglish:", "node coordinates do not represent", "Ye sirf role"]) assert.ok(p2.toLowerCase().includes(token.toLowerCase()),token);
+ for(const token of ["min-width:0","overflow-wrap:anywhere","@media(max-width:760px)","@media(max-width:420px)","prefers-reduced-motion:reduce"]) assert.ok(css.includes(token),token);
 });
