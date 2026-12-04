@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+import { useState } from "react";
 import "./P2SecondaryRusher.css";
 
 type Language = "en" | "hinglish";
@@ -72,12 +72,123 @@ function Radar({language}:{language:Language}) {
   </div>;
 }
 
+
+type FieldResourcesProps = {
+  language: Language;
+  drills: readonly string[];
+  audits: readonly string[];
+  drillDone: boolean[];
+  auditDone: boolean[];
+  onToggleDrill: (index: number) => void;
+  onToggleAudit: (index: number) => void;
+};
+
+const fieldCopy = {
+  en: {
+    kicker:"05 / FIELD RESOURCES", title:"Meta & Development", tabs:["Meta Notes","Do / Avoid","Practice"],
+    metaTitle:"Prepare to be the team's reliable second voice",
+    metaCards:[
+      ["Role readiness","Know your primary responsibility, backup communication duty and the team's agreed review routine before each session."],
+      ["Flexible support mindset","Stay familiar with the team's approved role options and shared inventory checklist. Report availability clearly; avoid assuming a teammate has an item or task covered."],
+      ["Resource accountability","Track team supplies at a high level, report shortages early and keep the shared status accurate. The IGL owns final team decisions."]
+    ],
+    doTitle:"Clear updates beat extra noise",
+    dos:["Keep teammate-status updates short, specific and verified.","Acknowledge handoffs so the sender knows the message landed.","Separate confirmed facts from estimates or unknown details.","Keep the shared team checklist current.","Review official matches and custom scrims against their own rules."],
+    avoids:["Avoid duplicate or overlapping calls.","Avoid presenting guesses as confirmed information.","Avoid silent handoffs or assumed responsibilities.","Avoid letting an outdated status remain uncorrected.","Avoid treating a custom-room experiment as an official rule."],
+    practiceTitle:"Daily drills", auditTitle:"Post-match VOD audit", completed:"completed", outOfFive:"/5"
+  },
+  hinglish: {
+    kicker:"05 / FIELD RESOURCES", title:"Meta & Development", tabs:["Meta Notes","Do / Avoid","Practice"],
+    metaTitle:"Team ki reliable second voice bano",
+    metaCards:[
+      ["Role readiness","Har session se pehle apni main responsibility, backup communication duty aur team ka review routine clear rakho."],
+      ["Flexible support mindset","Team ke approved role options aur shared inventory checklist se updated raho. Availability clearly batao; assume mat karo ki kisi teammate ne item ya task handle kar liya."],
+      ["Resource accountability","Team supplies ka high-level status track karo, shortage jaldi report karo aur shared info updated rakho. Final team decision IGL ka hoga."]
+    ],
+    doTitle:"Clear updates do, extra noise nahi",
+    dos:["Teammate-status update short, specific aur verified rakho.","Handoff acknowledge karo taaki sender ko pata chale message mil gaya.","Confirmed fact ko estimate ya unknown detail se alag rakho.","Team ki shared checklist updated rakho.","Official match aur custom scrim ko unke alag rules ke hisaab se review karo."],
+    avoids:["Duplicate ya overlapping calls avoid karo.","Guess ko confirmed info ki tarah mat bolo.","Bina reply ke handoff ya assumed responsibility avoid karo.","Purana status galat ho toh use update karna mat bhoolo.","Custom-room experiment ko official rule mat samjho."],
+    practiceTitle:"Daily drills", auditTitle:"Post-match VOD audit", completed:"complete", outOfFive:"/5"
+  }
+} as const;
+
+function FieldResources({language,drills,audits,drillDone,auditDone,onToggleDrill,onToggleAudit}:FieldResourcesProps) {
+  const f=fieldCopy[language];
+  const [tab,setTab]=useState(0);
+  const done=drillDone.filter(Boolean).length;
+  return <article className="p2-card p2-field-card">
+    <div className="p2-card-head"><div><span>{f.kicker}</span><h3>{f.title}</h3></div><em>05</em></div>
+    <div className="p2-field-tabs" role="tablist" aria-label={f.title}>
+      {f.tabs.map((label,i)=><button key={label} type="button" role="tab" aria-selected={tab===i} className={tab===i?"active":""} onClick={()=>setTab(i)}>{label}</button>)}
+    </div>
+    <div className="p2-field-content" key={tab}>
+      {tab===0&&<div className="p2-field-meta"><small>ROLE PREPARATION</small><h4>{f.metaTitle}</h4><div className="p2-field-meta-grid">{f.metaCards.map((item,i)=><section key={item[0]}><b>0{i+1}</b><h5>{item[0]}</h5><p>{item[1]}</p></section>)}</div></div>}
+      {tab===1&&<div className="p2-field-do"><small>COMMUNICATION STANDARD</small><h4>{f.doTitle}</h4><div className="p2-field-do-grid"><section><h5><i>+</i> DO</h5>{f.dos.map(item=><p key={item}><b>✓</b><span>{item}</span></p>)}</section><section><h5><i>−</i> AVOID</h5>{f.avoids.map(item=><p key={item}><b>—</b><span>{item}</span></p>)}</section></div></div>}
+      {tab===2&&<div className="p2-field-practice">
+        <div className="p2-completion"><span>{f.practiceTitle}</span><b>{done}{f.outOfFive}</b><i><span style={{width:(done/5*100)+"%"}}/></i></div>
+        <div className="p2-checks">{drills.map((item,i)=><label key={item} className={drillDone[i]?"is-checked":""}><input type="checkbox" checked={drillDone[i]} onChange={()=>onToggleDrill(i)}/><span>{item}</span></label>)}</div>
+        <div className="p2-audit"><small>{f.auditTitle}</small>{audits.map((item,i)=><label key={item} className={auditDone[i]?"is-checked":""}><input type="checkbox" checked={auditDone[i]} onChange={()=>onToggleAudit(i)}/><span>{item}</span></label>)}</div>
+      </div>}
+    </div>
+  </article>;
+}
+
+function TeamCoordinationWhiteboard({language}:{language:Language}) {
+  const [board,setBoard]=useState(0), [step,setStep]=useState(0);
+  const [status,setStatus]=useState([0,0,0,0]);
+  const t=language==="en"?{
+    kicker:"03 / TEAM POSITIONING",title:"Interactive 2D Coordination Whiteboard",sub:"A shared team-status canvas for role clarity and verified information handoffs.",
+    boards:["Board A · Dual-Channel Support Handoff","Board B · Team Reset & Shared Awareness"],
+    steps:["01 Setup","02 Info Check","03 Sync","04 Reset"],badge:"STEP",
+    roles:["P1 · Primary update","P2 · Handoff owner","P3 · Support update","P4 · Awareness update"],
+    legend:["Ready","Needs update","Unconfirmed"],hub:"SHARED TEAM PICTURE",
+    descriptions:[
+      [["Set the communication roles","Confirm who owns each update, who receives it and which details need acknowledgement."],["Check what is confirmed","Separate verified updates from missing or conflicting information before sharing a summary."],["Acknowledge the handoff","P2 repeats the key status; each teammate confirms or corrects their own update."],["Close the loop","Record the shared understanding and flag any item that still needs a follow-up."]],
+      [["Start a team reset","Each role reports availability and the status of its agreed responsibility."],["Review the shared picture","Check that updates are current, consistent and clearly marked when uncertain."],["Confirm the common summary","P2 relays the concise summary; teammates acknowledge it and the IGL retains final decision ownership."],["Refresh the next check-in","Mark what is resolved and note what should be reviewed at the next team check-in."]]
+    ],
+    note:"Illustrative role-and-information diagram; node placement does not represent an in-game map.",
+    prev:"Previous",next:"Next"
+  }:{
+    kicker:"03 / TEAM POSITIONING",title:"Interactive 2D Coordination Whiteboard",sub:"Role clarity aur verified information handoff ke liye shared team-status canvas.",
+    boards:["Board A · Dual-Channel Support Handoff","Board B · Team Reset & Shared Awareness"],
+    steps:["01 Setup","02 Info Check","03 Sync","04 Reset"],badge:"STEP",
+    roles:["P1 · Main status update","P2 · Handoff owner","P3 · Support update","P4 · Awareness update"],
+    legend:["Ready","Update chahiye","Confirm nahi"],hub:"TEAM KI SHARED INFO",
+    descriptions:[
+      [["Communication roles set karo","Confirm karo kaun update dega, kaun receive karega aur kis detail ka acknowledgement chahiye."],["Kya confirm hai check karo","Summary share karne se pehle verified update ko missing ya mismatch info se alag rakho."],["Handoff acknowledge karo","P2 key status repeat kare; har teammate apna update confirm ya correct kare."],["Loop close karo","Shared understanding record karo aur jo point pending hai uska follow-up mark karo."]],
+      [["Team reset start karo","Har role apni availability aur agreed responsibility ka status bataye."],["Shared picture review karo","Check karo ki updates current, consistent aur uncertainty ke saath clearly marked hain."],["Common summary confirm karo","P2 short summary relay kare; teammates acknowledge karein aur final decision IGL ka rahe."],["Next check-in refresh karo","Resolved points mark karo aur next team check-in mein kya review karna hai note karo."]]
+    ],
+    note:"Ye role aur information diagram hai; nodes ki position in-game map ko represent nahi karti.",
+    prev:"Peeche",next:"Aage"
+  };
+  const colors=["p1","p2","p3","p4"];
+  return <article className="p2-card p2-wide p2-whiteboard">
+    <div className="p2-card-head"><div><span>{t.kicker}</span><h3>{t.title}</h3><p>{t.sub}</p></div><em>{t.badge} {step+1} / 4</em></div>
+    <div className="p2-board-switch">{t.boards.map((label,i)=><button key={label} type="button" className={board===i?"active":""} aria-pressed={board===i} onClick={()=>{setBoard(i);setStep(0);}}>{label}</button>)}</div>
+    <div className="p2-board-layout">
+      <div className="p2-board-visual">
+        <svg className="p2-board-svg" viewBox="0 0 620 310" role="img" aria-label={t.hub}>
+          <defs><pattern id="p2-grid-pattern" width="24" height="24" patternUnits="userSpaceOnUse"><path d="M24 0H0V24" fill="none" stroke="currentColor" strokeOpacity=".12" strokeWidth="1"/></pattern></defs>
+          <rect x="1" y="1" width="618" height="308" rx="14" fill="url(#p2-grid-pattern)"/>
+          <path className="p2-board-link" d={board===0?"M125 85 L310 155 L495 85 M125 225 L310 155 L495 225 M125 85 L125 225 M495 85 L495 225":"M125 85 L310 155 L495 85 M125 225 L310 155 L495 225 M125 85 L495 225 M495 85 L125 225"}/>
+          <circle cx="310" cy="155" r="60" className="p2-board-halo"/><rect x="252" y="128" width="116" height="54" rx="12" className="p2-board-hub"/><text x="310" y="149" textAnchor="middle" className="p2-board-hub-small">{t.hub}</text><text x="310" y="166" textAnchor="middle" className="p2-board-hub-label">{t.steps[step]}</text>
+          {[[125,85],[495,85],[125,225],[495,225]].map(([x,y],i)=><g key={i} className={"p2-board-player "+colors[i]}><rect x={x-47} y={y-29} width="94" height="58" rx="11"/><text x={x} y={y-5} textAnchor="middle" className="p2-board-player-name">{["P1","P2","P3","P4"][i]}</text><text x={x} y={y+12} textAnchor="middle" className="p2-board-player-status">{t.legend[status[i]]}</text></g>)}
+        </svg>
+        <div className="p2-board-statuses">{["P1","P2","P3","P4"].map((name,i)=><label key={name}><b>{name}</b><select value={status[i]} onChange={e=>setStatus(old=>old.map((v,n)=>n===i?Number(e.target.value):v))}>{t.legend.map((v,n)=><option key={v} value={n}>{v}</option>)}</select></label>)}</div>
+      </div>
+      <aside className="p2-board-legend"><small>ROLE LEGEND</small>{t.roles.map((role,i)=><div key={role} className={"p2-legend-pill "+colors[i]}><i/>{role}</div>)}</aside>
+    </div>
+    <div className="p2-board-steps">{t.steps.map((label,i)=><button type="button" key={label} className={step===i?"active":""} aria-pressed={step===i} onClick={()=>setStep(i)}><small>0{i+1}</small><b>{label.slice(3)}</b></button>)}</div>
+    <div className="p2-board-detail" key={board+"-"+step}><div><small>{t.steps[step]}</small><h4>{t.descriptions[board][step][0]}</h4><p>{t.descriptions[board][step][1]}</p></div><div className="p2-board-controls"><button type="button" disabled={step===0} onClick={()=>setStep(s=>Math.max(0,s-1))}>{t.prev}</button><button type="button" disabled={step===3} onClick={()=>setStep(s=>Math.min(3,s+1))}>{t.next}</button></div></div>
+    <p className="p2-board-note">{t.note}</p>
+  </article>;
+}
+
 export default function P2SecondaryRusher({language="en"}:{language?:Language}) {
   const t=copy[language], [phase,setPhase]=useState<Phase>("early"), [recipient,setRecipient]=useState<Recipient>("p1");
   const [scores,setScores]=useState<number[]>([3,3,3,3,3]), [phaseScores,setPhaseScores]=useState<number[]>([3,3,3]);
   const [drills,setDrills]=useState<boolean[]>([false,false,false,false,false]), [audit,setAudit]=useState<boolean[]>([false,false,false,false,false]), [copied,setCopied]=useState("");
   const phaseIndex=phaseKeys.indexOf(phase), recipientIndex=(["p1","p3","p4","igl"] as Recipient[]).indexOf(recipient);
-  const completion=useMemo(()=>Math.round(drills.filter(Boolean).length/5*100),[drills]);
   const copyCall=(value:string)=>{if(navigator.clipboard?.writeText) void navigator.clipboard.writeText(value).then(()=>setCopied(value));};
   const recipients=[t.toP1,t.toP3,t.toP4,t.toIgl];
   return <section className="p2-dashboard" aria-label="P2 Secondary Rusher" data-language={language}>
@@ -93,6 +204,7 @@ export default function P2SecondaryRusher({language="en"}:{language?:Language}) 
           <div className="p2-phase-copy"><small>{t.official}</small><b>{t.priorities[phaseIndex]}</b><p>{t.officialText[phaseIndex]}</p><small>{t.scrim}</small><p>{t.scrimText[phaseIndex]}</p></div>
         </div>
       </article>
+      <TeamCoordinationWhiteboard language={language}/>
       <article className="p2-card p2-wide"><div className="p2-card-head"><div><span>03 / {t.assessmentKicker}</span><h3>{t.assessmentTitle}</h3><p>{t.assessmentNote}</p></div><em>03</em></div>
         <div className="p2-assessment-row"><div className="p2-self-ratings">{t.dimensions.map((label,i)=><label key={label}><span>{label}</span><input type="range" min="1" max="5" step="1" value={scores[i]} onChange={e=>setScores(old=>old.map((v,n)=>n===i?Number(e.target.value):v))}/><b>{scores[i]}{t.outOfFive}</b></label>)}</div>
           <div className="p2-scorecard"><b>{t.scorecard}</b><small>{t.scorecardNote}</small>{t.phases.map((label,i)=><label key={label}><span>{label}</span><select value={phaseScores[i]} onChange={e=>setPhaseScores(old=>old.map((v,n)=>n===i?Number(e.target.value):v))}>{[1,2,3,4,5].map(n=><option key={n} value={n}>{n}/5</option>)}</select></label>)}</div>
@@ -103,11 +215,7 @@ export default function P2SecondaryRusher({language="en"}:{language?:Language}) 
         <p className="p2-trigger">{t.triggers[recipientIndex]}</p><div className="p2-callouts">{t.calls[recipientIndex].map(line=><div key={line}><p>“{line}”</p><button type="button" onClick={()=>copyCall(line)}>{copied===line?t.copied:t.copy}</button></div>)}</div>
         <div className="p2-radio"><small>{t.radio}</small><p>{t.radioText}</p></div>
       </article>
-      <article className="p2-card"><div className="p2-card-head"><div><span>05 / {t.dailyKicker}</span><h3>{t.dailyTitle}</h3></div><em>05</em></div>
-        <div className="p2-completion"><span>{t.drillsTitle}</span><b>{drills.filter(Boolean).length}/5</b><i><span style={{width:completion+"%"}}/></i></div>
-        <div className="p2-checks">{t.drills.map((item,i)=><label key={item} className={drills[i]?"is-checked":""}><input type="checkbox" checked={drills[i]} onChange={()=>setDrills(old=>old.map((v,n)=>n===i?!v:v))}/><span>{item}</span></label>)}</div>
-        <div className="p2-audit"><small>{t.auditTitle}</small>{t.audits.map((item,i)=><label key={item} className={audit[i]?"is-checked":""}><input type="checkbox" checked={audit[i]} onChange={()=>setAudit(old=>old.map((v,n)=>n===i?!v:v))}/><span>{item}</span></label>)}</div>
-      </article>
+      <FieldResources language={language} drills={t.drills} audits={t.audits} drillDone={drills} auditDone={audit} onToggleDrill={i=>setDrills(old=>old.map((v,n)=>n===i?!v:v))} onToggleAudit={i=>setAudit(old=>old.map((v,n)=>n===i?!v:v))}/>
     </div>
   </section>;
 }

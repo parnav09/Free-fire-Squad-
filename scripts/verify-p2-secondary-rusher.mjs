@@ -9,8 +9,10 @@ test("P2 is mounted once in its existing workspace",()=>{
  assert.match(lab,/workspace==="p2"[\s\S]*?<P2SecondaryRusher language=\{language\}\/>/);
  assert.equal((lab.match(/<P2SecondaryRusher/g)||[]).length,1);
 });
-test("P2 contains exactly the five requested single-instance modules",()=>{
- for(const token of ["01 / {t.radarKicker}","02 / {t.phaseKicker}","03 / {t.assessmentKicker}","04 / {t.commsKicker}","05 / {t.dailyKicker}"]) assert.ok(p2.includes(token),token);
+test("P2 preserves existing modules and adds one whiteboard plus one Field Resources card",()=>{
+ for(const token of ["01 / {t.radarKicker}","02 / {t.phaseKicker}","<TeamCoordinationWhiteboard language={language}/>","03 / {t.assessmentKicker}","04 / {t.commsKicker}","<FieldResources language={language}"]) assert.ok(p2.includes(token),token);
+ assert.equal((p2.match(/<TeamCoordinationWhiteboard/g)||[]).length,1);
+ assert.equal((p2.match(/<FieldResources language=/g)||[]).length,1);
  for(const removed of ["P2TeamCoordinationModels","P2CoordinationInsights","TEAM STATUS MATRIX","COMMUNICATION TIMELINE","Four-player information loop","PATCH REFERENCE INTEGRITY","RESEARCH NOTES","PERSISTENT PRACTICE TRACKER"]) assert.ok(!p2.includes(removed),removed);
 });
 test("P2 radar uses the five requested personal dimensions and self-rating sliders",()=>{
@@ -18,10 +20,13 @@ test("P2 radar uses the five requested personal dimensions and self-rating slide
  assert.match(p2,/type="range" min="1" max="5"/);
  assert.match(p2,/phaseScores/);
 });
-test("P2 retains one 1:1 switchboard and five drills plus five VOD audit checks",()=>{
+test("P2 retains one 1:1 switchboard and five drills plus five VOD audit checks inside Practice",()=>{
  assert.match(p2,/1:1 COMMS SWITCHBOARD/);
  assert.match(p2,/drills:\s*\[[\s\S]*?\]/);
  assert.match(p2,/audits:\s*\[[\s\S]*?\]/);
+ assert.match(p2,/Daily drills/);
+ assert.match(p2,/Post-match VOD audit/);
+ assert.match(p2,/tabs:\["Meta Notes","Do \/ Avoid","Practice"\]/);
 });
 test("checkboxes have visible theme-matched unchecked and checked states",()=>{
  for(const token of ["appearance:none","var(--color-border-strong)","var(--color-surface-raised)",".p2-checks input:checked",".p2-audit input:checked::after","focus-visible","min-height:46px"]) assert.ok(css.includes(token),token);
@@ -33,4 +38,11 @@ test("EN and Roman Hinglish parity plus responsive safeguards remain",()=>{
 test("P2 adds no database writes or combat/loadout recommendations",()=>{
  assert.doesNotMatch(p2,/\.from\(["'][^"']+["']\)\.(insert|upsert|update|delete)/);
  assert.doesNotMatch(p2,/weapon loadout|gun build|best character combo|combat build recommendation/i);
+});
+test("P2 whiteboard has two views, four steps, editable statuses and bilingual copy",()=>{
+ for(const token of ["Dual-Channel Support Handoff","Team Reset & Shared Awareness","01 Setup","02 Info Check","03 Sync","04 Reset","STEP","setStatus","en:","hinglish:","ROLE LEGEND"]) assert.ok(p2.includes(token),token);
+ assert.match(p2,/aria-pressed/);
+});
+test("P2 Field Resources includes all three tabs with bilingual meta and do/avoid guidance",()=>{
+ for(const token of ["Meta Notes","Do / Avoid","Practice","ROLE PREPARATION","COMMUNICATION STANDARD","metaCards","dos:","avoids:","min-width:0"]) assert.ok(p2.includes(token)||css.includes(token),token);
 });
