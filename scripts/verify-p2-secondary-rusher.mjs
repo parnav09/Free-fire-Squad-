@@ -46,3 +46,7 @@ test("P2 whiteboard has two views, four steps, editable statuses and bilingual c
 test("P2 Field Resources includes all three tabs with bilingual meta and do/avoid guidance",()=>{
  for(const token of ["Meta Notes","Do / Avoid","Practice","ROLE PREPARATION","COMMUNICATION STANDARD","metaCards","dos:","avoids:","min-width:0"]) assert.ok(p2.includes(token)||css.includes(token),token);
 });
+
+test("P2 state persists locally and adds no backend writes",()=>{for(const x of ["useP2StoredState","squad-os:p2:scores","squad-os:p2:drills","squad-os:p2:whiteboard:statuses","squad-os:p2:whiteboard:snapshot"])assert.ok(p2.includes(x),x);assert.doesNotMatch(p2,/\.from\(["'][^"']+["']\)\.(insert|upsert|update|delete)/);});
+test("P2 whiteboard supports tap edit, replay, snapshots, event log and P1 proportions",()=>{for(const x of ["p2-node-clickable","NEEDS CONFIRMATION","Replay Flow","Save Snapshot","Restore Snapshot","Status Event Log","viewBox=\"0 0 320 350\"","P4 · MAIN IGL","P1 · 2ND IGL"])assert.ok(p2.includes(x),x);});
+test("P2 charts and smart call composer are interactive",()=>{for(const x of ["radarValues","CommunicationMix","Status Relay & ACK","Status handoff quality","SMART CALL COMPOSER","CONFIRMED","CORRECTION","CHECK-IN","Save Custom Call"])assert.ok(p2.includes(x),x);});
