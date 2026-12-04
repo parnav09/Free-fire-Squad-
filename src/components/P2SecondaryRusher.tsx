@@ -1,9 +1,16 @@
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import "./P2SecondaryRusher.css";
 
 type Language = "en" | "hinglish";
 type Phase = "early" | "mid" | "endgame";
 type Recipient = "p1" | "p3" | "p4" | "igl";
+
+function useP2StoredState<T>(key:string, initial:T):[T,React.Dispatch<React.SetStateAction<T>>] {
+  const [value,setValue]=useState<T>(()=>{try{const raw=localStorage.getItem(key);return raw?JSON.parse(raw) as T:initial;}catch{return initial;}});
+  useEffect(()=>{try{localStorage.setItem(key,JSON.stringify(value));}catch{}},[key,value]);
+  return [value,setValue];
+}
+
 
 const copy = {
   en: {
@@ -56,96 +63,111 @@ const axisScores = [84,78,82,91,86];
 function Radar({language}:{language:Language}) {
   const t=copy[language], [active,setActive]=useState(0), cx=150, cy=132, radius=82;
   const point=(i:number,score:number)=>{const angle=-Math.PI/2+i*Math.PI*2/5,r=radius*score/100;return [cx+Math.cos(angle)*r,cy+Math.sin(angle)*r];};
-  const polygon=axisScores.map((score,i)=>point(i,score).join(",")).join(" ");
+  const polygon=values.map((score,i)=>point(i,score).join(",")).join(" ");\n  const benchmark=[85,80,85,85,85].map((score,i)=>point(i,score).join(",")).join(" ");
   const short=["Follow-up","Spacing","Support","Cover","Composure"];
   return <div className="p2-radar">
     <svg viewBox="0 0 300 250" role="img" aria-label={t.radarTitle}>
       {[25,50,75,100].map(level=><polygon key={level} points={t.axes.map((_,i)=>point(i,level).join(",")).join(" ")} className="p2-radar-grid"/>)}
       {t.axes.map((axis,i)=>{const p=point(i,100);return <line key={axis} x1={cx} y1={cy} x2={p[0]} y2={p[1]} className="p2-axis"/>;})}
-      <polygon points={polygon} className="p2-area"/>
-      {t.axes.map((axis,i)=>{const p=point(i,axisScores[i]);return <circle key={axis} cx={p[0]} cy={p[1]} r={active===i?6:4} className="p2-dot"/>;})}
+      <polygon points={polygon} className="p2-area"/>{showBenchmark&&<polygon points={benchmark} className="p2-benchmark"/>}
+      {t.axes.map((axis,i)=>{const p=point(i,values[i]);return <circle key={axis} cx={p[0]} cy={p[1]} r={active===i?6:4} className="p2-dot"/>;})}
       {short.map((label,i)=>{const p=point(i,128);return <text key={label} x={p[0]} y={p[1]} textAnchor="middle" className="p2-axis-label">{label}</text>;})}
     </svg>
-    <div className="p2-radar-detail"><strong>{axisScores[active]}<small>/100</small></strong><div><b>{t.axes[active]}</b><p>{t.axisNotes[active]}</p></div></div>
-    <div className="p2-pills">{t.axes.map((axis,i)=><button key={axis} type="button" className={active===i?"active":""} aria-pressed={active===i} onClick={()=>setActive(i)}>{axis}</button>)}</div>
+    <div className="p2-radar-detail"><strong>{values[active]}<small>/100</small></strong><div><b>{t.axes[active]}</b><p>{t.axisNotes[active]}</p></div></div>
+    <button type="button" className="p2-benchmark-toggle" aria-pressed={showBenchmark} onClick={()=>setShowBenchmark(v=>!v)}>{showBenchmark?"Hide":"Compare"} Target Coaching Benchmark</button><div className="p2-pills">{t.axes.map((axis,i)=><button key={axis} type="button" className={active===i?"active":""} aria-pressed={active===i} onClick={()=>setActive(i)}>{axis}</button>)}</div>
     <small className="p2-note">{t.radarNote}</small>
   </div>;
 }
 
 
+
 function P2InteractiveWhiteboard({language}:{language:Language}) {
-  const [board,setBoard]=useState<0|1>(0);
-  const [step,setStep]=useState(0);
-  const t=language==="en"?{
-    kicker:"03 / TEAM POSITIONING",title:"Interactive 2D Whiteboard",badge:"+ STEP REVIEW",
-    boards:["Board A · Compound Info Handoff","Board B · Shared Zone Awareness"],
-    steps:["01 Setup","02 Info check","03 Sync","04 Reset"],
-    labels:["COMPOUND REFERENCE","ZONE REFERENCE"],hub:"SHARED TEAM INFO",
-    roles:["P1 · Primary update","P2 · Support handoff","P3 · Support update","P4 · Awareness update"],
-    status:[["Plan pending","Ready to relay","Update pending","Awaiting update"],["Update verified","Handoff checked","Details checked","Info confirmed"],["Acknowledged","Handoff synced","Support synced","Awareness synced"],["Next check-in set","Loop closed","Follow-up set","Review noted"]],
-    descriptions:[
-      ["Set the shared update owners","Separate confirmed details from unknown items","Acknowledge each role update and align the shared summary","Record open items and agree on the next check-in"],
-      ["Start a shared team-status review","Mark changes, gaps and unconfirmed information","Confirm that every role has the same current summary","Close resolved items and note what needs review"]
-    ],
-    captions:[
-      ["Confirm who owns each update and who needs to receive it.","Mark each detail as confirmed, pending or unknown before sharing.","Each role acknowledges the same verified team summary.","Record unresolved items and the next communication check-in."],
-      ["Start with each role's current availability and update status.","Identify mismatched, missing or unconfirmed team information.","Read back the shared summary and confirm common understanding.","Record what is resolved and what should be checked next."]
-    ],
-    note:"Abstract role-and-information canvas only. Node coordinates do not represent an in-game map or player positions."
-  }:{
-    kicker:"03 / TEAM POSITIONING",title:"Interactive 2D Whiteboard",badge:"+ STEP REVIEW",
-    boards:["Board A · Compound Info Handoff","Board B · Shared Zone Awareness"],
-    steps:["01 Setup","02 Info check","03 Sync","04 Reset"],
-    labels:["COMPOUND REFERENCE","ZONE REFERENCE"],hub:"TEAM KI SHARED INFO",
-    roles:["P1 · Primary update","P2 · Support handoff","P3 · Support update","P4 · Awareness update"],
-    status:[["Plan pending","Relay ke liye ready","Update pending","Update ka wait"],["Update verified","Handoff checked","Details checked","Info confirm"],["Acknowledged","Handoff synced","Support synced","Awareness synced"],["Next check-in set","Loop close","Follow-up set","Review noted"]],
-    descriptions:[
-      ["Shared update owners set karo","Confirmed info aur unknown points alag rakho","Har role update acknowledge karke shared summary sync karo","Open points note karo aur next check-in decide karo"],
-      ["Team status ka shared review start karo","Changes, gaps aur unconfirmed info mark karo","Confirm karo ki sabke paas same current summary hai","Resolved points close karo aur next review note karo"]
-    ],
-    captions:[
-      ["Confirm karo kaun update dega aur kisko receive karna hai.","Share karne se pehle har detail ko confirmed, pending ya unknown mark karo.","Har role same verified team summary acknowledge kare.","Pending points aur next communication check-in record karo."],
-      ["Har role ki current availability aur update status se start karo.","Missing, mismatch ya unconfirmed team info identify karo.","Shared summary read-back karke common understanding confirm karo.","Resolved points aur next check-in mein kya dekhna hai note karo."]
-    ],
-    note:"Ye sirf role aur information canvas hai. Nodes ki coordinates in-game map ya player positions nahi dikhati."
-  };
+  const [board,setBoard]=useP2StoredState<0|1>("squad-os:p2:whiteboard:board",0);
+  const [step,setStep]=useP2StoredState("squad-os:p2:whiteboard:step",0);
+  const [statuses,setStatuses]=useP2StoredState<number[]>("squad-os:p2:whiteboard:statuses",[3,3,3,3]);
+  const [events,setEvents]=useP2StoredState<{id:number;role:string;status:string;at:string}[]>("squad-os:p2:whiteboard:events",[]);
+  const [replaying,setReplaying]=useState(false);
+  const [logOpen,setLogOpen]=useState(false);
+  const [snapshotMessage,setSnapshotMessage]=useState("");
+  const labels=language==="en"?["Confirmed / Ready","Needs Update","Blocked / Hold","Unknown"]:["Confirm / Ready","Update chahiye","Blocked / Hold","Unknown"];
+  const roles=language==="en"?["P1 · Primary update","P2 · Status relay owner","P3 · Support update","P4 · Awareness update"]:["P1 · Main status","P2 · Status relay owner","P3 · Support update","P4 · Awareness update"];
+  const steps=language==="en"?["01 Setup","02 Info Check","03 Sync","04 Reset"]:["01 Setup","02 Info Check","03 Sync","04 Reset"];
+  const boardNames=language==="en"?["Board A · Compound Info Handoff","Board B · Last-Zone Shared Awareness"]:["Board A · Compound Info Handoff","Board B · Last-Zone Shared Awareness"];
+  const descriptions=language==="en"?[
+    ["Assign update owners","Separate confirmed information from unknown items","Acknowledge each role update and align the shared summary","Record open items and agree on the next check-in"],
+    ["Start a shared status review","Mark changes, gaps and unconfirmed information","Confirm every role has the same current summary","Close resolved items and note what needs review"]
+  ]:[
+    ["Update owner set karo","Confirmed info aur unknown points alag rakho","Har role update acknowledge karke shared summary sync karo","Open points aur next check-in note karo"],
+    ["Shared status review start karo","Changes, gaps aur unconfirmed info mark karo","Confirm karo sabke paas same current summary hai","Resolved points close karo aur next review note karo"]
+  ];
+  const captions=language==="en"?[
+    ["Confirm who owns each update and who needs to receive it.","Mark details as confirmed, pending or unknown before sharing.","Each role acknowledges the same verified team summary.","Record unresolved items and the next communication check-in."],
+    ["Start with each role's current availability and update status.","Identify mismatched, missing or unconfirmed team information.","Read back the shared summary and confirm common understanding.","Record what is resolved and what should be checked next."]
+  ]:[
+    ["Confirm karo kaun update dega aur kisko receive karna hai.","Share karne se pehle details ko confirmed, pending ya unknown mark karo.","Har role same verified team summary acknowledge kare.","Pending points aur next communication check-in record karo."],
+    ["Har role ki current availability aur update status se start karo.","Missing, mismatch ya unconfirmed team info identify karo.","Shared summary read-back karke common understanding confirm karo.","Resolved points aur next check-in note karo."]
+  ];
+  const setRoleStatus=(i:number)=>{const next=(statuses[i]+1)%4;setStatuses(old=>old.map((v,n)=>n===i?next:v));setEvents(old=>[{id:Date.now(),role:["P1","P2","P3","P4"][i],status:labels[next],at:new Date().toLocaleTimeString() },...old].slice(0,12));};
+  useEffect(()=>{if(!replaying)return;const timer=window.setInterval(()=>setStep(v=>(v+1)%4),1450);return()=>window.clearInterval(timer);},[replaying,setStep]);
+  const conflict=statuses.includes(0)&&statuses.includes(2);
+  const saveSnapshot=()=>{try{localStorage.setItem("squad-os:p2:whiteboard:snapshot",JSON.stringify({board,step,statuses,events,savedAt:new Date().toISOString()}));setSnapshotMessage(language==="en"?"Snapshot saved":"Snapshot save ho gaya");}catch{setSnapshotMessage(language==="en"?"Could not save snapshot":"Snapshot save nahi hua");}};
+  const restoreSnapshot=()=>{try{const raw=localStorage.getItem("squad-os:p2:whiteboard:snapshot");if(!raw){setSnapshotMessage(language==="en"?"No snapshot found":"Snapshot nahi mila");return;}const s=JSON.parse(raw);setBoard(s.board===1?1:0);setStep(Math.max(0,Math.min(3,Number(s.step)||0)));setStatuses(Array.isArray(s.statuses)&&s.statuses.length===4?s.statuses:[3,3,3,3]);setEvents(Array.isArray(s.events)?s.events:[]);setSnapshotMessage(language==="en"?"Snapshot restored":"Snapshot restore ho gaya");}catch{setSnapshotMessage(language==="en"?"Snapshot could not be restored":"Snapshot restore nahi hua");}};
+  const positions=[[78,100],[242,100],[78,244],[242,244]];
   const colors=["p1","p2","p3","p4"];
-  const points=board===0
-    ? [[[104,84],[310,72],[516,84],[310,236]],[[126,104],[310,88],[494,104],[310,218]],[[150,116],[310,104],[470,116],[310,198]],[[126,104],[310,88],[494,104],[310,218]]]
-    : [[[112,82],[508,82],[112,226],[508,226]],[[150,90],[470,90],[150,218],[470,218]],[[184,112],[436,112],[184,196],[436,196]],[[150,90],[470,90],[150,218],[470,218]]];
-  const nodes=points[step];
-  const linkPairs=board===0?[[0,1],[1,2],[1,3],[0,3]]:[[0,1],[1,3],[3,2],[2,0],[0,3]];
-  const path=linkPairs.map(([a,b])=>"M"+nodes[a][0]+" "+nodes[a][1]+" L"+nodes[b][0]+" "+nodes[b][1]).join(" ");
   return <article className="p2-card p2-wide p2-whiteboard">
-    <div className="p2-card-head p2-board-heading"><div><span>{t.kicker}</span><h3>{t.title}</h3></div><div className="p2-board-counter"><b>{t.badge}</b><em>STEP {step+1} / 4</em></div></div>
-    <div className="p2-board-toolbar">{t.boards.map((label,i)=><button key={label} type="button" className={board===i?"active":""} aria-pressed={board===i} onClick={()=>{setBoard(i as 0|1);setStep(0);}}>{label}</button>)}</div>
+    <div className="p2-card-head p2-board-heading"><div><span>03 / TEAM POSITIONING</span><h3>Interactive 2D Whiteboard</h3><p>{language==="en"?"Abstract role-status and information handoff canvas":"Role status aur information handoff ka abstract canvas"}</p></div><div className="p2-board-counter"><b>4 STEP REVIEW</b><em>STEP {step+1} / 4</em></div></div>
+    <div className="p2-board-toolbar">{boardNames.map((name,i)=><button key={name} type="button" className={board===i?"active":""} aria-pressed={board===i} onClick={()=>{setBoard(i as 0|1);setStep(0);}}>{name}</button>)}</div>
     <div className="p2-board-visual-wrap">
       <div className="p2-board-canvas">
-        <svg className="p2-board-svg" viewBox="0 0 620 310" role="img" aria-label={t.labels[board]+" abstract team information canvas"}>
-          <defs><pattern id="p2-p1-grid" width="20" height="20" patternUnits="userSpaceOnUse"><path d="M20 0H0V20" className="p2-p1-grid-line"/></pattern></defs>
-          <rect width="620" height="310" rx="12" fill="url(#p2-p1-grid)"/>
-          {board===0?<><rect x="218" y="34" width="184" height="238" rx="10" className="p2-p1-reference"/><path d="M218 112H402M310 34V272" className="p2-p1-reference-line"/></>:<><circle cx="310" cy="155" r="124" className="p2-p1-zone-outer"/><circle cx="310" cy="155" r="78" className="p2-p1-zone-inner"/><circle cx="310" cy="155" r="34" className="p2-p1-zone-core"/></>}
-          <text x="310" y="22" textAnchor="middle" className="p2-p1-canvas-label">{t.labels[board]}</text>
-          <path d={path} className="p2-p1-links"/>
-          {nodes.map(([x,y],i)=><g key={i} className={"p2-p1-node "+colors[i]} style={{transform:"translate("+x+"px, "+y+"px)"}}><circle r={i===1?19:15}/><text y="4" textAnchor="middle">{["P1","P2","P3","P4"][i]}</text></g>)}
-          <rect x="225" y="282" width="170" height="20" rx="7" className="p2-p1-hub"/><text x="310" y="295" textAnchor="middle" className="p2-p1-hub-text">{t.hub}</text>
+        <svg className="p2-board-svg p2-board-compact" viewBox="0 0 320 350" role="img" aria-label="Abstract four-role information handoff board">
+          <defs><pattern id="p2-p1-grid" width="16" height="16" patternUnits="userSpaceOnUse"><path d="M16 0H0V16" className="p2-p1-grid-line"/></pattern></defs>
+          <rect width="320" height="350" rx="12" fill="url(#p2-p1-grid)"/>
+          {board===0?<><rect x="24" y="44" width="272" height="260" rx="12" className="p2-p1-reference"/><path d="M24 174H296M160 44V304" className="p2-p1-reference-line"/></>:<><circle cx="160" cy="174" r="132" className="p2-p1-zone-outer"/><circle cx="160" cy="174" r="88" className="p2-p1-zone-inner"/><circle cx="160" cy="174" r="42" className="p2-p1-zone-core"/></>}
+          <text x="160" y="27" textAnchor="middle" className="p2-p1-canvas-label">{board===0?"COMPOUND INFO":"SHARED TEAM AWARENESS"}</text>
+          <path d="M78 100L242 100L242 244L78 244Z M78 100L160 174L242 100 M78 244L160 174L242 244" className="p2-p1-links"/>
+          <rect x="106" y="157" width="108" height="34" rx="8" className="p2-p1-hub"/><text x="160" y="178" textAnchor="middle" className="p2-p1-hub-text">SHARED INFO</text>
+          {positions.map(([x,y],i)=><g key={i} className={"p2-p1-node "+colors[i]+" p2-node-clickable"} transform={"translate("+x+" "+y+")"} role="button" tabIndex={0} aria-label={"Change "+["P1","P2","P3","P4"][i]+" status"} onClick={()=>setRoleStatus(i)} onKeyDown={e=>{if(e.key==="Enter"||e.key===" "){e.preventDefault();setRoleStatus(i);}}}><circle r={i===1?18:15}/><text y="4" textAnchor="middle">{["P1","P2","P3","P4"][i]}</text></g>)}
+          <text x="160" y="330" textAnchor="middle" className="p2-p1-canvas-label">P4 · MAIN IGL  /  P1 · 2ND IGL</text>
         </svg>
       </div>
-      <aside className="p2-p1-role-pills"><small>LIVE ROLE STATUS</small>{t.roles.map((role,i)=><div key={role} className={"p2-p1-role-pill "+colors[i]}><span className="p2-p1-role-dot"/><span className="p2-p1-role-name">{role}</span><b>{t.status[step][i]}</b></div>)}</aside>
+      <aside className="p2-p1-role-pills"><small>LIVE ROLE STATUS · TAP TO EDIT</small>{roles.map((role,i)=><button type="button" key={role} className={"p2-p1-role-pill "+colors[i]+" status-"+statuses[i]} onClick={()=>setRoleStatus(i)}><span className="p2-p1-role-dot"/><span className="p2-p1-role-name">{role}</span><b>{labels[statuses[i]]}</b>{i===3?<em>P4 · Main IGL</em>:i===0?<em>P1 · 2nd IGL</em>:null}</button>)}</aside>
     </div>
-    <div className="p2-p1-steps">{t.steps.map((label,i)=><button type="button" key={label} className={step===i?"active":""} aria-pressed={step===i} onClick={()=>setStep(i)}><b>{label.slice(0,2)}</b><span>{label.slice(3)}</span></button>)}</div>
-    <div className="p2-p1-caption" key={board+"-"+step}><div><small>{t.steps[step]}</small><p>{t.captions[board][step]}</p></div><div className="p2-p1-step-arrows"><button type="button" disabled={step===0} onClick={()=>setStep(v=>Math.max(0,v-1))}>Previous</button><button type="button" disabled={step===3} onClick={()=>setStep(v=>Math.min(3,v+1))}>Next</button></div></div>
-    <p className="p2-p1-note">{t.note}</p>
+    {conflict&&<div className="p2-conflict" role="alert">NEEDS CONFIRMATION · {language==="en"?"Confirmed and blocked statuses coexist":"Confirmed aur blocked status ek saath hain"}</div>}
+    <div className="p2-p1-steps">{steps.map((label,i)=><button type="button" key={label} className={step===i?"active":""} aria-pressed={step===i} onClick={()=>setStep(i)}><b>{label.slice(0,2)}</b><span>{label.slice(3)}</span></button>)}</div>
+    <div className="p2-p1-caption"><div><small>{steps[step]}</small><h4>{descriptions[board][step]}</h4><p>{captions[board][step]}</p></div><div className="p2-p1-step-arrows"><button type="button" onClick={()=>setReplaying(v=>!v)}>{replaying?"Pause Replay":"Replay Flow"}</button><button type="button" disabled={step===0} onClick={()=>setStep(v=>Math.max(0,v-1))}>Previous</button><button type="button" disabled={step===3} onClick={()=>setStep(v=>Math.min(3,v+1))}>Next</button></div></div>
+    <div className="p2-snapshot-controls"><button type="button" onClick={saveSnapshot}>Save Snapshot</button><button type="button" onClick={restoreSnapshot}>Restore Snapshot</button><span aria-live="polite">{snapshotMessage}</span><button type="button" onClick={()=>setLogOpen(v=>!v)} aria-expanded={logOpen}>Status Event Log · {events.length}</button></div>
+    {logOpen&&<div className="p2-event-log"><b>Recent status changes</b>{events.length?events.map(e=><p key={e.id}><strong>{e.role}</strong> → {e.status}<time>{e.at}</time></p>):<small>No status changes yet.</small>}</div>}
+    <p className="p2-p1-note">{language==="en"?"Abstract role and information diagram. Node placement is decorative and does not represent player positions, distances or combat instructions.":"Ye abstract role aur information diagram hai. Nodes ki placement decorative hai; ye player position, distance ya combat instruction nahi hai."}</p>
   </article>;
+}
+
+
+
+function CommunicationMix({language}:{language:Language}) {
+ const [phase,setPhase]=useState(0);
+ const data=[[42,33,25],[38,35,27],[34,30,36]];
+ const names=language==="en"?["Status Relay & ACK","Coordination / Hold Calls","IGL Summary / Clarification"]:["Status Relay & ACK","Coordination / Hold Calls","IGL Summary / Clarification"];
+ const colors=["#57C785","#E7B84B","#6D9CFF"];
+ const values=data[phase], total=values.reduce((a,b)=>a+b,0);
+ let offset=0;
+ const segments=values.map((v,i)=>{const part=v/total*100,start=offset;offset+=part;return {v,start,part,color:colors[i]};});
+ return <div className="p2-mix">
+  <div className="p2-mix-head"><b>Communication & Handoff Mix</b><small>{language==="en"?"Illustrative coaching balance · not match telemetry":"Example coaching balance · live match data nahi"}</small></div>
+  <div className="p2-mix-tabs">{["Early Game","Mid Rotation","Endgame"].map((x,i)=><button type="button" key={x} className={phase===i?"active":""} onClick={()=>setPhase(i)}>{language==="en"?x:["Early Game","Mid Rotation","Endgame"][i]}</button>)}</div>
+  <div className="p2-mix-body"><div className="p2-donut" style={{background:"conic-gradient("+segments.map(s=>s.color+" "+s.start+"% "+(s.start+s.part)+"%").join(",")+")"}}><div><b>{total}%</b><small>100% mix</small></div></div><div className="p2-mix-legend">{segments.map((s,i)=><div key={names[i]}><i style={{background:s.color}}/><span>{names[i]}</span><b>{s.v}%</b></div>)}</div></div>
+  <div className="p2-quality-gauge"><div><span>{language==="en"?"Status handoff quality":"Status handoff quality"}</span><b>{Math.round((values[0]+values[2])/2)}%</b></div><i><span style={{width:Math.round((values[0]+values[2])/2)+"%"}}/></i></div>
+ </div>;
 }
 
 export default function P2SecondaryRusher({language="en"}:{language?:Language}) {
   const t=copy[language], [phase,setPhase]=useState<Phase>("early"), [recipient,setRecipient]=useState<Recipient>("p1");
-  const [scores,setScores]=useState<number[]>([3,3,3,3,3]), [phaseScores,setPhaseScores]=useState<number[]>([3,3,3]);
-  const [drills,setDrills]=useState<boolean[]>([false,false,false,false,false]), [audit,setAudit]=useState<boolean[]>([false,false,false,false,false]), [copied,setCopied]=useState("");
+  const [scores,setScores]=useP2StoredState<number[]>("squad-os:p2:scores",[3,3,3,3,3]), [phaseScores,setPhaseScores]=useP2StoredState<number[]>("squad-os:p2:phase-scores",[3,3,3]);
+  const [drills,setDrills]=useP2StoredState<boolean[]>("squad-os:p2:drills",[false,false,false,false,false]), [audit,setAudit]=useP2StoredState<boolean[]>("squad-os:p2:audit",[false,false,false,false,false]), [copied,setCopied]=useState("");
   const phaseIndex=phaseKeys.indexOf(phase), recipientIndex=(["p1","p3","p4","igl"] as Recipient[]).indexOf(recipient);
   const completion=useMemo(()=>Math.round(drills.filter(Boolean).length/5*100),[drills]);
   const copyCall=(value:string)=>{if(navigator.clipboard?.writeText) void navigator.clipboard.writeText(value).then(()=>setCopied(value));};
+  const practiceRate=(drills.filter(Boolean).length+audit.filter(Boolean).length)/10;
+  const radarValues=scores.map((score,i)=>Math.round(Math.min(100,Math.max(0,(score/5)*75+(phaseScores.reduce((a,b)=>a+b,0)/15)*15+practiceRate*10))));
   const recipients=[t.toP1,t.toP3,t.toP4,t.toIgl];
   return <section className="p2-dashboard" aria-label="P2 Secondary Rusher" data-language={language}>
     <header className="p2-heading"><div><span className="p2-eyebrow">{t.eyebrow}</span><h2>{t.title}</h2><p>{t.subtitle}</p></div><span className="p2-status"><i/>{t.status}</span></header>
@@ -153,7 +175,7 @@ export default function P2SecondaryRusher({language="en"}:{language?:Language}) 
       <article><small>{t.mission}</small><b>{t.missionText}</b></article><article><small>{t.partner}</small><b>{t.partnerText}</b></article><article><small>{t.command}</small><b>{t.commandText}</b></article>
     </div>
     <div className="p2-grid">
-      <article className="p2-card"><div className="p2-card-head"><div><span>01 / {t.radarKicker}</span><h3>{t.radarTitle}</h3></div><em>01</em></div><Radar language={language}/></article>
+      <article className="p2-card"><div className="p2-card-head"><div><span>01 / {t.radarKicker}</span><h3>{t.radarTitle}</h3></div><em>01</em></div><Radar language={language} values={radarValues}/></article>
       <article className="p2-card"><div className="p2-card-head"><div><span>02 / {t.phaseKicker}</span><h3>{t.phaseTitle}</h3></div><em>02</em></div>
         <div className="p2-phase-tabs">{phaseKeys.map((key,i)=><button key={key} type="button" className={phase===key?"active":""} aria-pressed={phase===key} onClick={()=>setPhase(key)}>{[t.early,t.mid,t.endgame][i]}</button>)}</div>
         <div className="p2-phase-graph"><div className="p2-graph-bars">{[58,72,86].map((height,i)=><button type="button" key={i} aria-label={phaseKeys[i]} onClick={()=>setPhase(phaseKeys[i])} className={phaseIndex===i?"selected":""}><i style={{height:height+"%"}}/><span>{["E","M","L"][i]}</span></button>)}</div>
@@ -166,12 +188,23 @@ export default function P2SecondaryRusher({language="en"}:{language?:Language}) 
           <div className="p2-scorecard"><b>{t.scorecard}</b><small>{t.scorecardNote}</small>{t.phases.map((label,i)=><label key={label}><span>{label}</span><select value={phaseScores[i]} onChange={e=>setPhaseScores(old=>old.map((v,n)=>n===i?Number(e.target.value):v))}>{[1,2,3,4,5].map(n=><option key={n} value={n}>{n}/5</option>)}</select></label>)}</div>
         </div>
       </article>
-      <article className="p2-card"><div className="p2-card-head"><div><span>05 / {t.commsKicker}</span><h3>{recipients[recipientIndex]}</h3></div><em>04</em></div>
+      <article className="p2-card"><div className="p2-card-head"><div><span>04 / {t.commsKicker}</span><h3>{recipients[recipientIndex]}</h3></div><em>04</em></div>
         <div className="p2-recipient-tabs">{(["p1","p3","p4","igl"] as Recipient[]).map((id,i)=><button key={id} type="button" className={recipient===id?"active":""} aria-pressed={recipient===id} onClick={()=>setRecipient(id)}>{["P1","P3","P4","IGL"][i]}</button>)}</div>
         <p className="p2-trigger">{t.triggers[recipientIndex]}</p><div className="p2-callouts">{t.calls[recipientIndex].map(line=><div key={line}><p>“{line}”</p><button type="button" onClick={()=>copyCall(line)}>{copied===line?t.copied:t.copy}</button></div>)}</div>
+        
+        <div className="p2-call-composer">
+          <small>SMART CALL COMPOSER</small>
+          <div className="p2-composer-fields">
+            <select id="p2-call-tag" defaultValue="STATUS"><option>STATUS</option><option>CONFIRMED</option><option>UNKNOWN</option><option>HANDOFF</option><option>ACK</option><option>CORRECTION</option><option>DECISION</option></select>
+            <select id="p2-call-recipient" defaultValue="P1"><option>P1</option><option>P3</option><option>P4</option><option>IGL</option></select>
+          </div>
+          <textarea id="p2-call-text" rows={2} placeholder={language==="en"?"Write a short, factual one-line update":"Short aur factual update likho"}/>
+          <div className="p2-composer-actions"><button type="button" onClick={()=>{const tag=(document.getElementById("p2-call-tag") as HTMLSelectElement).value;const to=(document.getElementById("p2-call-recipient") as HTMLSelectElement).value;const msg=(document.getElementById("p2-call-text") as HTMLTextAreaElement).value.trim();if(msg)copyCall("["+tag+"] TO "+to+": "+msg);}}>Copy Call</button><button type="button" onClick={()=>{const tag=(document.getElementById("p2-call-tag") as HTMLSelectElement).value;const to=(document.getElementById("p2-call-recipient") as HTMLSelectElement).value;const msg=(document.getElementById("p2-call-text") as HTMLTextAreaElement).value.trim();if(msg){try{const key="squad-os:p2:custom-calls";const old=JSON.parse(localStorage.getItem(key)||"[]");localStorage.setItem(key,JSON.stringify([{tag,to,msg,at:new Date().toISOString()},...old].slice(0,20)));setCopied("saved");}catch{}}}}>Save Custom Call</button></div>
+          <details className="p2-call-dictionary"><summary>Role Boundaries & Call Dictionary</summary><p><b>Owns:</b> Status relay, confirmation and unknown tagging. <b>Avoids:</b> Guessing facts or overriding IGL final calls.</p><div>{["STATUS","CONFIRMED","UNKNOWN","HANDOFF","ACK","CORRECTION","DECISION","CHECK-IN"].map((x,i)=><span key={x}><b>{x}</b><small>{["Current status","Verified information","Not yet verified","Transfer update ownership","Message received","Correct earlier update","IGL final call","Next review point"][i]}</small></span>)}</div></details>
+        </div>
         <div className="p2-radio"><small>{t.radio}</small><p>{t.radioText}</p></div>
       </article>
-      <article className="p2-card"><div className="p2-card-head"><div><span>06 / {t.dailyKicker}</span><h3>{t.dailyTitle}</h3></div><em>05</em></div>
+      <article className="p2-card"><div className="p2-card-head"><div><span>05 / {t.dailyKicker}</span><h3>{t.dailyTitle}</h3></div><em>05</em></div>
         <div className="p2-completion"><span>{t.drillsTitle}</span><b>{drills.filter(Boolean).length}/5</b><i><span style={{width:completion+"%"}}/></i></div>
         <div className="p2-checks">{t.drills.map((item,i)=><label key={item} className={drills[i]?"is-checked":""}><input type="checkbox" checked={drills[i]} onChange={()=>setDrills(old=>old.map((v,n)=>n===i?!v:v))}/><span>{item}</span></label>)}</div>
         <div className="p2-audit"><small>{t.auditTitle}</small>{t.audits.map((item,i)=><label key={item} className={audit[i]?"is-checked":""}><input type="checkbox" checked={audit[i]} onChange={()=>setAudit(old=>old.map((v,n)=>n===i?!v:v))}/><span>{item}</span></label>)}</div>
