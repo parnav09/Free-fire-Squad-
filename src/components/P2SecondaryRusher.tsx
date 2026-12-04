@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+import { useState } from "react";
 import "./P2SecondaryRusher.css";
 
 type Language = "en" | "hinglish";
