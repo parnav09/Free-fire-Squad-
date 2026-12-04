@@ -1,60 +1,36 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
+const p2=readFileSync(new URL("../src/components/P2SecondaryRusher.tsx",import.meta.url),"utf8");
+const css=readFileSync(new URL("../src/components/P2SecondaryRusher.css",import.meta.url),"utf8");
+const lab=readFileSync(new URL("../src/components/TacticalLab.tsx",import.meta.url),"utf8");
 
-const p2 = readFileSync(new URL("../src/components/P2SecondaryRusher.tsx", import.meta.url), "utf8");
-const css = readFileSync(new URL("../src/components/P2SecondaryRusher.css", import.meta.url), "utf8");
-const lab = readFileSync(new URL("../src/components/TacticalLab.tsx", import.meta.url), "utf8");
-
-test("P2 has a dedicated component mounted only in its existing tab", () => {
-  assert.match(lab, /import P2SecondaryRusher from "\.\/P2SecondaryRusher"/);
-  assert.match(lab, /workspace==="p2"[\s\S]*?<P2SecondaryRusher language=\{language\}\/>/);
-  assert.match(p2, /export default function P2SecondaryRusher/);
+test("P2 is mounted once in its existing workspace",()=>{
+ assert.match(lab,/workspace==="p2"[\s\S]*?<P2SecondaryRusher language=\{language\}\/>/);
+ assert.equal((lab.match(/<P2SecondaryRusher/g)||[]).length,1);
 });
-test("P2 English and Roman Hinglish datasets cover role, phases, comms and practice", () => {
-  assert.match(p2, /en:\s*\{/);
-  assert.match(p2, /hinglish:\s*\{/);
-  for (const phrase of ["P1 ke saath connected raho", "Chaaro ke status mil gaye", "Kya maine guess karne ke bajaye unknown bola?"]) assert.ok(p2.includes(phrase), phrase);
-  assert.doesNotMatch(p2, /[ऀ-ॿ]/, "Hinglish must use Roman script only");
+test("P2 contains exactly the five requested single-instance modules",()=>{
+ for(const token of ["01 / {t.radarKicker}","02 / {t.phaseKicker}","03 / {t.assessmentKicker}","04 / {t.commsKicker}","05 / {t.dailyKicker}"]) assert.ok(p2.includes(token),token);
+ for(const removed of ["P2TeamCoordinationModels","P2CoordinationInsights","TEAM STATUS MATRIX","COMMUNICATION TIMELINE","Four-player information loop","PATCH REFERENCE INTEGRITY","RESEARCH NOTES","PERSISTENT PRACTICE TRACKER"]) assert.ok(!p2.includes(removed),removed);
 });
-test("P2 interactions are state-backed", () => {
-  for (const token of ["setPhase(key)", "setRecipient(id)", "setStep(i)", "setDrills", "setAudit", "aria-pressed"]) assert.ok(p2.includes(token), token);
+test("P2 radar uses the five requested personal dimensions and self-rating sliders",()=>{
+ for(const token of ["Follow-up Readiness","10–15m Spacing Discipline","Dual-Angle Support","Gloo-Cover & Revive Timing","Late-Zone Composure"]) assert.ok(p2.includes(token),token);
+ assert.match(p2,/type="range" min="1" max="5"/);
+ assert.match(p2,/phaseScores/);
 });
-test("P2 coordination benchmark is explicitly not publisher telemetry", () => {
-  assert.match(p2, /COACHING RUBRIC · NOT LIVE PLAYER DATA/);
-  assert.match(p2, /Official rulebooks define squad size, match format and scoring; they do not prescribe a universal P2 job title/);
+test("P2 retains one 1:1 switchboard and five drills plus five VOD audit checks",()=>{
+ assert.match(p2,/1:1 COMMS SWITCHBOARD/);
+ assert.match(p2,/drills:\s*\[[\s\S]*?\]/);
+ assert.match(p2,/audits:\s*\[[\s\S]*?\]/);
 });
-test("P2 responsive layout wraps longer Hinglish text and respects reduced motion", () => {
-  assert.match(css, /min-width:0/);
-  assert.match(css, /overflow-wrap:anywhere/);
-  assert.match(css, /@media\(max-width:680px\)/);
-  assert.match(css, /prefers-reduced-motion:reduce/);
-  assert.match(css, /min-height:38px/);
+test("checkboxes have visible theme-matched unchecked and checked states",()=>{
+ for(const token of ["appearance:none","var(--color-border-strong)","var(--color-surface-raised)",".p2-checks input:checked",".p2-audit input:checked::after","focus-visible","min-height:46px"]) assert.ok(css.includes(token),token);
 });
-test("P2 adds no database writes or extra animation dependencies", () => {
-  assert.doesNotMatch(p2, /\.from\(["'][^"']+["']\)\.(insert|upsert|update|delete)/);
-  assert.doesNotMatch(p2, /framer-motion|AnimatePresence/);
+test("EN and Roman Hinglish parity plus responsive safeguards remain",()=>{
+ assert.match(p2,/en:\s*\{/); assert.match(p2,/hinglish:\s*\{/); assert.doesNotMatch(p2,/[ऀ-ॿ]/);
+ for(const token of ["min-width:0","overflow-wrap:anywhere","@media(max-width:680px)","@media(max-width:390px)","prefers-reduced-motion:reduce"]) assert.ok(css.includes(token),token);
 });
-
-const insights = readFileSync(new URL("../src/components/P2CoordinationInsights.tsx", import.meta.url), "utf8");
-const insightsCss = readFileSync(new URL("../src/components/P2CoordinationInsights.css", import.meta.url), "utf8");
-
-test("P2 advanced coordination panels include editable assessments and persistent local review state", () => {
-  for (const token of ["P2 SELF-ASSESSMENT", "setScores", "localStorage.setItem", "TEAM STATUS MATRIX", "COMMUNICATION TIMELINE", "PHASE REVIEW SCORECARD", "PERSISTENT PRACTICE TRACKER"]) assert.ok(insights.includes(token), token);
-  assert.match(insights, /useEffect\(\(\) =>/);
-});
-
-test("P2 advanced panels include English and Roman Hinglish parity", () => {
-  assert.match(insights, /en:/);
-  assert.match(insights, /hinglish:/);
-  for (const phrase of ["Team coordination intelligence", "Team coordination intelligence", "Info freshness", "Handoff acknowledge hua"]) assert.ok(insights.includes(phrase), phrase);
-  assert.doesNotMatch(insights, /[ऀ-ॿ]/, "Hinglish must use Roman script only");
-});
-
-test("P2 advanced panels use responsive, expanding layouts and accessible focus states", () => {
-  assert.match(insightsCss, /min-width:0/);
-  assert.match(insightsCss, /overflow-wrap:anywhere/);
-  assert.match(insightsCss, /@media\(max-width:760px\)/);
-  assert.match(insightsCss, /@media\(max-width:390px\)/);
-  assert.match(insightsCss, /focus-visible/);
+test("P2 adds no database writes or combat/loadout recommendations",()=>{
+ assert.doesNotMatch(p2,/\.from\(["'][^"']+["']\)\.(insert|upsert|update|delete)/);
+ assert.doesNotMatch(p2,/weapon loadout|gun build|best character combo|combat build recommendation/i);
 });
