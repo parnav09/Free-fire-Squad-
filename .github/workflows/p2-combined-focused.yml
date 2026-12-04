@@ -1,0 +1,37 @@
+name: P2 Combined Release — Focused Verification
+
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [feat/p2-combined-release-mainline]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: p2-combined-release-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  p2-combined:
+    name: P2 dashboard + team models + P1 regression
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Set up Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22.12.0
+      - name: Generate lockfile and install dependencies
+        run: |
+          npm install --package-lock-only --ignore-scripts --no-audit --no-fund
+          npm ci --no-audit --no-fund
+      - name: TypeScript typecheck
+        run: npm run typecheck
+      - name: P1 regression + P2 dashboard and team-model contract tests
+        run: npm run test:tactical-lab-ui
+      - name: Production Vite bundle
+        run: npx vite build
