@@ -10,8 +10,8 @@ test("P2 is mounted once in its existing workspace",()=>{
  assert.equal((lab.match(/<P2SecondaryRusher/g)||[]).length,1);
 });
 test("P2 preserves existing modules and adds one whiteboard plus one Field Resources card",()=>{
- for(const token of ["01 / {t.radarKicker}","02 / {t.phaseKicker}","<TeamCoordinationWhiteboard language={language}/>","03 / {t.assessmentKicker}","04 / {t.commsKicker}","<FieldResources language={language}"]) assert.ok(p2.includes(token),token);
- assert.equal((p2.match(/<TeamCoordinationWhiteboard/g)||[]).length,1);
+ for(const token of ["01 / {t.radarKicker}","02 / {t.phaseKicker}","<P2InteractiveWhiteboard language={language}/>","03 / {t.assessmentKicker}","04 / {t.commsKicker}","<FieldResources language={language}"]) assert.ok(p2.includes(token),token);
+ assert.equal((p2.match(/<P2InteractiveWhiteboard/g)||[]).length,1);
  assert.equal((p2.match(/<FieldResources language=/g)||[]).length,1);
  for(const removed of ["P2TeamCoordinationModels","P2CoordinationInsights","TEAM STATUS MATRIX","COMMUNICATION TIMELINE","Four-player information loop","PATCH REFERENCE INTEGRITY","RESEARCH NOTES","PERSISTENT PRACTICE TRACKER"]) assert.ok(!p2.includes(removed),removed);
 });
@@ -40,7 +40,7 @@ test("P2 adds no database writes or combat/loadout recommendations",()=>{
  assert.doesNotMatch(p2,/weapon loadout|gun build|best character combo|combat build recommendation/i);
 });
 test("P2 whiteboard has two views, four steps, editable statuses and bilingual copy",()=>{
- for(const token of ["Dual-Channel Support Handoff","Team Reset & Shared Awareness","01 Setup","02 Info Check","03 Sync","04 Reset","STEP","setStatus","en:","hinglish:","ROLE LEGEND"]) assert.ok(p2.includes(token),token);
+ for(const token of ["Board A · Compound Info Handoff","Board B · Last-Zone Shared Awareness","01 Setup","02 Info Check","03 Sync","04 Reset","STEP","setRoleStatus","en:","hinglish:","LIVE ROLE STATUS"]) assert.ok(p2.includes(token),token);
  assert.match(p2,/aria-pressed/);
 });
 test("P2 Field Resources includes all three tabs with bilingual meta and do/avoid guidance",()=>{
