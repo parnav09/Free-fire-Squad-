@@ -34,3 +34,10 @@ test("P2 adds no database writes or combat/loadout recommendations",()=>{
  assert.doesNotMatch(p2,/\.from\(["'][^"']+["']\)\.(insert|upsert|update|delete)/);
  assert.doesNotMatch(p2,/weapon loadout|gun build|best character combo|combat build recommendation/i);
 });
+test("P2 whiteboard has two views, four steps, editable statuses and bilingual copy",()=>{
+ for(const token of ["Dual-Channel Support Handoff","Team Reset & Shared Awareness","01 Setup","02 Info Check","03 Sync","04 Reset","STEP","setStatus","en:","hinglish:","ROLE LEGEND"]) assert.ok(p2.includes(token),token);
+ assert.match(p2,/aria-pressed/);
+});
+test("P2 Field Resources includes all three tabs with bilingual meta and do/avoid guidance",()=>{
+ for(const token of ["Meta Notes","Do / Avoid","Practice","ROLE PREPARATION","COMMUNICATION STANDARD","metaCards","dos:","avoids:","min-width:0"]) assert.ok(p2.includes(token)||css.includes(token),token);
+});
