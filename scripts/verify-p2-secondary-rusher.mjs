@@ -6,7 +6,7 @@ const css=readFileSync(new URL("../src/components/P2SecondaryRusher.css",import.
 const lab=readFileSync(new URL("../src/components/TacticalLab.tsx",import.meta.url),"utf8");
 
 test("P2 is mounted once in its existing workspace",()=>{
- assert.match(lab,/workspace==="p2"[\\s\\S]*?<P2SecondaryRusher language=\\{language\\}\\/>/);
+ assert.match(lab,/workspace==="p2"[\s\S]*?<P2SecondaryRusher language=\{language\}\/>/);
  assert.equal((lab.match(/<P2SecondaryRusher/g)||[]).length,1);
 });
 test("P2 preserves existing modules and adds one whiteboard plus one Field Resources card",()=>{
@@ -22,21 +22,21 @@ test("P2 radar uses the five requested personal dimensions and self-rating slide
 });
 test("P2 retains one 1:1 switchboard and five drills plus five VOD audit checks inside Practice",()=>{
  assert.match(p2,/1:1 COMMS SWITCHBOARD/);
- assert.match(p2,/drills:\\s*\\[[\\s\\S]*?\\]/);
- assert.match(p2,/audits:\\s*\\[[\\s\\S]*?\\]/);
+ assert.match(p2,/drills:\s*\[[\s\S]*?\]/);
+ assert.match(p2,/audits:\s*\[[\s\S]*?\]/);
  assert.match(p2,/Daily drills/);
  assert.match(p2,/Post-match VOD audit/);
- assert.match(p2,/tabs:\\["Meta Notes","Do \\/ Avoid","Practice"\\]/);
+ assert.match(p2,/tabs:\["Meta Notes","Do \/ Avoid","Practice"\]/);
 });
 test("checkboxes have visible theme-matched unchecked and checked states",()=>{
  for(const token of ["appearance:none","var(--color-border-strong)","var(--color-surface-raised)",".p2-checks input:checked",".p2-audit input:checked::after","focus-visible","min-height:46px"]) assert.ok(css.includes(token),token);
 });
 test("EN and Roman Hinglish parity plus responsive safeguards remain",()=>{
- assert.match(p2,/en:\\s*\\{/); assert.match(p2,/hinglish:\\s*\\{/); assert.doesNotMatch(p2,/[ऀ-ॿ]/);
+ assert.match(p2,/en:\s*\{/); assert.match(p2,/hinglish:\s*\{/); assert.doesNotMatch(p2,/[ऀ-ॿ]/);
  for(const token of ["min-width:0","overflow-wrap:anywhere","@media(max-width:680px)","@media(max-width:390px)","prefers-reduced-motion:reduce"]) assert.ok(css.includes(token),token);
 });
 test("P2 adds no database writes or combat/loadout recommendations",()=>{
- assert.doesNotMatch(p2,/\\.from\\(["'][^"']+["']\\)\\.(insert|upsert|update|delete)/);
+ assert.doesNotMatch(p2,/\.from\(["'][^"']+["']\)\.(insert|upsert|update|delete)/);
  assert.doesNotMatch(p2,/weapon loadout|gun build|best character combo|combat build recommendation/i);
 });
 test("P2 whiteboard has two views, four steps, editable statuses and bilingual copy",()=>{
