@@ -113,7 +113,7 @@ const fieldCopy = {
 } as const;
 
 function FieldResources({language,drills,audits,drillDone,auditDone,onToggleDrill,onToggleAudit}:FieldResourcesProps) {
-  const t=copy[language], f=fieldCopy[language];
+  const f=fieldCopy[language];
   const [tab,setTab]=useState(0);
   const done=drillDone.filter(Boolean).length;
   return <article className="p2-card p2-field-card">
