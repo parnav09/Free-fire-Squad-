@@ -229,7 +229,7 @@ function Radar({ language }: { language: Language }) {
   const polygon = axisScores.map((score, index) => point(index, score).join(",")).join(" ");
   return <div className="p2-radar">
     <svg viewBox="0 0 300 250" role="img" aria-label={t.dnaTitle}>
-      {[25, 50, 75, 100].map(level => <polygon key={level} points={t.axes.map((_, i) => point(i, level).join(",")).join(" ")} className="p2-grid" />)}
+      {[25, 50, 75, 100].map(level => <polygon key={level} points={t.axes.map((_, i) => point(i, level).join(",")).join(" ")} className="p2-radar-grid" />)}
       {t.axes.map((axis, i) => { const p = point(i, 100); return <line key={axis} x1={cx} y1={cy} x2={p[0]} y2={p[1]} className="p2-axis" />; })}
       <polygon points={polygon} className="p2-area" />
       {t.axes.map((axis, i) => { const p = point(i, axisScores[i]); return <circle key={axis} cx={p[0]} cy={p[1]} r={active === i ? 6 : 4} className="p2-dot" />; })}
