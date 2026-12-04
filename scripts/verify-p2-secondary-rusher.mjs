@@ -35,3 +35,26 @@ test("P2 adds no database writes or extra animation dependencies", () => {
   assert.doesNotMatch(p2, /\.from\(["'][^"']+["']\)\.(insert|upsert|update|delete)/);
   assert.doesNotMatch(p2, /framer-motion|AnimatePresence/);
 });
+
+const insights = readFileSync(new URL("../src/components/P2CoordinationInsights.tsx", import.meta.url), "utf8");
+const insightsCss = readFileSync(new URL("../src/components/P2CoordinationInsights.css", import.meta.url), "utf8");
+
+test("P2 advanced coordination panels include editable assessments and persistent local review state", () => {
+  for (const token of ["P2 SELF-ASSESSMENT", "setScores", "localStorage.setItem", "TEAM STATUS MATRIX", "COMMUNICATION TIMELINE", "PHASE REVIEW SCORECARD", "PERSISTENT PRACTICE TRACKER"]) assert.ok(insights.includes(token), token);
+  assert.match(insights, /useEffect\(\(\) =>/);
+});
+
+test("P2 advanced panels include English and Roman Hinglish parity", () => {
+  assert.match(insights, /en:/);
+  assert.match(insights, /hinglish:/);
+  for (const phrase of ["Team coordination intelligence", "Team coordination intelligence", "Info freshness", "Handoff acknowledge hua"]) assert.ok(insights.includes(phrase), phrase);
+  assert.doesNotMatch(insights, /[ऀ-ॿ]/, "Hinglish must use Roman script only");
+});
+
+test("P2 advanced panels use responsive, expanding layouts and accessible focus states", () => {
+  assert.match(insightsCss, /min-width:0/);
+  assert.match(insightsCss, /overflow-wrap:anywhere/);
+  assert.match(insightsCss, /@media\(max-width:760px\)/);
+  assert.match(insightsCss, /@media\(max-width:390px\)/);
+  assert.match(insightsCss, /focus-visible/);
+});
