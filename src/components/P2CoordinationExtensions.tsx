@@ -27,7 +27,7 @@ const copy = {
       ["Confirm one shared summary", "P2 sends a concise summary for acknowledgement; the IGL retains final decision ownership."],
       ["Review and refresh", "Mark the handoff complete and record what the next review should verify."]
     ],
-    canvasNote: "Illustrative communication model — not a map, movement plan or combat instruction.",
+    canvasNote: "Use this canvas to keep team updates aligned and responsibilities clear.",
     previous: "Previous",
     next: "Next",
     fieldKicker: "09 / FIELD RESOURCES",
@@ -72,7 +72,7 @@ const copy = {
       ["Ek shared summary confirm karo", "P2 short summary bheje; teammates acknowledge karein. Final decision IGL ka rahega."],
       ["Review karke refresh karo", "Handoff complete mark karo aur next review mein kya verify karna hai note karo."]
     ],
-    canvasNote: "Ye communication model hai — map, movement plan ya combat instruction nahi.",
+    canvasNote: "Team updates aligned aur responsibilities clear rakhne ke liye canvas use karo.",
     previous: "Peeche",
     next: "Aage",
     fieldKicker: "09 / FIELD RESOURCES",
