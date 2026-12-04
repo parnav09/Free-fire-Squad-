@@ -2,6 +2,7 @@ import { useMemo, useState } from "react";
 import "./P2SecondaryRusher.css";
 import P2CoordinationInsights from "./P2CoordinationInsights";
 import P2TeamCoordinationModels from "./P2TeamCoordinationModels";
+import P2CoordinationExtensions from "./P2CoordinationExtensions";
 
 type Language = "en" | "hinglish";
 type Phase = "early" | "mid" | "endgame";
@@ -280,6 +281,7 @@ export default function P2SecondaryRusher({ language = "en" }: { language?: Lang
       <article className="p2-card"><div className="p2-card-head"><div><span>{t.comms}</span><h3>{labels[recipientIndex]}</h3></div><em>04</em></div><div className="p2-recipient-tabs">{(["p1", "p3", "p4", "igl"] as Recipient[]).map((id, i) => <button key={id} type="button" className={recipient === id ? "active" : ""} aria-pressed={recipient === id} onClick={() => setRecipient(id)}>{["P1", "P3", "P4", "IGL"][i]}</button>)}</div><p className="p2-trigger">{t.triggers[recipientIndex]}</p><div className="p2-callouts">{t.calls[recipientIndex].map(line => <div key={line}><p>“{line}”</p><button type="button" onClick={() => callout(line)}>{copied === line ? t.copied : t.copy}</button></div>)}</div><div className="p2-radio"><small>{t.radio}</small><p>{t.radioText}</p></div></article>
       <article className="p2-card"><div className="p2-card-head"><div><span>{t.practice}</span><h3>{t.practiceTitle}</h3></div><em>05</em></div><div className="p2-completion"><span>{t.progress}</span><b>{drills.filter(Boolean).length}/5</b><i><span style={{ width: completion + "%" }} /></i></div><div className="p2-checks">{t.drills.map((item, i) => <label key={item}><input type="checkbox" checked={drills[i]} onChange={() => setDrills(old => old.map((v, n) => n === i ? !v : v))} /><span>{item}</span></label>)}</div><div className="p2-audit"><small>{t.audit}</small>{t.audits.map((item, i) => <label key={item}><input type="checkbox" checked={audit[i]} onChange={() => setAudit(old => old.map((v, n) => n === i ? !v : v))} /><span>{item}</span></label>)}</div></article>
     </div>
+    <P2CoordinationExtensions language={language} />
     <P2TeamCoordinationModels language={language} />
     <P2CoordinationInsights language={language} />
     <footer className="p2-research"><b>{t.sources}</b><p>{t.sourceText}</p><small>{t.disclaimer}</small></footer>
