@@ -11,7 +11,7 @@ test("P2 mounts only in the existing P2 workspace", () => {
   assert.match(lab, /import P2SecondaryRusher from "\.\/P2SecondaryRusher"/);
   assert.match(lab, /workspace==="p2"[\s\S]*?<P2SecondaryRusher language=\{language\}\/>/);
   assert.equal((lab.match(/<P2SecondaryRusher/g) || []).length, 1);
-  assert.match(lab, /aria-label="P1 Primary Rusher"/);
+  assert.match(lab, /aria-label=\{tx\("P1 Primary Rusher",language\)\}/);
   assert.match(lab, /workspace!=="p1"/);
 });
 
