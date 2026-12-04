@@ -44,3 +44,7 @@ test("P2 whiteboard keeps responsive bilingual and reduced-motion safeguards",()
  for(const token of ["en:", "hinglish:", "node coordinates do not represent", "Ye sirf role"]) assert.ok(p2.toLowerCase().includes(token.toLowerCase()),token);
  for(const token of ["min-width:0","overflow-wrap:anywhere","@media(max-width:760px)","@media(max-width:420px)","prefers-reduced-motion:reduce"]) assert.ok(css.includes(token),token);
 });
+
+test("P2 state is persisted in localStorage without backend writes",()=>{for(const token of ["useP2StoredState","squad-os:p2:scores","squad-os:p2:drills","squad-os:p2:whiteboard:statuses","squad-os:p2:whiteboard:snapshot"]) assert.ok(p2.includes(token),token);assert.doesNotMatch(p2,/\.from\(["'][^"']+["']\)\.(insert|upsert|update|delete)/);});
+test("P2 whiteboard supports tap-to-edit, replay, snapshots and event log",()=>{for(const token of ["p2-node-clickable","NEEDS CONFIRMATION","Replay Flow","Save Snapshot","Restore Snapshot","Status Event Log","viewBox=\"0 0 320 350\"","P4 · MAIN IGL","P1 · 2ND IGL"]) assert.ok(p2.includes(token),token);});
+test("P2 charts are evidence-linked and composer includes standard call labels",()=>{for(const token of ["radarValues","CommunicationMix","Status Relay & ACK","Status handoff quality","SMART CALL COMPOSER","CONFIRMED","CORRECTION","CHECK-IN","Save Custom Call"]) assert.ok(p2.includes(token),token);});
