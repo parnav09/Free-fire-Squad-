@@ -55,10 +55,11 @@ const copy = {
 const phaseKeys: Phase[] = ["early","mid","endgame"];
 
 
-function Radar({language}:{language:Language}) {
-  const t=copy[language], [active,setActive]=useState(0), cx=150, cy=132, radius=82;
+function Radar({language,values}:{language:Language;values:number[]}) {
+  const t=copy[language], [active,setActive]=useState(0), [showBenchmark,setShowBenchmark]=useState(false), cx=150, cy=132, radius=82;
   const point=(i:number,score:number)=>{const angle=-Math.PI/2+i*Math.PI*2/5,r=radius*score/100;return [cx+Math.cos(angle)*r,cy+Math.sin(angle)*r];};
-  const polygon=values.map((score,i)=>point(i,score).join(",")).join(" ");\n  const benchmark=[85,80,85,85,85].map((score,i)=>point(i,score).join(",")).join(" ");
+  const polygon=values.map((score,i)=>point(i,score).join(",")).join(" ");
+  const benchmark=[85,80,85,85,85].map((score,i)=>point(i,score).join(",")).join(" ");
   const short=["Follow-up","Spacing","Support","Cover","Composure"];
   return <div className="p2-radar">
     <svg viewBox="0 0 300 250" role="img" aria-label={t.radarTitle}>
@@ -69,11 +70,11 @@ function Radar({language}:{language:Language}) {
       {short.map((label,i)=>{const p=point(i,128);return <text key={label} x={p[0]} y={p[1]} textAnchor="middle" className="p2-axis-label">{label}</text>;})}
     </svg>
     <div className="p2-radar-detail"><strong>{values[active]}<small>/100</small></strong><div><b>{t.axes[active]}</b><p>{t.axisNotes[active]}</p></div></div>
-    <button type="button" className="p2-benchmark-toggle" aria-pressed={showBenchmark} onClick={()=>setShowBenchmark(v=>!v)}>{showBenchmark?"Hide":"Compare"} Target Coaching Benchmark</button><div className="p2-pills">{t.axes.map((axis,i)=><button key={axis} type="button" className={active===i?"active":""} aria-pressed={active===i} onClick={()=>setActive(i)}>{axis}</button>)}</div>
+    <button type="button" className="p2-benchmark-toggle" aria-pressed={showBenchmark} onClick={()=>setShowBenchmark(v=>!v)}>{showBenchmark?"Hide":"Compare"} Target Coaching Benchmark</button>
+    <div className="p2-pills">{t.axes.map((axis,i)=><button key={axis} type="button" className={active===i?"active":""} aria-pressed={active===i} onClick={()=>setActive(i)}>{axis}</button>)}</div>
     <small className="p2-note">{t.radarNote}</small>
   </div>;
 }
-
 
 type FieldResourcesProps = {
   language: Language;
@@ -200,7 +201,33 @@ function P2InteractiveWhiteboard({language}:{language:Language}) {
 
 function CommunicationMix({language}:{language:Language}){const [phase,setPhase]=useState(0);const data=[[42,33,25],[38,35,27],[34,30,36]];const names=["Status Relay & ACK","Coordination / Hold Calls","IGL Summary / Clarification"];const colors=["#57C785","#E7B84B","#6D9CFF"];const values=data[phase];let offset=0;const segments=values.map((v,i)=>{const start=offset,part=v;offset+=part;return {v,start,part,color:colors[i]};});return <div className="p2-mix"><div className="p2-mix-head"><b>Communication & Handoff Mix</b><small>{language==="en"?"Illustrative coaching balance · not match telemetry":"Example coaching balance · live match data nahi"}</small></div><div className="p2-mix-tabs">{["Early Game","Mid Rotation","Endgame"].map((x,i)=><button type="button" key={x} className={phase===i?"active":""} onClick={()=>setPhase(i)}>{x}</button>)}</div><div className="p2-mix-body"><div className="p2-donut" style={{background:"conic-gradient("+segments.map(s=>s.color+" "+s.start+"% "+(s.start+s.part)+"%").join(",")+")"}}><div><b>100%</b><small>phase mix</small></div></div><div className="p2-mix-legend">{segments.map((s,i)=><div key={names[i]}><i style={{background:s.color}}/><span>{names[i]}</span><b>{s.v}%</b></div>)}</div></div><div className="p2-quality-gauge"><div><span>{language==="en"?"Status handoff quality":"Status handoff quality"}</span><b>{Math.round((values[0]+values[2])/2)}%</b></div><i><span style={{width:Math.round((values[0]+values[2])/2)+"%"}}/></i></div></div>}
 
-export default function P2SecondaryRusher({language="en"}:{language?:Language}) {
+
+function P2CallComposer({language,onCopy}:{language:Language;onCopy:(value:string)=>void}) {
+  const [tag,setTag]=useState("STATUS");
+  const [recipient,setRecipient]=useState("P1");
+  const [message,setMessage]=useState("");
+  const [savedCalls,setSavedCalls]=useP2StoredState<{tag:string;recipient:string;message:string;at:string}[]>("squad-os:p2:custom-calls",[]);
+  const en=language==="en";
+  const labels=["STATUS","CONFIRMED","UNKNOWN","HANDOFF","ACK","CORRECTION","DECISION","CHECK-IN"];
+  const definitions=en?["Current status","Verified information","Not yet verified","Transfer update ownership","Message received","Correct earlier update","IGL final call","Next review point"]:["Current status","Verified info","Abhi confirm nahi","Update handoff","Message mil gaya","Pehle update ko correct karo","IGL ki final call","Next check-in"];
+  const save=()=>{if(!message.trim())return;setSavedCalls(old=>[{tag,recipient,message:message.trim(),at:new Date().toLocaleTimeString()},...old].slice(0,10));setMessage("");};
+  return <div className="p2-call-composer">
+    <small>{en?"SMART CALL COMPOSER":"SMART CALL COMPOSER"}</small>
+    <div className="p2-composer-fields">
+      <select value={tag} onChange={e=>setTag(e.target.value)} aria-label="Call tag">{labels.map(x=><option key={x}>{x}</option>)}</select>
+      <select value={recipient} onChange={e=>setRecipient(e.target.value)} aria-label="Call recipient">{["P1","P3","P4","IGL"].map(x=><option key={x}>{x}</option>)}</select>
+    </div>
+    <textarea rows={2} value={message} onChange={e=>setMessage(e.target.value)} placeholder={en?"Write a short factual update":"Short aur factual update likho"}/>
+    <div className="p2-composer-actions"><button type="button" onClick={()=>{if(message.trim())onCopy("["+tag+"] TO "+recipient+": "+message.trim());}}>{en?"Copy Call":"Call Copy karo"}</button><button type="button" onClick={save}>{en?"Save Custom Call":"Custom Call Save karo"}</button></div>
+    <details className="p2-call-dictionary"><summary>{en?"Role Boundaries & Call Dictionary":"Role Boundaries aur Call Dictionary"}</summary>
+      <p><b>{en?"Owns:":"P2 ki zimmedari:"}</b> {en?"Status relay, confirmation and unknown tagging.":"Status relay, confirmation aur unknown tagging."} <b>{en?"Avoids:":"Avoid:"}</b> {en?"Guessing facts or overriding IGL final calls.":"Guess ko fact bolna ya IGL ki final call override karna."}</p>
+      <div>{labels.map((x,i)=><span key={x}><b>{x}</b><small>{definitions[i]}</small></span>)}</div>
+    </details>
+    {savedCalls.length>0&&<div className="p2-saved-calls"><b>{en?"Saved custom calls":"Saved custom calls"}</b>{savedCalls.slice(0,3).map((x,i)=><button key={x.at+"-"+i} type="button" onClick={()=>onCopy("["+x.tag+"] TO "+x.recipient+": "+x.message)}><span>{x.tag} → {x.recipient}</span><small>{x.message}</small></button>)}</div>}
+  </div>;
+}
+
+\nexport default function P2SecondaryRusher({language="en"}:{language?:Language}) {
   const t=copy[language], [phase,setPhase]=useP2StoredState<Phase>("squad-os:p2:phase","early"), [recipient,setRecipient]=useP2StoredState<Recipient>("squad-os:p2:recipient","p1");
   const [scores,setScores]=useP2StoredState<number[]>("squad-os:p2:scores",[3,3,3,3,3]), [phaseScores,setPhaseScores]=useP2StoredState<number[]>("squad-os:p2:phase-scores",[3,3,3]);
   const [drills,setDrills]=useP2StoredState<boolean[]>("squad-os:p2:drills",[false,false,false,false,false]), [audit,setAudit]=useP2StoredState<boolean[]>("squad-os:p2:audit",[false,false,false,false,false]), [copied,setCopied]=useState("");
@@ -232,7 +259,7 @@ export default function P2SecondaryRusher({language="en"}:{language?:Language}) 
       <article className="p2-card"><div className="p2-card-head"><div><span>04 / {t.commsKicker}</span><h3>{recipients[recipientIndex]}</h3></div><em>04</em></div>
         <div className="p2-recipient-tabs">{(["p1","p3","p4","igl"] as Recipient[]).map((id,i)=><button key={id} type="button" className={recipient===id?"active":""} aria-pressed={recipient===id} onClick={()=>setRecipient(id)}>{["P1","P3","P4","IGL"][i]}</button>)}</div>
         <p className="p2-trigger">{t.triggers[recipientIndex]}</p><div className="p2-callouts">{t.calls[recipientIndex].map(line=><div key={line}><p>“{line}”</p><button type="button" onClick={()=>copyCall(line)}>{copied===line?t.copied:t.copy}</button></div>)}</div>
-        <div className="p2-call-composer"><small>{language==="en"?"SMART CALL COMPOSER":"SMART CALL COMPOSER"}</small><div className="p2-composer-fields"><select id="p2-call-tag" defaultValue="STATUS"><option>STATUS</option><option>CONFIRMED</option><option>UNKNOWN</option><option>HANDOFF</option><option>ACK</option><option>CORRECTION</option><option>DECISION</option><option>CHECK-IN</option></select><select id="p2-call-recipient" defaultValue="P1"><option>P1</option><option>P3</option><option>P4</option><option>IGL</option></select></div><textarea id="p2-call-text" rows={2} placeholder={language==="en"?"Write a short factual update":"Short factual update likho"}/><div className="p2-composer-actions"><button type="button" onClick={()=>{const tag=(document.getElementById("p2-call-tag") as HTMLSelectElement).value,to=(document.getElementById("p2-call-recipient") as HTMLSelectElement).value,msg=(document.getElementById("p2-call-text") as HTMLTextAreaElement).value.trim();if(msg)copyCall("["+tag+"] TO "+to+": "+msg);}}>{language==="en"?"Copy Call":"Call Copy karo"}</button><button type="button" onClick={()=>{const tag=(document.getElementById("p2-call-tag") as HTMLSelectElement).value,to=(document.getElementById("p2-call-recipient") as HTMLSelectElement).value,msg=(document.getElementById("p2-call-text") as HTMLTextAreaElement).value.trim();if(msg){try{const key="squad-os:p2:custom-calls",old=JSON.parse(localStorage.getItem(key)||"[]");localStorage.setItem(key,JSON.stringify([{tag,to,msg,at:new Date().toISOString()},...old].slice(0,20)));setCopied("saved");}catch{}}}}>{language==="en"?"Save Custom Call":"Custom Call Save karo"}</button></div><details className="p2-call-dictionary"><summary>{language==="en"?"Role Boundaries & Call Dictionary":"Role Boundaries aur Call Dictionary"}</summary><p><b>{language==="en"?"Owns:":"P2 ki zimmedari:"}</b> {language==="en"?"Status relay, confirmation and unknown tagging.":"Status relay, confirmation aur unknown tagging."} <b>{language==="en"?"Avoids:":"Avoid:"}</b> {language==="en"?"Guessing facts or overriding IGL final calls.":"Guess ko fact bolna ya IGL ki final call override karna."}</p><div>{["STATUS","CONFIRMED","UNKNOWN","HANDOFF","ACK","CORRECTION","DECISION","CHECK-IN"].map((x,i)=><span key={x}><b>{x}</b><small>{["Current status","Verified information","Not yet verified","Transfer update ownership","Message received","Correct earlier update","IGL final call","Next review point"][i]}</small></span>)}</div></details></div><div className="p2-radio"><small>{t.radio}</small><p>{t.radioText}</p></div>
+        <P2CallComposer language={language} onCopy={copyCall}/><div className="p2-radio"><small>{t.radio}</small><p>{t.radioText}</p></div>
       </article>
       <FieldResources language={language} drills={t.drills} audits={t.audits} drillDone={drills} auditDone={audit} onToggleDrill={i=>setDrills(old=>old.map((v,n)=>n===i?!v:v))} onToggleAudit={i=>setAudit(old=>old.map((v,n)=>n===i?!v:v))}/>
     </div>
