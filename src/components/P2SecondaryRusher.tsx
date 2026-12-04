@@ -75,8 +75,8 @@ function Radar({language}:{language:Language}) {
 
 type FieldResourcesProps = {
   language: Language;
-  drills: string[];
-  audits: string[];
+  drills: readonly string[];
+  audits: readonly string[];
   drillDone: boolean[];
   auditDone: boolean[];
   onToggleDrill: (index: number) => void;
@@ -189,7 +189,6 @@ export default function P2SecondaryRusher({language="en"}:{language?:Language}) 
   const [scores,setScores]=useState<number[]>([3,3,3,3,3]), [phaseScores,setPhaseScores]=useState<number[]>([3,3,3]);
   const [drills,setDrills]=useState<boolean[]>([false,false,false,false,false]), [audit,setAudit]=useState<boolean[]>([false,false,false,false,false]), [copied,setCopied]=useState("");
   const phaseIndex=phaseKeys.indexOf(phase), recipientIndex=(["p1","p3","p4","igl"] as Recipient[]).indexOf(recipient);
-  const completion=useMemo(()=>Math.round(drills.filter(Boolean).length/5*100),[drills]);
   const copyCall=(value:string)=>{if(navigator.clipboard?.writeText) void navigator.clipboard.writeText(value).then(()=>setCopied(value));};
   const recipients=[t.toP1,t.toP3,t.toP4,t.toIgl];
   return <section className="p2-dashboard" aria-label="P2 Secondary Rusher" data-language={language}>
