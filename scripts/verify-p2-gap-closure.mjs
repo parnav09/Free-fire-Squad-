@@ -18,7 +18,7 @@ test("P2 mounts only in the existing P2 workspace", () => {
 test("P2 models provide English and Roman-script Hinglish", () => {
   assert.match(models, /en:/);
   assert.match(models, /hinglish:/);
-  for (const phrase of ["Team communication models", "Team ka shared plan confirm karo", "Official tournament", "custom scrim"]) {
+  for (const phrase of ["Team communication models", "Team ka shared plan confirm karo", "Official tournament", "Custom scrim"]) {
     assert.ok(models.includes(phrase), phrase);
   }
   assert.doesNotMatch(models, /[ऀ-ॿ]/);
