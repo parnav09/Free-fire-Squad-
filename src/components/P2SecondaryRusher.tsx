@@ -254,7 +254,7 @@ function P2InteractiveWhiteboard({language}:{language:Language}) {
         </svg>
       </div>
       <aside className="p2-p1-role-pills p2-role-legend">
-        <small>{en?"SQUAD ROLES · TAP TO UPDATE STATUS":"SQUAD ROLES · TAP TO UPDATE STATUS"}</small>
+        <small>{en?"LIVE ROLE STATUS · TAP TO UPDATE":"LIVE ROLE STATUS · TAP TO UPDATE"}</small>
         {roleNames.map((name,i)=><button type="button" key={name} className={"p2-p1-role-pill p2-role-pill-"+i} onClick={()=>setRoleStatus(i)}><span className="p2-p1-role-dot"/><span className="p2-p1-role-name">{name}</span><b>{roleNotes[i]}</b><em>{statusLabels[statuses[i]]}</em></button>)}
       </aside>
     </div>
