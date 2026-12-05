@@ -12,7 +12,8 @@ const NAV:{id:Workspace;label:string;short:string}[]=[
 {id:"p3",label:"P3 · Nader + 3rd Rusher",short:"P3"},{id:"p4",label:"P4 · Sniper",short:"P4"},
 {id:"igl",label:"IGL · Shot-Caller",short:"IGL"},{id:"secondary-igl",label:"Secondary IGL",short:"2ND IGL"},
 {id:"analysis",label:"Analysis",short:"DATA"},{id:"coach",label:"Coach",short:"COACH"}];
-const AXES=[["Entry awareness",85,"First-contact information quality and timing."],["Space creation",85,"Contribution to usable team positioning."],["CQC composure",80,"Decision stability under close-range pressure."],["Trade synergy",90,"How consistently P1 stays connected to P2."],["Endgame survival",85,"Late-circle continuity and team availability."]] as const;
+const AXES=[["Communication clarity",85,"Clear, concise updates that teammates can understand and acknowledge."],["Shared awareness",85,"Keeping a common, accurate understanding of team status."],["Composure",80,"Maintaining calm, deliberate communication under pressure."],["Partner coordination",90,"Listening, acknowledging and staying aligned with a teammate."],["Review consistency",85,"Completing reflection and recording useful learning points."]] as const;
+const AXIS_CUES=["Did I keep updates short, clear and easy to acknowledge?","Did I confirm that teammates shared the same understanding?","Did I pause, stay composed and communicate deliberately?","Did I listen and acknowledge my partner’s updates?","Did I complete my review and record one learning point?"] as const;
 const PHASES:{id:Phase;label:string;benchmark:number;focus:string;why:string;sync:string}[]=[
 {id:"early",label:"Early Game",benchmark:42,focus:"Opening awareness & stable spacing",why:"The opening phase is mainly about establishing a reliable team picture. P1’s workload stays measured while positions, resources and known information are confirmed.",sync:"Share a clear position update with P2, report rear/wide status from P3 and confirm the team’s shared picture with the Team IGL."},
 {id:"mid",label:"Mid Rotation",benchmark:68,focus:"Information handoffs & flexible spacing",why:"As the match develops, more information changes and the squad must keep its options clear. P1’s coordination load rises because updates, spacing and regroup readiness need more frequent review.",sync:"Confirm the P1–P2 spacing, acknowledge P3’s rear/wide update, check P4’s overview and pass verified changes to the Team IGL."},
@@ -22,9 +23,41 @@ p2:{label:"P2 · Secondary Rusher",trigger:"P1 changes position or needs a coord
 p3:{label:"P3 · Nader + 3rd Rusher",trigger:"An area is unchecked or the squad needs a shared status update.",calls:["P3, upper floor is unchecked. Hold.","I’m at the west side of the compound.","Wait for the IGL’s next movement call."],rule:"Report confirmed information only. Do not turn assumptions into callouts."},
 p4:{label:"P4 · Sniper",trigger:"P1 needs to confirm visibility, cover or squad movement status.",calls:["P4, visibility is limited from my position.","Covered route is available from my side.","Confirm your position before we move."],rule:"Keep the update concise and state whether the information is confirmed."},
 igl:{label:"Team IGL",trigger:"First contact, changing pressure, route uncertainty or regroup.",calls:["Front area occupied. Two teams visible.","Our current route is uncertain. Recommend holding.","Squad is regrouped and ready for your next call."],rule:"P1 reports the frontline picture; the designated Team IGL owns the shared team decision."}};
-const DRILLS=["Landing coordination review · 10 min","Forward information drill · 10 min","Rotation communication drill · 15 min","Squad synchronization review · 15 min","VOD decision explanation · 15 min"];
-const AUDIT=["Did I communicate before changing position?","Were my location reports accurate?","Did I maintain squad connection?","Did I separate confirmed information from assumptions?","Did I adapt as the match phase changed?"];
+const DRILLS=["Clear communication practice · 10 min","Shared awareness check · 10 min","Composure reset practice · 10 min","Partner coordination review · 15 min","VOD reflection · 15 min"];
+const AUDIT=["Did I keep my updates clear and concise?","Did I confirm shared understanding?","Did I stay composed under pressure?","Did I acknowledge teammate input?","Did I record one learning point from my VOD?"];
 const P1_LANGUAGE_DATA:Record<"en"|"hinglish",Record<string,string>>={en:{},hinglish:{
+  "Communication clarity": "Clear communication",
+  "Shared awareness": "Squad ki shared samajh",
+  "Composure": "Pressure mein calm rehna",
+  "Partner coordination": "Partner ke saath coordination",
+  "Review consistency": "Regular review",
+  "Clear, concise updates that teammates can understand and acknowledge.": "Aisi clear aur chhoti updates jo teammate samajh kar acknowledge kar sake.",
+  "Keeping a common, accurate understanding of team status.": "Team ka shared status sabko sahi aur clear pata ho.",
+  "Maintaining calm, deliberate communication under pressure.": "Pressure mein bhi calm rehkar soch-samajh kar baat karna.",
+  "Listening, acknowledging and staying aligned with a teammate.": "Teammate ki baat sunna, acknowledge karna aur aligned rehna.",
+  "Completing reflection and recording useful learning points.": "Review complete karke useful learning points note karna.",
+  "Did I keep updates short, clear and easy to acknowledge?": "Kya meri updates chhoti, clear aur acknowledge karne layak thi?",
+  "Did I confirm that teammates shared the same understanding?": "Kya maine confirm kiya ki teammates ko same baat samajh aayi?",
+  "Did I pause, stay composed and communicate deliberately?": "Kya main ruka, calm raha aur soch kar communicate kiya?",
+  "Did I listen and acknowledge my partner’s updates?": "Kya maine partner ki updates suni aur acknowledge ki?",
+  "Did I complete my review and record one learning point?": "Kya maine review complete karke ek learning point note kiya?",
+  "Clear communication practice · 10 min": "Clear communication practice · 10 min",
+  "Shared awareness check · 10 min": "Squad ki shared awareness check · 10 min",
+  "Composure reset practice · 10 min": "Calm rehne ki practice · 10 min",
+  "Partner coordination review · 15 min": "Partner coordination review · 15 min",
+  "VOD reflection · 15 min": "VOD reflection · 15 min",
+  "Did I keep my updates clear and concise?": "Kya meri updates clear aur short thi?",
+  "Did I confirm shared understanding?": "Kya maine shared understanding confirm ki?",
+  "Did I stay composed under pressure?": "Kya main pressure mein calm raha?",
+  "Did I acknowledge teammate input?": "Kya maine teammate ki baat acknowledge ki?",
+  "Did I record one learning point from my VOD?": "Kya maine VOD se ek learning point note kiya?",
+  "Target benchmark": "Target benchmark",
+  "Practice readiness": "Practice readiness",
+  "ROLE IMPACT": "ROLE PAR ASAR",
+  "FOCUS CUE": "FOCUS CUE",
+  "PRACTICE PROGRESS": "PRACTICE PROGRESS",
+  "Based on your saved P1 practice and VOD review checks.": "Aapke saved P1 practice aur VOD review checks par based.",
+  "Illustrative target rubric · readiness is completion-based, not a measured skill score.": "Target rubric example hai · readiness sirf completed checks par based hai, skill ka measured score nahi.",
   "Entry awareness": "Entry ka dhyaan",
   "Space creation": "Team ke liye aage badhne ki jagah",
   "Contribution to usable team positioning.": "Team ko aage badhne layak jagah dilane mein madad.",
@@ -239,19 +272,32 @@ const P1_LANGUAGE_DATA:Record<"en"|"hinglish",Record<string,string>>={en:{},hing
 function tx(value:string,language:"en"|"hinglish"){return P1_LANGUAGE_DATA[language][value]??value;}
 
 
-function Radar({language}:{language:"en"|"hinglish"}){
- const [active,setActive]=useState(0),cx=150,cy=145,r=98;
+function Radar({language,drills,audit}:{language:"en"|"hinglish";drills:boolean[];audit:boolean[]}){
+ const [active,setActive]=useState(0),cx=160,cy=142,r=88;
  const point=(i:number,v:number)=>{const a=-Math.PI/2+i*Math.PI*2/5,rr=r*v/100;return [cx+Math.cos(a)*rr,cy+Math.sin(a)*rr];};
- const polygon=AXES.map((a,i)=>point(i,a[1]).join(",")).join(" ");
- return <div className="tl-radar-wrap"><svg viewBox="0 0 300 290" className="tl-radar-svg" role="img" aria-label={tx("P1 five-axis benchmark radar",language)}>
- {([25,50,75,100] as const).map(n=><polygon key={n} points={AXES.map((_,i)=>point(i,n).join(",")).join(" ")} className="tl-radar-grid"/> )}
- {AXES.map((a,i)=>{const p=point(i,100);return <line key={tx(a[0],language)} x1={cx} y1={cy} x2={p[0]} y2={p[1]} className="tl-radar-axis"/>;})}
- <polygon points={polygon} className="tl-radar-area"/>
- {AXES.map((a,i)=>{const p=point(i,a[1]);return <circle key={tx(a[0],language)} cx={p[0]} cy={p[1]} r={active===i?7:4} className="tl-radar-point"/>;})}
- {AXES.map((a,i)=>{const p=point(i,130);return <text key={tx(a[0],language)} x={p[0]} y={p[1]} textAnchor="middle" className="tl-radar-label">{tx(["Entry","Space","CQC","P2","End"][i],language)}</text>;})}
- </svg><div className="tl-radar-detail"><strong>{AXES[active][1]}<small>/100</small></strong><div><b>{tx(AXES[active][0],language)}</b><p>{tx(AXES[active][2],language)}</p></div></div>
- <div className="tl-radar-pills">{AXES.map((a,i)=><button key={tx(a[0],language)} type="button" className={active===i?"is-active":""} aria-pressed={active===i} onClick={()=>setActive(i)}>{tx(a[0],language)}</button>)}</div>
- <small className="tl-data-note">{tx("Provisional rubric targets · not measured player results",language)}</small></div>;
+ const target=AXES.map((a,i)=>point(i,a[1]).join(",")).join(" ");
+ const readiness=AXES.map((_,i)=>(drills[i]?50:0)+(audit[i]?50:0));
+ const practice=readiness.map((v,i)=>point(i,v).join(",")).join(" ");
+ const labels=["Communication","Awareness","Composure","Partner sync","Review"];
+ const activeReadiness=readiness[active];
+ return <div className="tl-radar-wrap tl-role-dna-radar">
+  <div className="tl-radar-legend"><span><i className="tl-legend-benchmark"/> {tx("Target benchmark",language)}</span><span><i className="tl-legend-practice"/> {tx("Practice readiness",language)}</span></div>
+  <svg viewBox="0 0 320 286" className="tl-radar-svg tl-role-dna-svg" role="img" aria-label={tx("P1 five-axis benchmark radar",language)}>
+   {([20,40,60,80,100] as const).map(n=><polygon key={n} points={AXES.map((_,i)=>point(i,n).join(",")).join(" ")} className="tl-radar-grid"/>)}
+   {AXES.map((a,i)=>{const p=point(i,100);return <line key={a[0]} x1={cx} y1={cy} x2={p[0]} y2={p[1]} className="tl-radar-axis"/>;})}
+   <polygon points={target} className="tl-radar-area tl-radar-target"/>
+   <polygon points={practice} className="tl-radar-practice"/>
+   {AXES.map((a,i)=>{const p=point(i,a[1]);return <circle key={a[0]} cx={p[0]} cy={p[1]} r={active===i?6:3.5} className="tl-radar-point"/>;})}
+   {AXES.map((a,i)=>{const p=point(i,124);return <text key={a[0]} x={p[0]} y={p[1]} textAnchor="middle" className="tl-radar-label">{tx(labels[i],language)}</text>;})}
+  </svg>
+  <div className="tl-radar-pills">{AXES.map((a,i)=><button key={a[0]} type="button" className={active===i?"is-active":""} aria-pressed={active===i} onClick={()=>setActive(i)}>{tx(a[0],language)}</button>)}</div>
+  <div className="tl-radar-detail tl-role-dna-spotlight">
+   <div className="tl-spotlight-score"><strong>{a[1]}<small>/100</small></strong><span>{tx("Target benchmark",language)}</span><strong className="tl-practice-score">{activeReadiness}<small>/100</small></strong><span>{tx("Practice readiness",language)}</span></div>
+   <div className="tl-spotlight-copy"><b>{tx(AXES[active][0],language)}</b><small>{tx("ROLE IMPACT",language)}</small><p>{tx(AXES[active][2],language)}</p><small>{tx("FOCUS CUE",language)}</small><p>{tx(AXIS_CUES[active],language)}</p></div>
+   <div className="tl-spotlight-meter" role="img" aria-label={tx("Practice readiness",language)+" "+activeReadiness+"%"}><i style={{width:activeReadiness+"%"}}/></div>
+  </div>
+  <small className="tl-data-note">{tx("Based on your saved P1 practice and VOD review checks.",language)} {tx("Illustrative target rubric · readiness is completion-based, not a measured skill score.",language)}</small>
+ </div>;
 }
 function PhaseChart({phase,onPhase,language}:{phase:Phase;onPhase:(v:Phase)=>void;language:"en"|"hinglish"}){
  const current=PHASES.find(p=>p.id===phase)!;
@@ -293,8 +339,19 @@ function Board({scenario,step,language}:{scenario:"compound"|"zone";step:number;
  {[{id:"P2",x:p2x,y:p2y},{id:"P3",x:p3x,y:p3y},{id:"P4",x:p4x,y:p4y}].map(node=><g key={node.id} className="tl-player-node" transform={`translate(${node.x} ${node.y})`}><circle r="15" className={`tl-node tl-node-${node.id.toLowerCase()}`}/><text y="4" textAnchor="middle" className="tl-node-text">{node.id}</text></g>)}
  <text x="12" y="337" className="tl-board-label">{tx("STEP",language)} {step} / 4 · {tx(BOARD_STEPS[step-1].label.toUpperCase(),language)}</text></svg>;
 }
+function readP1RoleDnaChecks(teamKey:string,kind:"drills"|"audit"):boolean[]{
+ try{const raw=window.localStorage.getItem("squad-os:p1:role-dna:"+teamKey+":"+kind);const parsed=raw?JSON.parse(raw):[];return Array.from({length:5},(_,i)=>parsed?.[i]===true);}catch{return Array(5).fill(false);}
+}
 export default function TacticalLab({teamId,initialLanguage="en",onLanguageChange}:{teamId?:string|null;initialLanguage?:"en"|"hinglish";onLanguageChange?:(language:"en"|"hinglish")=>void}){
- const [workspace,setWorkspace]=useState<Workspace>("p1"),[language,setLanguage]=useState<"en"|"hinglish">(initialLanguage),[phase,setPhase]=useState<Phase>("early"),[scenario,setScenario]=useState<"compound"|"zone">("compound"),[step,setStep]=useState<BoardStep>(1),[autoPlay,setAutoPlay]=useState(false),[recipient,setRecipient]=useState<Recipient>("p2"),[resource,setResource]=useState<"meta"|"execution"|"practice">("meta"),[drills,setDrills]=useState(DRILLS.map(()=>false)),[audit,setAudit]=useState(AUDIT.map(()=>false));
+ const [workspace,setWorkspace]=useState<Workspace>("p1"),[language,setLanguage]=useState<"en"|"hinglish">(initialLanguage),[phase,setPhase]=useState<Phase>("early"),[scenario,setScenario]=useState<"compound"|"zone">("compound"),[step,setStep]=useState<BoardStep>(1),[autoPlay,setAutoPlay]=useState(false),[recipient,setRecipient]=useState<Recipient>("p2"),[resource,setResource]=useState<"meta"|"execution"|"practice">("meta");
+ const teamKey=teamId??"local";
+ const [practiceState,setPracticeState]=useState(()=>({teamKey,drills:readP1RoleDnaChecks(teamKey,"drills"),audit:readP1RoleDnaChecks(teamKey,"audit")}));
+ const drills=practiceState.teamKey===teamKey?practiceState.drills:readP1RoleDnaChecks(teamKey,"drills");
+ const audit=practiceState.teamKey===teamKey?practiceState.audit:readP1RoleDnaChecks(teamKey,"audit");
+ const setDrills=(value:boolean[])=>setPracticeState({teamKey,drills:value,audit});
+ const setAudit=(value:boolean[])=>setPracticeState({teamKey,drills,audit:value});
+ useEffect(()=>{if(practiceState.teamKey!==teamKey)setPracticeState({teamKey,drills:readP1RoleDnaChecks(teamKey,"drills"),audit:readP1RoleDnaChecks(teamKey,"audit")});},[teamKey,practiceState.teamKey]);
+ useEffect(()=>{if(practiceState.teamKey!==teamKey)return;try{window.localStorage.setItem("squad-os:p1:role-dna:"+teamKey+":drills",JSON.stringify(drills));window.localStorage.setItem("squad-os:p1:role-dna:"+teamKey+":audit",JSON.stringify(audit));}catch{/* Local persistence is best-effort; controls remain usable. */}},[teamKey,practiceState,drills,audit]);
  const comms=COMMS[recipient],done=drills.filter(Boolean).length,audited=audit.filter(Boolean).length;
  useEffect(()=>{if(!autoPlay)return;const timer=window.setInterval(()=>setStep(current=>(current===4?1:(current+1) as BoardStep)),1350);return()=>window.clearInterval(timer);},[autoPlay]);
  const copy=(value:string)=>{if(navigator.clipboard?.writeText)void navigator.clipboard.writeText(value);};
@@ -306,7 +363,7 @@ export default function TacticalLab({teamId,initialLanguage="en",onLanguageChang
  <div className="tl-workspace-heading"><div><span className="tl-eyebrow">{tx("P1 / ROLE INTELLIGENCE",language)}</span><h3>{tx("Primary Rusher",language)} <span className="tl-heading-tag">{tx("FIRST-CONTACT SPECIALIST",language)}</span></h3></div><span className="tl-ready-indicator"><i/> {tx("P1 blueprint active",language)}</span></div>
  <div className="tl-kpi-strip"><div><small>{tx("CORE MISSION",language)}</small><b>{tx("Vanguard awareness → Space clarity → Team continuity",language)}</b></div><div><small>{tx("ROLE PARTNER",language)}</small><b>{tx("P2 · Connected frontline support",language)}</b></div><div><small>{tx("TEAM COMMAND",language)}</small><b>{tx("Team IGL owns the shared team decision",language)}</b></div></div>
  <div className="tl-layout"><div className="tl-primary-column"><div className="tl-overview-grid">
- <article className="tl-card"><div className="tl-card-heading"><div><span className="tl-card-kicker">{tx("01 / ROLE DNA",language)}</span><h4>{tx("P1 Attribute Radar",language)}</h4></div><span className="tl-card-index">{tx("5 AXIS",language)}</span></div><Radar language={language}/></article>
+ <article className="tl-card"><div className="tl-card-heading"><div><span className="tl-card-kicker">{tx("01 / ROLE DNA",language)}</span><h4>{tx("P1 Attribute Radar",language)}</h4></div><span className="tl-card-index">{tx("5 AXIS",language)}</span></div><Radar language={language} drills={drills} audit={audit}/></article>
  <article className="tl-card"><div className="tl-card-heading"><div><span className="tl-card-kicker">{tx("02 / MATCH FLOW",language)}</span><h4>{tx("Vanguard Tempo & Space Load",language)}</h4></div><span className="tl-card-index">{tx("0–100% SCALE",language)}</span></div><PhaseChart phase={phase} onPhase={setPhase} language={language}/></article></div>
  <article className="tl-card"><div className="tl-card-heading"><div><span className="tl-card-kicker">{tx("03 / TEAM POSITIONING",language)}</span><h4>{tx("P1 Vanguard Awareness Boards",language)}</h4></div><span className="tl-card-index">{tx("4 STEP FLOW",language)}</span></div>
  <div className="tl-board-toolbar"><div className="tl-toggle-group"><button type="button" className={scenario==="compound"?"is-active":""} onClick={()=>{setScenario("compound");setStep(1);setAutoPlay(false);}}>{tx("Board A · Compound awareness",language)}</button><button type="button" className={scenario==="zone"?"is-active":""} onClick={()=>{setScenario("zone");setStep(1);setAutoPlay(false);}}>{tx("Board B · Endgame zone regroup",language)}</button></div><span>{tx("STEP",language)} {step} / 4</span></div><div className="tl-board-visual"><Board scenario={scenario} step={step} language={language}/><div className="tl-board-legend"><span className="tl-legend-p1">{tx("P1 · Vanguard awareness",language)}</span><span>{tx("P2 · Paired support",language)}</span><span>{tx("P3 · Rear / wide awareness",language)}</span><span>{tx("P4 · Elevated overview",language)}</span></div></div>
