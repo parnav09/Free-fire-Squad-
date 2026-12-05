@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState, type KeyboardEvent } from "react";
 import "./P3ThirdRusher.css";
 
 type Language = "en" | "hinglish";
@@ -33,6 +33,10 @@ const COPY: Record<Language, Record<string, any>> = {
     roleDna: "P3 Role DNA", fiveAxis: "5 AXIS", illustrative: "Illustrative profile · edit these values during team review",
     utility: "Utility coordination", rear: "Rear-flank awareness", thirdParty: "Third-party information", resources: "Resource coordination", composure: "Endgame composure",
     roleDnaHelp: "How to use: tap an axis to read the responsibility behind it.",
+    dnaAxes: ["Resource & Supply Status","Shared Awareness & Updates","Verified Information Relay","Support Communication Quality","Endgame Composure"],
+    dnaImpacts: ["Keeps resource information accurate and easy for the team to review.","Builds one shared understanding without adding unnecessary callouts.","Separates confirmed details from unknowns before passing information on.","Makes support requests clear, calm and easy to acknowledge.","Maintains deliberate, composed communication during high-pressure reviews."],
+    dnaHero: "ATTRIBUTE SPOTLIGHT", dnaTarget: "COACHING TARGET", dnaImpact: "ROLE IMPACT · WHY IT MATTERS", dnaSignalLabel: "TEAM COORDINATION SIGNAL", dnaSignal: "Share the same verified status with P1, P2, P4 and Team IGL; label unknown details clearly and acknowledge receipt.", dnaBenchmark: "Benchmark", dnaReadiness: "Practice / VOD readiness", dnaDrills: "Practice checks", dnaAudits: "VOD review checks", dnaReadinessHint: "Silver overlay reflects completed team-scoped practice and review checks.",
+
     matchFocus: "Match Focus", phaseFocus: "Attention split", phaseTrend: "Phase attention trend", yMetric: "Squad Awareness & Support Load %", whyCurve: "Why This Curve Changes", benchmark: "Coaching benchmark · illustrative, not measured telemetry", phaseWhy: ["Early game starts with establishing reliable squad status, checking known resources and sharing basic map awareness. The coaching benchmark is 35%.","During mid rotation, P3 tracks changing team locations, relays resource status and keeps rear-watch information current as the squad moves. The benchmark rises to 64%.","In endgame, space and time are more constrained, so P3 prioritises concise awareness updates, regroup confirmation and rear-perimeter status. The benchmark reaches 92%."],
     focusHelp: "How to use: select a focus area, then compare how attention changes by phase.",
     teamAwareness: "Team awareness", rearWatch: "Rear-flank & third-party info", support: "Cross-cover & supply coordination",
@@ -77,6 +81,10 @@ const COPY: Record<Language, Record<string, any>> = {
     roleDna: "P3 Role DNA", fiveAxis: "5 AXIS", illustrative: "Example profile · team review mein values update karna",
     utility: "Utility coordination", rear: "Rear-flank awareness", thirdParty: "Third-party information", resources: "Resource coordination", composure: "Endgame composure",
     roleDnaHelp: "Kaise use karein: kisi axis par tap karke uski responsibility samjho.",
+    dnaAxes: ["Resource & Supply Status","Shared Awareness & Updates","Verified Information Relay","Support Communication Quality","Endgame Composure"],
+    dnaImpacts: ["Resource ki info accurate rakhta hai, taaki team use easily review kar sake.","Extra callouts ke bina sabki understanding ko same rakhta hai.","Info share karne se pehle confirmed details aur unknown ko alag rakhta hai.","Support request ko clear, calm aur acknowledge karna easy banata hai.","High-pressure review mein bhi communication calm aur deliberate rakhta hai."],
+    dnaHero: "ATTRIBUTE SPOTLIGHT", dnaTarget: "COACHING TARGET", dnaImpact: "ROLE IMPACT · KYUN ZAROORI", dnaSignalLabel: "TEAM COORDINATION SIGNAL", dnaSignal: "P1, P2, P4 aur Team IGL ko same verified status do; unknown details ko clearly label karo aur receipt acknowledge karo.", dnaBenchmark: "Benchmark", dnaReadiness: "Practice / VOD readiness", dnaDrills: "Practice checks", dnaAudits: "VOD review checks", dnaReadinessHint: "Silver overlay team-scoped practice aur review checks ki completion dikhata hai.",
+
     matchFocus: "Match Focus", phaseFocus: "Attention split", phaseTrend: "Phase attention trend", yMetric: "Squad Awareness aur Support Load %", whyCurve: "Curve kyun change hoti hai", benchmark: "Coaching benchmark · measured stats nahi", phaseWhy: ["Early game mein squad status set karna, confirmed resources check karna aur basic map awareness share karna hota hai. Coaching benchmark 35% hai.","Mid rotation mein P3 changing team locations track karta hai, resource status relay karta hai aur squad move karte waqt rear-watch info updated rakhta hai. Benchmark 64% ho jata hai.","Endgame mein space aur time limited hote hain, isliye P3 short awareness updates, regroup confirmation aur rear-perimeter status par focus karta hai. Benchmark 92% tak pahunchta hai."],
     focusHelp: "Kaise use karein: focus area select karo aur phases ke hisaab se attention compare karo.",
     teamAwareness: "Team awareness", rearWatch: "Rear-flank aur third-party info", support: "Cross-cover aur supply coordination",
@@ -142,29 +150,89 @@ function readSaved(): { drills: boolean[]; audits: boolean[] } {
   }
 }
 
-function Radar({ language }: { language: Language }) {
+const P3_RADAR_VALUES = [82, 86, 84, 80, 88];
+const P3_DNA_STORAGE = (teamId: string, kind: "drills" | "audits") => `squad-os:p3:role-dna:${teamId}:${kind}`;
+function readP3DnaChecks(teamId: string, kind: "drills" | "audits"): boolean[] {
+  try {
+    const parsed = JSON.parse(localStorage.getItem(P3_DNA_STORAGE(teamId, kind)) || "[]");
+    return Array.from({ length: 5 }, (_, index) => Boolean(parsed[index]));
+  } catch { return [false, false, false, false, false]; }
+}
+function Radar({ language, teamId }: { language: Language; teamId?: string | null }) {
   const [active, setActive] = useState(0);
-  const values = [78, 72, 68, 82, 76];
-  const labels = [COPY[language].utility, COPY[language].rear, COPY[language].thirdParty, COPY[language].resources, COPY[language].composure];
-  const points = values.map((value, i) => {
-    const angle = (-Math.PI / 2) + (i * Math.PI * 2) / 5;
+  const [showBenchmark, setShowBenchmark] = useState(true);
+  const [showReadiness, setShowReadiness] = useState(true);
+  const scopedTeam = teamId || "local";
+  const [drills, setDrills] = useState(() => readP3DnaChecks(scopedTeam, "drills"));
+  const [audits, setAudits] = useState(() => readP3DnaChecks(scopedTeam, "audits"));
+  const storageTeamRef = useRef(scopedTeam);
+  useEffect(() => {
+    if (storageTeamRef.current === scopedTeam) return;
+    setDrills(readP3DnaChecks(scopedTeam, "drills"));
+    setAudits(readP3DnaChecks(scopedTeam, "audits"));
+    storageTeamRef.current = scopedTeam;
+  }, [scopedTeam]);
+  useEffect(() => {
+    if (storageTeamRef.current !== scopedTeam) return;
+    localStorage.setItem(P3_DNA_STORAGE(scopedTeam, "drills"), JSON.stringify(drills));
+    localStorage.setItem(P3_DNA_STORAGE(scopedTeam, "audits"), JSON.stringify(audits));
+  }, [scopedTeam, drills, audits]);
+  const t = COPY[language];
+  const labels: string[] = t.dnaAxes;
+  const values = P3_RADAR_VALUES;
+  const readiness = values.map((_, index) => (drills[index] ? 50 : 0) + (audits[index] ? 50 : 0));
+  const pointFor = (value: number, index: number) => {
+    const angle = -Math.PI / 2 + index * Math.PI * 2 / 5;
     const radius = 88 * value / 100;
     return [120 + Math.cos(angle) * radius, 112 + Math.sin(angle) * radius];
-  });
-  const polygon = points.map(point => point.join(",")).join(" ");
-  return <div className="p3-radar-layout">
-    <svg className="p3-radar" viewBox="0 0 240 224" role="img" aria-label="P3 five-axis role DNA radar">
-      {[25, 50, 75, 100].map(level => <polygon key={level} className="p3-radar-grid" points={Array.from({ length: 5 }, (_, i) => { const a = -Math.PI / 2 + i * Math.PI * 2 / 5; return (120 + Math.cos(a) * 88 * level / 100) + "," + (112 + Math.sin(a) * 88 * level / 100); }).join(" ")} />)}
-      {points.map((_, i) => <line key={i} className="p3-radar-axis" x1="120" y1="112" x2={120 + Math.cos(-Math.PI / 2 + i * Math.PI * 2 / 5) * 88} y2={112 + Math.sin(-Math.PI / 2 + i * Math.PI * 2 / 5) * 88} />)}
-      <polygon className="p3-radar-area" points={polygon} />
-      {points.map((point, i) => <circle key={i} className="p3-radar-point" cx={point[0]} cy={point[1]} r="4" />)}
-    </svg>
-    <div className="p3-axis-list">{labels.map((label, i) => <button type="button" key={label} className={active === i ? "is-active" : ""} onClick={() => setActive(i)}><span>{String(i + 1).padStart(2, "0")}</span>{label}<b>{values[i]}</b></button>)}</div>
-    <div className="p3-axis-note"><b>{labels[active]}</b><p>{COPY[language].overviewHelp}</p></div>
+  };
+  const polygonFor = (series: number[]) => series.map((value, index) => pointFor(value, index).join(",")).join(" ");
+  const points = values.map((value, index) => pointFor(value, index));
+  const toggleCheck = (kind: "drills" | "audits", index: number) => {
+    const setter = kind === "drills" ? setDrills : setAudits;
+    setter(current => current.map((checked, item) => item === index ? !checked : checked));
+  };
+  const selectAxis = (index: number) => setActive(index);
+  const handleAxisKey = (event: KeyboardEvent<SVGCircleElement>, index: number) => {
+    if (event.key === "Enter" || event.key === " ") { event.preventDefault(); selectAxis(index); }
+  };
+  return <div className="p3-radar-shell">
+    <div className="p3-radar-layout">
+      <div className="p3-radar-visual">
+        <svg className="p3-radar" viewBox="0 0 240 224" role="img" aria-label="P3 five-axis coaching target and practice readiness radar">
+          {[20, 40, 60, 80, 100].map(level => <g key={level}>
+            <polygon className="p3-radar-grid" points={Array.from({ length: 5 }, (_, index) => pointFor(level, index).join(",")).join(" ")} />
+            <text className="p3-radar-ring-label" x="124" y={112 - 88 * level / 100 + 3}>{level}</text>
+          </g>)}
+          {points.map((_, index) => <line key={index} className="p3-radar-axis" x1="120" y1="112" x2={pointFor(100, index)[0]} y2={pointFor(100, index)[1]} />)}
+          {showReadiness && <polygon className="p3-readiness-area" points={polygonFor(readiness)} />}
+          {showBenchmark && <polygon className="p3-radar-area" points={polygonFor(values)} />}
+          {points.map((point, index) => <circle key={index} className={active === index ? "p3-radar-point is-active" : "p3-radar-point"} cx={point[0]} cy={point[1]} r={active === index ? 6 : 4.5} role="button" tabIndex={0} aria-label={labels[index]} onClick={() => selectAxis(index)} onMouseEnter={() => selectAxis(index)} onKeyDown={event => handleAxisKey(event, index)} />)}
+        </svg>
+        <div className="p3-radar-legend"><span><i className="p3-legend-benchmark"/> {t.dnaBenchmark}</span><span><i className="p3-legend-readiness"/> {t.dnaReadiness}</span></div>
+      </div>
+      <div className="p3-axis-list">{labels.map((label, index) => <button type="button" key={label} className={active === index ? "is-active" : ""} onClick={() => selectAxis(index)} onMouseEnter={() => selectAxis(index)} onFocus={() => selectAxis(index)}><span>{String(index + 1).padStart(2, "0")}</span><span className="p3-axis-label">{label}</span><b>{values[index]}</b></button>)}</div>
+      <div className="p3-axis-note">
+        <div className="p3-axis-note-copy"><b>{t.dnaHero}</b><h4>{labels[active]}</h4><p>{t.dnaImpacts[active]}</p></div>
+        <div className="p3-score-readout"><small>{t.dnaTarget}</small><strong>{values[active]} <span>/ 100</span></strong><div className="p3-score-track"><i style={{ width: `${values[active]}%` }} /></div></div>
+        <div className="p3-impact-copy"><small>{t.dnaImpact}</small><p>{t.dnaImpacts[active]}</p></div>
+        <div className="p3-signal-copy"><small>{t.dnaSignalLabel}</small><p>{t.dnaSignal}</p></div>
+      </div>
+    </div>
+    <div className="p3-dna-controls">
+      <div className="p3-dna-layer-toggles">
+        <button type="button" className={showBenchmark ? "is-on" : ""} aria-pressed={showBenchmark} onClick={() => setShowBenchmark(value => !value)}>{t.dnaBenchmark}</button>
+        <button type="button" className={showReadiness ? "is-on" : ""} aria-pressed={showReadiness} onClick={() => setShowReadiness(value => !value)}>{t.dnaReadiness}</button>
+      </div>
+      <div className="p3-dna-checks">
+        <div><b>{t.dnaDrills}</b>{drills.map((checked, index) => <label key={index}><input type="checkbox" checked={checked} onChange={() => toggleCheck("drills", index)}/><span>{labels[index]}</span></label>)}</div>
+        <div><b>{t.dnaAudits}</b>{audits.map((checked, index) => <label key={index}><input type="checkbox" checked={checked} onChange={() => toggleCheck("audits", index)}/><span>{labels[index]}</span></label>)}</div>
+      </div>
+      <p className="p3-dna-hint">{t.dnaReadinessHint}</p>
+    </div>
   </div>;
 }
-
-export default function P3ThirdRusher({ language }: { language: Language }) {
+export default function P3ThirdRusher({ language, teamId }: { language: Language; teamId?: string | null }) {
   const t = COPY[language];
   const [focus, setFocus] = useState<FocusId>("awareness");
   const [phase, setPhase] = useState(0);
@@ -195,7 +263,7 @@ export default function P3ThirdRusher({ language }: { language: Language }) {
       <div className="p3-overview-side"><small>{t.partner}</small><b>{t.partners}</b><span>{t.helper}</span></div>
     </header>
     <section className="p3-top-grid">
-      <article className="p3-card"><div className="p3-card-heading"><div><small>{t.sectionRoleDna}</small><h3>{t.roleDna}</h3></div><b>{t.fiveAxis}</b></div><Radar language={language}/><p className="p3-helper">{t.roleDnaHelp}</p></article>
+      <article className="p3-card"><div className="p3-card-heading"><div><small>{t.sectionRoleDna}</small><h3>{t.roleDna}</h3></div><b>{t.fiveAxis}</b></div><Radar language={language} teamId={teamId}/><p className="p3-helper">{t.roleDnaHelp}</p></article>
       <article className="p3-card"><div className="p3-card-heading"><div><small>{t.sectionMatchFlow}</small><h3>{t.matchFocus}</h3></div><b>{t.phaseFocus}</b></div>
         <div className="p3-focus-layout"><div className="p3-donut" style={{ background: "conic-gradient(#9D00FF 0 36%, #5B7CFA 36% 68%, #25B89A 68% 100%)" }} role="img" aria-label="Illustrative attention split"><span>100%<small>{t.focus}</small></span></div><div className="p3-focus-list">{FOCUS.map((item, i) => <button key={item.id} type="button" className={focus === item.id ? "is-active" : ""} onClick={() => setFocus(item.id)}><i className={"p3-dot p3-dot-" + item.id} />{t[item.key]}<b>{[36, 32, 32][i]}%</b></button>)}</div></div>
         <div className="p3-trend-heading"><b>{t.phaseTrend}</b><div className="p3-phase-tabs">{PHASE_KEYS.map((key, i) => <button key={key} type="button" className={phase === i ? "is-active" : ""} aria-pressed={phase === i} onClick={() => setPhase(i)}>{t[key]}</button>)}</div></div>

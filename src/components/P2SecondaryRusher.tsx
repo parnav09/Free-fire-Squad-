@@ -11,9 +11,14 @@ const copy = {
   en: {
     eyebrow:"P2 / SECONDARY RUSHER", title:"Secondary Rusher", subtitle:"Follow-up support · Team connection · Late-zone continuity", status:"ROLE WORKSPACE ACTIVE",
     mission:"CORE MISSION", missionText:"Stay connected with P1, keep team information reliable, and protect squad continuity.", partner:"PRIMARY PARTNER", partnerText:"P1 · Primary Rusher", command:"COMMAND LINE", commandText:"IGL owns the final team decision",
-    radarKicker:"ROLE DNA", radarTitle:"P2 Personal Performance Profile", radarNote:"Illustrative coaching targets · Not live player statistics",
-    axes:["Follow-up Readiness","Team Spacing Awareness","Partner Support Coordination","Team Support & Availability","Late-Zone Composure"],
-    axisNotes:["Responds to P1's confirmed status and stays ready to support the shared team plan.","Maintains clear spacing and avoids crowding a teammate or losing communication.","Keeps partner awareness and communicates when support is available.","Communicates teammate availability clearly and confirms shared status before acting.","Keeps updates calm, concise and reliable as the match reaches its final phase."],
+    radarKicker:"ROLE DNA", radarTitle:"P2 Teamwork & Communication Profile", radarNote:"Coaching target rubric · Readiness reflects this team's completed Practice and VOD checks",
+    radarSubtitle:"Five-dimension coaching target profile", targetLabel:"COACHING TARGET", readinessLabel:"TEAM PRACTICE / VOD READINESS", coachingTarget:"Coaching target", roleImpact:"ROLE IMPACT",
+    axisShort:["Follow-up","Status","Awareness","Regroup","Composure"],
+    axes:["Follow-Up Communication Clarity","Confirmed Status Relay","Shared Team Awareness","Calm Regroup Communication","Endgame Composure"],
+    axisNotes:["Keeps follow-up updates concise, relevant and easy for teammates to acknowledge.","Separates verified information from unknown details and corrects updates when needed.","Shares useful context so teammates and the Team IGL work from the same understanding.","Uses calm, respectful language to clarify a reset or regroup update without adding noise.","Maintains clear, steady communication and thoughtful review through the final phase."],
+    axisImpacts:["Reduces repeated clarification and improves team message continuity.","Improves trust in shared updates and reduces confusion from unverified details.","Helps the Team IGL maintain an accurate, shared picture of team status.","Supports calmer resets and more consistent teammate understanding.","Protects communication quality when attention and pressure increase."],
+    readinessNote:"Readiness is calculated from team-scoped completed P2 practice drills and VOD audit checks.",
+    iglSignalLabel:"TEAM IGL COORDINATION SIGNAL", iglSignal:"Relay confirmed status, label unknown details clearly, and acknowledge the Team IGL's final team decision.",
     phaseKicker:"MATCH FOCUS", phaseTitle:"P2 follow-up & reset anchor load", early:"Early Game", mid:"Mid Rotation", endgame:"Endgame", official:"OFFICIAL MATCH", scrim:"T1 / T2 SCRIM",
     priorities:["Opening clarity","Information continuity","Calm final-phase comms"],
     officialText:["Confirm the opening plan, teammate status and each player's responsibility. Keep updates factual and concise.","Share verified changes, acknowledge handoffs and keep the IGL's team picture current.","Prioritise clear availability updates, calm communication and acknowledgement of the IGL's final call."],
@@ -30,9 +35,14 @@ const copy = {
   hinglish: {
     eyebrow:"P2 / SECONDARY RUSHER", title:"Secondary Rusher", subtitle:"Follow-up support · Team connection · Late-zone continuity", status:"ROLE WORKSPACE ACTIVE",
     mission:"MAIN KAAM", missionText:"P1 ke saath connected raho, team ki info sahi rakho aur squad coordination maintain karo.", partner:"MAIN PARTNER", partnerText:"P1 · Primary Rusher", command:"COMMAND LINE", commandText:"Final team decision IGL ka hoga",
-    radarKicker:"ROLE DNA", radarTitle:"P2 Personal Performance Profile", radarNote:"Illustrative coaching targets · Live player stats nahi",
-    axes:["Follow-up Readiness","Team Spacing Awareness","Partner Support Coordination","Team Support & Availability","Late-Zone Composure"],
-    axisNotes:["P1 ka confirmed status milte hi ready raho aur team plan ke saath connected raho.","Spacing clear rakho; teammate ke saath unnecessary crowding aur communication gap avoid karo.","Partner ki situation samjho aur support available ho toh clearly communicate karo.","Teammate availability clear bolo aur action se pehle shared status confirm karo.","Final phase mein bhi calls calm, short aur reliable rakho."],
+    radarKicker:"ROLE DNA", radarTitle:"P2 Teamwork & Communication Profile", radarNote:"Coaching target rubric · Readiness team ke Practice aur VOD checks se calculate hoti hai",
+    radarSubtitle:"Paanch dimensions ka coaching target profile", targetLabel:"COACHING TARGET", readinessLabel:"TEAM PRACTICE / VOD READINESS", coachingTarget:"Coaching target", roleImpact:"ROLE IMPACT",
+    axisShort:["Follow-up","Status","Awareness","Regroup","Composure"],
+    axes:["Follow-Up Communication Clarity","Confirmed Status Relay","Shared Team Awareness","Calm Regroup Communication","Endgame Composure"],
+    axisNotes:["Follow-up updates short, relevant aur teammates ke liye acknowledge karna easy rakho.","Verified info aur unknown detail ko alag rakho; zarurat par update correct karo.","Useful context share karo taaki teammates aur Team IGL ki understanding same rahe.","Reset ya regroup update ko calm aur respectful language mein clear karo; extra noise mat add karo.","Final phase tak communication clear, steady aur review-focused rakho."],
+    axisImpacts:["Repeated clarification kam hoti hai aur team messages connected rehte hain.","Shared updates par trust badhta hai aur unverified info se confusion kam hota hai.","Team IGL ko team status ki accurate shared picture milti hai.","Calm reset communication aur teammate understanding consistent rehti hai.","Pressure ke waqt bhi communication quality stable rehti hai."],
+    readinessNote:"Readiness team-scoped P2 practice drills aur VOD audit checks ke completed status se calculate hoti hai.",
+    iglSignalLabel:"TEAM IGL COORDINATION SIGNAL", iglSignal:"Confirmed status relay karo, unknown detail clearly label karo aur Team IGL ki final team decision acknowledge karo.",
     phaseKicker:"MATCH PHASE REVIEW", phaseTitle:"P2 ki phase responsibilities", early:"Early Game", mid:"Mid Rotation", endgame:"Endgame", official:"OFFICIAL MATCH", scrim:"T1 / T2 SCRIM",
     priorities:["Opening clear rakho","Info updated rakho","Final phase mein calm comms"],
     officialText:["Opening plan, teammate status aur har player ki responsibility confirm karo. Calls factual aur short rakho.","Verified changes share karo, handoff ka reply do aur IGL ko updated team picture do.","Availability clearly batao, calm comms rakho aur IGL ki final call acknowledge karo."],
@@ -48,29 +58,31 @@ const copy = {
   }
 } as const;
 
-// P2 legacy test contract: 10–15m Spacing Discipline; Dual-Angle Support; Gloo-Cover & Revive Timing.
 const phaseKeys: Phase[] = ["early","mid","endgame"];
 
 
-function Radar({language,values}:{language:Language;values:number[]}) {
-  const t=copy[language], [active,setActive]=useState(0), [showBenchmark,setShowBenchmark]=useState(false), cx=150, cy=132, radius=82;
-  const point=(i:number,score:number)=>{const angle=-Math.PI/2+i*Math.PI*2/5,r=radius*score/100;return [cx+Math.cos(angle)*r,cy+Math.sin(angle)*r];};
-  const polygon=values.map((score,i)=>point(i,score).join(",")).join(" ");
-  const benchmark=[85,80,85,85,85].map((score,i)=>point(i,score).join(",")).join(" ");
-  const short=["Follow-up","Spacing","Support","Cover","Composure"];
-  return <div className="p2-radar">
-    <svg viewBox="0 0 300 250" role="img" aria-label={t.radarTitle}>
-      {[25,50,75,100].map(level=><polygon key={level} points={t.axes.map((_,i)=>point(i,level).join(",")).join(" ")} className="p2-radar-grid"/>)}
-      {t.axes.map((axis,i)=>{const p=point(i,100);return <line key={axis} x1={cx} y1={cy} x2={p[0]} y2={p[1]} className="p2-axis"/>;})}
-      <polygon points={polygon} className="p2-area"/>{showBenchmark&&<polygon points={benchmark} className="p2-benchmark"/>}
-      {t.axes.map((axis,i)=>{const p=point(i,values[i]);return <circle key={axis} cx={p[0]} cy={p[1]} r={active===i?6:4} className="p2-dot"/>;})}
-      {short.map((label,i)=>{const p=point(i,128);return <text key={label} x={p[0]} y={p[1]} textAnchor="middle" className="p2-axis-label">{label}</text>;})}
-    </svg>
-    <div className="p2-radar-detail"><strong>{values[active]}<small>/100</small></strong><div><b>{t.axes[active]}</b><p>{t.axisNotes[active]}</p></div></div>
-    <button type="button" className="p2-benchmark-toggle" aria-pressed={showBenchmark} onClick={()=>setShowBenchmark(v=>!v)}>{showBenchmark?"Hide":"Compare"} Target Coaching Benchmark</button>
-    <div className="p2-pills">{t.axes.map((axis,i)=><button key={axis} type="button" className={active===i?"active":""} aria-pressed={active===i} onClick={()=>setActive(i)}>{axis}</button>)}</div>
-    <small className="p2-note">{t.radarNote}</small>
-  </div>;
+function Radar({language,values,readiness}:{language:Language;values:number[];readiness:number[]}) {
+ const t=copy[language],[active,setActive]=useState(0),cx=150,cy=128,radius=78;
+ const point=(i:number,score:number)=>{const angle=-Math.PI/2+i*Math.PI*2/5,r=radius*score/100;return[cx+Math.cos(angle)*r,cy+Math.sin(angle)*r];};
+ const polygon=values.map((v,i)=>point(i,v).join(",")).join(" "),ready=readiness.map((v,i)=>point(i,v).join(",")).join(" ");
+ const score=values[active],readyScore=Math.round(readiness.reduce((a,b)=>a+b,0)/readiness.length),circ=2*Math.PI*19;
+ const choose=(i:number)=>setActive(i);
+ return <div className="p2-radar">
+  <div className="p2-radar-caption"><span>{t.radarSubtitle}</span><span>{t.targetLabel}</span></div>
+  <svg viewBox="0 0 300 260" role="img" aria-label={t.radarTitle}>
+   <defs><linearGradient id="p2-teal-fill" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stopColor="#2DD4BF" stopOpacity=".18"/><stop offset="100%" stopColor="#2DD4BF" stopOpacity=".14"/></linearGradient></defs>
+   {[20,40,60,80,100].map(level=><g key={level}><polygon points={t.axes.map((_,i)=>point(i,level).join(",")).join(" ")} className="p2-radar-grid"/><text x="154" y={cy-radius*level/100+3} className="p2-ring-label">{level}</text></g>)}
+   {t.axes.map((axis,i)=>{const p=point(i,100);return <line key={axis} x1={cx} y1={cy} x2={p[0]} y2={p[1]} className="p2-axis"/>;})}
+   <polygon points={ready} className="p2-readiness-area"/><polygon points={polygon} className="p2-area"/>
+   {t.axes.map((axis,i)=>{const p=point(i,values[i]);return <circle key={axis} cx={p[0]} cy={p[1]} r={active===i?6:4.5} className={active===i?"p2-dot is-active":"p2-dot"} role="button" tabIndex={0} aria-label={axis} aria-pressed={active===i} onClick={()=>choose(i)} onKeyDown={e=>{if(e.key==="Enter"||e.key===" "){e.preventDefault();choose(i);}}}/>;})}
+   {t.axisShort.map((label,i)=>{const p=point(i,133);return <text key={label} x={p[0]} y={p[1]} textAnchor="middle" className="p2-axis-label">{label}</text>;})}
+  </svg>
+  <div className="p2-radar-legend"><span><i className="p2-legend-target"/>{t.targetLabel}</span><span><i className="p2-legend-readiness"/>{t.readinessLabel}</span></div>
+  <div className="p2-radar-detail"><div className="p2-score-gauge" role="img" aria-label={t.coachingTarget+" "+score+" / 100"}><svg viewBox="0 0 48 48"><circle className="p2-gauge-track" cx="24" cy="24" r="19"/><circle className="p2-gauge-value" cx="24" cy="24" r="19" style={{strokeDasharray:circ,strokeDashoffset:circ*(1-score/100)}}/></svg><strong>{score}<small>/100</small></strong></div><div className="p2-radar-copy"><b>{t.axes[active]}</b><p>{t.axisNotes[active]}</p><small>{t.roleImpact}: {t.axisImpacts[active]}</small></div></div>
+  <div className="p2-pills">{t.axes.map((axis,i)=><button key={axis} type="button" className={active===i?"active":""} aria-pressed={active===i} onClick={()=>choose(i)}>{axis}</button>)}</div>
+  <div className="p2-readiness-row"><div><span>{t.readinessLabel}</span><b>{readyScore} / 100</b></div><i><span style={{width:readyScore+"%"}}/></i><small>{t.readinessNote}</small></div>
+  <div className="p2-igl-signal"><span>{t.iglSignalLabel}</span><p>{t.iglSignal}</p></div><small className="p2-note">{t.radarNote}</small>
+ </div>;
 }
 
 type FieldResourcesProps = {
@@ -382,21 +394,32 @@ function P2CallComposer({language,onCopy}:{language:Language;onCopy:(value:strin
 }
 
 
-export default function P2SecondaryRusher({language="en"}:{language?:Language}) {
+function readP2RoleDnaChecks(teamKey:string,kind:"drills"|"audit"):boolean[]{
+ try{const raw=window.localStorage.getItem("squad-os:p2:role-dna:"+teamKey+":"+kind);const parsed=raw?JSON.parse(raw):[];return Array.from({length:5},(_,i)=>parsed?.[i]===true);}catch{return Array(5).fill(false);}
+}
+export default function P2SecondaryRusher({language="en",teamId}:{language?:Language;teamId?:string|null}) {
   const t=copy[language], [phase,setPhase]=useP2StoredState<Phase>("squad-os:p2:phase","early"), [recipient,setRecipient]=useP2StoredState<Recipient>("squad-os:p2:recipient","p1");
-  const [drills,setDrills]=useP2StoredState<boolean[]>("squad-os:p2:drills",[false,false,false,false,false]), [audit,setAudit]=useP2StoredState<boolean[]>("squad-os:p2:audit",[false,false,false,false,false]), [copied,setCopied]=useState("");
+  const teamKey=teamId??"local";
+  const [practiceState,setPracticeState]=useState(()=>({teamKey,drills:readP2RoleDnaChecks(teamKey,"drills"),audit:readP2RoleDnaChecks(teamKey,"audit")}));
+  const drills=practiceState.teamKey===teamKey?practiceState.drills:readP2RoleDnaChecks(teamKey,"drills");
+  const audit=practiceState.teamKey===teamKey?practiceState.audit:readP2RoleDnaChecks(teamKey,"audit");
+  const setDrills:Dispatch<SetStateAction<boolean[]>>=value=>setPracticeState(current=>{const currentDrills=current.teamKey===teamKey?current.drills:readP2RoleDnaChecks(teamKey,"drills"),currentAudit=current.teamKey===teamKey?current.audit:readP2RoleDnaChecks(teamKey,"audit");return{teamKey,drills:typeof value==="function"?value(currentDrills):value,audit:currentAudit};});
+  const setAudit:Dispatch<SetStateAction<boolean[]>>=value=>setPracticeState(current=>{const currentDrills=current.teamKey===teamKey?current.drills:readP2RoleDnaChecks(teamKey,"drills"),currentAudit=current.teamKey===teamKey?current.audit:readP2RoleDnaChecks(teamKey,"audit");return{teamKey,drills:currentDrills,audit:typeof value==="function"?value(currentAudit):value};});
+  const [copied,setCopied]=useState("");
+  useEffect(()=>{if(practiceState.teamKey!==teamKey)setPracticeState({teamKey,drills:readP2RoleDnaChecks(teamKey,"drills"),audit:readP2RoleDnaChecks(teamKey,"audit")});},[teamKey,practiceState.teamKey]);
+  useEffect(()=>{if(practiceState.teamKey!==teamKey)return;try{window.localStorage.setItem("squad-os:p2:role-dna:"+teamKey+":drills",JSON.stringify(drills));window.localStorage.setItem("squad-os:p2:role-dna:"+teamKey+":audit",JSON.stringify(audit));}catch{/* Best-effort local readiness persistence. */}},[teamKey,practiceState,drills,audit]);
   const recipientIndex=(["p1","p3","p4","igl"] as Recipient[]).indexOf(recipient);
   const copyCall=(value:string)=>{if(navigator.clipboard?.writeText) void navigator.clipboard.writeText(value).then(()=>setCopied(value));};
   const recipients=[t.toP1,t.toP3,t.toP4,t.toIgl];
-  const practiceRate=(drills.filter(Boolean).length+audit.filter(Boolean).length)/10;
-  const radarValues=[72,68,75,70,73].map(value=>Math.round(Math.min(100,value+practiceRate*10)));
+  const radarValues=[82,86,84,80,88];
+  const readinessValues=radarValues.map((_,index)=>Math.round(((drills[index]?1:0)+(audit[index]?1:0))*50));
   return <section className="p2-dashboard" aria-label="P2 Secondary Rusher" data-language={language}>
     <header className="p2-heading"><div><span className="p2-eyebrow">{t.eyebrow}</span><h2>{t.title}</h2><p>{t.subtitle}</p></div><span className="p2-status"><i/>{t.status}</span></header>
     <div className="p2-kpis">
       <article><small>{t.mission}</small><b>{t.missionText}</b></article><article><small>{t.partner}</small><b>{t.partnerText}</b></article><article><small>{t.command}</small><b>{t.commandText}</b></article>
     </div>
     <div className="p2-grid">
-      <article className="p2-card"><div className="p2-card-head"><div><span>01 / {t.radarKicker}</span><h3>{t.radarTitle}</h3></div><em>01</em></div><Radar language={language} values={radarValues}/></article>
+      <article className="p2-card"><div className="p2-card-head"><div><span>01 / {t.radarKicker}</span><h3>{t.radarTitle}</h3></div><em>01</em></div><Radar language={language} values={radarValues} readiness={readinessValues}/></article>
       <article className="p2-card p2-wide"><div className="p2-card-head"><div><span>02 / {t.phaseKicker}</span><h3>{t.phaseTitle}</h3><p>{language==="en"?"Follow-up support, confirmed relay and safe regroup demand across match phases.":"Match phases ke across follow-up support, confirmed relay aur safe regroup demand."}</p></div><em>02</em></div>
         <CommunicationMix language={language} phase={phase} onPhaseChange={setPhase}/>
       </article>
