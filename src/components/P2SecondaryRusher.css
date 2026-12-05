@@ -172,3 +172,59 @@
 @media(prefers-reduced-motion:reduce){
   .p2-p2-node,.p2-focus-donut-segment,.p2-focus-node circle{transition:none!important}
 }
+
+
+/* Animated non-combat status relay: moving pulses encode information flow, not player movement. */
+.p2-flow-edge{
+  fill:none;
+  stroke:#FF6B00;
+  stroke-width:2.1;
+  stroke-linecap:round;
+  stroke-linejoin:round;
+  stroke-dasharray:7 5;
+  opacity:.96;
+  animation:p2-flow-dash 1.05s linear infinite;
+  filter:drop-shadow(0 0 3px rgba(255,107,0,.28));
+}
+.p2-flow-edge-pulse{
+  fill:none;
+  stroke:rgba(255,224,202,.9);
+  stroke-width:1.5;
+  stroke-linecap:round;
+  stroke-dasharray:1 15;
+  animation:p2-flow-dash .82s linear infinite;
+  pointer-events:none;
+}
+.p2-flow-pulse{
+  fill:#fff2e8;
+  stroke:#FF6B00;
+  stroke-width:1.5;
+  filter:drop-shadow(0 0 4px rgba(255,107,0,.9));
+  pointer-events:none;
+}
+.p2-p2-status-ring{
+  fill:none;
+  stroke:#8a8f9c;
+  stroke-width:1.6;
+  stroke-dasharray:3 4;
+  opacity:.5;
+  transform-box:fill-box;
+  transform-origin:center;
+}
+.p2-p2-node.status-0 .p2-p2-status-ring{stroke:#57c785}
+.p2-p2-node.status-1 .p2-p2-status-ring{stroke:#e7b84b}
+.p2-p2-node.status-2 .p2-p2-status-ring{stroke:#e46b6b}
+.p2-p2-node.status-3 .p2-p2-status-ring{stroke:#8a8f9c}
+.p2-p2-node.is-current .p2-p2-status-ring{
+  opacity:1;
+  animation:p2-status-ring 1.45s ease-in-out infinite;
+}
+@keyframes p2-flow-dash{to{stroke-dashoffset:-36}}
+@keyframes p2-status-ring{
+  0%,100%{transform:scale(.94);opacity:.68}
+  50%{transform:scale(1.08);opacity:1}
+}
+@media(prefers-reduced-motion:reduce){
+  .p2-flow-edge,.p2-flow-edge-pulse,.p2-flow-pulse,.p2-p2-node.is-current .p2-p2-status-ring{animation:none!important}
+  .p2-flow-pulse{display:none}
+}
