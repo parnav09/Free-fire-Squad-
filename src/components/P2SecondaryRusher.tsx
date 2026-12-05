@@ -403,8 +403,8 @@ export default function P2SecondaryRusher({language="en",teamId}:{language?:Lang
   const [practiceState,setPracticeState]=useState(()=>({teamKey,drills:readP2RoleDnaChecks(teamKey,"drills"),audit:readP2RoleDnaChecks(teamKey,"audit")}));
   const drills=practiceState.teamKey===teamKey?practiceState.drills:readP2RoleDnaChecks(teamKey,"drills");
   const audit=practiceState.teamKey===teamKey?practiceState.audit:readP2RoleDnaChecks(teamKey,"audit");
-  const setDrills=(value:boolean[])=>setPracticeState({teamKey,drills:value,audit});
-  const setAudit=(value:boolean[])=>setPracticeState({teamKey,drills,audit:value});
+  const setDrills:Dispatch<SetStateAction<boolean[]>>=value=>setPracticeState(current=>{const currentDrills=current.teamKey===teamKey?current.drills:readP2RoleDnaChecks(teamKey,"drills"),currentAudit=current.teamKey===teamKey?current.audit:readP2RoleDnaChecks(teamKey,"audit");return{teamKey,drills:typeof value==="function"?value(currentDrills):value,audit:currentAudit};});
+  const setAudit:Dispatch<SetStateAction<boolean[]>>=value=>setPracticeState(current=>{const currentDrills=current.teamKey===teamKey?current.drills:readP2RoleDnaChecks(teamKey,"drills"),currentAudit=current.teamKey===teamKey?current.audit:readP2RoleDnaChecks(teamKey,"audit");return{teamKey,drills:currentDrills,audit:typeof value==="function"?value(currentAudit):value};});
   const [copied,setCopied]=useState("");
   useEffect(()=>{if(practiceState.teamKey!==teamKey)setPracticeState({teamKey,drills:readP2RoleDnaChecks(teamKey,"drills"),audit:readP2RoleDnaChecks(teamKey,"audit")});},[teamKey,practiceState.teamKey]);
   useEffect(()=>{if(practiceState.teamKey!==teamKey)return;try{window.localStorage.setItem("squad-os:p2:role-dna:"+teamKey+":drills",JSON.stringify(drills));window.localStorage.setItem("squad-os:p2:role-dna:"+teamKey+":audit",JSON.stringify(audit));}catch{/* Best-effort local readiness persistence. */}},[teamKey,practiceState,drills,audit]);
