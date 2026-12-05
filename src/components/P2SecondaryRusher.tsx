@@ -196,7 +196,6 @@ function P2InteractiveWhiteboard({language}:{language:Language}) {
     [[148,166],[182,188],[78,232],[236,82]]
   ];
   const positions=(board===0?boardAPositions:boardBPositions)[Math.max(0,Math.min(3,step))];
-  const roleColors=["#E64B55","#FF6B00","#8D78E8","#55A6D8"];
   const setRoleStatus=(i:number)=>{
     const next=(statuses[i]+1)%4;
     setStatuses(old=>old.map((v,n)=>n===i?next:v));
