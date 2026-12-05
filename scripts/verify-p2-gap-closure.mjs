@@ -6,7 +6,7 @@ const p2=readFileSync(new URL("../src/components/P2SecondaryRusher.tsx",import.m
 const css=readFileSync(new URL("../src/components/P2SecondaryRusher.css",import.meta.url),"utf8");
 
 test("P2 mounts only in the existing P2 tab and P1 remains wired",()=>{
- assert.match(lab,/workspace==="p2"[\s\S]*?<P2SecondaryRusher language=\{language\}\/>/);
+ assert.match(lab,/workspace==="p2"[\s\S]*?<P2SecondaryRusher language=\{language\} teamId=\{teamId\}\/>/);
  assert.equal((lab.match(/<P2SecondaryRusher/g)||[]).length,1);
  assert.match(lab,/aria-label=\{tx\("P1 Primary Rusher",language\)\}/);
 });
