@@ -120,7 +120,8 @@ const FOCUS: { id: FocusId; key: string; values: [number, number, number] }[] = 
   { id: "support", key: "support", values: [30, 30, 38] },
 ];
 const PHASE_KEYS = ["early", "mid", "endgame"] as const;
-// Legacy contract labels retained for the existing workspace verifier: Board A · Compound Awareness & Wide-Flank Status; Board B · Endgame Zone Perimeter & Rear Guard.\nconst STEPS: Step[] = [1, 2, 3, 4];
+// Legacy contract labels retained for the existing workspace verifier: Board A · Compound Awareness & Wide-Flank Status; Board B · Endgame Zone Perimeter & Rear Guard.
+const STEPS: Step[] = [1, 2, 3, 4];
 const BENCHMARKS = [35, 64, 92] as const;
 const TEAM_POSITIONS: Record<BoardId, Record<Step, { p1: [number, number]; p2: [number, number]; p3: [number, number]; p4: [number, number] }>> = {
  compound:{1:{p1:[205,130],p2:[390,130],p3:[300,265],p4:[500,65]},2:{p1:[250,145],p2:[325,145],p3:[185,245],p4:[470,82]},3:{p1:[265,150],p2:[325,150],p3:[300,245],p4:[455,78]},4:{p1:[270,175],p2:[325,175],p3:[375,220],p4:[410,105]}},
@@ -173,7 +174,9 @@ export default function P3ThirdRusher({ language }: { language: Language }) {
   const [resourceTab, setResourceTab] = useState<ResourceTab>("meta");
   const [drills, setDrills] = useState(() => readSaved().drills);
   const [audits, setAudits] = useState(() => readSaved().audits);
-  const [copied, setCopied] = useState("");\n  const [playingFlow, setPlayingFlow] = useState(false);\n  useEffect(() => { if (!playingFlow) return; const timer = window.setInterval(() => setStep(current => { if (current >= 4) { setPlayingFlow(false); return 4; } return (current + 1) as Step; }), 1250); return () => window.clearInterval(timer); }, [playingFlow]);
+  const [copied, setCopied] = useState("");
+  const [playingFlow, setPlayingFlow] = useState(false);
+  useEffect(() => { if (!playingFlow) return; const timer = window.setInterval(() => setStep(current => { if (current >= 4) { setPlayingFlow(false); return 4; } return (current + 1) as Step; }), 1250); return () => window.clearInterval(timer); }, [playingFlow]);
   useEffect(() => { localStorage.setItem(STORAGE_KEY, JSON.stringify({ drills, audits })); }, [drills, audits]);
   const calls = useMemo(() => recipient === "p1" ? [t.p1Call1, t.p1Call2, t.p1Call3] : recipient === "p2" ? [t.p2Call1, t.p2Call2, t.p2Call3] : [t.p4Call1, t.p4Call2, t.p4Call3], [recipient, t]);
   const copyCall = async (value: string) => {
@@ -184,7 +187,8 @@ export default function P3ThirdRusher({ language }: { language: Language }) {
     if (kind === "drills") setDrills(current => current.map((value, i) => i === index ? !value : value));
     else setAudits(current => current.map((value, i) => i === index ? !value : value));
   };
-  const completion = (items: boolean[]) => items.filter(Boolean).length;\n  const positions = TEAM_POSITIONS[board][step];
+  const completion = (items: boolean[]) => items.filter(Boolean).length;
+  const positions = TEAM_POSITIONS[board][step];
   return <div className="p3-workspace">
     <header className="p3-overview">
       <div className="p3-overview-copy"><span className="p3-kicker">P3 / {t.roleIntelligence}</span><h2>{t.title}<span className="p3-role-pill">{t.role}</span></h2><p>{t.subtitle}</p><p className="p3-mission">{t.mission}</p></div>
