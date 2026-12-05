@@ -232,6 +232,9 @@ const P1_LANGUAGE_DATA:Record<"en"|"hinglish",Record<string,string>>={en:{},hing
   "P1 returns to the team’s shared spacing with P2. P3 and P4 confirm perimeter awareness while the squad resets its information picture.": "P1, P2 ke saath shared spacing mein laut ta hai. P3 aur P4 perimeter awareness confirm karte hain aur squad info picture reset karti hai.",
   "Confirm all four positions, note any unknowns and wait for the Team IGL’s next team-wide decision.": "Chaaro positions confirm karo, unknowns note karo aur Team IGL ke next team-wide decision ka wait karo.",
   "Reset check: all four positions confirmed; unknowns called out; Team IGL, ready for next plan.": "Reset check: chaaro positions confirm; unknowns share; Team IGL, next plan ke liye ready.",
+  "4 STEP FLOW": "4 STEP KA FLOW",
+  "P1 Vanguard Awareness Boards": "P1 Vanguard Awareness Boards",
+  "TEAM COMMAND": "TEAM COMMAND",
 }};
 function tx(value:string,language:"en"|"hinglish"){return P1_LANGUAGE_DATA[language][value]??value;}
 
@@ -286,8 +289,8 @@ function Board({scenario,step,language}:{scenario:"compound"|"zone";step:number;
  <path d={`M${p1x} ${p1y} L${p2x} ${p2y}`} className="tl-board-connection"/>
  <path d={`M${p3x-28} ${p3y-12} Q${p3x} ${p3y-42} ${p3x+30} ${p3y-12}`} className="tl-board-rear-arc"/>
  <path d={`M${p4x} ${p4y} L${p2x} ${p2y}`} className="tl-board-sightline"/>
- <g transform={`translate(${p1x} ${p1y})`}><path d="M0 -19 L-32 -78 Q0 -92 32 -78 Z" className="tl-p1-awareness-cone"/><circle r="21" className="tl-p1-hero-ring"/><circle r="15" className="tl-node tl-node-p1"/><text y="4" textAnchor="middle" className="tl-node-text">P1</text><rect x="-38" y="25" width="76" height="16" rx="5" className="tl-p1-badge"/><text x="0" y="36" textAnchor="middle" className="tl-p1-badge-text">{tx("YOUR ROLE · P1",language)}</text></g>
- {[{id:"P2",x:p2x,y:p2y},{id:"P3",x:p3x,y:p3y},{id:"P4",x:p4x,y:p4y}].map(node=><g key={node.id} transform={`translate(${node.x} ${node.y})`}><circle r="15" className={`tl-node tl-node-${node.id.toLowerCase()}`}/><text y="4" textAnchor="middle" className="tl-node-text">{node.id}</text></g>)}
+ <g className="tl-player-node tl-player-p1" transform={`translate(${p1x} ${p1y})`}><path d="M0 -19 L-32 -78 Q0 -92 32 -78 Z" className="tl-p1-awareness-cone"/><circle r="21" className="tl-p1-hero-ring"/><circle r="15" className="tl-node tl-node-p1"/><text y="4" textAnchor="middle" className="tl-node-text">P1</text><rect x="-38" y="25" width="76" height="16" rx="5" className="tl-p1-badge"/><text x="0" y="36" textAnchor="middle" className="tl-p1-badge-text">{tx("YOUR ROLE · P1",language)}</text></g>
+ {[{id:"P2",x:p2x,y:p2y},{id:"P3",x:p3x,y:p3y},{id:"P4",x:p4x,y:p4y}].map(node=><g key={node.id} className="tl-player-node" transform={`translate(${node.x} ${node.y})`}><circle r="15" className={`tl-node tl-node-${node.id.toLowerCase()}`}/><text y="4" textAnchor="middle" className="tl-node-text">{node.id}</text></g>)}
  <text x="12" y="337" className="tl-board-label">{tx("STEP",language)} {step} / 4 · {tx(BOARD_STEPS[step-1].label.toUpperCase(),language)}</text></svg>;
 }
 export default function TacticalLab({teamId,initialLanguage="en",onLanguageChange}:{teamId?:string|null;initialLanguage?:"en"|"hinglish";onLanguageChange?:(language:"en"|"hinglish")=>void}){
