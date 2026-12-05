@@ -26,7 +26,6 @@ const AUDITS = [
 const COPY: Record<Language, Record<string, string>> = {
   en: {
     roleIntelligence: "ROLE INTELLIGENCE", sectionRoleDna: "01 / ROLE DNA", sectionMatchFlow: "02 / MATCH FLOW", sectionPositioning: "03 / TEAM POSITIONING", sectionRadio: "04 / RADIO DISCIPLINE", sectionField: "05 / FIELD RESOURCES", teamMembers: "Team members", boardLabel: "2D BOARD",
-    roleIntelligence: "ROLE INTELLIGENCE", sectionRoleDna: "01 / ROLE DNA", sectionMatchFlow: "02 / MATCH FLOW", sectionPositioning: "03 / TEAM KI POSITION", sectionRadio: "04 / VOICE CHAT", sectionField: "05 / FIELD RESOURCES", teamMembers: "Squad ke members", boardLabel: "2D BOARD",
     title: "Third Rusher", subtitle: "Utility coordination · Team awareness · Rear-guard support",
     role: "UTILITY COORDINATOR", mission: "Keep the squad informed, connected and aware of changing team status.",
     partner: "ROLE PARTNERS", partners: "P1 · P2 · P4 / Main IGL",
@@ -70,6 +69,7 @@ const COPY: Record<Language, Record<string, string>> = {
     overviewHelp: "How to use: treat these as review prompts, not measured tournament statistics.",
   },
   hinglish: {
+    roleIntelligence: "ROLE INTELLIGENCE", sectionRoleDna: "01 / ROLE DNA", sectionMatchFlow: "02 / MATCH FLOW", sectionPositioning: "03 / TEAM KI POSITION", sectionRadio: "04 / VOICE CHAT", sectionField: "05 / FIELD RESOURCES", teamMembers: "Squad ke members", boardLabel: "2D BOARD",
     title: "Third Rusher", subtitle: "Utility coordination · Team awareness · Rear-guard support",
     role: "UTILITY COORDINATOR", mission: "Squad ko updated, connected aur team status ke baare mein aware rakho.",
     partner: "ROLE PARTNERS", partners: "P1 · P2 · P4 / Main IGL",
