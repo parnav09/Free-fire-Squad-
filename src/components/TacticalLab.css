@@ -199,7 +199,7 @@
 .tactical-lab .tl-step-details p{margin:0;color:var(--color-text-secondary);font-size:10px;line-height:1.55;overflow-wrap:anywhere}
 .tactical-lab .tl-step-callout{padding:10px;border:1px solid color-mix(in srgb,#E62020 35%,var(--color-border));border-radius:9px;background:color-mix(in srgb,#E62020 6%,var(--color-surface))}
 .tactical-lab .tl-step-callout p{color:var(--color-text-primary)}
-.tactical-lab .tl-board-svg .tl-node{transition:transform .32s ease}
+.tactical-lab .tl-board-svg .tl-player-node{transition:transform .32s ease}
 .tactical-lab .tl-board-svg .tl-p1-hero-ring{filter:drop-shadow(0 0 5px rgba(230,32,32,.38))}
 .tactical-lab .tl-board-caption,.tactical-lab .tl-phase-explanation,.tactical-lab .tl-step-details,.tactical-lab .tl-flow-actions{min-width:0;height:auto;overflow-wrap:anywhere}
 @media(max-width:760px){
