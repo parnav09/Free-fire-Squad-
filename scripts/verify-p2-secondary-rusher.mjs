@@ -6,7 +6,7 @@ const css=readFileSync(new URL("../src/components/P2SecondaryRusher.css",import.
 const lab=readFileSync(new URL("../src/components/TacticalLab.tsx",import.meta.url),"utf8");
 
 test("P2 is mounted once in its existing workspace",()=>{
- assert.match(lab,/workspace==="p2"[\\s\\S]*?<P2SecondaryRusher language=\\{language\\} teamId=\\{teamId\\}\\/>/);
+ assert.match(lab,/workspace==="p2"[\s\S]*?<P2SecondaryRusher language=\{language\} teamId=\{teamId\}\/>/);
  assert.equal((lab.match(/<P2SecondaryRusher/g)||[]).length,1);
 });
 test("P2 preserves existing modules, whiteboard and Field Resources while omitting duplicate rating UI",()=>{
@@ -82,5 +82,5 @@ test("P2 Role DNA uses the approved teal-aqua and silver readiness palette",()=>
 });
 test("P2 Role DNA readiness is team-scoped and language-aware",()=>{
  for(const token of ["squad-os:p2:role-dna:","teamId?:string|null","readinessNote:","iglSignal:","axisShort:"]) assert.ok(p2.includes(token),token);
- assert.match(lab,/P2SecondaryRusher language=\\{language\\} teamId=\\{teamId\\}/);
+ assert.ok(lab.includes('<P2SecondaryRusher language={language} teamId={teamId}/>'));
 });
