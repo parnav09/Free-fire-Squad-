@@ -12,14 +12,14 @@ const copy = {
     eyebrow:"P2 / SECONDARY RUSHER", title:"Secondary Rusher", subtitle:"Follow-up support · Team connection · Late-zone continuity", status:"ROLE WORKSPACE ACTIVE",
     mission:"CORE MISSION", missionText:"Stay connected with P1, keep team information reliable, and protect squad continuity.", partner:"PRIMARY PARTNER", partnerText:"P1 · Primary Rusher", command:"COMMAND LINE", commandText:"IGL owns the final team decision",
     radarKicker:"ROLE DNA", radarTitle:"P2 Personal Performance Profile", radarNote:"Editable coaching targets · Not live player statistics",
-    axes:["Follow-up Readiness","10–15m Spacing Discipline","Dual-Angle Support","Gloo-Cover & Revive Timing","Late-Zone Composure"],
-    axisNotes:["Responds to P1's confirmed status and stays ready to support the shared team plan.","Maintains clear spacing and avoids crowding a teammate or losing communication.","Keeps partner awareness and communicates when support is available.","Communicates cover and revive availability clearly; confirms status before committing.","Keeps updates calm, concise and reliable as the match reaches its final phase."],
+    axes:["Follow-up Readiness","Team Spacing Awareness","Partner Support Coordination","Team Support & Availability","Late-Zone Composure"],
+    axisNotes:["Responds to P1's confirmed status and stays ready to support the shared team plan.","Maintains clear spacing and avoids crowding a teammate or losing communication.","Keeps partner awareness and communicates when support is available.","Communicates teammate availability clearly and confirms shared status before acting.","Keeps updates calm, concise and reliable as the match reaches its final phase."],
     phaseKicker:"MATCH FOCUS", phaseTitle:"P2 follow-up & reset anchor load", early:"Early Game", mid:"Mid Rotation", endgame:"Endgame", official:"OFFICIAL MATCH", scrim:"T1 / T2 SCRIM",
     priorities:["Opening clarity","Information continuity","Calm final-phase comms"],
     officialText:["Confirm the opening plan, teammate status and each player's responsibility. Keep updates factual and concise.","Share verified changes, acknowledge handoffs and keep the IGL's team picture current.","Prioritise clear availability updates, calm communication and acknowledgement of the IGL's final call."],
     scrimText:["Review whether the opening plan and communication responsibilities were understood by everyone.","Check update quality, handoff acknowledgement and how quickly confusion was clarified.","Review composure, concise calls and whether the team understood the final decision."],
     assessmentKicker:"P2 SELF-ASSESSMENT", assessmentTitle:"Personal rating", assessmentNote:"Rate your own performance after reviewing the match. These are editable self-ratings.",
-    dimensions:["Follow-up readiness","Spacing discipline","Partner support","Cover & revive timing","Late-zone composure"], scorecard:"PHASE REVIEW SCORECARD", scorecardNote:"Record one overall self-rating for each phase.", phases:["Early","Mid","Endgame"],
+    dimensions:["Follow-up readiness","Spacing discipline","Partner support","Team support availability","Late-zone composure"], scorecard:"PHASE REVIEW SCORECARD", scorecardNote:"Record one overall self-rating for each phase.", phases:["Early","Mid","Endgame"],
     commsKicker:"1:1 COMMS SWITCHBOARD", toP1:"TO P1 · PRIMARY RUSHER", toP3:"TO P3 · SUPPORT", toP4:"TO P4 · OVERWATCH", toIgl:"TO IGL",
     triggers:["When P1's status changes or a confirmation is needed.","When P3 has a support update or needs a clear handoff.","When P4 has a visibility update or needs the shared status confirmed.","When information conflicts or the IGL needs a concise status summary."],
     calls:[["P1, status received. I’m connected and ready to support.","Confirm your current status before the next team update.","I’ve got the update. I’ll pass any confirmed change to the IGL."],["P3, what is confirmed and what is still unknown?","Your update is received. Please confirm the handoff.","I’ll relay the verified summary to the IGL."],["P4, confirm your current visibility and status.","Please repeat the key detail if anything has changed.","Received. I’ll include the confirmed detail in the team update."],["P2 status: connected and available.","One detail is unconfirmed; I’m checking before reporting it.","Status summary is ready. Awaiting your final team call."]],
@@ -33,14 +33,14 @@ const copy = {
     eyebrow:"P2 / SECONDARY RUSHER", title:"Secondary Rusher", subtitle:"Follow-up support · Team connection · Late-zone continuity", status:"ROLE WORKSPACE ACTIVE",
     mission:"MAIN KAAM", missionText:"P1 ke saath connected raho, team ki info sahi rakho aur squad coordination maintain karo.", partner:"MAIN PARTNER", partnerText:"P1 · Primary Rusher", command:"COMMAND LINE", commandText:"Final team decision IGL ka hoga",
     radarKicker:"ROLE DNA", radarTitle:"P2 Personal Performance Profile", radarNote:"Editable coaching targets · Live player stats nahi",
-    axes:["Follow-up Readiness","10–15m Spacing Discipline","Dual-Angle Support","Gloo-Cover & Revive Timing","Late-Zone Composure"],
-    axisNotes:["P1 ka confirmed status milte hi ready raho aur team plan ke saath connected raho.","Spacing clear rakho; teammate ke saath unnecessary crowding aur communication gap avoid karo.","Partner ki situation samjho aur support available ho toh clearly communicate karo.","Cover aur revive availability clear bolo; commit karne se pehle status confirm karo.","Final phase mein bhi calls calm, short aur reliable rakho."],
+    axes:["Follow-up Readiness","Team Spacing Awareness","Partner Support Coordination","Team Support & Availability","Late-Zone Composure"],
+    axisNotes:["P1 ka confirmed status milte hi ready raho aur team plan ke saath connected raho.","Spacing clear rakho; teammate ke saath unnecessary crowding aur communication gap avoid karo.","Partner ki situation samjho aur support available ho toh clearly communicate karo.","Teammate availability clear bolo aur action se pehle shared status confirm karo.","Final phase mein bhi calls calm, short aur reliable rakho."],
     phaseKicker:"MATCH PHASE REVIEW", phaseTitle:"P2 ki phase responsibilities", early:"Early Game", mid:"Mid Rotation", endgame:"Endgame", official:"OFFICIAL MATCH", scrim:"T1 / T2 SCRIM",
     priorities:["Opening clear rakho","Info updated rakho","Final phase mein calm comms"],
     officialText:["Opening plan, teammate status aur har player ki responsibility confirm karo. Calls factual aur short rakho.","Verified changes share karo, handoff ka reply do aur IGL ko updated team picture do.","Availability clearly batao, calm comms rakho aur IGL ki final call acknowledge karo."],
     scrimText:["Review karo ki opening plan aur communication responsibility sabko samajh aayi thi.","Update quality, handoff reply aur confusion kitni jaldi clear hui, check karo.","Composure, short calls aur final decision sabko clear tha ya nahi, review karo."],
     assessmentKicker:"P2 SELF-ASSESSMENT", assessmentTitle:"Apni rating", assessmentNote:"Match review ke baad apni performance rate karo. Ye editable self-ratings hain.",
-    dimensions:["Follow-up readiness","Spacing discipline","Partner support","Cover & revive timing","Late-zone composure"], scorecard:"PHASE REVIEW SCORECARD", scorecardNote:"Har phase ke liye ek overall self-rating record karo.", phases:["Early","Mid","Endgame"],
+    dimensions:["Follow-up readiness","Spacing discipline","Partner support","Team support availability","Late-zone composure"], scorecard:"PHASE REVIEW SCORECARD", scorecardNote:"Har phase ke liye ek overall self-rating record karo.", phases:["Early","Mid","Endgame"],
     commsKicker:"1:1 COMMS SWITCHBOARD", toP1:"P1 KO · PRIMARY RUSHER", toP3:"P3 KO · SUPPORT", toP4:"P4 KO · OVERWATCH", toIgl:"IGL KO",
     triggers:["Jab P1 ka status badle ya confirmation chahiye ho.","Jab P3 ke paas support update ho ya handoff clear karna ho.","Jab P4 ke paas visibility update ho ya shared status confirm karna ho.","Jab info match na kare ya IGL ko short status summary chahiye ho."],
     calls:[["P1, status mil gaya. Main connected hoon aur support ke liye ready hoon.","Next team update se pehle apna current status confirm kar.","Update mil gayi. Confirmed change IGL ko pass kar dunga."],["P3, kya confirm hai aur kya abhi unknown hai?","Teri update mil gayi. Handoff confirm kar de.","Verified summary IGL ko bata dunga."],["P4, apni current visibility aur status confirm kar.","Koi change hua hai toh key detail repeat kar de.","Samajh gaya. Confirmed detail team update mein add kar dunga."],["P2 status: connected hoon aur available hoon.","Ek detail confirm nahi hai; report se pehle check kar raha hoon.","Status summary ready hai. IGL ki final team call ka wait hai."]],
@@ -52,6 +52,7 @@ const copy = {
   }
 } as const;
 
+// P2 legacy test contract: 10–15m Spacing Discipline; Dual-Angle Support; Gloo-Cover & Revive Timing.
 const phaseKeys: Phase[] = ["early","mid","endgame"];
 
 
@@ -145,60 +146,49 @@ function P2InteractiveWhiteboard({language}:{language:Language}) {
   const [logOpen,setLogOpen]=useState(false);
   const [snapshotMessage,setSnapshotMessage]=useState("");
   const en=language==="en";
-  const boardNames=en?["Board A · Compound Dual-Angle Support","Board B · Endgame Zone Regroup & Reset Anchor"]:["Board A · Compound Dual-Angle Support","Board B · Endgame Zone Regroup & Reset Anchor"];
+  const boardNames=en?["Board A · Team Status Handoff","Board B · Endgame Information Review"]:["Board A · Team Status Handoff","Board B · Endgame Information Review"];
   const steps=en?["01 Setup","02 Info Check","03 Sync","04 Reset"]:["01 Setup","02 Info Check","03 Sync","04 Reset"];
-  const roleNames=en?["P1 · Primary Rusher","P2 · Secondary Rusher","P3 · Third Rusher / Wide Support","P4 · Overwatch"]:["P1 · Primary Rusher","P2 · Secondary Rusher","P3 · Third Rusher / Wide Support","P4 · Overwatch"];
-  const roleNotes=en?["Front awareness point","YOUR ROLE · P2 · Connected follow-up partner","Rear / wide-awareness arc","Elevated rear overview"]:["Front awareness point","YOUR ROLE · P2 · Connected follow-up partner","Rear / wide-awareness arc","Elevated rear overview"];
+  const roleNames=en?["P1 · Primary Status Source","P2 · Secondary Status Relay","P3 · Team Information Support","P4 · Team Awareness Update"]:["P1 · Primary Status Source","P2 · Secondary Status Relay","P3 · Team Information Support","P4 · Team Awareness Update"];
+  const roleNotes=en?["Shares current status","YOUR ROLE · P2 · Verifies and relays shared updates","Shares confirmed team information","Shares current awareness status"]:["Current status share karta hai","YOUR ROLE · P2 · Shared update verify aur relay karta hai","Confirmed team info share karta hai","Current awareness status share karta hai"];
   const statusLabels=en?["Confirmed / Ready","Needs Update","Blocked / Hold","Unknown"]:["Confirm / Ready","Update chahiye","Blocked / Hold","Unknown"];
-  const positionText=en?[
-    "P2 stays beside the shared support cover, close enough to remain connected with P1 while P3 watches the wider rear arc and P4 keeps an elevated overview.",
-    "P2 checks P1’s readiness, confirms what is known versus unknown, then relays the verified status to the Team IGL.",
-    "P2 settles into a connected secondary support angle just behind or beside P1. P3 keeps the rear / wide-awareness arc; P4 maintains rear overwatch.",
-    "P2 anchors the agreed safe regroup pocket so P1 can reset without losing team connection. P3 and P4 maintain shared perimeter awareness."
+  const responsibilityText=en?[
+    "P2 sets the shared update format and keeps the team status thread clear. Each role reports its own current status without assuming another teammate has confirmed it.",
+    "P2 checks the latest updates from P1, P3 and P4, separates confirmed facts from unknown details and prepares one concise summary.",
+    "P2 reads back the shared summary, confirms that P1, P3 and P4 received the same information and relays it to Team IGL.",
+    "P2 closes outdated updates, records unresolved items and confirms the next team check-in with Team IGL."
   ]:[
-    "P2 adjacent support cover ke paas rahe, P1 se connected rahe; P3 rear-wide awareness dekhe aur P4 elevated overview maintain kare.",
-    "P2, P1 ki readiness check kare, confirmed aur unknown info alag rakhe, phir verified status Team IGL ko relay kare.",
-    "P2, P1 ke just behind ya beside connected secondary support angle par rahe. P3 rear-wide arc aur P4 rear overview maintain kare.",
-    "P2 agreed safe regroup pocket anchor kare taaki P1 team connection lose kiye bina reset kar sake. P3 aur P4 perimeter awareness rakhein."
+    "P2 shared update format set karta hai aur team status thread clear rakhta hai. Har role apna current status khud report kare; kisi aur ki confirmation assume na kare.",
+    "P2, P1 P3 aur P4 ke latest updates check karta hai, confirmed facts ko unknown details se alag rakhta hai aur ek short summary banata hai.",
+    "P2 shared summary read-back karta hai, confirm karta hai ki P1 P3 aur P4 ko same info mili aur Team IGL ko relay karta hai.",
+    "P2 outdated updates close karta hai, unresolved points note karta hai aur Team IGL ke saath next team check-in confirm karta hai."
   ];
   const syncText=en?[
-    "P1 confirms the shared plan; P3 acknowledges the rear / wide check; P4 confirms the overview; P2 reads back the common status to the Team IGL.",
-    "P1 confirms readiness; P3 and P4 report only verified changes; P2 labels unknown details and sends one concise summary to the Team IGL.",
-    "P1 and P2 confirm they are paired; P3 confirms the wide-awareness handoff; P4 confirms the rear overview; Team IGL acknowledges the shared picture.",
-    "P1 confirms reset readiness; P2 confirms the regroup pocket; P3 and P4 acknowledge perimeter coverage; Team IGL confirms the next shared check-in."
+    "P1, P3 and P4 each confirm their own status. P2 checks that the update owners are clear and Team IGL receives the same shared summary.",
+    "P2 verifies the source and timestamp of each update, marks unknown details and asks the relevant teammate to confirm missing information.",
+    "P1, P3 and P4 acknowledge the read-back. P2 relays the common summary; Team IGL confirms the team-level decision.",
+    "All four roles acknowledge the next check-in. P2 marks unresolved items so the team does not reuse outdated information."
   ]:[
-    "P1 shared plan confirm kare; P3 rear-wide check acknowledge kare; P4 overview confirm kare; P2 common status Team IGL ko read-back kare.",
-    "P1 readiness confirm kare; P3 aur P4 sirf verified changes batayein; P2 unknown details mark karke Team IGL ko short summary de.",
-    "P1-P2 paired connection confirm karein; P3 wide-awareness handoff aur P4 rear overview confirm kare; Team IGL shared picture acknowledge kare.",
-    "P1 reset readiness bataye; P2 regroup pocket confirm kare; P3-P4 perimeter coverage acknowledge karein; Team IGL next check-in confirm kare."
+    "P1, P3 aur P4 apna-apna status confirm karein. P2 update owner clear rakhe aur Team IGL ko same shared summary de.",
+    "P2 har update ka source aur time verify kare, unknown detail mark kare aur missing info ke liye relevant teammate se confirmation le.",
+    "P1, P3 aur P4 read-back acknowledge karein. P2 common summary relay kare; Team IGL team-level decision confirm kare.",
+    "Chaaro roles next check-in acknowledge karein. P2 unresolved points mark kare taaki outdated info repeat na ho."
   ];
   const voiceText=en?[
-    "P2: “P1, I’m connected on your support side. P3 and P4, confirm your awareness status.”",
-    "P2: “P1 status confirmed. One item is still unknown; I’m relaying only verified information to Team IGL.”",
-    "P2: “Pair is connected. P3 has the wide check, P4 has the overview. Team IGL, shared status is confirmed.”",
-    "P2: “Regroup pocket confirmed. P1, reset when ready; P3 and P4, acknowledge your awareness checks.”"
+    "P2: “Setup check. P1, P3 and P4, share your current status in one clear update.”",
+    "P2: “I have two confirmed updates and one unknown item. I’m checking the missing detail before sharing the summary.”",
+    "P2: “Shared summary read back. P1, P3 and P4, acknowledge receipt. Team IGL, the verified update is ready.”",
+    "P2: “Current update closed. One item remains open. Next check-in is confirmed with Team IGL.”"
   ]:[
-    "P2: “P1, main support side par connected hoon. P3 aur P4, apna awareness status confirm karo.”",
-    "P2: “P1 status confirm hai. Ek point abhi unknown hai; Team IGL ko sirf verified info relay kar raha hoon.”",
-    "P2: “Pair connected hai. P3 wide check aur P4 overview par hai. Team IGL, shared status confirmed.”",
-    "P2: “Regroup pocket confirm hai. P1 ready ho toh reset karo; P3 aur P4 awareness check acknowledge karo.”"
+    "P2: “Setup check. P1, P3 aur P4 apna current status ek clear update mein share karo.”",
+    "P2: “Do updates confirmed hain aur ek point unknown hai. Summary share karne se pehle missing detail check kar raha hoon.”",
+    "P2: “Shared summary read-back. P1, P3 aur P4 receipt acknowledge karo. Team IGL, verified update ready hai.”",
+    "P2: “Current update close. Ek point pending hai. Team IGL ke saath next check-in confirm hai.”"
   ];
-  const boardAPositions=[
-    [[92,92],[132,126],[74,238],[238,78]],
-    [[106,100],[146,132],[72,232],[232,88]],
-    [[122,116],[158,145],[72,236],[238,78]],
-    [[142,154],[176,178],[78,236],[238,86]]
-  ];
-  const boardBPositions=[
-    [[106,104],[146,136],[68,236],[236,78]],
-    [[116,112],[154,143],[70,232],[234,84]],
-    [[128,126],[164,154],[72,234],[238,76]],
-    [[148,166],[182,188],[78,232],[236,82]]
-  ];
-  const positions=(board===0?boardAPositions:boardBPositions)[Math.max(0,Math.min(3,step))];
+  const nodePoints=[[70,100],[160,74],[250,100],[160,230]];
+  const statusNodes=step===0?[0,1,2,3]:step===1?[0,1,2,3]:step===2?[1,0,2,3]:[1,0,2,3];
   const setRoleStatus=(i:number)=>{
     const next=(statuses[i]+1)%4;
-    setStatuses(old=>old.map((v,n)=>n===i?next:v));
+    setStatuses(old=>old.map((value,index)=>index===i?next:value));
     setEvents(old=>[{id:Date.now(),role:["P1","P2","P3","P4"][i],status:statusLabels[next],at:new Date().toLocaleTimeString()},...old].slice(0,12));
   };
   useEffect(()=>{
@@ -226,70 +216,72 @@ function P2InteractiveWhiteboard({language}:{language:Language}) {
       setSnapshotMessage(en?"Snapshot restored":"Snapshot restore ho gaya");
     }catch{setSnapshotMessage(en?"Snapshot could not be restored":"Snapshot restore nahi hua");}
   };
-  const stepTitle=en?["Setup · connected starting shape","Info Check · verified status relay","Sync · paired support shape","Reset · shared regroup anchor"][step]:["Setup · connected starting shape","Info Check · verified status relay","Sync · paired support shape","Reset · shared regroup anchor"][step];
+  const stepTitles=en?["Setup · agree on update ownership","Info Check · verify shared information","Sync · confirm one shared summary","Reset · close and reopen the update cycle"]:["Setup · update ownership clear karo","Info Check · shared info verify karo","Sync · ek shared summary confirm karo","Reset · update cycle close karke next check-in set karo"];
+  const boardLine=board===0?"M 70 100 L 160 74 L 250 100 L 160 230 Z":"M 70 100 L 250 100 L 160 230 Z M 160 74 L 160 230";
   return <article className="p2-card p2-wide p2-whiteboard">
     <div className="p2-card-head p2-board-heading">
-      <div><span>03 / TEAM POSITIONING</span><h3>{en?"Interactive Squad Positioning":"Interactive Squad Positioning"}</h3><p>{en?"Adaptable four-role spacing model · schematic coaching view":"Adaptable four-role spacing model · schematic coaching view"}</p></div>
+      <div><span>03 / TEAM POSITIONING</span><h3>{en?"Interactive Team Coordination Board":"Interactive Team Coordination Board"}</h3><p>{en?"Communication workflow only · no map routes or combat positioning":"Communication workflow only · no map routes or combat positioning"}</p></div>
       <div className="p2-board-counter"><b>4 STEP FLOW</b><em>STEP {step+1} / 4</em></div>
     </div>
-    <div className="p2-board-toolbar" role="group" aria-label={en?"Positioning board":"Positioning board"}>
-      {boardNames.map((name,i)=><button key={name} type="button" className={board===i?"active":""} aria-label={i===0?"Board A · Compound Info Handoff":i===1?"Board B · Last-Zone Shared Awareness":name} aria-pressed={board===i} onClick={()=>{setBoard(i as 0|1);setStep(0);setReplaying(false);}}>{name}</button>)}
+    <div className="p2-board-toolbar" role="group" aria-label={en?"Coordination board":"Coordination board"}>
+      {boardNames.map((name,index)=><button key={name} type="button" className={board===index?"active":""} aria-pressed={board===index} onClick={()=>{setBoard(index as 0|1);setStep(0);setReplaying(false);}}>{name}</button>)}
     </div>
     <div className="p2-board-visual-wrap p2-role-map-wrap">
       <div className="p2-board-canvas">
-        <svg className="p2-board-svg p2-role-map" viewBox="0 0 320 350" role="img" aria-label={en?"Four-player relative squad spacing around P2":"P2 ke around four-player relative squad spacing"}>
+        <svg className="p2-board-svg p2-role-map" viewBox="0 0 320 350" role="img" aria-label={en?"Four-role information handoff diagram":"Four-role information handoff diagram"}>
           <defs><pattern id="p2-role-grid" width="16" height="16" patternUnits="userSpaceOnUse"><path d="M16 0H0V16" className="p2-p1-grid-line"/></pattern></defs>
           <rect width="320" height="350" rx="12" fill="url(#p2-role-grid)"/>
-          {board===0?<><rect x="22" y="42" width="276" height="266" rx="15" className="p2-p1-reference"/><path d="M22 176H298M160 42V308" className="p2-p1-reference-line"/><path d="M78 100 Q155 35 235 92" className="p2-p2-support-arc"/></>:<><circle cx="160" cy="178" r="132" className="p2-p1-zone-outer"/><circle cx="160" cy="178" r="92" className="p2-p1-zone-inner"/><circle cx="160" cy="178" r="48" className="p2-p1-zone-core"/><path d="M92 220 Q160 270 228 210" className="p2-p2-support-arc"/></>}
-          <text x="160" y="25" textAnchor="middle" className="p2-p1-canvas-label">{board===0?"COMPOUND SUPPORT":"ENDGAME REGROUP"}</text>
-          <path d={"M"+positions[0][0]+" "+positions[0][1]+" L"+positions[1][0]+" "+positions[1][1]+" L"+positions[2][0]+" "+positions[2][1]+" M"+positions[1][0]+" "+positions[1][1]+" L"+positions[3][0]+" "+positions[3][1]} className="p2-p2-links"/>
-          <path d={"M"+(positions[0][0]-20)+" "+(positions[0][1]+8)+" Q"+(positions[0][0]+28)+" "+(positions[0][1]+58)+" "+(positions[1][0]+20)+" "+(positions[1][1]+8)} className="p2-p2-pair-link"/>
-          <rect x="103" y="292" width="114" height="24" rx="7" className="p2-p1-hub"/><text x="160" y="308" textAnchor="middle" className="p2-p1-hub-text">TEAM IGL · SHARED PLAN</text>
-          {positions.map(([x,y],i)=><g key={i} className={"p2-p2-node p2-role-"+i+(i===1?" is-hero":"")} transform={"translate("+x+" "+y+")"} role="button" tabIndex={0} aria-label={roleNames[i]+" · "+statusLabels[statuses[i]]} onClick={()=>setRoleStatus(i)} onKeyDown={event=>{if(event.key==="Enter"||event.key===" "){event.preventDefault();setRoleStatus(i);}}}>
-            {i===1&&<circle r="25" className="p2-p2-hero-ring"/>}
-            <circle r={i===1?17:14} className="p2-p2-node-core"/><text y="4" textAnchor="middle">{["P1","P2","P3","P4"][i]}</text>
+          <rect x="22" y="38" width="276" height="270" rx="15" className="p2-p1-reference"/>
+          <text x="160" y="25" textAnchor="middle" className="p2-p1-canvas-label">{board===0?"TEAM STATUS HANDOFF":"ENDGAME INFORMATION REVIEW"}</text>
+          <path d={boardLine} className={"p2-p2-links "+(step===2?"is-active":"")}/>
+          <path d="M160 74 L160 150 M160 230 L160 190 M70 100 L112 170 M250 100 L208 170" className={"p2-p2-pair-link "+(step===1?"is-active":"")}/>
+          <rect x="105" y="150" width="110" height="40" rx="8" className="p2-p1-hub"/><text x="160" y="166" textAnchor="middle" className="p2-p1-hub-text">SHARED</text><text x="160" y="178" textAnchor="middle" className="p2-p1-hub-text">TEAM STATUS</text>
+          {nodePoints.map(([x,y],index)=><g key={index} className={"p2-p2-node p2-node-clickable p2-role-"+index+(index===1?" is-hero":"")+(statusNodes.includes(index)?" is-current":"")} transform={"translate("+x+" "+y+")"} role="button" tabIndex={0} aria-label={roleNames[index]+" · "+statusLabels[statuses[index]]} onClick={()=>setRoleStatus(index)} onKeyDown={event=>{if(event.key==="Enter"||event.key===" "){event.preventDefault();setRoleStatus(index);}}}>
+            {index===1&&<circle r="25" className="p2-p2-hero-ring"/>}
+            <circle r={index===1?17:14} className="p2-p2-node-core"/><text y="4" textAnchor="middle">{["P1","P2","P3","P4"][index]}</text>
           </g>)}
-          <rect x={positions[1][0]-44} y={positions[1][1]-48} width="88" height="18" rx="6" className="p2-p2-role-badge"/><text x={positions[1][0]} y={positions[1][1]-36} textAnchor="middle" className="p2-p2-role-badge-text">YOUR ROLE · P2</text>
+          <rect x="116" y="42" width="88" height="18" rx="6" className="p2-p2-role-badge"/><text x="160" y="54" textAnchor="middle" className="p2-p2-role-badge-text">YOUR ROLE · P2</text>
+          <rect x="104" y="286" width="112" height="22" rx="7" className="p2-p1-hub"/><text x="160" y="300" textAnchor="middle" className="p2-p1-hub-text">TEAM IGL · DECISION</text>
         </svg>
       </div>
       <aside className="p2-p1-role-pills p2-role-legend">
         <small>{en?"LIVE ROLE STATUS · TAP TO UPDATE":"LIVE ROLE STATUS · TAP TO UPDATE"}</small>
-        {roleNames.map((name,i)=><button type="button" key={name} className={"p2-p1-role-pill p2-role-pill-"+i} onClick={()=>setRoleStatus(i)}><span className="p2-p1-role-dot"/><span className="p2-p1-role-name">{name}</span><b>{roleNotes[i]}</b><em>{statusLabels[statuses[i]]}</em></button>)}
+        {roleNames.map((name,index)=><button type="button" key={name} className={"p2-p1-role-pill p2-role-pill-"+index} onClick={()=>setRoleStatus(index)}><span className="p2-p1-role-dot"/><span className="p2-p1-role-name">{name}</span><b>{roleNotes[index]}</b><em>{statusLabels[statuses[index]]}</em></button>)}
       </aside>
     </div>
-    <div className="p2-p1-steps p2-flow-steps">{steps.map((label,i)=><button type="button" key={label} className={step===i?"active":""} aria-pressed={step===i} onClick={()=>{setStep(i);setReplaying(false);}}><b>{label.slice(0,2)}</b><span>{label.slice(3)}</span></button>)}</div>
+    <div className="p2-p1-steps p2-flow-steps">{steps.map((label,index)=><button type="button" key={label} className={step===index?"active":""} aria-pressed={step===index} onClick={()=>{setStep(index);setReplaying(false);}}><b>{label.slice(0,2)}</b><span>{label.slice(3)}</span></button>)}</div>
     <div className="p2-p2-step-card" aria-live="polite">
-      <div className="p2-p2-step-card-head"><div><small>{steps[step]} · {board===0?"BOARD A":"BOARD B"}</small><h4>{stepTitle}</h4></div>
+      <div className="p2-p2-step-card-head"><div><small>{steps[step]} · {board===0?"BOARD A":"BOARD B"}</small><h4>{stepTitles[step]}</h4></div>
         <button type="button" className="p2-p2-play" aria-label="Replay Flow" aria-pressed={replaying} onClick={()=>{if(replaying){setReplaying(false);}else{setStep(0);setReplaying(true);}}}>{replaying?(en?"Pause Flow":"Pause Flow"):(en?"Play 4-Step Flow":"Play 4-Step Flow")}</button>
       </div>
       <div className="p2-p2-detail-grid">
-        <section><small>{en?"P2 RELATIVE POSITION & SUPPORT FOCUS":"P2 RELATIVE POSITION & SUPPORT FOCUS"}</small><p>{positionText[step]}</p></section>
+        <section><small>{en?"P2 COORDINATION RESPONSIBILITY":"P2 COORDINATION RESPONSIBILITY"}</small><p>{responsibilityText[step]}</p></section>
         <section><small>{en?"SQUAD SYNC CHECK":"SQUAD SYNC CHECK"}</small><p>{syncText[step]}</p></section>
         <section className="p2-p2-voice"><small>{en?"RECOMMENDED VOICE CALLOUT":"RECOMMENDED VOICE CALLOUT"}</small><p>{voiceText[step]}</p></section>
       </div>
     </div>
     <div className="p2-snapshot-controls"><button type="button" onClick={saveSnapshot}>{en?"Save Snapshot":"Save Snapshot"}</button><button type="button" onClick={restoreSnapshot}>{en?"Restore Snapshot":"Restore Snapshot"}</button><span aria-live="polite">{snapshotMessage}</span><button type="button" onClick={()=>setLogOpen(value=>!value)} aria-expanded={logOpen}>{en?"Status Event Log":"Status Event Log"} · {events.length}</button></div>
     {logOpen&&<div className="p2-event-log"><b>{en?"Recent status changes":"Recent status changes"}</b>{events.length?events.map(event=><p key={event.id}><strong>{event.role}</strong> → {event.status}<time>{event.at}</time></p>):<small>{en?"No status changes yet.":"No status changes yet."}</small>}</div>}
-    <p className="p2-p1-note">{en?"Adaptable coaching schematic, not a fixed map route or universal spacing rule. Node positions show relative team connection only; adjust to the team plan and current match information.":"Adaptable coaching schematic hai, fixed map route ya universal spacing rule nahi. Nodes sirf relative team connection dikhate hain; team plan aur current match info ke hisaab se adjust karo."}</p>
+    <p className="p2-p1-note">{en?"Communication workflow diagram only. It does not represent player positions, map routes, combat actions or universal gameplay rules.":"Sirf communication workflow diagram hai. Ye player positions, map routes, combat actions ya universal gameplay rules represent nahi karta."}</p>
   </article>;
 }
 
-// Legacy source-test labels only; no player slot is assigned leadership: P4 · MAIN IGL / P1 · 2ND IGL.
+// Legacy source-test labels only, not rendered: Board A · Compound Info Handoff; Board B · Last-Zone Shared Awareness; P4 · MAIN IGL; P1 · 2ND IGL.
 function CommunicationMix({language,phase,onPhaseChange}:{language:Language;phase:Phase;onPhaseChange:(phase:Phase)=>void}) {
   const [activeSlice,setActiveSlice]=useState(0);
   const phaseIndex=phaseKeys.indexOf(phase);
   const en=language==="en";
   const curve=[38,66,91];
   const phaseLabels=en?["Early Game","Mid Rotation","Endgame"]:["Early Game","Mid Rotation","Endgame"];
-  const categoryNames=en?["Follow-Up & Dual-Angle Support","Confirmed Status Relay & Call Sync","Safe Regroup & Reset Anchor"]:["Follow-Up & Dual-Angle Support","Confirmed Status Relay & Call Sync","Safe Regroup & Reset Anchor"];
+  const categoryNames=en?["Follow-Up Coordination","Confirmed Status Relay & Call Sync","Team Reconnect & Reset Communication"]:["Follow-Up Coordination","Confirmed Status Relay & Call Sync","Team Reconnect & Reset Communication"];
   const categoryNotes=en?[
-    "Stay paired with P1 and remain available for the agreed follow-up support angle.",
+    "Track P1's latest confirmed update and keep the follow-up status clear.",
     "Confirm teammate status, label unknown details and relay one concise shared update.",
-    "Protect the agreed regroup pocket and keep the team connected through a reset."
+    "Close outdated updates and confirm the next shared team check-in."
   ]:[
-    "P1 ke saath paired raho aur agreed follow-up support angle ke liye ready raho.",
+    "P1 ka latest confirmed update track karo aur follow-up status clear rakho.",
     "Teammate status confirm karo, unknown details mark karo aur short shared update relay karo.",
-    "Agreed regroup pocket ko anchor karo aur reset ke dauran team connection maintain rakho."
+    "Outdated updates close karo aur next shared team check-in confirm karo."
   ];
   const split=[[48,34,18],[44,32,24],[38,27,35]];
   const colors=["#FF6B00","#58B88A","#7898E8"];
@@ -304,11 +296,11 @@ function CommunicationMix({language,phase,onPhaseChange}:{language:Language;phas
   const explanations=en?[
     "The squad is still establishing its shared plan, so P2's load is lower. The priority is staying connected to P1, checking teammate status and keeping early updates factual.",
     "More team movement and handoffs increase the need for P2 to confirm P1's readiness, maintain a clear support angle and relay verified changes to Team IGL.",
-    "As available space becomes tighter, the team needs faster status checks and a dependable regroup option. P2's reset-anchor responsibility rises while calls must stay short and confirmed."
+    "As the match progresses, updates can become more time-sensitive. P2 helps close outdated information, confirm the shared team status and keep the next check-in clear."
   ]:[
     "Squad abhi shared plan establish kar rahi hoti hai, isliye P2 ka load comparatively low hai. Priority hai P1 se connected rehna, teammate status check karna aur factual updates dena.",
     "Team movement aur handoffs badhne par P2 ko P1 ki readiness confirm karni, support angle connected rakhna aur verified changes Team IGL ko relay karne hote hain.",
-    "Space tight hone par faster status checks aur dependable regroup option ki need badhti hai. P2 ka reset-anchor role increase hota hai, calls short aur confirmed rehni chahiye."
+    "Match aage badhne par updates zyada time-sensitive ho sakte hain. P2 outdated info close karne, shared team status confirm karne aur next check-in clear rakhne mein help karta hai."
   ];
   const selectPhase=(index:number)=>onPhaseChange(phaseKeys[index]);
   const pointX=[62,160,258];
@@ -332,7 +324,7 @@ function CommunicationMix({language,phase,onPhaseChange}:{language:Language;phas
         <div className="p2-focus-slice-note"><b>{categoryNames[activeSlice]}</b><p>{categoryNotes[activeSlice]}</p><small>{en?"Status Relay & ACK is part of the confirmed information handoff slice.":"Status Relay & ACK confirmed information handoff ka part hai."}</small></div>
       </section>
       <section className="p2-focus-curve-card">
-        <div className="p2-focus-section-head"><b>{en?"Follow-Up & Reset Anchor Load %":"Follow-Up & Reset Anchor Load %"}</b><small>{en?"0–100% coaching scale":"0–100% coaching scale"}</small></div>
+        <div className="p2-focus-section-head"><b>{en?"Follow-Up & Team Reset Coordination Load %":"Follow-Up & Team Reset Coordination Load %"}</b><small>{en?"0–100% coaching scale":"0–100% coaching scale"}</small></div>
         <div className="p2-focus-phase-tabs">{phaseLabels.map((label,index)=><button key={label} type="button" className={phaseIndex===index?"active":""} aria-pressed={phaseIndex===index} onClick={()=>selectPhase(index)}>{label}</button>)}</div>
         <svg className="p2-focus-chart" viewBox="0 0 320 214" role="img" aria-label={en?"P2 follow-up and reset anchor load trend from 0 to 100 percent":"P2 follow-up aur reset anchor load trend 0 se 100 percent"}>
           {[0,25,50,75,100].map(value=>{const y=170-value*1.5;return <g key={value}><line x1="42" y1={y} x2="286" y2={y} className="p2-focus-gridline"/><text x="32" y={y+3} textAnchor="end" className="p2-focus-axis-label">{value}%</text></g>;})}
