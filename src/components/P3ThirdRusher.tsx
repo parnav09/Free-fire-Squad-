@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState, type KeyboardEvent } from "react";
 import "./P3ThirdRusher.css";
 
 type Language = "en" | "hinglish";
@@ -151,7 +151,7 @@ function readSaved(): { drills: boolean[]; audits: boolean[] } {
 }
 
 const P3_RADAR_VALUES = [82, 86, 84, 80, 88];
-const P3_DNA_STORAGE = (teamId: string, kind: "drills" | "audits") => \`squad-os:p3:role-dna:\${teamId}:\${kind}\`;
+const P3_DNA_STORAGE = (teamId: string, kind: "drills" | "audits") => `squad-os:p3:role-dna:${teamId}:${kind}`;
 function readP3DnaChecks(teamId: string, kind: "drills" | "audits"): boolean[] {
   try {
     const parsed = JSON.parse(localStorage.getItem(P3_DNA_STORAGE(teamId, kind)) || "[]");
@@ -165,11 +165,15 @@ function Radar({ language, teamId }: { language: Language; teamId?: string | nul
   const scopedTeam = teamId || "local";
   const [drills, setDrills] = useState(() => readP3DnaChecks(scopedTeam, "drills"));
   const [audits, setAudits] = useState(() => readP3DnaChecks(scopedTeam, "audits"));
+  const storageTeamRef = useRef(scopedTeam);
   useEffect(() => {
+    if (storageTeamRef.current === scopedTeam) return;
     setDrills(readP3DnaChecks(scopedTeam, "drills"));
     setAudits(readP3DnaChecks(scopedTeam, "audits"));
+    storageTeamRef.current = scopedTeam;
   }, [scopedTeam]);
   useEffect(() => {
+    if (storageTeamRef.current !== scopedTeam) return;
     localStorage.setItem(P3_DNA_STORAGE(scopedTeam, "drills"), JSON.stringify(drills));
     localStorage.setItem(P3_DNA_STORAGE(scopedTeam, "audits"), JSON.stringify(audits));
   }, [scopedTeam, drills, audits]);
@@ -189,7 +193,7 @@ function Radar({ language, teamId }: { language: Language; teamId?: string | nul
     setter(current => current.map((checked, item) => item === index ? !checked : checked));
   };
   const selectAxis = (index: number) => setActive(index);
-  const handleAxisKey = (event: React.KeyboardEvent<SVGCircleElement>, index: number) => {
+  const handleAxisKey = (event: KeyboardEvent<SVGCircleElement>, index: number) => {
     if (event.key === "Enter" || event.key === " ") { event.preventDefault(); selectAxis(index); }
   };
   return <div className="p3-radar-shell">
@@ -210,7 +214,7 @@ function Radar({ language, teamId }: { language: Language; teamId?: string | nul
       <div className="p3-axis-list">{labels.map((label, index) => <button type="button" key={label} className={active === index ? "is-active" : ""} onClick={() => selectAxis(index)} onMouseEnter={() => selectAxis(index)} onFocus={() => selectAxis(index)}><span>{String(index + 1).padStart(2, "0")}</span><span className="p3-axis-label">{label}</span><b>{values[index]}</b></button>)}</div>
       <div className="p3-axis-note">
         <div className="p3-axis-note-copy"><b>{t.dnaHero}</b><h4>{labels[active]}</h4><p>{t.dnaImpacts[active]}</p></div>
-        <div className="p3-score-readout"><small>{t.dnaTarget}</small><strong>{values[active]} <span>/ 100</span></strong><div className="p3-score-track"><i style={{ width: \`\${values[active]}%\` }} /></div></div>
+        <div className="p3-score-readout"><small>{t.dnaTarget}</small><strong>{values[active]} <span>/ 100</span></strong><div className="p3-score-track"><i style={{ width: `${values[active]}%` }} /></div></div>
         <div className="p3-impact-copy"><small>{t.dnaImpact}</small><p>{t.dnaImpacts[active]}</p></div>
         <div className="p3-signal-copy"><small>{t.dnaSignalLabel}</small><p>{t.dnaSignal}</p></div>
       </div>
