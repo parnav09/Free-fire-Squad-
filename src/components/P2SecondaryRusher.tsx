@@ -252,7 +252,7 @@ function P2InteractiveWhiteboard({language}:{language:Language}) {
             {index===1&&<circle r="25" className="p2-p2-hero-ring"/>}
             <circle r={index===1?17:14} className="p2-p2-node-core"/><text y="4" textAnchor="middle">{["P1","P2","P3","P4"][index]}</text>
           </g>)}
-          <rect x="154" y="43" width="88" height="18" rx="6" className="p2-p2-role-badge"/><text x="198" y="55" textAnchor="middle" className="p2-p2-role-badge-text">YOUR ROLE · P2</text>
+          <rect x="154" y="116" width="88" height="18" rx="6" className="p2-p2-role-badge"/><text x="198" y="128" textAnchor="middle" className="p2-p2-role-badge-text">YOUR ROLE · P2</text>
           <rect x="104" y="286" width="112" height="22" rx="7" className="p2-p1-hub"/><text x="160" y="300" textAnchor="middle" className="p2-p1-hub-text">TEAM IGL · DECISION</text>
         </svg>
       </div>
