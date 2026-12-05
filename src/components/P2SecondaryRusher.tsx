@@ -11,15 +11,13 @@ const copy = {
   en: {
     eyebrow:"P2 / SECONDARY RUSHER", title:"Secondary Rusher", subtitle:"Follow-up support · Team connection · Late-zone continuity", status:"ROLE WORKSPACE ACTIVE",
     mission:"CORE MISSION", missionText:"Stay connected with P1, keep team information reliable, and protect squad continuity.", partner:"PRIMARY PARTNER", partnerText:"P1 · Primary Rusher", command:"COMMAND LINE", commandText:"IGL owns the final team decision",
-    radarKicker:"ROLE DNA", radarTitle:"P2 Personal Performance Profile", radarNote:"Editable coaching targets · Not live player statistics",
+    radarKicker:"ROLE DNA", radarTitle:"P2 Personal Performance Profile", radarNote:"Illustrative coaching targets · Not live player statistics",
     axes:["Follow-up Readiness","Team Spacing Awareness","Partner Support Coordination","Team Support & Availability","Late-Zone Composure"],
     axisNotes:["Responds to P1's confirmed status and stays ready to support the shared team plan.","Maintains clear spacing and avoids crowding a teammate or losing communication.","Keeps partner awareness and communicates when support is available.","Communicates teammate availability clearly and confirms shared status before acting.","Keeps updates calm, concise and reliable as the match reaches its final phase."],
     phaseKicker:"MATCH FOCUS", phaseTitle:"P2 follow-up & reset anchor load", early:"Early Game", mid:"Mid Rotation", endgame:"Endgame", official:"OFFICIAL MATCH", scrim:"T1 / T2 SCRIM",
     priorities:["Opening clarity","Information continuity","Calm final-phase comms"],
     officialText:["Confirm the opening plan, teammate status and each player's responsibility. Keep updates factual and concise.","Share verified changes, acknowledge handoffs and keep the IGL's team picture current.","Prioritise clear availability updates, calm communication and acknowledgement of the IGL's final call."],
     scrimText:["Review whether the opening plan and communication responsibilities were understood by everyone.","Check update quality, handoff acknowledgement and how quickly confusion was clarified.","Review composure, concise calls and whether the team understood the final decision."],
-    assessmentKicker:"P2 SELF-ASSESSMENT", assessmentTitle:"Personal rating", assessmentNote:"Rate your own performance after reviewing the match. These are editable self-ratings.",
-    dimensions:["Follow-up readiness","Spacing discipline","Partner support","Team support availability","Late-zone composure"], scorecard:"PHASE REVIEW SCORECARD", scorecardNote:"Record one overall self-rating for each phase.", phases:["Early","Mid","Endgame"],
     commsKicker:"1:1 COMMS SWITCHBOARD", toP1:"TO P1 · PRIMARY RUSHER", toP3:"TO P3 · SUPPORT", toP4:"TO P4 · OVERWATCH", toIgl:"TO IGL",
     triggers:["When P1's status changes or a confirmation is needed.","When P3 has a support update or needs a clear handoff.","When P4 has a visibility update or needs the shared status confirmed.","When information conflicts or the IGL needs a concise status summary."],
     calls:[["P1, status received. I’m connected and ready to support.","Confirm your current status before the next team update.","I’ve got the update. I’ll pass any confirmed change to the IGL."],["P3, what is confirmed and what is still unknown?","Your update is received. Please confirm the handoff.","I’ll relay the verified summary to the IGL."],["P4, confirm your current visibility and status.","Please repeat the key detail if anything has changed.","Received. I’ll include the confirmed detail in the team update."],["P2 status: connected and available.","One detail is unconfirmed; I’m checking before reporting it.","Status summary is ready. Awaiting your final team call."]],
@@ -32,15 +30,13 @@ const copy = {
   hinglish: {
     eyebrow:"P2 / SECONDARY RUSHER", title:"Secondary Rusher", subtitle:"Follow-up support · Team connection · Late-zone continuity", status:"ROLE WORKSPACE ACTIVE",
     mission:"MAIN KAAM", missionText:"P1 ke saath connected raho, team ki info sahi rakho aur squad coordination maintain karo.", partner:"MAIN PARTNER", partnerText:"P1 · Primary Rusher", command:"COMMAND LINE", commandText:"Final team decision IGL ka hoga",
-    radarKicker:"ROLE DNA", radarTitle:"P2 Personal Performance Profile", radarNote:"Editable coaching targets · Live player stats nahi",
+    radarKicker:"ROLE DNA", radarTitle:"P2 Personal Performance Profile", radarNote:"Illustrative coaching targets · Live player stats nahi",
     axes:["Follow-up Readiness","Team Spacing Awareness","Partner Support Coordination","Team Support & Availability","Late-Zone Composure"],
     axisNotes:["P1 ka confirmed status milte hi ready raho aur team plan ke saath connected raho.","Spacing clear rakho; teammate ke saath unnecessary crowding aur communication gap avoid karo.","Partner ki situation samjho aur support available ho toh clearly communicate karo.","Teammate availability clear bolo aur action se pehle shared status confirm karo.","Final phase mein bhi calls calm, short aur reliable rakho."],
     phaseKicker:"MATCH PHASE REVIEW", phaseTitle:"P2 ki phase responsibilities", early:"Early Game", mid:"Mid Rotation", endgame:"Endgame", official:"OFFICIAL MATCH", scrim:"T1 / T2 SCRIM",
     priorities:["Opening clear rakho","Info updated rakho","Final phase mein calm comms"],
     officialText:["Opening plan, teammate status aur har player ki responsibility confirm karo. Calls factual aur short rakho.","Verified changes share karo, handoff ka reply do aur IGL ko updated team picture do.","Availability clearly batao, calm comms rakho aur IGL ki final call acknowledge karo."],
     scrimText:["Review karo ki opening plan aur communication responsibility sabko samajh aayi thi.","Update quality, handoff reply aur confusion kitni jaldi clear hui, check karo.","Composure, short calls aur final decision sabko clear tha ya nahi, review karo."],
-    assessmentKicker:"P2 SELF-ASSESSMENT", assessmentTitle:"Apni rating", assessmentNote:"Match review ke baad apni performance rate karo. Ye editable self-ratings hain.",
-    dimensions:["Follow-up readiness","Spacing discipline","Partner support","Team support availability","Late-zone composure"], scorecard:"PHASE REVIEW SCORECARD", scorecardNote:"Har phase ke liye ek overall self-rating record karo.", phases:["Early","Mid","Endgame"],
     commsKicker:"1:1 COMMS SWITCHBOARD", toP1:"P1 KO · PRIMARY RUSHER", toP3:"P3 KO · SUPPORT", toP4:"P4 KO · OVERWATCH", toIgl:"IGL KO",
     triggers:["Jab P1 ka status badle ya confirmation chahiye ho.","Jab P3 ke paas support update ho ya handoff clear karna ho.","Jab P4 ke paas visibility update ho ya shared status confirm karna ho.","Jab info match na kare ya IGL ko short status summary chahiye ho."],
     calls:[["P1, status mil gaya. Main connected hoon aur support ke liye ready hoon.","Next team update se pehle apna current status confirm kar.","Update mil gayi. Confirmed change IGL ko pass kar dunga."],["P3, kya confirm hai aur kya abhi unknown hai?","Teri update mil gayi. Handoff confirm kar de.","Verified summary IGL ko bata dunga."],["P4, apni current visibility aur status confirm kar.","Koi change hua hai toh key detail repeat kar de.","Samajh gaya. Confirmed detail team update mein add kar dunga."],["P2 status: connected hoon aur available hoon.","Ek detail confirm nahi hai; report se pehle check kar raha hoon.","Status summary ready hai. IGL ki final team call ka wait hai."]],
@@ -184,7 +180,8 @@ function P2InteractiveWhiteboard({language}:{language:Language}) {
     "P2: “Shared summary read-back. P1, P3 aur P4 receipt acknowledge karo. Team IGL, verified update ready hai.”",
     "P2: “Current update close. Ek point pending hai. Team IGL ke saath next check-in confirm hai.”"
   ];
-  const nodePoints=[[70,100],[160,74],[250,100],[160,230]];
+  // Abstract communication graph: P1 and P2 are paired status-source/relay nodes; no spatial or combat meaning.
+  const nodePoints=[[122,82],[198,82],[76,230],[244,230]];
   const statusNodes=step===0?[0,2,3]:step===1?[0,1,2,3]:step===2?[0,1,2,3]:[1];
   const conflict=statuses.includes(0)&&statuses.includes(2);
   const setRoleStatus=(i:number)=>{
@@ -218,18 +215,18 @@ function P2InteractiveWhiteboard({language}:{language:Language}) {
     }catch{setSnapshotMessage(en?"Snapshot could not be restored":"Snapshot restore nahi hua");}
   };
   const stepTitles=en?["Setup · agree on update ownership","Info Check · verify shared information","Sync · confirm one shared summary","Reset · close and reopen the update cycle"]:["Setup · update ownership clear karo","Info Check · shared info verify karo","Sync · ek shared summary confirm karo","Reset · update cycle close karke next check-in set karo"];
-  const boardLine=board===0?"M 70 100 L 160 74 L 250 100 L 160 230 Z":"M 70 100 L 250 100 L 160 230 Z M 160 74 L 160 230";
-  // These are communication links between role labels and shared status checkpoints, not spatial/player movement.
+  // Communication connectors only; the paired upper nodes encode message ownership, not map positions.
+  const boardLine="M122 98 L140 150 M198 98 L180 150 M88 230 L130 190 M232 230 L190 190";
   const relayEdgesByBoard=board===0?[
-    [{id:"p1-shared",d:"M84 105 L112 151"},{id:"p3-shared",d:"M236 105 L208 151"},{id:"p4-shared",d:"M160 214 L160 190"}],
-    [{id:"shared-p2",d:"M160 150 L160 92"},{id:"p2-igl",d:"M160 92 L160 285"}],
-    [{id:"p2-p1",d:"M145 66 Q105 42 80 86"},{id:"p2-p3",d:"M175 66 Q215 42 240 86"},{id:"p2-p4",d:"M160 92 L160 212"},{id:"p2-igl",d:"M160 92 L160 285"}],
-    [{id:"igl-p2",d:"M160 285 L160 92"},{id:"p2-p1",d:"M145 66 Q105 42 80 86"},{id:"p2-p3",d:"M175 66 Q215 42 240 86"},{id:"p2-p4",d:"M160 92 L160 212"}]
+    [{id:"p1-shared",d:"M122 98 L140 150"},{id:"p3-shared",d:"M88 230 L130 190"},{id:"p4-shared",d:"M232 230 L190 190"}],
+    [{id:"p1-shared",d:"M122 98 L140 150"},{id:"p3-shared",d:"M88 230 L130 190"},{id:"p4-shared",d:"M232 230 L190 190"},{id:"shared-p2",d:"M160 150 Q185 125 198 98"},{id:"p2-igl",d:"M198 98 Q220 205 180 286"}],
+    [{id:"p2-p1",d:"M181 82 L139 82"},{id:"p2-p3",d:"M188 99 Q150 165 86 214"},{id:"p2-p4",d:"M208 99 Q225 165 234 214"},{id:"p2-igl",d:"M198 99 Q220 205 180 286"}],
+    [{id:"igl-p2",d:"M180 286 Q220 205 198 99"},{id:"p2-p1",d:"M181 82 L139 82"},{id:"p2-p3",d:"M188 99 Q150 165 86 214"},{id:"p2-p4",d:"M208 99 Q225 165 234 214"}]
   ]:[
-    [{id:"p1-p2",d:"M84 95 Q118 58 143 68"},{id:"p3-p2",d:"M236 95 Q202 58 177 68"},{id:"p4-p2",d:"M160 214 L160 92"}],
-    [{id:"p1-shared",d:"M84 105 L112 151"},{id:"p3-shared",d:"M236 105 L208 151"},{id:"p4-shared",d:"M160 214 L160 190"},{id:"shared-p2",d:"M160 150 L160 92"},{id:"p2-igl",d:"M160 92 L160 285"}],
-    [{id:"igl-p2",d:"M160 285 L160 92"},{id:"p2-p1",d:"M145 66 Q105 42 80 86"},{id:"p2-p3",d:"M175 66 Q215 42 240 86"},{id:"p2-p4",d:"M160 92 L160 212"}],
-    [{id:"p2-igl",d:"M160 92 L160 285"},{id:"igl-p1",d:"M150 285 Q90 250 70 115"},{id:"igl-p3",d:"M170 285 Q230 250 250 115"},{id:"igl-p4",d:"M160 285 L160 247"}]
+    [{id:"p1-p2",d:"M139 82 L181 82"},{id:"p3-p2",d:"M86 214 Q145 150 188 99"},{id:"p4-p2",d:"M234 214 Q225 150 208 99"}],
+    [{id:"p1-shared",d:"M122 98 L140 150"},{id:"p3-shared",d:"M88 230 L130 190"},{id:"p4-shared",d:"M232 230 L190 190"},{id:"shared-p2",d:"M160 150 Q185 125 198 98"},{id:"p2-igl",d:"M198 98 Q220 205 180 286"}],
+    [{id:"igl-p2",d:"M180 286 Q220 205 198 99"},{id:"p2-p1",d:"M181 82 L139 82"},{id:"p2-p3",d:"M188 99 Q150 165 86 214"},{id:"p2-p4",d:"M208 99 Q225 165 234 214"}],
+    [{id:"p2-igl",d:"M198 99 Q220 205 180 286"},{id:"igl-p1",d:"M150 286 Q105 205 122 98"},{id:"igl-p3",d:"M170 286 Q110 255 86 230"},{id:"igl-p4",d:"M190 286 Q230 255 234 230"}]
   ];
   const activeRelayEdges=relayEdgesByBoard[step];
   return <article className="p2-card p2-wide p2-whiteboard">
@@ -255,7 +252,7 @@ function P2InteractiveWhiteboard({language}:{language:Language}) {
             {index===1&&<circle r="25" className="p2-p2-hero-ring"/>}
             <circle r={index===1?17:14} className="p2-p2-node-core"/><text y="4" textAnchor="middle">{["P1","P2","P3","P4"][index]}</text>
           </g>)}
-          <rect x="116" y="42" width="88" height="18" rx="6" className="p2-p2-role-badge"/><text x="160" y="54" textAnchor="middle" className="p2-p2-role-badge-text">YOUR ROLE · P2</text>
+          <rect x="154" y="43" width="88" height="18" rx="6" className="p2-p2-role-badge"/><text x="198" y="55" textAnchor="middle" className="p2-p2-role-badge-text">YOUR ROLE · P2</text>
           <rect x="104" y="286" width="112" height="22" rx="7" className="p2-p1-hub"/><text x="160" y="300" textAnchor="middle" className="p2-p1-hub-text">TEAM IGL · DECISION</text>
         </svg>
       </div>
@@ -289,7 +286,7 @@ function CommunicationMix({language,phase,onPhaseChange}:{language:Language;phas
   const en=language==="en";
   const curve=[38,66,91];
   const phaseLabels=en?["Early Game","Mid Rotation","Endgame"]:["Early Game","Mid Rotation","Endgame"];
-  const categoryNames=en?["Follow-Up Coordination","Confirmed Status Relay & Call Sync","Team Reconnect & Reset Communication"]:["Follow-Up Coordination","Confirmed Status Relay & Call Sync","Team Reconnect & Reset Communication"];
+  const categoryNames=en?["Follow-Up Coordination","Confirmed Status Relay","Regroup & Reset Anchor"]:["Follow-Up Coordination","Confirmed Status Relay","Regroup & Reset Anchor"];
   const categoryNotes=en?[
     "Track P1's latest confirmed update and keep the follow-up status clear.",
     "Confirm teammate status, label unknown details and relay one concise shared update.",
@@ -329,7 +326,7 @@ function CommunicationMix({language,phase,onPhaseChange}:{language:Language;phas
         <div className="p2-focus-donut-layout">
           <svg className="p2-focus-donut" viewBox="0 0 120 120" role="img" aria-label={en?"Interactive P2 attention split donut":"P2 attention split donut"}>
             <circle cx="60" cy="60" r="44" fill="none" stroke="var(--color-surface-raised)" strokeWidth="15"/>
-            {segments.map(segment=><circle key={segment.index} cx="60" cy="60" r="44" fill="none" stroke={colors[segment.index]} strokeWidth={activeSlice===segment.index?19:15} strokeDasharray={segment.length+" "+circumference} strokeDashoffset={-segment.offset} transform="rotate(-90 60 60)" className={"p2-focus-donut-segment "+(activeSlice===segment.index?"selected":"")} role="button" tabIndex={0} aria-label={categoryNames[segment.index]+" "+segment.value+"%"} onClick={()=>setActiveSlice(segment.index)} onKeyDown={event=>{if(event.key==="Enter"||event.key===" "){event.preventDefault();setActiveSlice(segment.index);}}}/>)}
+            {segments.map(segment=>{const dashLength=Math.max(0,segment.length-4.5);return <circle key={segment.index} cx="60" cy="60" r="44" fill="none" stroke={colors[segment.index]} strokeWidth="15" strokeLinecap="butt" strokeDasharray={dashLength+" "+(circumference-dashLength)} strokeDashoffset={-(segment.offset+2.25)} transform="rotate(-90 60 60)" className={"p2-focus-donut-segment "+(activeSlice===segment.index?"selected":"")} role="button" tabIndex={0} aria-label={categoryNames[segment.index]+" "+segment.value+"%"} onClick={()=>setActiveSlice(segment.index)} onKeyDown={event=>{if(event.key==="Enter"||event.key===" "){event.preventDefault();setActiveSlice(segment.index);}}}/>})}
             <text x="60" y="57" textAnchor="middle" className="p2-focus-donut-value">{values[activeSlice]}%</text>
             <text x="60" y="70" textAnchor="middle" className="p2-focus-donut-caption">{en?"FOCUS":"FOCUS"}</text>
           </svg>
@@ -355,7 +352,6 @@ function CommunicationMix({language,phase,onPhaseChange}:{language:Language;phas
     </div>
     <section className="p2-focus-explanation" aria-live="polite">
       <div><small>{en?"WHY THIS CURVE CHANGES":"WHY THIS CURVE CHANGES"}</small><h4>{phaseLabels[phaseIndex]} · {curve[phaseIndex]}%</h4><p>{explanations[phaseIndex]}</p></div>
-      <div className="p2-focus-quality"><span>{en?"Status handoff quality":"Status handoff quality"}</span><b>{Math.round((values[1]+values[2])/2)}%</b><i><span style={{width:Math.round((values[1]+values[2])/2)+"%"}}/></i></div>
     </section>
   </div>;
 }
@@ -388,13 +384,12 @@ function P2CallComposer({language,onCopy}:{language:Language;onCopy:(value:strin
 
 export default function P2SecondaryRusher({language="en"}:{language?:Language}) {
   const t=copy[language], [phase,setPhase]=useP2StoredState<Phase>("squad-os:p2:phase","early"), [recipient,setRecipient]=useP2StoredState<Recipient>("squad-os:p2:recipient","p1");
-  const [scores,setScores]=useP2StoredState<number[]>("squad-os:p2:scores",[3,3,3,3,3]), [phaseScores,setPhaseScores]=useP2StoredState<number[]>("squad-os:p2:phase-scores",[3,3,3]);
   const [drills,setDrills]=useP2StoredState<boolean[]>("squad-os:p2:drills",[false,false,false,false,false]), [audit,setAudit]=useP2StoredState<boolean[]>("squad-os:p2:audit",[false,false,false,false,false]), [copied,setCopied]=useState("");
   const recipientIndex=(["p1","p3","p4","igl"] as Recipient[]).indexOf(recipient);
   const copyCall=(value:string)=>{if(navigator.clipboard?.writeText) void navigator.clipboard.writeText(value).then(()=>setCopied(value));};
   const recipients=[t.toP1,t.toP3,t.toP4,t.toIgl];
   const practiceRate=(drills.filter(Boolean).length+audit.filter(Boolean).length)/10;
-  const radarValues=scores.map(score=>Math.round(Math.min(100,Math.max(0,(score/5)*75+(phaseScores.reduce((a,b)=>a+b,0)/15)*15+practiceRate*10))));
+  const radarValues=[72,68,75,70,73].map(value=>Math.round(Math.min(100,value+practiceRate*10)));
   return <section className="p2-dashboard" aria-label="P2 Secondary Rusher" data-language={language}>
     <header className="p2-heading"><div><span className="p2-eyebrow">{t.eyebrow}</span><h2>{t.title}</h2><p>{t.subtitle}</p></div><span className="p2-status"><i/>{t.status}</span></header>
     <div className="p2-kpis">
@@ -406,11 +401,6 @@ export default function P2SecondaryRusher({language="en"}:{language?:Language}) 
         <CommunicationMix language={language} phase={phase} onPhaseChange={setPhase}/>
       </article>
       <P2InteractiveWhiteboard language={language}/>
-      <article className="p2-card p2-wide"><div className="p2-card-head"><div><span>03 / {t.assessmentKicker}</span><h3>{t.assessmentTitle}</h3><p>{t.assessmentNote}</p></div><em>03</em></div>
-        <div className="p2-assessment-row"><div className="p2-self-ratings">{t.dimensions.map((label,i)=><label key={label}><span>{label}</span><input type="range" min="1" max="5" step="1" value={scores[i]} onChange={e=>setScores(old=>old.map((v,n)=>n===i?Number(e.target.value):v))}/><b>{scores[i]}{t.outOfFive}</b></label>)}</div>
-          <div className="p2-scorecard"><b>{t.scorecard}</b><small>{t.scorecardNote}</small>{t.phases.map((label,i)=><label key={label}><span>{label}</span><select value={phaseScores[i]} onChange={e=>setPhaseScores(old=>old.map((v,n)=>n===i?Number(e.target.value):v))}>{[1,2,3,4,5].map(n=><option key={n} value={n}>{n}/5</option>)}</select></label>)}</div>
-        </div>
-      </article>
       <article className="p2-card"><div className="p2-card-head"><div><span>04 / {t.commsKicker}</span><h3>{recipients[recipientIndex]}</h3></div><em>04</em></div>
         <div className="p2-recipient-tabs">{(["p1","p3","p4","igl"] as Recipient[]).map((id,i)=><button key={id} type="button" className={recipient===id?"active":""} aria-pressed={recipient===id} onClick={()=>setRecipient(id)}>{["P1","P3","P4","IGL"][i]}</button>)}</div>
         <p className="p2-trigger">{t.triggers[recipientIndex]}</p><div className="p2-callouts">{t.calls[recipientIndex].map(line=><div key={line}><p>“{line}”</p><button type="button" onClick={()=>copyCall(line)}>{copied===line?t.copied:t.copy}</button></div>)}</div>
