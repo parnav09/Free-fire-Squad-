@@ -51,6 +51,10 @@ const P1_LANGUAGE_DATA:Record<"en"|"hinglish",Record<string,string>>={en:{},hing
   "Did I stay composed under pressure?": "Kya main pressure mein calm raha?",
   "Did I acknowledge teammate input?": "Kya maine teammate ki baat acknowledge ki?",
   "Did I record one learning point from my VOD?": "Kya maine VOD se ek learning point note kiya?",
+  "Communication": "Clear comms",
+  "Awareness": "Shared awareness",
+  "Partner sync": "Partner sync",
+  "Review": "Review",
   "Target benchmark": "Target benchmark",
   "Practice readiness": "Practice readiness",
   "ROLE IMPACT": "ROLE PAR ASAR",
@@ -292,7 +296,7 @@ function Radar({language,drills,audit}:{language:"en"|"hinglish";drills:boolean[
   </svg>
   <div className="tl-radar-pills">{AXES.map((a,i)=><button key={a[0]} type="button" className={active===i?"is-active":""} aria-pressed={active===i} onClick={()=>setActive(i)}>{tx(a[0],language)}</button>)}</div>
   <div className="tl-radar-detail tl-role-dna-spotlight">
-   <div className="tl-spotlight-score"><strong>{a[1]}<small>/100</small></strong><span>{tx("Target benchmark",language)}</span><strong className="tl-practice-score">{activeReadiness}<small>/100</small></strong><span>{tx("Practice readiness",language)}</span></div>
+   <div className="tl-spotlight-score"><strong>{AXES[active][1]}<small>/100</small></strong><span>{tx("Target benchmark",language)}</span><strong className="tl-practice-score">{activeReadiness}<small>/100</small></strong><span>{tx("Practice readiness",language)}</span></div>
    <div className="tl-spotlight-copy"><b>{tx(AXES[active][0],language)}</b><small>{tx("ROLE IMPACT",language)}</small><p>{tx(AXES[active][2],language)}</p><small>{tx("FOCUS CUE",language)}</small><p>{tx(AXIS_CUES[active],language)}</p></div>
    <div className="tl-spotlight-meter" role="img" aria-label={tx("Practice readiness",language)+" "+activeReadiness+"%"}><i style={{width:activeReadiness+"%"}}/></div>
   </div>
