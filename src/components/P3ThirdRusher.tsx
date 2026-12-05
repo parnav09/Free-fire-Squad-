@@ -156,26 +156,6 @@ function Radar({ language }: { language: Language }) {
   </div>;
 }
 
-function PositionBoard({ board, step, language }: { board: BoardId; step: Step; language: Language }) {
-  const t = COPY[language];
-  const isZone = board === "zone";
-  return <div className="p3-board-shell">
-    <svg className="p3-board-svg" viewBox="0 0 620 340" role="img" aria-label={isZone ? "Endgame zone awareness board" : "Compound awareness board"}>
-      <defs><pattern id="p3-grid" width="24" height="24" patternUnits="userSpaceOnUse"><path d="M24 0H0V24" fill="none" stroke="currentColor" strokeOpacity=".11" strokeWidth="1" /></pattern></defs>
-      <rect x="8" y="8" width="604" height="324" rx="16" fill="url(#p3-grid)" stroke="currentColor" strokeOpacity=".2" />
-      {isZone ? <><circle cx="310" cy="170" r="128" className="p3-zone-outer" /><circle cx="310" cy="170" r="82" className="p3-zone-inner" /><text x="310" y="42" className="p3-map-label" textAnchor="middle">{t.zoneEdge}</text><path d="M70 250 L170 210 L235 230" className="p3-map-link" /><rect x="245" y="112" width="130" height="112" rx="12" className="p3-map-landmark" /><text x="310" y="174" className="p3-map-label" textAnchor="middle">{t.landmark}</text></> :
-        <><rect x="190" y="82" width="240" height="174" rx="14" className="p3-map-landmark" /><path d="M310 82V256 M190 169H430" className="p3-map-line" /><text x="310" y="72" className="p3-map-label" textAnchor="middle">{t.landmark}</text><rect x="32" y="34" width="126" height="74" rx="10" className="p3-map-unknown" /><text x="95" y="76" className="p3-map-label" textAnchor="middle">{t.unknown}</text><rect x="462" y="230" width="126" height="70" rx="10" className="p3-map-known" /><text x="525" y="270" className="p3-map-label" textAnchor="middle">{t.known}</text></>}
-      <path d={isZone ? "M150 255 Q225 295 300 260" : "M140 270 Q210 300 260 270"} className="p3-map-link" />
-      {[[board === "zone" ? 180 : 230, 145, "P1", "p1"], [board === "zone" ? 365 : 390, 190, "P2", "p2"], [board === "zone" ? 265 : 275, 260, "P3", "p3"], [board === "zone" ? 430 : 465, 95, "P4", "p4"]].map(([x, y, label, cls]) => <g key={String(label)}><circle cx={Number(x)} cy={Number(y)} r={label === "P3" ? 19 : 15} className={"p3-player p3-player-" + cls} /><text x={Number(x)} y={Number(y) + 4} textAnchor="middle" className="p3-player-label">{String(label)}</text></g>)}
-      <text x="26" y="318" className="p3-map-label">{t.teamArea}</text><text x="594" y="318" textAnchor="end" className="p3-map-label">{t.p3Area}</text>
-    </svg>
-    <div className="p3-board-legend"><span><i className="p3-dot p3-dot-p3" />P3</span><span><i className="p3-dot p3-dot-team" />Team members</span><span><i className="p3-dot p3-dot-known" />{t.known}</span><span><i className="p3-dot p3-dot-unknown" />{t.unknown}</span></div>
-    <p className="p3-board-caption">{t.spacing}</p>
-    <div className="p3-step-controls">{STEPS.map((n) => <button type="button" key={n} className={step === n ? "is-active" : ""} aria-pressed={step === n} onClick={() => {}}><b>0{n}</b>{[t.setup, t.info, t.sync, t.reset][n - 1]}</button>)}</div>
-    <p className="p3-step-description">{[t.step1, t.step2, t.step3, t.step4][step - 1]}</p>
-  </div>;
-}
-
 export default function P3ThirdRusher({ language }: { language: Language }) {
   const t = COPY[language];
   const [focus, setFocus] = useState<FocusId>("awareness");
@@ -188,8 +168,7 @@ export default function P3ThirdRusher({ language }: { language: Language }) {
   const [audits, setAudits] = useState(() => readSaved().audits);
   const [copied, setCopied] = useState("");
   useEffect(() => { localStorage.setItem(STORAGE_KEY, JSON.stringify({ drills, audits })); }, [drills, audits]);
-  const focusIndex = FOCUS.findIndex(item => item.id === focus);
-  const focusValues = FOCUS[focusIndex].values;
+  const focusValues = FOCUS.find(item => item.id === focus)!.values;
   const calls = useMemo(() => recipient === "p1" ? [t.p1Call1, t.p1Call2, t.p1Call3] : recipient === "p2" ? [t.p2Call1, t.p2Call2, t.p2Call3] : [t.p4Call1, t.p4Call2, t.p4Call3], [recipient, t]);
   const copyCall = async (value: string) => {
     try { await navigator.clipboard.writeText(value); setCopied(value); }
@@ -208,7 +187,7 @@ export default function P3ThirdRusher({ language }: { language: Language }) {
     <section className="p3-top-grid">
       <article className="p3-card"><div className="p3-card-heading"><div><small>01 / ROLE DNA</small><h3>{t.roleDna}</h3></div><b>{t.fiveAxis}</b></div><Radar language={language}/><p className="p3-helper">{t.roleDnaHelp}</p></article>
       <article className="p3-card"><div className="p3-card-heading"><div><small>02 / MATCH FLOW</small><h3>{t.matchFocus}</h3></div><b>{t.phaseFocus}</b></div>
-        <div className="p3-focus-layout"><div className="p3-donut" style={{ background: "conic-gradient(#9D00FF 0 36%, #5B7CFA 36% 68%, #25B89A 68% 100%)" }} role="img" aria-label="Illustrative attention split"><span>100%<small>Focus</small></span></div><div className="p3-focus-list">{FOCUS.map((item, i) => <button key={item.id} type="button" className={focus === item.id ? "is-active" : ""} onClick={() => setFocus(item.id)}><i className={"p3-dot p3-dot-" + item.id} />{t[item.key]}<b>{[36, 32, 32][i]}%</b></button>)}</div></div>
+        <div className="p3-focus-layout"><div className="p3-donut" style={{ background: "conic-gradient(#9D00FF 0 36%, #5B7CFA 36% 68%, #25B89A 68% 100%)" }} role="img" aria-label="Illustrative attention split"><span>{focusValues[phase]}%<small>{t.focus}</small></span></div><div className="p3-focus-list">{FOCUS.map((item, i) => <button key={item.id} type="button" className={focus === item.id ? "is-active" : ""} onClick={() => setFocus(item.id)}><i className={"p3-dot p3-dot-" + item.id} />{t[item.key]}<b>{[36, 32, 32][i]}%</b></button>)}</div></div>
         <div className="p3-trend-heading"><b>{t.phaseTrend}</b><div className="p3-phase-tabs">{PHASE_KEYS.map((key, i) => <button key={key} type="button" className={phase === i ? "is-active" : ""} aria-pressed={phase === i} onClick={() => setPhase(i)}>{t[key]}</button>)}</div></div>
         <svg className="p3-trend" viewBox="0 0 360 132" role="img" aria-label="Illustrative phase attention trend"><path d="M22 102H338 M22 68H338 M22 34H338" className="p3-trend-grid" /><polyline points="35,78 180,55 325,34" className="p3-trend-line" /><circle cx={[35,180,325][phase]} cy={[78,55,34][phase]} r="7" className="p3-trend-point" /><text x="35" y="122" className="p3-trend-label">{t.early}</text><text x="180" y="122" textAnchor="middle" className="p3-trend-label">{t.mid}</text><text x="325" y="122" textAnchor="end" className="p3-trend-label">{t.endgame}</text></svg>
         <div className="p3-phase-cards"><div><small>{t.official}</small><p>{t.officialText}</p></div><div><small>{t.scrim}</small><p>{t.scrimText}</p></div></div><p className="p3-helper">{t.focusHelp}</p>
