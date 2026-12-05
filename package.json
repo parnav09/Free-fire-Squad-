@@ -52,8 +52,9 @@
     "test:daily-evolution-peer": "node --test scripts/verify-peer-evolution-part-one.mjs scripts/verify-peer-evolution-reports.mjs scripts/verify-peer-evolution-push.mjs scripts/verify-peer-evolution-igl-rubric.mjs scripts/verify-peer-evolution-immutable-snapshots.mjs",
     "test:peer-daily-evolution-visual": "node scripts/run-peer-daily-evolution-visual.mjs",
     "test:mhre": "node --test scripts/verify-mhre-rating-selector.mjs",
-    "test:tactical-lab-ui": "node --test scripts/verify-tactical-lab-ui.mjs scripts/verify-p2-secondary-rusher.mjs scripts/verify-p2-gap-closure.mjs",
-    "test:p1-role-dna": "node --test scripts/verify-p1-role-dna.mjs"
+    "test:tactical-lab-ui": "node --test scripts/verify-tactical-lab-ui.mjs scripts/verify-p2-secondary-rusher.mjs scripts/verify-p2-gap-closure.mjs && npm run test:p3-role-dna",
+    "test:p1-role-dna": "node --test scripts/verify-p1-role-dna.mjs",
+    "test:p3-role-dna": "node --test scripts/verify-p3-role-dna.mjs"
   },
   "dependencies": {
     "@supabase/supabase-js": "2.117.1",
