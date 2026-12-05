@@ -220,15 +220,15 @@ function P2InteractiveWhiteboard({language}:{language:Language}) {
   const boardLine=board===0?"M 70 100 L 160 74 L 250 100 L 160 230 Z":"M 70 100 L 250 100 L 160 230 Z M 160 74 L 160 230";
   return <article className="p2-card p2-wide p2-whiteboard">
     <div className="p2-card-head p2-board-heading">
-      <div><span>03 / TEAM POSITIONING</span><h3>{en?"Interactive Team Coordination Board":"Interactive Team Coordination Board"}</h3><p>{en?"Communication workflow only · no map routes or combat positioning":"Communication workflow only · no map routes or combat positioning"}</p></div>
+      <div><span>03 / TEAM COORDINATION</span><h3>{en?"Interactive Team Coordination Board":"Interactive Team Coordination Board"}</h3><p>{en?"Communication workflow only · no map routes or combat positioning":"Communication workflow only · no map routes or combat positioning"}</p></div>
       <div className="p2-board-counter"><b>4 STEP FLOW</b><em>STEP {step+1} / 4</em></div>
     </div>
     <div className="p2-board-toolbar" role="group" aria-label={en?"Coordination board":"Coordination board"}>
       {boardNames.map((name,index)=><button key={name} type="button" className={board===index?"active":""} aria-pressed={board===index} onClick={()=>{setBoard(index as 0|1);setStep(0);setReplaying(false);}}>{name}</button>)}
     </div>
-    <div className="p2-board-visual-wrap p2-role-map-wrap">
+    <div className="p2-board-visual-wrap p2-coordination-wrap">
       <div className="p2-board-canvas">
-        <svg className="p2-board-svg p2-role-map" viewBox="0 0 320 350" role="img" aria-label={en?"Four-role information handoff diagram":"Four-role information handoff diagram"}>
+        <svg className="p2-board-svg p2-coordination-diagram" viewBox="0 0 320 350" role="img" aria-label={en?"Four-role information handoff diagram":"Four-role information handoff diagram"}>
           <defs><pattern id="p2-role-grid" width="16" height="16" patternUnits="userSpaceOnUse"><path d="M16 0H0V16" className="p2-p1-grid-line"/></pattern></defs>
           <rect width="320" height="350" rx="12" fill="url(#p2-role-grid)"/>
           <rect x="22" y="38" width="276" height="270" rx="15" className="p2-p1-reference"/>
@@ -295,7 +295,7 @@ function CommunicationMix({language,phase,onPhaseChange}:{language:Language;phas
   });
   const explanations=en?[
     "The squad is still establishing its shared plan, so P2's load is lower. The priority is staying connected to P1, checking teammate status and keeping early updates factual.",
-    "More team movement and handoffs increase the need for P2 to confirm P1's readiness, maintain a clear support angle and relay verified changes to Team IGL.",
+    "More team movement and handoffs increase the need for P2 to confirm P1's readiness, keep the shared status current and relay verified changes to Team IGL.",
     "As the match progresses, updates can become more time-sensitive. P2 helps close outdated information, confirm the shared team status and keep the next check-in clear."
   ]:[
     "Squad abhi shared plan establish kar rahi hoti hai, isliye P2 ka load comparatively low hai. Priority hai P1 se connected rehna, teammate status check karna aur factual updates dena.",
