@@ -106,8 +106,8 @@
 .p2-focus-quality>i span{display:block;height:100%;border-radius:inherit;background:#58B88A}
 
 /* P2-specific role geometry and animated 4-step coaching flow */
-.p2-role-map-wrap{grid-template-columns:minmax(0,1fr) 190px}
-.p2-role-map{max-height:420px}
+.p2-coordination-wrap{grid-template-columns:minmax(0,1fr) 190px}
+.p2-coordination-diagram{max-height:420px}
 .p2-p2-links{fill:none;stroke:var(--color-text-secondary);stroke-width:1.7;stroke-dasharray:5 5;opacity:.65}
 .p2-p2-pair-link{fill:none;stroke:#FF6B00;stroke-width:3;stroke-linecap:round;opacity:.8}
 .p2-p2-support-arc{fill:none;stroke:#FF6B00;stroke-width:2;stroke-dasharray:5 5;opacity:.5}
@@ -145,10 +145,10 @@
 .p2-dashboard *{min-width:0;overflow-wrap:anywhere}
 @media(max-width:760px){
   .p2-focus-grid{grid-template-columns:minmax(0,1fr)}
-  .p2-role-map-wrap{grid-template-columns:minmax(0,1fr)}
+  .p2-coordination-wrap{grid-template-columns:minmax(0,1fr)}
   .p2-role-legend{grid-template-columns:repeat(2,minmax(0,1fr))}
   .p2-role-legend>small{grid-column:1/-1}
-  .p2-role-map{max-height:350px}
+  .p2-coordination-diagram{max-height:350px}
 }
 @media(max-width:520px){
   .p2-focus-donut-layout{grid-template-columns:110px minmax(0,1fr);gap:8px}
