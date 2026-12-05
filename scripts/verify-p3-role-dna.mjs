@@ -23,7 +23,8 @@ test("P3 readiness is independently team-scoped and driven by practice plus VOD 
  assert.match(p3,/dnaReadinessHint/);
 });
 test("P3 radar includes 20–100 rings, lavender benchmark, silver dashed readiness and responsive safeguards",()=>{
- for(const token of ["[20, 40, 60, 80, 100]","rgba(167,139,250,.16)","#C4B5FD","#94A3B8","stroke-dasharray:5 4","min-width:0","overflow-wrap:anywhere","@media(max-width:700px)","@media(max-width:390px)","prefers-reduced-motion:reduce"]) assert.ok(css.includes(token),token);
+ assert.ok(p3.includes("[20, 40, 60, 80, 100]"),"20/40/60/80/100 rings");
+ for(const token of ["rgba(167,139,250,.16)","#C4B5FD","#94A3B8","stroke-dasharray:5 4","min-width:0","overflow-wrap:anywhere","@media(max-width:700px)","@media(max-width:390px)","prefers-reduced-motion:reduce"]) assert.ok(css.includes(token),token);
 });
 test("P3 language parity covers labels, impact and coordination signal",()=>{
  assert.match(p3,/en:\s*\{/); assert.match(p3,/hinglish:\s*\{/); assert.doesNotMatch(p3,/[ऀ-ॿ]/);
