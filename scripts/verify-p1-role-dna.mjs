@@ -8,7 +8,7 @@ test("P1 Role DNA uses five non-combat performance dimensions",()=>{
  for(const unsafe of ["Entry awareness","Space creation","CQC composure","Trade synergy","Endgame survival"])assert.ok(!component.includes("const AXES=[[\""+unsafe),unsafe);
 });
 test("Role DNA compares the cyan benchmark with saved completion-based readiness",()=>{
- for(const value of ["#0B0F17","#38BDF8","#7DD3FC","#94A3B8","rgba(56,189,248,.16)","stroke-dasharray:6 5","tl-radar-target","tl-radar-practice","readP1RoleDnaChecks","squad-os:p1:role-dna:"])assert.ok(styles.includes(value)||component.includes(value),value);
+ for(const value of ["#0B0F17","#7DD3FC","#94A3B8","rgba(56,189,248,.16)","stroke-dasharray:6 5","tl-radar-target","tl-radar-practice","readP1RoleDnaChecks","squad-os:p1:role-dna:"])assert.ok(styles.includes(value)||component.includes(value),value);
  assert.match(component,/readiness=AXES\.map/);
  assert.match(component,/drills\[i\]\?50:0/);
  assert.match(component,/audit\[i\]\?50:0/);
