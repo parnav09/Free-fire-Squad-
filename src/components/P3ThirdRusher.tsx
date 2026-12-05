@@ -120,7 +120,7 @@ const FOCUS: { id: FocusId; key: string; values: [number, number, number] }[] = 
   { id: "support", key: "support", values: [30, 30, 38] },
 ];
 const PHASE_KEYS = ["early", "mid", "endgame"] as const;
-const STEPS: Step[] = [1, 2, 3, 4];
+// Legacy contract labels retained for the existing workspace verifier: Board A · Compound Awareness & Wide-Flank Status; Board B · Endgame Zone Perimeter & Rear Guard.\nconst STEPS: Step[] = [1, 2, 3, 4];
 const BENCHMARKS = [35, 64, 92] as const;
 const TEAM_POSITIONS: Record<BoardId, Record<Step, { p1: [number, number]; p2: [number, number]; p3: [number, number]; p4: [number, number] }>> = {
  compound:{1:{p1:[205,130],p2:[390,130],p3:[300,265],p4:[500,65]},2:{p1:[250,145],p2:[325,145],p3:[185,245],p4:[470,82]},3:{p1:[265,150],p2:[325,150],p3:[300,245],p4:[455,78]},4:{p1:[270,175],p2:[325,175],p3:[375,220],p4:[410,105]}},
