@@ -383,7 +383,7 @@ export default function P2SecondaryRusher({language="en"}:{language?:Language}) 
   const t=copy[language], [phase,setPhase]=useP2StoredState<Phase>("squad-os:p2:phase","early"), [recipient,setRecipient]=useP2StoredState<Recipient>("squad-os:p2:recipient","p1");
   const [scores,setScores]=useP2StoredState<number[]>("squad-os:p2:scores",[3,3,3,3,3]), [phaseScores,setPhaseScores]=useP2StoredState<number[]>("squad-os:p2:phase-scores",[3,3,3]);
   const [drills,setDrills]=useP2StoredState<boolean[]>("squad-os:p2:drills",[false,false,false,false,false]), [audit,setAudit]=useP2StoredState<boolean[]>("squad-os:p2:audit",[false,false,false,false,false]), [copied,setCopied]=useState("");
-  const phaseIndex=phaseKeys.indexOf(phase), recipientIndex=(["p1","p3","p4","igl"] as Recipient[]).indexOf(recipient);
+  const recipientIndex=(["p1","p3","p4","igl"] as Recipient[]).indexOf(recipient);
   const copyCall=(value:string)=>{if(navigator.clipboard?.writeText) void navigator.clipboard.writeText(value).then(()=>setCopied(value));};
   const recipients=[t.toP1,t.toP3,t.toP4,t.toIgl];
   const practiceRate=(drills.filter(Boolean).length+audit.filter(Boolean).length)/10;
