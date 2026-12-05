@@ -186,6 +186,7 @@ function P2InteractiveWhiteboard({language}:{language:Language}) {
   ];
   const nodePoints=[[70,100],[160,74],[250,100],[160,230]];
   const statusNodes=step===0?[0,1,2,3]:step===1?[0,1,2,3]:step===2?[1,0,2,3]:[1,0,2,3];
+  const conflict=statuses.includes(0)&&statuses.includes(2);
   const setRoleStatus=(i:number)=>{
     const next=(statuses[i]+1)%4;
     setStatuses(old=>old.map((value,index)=>index===i?next:value));
@@ -249,6 +250,7 @@ function P2InteractiveWhiteboard({language}:{language:Language}) {
         {roleNames.map((name,index)=><button type="button" key={name} className={"p2-p1-role-pill p2-role-pill-"+index} onClick={()=>setRoleStatus(index)}><span className="p2-p1-role-dot"/><span className="p2-p1-role-name">{name}</span><b>{roleNotes[index]}</b><em>{statusLabels[statuses[index]]}</em></button>)}
       </aside>
     </div>
+    {conflict&&<div className="p2-conflict" role="alert">NEEDS CONFIRMATION · {en?"Team status updates conflict; verify the source before sharing.":"Team status updates match nahi kar rahe; share karne se pehle source verify karo."}</div>}
     <div className="p2-p1-steps p2-flow-steps">{steps.map((label,index)=><button type="button" key={label} className={step===index?"active":""} aria-pressed={step===index} onClick={()=>{setStep(index);setReplaying(false);}}><b>{label.slice(0,2)}</b><span>{label.slice(3)}</span></button>)}</div>
     <div className="p2-p2-step-card" aria-live="polite">
       <div className="p2-p2-step-card-head"><div><small>{steps[step]} · {board===0?"BOARD A":"BOARD B"}</small><h4>{stepTitles[step]}</h4></div>
