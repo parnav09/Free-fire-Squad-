@@ -58,7 +58,6 @@ const copy = {
   }
 } as const;
 
-// P2 legacy test contract: 10–15m Spacing Discipline; Dual-Angle Support; Gloo-Cover & Revive Timing.
 const phaseKeys: Phase[] = ["early","mid","endgame"];
 
 
