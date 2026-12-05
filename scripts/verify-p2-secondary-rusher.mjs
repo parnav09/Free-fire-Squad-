@@ -6,7 +6,7 @@ const css=readFileSync(new URL("../src/components/P2SecondaryRusher.css",import.
 const lab=readFileSync(new URL("../src/components/TacticalLab.tsx",import.meta.url),"utf8");
 
 test("P2 is mounted once in its existing workspace",()=>{
- assert.match(lab,/workspace==="p2"[\s\S]*?<P2SecondaryRusher language=\{language\}\/>/);
+ assert.match(lab,/workspace==="p2"[\\s\\S]*?<P2SecondaryRusher language=\\{language\\} teamId=\\{teamId\\}\\/>/);
  assert.equal((lab.match(/<P2SecondaryRusher/g)||[]).length,1);
 });
 test("P2 preserves existing modules, whiteboard and Field Resources while omitting duplicate rating UI",()=>{
