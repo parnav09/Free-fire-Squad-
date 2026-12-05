@@ -85,13 +85,33 @@ export default function PeerDailyEvaluationOperations({client,teamId,onRateTeamm
 
  useEffect(()=>{
   let disposed=false;
-  if(!("serviceWorker" in navigator)||!("PushManager" in window))return;
+  setPushEnabled(false);
+  if(!client||!teamId||!("serviceWorker" in navigator)||!("PushManager" in window))return;
   void navigator.serviceWorker.ready.then(async registration=>{
    const subscription=await registration.pushManager.getSubscription();
-   if(!disposed)setPushEnabled(Boolean(subscription));
-  }).catch(()=>undefined);
+   if(disposed)return;
+   if(!subscription){setPushEnabled(false);return;}
+   // A browser subscription is origin-scoped, not team-scoped. Re-register it
+   // for this signed-in user's active team; otherwise the UI can say Push is
+   // enabled while the server has no endpoint for this team/user pair.
+   const result=await client.functions.invoke("peer-evolution-push",{
+    body:{action:"subscribe",team_id:teamId,subscription:subscription.toJSON()}
+   });
+   if(disposed)return;
+   if(result.error){
+    setPushEnabled(false);
+    setError("Web Push is not registered for this team: "+errorText(result.error));
+    return;
+   }
+   setPushEnabled(true);
+  }).catch(e=>{
+   if(!disposed){
+    setPushEnabled(false);
+    setError("Web Push registration could not be checked: "+errorText(e));
+   }
+  });
   return()=>{disposed=true;};
- },[]);
+ },[client,teamId]);
 
  const enablePush=async()=>{
   if(!client||!teamId)return;
