@@ -168,3 +168,47 @@
  .tactical-lab[data-language="hinglish"] .tl-execution-row{grid-template-columns:minmax(0,1fr)}
  .tactical-lab[data-language="hinglish"] .tl-board-legend{grid-template-columns:minmax(0,1fr)}
 }
+
+
+/* P1-only Match Flow benchmark and team-awareness board upgrade */
+.tactical-lab .tl-phase-metric{min-width:0;color:var(--color-text-muted);font-size:10px;font-weight:850;letter-spacing:.04em;overflow-wrap:anywhere}
+.tactical-lab .tl-phase-benchmark{display:block;width:100%;height:auto;min-width:0;overflow:visible}
+.tactical-lab .tl-phase-node{cursor:pointer;outline:none}
+.tactical-lab .tl-phase-node:focus-visible circle{stroke:var(--color-text-primary);stroke-width:3}
+.tactical-lab .tl-phase-value{fill:var(--color-text-primary);font-size:11px;font-weight:900}
+.tactical-lab .tl-phase-tabs button{display:flex;align-items:center;justify-content:center;gap:6px;flex-wrap:wrap}
+.tactical-lab .tl-phase-tabs button b{color:var(--color-accent);font-size:11px}
+.tactical-lab .tl-phase-explanation{display:grid;gap:7px;min-width:0;padding:12px;border:1px solid var(--color-border-strong);border-radius:11px;background:var(--color-surface-raised)}
+.tactical-lab .tl-phase-explanation>b{font-size:12px;line-height:1.4}
+.tactical-lab .tl-phase-explanation p{margin:0;color:var(--color-text-secondary);font-size:10px;line-height:1.55;overflow-wrap:anywhere}
+.tactical-lab .tl-phase-explanation small{margin-top:3px;color:var(--color-accent);font-size:8px;font-weight:900;letter-spacing:.1em}
+.tactical-lab .tl-node-p1{fill:#E62020}
+.tactical-lab .tl-p1-awareness-cone{fill:rgba(230,32,32,.14);stroke:rgba(230,32,32,.55);stroke-width:1.2}
+.tactical-lab .tl-p1-hero-ring{fill:none;stroke:#E62020;stroke-width:3}
+.tactical-lab .tl-p1-badge{fill:#E62020}
+.tactical-lab .tl-p1-badge-text{fill:#fff;font-size:7px;font-weight:900;letter-spacing:.03em}
+.tactical-lab .tl-board-rear-arc{fill:none;stroke:var(--color-accent-secondary);stroke-width:1.8;stroke-dasharray:4 4;opacity:.9}
+.tactical-lab .tl-legend-p1{border-color:#E62020!important;color:#ffb7b7!important}
+.tactical-lab .tl-flow-actions{display:flex;align-items:center;flex-wrap:wrap;gap:10px;margin-top:10px;min-width:0}
+.tactical-lab .tl-flow-actions button{min-height:44px;padding:0 14px;border:1px solid #E62020;border-radius:10px;background:rgba(230,32,32,.13);color:var(--color-text-primary);font:inherit;font-size:10px;font-weight:850;cursor:pointer}
+.tactical-lab .tl-flow-actions button.is-playing{background:#E62020;color:#fff}
+.tactical-lab .tl-flow-actions span{min-width:0;color:var(--color-text-muted);font-size:9px;line-height:1.4;overflow-wrap:anywhere}
+.tactical-lab .tl-step-details{display:grid;gap:10px;min-width:0;margin-top:12px;padding:13px;border:1px solid var(--color-border-strong);border-radius:12px;background:var(--color-surface-raised)}
+.tactical-lab .tl-step-details>div{display:grid;gap:5px;min-width:0}
+.tactical-lab .tl-step-details small{color:var(--color-accent);font-size:8px;font-weight:900;letter-spacing:.08em;line-height:1.4}
+.tactical-lab .tl-step-details p{margin:0;color:var(--color-text-secondary);font-size:10px;line-height:1.55;overflow-wrap:anywhere}
+.tactical-lab .tl-step-callout{padding:10px;border:1px solid color-mix(in srgb,#E62020 35%,var(--color-border));border-radius:9px;background:color-mix(in srgb,#E62020 6%,var(--color-surface))}
+.tactical-lab .tl-step-callout p{color:var(--color-text-primary)}
+.tactical-lab .tl-board-svg .tl-node{transition:transform .32s ease}
+.tactical-lab .tl-board-svg .tl-p1-hero-ring{filter:drop-shadow(0 0 5px rgba(230,32,32,.38))}
+.tactical-lab .tl-board-caption,.tactical-lab .tl-phase-explanation,.tactical-lab .tl-step-details,.tactical-lab .tl-flow-actions{min-width:0;height:auto;overflow-wrap:anywhere}
+@media(max-width:760px){
+ .tactical-lab .tl-phase-tabs{grid-template-columns:repeat(3,minmax(0,1fr))}
+ .tactical-lab .tl-phase-tabs button{min-height:54px;flex-direction:column;gap:2px;padding:6px 3px;font-size:9px}
+ .tactical-lab .tl-step-details{padding:11px}
+ .tactical-lab .tl-step-controls button{min-width:0;height:auto;min-height:54px;overflow-wrap:anywhere}
+ .tactical-lab .tl-board-legend span{min-width:0;overflow-wrap:anywhere}
+}
+@media(prefers-reduced-motion:reduce){
+ .tactical-lab .tl-board-svg .tl-node,.tactical-lab .tl-phase-node{transition:none}
+}
