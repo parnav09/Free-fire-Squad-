@@ -146,7 +146,7 @@ function P2InteractiveWhiteboard({language}:{language:Language}) {
   const [logOpen,setLogOpen]=useState(false);
   const [snapshotMessage,setSnapshotMessage]=useState("");
   const en=language==="en";
-  const boardNames=en?["Board A · Team Status Handoff","Board B · Endgame Information Review"]:["Board A · Team Status Handoff","Board B · Endgame Information Review"];
+  const boardNames=en?["Board A · Squad Check-In Flow","Board B · Endgame Regroup Sync Flow"]:["Board A · Squad Check-In Flow","Board B · Endgame Regroup Sync Flow"];
   const steps=en?["01 Setup","02 Info Check","03 Sync","04 Reset"]:["01 Setup","02 Info Check","03 Sync","04 Reset"];
   const roleNames=en?["P1 · Primary Status Source","P2 · Secondary Status Relay","P3 · Team Information Support","P4 · Team Awareness Update"]:["P1 · Primary Status Source","P2 · Secondary Status Relay","P3 · Team Information Support","P4 · Team Awareness Update"];
   const roleNotes=en?["Shares current status","YOUR ROLE · P2 · Verifies and relays shared updates","Shares confirmed team information","Shares current awareness status"]:["Current status share karta hai","YOUR ROLE · P2 · Shared update verify aur relay karta hai","Confirmed team info share karta hai","Current awareness status share karta hai"];
@@ -185,7 +185,7 @@ function P2InteractiveWhiteboard({language}:{language:Language}) {
     "P2: “Current update close. Ek point pending hai. Team IGL ke saath next check-in confirm hai.”"
   ];
   const nodePoints=[[70,100],[160,74],[250,100],[160,230]];
-  const statusNodes=step===0?[0,1,2,3]:step===1?[0,1,2,3]:step===2?[1,0,2,3]:[1,0,2,3];
+  const statusNodes=step===0?[0,2,3]:step===1?[0,1,2,3]:step===2?[0,1,2,3]:[1];
   const conflict=statuses.includes(0)&&statuses.includes(2);
   const setRoleStatus=(i:number)=>{
     const next=(statuses[i]+1)%4;
@@ -219,6 +219,19 @@ function P2InteractiveWhiteboard({language}:{language:Language}) {
   };
   const stepTitles=en?["Setup · agree on update ownership","Info Check · verify shared information","Sync · confirm one shared summary","Reset · close and reopen the update cycle"]:["Setup · update ownership clear karo","Info Check · shared info verify karo","Sync · ek shared summary confirm karo","Reset · update cycle close karke next check-in set karo"];
   const boardLine=board===0?"M 70 100 L 160 74 L 250 100 L 160 230 Z":"M 70 100 L 250 100 L 160 230 Z M 160 74 L 160 230";
+  // These are communication links between role labels and shared status checkpoints, not spatial/player movement.
+  const relayEdgesByBoard=board===0?[
+    [{id:"p1-shared",d:"M84 105 L112 151"},{id:"p3-shared",d:"M236 105 L208 151"},{id:"p4-shared",d:"M160 214 L160 190"}],
+    [{id:"shared-p2",d:"M160 150 L160 92"},{id:"p2-igl",d:"M160 92 L160 285"}],
+    [{id:"p2-p1",d:"M145 66 Q105 42 80 86"},{id:"p2-p3",d:"M175 66 Q215 42 240 86"},{id:"p2-p4",d:"M160 92 L160 212"},{id:"p2-igl",d:"M160 92 L160 285"}],
+    [{id:"igl-p2",d:"M160 285 L160 92"},{id:"p2-p1",d:"M145 66 Q105 42 80 86"},{id:"p2-p3",d:"M175 66 Q215 42 240 86"},{id:"p2-p4",d:"M160 92 L160 212"}]
+  ]:[
+    [{id:"p1-p2",d:"M84 95 Q118 58 143 68"},{id:"p3-p2",d:"M236 95 Q202 58 177 68"},{id:"p4-p2",d:"M160 214 L160 92"}],
+    [{id:"p1-shared",d:"M84 105 L112 151"},{id:"p3-shared",d:"M236 105 L208 151"},{id:"p4-shared",d:"M160 214 L160 190"},{id:"shared-p2",d:"M160 150 L160 92"},{id:"p2-igl",d:"M160 92 L160 285"}],
+    [{id:"igl-p2",d:"M160 285 L160 92"},{id:"p2-p1",d:"M145 66 Q105 42 80 86"},{id:"p2-p3",d:"M175 66 Q215 42 240 86"},{id:"p2-p4",d:"M160 92 L160 212"}],
+    [{id:"p2-igl",d:"M160 92 L160 285"},{id:"igl-p1",d:"M150 285 Q90 250 70 115"},{id:"igl-p3",d:"M170 285 Q230 250 250 115"},{id:"igl-p4",d:"M160 285 L160 247"}]
+  ];
+  const activeRelayEdges=relayEdgesByBoard[step];
   return <article className="p2-card p2-wide p2-whiteboard">
     <div className="p2-card-head p2-board-heading">
       <div><span>03 / TEAM COORDINATION</span><h3>{en?"Interactive Team Coordination Board":"Interactive Team Coordination Board"}</h3><p>{en?"Communication workflow only · no map routes or combat positioning":"Communication workflow only · no map routes or combat positioning"}</p></div>
@@ -230,14 +243,15 @@ function P2InteractiveWhiteboard({language}:{language:Language}) {
     <div className="p2-board-visual-wrap p2-coordination-wrap">
       <div className="p2-board-canvas">
         <svg className="p2-board-svg p2-coordination-diagram" viewBox="0 0 320 350" role="img" aria-label={en?"Four-role information handoff diagram":"Four-role information handoff diagram"}>
-          <defs><pattern id="p2-role-grid" width="16" height="16" patternUnits="userSpaceOnUse"><path d="M16 0H0V16" className="p2-p1-grid-line"/></pattern></defs>
+          <title>{boardNames[board]}</title><desc>{en?"Animated arrows show status updates, read-back acknowledgements and team check-ins between role labels.":"Animated arrows sirf status updates, read-back acknowledgement aur team check-ins dikhate hain."}</desc><defs><pattern id="p2-role-grid" width="16" height="16" patternUnits="userSpaceOnUse"><path d="M16 0H0V16" className="p2-p1-grid-line"/></pattern><marker id="p2-flow-arrow" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="5" markerHeight="5" orient="auto"><path d="M0 0 L10 5 L0 10 z" fill="#FF6B00"/></marker></defs>
           <rect width="320" height="350" rx="12" fill="url(#p2-role-grid)"/>
           <rect x="22" y="38" width="276" height="270" rx="15" className="p2-p1-reference"/>
           <text x="160" y="25" textAnchor="middle" className="p2-p1-canvas-label">{board===0?"TEAM STATUS HANDOFF":"ENDGAME INFORMATION REVIEW"}</text>
-          <path d={boardLine} className={"p2-p2-links "+(step===2?"is-active":"")}/>
-          <path d="M160 74 L160 150 M160 230 L160 190 M70 100 L112 170 M250 100 L208 170" className={"p2-p2-pair-link "+(step===1?"is-active":"")}/>
+          <path d={boardLine} className="p2-p2-links"/>
+          {activeRelayEdges.map(edge=><g key={edge.id}><path d={edge.d} className="p2-flow-edge" markerEnd="url(#p2-flow-arrow)"/><path d={edge.d} className="p2-flow-edge-pulse"/><circle r="3.2" className="p2-flow-pulse"><animateMotion dur="1.55s" repeatCount="indefinite" path={edge.d}/></circle></g>)}
           <rect x="105" y="150" width="110" height="40" rx="8" className="p2-p1-hub"/><text x="160" y="166" textAnchor="middle" className="p2-p1-hub-text">SHARED</text><text x="160" y="178" textAnchor="middle" className="p2-p1-hub-text">TEAM STATUS</text>
-          {nodePoints.map(([x,y],index)=><g key={index} className={"p2-p2-node p2-node-clickable p2-role-"+index+(index===1?" is-hero":"")+(statusNodes.includes(index)?" is-current":"")} transform={"translate("+x+" "+y+")"} role="button" tabIndex={0} aria-label={roleNames[index]+" · "+statusLabels[statuses[index]]} onClick={()=>setRoleStatus(index)} onKeyDown={event=>{if(event.key==="Enter"||event.key===" "){event.preventDefault();setRoleStatus(index);}}}>
+          {nodePoints.map(([x,y],index)=><g key={index} className={"p2-p2-node p2-node-clickable p2-role-"+index+" status-"+statuses[index]+(index===1?" is-hero":"")+(statusNodes.includes(index)?" is-current":"")} transform={"translate("+x+" "+y+")"} role="button" tabIndex={0} aria-label={roleNames[index]+" · "+statusLabels[statuses[index]]} onClick={()=>setRoleStatus(index)} onKeyDown={event=>{if(event.key==="Enter"||event.key===" "){event.preventDefault();setRoleStatus(index);}}}>
+            <circle r={index===1?29:22} className="p2-p2-status-ring"/>
             {index===1&&<circle r="25" className="p2-p2-hero-ring"/>}
             <circle r={index===1?17:14} className="p2-p2-node-core"/><text y="4" textAnchor="middle">{["P1","P2","P3","P4"][index]}</text>
           </g>)}
