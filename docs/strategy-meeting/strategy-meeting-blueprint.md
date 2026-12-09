@@ -755,7 +755,7 @@ Every phase must deliver its complete scope: UI, logic, backend where required, 
 - New Strategy Meeting navigation tab.
 - Desktop full label and mobile short label.
 - Map selection screen and approved map gallery.
-- Final map count and exact map list confirmed with the user after asset inventory (do not silently assume six or seven).
+- Seven-map count is user-confirmed; verify the exact seven map names/versions against the supplied originals before locking the asset manifest.
 - Two-mode premium entry UI only: Full Map and Drone View; no separate Aerial Views mode.
 - Seven-map gallery in both modes, with verified map names consistently placed at the bottom-left of each map card.
 - Full Map → select map → full-size editable canvas.
@@ -765,7 +765,7 @@ Every phase must deliver its complete scope: UI, logic, backend where required, 
 - Verified map/location names and spelling manifest.
 - Original-image preservation and separate enhanced derivatives with consistent color grading, natural sharpness/clarity, and readable labels.
 - Image quality review at fit-to-screen and target zoom levels; flag inadequate sources instead of inventing details.
-- Coordinate registration metadata between full-map and area/close-up images wherever cross-view annotation alignment is supported.
+- Coordinate-registration metadata between full-map and Drone View images wherever cross-view annotation alignment is supported.
 - Main canvas.
 - Pan and zoom.
 - Fit to screen.
@@ -1051,7 +1051,7 @@ Every phase briefing must contain:
 - Performance and compatibility considerations.
 - Test plan and objective completion criteria.
 - Dependencies, blockers, assets needed, and decisions required from the user.
-- For Phase 1, the actual map asset inventory and exact paths; which map images and location/close-up images are present or missing; image dimensions/resolution; location-name verification status; image-to-map registration status; and whether the map count has been confirmed.
+- For Phase 1, the actual seven-map asset inventory and exact paths; which full-map and Drone View images are present or missing; image dimensions/resolution; location-label verification status; image-to-map registration status; and confirmation of the exact seven map names/versions.
 - For Phase 1, a before/after sample of the proposed image color grading, contrast, sharpness, and label readability for user review before applying the treatment to the complete asset set.
 - A clear list of possible upgrades, with trade-offs, rather than silently adding them.
 
