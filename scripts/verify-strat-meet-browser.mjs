@@ -60,6 +60,15 @@ try {
   let box = await stage.boundingBox();
   await desktop.mouse.click(box.x + box.width * 0.32, box.y + box.height * 0.34);
   assert.equal(await desktop.locator(".strat-annotation-pin").count(), 1);
+  const pinMarker = desktop.locator(".strat-annotation-pin").first();
+  const pinBefore = await pinMarker.boundingBox();
+  assert.ok(pinBefore);
+  await desktop.mouse.move(pinBefore.x + pinBefore.width / 2, pinBefore.y + pinBefore.height / 2);
+  await desktop.mouse.down();
+  await desktop.mouse.move(pinBefore.x + pinBefore.width / 2 + 28, pinBefore.y + pinBefore.height / 2 + 18, { steps: 3 });
+  await desktop.mouse.up();
+  const pinAfter = await pinMarker.boundingBox();
+  assert.ok(pinAfter && (Math.abs(pinAfter.x - pinBefore.x) > 15 || Math.abs(pinAfter.y - pinBefore.y) > 10), "A selected pin must be draggable to a new map position.");
 
   await desktop.locator('.strat-tool-rail button[title="Assign player"]').click();
   await desktop.locator("#strat-player").selectOption("member-1");
