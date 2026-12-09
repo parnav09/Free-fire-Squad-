@@ -15,6 +15,7 @@ const [app, insights, rubric, training, analytics, blueprint] = await Promise.al
 test("old standalone Evaluation tab is retired while the new Evolution Reworks Studio stays mounted", () => {
   assert.doesNotMatch(app, /section===["']Evaluation["']/);
   assert.doesNotMatch(app, /Evaluation:"Eval"/);
+  assert.doesNotMatch(app, /n==="Evaluation"/);
   assert.ok(app.includes('section==="Evolution"||section==="Rubric Studio"'));
   assert.match(app, /PeerDailyEvaluationWorkspace/);
   assert.match(app, /RubricRoleWeightEditor/);
