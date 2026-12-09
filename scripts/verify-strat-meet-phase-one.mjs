@@ -18,6 +18,16 @@ test("the manifest contains exactly seven distinct original maps", () => {
     ["Alpine", "Bermuda", "Bermuda Remastered", "Kalahari", "Nexterra", "Purgatory", "Solara"].sort(),
   );
   assert.ok(STRAT_MEET_MAPS.every((map) => map.assetType === "original"));
+  const dimensions = Object.fromEntries(STRAT_MEET_MAPS.map((map) => [map.name, `${map.width}x${map.height}`]));
+  assert.deepEqual(dimensions, {
+    Alpine: "1024x1024",
+    Bermuda: "938x938",
+    "Bermuda Remastered": "1024x1024",
+    Kalahari: "1024x1024",
+    Nexterra: "1024x1024",
+    Purgatory: "1000x1000",
+    Solara: "4096x4096",
+  });
 });
 
 test("every bundled image matches its original bytes, encoding, and dimensions manifest", async () => {
