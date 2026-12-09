@@ -49,6 +49,7 @@ export default function StratMeet({ teamId, userId, members, canEdit }: Props) {
   const [pan, setPan] = useState<{ pointerId: number; x: number; y: number; offsetX: number; offsetY: number } | null>(null);
   const pointersRef = useRef(new Map<number, { x: number; y: number }>());
   const pinchRef = useRef<{ distance: number; zoom: number; offsetX: number; offsetY: number; centerX: number; centerY: number } | null>(null);
+  const touchTapRef = useRef<{ pointerId: number; x: number; y: number } | null>(null);
   const stageRef = useRef<HTMLDivElement>(null);
   const imageRef = useRef<HTMLImageElement>(null);
   const viewportRef = useRef<HTMLDivElement>(null);
@@ -361,6 +362,10 @@ export default function StratMeet({ teamId, userId, members, canEdit }: Props) {
                   return;
                 }
                 if (!canEdit) return;
+                if (event.pointerType === "touch") {
+                  touchTapRef.current = { pointerId: event.pointerId, x: event.clientX, y: event.clientY };
+                  return;
+                }
                 if (event.target === event.currentTarget || event.target === imageRef.current) addAnnotation(event);
               }}
               onPointerMove={(event) => {
@@ -397,12 +402,18 @@ export default function StratMeet({ teamId, userId, members, canEdit }: Props) {
                 zoomAt(clamp(zoom * factor, 1, maxZoom), event.clientX, event.clientY);
               }}
               onPointerUp={(event) => {
+                const touchTap = touchTapRef.current;
+                if (touchTap?.pointerId === event.pointerId && pointersRef.current.size === 1 && !pinchRef.current && tool !== "pan" && Math.hypot(event.clientX - touchTap.x, event.clientY - touchTap.y) < 12) {
+                  if (event.target === event.currentTarget || event.target === imageRef.current) addAnnotation(event);
+                }
+                if (touchTap?.pointerId === event.pointerId) touchTapRef.current = null;
                 pointersRef.current.delete(event.pointerId);
                 if (pointersRef.current.size < 2) pinchRef.current = null;
                 if (pan?.pointerId === event.pointerId) setPan(null);
               }}
               onPointerCancel={(event) => {
                 pointersRef.current.delete(event.pointerId);
+                if (touchTapRef.current?.pointerId === event.pointerId) touchTapRef.current = null;
                 pinchRef.current = null;
                 setPan(null);
               }}
