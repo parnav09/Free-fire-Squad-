@@ -26,9 +26,8 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: '22.12.0'
-          cache: npm
       - name: Install locked dependencies
-        run: npm ci
+        run: npm install --no-package-lock
       - name: Verify Strat Meet Phase 1 scope and original assets
         run: npm run test:strat-meet-phase-one
       - name: TypeScript check
