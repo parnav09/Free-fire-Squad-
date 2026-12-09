@@ -53,7 +53,7 @@ export default function StratMeet({ teamId, members, canEdit }: Props) {
   const selectedPlayer = members.find((member) => member.user_id === selectedPlayerId) ?? null;
   const calculateMaxZoom = useCallback(() => {
     if (!map) return 1;
-    const stageWidth = stageRef.current?.getBoundingClientRect().width || 640;
+    const stageWidth = stageRef.current?.clientWidth || 640;
     const sourceWidth = imageRef.current?.naturalWidth || map.width;
     return clamp(sourceWidth / Math.max(1, stageWidth), 1, 4);
   }, [map]);
