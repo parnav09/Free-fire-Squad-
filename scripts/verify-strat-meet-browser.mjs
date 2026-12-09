@@ -131,6 +131,12 @@ try {
     if (viewport.width < 600) {
       assert.notEqual(await page.locator(".strat-mobile-tools").evaluate((node) => getComputedStyle(node).display), "none");
       assert.equal(await page.locator(".strat-tool-rail").evaluate((node) => getComputedStyle(node).display), "none");
+      await page.locator(".strat-mobile-tools button").filter({ hasText: "pin" }).click();
+      const mobileStage = await page.locator(".strat-map-stage").boundingBox();
+      assert.ok(mobileStage);
+      await page.touchscreen.tap(mobileStage.x + mobileStage.width * 0.4, mobileStage.y + mobileStage.height * 0.4);
+      await page.locator(".strat-annotation-pin").waitFor();
+      assert.equal(await page.locator(".strat-annotation-pin").count(), 1, "Touch input must place a marker on the mobile canvas.");
     }
     await context.close();
   }
