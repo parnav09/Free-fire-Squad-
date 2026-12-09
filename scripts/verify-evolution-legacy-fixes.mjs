@@ -12,18 +12,13 @@ const [app, insights, rubric, training, analytics, blueprint] = await Promise.al
   read("../docs/evolution-version-2.md"),
 ]);
 
-test("legacy Daily Evaluation has no P1 or fabricated score defaults", () => {
-  assert.match(app, /const \[evalPlayer,setEvalPlayer\]=useState\(""/);
-  assert.match(app, /const \[evalScores,setEvalScores\]=useState<Record<string,number>>\(\{\}\)/);
-  assert.doesNotMatch(app, /useState\("P1"\)/);
-  assert.doesNotMatch(app, /evalScores,setEvalScores\]=useState<Record<string,number>>\(\{communication:5/);
-  assert.match(app, /evaluationComplete=evaluationKeys\.every/);
-  assert.match(app, /indiaDateISO, indiaDateLabel, millisecondsUntilIndiaMidnight/);
-  assert.match(app, /const \[indiaToday,setIndiaToday\]=useState\(\(\)=>\(\{iso:indiaDateISO\(\),label:indiaDateLabel\(\)\}\)\)/);
-  assert.match(app, /const evalDate=indiaToday\.iso/);
-  assert.match(app, /setIndiaToday\(\{iso:indiaDateISO\(now\),label:indiaDateLabel\(now\)\}\)/);
-  assert.doesNotMatch(app, /function kolkataDateISO/);
-  assert.match(app, /disabled=\{!evalPlayer\|\|!evaluationComplete/);
+test("old standalone Evaluation tab is retired while the new Evolution Reworks Studio stays mounted", () => {
+  assert.doesNotMatch(app, /section===["']Evaluation["']/);
+  assert.doesNotMatch(app, /Evaluation:"Eval"/);
+  assert.ok(app.includes('section==="Evolution"||section==="Rubric Studio"'));
+  assert.match(app, /PeerDailyEvaluationWorkspace/);
+  assert.match(app, /RubricRoleWeightEditor/);
+  assert.match(app, /PeerMyEvolutionDashboard/);
 });
 
 test("evaluation history refresh reads score and private feedback from their own tables", () => {
@@ -88,21 +83,6 @@ test("the master blueprint consistently names every Evolution phase", () => {
   }
   assert.doesNotMatch(blueprint, /Phase [0-9]/);
 });
-
-test("legacy Daily Evaluation cannot create a non-atomic score/feedback partial write", () => {
-  const start = app.indexOf("const saveEvaluation=");
-  const end = app.indexOf("const saveCloudTraining", start);
-  assert.ok(start >= 0 && end > start);
-  const save = app.slice(start, end);
-  assert.doesNotMatch(save, /daily_score_feedback|privatePayload/);
-  assert.match(app, /Private feedback entry is paused/);
-  assert.match(app, /Atomic score \+ feedback submission.*Evolution Phase Four/);
-  assert.match(save, /if\(evalSaving\)return/);
-  assert.match(save, /member\.user_id!==sessionUserId/);
-  assert.match(save, /\.eq\("player_id",evalPlayer\)\.eq\("score_date",evalDate\)/);
-  assert.match(app, /teamMembers\.filter\(m=>m\.status==="active"&&m\.user_id!==sessionUserId\)/);
-});
-
 
 test("team changes and sign-out clear prior-team Evolution records", () => {
   assert.match(app, /setEvalHistory\(\[\]\)/);
