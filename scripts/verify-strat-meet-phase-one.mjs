@@ -86,4 +86,5 @@ test("Strat Meet is registered in the existing application navigation", async ()
   assert.match(app, /"Strat Meet"/);
   assert.match(app, /<StratMeet\s+teamId=/);
   assert.match(app, /section !== "Strat Meet"/);
+  assert.ok(app.includes('const mainNav: Section[] = ["Players", "Tournament", "StratForge", "Tactical Lab", "Assignments"];'), "The five-slot mobile navigation must remain unchanged.");
 });
