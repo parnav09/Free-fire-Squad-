@@ -125,3 +125,37 @@ test("reminder operations are reachable from Settings and removed from the Daily
   assert.match(operations,/Only the Team Owner can change reminder times or enabled slots/);
   assert.match(operations,/settings\.can_edit\|\|saving/);
 });
+
+
+test("mouse can drag the horizontal rail and wheel/trackpad input moves it horizontally", () => {
+  assert.match(selector, /handlePointerDown/);
+  assert.match(selector, /event\.pointerType !== "mouse"/);
+  assert.match(selector, /if \(!drag\.captured\)[\s\S]*?setPointerCapture/);
+  assert.match(selector, /if \(drag\.captured && rail\?\.hasPointerCapture/);
+  assert.match(selector, /handlePointerMove/);
+  assert.match(selector, /startScrollLeft - delta/);
+  assert.match(selector, /onWheel=\{handleWheel\}/);
+  assert.match(selector, /event\.preventDefault\(\)/);
+  assert.match(selector, /rail\.scrollLeft \+= delta/);
+  assert.match(selector, /suppressClickRef/);
+  assert.match(selector, /captured: false/);
+  assert.match(selectorCss, /\.mhre-rail\.is-mouse-dragging/);
+  assert.match(selectorCss, /cursor:grabbing/);
+});
+
+test("mouse drag support does not replace native touch pan or change the committed rating contract", () => {
+  assert.match(selector, /event\.pointerType !== "mouse"/);
+  assert.match(selectorCss, /touch-action:pan-x pan-y/);
+  assert.match(selector, /onPointerCancel=\{handlePointerCancel\}/);
+  assert.match(selector, /centerIndex\(restore\)/);
+  assert.match(selector, /onChange\(String\(safeValue\)\)/);
+  assert.match(selector, /const MIN = 0/);
+  assert.match(selector, /const MAX = 10/);
+});
+
+test("haptic pulses are softened while optional failure-safe feedback remains", () => {
+  assert.match(selector, /navigator\.vibrate\(locked \? 5 : 2\)/);
+  assert.match(selector, /if \(!enabled/);
+  assert.match(selector, /catch \{/);
+  assert.match(selector, /playTick\(sharedAudioContext, soundEnabled/);
+});

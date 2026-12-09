@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import type { CSSProperties, KeyboardEvent } from "react";
+import type { CSSProperties, KeyboardEvent, PointerEvent as ReactPointerEvent, WheelEvent as ReactWheelEvent } from "react";
 import "./MagneticHapticRatingSelector.css";
 
 type Props = {
@@ -18,7 +18,8 @@ let sharedAudioContext: AudioContext | null = null;
 function vibrate(enabled: boolean, locked = false) {
   if (!enabled || typeof navigator === "undefined" || typeof navigator.vibrate !== "function") return;
   try {
-    navigator.vibrate(locked ? [9, 20, 12] : 6);
+    // Short, low-intensity pulses avoid the sharp, repetitive feel of the previous pattern.
+    navigator.vibrate(locked ? 5 : 2);
   } catch {
     // Haptics are an enhancement; selection remains fully functional without them.
   }
@@ -54,6 +55,8 @@ export default function MagneticHapticRatingSelector({
   onChange,
 }: Props) {
   const railRef = useRef<HTMLDivElement>(null);
+  const mouseDragRef = useRef<{ pointerId: number; startX: number; startScrollLeft: number; moved: boolean; captured: boolean } | null>(null);
+  const suppressClickRef = useRef(false);
   const scrollTimerRef = useRef<number | null>(null);
   const suppressTimerRef = useRef<number | null>(null);
   const suppressScrollRef = useRef(false);
@@ -183,6 +186,86 @@ export default function MagneticHapticRatingSelector({
     if (suppressTimerRef.current !== null) window.clearTimeout(suppressTimerRef.current);
   }, []);
 
+  const handlePointerDown = (event: ReactPointerEvent<HTMLDivElement>) => {
+    if (disabled) return;
+    suppressScrollRef.current = false;
+    unlockAudio();
+    // Keep native touch scrolling intact; custom pointer dragging is mouse-only.
+    if (event.pointerType !== "mouse" || event.button !== 0) return;
+    const rail = railRef.current;
+    if (!rail) return;
+    mouseDragRef.current = {
+      pointerId: event.pointerId,
+      startX: event.clientX,
+      startScrollLeft: rail.scrollLeft,
+      moved: false,
+      captured: false,
+    };
+  };
+
+  const handlePointerMove = (event: ReactPointerEvent<HTMLDivElement>) => {
+    const drag = mouseDragRef.current;
+    const rail = railRef.current;
+    if (!drag || !rail || drag.pointerId !== event.pointerId) return;
+    const delta = event.clientX - drag.startX;
+    if (Math.abs(delta) > 3) {
+      drag.moved = true;
+      suppressClickRef.current = true;
+      rail.classList.add("is-mouse-dragging");
+      if (!drag.captured) {
+        try { rail.setPointerCapture(event.pointerId); drag.captured = true; } catch { /* Pointer capture is progressive enhancement. */ }
+      }
+      event.preventDefault();
+    }
+    if (drag.moved) rail.scrollLeft = drag.startScrollLeft - delta;
+  };
+
+  const handlePointerUp = (event: ReactPointerEvent<HTMLDivElement>) => {
+    const drag = mouseDragRef.current;
+    const rail = railRef.current;
+    if (!drag || drag.pointerId !== event.pointerId) return;
+    mouseDragRef.current = null;
+    rail?.classList.remove("is-mouse-dragging");
+    try {
+      if (drag.captured && rail?.hasPointerCapture(event.pointerId)) rail.releasePointerCapture(event.pointerId);
+    } catch { /* Pointer capture may already have been released by the browser. */ }
+    if (drag.moved) {
+      if (scrollTimerRef.current !== null) window.clearTimeout(scrollTimerRef.current);
+      scrollTimerRef.current = window.setTimeout(commit, 180);
+      // A click generated immediately after pointerup is swallowed; reset if no click follows.
+      window.setTimeout(() => { suppressClickRef.current = false; }, 0);
+    }
+  };
+
+  const handlePointerCancel = (event: ReactPointerEvent<HTMLDivElement>) => {
+    const drag = mouseDragRef.current;
+    const rail = railRef.current;
+    if (!drag || drag.pointerId !== event.pointerId) return;
+    mouseDragRef.current = null;
+    rail?.classList.remove("is-mouse-dragging");
+    suppressClickRef.current = true;
+    window.setTimeout(() => { suppressClickRef.current = false; }, 0);
+    const restore = selected ?? 5;
+    setPreview(restore);
+    centerIndex(restore);
+  };
+
+  const handleWheel = (event: ReactWheelEvent<HTMLDivElement>) => {
+    if (disabled) return;
+    const rail = railRef.current;
+    if (!rail) return;
+    const unit = event.deltaMode === 1 ? 16 : event.deltaMode === 2 ? rail.clientWidth : 1;
+    const dx = event.deltaX * unit;
+    const dy = event.deltaY * unit;
+    const delta = Math.abs(dx) > Math.abs(dy) ? dx : dy;
+    if (!delta) return;
+    // Convert a standard vertical mouse wheel into horizontal rating-rail movement;
+    // preserve native horizontal trackpad gestures when they provide the larger delta.
+    event.preventDefault();
+    unlockAudio();
+    rail.scrollLeft += delta;
+  };
+
   const handleScroll = () => {
     if (suppressScrollRef.current) return;
     const nearest = indexFromCenter();
@@ -224,10 +307,15 @@ export default function MagneticHapticRatingSelector({
         aria-valuenow={selected ?? undefined}
         aria-valuetext={selected === null ? "Not rated" : `${selected} out of 10`}
         aria-disabled={disabled}
-        onPointerDown={() => { suppressScrollRef.current = false; unlockAudio(); }}
+        onPointerDown={handlePointerDown}
+        onPointerMove={handlePointerMove}
+        onPointerUp={handlePointerUp}
+        onPointerCancel={handlePointerCancel}
+        onWheel={handleWheel}
         onScroll={handleScroll}
         onKeyDown={handleKeyDown}
         onClick={(event) => {
+          if (suppressClickRef.current) { suppressClickRef.current = false; return; }
           const target = (event.target as HTMLElement).closest<HTMLElement>("[data-rating-index]");
           if (target) choose(Number(target.dataset.ratingIndex));
         }}
