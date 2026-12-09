@@ -229,6 +229,8 @@ export default function MagneticHapticRatingSelector({
     if (drag.moved) {
       if (scrollTimerRef.current !== null) window.clearTimeout(scrollTimerRef.current);
       scrollTimerRef.current = window.setTimeout(commit, 180);
+      // A click generated immediately after pointerup is swallowed; reset if no click follows.
+      window.setTimeout(() => { suppressClickRef.current = false; }, 0);
     }
   };
 
@@ -239,6 +241,7 @@ export default function MagneticHapticRatingSelector({
     mouseDragRef.current = null;
     rail?.classList.remove("is-mouse-dragging");
     suppressClickRef.current = true;
+    window.setTimeout(() => { suppressClickRef.current = false; }, 0);
     const restore = selected ?? 5;
     setPreview(restore);
     centerIndex(restore);
