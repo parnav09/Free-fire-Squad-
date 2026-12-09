@@ -10,10 +10,12 @@ const members = [
 ];
 
 const root = document.getElementById("smoke-root");
-const userId = new URLSearchParams(window.location.search).get("user") || "smoke-user";
+const params = new URLSearchParams(window.location.search);
+const userId = params.get("user") || "smoke-user";
+const canEdit = params.get("readonly") !== "1";
 if (!root) throw new Error("Smoke test mount is missing.");
 ReactDOM.createRoot(root).render(
   <React.StrictMode>
-    <StratMeet teamId="strat-meet-smoke-team" userId={userId} members={members} canEdit />
+    <StratMeet teamId="strat-meet-smoke-team" userId={userId} members={members} canEdit={canEdit} />
   </React.StrictMode>,
 );
