@@ -130,13 +130,15 @@ test("reminder operations are reachable from Settings and removed from the Daily
 test("mouse can drag the horizontal rail and wheel/trackpad input moves it horizontally", () => {
   assert.match(selector, /handlePointerDown/);
   assert.match(selector, /event\.pointerType !== "mouse"/);
-  assert.match(selector, /setPointerCapture/);
+  assert.match(selector, /if \(!drag\.captured\)[\s\S]*?setPointerCapture/);
+  assert.match(selector, /if \(drag\.captured && rail\?\.hasPointerCapture/);
   assert.match(selector, /handlePointerMove/);
   assert.match(selector, /startScrollLeft - delta/);
   assert.match(selector, /onWheel=\{handleWheel\}/);
   assert.match(selector, /event\.preventDefault\(\)/);
   assert.match(selector, /rail\.scrollLeft \+= delta/);
   assert.match(selector, /suppressClickRef/);
+  assert.match(selector, /captured: false/);
   assert.match(selectorCss, /\.mhre-rail\.is-mouse-dragging/);
   assert.match(selectorCss, /cursor:grabbing/);
 });
