@@ -61,6 +61,8 @@ try {
   await desktop.mouse.click(box.x + box.width * 0.32, box.y + box.height * 0.34);
   assert.equal(await desktop.locator(".strat-annotation-pin").count(), 1);
   const pinMarker = desktop.locator(".strat-annotation-pin").first();
+  await pinMarker.click();
+  assert.equal(await desktop.locator(".strat-selected-type").textContent(), "PIN", "Select must open the selected pin editor.");
   const pinBefore = await pinMarker.boundingBox();
   assert.ok(pinBefore);
   await desktop.mouse.move(pinBefore.x + pinBefore.width / 2, pinBefore.y + pinBefore.height / 2);
@@ -198,6 +200,8 @@ try {
   assert.ok(readOnlyStage);
   await readOnlyPage.mouse.click(readOnlyStage.x + readOnlyStage.width / 2, readOnlyStage.y + readOnlyStage.height / 2);
   assert.equal(await readOnlyPage.locator(".strat-annotation").count(), 0, "Read-only members must not add annotations.");
+  await readOnlyPage.locator('[aria-label="Zoom in"]').click();
+  assert.match(await readOnlyPage.locator(".strat-map-stage").getAttribute("style"), /scale\(1\.2\)/, "Read-only members must be able to zoom before panning.");
   await readOnlyPage.locator('.strat-tool-rail button[title="Pan map"]').click();
   const panStage = await readOnlyPage.locator(".strat-map-stage").boundingBox();
   await readOnlyPage.mouse.move(panStage.x + panStage.width / 2, panStage.y + panStage.height / 2);
