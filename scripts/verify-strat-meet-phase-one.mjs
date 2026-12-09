@@ -88,4 +88,10 @@ test("Strat Meet is registered in the existing application navigation", async ()
   assert.match(app, /<StratMeet\s+teamId=/);
   assert.match(app, /section !== "Strat Meet"/);
   assert.ok(app.includes('const mainNav: Section[] = ["Players", "Tournament", "StratForge", "Tactical Lab", "Assignments"];'), "The five-slot mobile navigation must remain unchanged.");
+  assert.match(app, /const \[desktopMore, setDesktopMore\] = useState\(false\)/, "Desktop More must have independent toggle state.");
+  assert.match(app, /aria-expanded=\{desktopMore\}/, "Desktop More must expose its expanded state.");
+  assert.match(app, /\["Strat Meet","Sessions","My Evolution","Rubric Studio","Weekly Review","Player Trends","Analytics","Training Legacy"\]/, "Desktop More must include Strat Meet.");
+  const styles = await read("src/styles.css");
+  assert.match(styles, /\.nav-more-toggle\{[^}]*cursor:pointer/s, "Desktop More must be an interactive control.");
+  assert.match(styles, /\.nav-secondary-visible\{display:flex\}/, "Expanded desktop secondary navigation must be visible.");
 });
