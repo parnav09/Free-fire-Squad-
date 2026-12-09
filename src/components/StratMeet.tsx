@@ -55,7 +55,8 @@ export default function StratMeet({ teamId, members, canEdit }: Props) {
     if (!map) return 1;
     const stageWidth = stageRef.current?.clientWidth || 640;
     const sourceWidth = imageRef.current?.naturalWidth || map.width;
-    return clamp(sourceWidth / Math.max(1, stageWidth), 1, 4);
+    const pixelRatio = Math.max(1, window.devicePixelRatio || 1);
+    return clamp(sourceWidth / Math.max(1, stageWidth * pixelRatio), 1, 4);
   }, [map]);
   const sortedMembers = useMemo(
     () => [...members].sort((a, b) => (a.player_number ?? 99) - (b.player_number ?? 99)),
