@@ -11,6 +11,9 @@ on:
       - 'src/data/stratMeetMaps.ts'
       - 'public/maps/full-map/**'
       - 'scripts/verify-strat-meet-phase-one.mjs'
+      - 'scripts/verify-strat-meet-browser.mjs'
+      - 'tests/strat-meet-smoke.html'
+      - 'tests/strat-meet-smoke.tsx'
       - 'package.json'
       - 'package-lock.json'
       - '.github/workflows/strat-meet-phase-one.yml'
@@ -34,3 +37,16 @@ jobs:
         run: npm run typecheck
       - name: Production bundle check
         run: npx vite build
+      - name: Install Chromium for browser QA
+        run: npx playwright install --with-deps chromium
+      - name: Start the Vite smoke harness
+        run: |
+          npm run dev -- --host 127.0.0.1 > /tmp/strat-meet-vite.log 2>&1 &
+          for attempt in {1..30}; do
+            if curl --fail --silent http://127.0.0.1:5173/tests/strat-meet-smoke.html > /dev/null; then exit 0; fi
+            sleep 1
+          done
+          cat /tmp/strat-meet-vite.log
+          exit 1
+      - name: Browser interaction and responsive checks
+        run: node scripts/verify-strat-meet-browser.mjs
