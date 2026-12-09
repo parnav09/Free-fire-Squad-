@@ -97,7 +97,22 @@ try {
   assert.equal(await desktop.locator(".strat-annotation").count(), 3, "Local draft must survive a page reload.");
 
   await openGallery(desktop);
-  await desktop.locator(".strat-map-card").filter({ hasText: "Bermuda" }).first().click();
+  await desktop.locator(".strat-map-card").filter({ hasText: "Kalahari" }).click();
+  await desktop.waitForFunction(() => {
+    const image = document.querySelector('img[alt="Kalahari original full map"]');
+    return image instanceof HTMLImageElement && image.complete && image.naturalWidth === 1024;
+  });
+  const zoomIn = desktop.locator('[aria-label="Zoom in"]');
+  for (let index = 0; index < 20 && !(await zoomIn.isDisabled()); index += 1) {
+    await zoomIn.click();
+  }
+  assert.equal(await zoomIn.isDisabled(), true, "A 1024px source must stop zooming before the image is enlarged beyond its native pixel density.");
+  const displayedZoom = Number((await desktop.locator(".strat-canvas-toolbar strong").textContent()).replace("%", "")) / 100;
+  const nativeStageWidth = await desktop.locator(".strat-map-stage").evaluate((node) => node.clientWidth);
+  assert.ok(displayedZoom <= 1024 / nativeStageWidth + 0.02);
+
+  await desktop.locator(".strat-back-link").first().click();
+  await desktop.locator(".strat-map-card").filter({ hasText: "Bermuda" }).last().click();
   assert.equal(await desktop.locator(".strat-annotation").count(), 0, "Different maps must not share local drafts.");
 
   for (const viewport of [
