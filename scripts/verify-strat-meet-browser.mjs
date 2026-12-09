@@ -80,12 +80,8 @@ try {
   const playerSize = desktop.getByLabel("Player marker size");
   assert.equal(await playerSize.inputValue(), "1");
   const playerBeforeSize = await playerMarker.boundingBox();
-  await playerSize.evaluate((element) => {
-    const input = element;
-    input.value = "1.6";
-    input.dispatchEvent(new Event("input", { bubbles: true }));
-    input.dispatchEvent(new Event("change", { bubbles: true }));
-  });
+  await playerSize.focus();
+  for (let step = 0; step < 6; step += 1) await playerSize.press("ArrowRight");
   await desktop.waitForFunction(() => document.querySelector('input[aria-label="Player marker size"]')?.value === "1.6");
   const playerAfterSize = await playerMarker.boundingBox();
   assert.ok(playerBeforeSize && playerAfterSize && playerAfterSize.width > playerBeforeSize.width, "Player marker size must be adjustable without changing its map position.");
