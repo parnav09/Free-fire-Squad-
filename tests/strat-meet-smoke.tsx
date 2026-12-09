@@ -13,6 +13,6 @@ const root = document.getElementById("smoke-root");
 if (!root) throw new Error("Smoke test mount is missing.");
 ReactDOM.createRoot(root).render(
   <React.StrictMode>
-    <StratMeet teamId="strat-meet-smoke-team" members={members} canEdit />
+    <StratMeet teamId="strat-meet-smoke-team" userId="smoke-user" members={members} canEdit />
   </React.StrictMode>,
 );
