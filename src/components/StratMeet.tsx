@@ -423,7 +423,8 @@ export default function StratMeet({ teamId, userId, members, canEdit }: Props) {
                     key={item.id}
                     className={`strat-annotation strat-annotation-${item.kind} ${item.kind === "pin" ? "pin-" + (item.pinType ?? "PLAN").toLowerCase() : ""} ${selectedId === item.id ? "is-selected" : ""}`}
                     style={{ left: `${item.x * 100}%`, top: `${item.y * 100}%`, transform: `translate(-50%, -50%) scale(${(item.kind === "player" ? item.size ?? 1 : 1) / zoom})` }}
-                    aria-label={item.kind === "player" ? "Player " + item.label : item.label}
+                    aria-label={item.kind === "player" ? "Player " + item.label : item.kind === "pin" ? (item.pinType ?? "PLAN") + " marker" : item.label}
+                    title={item.kind === "player" ? item.label : item.kind === "pin" ? (item.pinType ?? "PLAN") + " marker" : item.label}
                     onPointerDown={(event) => {
                       event.stopPropagation();
                       if (!canEdit || tool !== "select") return;
@@ -438,7 +439,7 @@ export default function StratMeet({ teamId, userId, members, canEdit }: Props) {
                     onPointerCancel={() => setDrag(null)}
                     onClick={() => setSelectedId(item.id)}
                   >
-                    {item.kind === "text" ? <span className="strat-text-marker">{item.label}</span> : <><i>{item.kind === "player" ? item.label.slice(0, 1).toUpperCase() : "●"}</i><span>{item.kind === "player" ? item.label : item.pinType}</span></>}
+                    {item.kind === "text" ? <span className="strat-text-marker">{item.label}</span> : item.kind === "player" ? (() => { const member = members.find((candidate) => candidate.user_id === item.playerId); const playerTag = member?.player_number ? `P${member.player_number}` : item.label.slice(0, 1).toUpperCase(); return <><i className="strat-player-token">{playerTag}</i><span className="strat-player-name" title={item.label}>{item.label}</span></>; })() : <><i className={`strat-pin-symbol pin-symbol-${(item.pinType ?? "PLAN").toLowerCase()}`} aria-hidden="true">{item.pinType === "HOLD" ? "⬟" : item.pinType === "DANGER" ? "⚠" : "⚑"}</i><span className="strat-pin-caption">{item.pinType === "HOLD" ? "Hold" : item.pinType === "DANGER" ? "Danger" : "Plan"}</span></>}
                   </button>
                 ))}
               </div>
