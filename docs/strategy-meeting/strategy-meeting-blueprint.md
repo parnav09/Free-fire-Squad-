@@ -921,3 +921,55 @@ The feature is a new, independent workspace inside the existing Squad OS design 
 - Future implementation must follow the five phase gates above.
 - Before coding, inspect current repository conventions and verify the current Team Settings IGL source, team roster source, navigation architecture, and Supabase Realtime configuration.
 - User-provided six map images are a prerequisite for final asset integration.
+
+
+# 22. Mandatory Phase-by-Phase Planning and User Approval Workflow
+
+This workflow is mandatory in every new chat and every future implementation session. It overrides any tendency to start coding immediately or to implement multiple phases together.
+
+## 22.1 New-chat continuation rule
+
+When the user says to continue Strat Meet, start from this blueprint and the current state of its PR/implementation branch. Read this document before proposing work. Do not ask the user to paste the blueprint again when it is available in the repository. Briefly state the current phase and its actual status based on repository evidence; never assume a phase is complete merely because it was discussed.
+
+## 22.2 One phase at a time — planning before implementation
+
+For each phase, follow this exact sequence:
+
+1. **Phase briefing first:** Present a detailed, phase-specific plan before writing implementation code. Explain the objective, user-visible screens, UI layout, every included interaction/tool, data flow, local/server responsibilities, permissions, responsive behavior, failure/recovery states, accessibility/touch behavior, tests, dependencies, and explicit exclusions.
+2. **Identify open decisions:** Clearly separate what the blueprint already decides from what still needs the user's choice. Do not quietly make major product or UI decisions on the user's behalf.
+3. **UI proposal and selection:** Before implementing the phase UI, show concrete visual directions/options (for example, Option A / B / C) with concise differences in layout, density, tool placement, and interaction. Ask the user to select one, combine options, or provide their own reference/design. Options must respect the existing Squad OS design system and device requirements; they must not introduce an unrelated redesign.
+4. **Feature upgrade opportunity:** Ask whether the user wants to add, change, or remove anything in this phase. Invite specific feature upgrades and UI/UX refinements. Evaluate proposed additions against performance, complexity, security, mobile usability, and the product's stated exclusions. Explain trade-offs and update the phase plan before implementation.
+5. **Explicit approval gate:** Show the final agreed scope and ask for clear approval to implement that phase. No implementation begins until the user approves. Silence, a request to discuss, or approval of a UI option alone is not implementation approval.
+6. **Implement only the approved phase:** Work only within that phase's agreed scope. Do not start, scaffold, or partially implement later phases. Do not silently add unapproved features.
+7. **Verification and completion report:** Run the relevant automated checks and report exactly what passed, failed, was not run, or remains blocked. Distinguish automated checks from real-device/manual QA. Do not claim Android, tablet, desktop, touch, mouse, or haptic testing unless it was actually performed.
+8. **Phase closeout:** Provide a checklist mapping every phase requirement to implementation evidence and test status. List remaining defects, limitations, deferred items, and any user decisions still needed. Only call the phase complete when its completion gate is genuinely met.
+9. **Next phase only after closeout:** After the current phase is verified and closed, begin the next phase with a fresh detailed briefing and repeat this entire approval workflow. Never auto-advance into implementation of the next phase.
+
+## 22.3 Required phase briefing structure
+
+Every phase briefing must contain:
+- Phase goal and why it exists.
+- Exact in-scope features and out-of-scope items.
+- Screen-by-screen UI proposal for desktop, tablet, and Android/mobile.
+- Concrete UI options for the user to choose or replace with their own design.
+- Interaction details, controls, gestures, states, and empty/error/loading/offline states.
+- Data architecture and security implications, including any schema/RPC/Edge Function/Realtime changes if applicable.
+- Performance and compatibility considerations.
+- Test plan and objective completion criteria.
+- Dependencies, blockers, assets needed, and decisions required from the user.
+- A clear list of possible upgrades, with trade-offs, rather than silently adding them.
+
+## 22.4 Change control and scope protection
+
+- The user may request changes or upgrades during planning. Incorporate accepted changes into the written phase plan before implementation.
+- If a requested addition changes architecture, security, data retention, realtime behavior, or the agreed phase boundary, explain the impact and ask for approval before proceeding.
+- Maintain the existing Squad OS visual identity and navigation. Do not replace the current app UI with a new design system.
+- Do not treat suggestions/options as accepted requirements until the user chooses them.
+- Keep a clear distinction between: (a) blueprint requirements, (b) user-approved phase decisions, (c) implemented work, and (d) verified work.
+- If a new-chat context is incomplete, retrieve the latest blueprint and PR/branch state from GitHub before asking the user to repeat details.
+
+## 22.5 Non-negotiable rule
+
+**Plan → show UI options → collect feature/UI upgrades → finalize scope → obtain explicit approval → implement one phase → verify → close phase → then plan the next phase.**
+
+This sequence is mandatory for Phase 1 through Phase 5. The user must have a meaningful opportunity to shape each phase before implementation begins.
