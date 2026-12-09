@@ -289,7 +289,7 @@ export default function StratMeet({ teamId, userId, members, canEdit }: Props) {
     return (
       <section className="strat-meet">
         <header className="strat-meet-heading strat-gallery-heading">
-          <div><button className="strat-back-link" type="button" onClick={() => setScreen("entry")}>← Back</button><span className="strat-kicker">FULL MAP LIBRARY</span><h2>Choose a map</h2><p>Seven original maps · Full frame preserved</p></div>
+          <div><button className="strat-back-link" type="button" onClick={() => setScreen("entry")}><span className="strat-icon-back" aria-hidden="true" />Back</button><span className="strat-kicker">FULL MAP LIBRARY</span><h2>Choose a map</h2><p>Seven original maps · Full frame preserved</p></div>
           <span className="strat-map-count">07 MAPS</span>
         </header>
         <div className="strat-map-gallery">
@@ -298,7 +298,7 @@ export default function StratMeet({ teamId, userId, members, canEdit }: Props) {
               <span className="strat-map-image-wrap"><img src={item.src} alt={item.name + " full map"} loading="lazy" /></span>
               <span className="strat-map-card-name">{item.name}</span>
               <span className="strat-map-card-meta">{item.width.toLocaleString()} × {item.height.toLocaleString()}</span>
-              <span className="strat-map-open" aria-hidden="true">↗</span>
+              <span className="strat-map-open" aria-hidden="true"><i /></span>
             </button>
           ))}
         </div>
@@ -312,12 +312,12 @@ export default function StratMeet({ teamId, userId, members, canEdit }: Props) {
     <section className="strat-meet strat-workstation">
       <header className="strat-workstation-header">
         <div className="strat-workstation-title">
-          <button className="strat-back-link" type="button" onClick={() => { setScreen("gallery"); setSelectedId(null); }}>← Maps</button>
+          <button className="strat-back-link" type="button" onClick={() => { setScreen("gallery"); setSelectedId(null); }}><span className="strat-icon-back" aria-hidden="true" />Maps</button>
           <div><span className="strat-kicker">FULL MAP WORKSTATION</span><h2>{map.name}</h2></div>
         </div>
         <div className="strat-workstation-actions">
           <span className="strat-save-state"><i/>Local draft</span>
-          <button className="strat-export-button" type="button" onClick={() => void exportPng()}>↓ Export PNG</button>
+          <button className="strat-export-button" type="button" onClick={() => void exportPng()}><span className="strat-icon-export" aria-hidden="true" />Export PNG</button>
         </div>
       </header>
       <div className="strat-workspace-layout">
