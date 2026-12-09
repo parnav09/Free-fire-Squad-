@@ -60,10 +60,9 @@ export default function StratMeet({ teamId, userId, members, canEdit }: Props) {
     if (!map) return 1;
     const stageWidth = stageRef.current?.clientWidth || 640;
     const sourceWidth = imageRef.current?.naturalWidth || map.width;
-    // Keep a little zoom headroom on high-density phones: using the full DPR
-    // as a hard limit made 938px maps effectively impossible to zoom on mobile.
-    const pixelRatio = Math.min(2, Math.max(1, window.devicePixelRatio || 1));
-    return clamp(sourceWidth / Math.max(1, stageWidth * pixelRatio), 1.1, 4);
+    // User-requested workstation ceiling: 300% (3×). Source resolution is
+    // preserved; higher zoom can reveal softness on smaller original maps.
+    return 3;
   }, [map]);
   const clampOffset = useCallback((x: number, y: number, nextZoom: number) => {
     const viewport = viewportRef.current;
