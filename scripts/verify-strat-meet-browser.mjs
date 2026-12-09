@@ -157,8 +157,29 @@ try {
     await context.close();
   }
 
+  const readOnlyContext = await browser.newContext({ viewport: { width: 1280, height: 800 } });
+  const readOnlyPage = await readOnlyContext.newPage();
+  readOnlyPage.on("pageerror", (error) => pageErrors.push(error.message));
+  await readOnlyPage.goto(baseUrl + "?readonly=1", { waitUntil: "networkidle" });
+  await readOnlyPage.locator(".strat-mode-full").click();
+  await readOnlyPage.locator(".strat-map-card").filter({ hasText: "Alpine" }).click();
+  await readOnlyPage.locator(".strat-readonly-note").waitFor();
+  await readOnlyPage.locator('.strat-tool-rail button[title="Add pin"]').click();
+  const readOnlyStage = await readOnlyPage.locator(".strat-map-stage").boundingBox();
+  assert.ok(readOnlyStage);
+  await readOnlyPage.mouse.click(readOnlyStage.x + readOnlyStage.width / 2, readOnlyStage.y + readOnlyStage.height / 2);
+  assert.equal(await readOnlyPage.locator(".strat-annotation").count(), 0, "Read-only members must not add annotations.");
+  await readOnlyPage.locator('.strat-tool-rail button[title="Pan map"]').click();
+  const panStage = await readOnlyPage.locator(".strat-map-stage").boundingBox();
+  await readOnlyPage.mouse.move(panStage.x + panStage.width / 2, panStage.y + panStage.height / 2);
+  await readOnlyPage.mouse.down();
+  await readOnlyPage.mouse.move(panStage.x + panStage.width / 2 + 30, panStage.y + panStage.height / 2 + 20, { steps: 3 });
+  await readOnlyPage.mouse.up();
+  assert.doesNotMatch(await readOnlyPage.locator(".strat-map-stage").getAttribute("style"), /translate\(0px, 0px\)/, "Read-only members must still be able to pan the map.");
+  await readOnlyContext.close();
+
   assert.deepEqual(pageErrors, [], "Browser pages should not throw runtime errors.");
-  console.log("Strat Meet Phase 1 browser checks passed: entry, seven originals, workstation tools, local draft, full-frame PNG, tablet and phone layout.");
+  console.log("Strat Meet Phase 1 browser checks passed: entry, seven originals, workstation tools, drag, local draft privacy, full-frame PNG, read-only access, tablet and phone touch layout.");
 } finally {
   await browser.close();
 }
