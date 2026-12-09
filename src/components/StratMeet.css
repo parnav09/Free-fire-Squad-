@@ -218,7 +218,8 @@ button.strat-mode-card:hover { border-color: rgba(112,216,237,.62); transform: t
   .strat-workstation-actions { width: 100%; justify-content: space-between; }
   .strat-workspace-layout { display: grid; grid-template-columns: minmax(0,1fr); grid-template-rows: minmax(0,1fr) auto; min-height: 0; gap: 8px; }
   .strat-tool-rail { display: none; }
-  .strat-canvas-column { min-height: 0; }
+  .strat-canvas-column { grid-row: 1; min-height: 0; }
+  .strat-properties { grid-row: 2; }
   .strat-map-viewport { min-height: min(56dvh, 540px); }
   .strat-map-stage { width: min(100%, 58dvh, 620px); }
   .strat-properties { max-height: 150px; min-height: 0; overflow: auto; padding: 10px; gap: 8px; }
