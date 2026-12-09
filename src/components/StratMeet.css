@@ -104,8 +104,15 @@ button.strat-mode-card:hover { border-color: rgba(112,216,237,.62); transform: t
   background: rgba(16,27,45,.76);
   font-size: 11px;
   font-weight: 750;
+  gap: 9px;
+  transition: border-color 150ms ease, background 150ms ease, transform 150ms ease;
 }
-.strat-back-link:hover { border-color: rgba(112,216,237,.42); color: #e9fbff; }
+.strat-back-link:hover { border-color: rgba(112,216,237,.42); color: #e9fbff; background: rgba(23,42,64,.92); transform: translateY(-1px); }
+.strat-icon-back { position: relative; display: inline-grid; width: 20px; height: 20px; place-items: center; border: 1px solid rgba(112,216,237,.28); border-radius: 7px; background: rgba(112,216,237,.09); }
+.strat-icon-back::before { content: ""; width: 7px; height: 7px; border-left: 1.8px solid #9ceafa; border-bottom: 1.8px solid #9ceafa; transform: rotate(45deg) translate(1px,-1px); }
+.strat-icon-export { position: relative; display: inline-block; width: 17px; height: 17px; margin-right: 2px; border: 1.7px solid rgba(7,18,26,.7); border-top: 0; border-radius: 0 0 4px 4px; }
+.strat-icon-export::before { content: ""; position: absolute; left: 6px; top: -1px; width: 3px; height: 10px; border-radius: 2px; background: #07121a; }
+.strat-icon-export::after { content: ""; position: absolute; left: 3px; top: 5px; width: 7px; height: 7px; border-right: 2px solid #07121a; border-bottom: 2px solid #07121a; transform: rotate(45deg); }
 .strat-gallery-heading { align-items: center; }
 .strat-map-gallery {
   display: grid;
@@ -142,7 +149,8 @@ button.strat-mode-card:hover { border-color: rgba(112,216,237,.62); transform: t
 .strat-map-image-wrap img { display: block; width: 100%; height: 100%; object-fit: contain; object-position: center; }
 .strat-map-card-name { padding: 2px 3px 0; color: #f0f5ff; font-size: 14px; font-weight: 800; }
 .strat-map-card-meta { padding: 0 3px; color: #8798b3; font-size: 10px; font-variant-numeric: tabular-nums; }
-.strat-map-open { position: absolute; right: 13px; bottom: 17px; color: #8cdeef; font-size: 18px; }
+.strat-map-open { position: absolute; right: 13px; bottom: 17px; display: grid; width: 28px; height: 28px; place-items: center; border: 1px solid rgba(112,216,237,.2); border-radius: 9px; color: #8cdeef; background: rgba(112,216,237,.08); box-shadow: inset 0 1px 0 rgba(255,255,255,.04); }
+.strat-map-open i { width: 7px; height: 7px; border-top: 1.8px solid currentColor; border-right: 1.8px solid currentColor; transform: rotate(45deg); }
 .strat-workstation { gap: 13px; }
 .strat-workstation-header { align-items: center; padding-bottom: 10px; border-bottom: 1px solid rgba(135,160,200,.13); }
 .strat-workstation-title { display: flex; align-items: center; gap: 14px; min-width: 0; }
@@ -151,7 +159,9 @@ button.strat-mode-card:hover { border-color: rgba(112,216,237,.62); transform: t
 .strat-workstation-actions { display: flex; align-items: center; gap: 10px; }
 .strat-save-state { min-height: 28px; border-color: rgba(121,217,178,.2); color: #9be6c5; background: rgba(121,217,178,.06); letter-spacing: 0; text-transform: none; }
 .strat-save-state i { width: 6px; height: 6px; border-radius: 50%; background: #79d9b2; box-shadow: 0 0 10px rgba(121,217,178,.45); }
-.strat-export-button { min-height: 44px; padding: 0 14px; border: 1px solid rgba(112,216,237,.35); border-radius: 10px; color: #07121a; background: linear-gradient(135deg, #a0eaf5, #70d8ed); font-size: 11px; font-weight: 900; white-space: nowrap; }
+.strat-export-button { display: inline-flex; align-items: center; justify-content: center; gap: 9px; min-height: 46px; padding: 0 17px; border: 1px solid rgba(112,216,237,.5); border-radius: 11px; color: #07121a; background: linear-gradient(135deg, #a9eff8, #70d8ed); box-shadow: 0 5px 16px rgba(72,190,215,.14), inset 0 1px 0 rgba(255,255,255,.42); font-size: 11px; font-weight: 900; letter-spacing: .01em; white-space: nowrap; transition: transform 150ms ease, box-shadow 150ms ease, filter 150ms ease; }
+.strat-export-button:hover { transform: translateY(-1px); filter: brightness(1.04); box-shadow: 0 8px 22px rgba(72,190,215,.22), inset 0 1px 0 rgba(255,255,255,.48); }
+.strat-export-button:active { transform: translateY(0); }
 .strat-workspace-layout { display: grid; grid-template-columns: minmax(0,1fr); grid-template-rows: auto minmax(620px, 76vh) auto; gap: 12px; min-width: 0; min-height: 0; }
 .strat-tool-rail { grid-row: 1; display: flex; flex-direction: row; align-items: center; justify-content: flex-start; flex-wrap: wrap; gap: 8px; padding: 8px 10px; border: 1px solid rgba(135,160,200,.16); border-radius: 14px; background: rgba(10,16,29,.92); }
 .strat-tool-rail button { display: flex; min-width: 94px; min-height: 46px; align-items: center; justify-content: center; gap: 8px; padding: 7px 13px; border: 1px solid transparent; border-radius: 10px; color: #aabbd4; background: transparent; font-size: 18px; }
