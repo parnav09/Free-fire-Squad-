@@ -667,6 +667,10 @@ button:disabled,.team-upload-button:has(input:disabled){opacity:.48;cursor:not-a
 .nav-item-muted:hover{background:#0d1728;color:#c9d9f3}
 .nav-count{margin-left:auto;font-size:10px;color:#9f8cff;border:1px solid #342c5b;border-radius:7px;padding:3px 6px}
 .nav-secondary{display:none}
+.nav-more-toggle{display:flex;align-items:center;justify-content:space-between;width:100%;border:0;background:transparent;text-align:left;cursor:pointer;font:inherit;color:#63718e}
+.nav-more-toggle:hover{color:#c9d9f3}
+.nav-more-toggle span{font-size:13px}
+.nav-secondary-visible{display:flex}
 .sidebar{overflow-y:auto;overscroll-behavior:contain}
 .mobile-bottom-nav,.mobile-more-backdrop{display:none}
 button:focus-visible{outline:2px solid #66d7f4!important;outline-offset:2px!important}

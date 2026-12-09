@@ -12,6 +12,7 @@ type Annotation = {
   label: string;
   playerId?: string;
   pinType?: "PLAN" | "HOLD" | "DANGER";
+  size?: number;
 };
 type Member = {
   user_id: string;
@@ -46,6 +47,9 @@ export default function StratMeet({ teamId, userId, members, canEdit }: Props) {
   const [status, setStatus] = useState("");
   const [drag, setDrag] = useState<{ id: string; pointerId: number } | null>(null);
   const [pan, setPan] = useState<{ pointerId: number; x: number; y: number; offsetX: number; offsetY: number } | null>(null);
+  const pointersRef = useRef(new Map<number, { x: number; y: number }>());
+  const pinchRef = useRef<{ distance: number; zoom: number; offsetX: number; offsetY: number; centerX: number; centerY: number } | null>(null);
+  const touchTapRef = useRef<{ pointerId: number; x: number; y: number } | null>(null);
   const stageRef = useRef<HTMLDivElement>(null);
   const imageRef = useRef<HTMLImageElement>(null);
   const viewportRef = useRef<HTMLDivElement>(null);
@@ -56,9 +60,35 @@ export default function StratMeet({ teamId, userId, members, canEdit }: Props) {
     if (!map) return 1;
     const stageWidth = stageRef.current?.clientWidth || 640;
     const sourceWidth = imageRef.current?.naturalWidth || map.width;
-    const pixelRatio = Math.max(1, window.devicePixelRatio || 1);
-    return clamp(sourceWidth / Math.max(1, stageWidth * pixelRatio), 1, 4);
+    // Keep a little zoom headroom on high-density phones: using the full DPR
+    // as a hard limit made 938px maps effectively impossible to zoom on mobile.
+    const pixelRatio = Math.min(2, Math.max(1, window.devicePixelRatio || 1));
+    return clamp(sourceWidth / Math.max(1, stageWidth * pixelRatio), 1.1, 4);
   }, [map]);
+  const clampOffset = useCallback((x: number, y: number, nextZoom: number) => {
+    const viewport = viewportRef.current;
+    const stage = stageRef.current;
+    if (!viewport || !stage) return { x, y };
+    const maxX = Math.max(0, (stage.clientWidth * nextZoom - viewport.clientWidth) / 2);
+    const maxY = Math.max(0, (stage.clientHeight * nextZoom - viewport.clientHeight) / 2);
+    return { x: clamp(x, -maxX, maxX), y: clamp(y, -maxY, maxY) };
+  }, []);
+
+  const zoomAt = useCallback((nextZoom: number, clientX?: number, clientY?: number) => {
+    const viewport = viewportRef.current;
+    if (!viewport) return;
+    const bounds = viewport.getBoundingClientRect();
+    const focusX = clientX ?? bounds.left + bounds.width / 2;
+    const focusY = clientY ?? bounds.top + bounds.height / 2;
+    const centerX = bounds.left + bounds.width / 2;
+    const centerY = bounds.top + bounds.height / 2;
+    const mapX = (focusX - centerX - offset.x) / zoom;
+    const mapY = (focusY - centerY - offset.y) / zoom;
+    const nextOffset = clampOffset(focusX - centerX - mapX * nextZoom, focusY - centerY - mapY * nextZoom, nextZoom);
+    setZoom(nextZoom);
+    setOffset(nextOffset);
+  }, [clampOffset, offset.x, offset.y, zoom]);
+
   const sortedMembers = useMemo(
     () => [...members].sort((a, b) => (a.player_number ?? 99) - (b.player_number ?? 99)),
     [members],
@@ -130,7 +160,7 @@ export default function StratMeet({ teamId, userId, members, canEdit }: Props) {
         setStatus("Choose a team player before placing their marker.");
         return;
       }
-      next = { id: makeId(), kind: "player", x, y, playerId: selectedPlayer.user_id, label: selectedPlayer.display_name };
+      next = { id: makeId(), kind: "player", x, y, playerId: selectedPlayer.user_id, label: selectedPlayer.display_name, size: 1 };
     } else if (tool === "text") {
       const label = textDraft.trim();
       if (!label) {
@@ -191,7 +221,7 @@ export default function StratMeet({ teamId, userId, members, canEdit }: Props) {
         context.fillText(item.label, labelX, labelY);
         return;
       }
-      const radius = Math.max(12, 17 * scale);
+      const radius = Math.max(12, 17 * scale * (item.kind === "player" ? item.size ?? 1 : 1));
       context.beginPath();
       context.arc(x, y, radius, 0, Math.PI * 2);
       context.fillStyle = item.kind === "player" ? "#70d8ed" : item.pinType === "DANGER" ? "#ff8999" : item.pinType === "HOLD" ? "#9b86f4" : "#79d9b2";
@@ -304,7 +334,7 @@ export default function StratMeet({ teamId, userId, members, canEdit }: Props) {
         <div className="strat-canvas-column">
           <div className="strat-canvas-toolbar">
             <span>{tool === "pan" ? "Drag to move the map" : tool === "select" ? "Select a marker to move or edit" : "Tap the map to place your item"}</span>
-            <div><button type="button" aria-label="Zoom out" disabled={zoom <= 1} onClick={() => setZoom((value) => clamp(Number((value - 0.2).toFixed(2)), 1, maxZoom))}>−</button><strong>{Math.round(zoom * 100)}%</strong><button type="button" aria-label="Zoom in" disabled={zoom >= maxZoom - 0.01} onClick={() => setZoom((value) => clamp(Number((value + 0.2).toFixed(2)), 1, maxZoom))}>+</button><button type="button" onClick={() => { setZoom(1); setOffset({ x: 0, y: 0 }); }}>Fit</button></div>
+            <div><button type="button" aria-label="Zoom out" disabled={zoom <= 1} onClick={() => zoomAt(clamp(Number((zoom - 0.2).toFixed(2)), 1, maxZoom))}>−</button><strong>{Math.round(zoom * 100)}%</strong><button type="button" aria-label="Zoom in" disabled={zoom >= maxZoom - 0.01} onClick={() => zoomAt(clamp(Number((zoom + 0.2).toFixed(2)), 1, maxZoom))}>+</button><button type="button" onClick={() => { setZoom(1); setOffset({ x: 0, y: 0 }); pinchRef.current = null; }}>Fit</button></div>
           </div>
           <div className="strat-map-viewport" ref={viewportRef}>
             <div
@@ -312,24 +342,81 @@ export default function StratMeet({ teamId, userId, members, canEdit }: Props) {
               ref={stageRef}
               style={{ transform: `translate(${offset.x}px, ${offset.y}px) scale(${zoom})` }}
               onPointerDown={(event) => {
+                pointersRef.current.set(event.pointerId, { x: event.clientX, y: event.clientY });
+                try { event.currentTarget.setPointerCapture(event.pointerId); } catch { /* Browser may already own the pointer. */ }
+                if (pointersRef.current.size >= 2) {
+                  const points = [...pointersRef.current.values()].slice(0, 2);
+                  const dx = points[1].x - points[0].x;
+                  const dy = points[1].y - points[0].y;
+                  pinchRef.current = {
+                    distance: Math.max(1, Math.hypot(dx, dy)), zoom,
+                    offsetX: offset.x, offsetY: offset.y,
+                    centerX: (points[0].x + points[1].x) / 2,
+                    centerY: (points[0].y + points[1].y) / 2,
+                  };
+                  setPan(null);
+                  return;
+                }
                 if (tool === "pan") {
-                  event.currentTarget.setPointerCapture(event.pointerId);
                   setPan({ pointerId: event.pointerId, x: event.clientX, y: event.clientY, offsetX: offset.x, offsetY: offset.y });
                   return;
                 }
                 if (!canEdit) return;
+                if (event.pointerType === "touch") {
+                  touchTapRef.current = { pointerId: event.pointerId, x: event.clientX, y: event.clientY };
+                  return;
+                }
                 if (event.target === event.currentTarget || event.target === imageRef.current) addAnnotation(event);
               }}
               onPointerMove={(event) => {
+                if (pointersRef.current.has(event.pointerId)) pointersRef.current.set(event.pointerId, { x: event.clientX, y: event.clientY });
+                if (pinchRef.current && pointersRef.current.size >= 2) {
+                  const points = [...pointersRef.current.values()].slice(0, 2);
+                  const dx = points[1].x - points[0].x;
+                  const dy = points[1].y - points[0].y;
+                  const distance = Math.max(1, Math.hypot(dx, dy));
+                  const centerX = (points[0].x + points[1].x) / 2;
+                  const centerY = (points[0].y + points[1].y) / 2;
+                  const viewport = viewportRef.current?.getBoundingClientRect();
+                  if (viewport) {
+                    const base = pinchRef.current;
+                    const nextZoom = clamp(base.zoom * distance / base.distance, 1, maxZoom);
+                    const viewportCenterX = viewport.left + viewport.width / 2;
+                    const viewportCenterY = viewport.top + viewport.height / 2;
+                    const mapX = (base.centerX - viewportCenterX - base.offsetX) / base.zoom;
+                    const mapY = (base.centerY - viewportCenterY - base.offsetY) / base.zoom;
+                    const nextOffset = clampOffset(centerX - viewportCenterX - mapX * nextZoom, centerY - viewportCenterY - mapY * nextZoom, nextZoom);
+                    setZoom(nextZoom);
+                    setOffset(nextOffset);
+                  }
+                  return;
+                }
                 if (pan?.pointerId === event.pointerId) {
-                  const bounds = viewportRef.current?.getBoundingClientRect();
-                  const maxX = bounds ? Math.max(0, (bounds.width * (zoom - 1)) / 2 + 8) : 0;
-                  const maxY = bounds ? Math.max(0, (bounds.height * (zoom - 1)) / 2 + 8) : 0;
-                  setOffset({ x: clamp(pan.offsetX + event.clientX - pan.x, -maxX, maxX), y: clamp(pan.offsetY + event.clientY - pan.y, -maxY, maxY) });
+                  const nextOffset = clampOffset(pan.offsetX + event.clientX - pan.x, pan.offsetY + event.clientY - pan.y, zoom);
+                  setOffset(nextOffset);
                 }
               }}
-              onPointerUp={(event) => { if (pan?.pointerId === event.pointerId) setPan(null); }}
-              onPointerCancel={() => setPan(null)}
+              onWheel={(event) => {
+                event.preventDefault();
+                const factor = event.deltaY < 0 ? 1.12 : 1 / 1.12;
+                zoomAt(clamp(zoom * factor, 1, maxZoom), event.clientX, event.clientY);
+              }}
+              onPointerUp={(event) => {
+                const touchTap = touchTapRef.current;
+                if (touchTap?.pointerId === event.pointerId && pointersRef.current.size === 1 && !pinchRef.current && tool !== "pan" && Math.hypot(event.clientX - touchTap.x, event.clientY - touchTap.y) < 12) {
+                  if (event.target === event.currentTarget || event.target === imageRef.current) addAnnotation(event);
+                }
+                if (touchTap?.pointerId === event.pointerId) touchTapRef.current = null;
+                pointersRef.current.delete(event.pointerId);
+                if (pointersRef.current.size < 2) pinchRef.current = null;
+                if (pan?.pointerId === event.pointerId) setPan(null);
+              }}
+              onPointerCancel={(event) => {
+                pointersRef.current.delete(event.pointerId);
+                if (touchTapRef.current?.pointerId === event.pointerId) touchTapRef.current = null;
+                pinchRef.current = null;
+                setPan(null);
+              }}
             >
               <img ref={imageRef} src={map.src} alt={map.name + " original full map"} draggable={false} onLoad={() => { setStatus(""); const nextLimit = calculateMaxZoom(); setMaxZoom(nextLimit); setZoom((current) => Math.min(current, nextLimit)); }} onError={() => setStatus("This map image could not be loaded.")}/>
               <div className="strat-annotation-layer">
@@ -338,7 +425,7 @@ export default function StratMeet({ teamId, userId, members, canEdit }: Props) {
                     type="button"
                     key={item.id}
                     className={`strat-annotation strat-annotation-${item.kind} ${item.kind === "pin" ? "pin-" + (item.pinType ?? "PLAN").toLowerCase() : ""} ${selectedId === item.id ? "is-selected" : ""}`}
-                    style={{ left: `${item.x * 100}%`, top: `${item.y * 100}%` }}
+                    style={{ left: `${item.x * 100}%`, top: `${item.y * 100}%`, transform: `translate(-50%, -50%) scale(${(item.kind === "player" ? item.size ?? 1 : 1) / zoom})` }}
                     aria-label={item.kind === "player" ? "Player " + item.label : item.label}
                     onPointerDown={(event) => {
                       event.stopPropagation();
@@ -370,7 +457,7 @@ export default function StratMeet({ teamId, userId, members, canEdit }: Props) {
           {tool === "text" && <div className="strat-control-group"><label htmlFor="strat-text">Text label</label><input id="strat-text" value={textDraft} maxLength={48} onChange={(event) => setTextDraft(event.target.value)} placeholder="e.g. Hold this side"/><small>Choose Text, then tap the map.</small></div>}
           {selected && <div className="strat-selected-editor">
             <span className="strat-selected-type">{selected.kind.toUpperCase()}</span>
-            {selected.kind === "text" ? <label>Label<input value={selected.label} maxLength={48} onChange={(event) => updateSelected({ label: event.target.value })}/></label> : selected.kind === "pin" ? <label>Pin type<select value={selected.pinType ?? "PLAN"} onChange={(event) => updateSelected({ pinType: event.target.value as Annotation["pinType"], label: event.target.value })}><option value="PLAN">Plan</option><option value="HOLD">Hold</option><option value="DANGER">Danger</option></select></label> : <label>Player<select value={selected.playerId ?? ""} onChange={(event) => { const member = members.find((item) => item.user_id === event.target.value); updateSelected({ playerId: member?.user_id, label: member?.display_name ?? selected.label }); }}><option value="">Choose player</option>{sortedMembers.map((member) => <option key={member.user_id} value={member.user_id}>{member.display_name}</option>)}</select></label>}
+            {selected.kind === "text" ? <label>Label<input value={selected.label} maxLength={48} onChange={(event) => updateSelected({ label: event.target.value })}/></label> : selected.kind === "pin" ? <label>Pin type<select value={selected.pinType ?? "PLAN"} onChange={(event) => updateSelected({ pinType: event.target.value as Annotation["pinType"], label: event.target.value })}><option value="PLAN">Plan</option><option value="HOLD">Hold</option><option value="DANGER">Danger</option></select></label> : <><label>Player<select value={selected.playerId ?? ""} onChange={(event) => { const member = members.find((item) => item.user_id === event.target.value); updateSelected({ playerId: member?.user_id, label: member?.display_name ?? selected.label }); }}><option value="">Choose player</option>{sortedMembers.map((member) => <option key={member.user_id} value={member.user_id}>{member.display_name}</option>)}</select></label><label>Marker size<input aria-label="Player marker size" type="range" min="0.6" max="1.6" step="0.1" value={selected.size ?? 1} onChange={(event) => updateSelected({ size: Number(event.target.value) })}/><small>{Math.round((selected.size ?? 1) * 100)}%</small></label></>}
             <button type="button" className="strat-delete-button" onClick={removeSelected}>Remove item</button>
           </div>}
           {!selected && <div className="strat-empty-properties"><span>⌖</span><p>Select a tool, then tap the map to add a marker.</p></div>}

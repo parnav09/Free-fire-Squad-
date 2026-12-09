@@ -61,6 +61,8 @@ try {
   await desktop.mouse.click(box.x + box.width * 0.32, box.y + box.height * 0.34);
   assert.equal(await desktop.locator(".strat-annotation-pin").count(), 1);
   const pinMarker = desktop.locator(".strat-annotation-pin").first();
+  await pinMarker.click();
+  assert.equal(await desktop.locator(".strat-selected-type").textContent(), "PIN", "Select must open the selected pin editor.");
   const pinBefore = await pinMarker.boundingBox();
   assert.ok(pinBefore);
   await desktop.mouse.move(pinBefore.x + pinBefore.width / 2, pinBefore.y + pinBefore.height / 2);
@@ -75,6 +77,16 @@ try {
   box = await stage.boundingBox();
   await desktop.mouse.click(box.x + box.width * 0.48, box.y + box.height * 0.46);
   assert.equal(await desktop.locator(".strat-annotation-player").count(), 1);
+  const playerMarker = desktop.locator(".strat-annotation-player").first();
+  await playerMarker.click();
+  const playerSize = desktop.getByLabel("Player marker size");
+  assert.equal(await playerSize.inputValue(), "1");
+  const playerBeforeSize = await playerMarker.boundingBox();
+  await playerSize.focus();
+  for (let step = 0; step < 6; step += 1) await playerSize.press("ArrowRight");
+  await desktop.waitForFunction(() => document.querySelector('input[aria-label="Player marker size"]')?.value === "1.6");
+  const playerAfterSize = await playerMarker.boundingBox();
+  assert.ok(playerBeforeSize && playerAfterSize && playerAfterSize.width > playerBeforeSize.width, "Player marker size must be adjustable without changing its map position.");
 
   await desktop.locator('.strat-tool-rail button[title="Add text"]').click();
   await desktop.locator("#strat-text").fill("North Hold");
@@ -147,12 +159,31 @@ try {
       assert.equal(await page.locator(".strat-tool-rail").evaluate((node) => getComputedStyle(node).display), "none");
       assert.equal(await page.locator('[aria-label="Zoom in"]').isDisabled(), false, "The 4096px Solara original must retain useful zoom on a high-density phone viewport.");
       await page.locator('[aria-label="Zoom in"]').click();
+      const beforePinch = Number((await page.locator(".strat-canvas-toolbar strong").textContent()).replace("%", ""));
+      const mobileCanvas = await page.locator(".strat-map-stage").boundingBox();
+      assert.ok(mobileCanvas);
+      const cdp = await context.newCDPSession(page);
+      const centerX = mobileCanvas.x + mobileCanvas.width / 2;
+      const centerY = mobileCanvas.y + mobileCanvas.height / 2;
+      await cdp.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [{ x: centerX - 22, y: centerY, id: 1 }, { x: centerX + 22, y: centerY, id: 2 }] });
+      await cdp.send("Input.dispatchTouchEvent", { type: "touchMove", touchPoints: [{ x: centerX - 68, y: centerY, id: 1 }, { x: centerX + 68, y: centerY, id: 2 }] });
+      await cdp.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
+      await cdp.detach();
+      const afterPinch = Number((await page.locator(".strat-canvas-toolbar strong").textContent()).replace("%", ""));
+      assert.ok(afterPinch > beforePinch, "Two-finger pinch must zoom the map in on Android-sized touch viewports.");
       await page.locator(".strat-mobile-tools button").filter({ hasText: "pin" }).click();
       const mobileStage = await page.locator(".strat-map-stage").boundingBox();
       assert.ok(mobileStage);
       await page.touchscreen.tap(mobileStage.x + mobileStage.width * 0.4, mobileStage.y + mobileStage.height * 0.4);
       await page.locator(".strat-annotation-pin").waitFor();
       assert.equal(await page.locator(".strat-annotation-pin").count(), 1, "Touch input must place a marker on the mobile canvas.");
+      await page.locator(".strat-mobile-tools button").filter({ hasText: "player" }).click();
+      await page.locator("#strat-player").selectOption("member-1");
+      const playerCanvas = await page.locator(".strat-map-stage").boundingBox();
+      assert.ok(playerCanvas);
+      await page.touchscreen.tap(playerCanvas.x + playerCanvas.width * 0.58, playerCanvas.y + playerCanvas.height * 0.62);
+      await page.locator(".strat-annotation-player").waitFor();
+      assert.equal(await page.locator(".strat-annotation-player").count(), 1, "Mobile player selection and placement must work after choosing a roster member.");
     }
     await context.close();
   }
@@ -169,6 +200,8 @@ try {
   assert.ok(readOnlyStage);
   await readOnlyPage.mouse.click(readOnlyStage.x + readOnlyStage.width / 2, readOnlyStage.y + readOnlyStage.height / 2);
   assert.equal(await readOnlyPage.locator(".strat-annotation").count(), 0, "Read-only members must not add annotations.");
+  await readOnlyPage.locator('[aria-label="Zoom in"]').click();
+  assert.match(await readOnlyPage.locator(".strat-map-stage").getAttribute("style"), /scale\(1\.2\)/, "Read-only members must be able to zoom before panning.");
   await readOnlyPage.locator('.strat-tool-rail button[title="Pan map"]').click();
   const panStage = await readOnlyPage.locator(".strat-map-stage").boundingBox();
   await readOnlyPage.mouse.move(panStage.x + panStage.width / 2, panStage.y + panStage.height / 2);

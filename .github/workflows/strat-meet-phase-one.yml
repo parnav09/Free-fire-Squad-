@@ -4,6 +4,7 @@ on:
   push:
     branches:
       - feat/strat-meet-phase-1
+      - fix/strat-meet-phase-1-zoom-player-markers
     paths:
       - 'src/App.tsx'
       - 'src/components/StratMeet.tsx'
