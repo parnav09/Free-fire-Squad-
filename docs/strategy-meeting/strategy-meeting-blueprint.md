@@ -11,7 +11,7 @@
 
 # 1. Product Vision
 
-Strat Meet is a universal, real-time, Free Fire map-based strategy workspace for every Squad OS team. The Owner or the team's already-assigned IGL selects one of the six built-in Free Fire maps, marks the plan directly on the map, and explains it to the entire team.
+Strat Meet is a universal, real-time, Free Fire map-based strategy workspace for every Squad OS team. The Owner or the team's already-assigned IGL selects one of the seven confirmed built-in Free Fire maps, marks the plan directly on the map, and explains it to the entire team.
 
 As the Presenter adds or changes a pin, route, zone, shape, label, or drawing, the same change should appear on all connected team members' screens with the lowest practical latency.
 
@@ -20,7 +20,7 @@ This is a visual briefing board, not a coaching course, voice-calling product, t
 ## Core principles
 
 1. Universal across teams and player-role configurations.
-2. Six built-in Free Fire map assets supplied by the user.
+2. Seven built-in Free Fire map assets supplied by the user, with the exact map list verified against supplied originals.
 3. IGL is read automatically from existing Team Settings.
 4. Owner and IGL cannot edit simultaneously; one Presenter at a time.
 5. All authorized team members see the same live board.
@@ -74,9 +74,16 @@ Only one person can edit the shared board at a time.
 - A second editor must never silently overwrite the active Presenter.
 - Enforce the lock server-side; disabling a frontend button is not sufficient.
 
-# 4. Six-Map Free Fire Library
+# 4. Seven-Map Library — Full Map and Drone View
 
-The app will contain exactly six built-in map slots for this scope. The user will provide the six map images. Do not invent or add a seventh map or substitute maps from another game.
+The agreed top-level map experience has exactly **two modes**:
+
+1. **Full Map**
+2. **Drone View**
+
+There is no separate Aerial Views mode or third top-level tab. Aerial-style overhead images are included within Drone View because they are part of the same static overhead-image family. The user has confirmed a seven-map gallery; the exact seven map identities and variants must still be verified against the supplied assets before the manifest is locked. Bermuda and Bermuda Remastered remain separate entries if both are included in the confirmed set.
+
+All map and location images are user-supplied app-bundled static assets, not Supabase Storage uploads.
 
 Suggested static asset structure:
 
@@ -86,85 +93,83 @@ Suggested static asset structure:
 - `public/maps/map-04`
 - `public/maps/map-05`
 - `public/maps/map-06`
+- `public/maps/map-07`
 
-These are app-bundled assets, not Supabase Storage uploads.
+Use stable map IDs and a manifest rather than relying on folder order or display names.
 
-## Map selection screen
+## Premium two-mode entry screen
 
-Each map tile needs:
-- A visual thumbnail generated from the approved map image asset.
-- The verified map name (for example, Bermuda and Bermuda Remastered remain separate entries).
-- Select action, clear selected state, correct aspect ratio, and loading placeholder.
-- Consistent preview crop and readable map title.
-- A clear selected state that does not depend on color alone.
+On opening Strat Meet, show two premium mode cards/tabs only:
 
-Selecting a map opens its full-map workspace. The gallery must use the approved image assets bundled with the app, not generic search thumbnails or stale placeholder images.
+- **Full Map**
+- **Drone View**
 
-### Map and location discovery flow
+The screen must feel like a polished part of the existing Squad OS product, not a generic image gallery. Preserve Squad OS's dark visual identity, existing design tokens, typography, spacing, card treatment, and interaction language. Use restrained depth, clear hierarchy, refined borders/surfaces, deliberate active/pressed states, and subtle motion only where it improves feedback. Do not introduce unrelated colors, oversized hero text, decorative clutter, or a third mode.
 
-The intended user flow is:
+The two mode choices must remain easy to understand and comfortably tappable on Android, while scaling cleanly across phone, tablet, laptop, and desktop.
 
-1. **Select Map:** Show the approved map gallery. The user selects a map such as Bermuda or Bermuda Remastered.
-2. **Full Map:** Open the complete, permanent/base map image first. Do not default to a seasonal/event variant unless that exact variant is explicitly approved as a separate map asset.
-3. **Select Area:** Let the user find an area by its verified location name through a searchable location list/search field. Examples may include Peak, Clock Tower, Factory, and other names only when verified against the supplied reference for that map.
-4. **Automatic Area Preview:** Selecting a location name automatically opens the matching area image preview. The user should not have to browse folders or manually paste an image.
-5. **Choose View:** Offer:
-   - **Full Map** — the complete map image.
-   - **Area View** — a larger view of the selected named location.
-   - **Close-up / Drone-style View** — a detailed, static overhead image of the selected location, not a simulated 3D camera or live drone.
-6. **Explain Strategy:** Open the chosen image in the same annotation workspace so the Presenter can place player positions, routes, zones, arrows, labels, and tactical drawings.
-7. **Return / Switch View:** Keep a clear path such as `Bermuda → Peak → Close-up` and allow switching back to Area View or Full Map without losing the strategy work.
+## Full Map flow
 
-### Location navigation and visual behavior
+1. **Open Full Map:** Show all seven confirmed map cards together in one responsive gallery.
+2. Each card displays the approved full-map image, with the verified map name anchored consistently at the bottom-left corner.
+3. Keep image crops consistent across cards without stretching or distorting map geography. Preserve enough detail to recognize each map.
+4. **Select a map:** Tapping a card opens that map's full-size image in the editable strategy canvas.
+5. The Presenter can pan and zoom the map and use the same annotation workspace for player positions, routes, zones, arrows, labels, symbols, and tactical drawings.
 
-- Location discovery is name-based, not based on copying Garena's numbered hotspot/numbered-marker navigation.
-- Do not display Garena-style numbered location hotspots as the primary area selector. The app may still offer numbered tactical markers as a separate annotation tool.
-- Show a small, clear image preview when a location name is selected; tapping/opening it enters the larger working canvas.
-- Search and location lists must be keyboard-, mouse-, touch-, and Android-friendly.
-- The location list must be specific to the selected map. Never mix Bermuda and Bermuda Remastered location names or images.
-- The same location name can have different image assets per map/version; key assets by map ID plus location ID, not by name alone.
-- If a location has no verified dedicated close-up image, show the best available approved area crop and label its view honestly. Never fabricate a detailed view from a low-resolution thumbnail.
-- When switching between Full Map, Area View, and Close-up, preserve annotations where a verified image-to-map coordinate registration exists. Each area asset must include mapping metadata (crop bounds or an equivalent transform) to map its coordinates back to the canonical full-map coordinate space. If registration is unavailable, treat that view as a separate view and do not pretend markers are spatially aligned across views.
+## Drone View flow
 
-### Image asset preparation and quality
+1. **Open Drone View:** Show the same seven-map selection gallery, using the map's approved Drone View preview where available.
+2. **Select a map:** Tapping a map such as Bermuda opens a dedicated gallery containing all available Drone View images belonging only to that map.
+3. Include both close-up and wider aerial-style static overhead images in this one Drone View collection. Do not split them into a separate Aerial mode or duplicate the same image under artificial categories.
+4. Show all available verified area images for the selected map together. The number of images may differ by map; do not force equal counts or create placeholders that look like real assets.
+5. Each image card must show the verified place/location name in a consistent bottom-corner label (default bottom-left; use bottom-right only when the left corner would obscure important map detail). Keep the label readable with a subtle translucent dark backing and sufficient contrast.
+6. The place-name label must not cover important buildings, roads, landmarks, or tactical details. Keep the label as a UI overlay/metadata where possible; do not permanently paint text onto or degrade the original source image.
+7. Tapping an image opens it in a larger canvas using the same annotation tools as Full Map. The user can pan and zoom while explaining the strategy.
 
-The user will provide the map and area/close-up source images. These user-provided files are the visual source of truth for final asset preparation unless the user explicitly approves another source.
+## Location naming and asset verification
+
+- Verify every displayed map and location name against the exact user-supplied image/reference and map version.
+- Maintain a map-specific manifest with stable map IDs, location IDs, verified display names, aliases/search terms where useful, asset paths, view type, dimensions, and coordinate-registration metadata.
+- Do not require a separate list of every place name as the primary Drone View navigation. The selected map's image gallery is the area-discovery interface.
+- Never mix images or place names from Bermuda and Bermuda Remastered.
+- If a location name is uncertain, mark it unverified and ask the user; never invent a label.
+- Do not fabricate missing views, use old web thumbnails, or make low-resolution images appear like genuine close-ups.
+
+## Annotation alignment between views
+
+- Full Map and Drone View images use the same annotation workspace and tool vocabulary.
+- Store annotations in normalized coordinates relative to the active image/view.
+- Preserve or transform annotation positions between a full map and a Drone View image only when verified image-to-map registration metadata exists (crop bounds or an equivalent transform).
+- If registration is unavailable, treat that Drone View image as its own canvas and do not imply that annotations automatically align across views.
+
+## Image asset preparation and quality
+
+The user-provided original map and Drone View images are the visual source of truth.
 
 For each supplied image:
 - Keep the original file unchanged as the archival source.
 - Create a separate optimized presentation derivative for the app.
-- Apply restrained color grading, sharper but natural contrast, clarity/sharpness, and improved label readability.
-- Balance terrain, water, buildings, roads, and map labels without changing their actual geography or tactical meaning.
-- Keep text and location labels crisp; do not paint over, invent, or silently rename map locations.
-- Avoid over-saturation, crushed shadows, halos, artificial textures, or excessive sharpening.
-- Preserve the source aspect ratio and sufficient resolution for the intended zoom level.
-- Create consistent visual treatment across all maps so the gallery and map workspace feel like one product.
-- Do not use AI-generated detail to invent buildings, roads, landmarks, or map geometry. If a source is too small or blurry for a reliable close-up, flag it and request a better source rather than fabricating detail.
-- Keep map imagery separate from strategy annotations so color grading never bakes tactical pins/routes into the base image.
+- Apply restrained, consistent color grading, balanced contrast, natural clarity/sharpness, and readable labels without changing the actual geography or tactical meaning.
+- Preserve terrain, water, buildings, roads, landmarks, and map labels.
+- Avoid over-saturation, crushed shadows, halos, artificial textures, excessive sharpening, or invented detail.
+- Preserve source aspect ratio and sufficient resolution for the intended zoom level.
+- Do not use AI-generated detail to invent buildings, roads, landmarks, or map geometry. If a source is too small or blurry for a reliable close-up, flag it and request a better source.
+- Keep map imagery separate from strategy annotations so image processing never bakes tactical pins/routes into the base image.
+- Present a sample original/enhanced pair to the user and obtain approval of the visual treatment before batch-processing the full asset set.
 
-### Location-name verification
+## Seven-map asset decision gate
 
-- Verify names and spelling against the exact supplied map image/reference for that map/version.
-- Maintain a map-specific location manifest containing stable location IDs, display names, aliases/search terms, image asset paths, and view/coordinate metadata.
-- Do not copy labels from an old Bermuda image into a newer Bermuda layout.
-- Do not infer that a location is unchanged just because its name remains the same.
-- If a name, boundary, or layout is uncertain, mark it as unverified in the asset inventory and ask the user before shipping it.
-- Never invent missing location names.
-
-### Map count decision gate
-
-The existing blueprint specifies exactly six built-in map slots, while the official Garena directory previously reviewed exposed seven map entries. Do not silently omit a map or expand the scope. During Phase 1 asset inventory, list every map image actually supplied, compare it with the intended map gallery, and ask the user to confirm the final map set/count before implementation. Bermuda and Bermuda Remastered must remain separate if both are approved.
+The user has specified a seven-map gallery. Phase 1 must inventory the supplied assets and confirm the exact seven map names/versions, including whether Bermuda and Bermuda Remastered are separate entries. If fewer than seven usable full-map assets are available, report the missing maps and request the relevant originals; do not silently reduce the gallery or fill gaps with unrelated/old imagery. Drone View coverage is allowed to vary by map and must reflect only the images actually supplied and verified.
 
 ## Asset requirements
 
-- Preserve original image quality and aspect ratio.
-- Avoid unnecessary compression.
+- Preserve original image quality and aspect ratio; avoid unnecessary compression.
 - Maintain enough resolution to inspect buildings and small map details when zoomed.
-- Decode only the selected map where practical to reduce mobile memory use.
-- Keep map image and user-created strategy data as separate objects.
-- Bundle approved map and area images as static app assets; do not upload them to Supabase Storage.
+- Decode only the selected map and its relevant Drone View assets where practical to reduce mobile memory use.
+- Keep map images and user-created strategy data as separate objects.
+- Bundle approved map and Drone View images as static app assets; do not upload them to Supabase Storage.
 - Keep source originals and app-optimized derivatives clearly separated.
-- Include a manifest that links each map, location name, view type, image path, and coordinate-registration metadata.
+- Include a manifest linking each map, verified location name, view type, image path, dimensions, and coordinate-registration metadata.
 
 # 5. Responsive Workspace Design
 
@@ -751,11 +756,12 @@ Every phase must deliver its complete scope: UI, logic, backend where required, 
 - Desktop full label and mobile short label.
 - Map selection screen and approved map gallery.
 - Final map count and exact map list confirmed with the user after asset inventory (do not silently assume six or seven).
-- Static full-map, area, and close-up image asset integration.
-- Full Map → Select Area by name → automatic image preview → Choose View flow.
-- Full Map, Area View, and Close-up / Drone-style static overhead view.
-- Map-specific searchable location list; no Garena-style numbered hotspot navigation.
-- Small image preview on location selection and a larger selected-image working canvas.
+- Two-mode premium entry UI only: Full Map and Drone View; no separate Aerial Views mode.
+- Seven-map gallery in both modes, with verified map names consistently placed at the bottom-left of each map card.
+- Full Map → select map → full-size editable canvas.
+- Drone View → select map → gallery of all available close-up and wider aerial-style static overhead images for that map.
+- Verified place-name label on each Drone View image, bottom-left by default or bottom-right when needed to avoid covering map detail.
+- Consistent, responsive image-card sizing and premium Squad OS styling across phone, tablet, laptop, and desktop.
 - Verified map/location names and spelling manifest.
 - Original-image preservation and separate enhanced derivatives with consistent color grading, natural sharpness/clarity, and readable labels.
 - Image quality review at fit-to-screen and target zoom levels; flag inadequate sources instead of inventing details.
@@ -785,7 +791,7 @@ Every phase must deliver its complete scope: UI, logic, backend where required, 
 **Logic**
 - Map asset manifest.
 - Map-specific location manifest and name search/index.
-- Full-map/area/close-up view manifest.
+- Full-map and per-map Drone View asset manifest, including verified location labels and optional image-to-map registration.
 - Normalized map coordinates.
 - Image-to-canonical-map coordinate registration metadata where available.
 - Local draft model.
@@ -795,7 +801,7 @@ Every phase must deliver its complete scope: UI, logic, backend where required, 
 - Every approved map asset loads and matches its displayed map name.
 - Every approved location name opens the correct map-specific preview.
 - Bermuda and Bermuda Remastered assets/location lists never cross-load.
-- Full Map, Area View, and Close-up switching works.
+- Full Map and Drone View are the only top-level modes; both map-selection flows work, and Drone View shows only verified assets belonging to the selected map.
 - Coordinate registration is verified for views that claim shared annotation alignment.
 - Image sharpness, color grading, text readability, and zoom quality are reviewed against the preserved originals.
 - Missing/low-resolution area images are reported rather than fabricated.
@@ -953,7 +959,7 @@ Every phase must deliver its complete scope: UI, logic, backend where required, 
 
 The feature is complete only when:
 
-1. All six map assets load correctly.
+1. All seven confirmed full-map assets load correctly.
 2. No map image is uploaded to Supabase Storage.
 3. Owner and IGL cannot edit simultaneously.
 4. Team IGL is detected automatically.
@@ -991,7 +997,7 @@ Do not add these without separate approval:
 
 **Strat Meet** is Squad OS's universal Free Fire map-based live strategy meeting workspace.
 
-The Owner or already-assigned IGL selects one of six built-in maps, creates the strategy directly on the map, and explains it live to the entire team.
+The Owner or already-assigned IGL selects one of the seven confirmed maps through Full Map or Drone View, creates the strategy on the selected image, and explains it live to the entire team.
 
 All team members see the same live strategy. Draft recovery is automatic. Final strategy is saved to the user's own device. Temporary server data is deleted after successful device save or abandoned-session expiry.
 
@@ -1006,7 +1012,7 @@ The feature is a new, independent workspace inside the existing Squad OS design 
 - Do not merge this PR unless explicitly requested.
 - Future implementation must follow the five phase gates above.
 - Before coding, inspect current repository conventions and verify the current Team Settings IGL source, team roster source, navigation architecture, and Supabase Realtime configuration.
-- User-provided six map images are a prerequisite for final asset integration.
+- User-provided originals for the seven confirmed full maps, plus whichever Drone View images are available, are prerequisites for final asset integration.
 
 
 # 22. Mandatory Phase-by-Phase Planning and User Approval Workflow
