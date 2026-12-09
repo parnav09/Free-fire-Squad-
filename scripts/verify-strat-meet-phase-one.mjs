@@ -4,10 +4,11 @@ import { createHash } from "node:crypto";
 import { readFile, stat } from "node:fs/promises";
 import { fileURLToPath } from "node:url";
 import path from "node:path";
-import { STRAT_MEET_MAPS } from "../src/data/stratMeetMaps.ts";
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const read = (relative) => readFile(path.join(root, relative), "utf8");
+const manifestSource = await read("src/data/stratMeetMaps.ts");
+const STRAT_MEET_MAPS = [...manifestSource.matchAll(/\\{\\s*id: "([^"]+)",\\s*name: "([^"]+)",\\s*src: "([^"]+)",\\s*width: (\\d+),\\s*height: (\\d+),\\s*format: "(JPEG|PNG)",\\s*bytes: (\\d+),\\s*sha256: "([a-f0-9]{64})",\\s*assetType: "original",\\s*\\}/g)].map((match) => ({ id: match[1], name: match[2], src: match[3], width: Number(match[4]), height: Number(match[5]), format: match[6], bytes: Number(match[7]), sha256: match[8], assetType: "original" }));
 
 test("the manifest contains exactly seven distinct original maps", () => {
   assert.equal(STRAT_MEET_MAPS.length, 7);
