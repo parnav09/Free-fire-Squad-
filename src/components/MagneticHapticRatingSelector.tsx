@@ -55,7 +55,7 @@ export default function MagneticHapticRatingSelector({
   onChange,
 }: Props) {
   const railRef = useRef<HTMLDivElement>(null);
-  const mouseDragRef = useRef<{ pointerId: number; startX: number; startScrollLeft: number; moved: boolean } | null>(null);
+  const mouseDragRef = useRef<{ pointerId: number; startX: number; startScrollLeft: number; moved: boolean; captured: boolean } | null>(null);
   const suppressClickRef = useRef(false);
   const scrollTimerRef = useRef<number | null>(null);
   const suppressTimerRef = useRef<number | null>(null);
@@ -199,8 +199,8 @@ export default function MagneticHapticRatingSelector({
       startX: event.clientX,
       startScrollLeft: rail.scrollLeft,
       moved: false,
+      captured: false,
     };
-    try { rail.setPointerCapture(event.pointerId); } catch { /* Pointer capture is progressive enhancement. */ }
   };
 
   const handlePointerMove = (event: ReactPointerEvent<HTMLDivElement>) => {
@@ -212,6 +212,9 @@ export default function MagneticHapticRatingSelector({
       drag.moved = true;
       suppressClickRef.current = true;
       rail.classList.add("is-mouse-dragging");
+      if (!drag.captured) {
+        try { rail.setPointerCapture(event.pointerId); drag.captured = true; } catch { /* Pointer capture is progressive enhancement. */ }
+      }
       event.preventDefault();
     }
     if (drag.moved) rail.scrollLeft = drag.startScrollLeft - delta;
@@ -224,7 +227,7 @@ export default function MagneticHapticRatingSelector({
     mouseDragRef.current = null;
     rail?.classList.remove("is-mouse-dragging");
     try {
-      if (rail?.hasPointerCapture(event.pointerId)) rail.releasePointerCapture(event.pointerId);
+      if (drag.captured && rail?.hasPointerCapture(event.pointerId)) rail.releasePointerCapture(event.pointerId);
     } catch { /* Pointer capture may already have been released by the browser. */ }
     if (drag.moved) {
       if (scrollTimerRef.current !== null) window.clearTimeout(scrollTimerRef.current);
