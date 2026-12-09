@@ -10,6 +10,7 @@ import PeerDailyEvaluationWorkspace from "./components/PeerDailyEvaluationWorksp
 import PeerDailyEvaluationOperations from "./components/PeerDailyEvaluationOperations";
 import PeerMyEvolutionDashboard from "./components/PeerMyEvolutionDashboard";
 import TacticalLab from "./components/TacticalLab";
+import StratMeet from "./components/StratMeet";
 import DailyEvolutionErrorBoundary from "./components/DailyEvolutionErrorBoundary";
 import { currentISOWeekKey, initialPlayers, makeSquareTeamLogo, readPlayers, safeStorageGetItem, safeStorageRemoveItem, safeStorageSetItem, type Player } from "./app/foundation-utils";
 import characterCatalogue from "./data/characterProfiles.json";
@@ -42,7 +43,7 @@ function UiIcon({ name, size = 16 }: { name: UiIconName; size?: number }) {
   return <svg className="ui-icon" width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" focusable="false">{paths[name]}</svg>;
 }
 
-type Section = "Overview" | "Sessions" | "Tournament" | "StratForge" | "Tactical Lab" | "Training Legacy" | "Players" | "Assignments" | "Analytics" | "Weekly Review" | "Player Trends" | "Evolution" | "My Evolution" | "Rubric Studio" | "Profile" | "Settings" | "Reminder Settings";
+type Section = "Overview" | "Sessions" | "Tournament" | "StratForge" | "Tactical Lab" | "Strat Meet" | "Training Legacy" | "Players" | "Assignments" | "Analytics" | "Weekly Review" | "Player Trends" | "Evolution" | "My Evolution" | "Rubric Studio" | "Profile" | "Settings" | "Reminder Settings";
 function readLocalRecord<T extends Record<string, unknown>>(key: string, fallback: T): T {
   const raw = safeStorageGetItem(key);
   if (raw === null) return fallback;
@@ -978,11 +979,12 @@ export default function App() {
   const noticeTone = /fail|error|incorrect|invalid|unable|could not|not available|denied|expired/i.test(notice) ? "error" : /saved|success|assigned|approved|created|updated|sent|copied|completed|added|switched/i.test(notice) ? "success" : "info";
   const syncState = serverStatus === "offline" ? "offline" : serverStatus === "connected" ? "synced" : "syncing";
   const syncLabel = syncState === "synced" ? "Connected" : syncState === "syncing" ? "Connecting…" : "Disconnected";
-  const nav: Section[] = ["Players", "Tournament", "StratForge", "Tactical Lab", "Assignments", "Evolution", "My Evolution", "Rubric Studio", "Sessions", "Weekly Review", "Player Trends", "Analytics", "Profile", "Settings", "Training Legacy"];
-  const mainNav: Section[] = ["Players", "Tournament", "StratForge", "Tactical Lab", "Assignments"];
-  const mobileNavLabel: Record<string,string> = {Players:"Players",Tournament:"Matches",StratForge:"Forge","Tactical Lab":"Lab",Assignments:"Tasks",Sessions:"Sessions", "Weekly Review":"Review","Player Trends":"Trends",Analytics:"Stats","My Evolution":"My Evo","Rubric Studio":"Rubric",Profile:"Profile",Settings:"Settings","Training Legacy":"Legacy"};
-  const navIcon: Record<string,string> = {Players:"♙",Tournament:"◷",StratForge:"◈","Tactical Lab":"⌘",Assignments:"✓",Sessions:"◫","Weekly Review":"▤","Player Trends":"⌁",Analytics:"▥",Evolution:"⌁","My Evolution":"⌖","Rubric Studio":"◈",Profile:"♙",Settings:"⚙","Training Legacy":"◫"};
+  const nav: Section[] = ["Players", "Tournament", "StratForge", "Tactical Lab", "Strat Meet", "Assignments", "Evolution", "My Evolution", "Rubric Studio", "Sessions", "Weekly Review", "Player Trends", "Analytics", "Profile", "Settings", "Training Legacy"];
+  const mainNav: Section[] = ["Players", "Tournament", "StratForge", "Tactical Lab", "Strat Meet", "Assignments"];
+  const mobileNavLabel: Record<string,string> = {Players:"Players",Tournament:"Matches",StratForge:"Forge","Tactical Lab":"Lab","Strat Meet":"Strat",Assignments:"Tasks",Sessions:"Sessions", "Weekly Review":"Review","Player Trends":"Trends",Analytics:"Stats","My Evolution":"My Evo","Rubric Studio":"Rubric",Profile:"Profile",Settings:"Settings","Training Legacy":"Legacy"};
+  const navIcon: Record<string,string> = {Players:"♙",Tournament:"◷",StratForge:"◈","Tactical Lab":"⌘","Strat Meet":"⌖",Assignments:"✓",Sessions:"◫","Weekly Review":"▤","Player Trends":"⌁",Analytics:"▥",Evolution:"⌁","My Evolution":"⌖","Rubric Studio":"◈",Profile:"♙",Settings:"⚙","Training Legacy":"◫"};
   const onboarding=!signedIn||!team;
+  const canPresentStratMeet = !!team && (team.membership_role === "owner" || iglUserId === sessionUserId || teamMembers.some((member) => member.user_id === sessionUserId && /igl/i.test(member.assigned_role || "")));
   if (combatNexusView && !onboarding) {
     const isCharacters = combatNexusView === "characters";
     const isPets = combatNexusView === "pets";
@@ -1093,12 +1095,13 @@ export default function App() {
               </>}
             </section>
           </>:<>
-          {section !== "Tactical Lab" && <>
+          {section !== "Tactical Lab" && section !== "Strat Meet" && <>
             <div className="eyebrow">SQUAD MANAGEMENT PLATFORM · M3</div>
             <h1>{section==="Players" ? <>Team roster.<br/><span>People & roles.</span></> : section==="Sessions" ? <>Sessions.<br/><span>Canonical control.</span></> : <>{section}.<br/><span>Team operations.</span></>}</h1>
             <p className="intro">A focused workspace for tournament results, player development and team performance.</p>
           </>}
           {section === "Tactical Lab" && <TacticalLab teamId={team?.id ?? null} />}
+          {section === "Strat Meet" && <StratMeet teamId={team?.id ?? ""} members={teamMembers} canEdit={canPresentStratMeet} />}
 
           {(section==="StratForge") && <Suspense fallback={<div className="pt-loading">Opening StratForge workspace…</div>}><PlanningTrainingCenter teamId={team?.id||""} members={teamMembers} userId={sessionUserId} canManage={!!team&&teamUiCapabilities.canManageAssignments} canAssignTasks={!!team&&teamUiCapabilities.canManageAssignments||teamMembers.some(m=>m.user_id===sessionUserId&&/igl/i.test(m.assigned_role||""))} language={drillLanguage} onLanguageChange={changeDrillLanguage}/></Suspense>}
           {(section==="Evolution"||section==="Rubric Studio")&&<><div className="evolution-studio-tabs" role="tablist" aria-label="Evolution sections"><button type="button" role="tab" aria-selected={section==="Evolution"} className={section==="Evolution"?"active":""} onClick={()=>setSection("Evolution")}>Daily Evolution</button><button type="button" role="tab" aria-selected={section==="Rubric Studio"} className={section==="Rubric Studio"?"active":""} onClick={()=>setSection("Rubric Studio")}>Rubric Studio</button></div>{section==="Evolution"?<DailyEvolutionErrorBoundary key={team?.id||"no-team"}><PeerDailyEvaluationWorkspace client={supabase} teamId={team?.id||""} userId={sessionUserId} autoOpenPending={openPendingRatingOnEvolution} onPendingRatingOpened={()=>setOpenPendingRatingOnEvolution(false)}/></DailyEvolutionErrorBoundary>:team?.id&&supabase?<RubricRoleWeightEditor client={supabase} teamId={team.id} membershipRole={team.membership_role}/>:<p className="intro">Select a team to open Rubric Studio.</p>}</> }
