@@ -91,22 +91,22 @@ export default function StratMeet({ teamId, userId, members, canEdit }: Props) {
         typeof (item as Annotation).y === "number" &&
         ["pin", "player", "text"].includes((item as Annotation).kind),
       ) : []);
-      setHydratedMapKey(draftKey(teamId, map.id));
+      setHydratedMapKey(draftKey(teamId, userId, map.id));
       setSelectedId(null);
       setZoom(1);
       setOffset({ x: 0, y: 0 });
       setStatus("");
     } catch {
       setAnnotations([]);
-      setHydratedMapKey(draftKey(teamId, map.id));
+      setHydratedMapKey(draftKey(teamId, userId, map.id));
       setStatus("Saved draft could not be read. A new local draft is ready.");
     }
   }, [map?.id, teamId, userId]);
 
   useEffect(() => {
-    if (!map || !teamId || hydratedMapKey !== draftKey(teamId, map.id)) return;
+    if (!map || !teamId || hydratedMapKey !== draftKey(teamId, userId, map.id)) return;
     try {
-      window.localStorage.setItem(draftKey(teamId, map.id), JSON.stringify(annotations));
+      window.localStorage.setItem(draftKey(teamId, userId, map.id), JSON.stringify(annotations));
     } catch {
       setStatus("Device storage is full. Export your map before leaving.");
     }
