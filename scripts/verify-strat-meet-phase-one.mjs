@@ -1,0 +1,91 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { createHash } from "node:crypto";
+import { readFile, stat } from "node:fs/promises";
+import { fileURLToPath } from "node:url";
+import path from "node:path";
+
+const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
+const read = (relative) => readFile(path.join(root, relative), "utf8");
+const manifestSource = await read("src/data/stratMeetMaps.ts");
+const STRAT_MEET_MAPS = [...manifestSource.matchAll(/\{\s*id: "([^"]+)",\s*name: "([^"]+)",\s*src: "([^"]+)",\s*width: (\d+),\s*height: (\d+),\s*format: "(JPEG|PNG)",\s*bytes: (\d+),\s*sha256: "([a-f0-9]{64})",\s*assetType: "original",\s*\}/g)].map((match) => ({ id: match[1], name: match[2], src: match[3], width: Number(match[4]), height: Number(match[5]), format: match[6], bytes: Number(match[7]), sha256: match[8], assetType: "original" }));
+
+test("the manifest contains exactly seven distinct original maps", () => {
+  assert.equal(STRAT_MEET_MAPS.length, 7);
+  assert.equal(new Set(STRAT_MEET_MAPS.map((map) => map.id)).size, 7);
+  assert.deepEqual(
+    STRAT_MEET_MAPS.map((map) => map.name).sort(),
+    ["Alpine", "Bermuda", "Bermuda Remastered", "Kalahari", "Nexterra", "Purgatory", "Solara"].sort(),
+  );
+  assert.ok(STRAT_MEET_MAPS.every((map) => map.assetType === "original"));
+  const dimensions = Object.fromEntries(STRAT_MEET_MAPS.map((map) => [map.name, `${map.width}x${map.height}`]));
+  assert.deepEqual(dimensions, {
+    Alpine: "1024x1024",
+    Bermuda: "938x938",
+    "Bermuda Remastered": "1024x1024",
+    Kalahari: "1024x1024",
+    Nexterra: "1024x1024",
+    Purgatory: "1000x1000",
+    Solara: "4096x4096",
+  });
+});
+
+test("every bundled image matches its original bytes, encoding, and dimensions manifest", async () => {
+  for (const map of STRAT_MEET_MAPS) {
+    const relative = `public${map.src}`;
+    const bytes = await readFile(path.join(root, relative));
+    const metadata = await stat(path.join(root, relative));
+    assert.equal(metadata.size, map.bytes, `${map.name}: byte length changed`);
+    assert.equal(createHash("sha256").update(bytes).digest("hex"), map.sha256, `${map.name}: source bytes changed`);
+    if (map.format === "JPEG") {
+      assert.equal(bytes[0], 0xff, `${map.name}: missing JPEG SOI`);
+      assert.equal(bytes[1], 0xd8, `${map.name}: missing JPEG SOI`);
+    } else {
+      assert.deepEqual([...bytes.subarray(0, 8)], [137, 80, 78, 71, 13, 10, 26, 10], `${map.name}: invalid PNG signature`);
+    }
+  }
+});
+
+test("gallery preserves the full image frame and Drone View remains Upcoming", async () => {
+  const component = await read("src/components/StratMeet.tsx");
+  const css = await read("src/components/StratMeet.css");
+  assert.match(component, /Drone View/);
+  assert.match(component, /UPCOMING/);
+  assert.match(component, /strat-mode-upcoming/);
+  assert.match(css, /object-fit:\s*contain/);
+  assert.match(css, /overflow:\s*hidden/);
+  assert.doesNotMatch(component, /supabase|storage\.from\(/i);
+});
+
+test("workstation supports local drafts, bounded pan/zoom, selection, pins, player assignment, text and full-frame PNG export", async () => {
+  const component = await read("src/components/StratMeet.tsx");
+  const css = await read("src/components/StratMeet.css");
+  for (const pattern of [
+    /localStorage\.getItem/,
+    /localStorage\.setItem/,
+    /draftKey\(teamId, userId, map\.id\)/,
+    /setZoom/,
+    /sourceWidth \/ Math\.max\(1, stageWidth \* pixelRatio\)/,
+    /maxZoom/,
+    /setOffset/,
+    /setPointerCapture/,
+    /kind: "pin"/,
+    /kind: "player"/,
+    /kind: "text"/,
+    /naturalWidth/,
+    /naturalHeight/,
+    /drawImage\(source, 0, 0, canvas\.width, canvas\.height\)/,
+    /toBlob\(resolve, "image\/png"\)/,
+    /strat-mobile-tools/,
+  ]) assert.match(component, pattern);
+  assert.match(css, /\.strat-map-viewport[^}]*overflow:\s*hidden/s);
+  assert.match(css, /\.strat-mobile-tools/);
+});
+
+test("Strat Meet is registered in the existing application navigation", async () => {
+  const app = await read("src/App.tsx");
+  assert.match(app, /"Strat Meet"/);
+  assert.match(app, /<StratMeet\s+teamId=/);
+  assert.match(app, /section !== "Strat Meet"/);
+  assert.ok(app.includes('const mainNav: Section[] = ["Players", "Tournament", "StratForge", "Tactical Lab", "Assignments"];'), "The five-slot mobile navigation must remain unchanged.");
+});

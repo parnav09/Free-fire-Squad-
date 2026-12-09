@@ -1,0 +1,52 @@
+name: Strat Meet Phase 1 — focused verification
+
+on:
+  push:
+    branches:
+      - feat/strat-meet-phase-1
+    paths:
+      - 'src/App.tsx'
+      - 'src/components/StratMeet.tsx'
+      - 'src/components/StratMeet.css'
+      - 'src/data/stratMeetMaps.ts'
+      - 'public/maps/full-map/**'
+      - 'scripts/verify-strat-meet-phase-one.mjs'
+      - 'scripts/verify-strat-meet-browser.mjs'
+      - 'tests/strat-meet-smoke.html'
+      - 'tests/strat-meet-smoke.tsx'
+      - 'package.json'
+      - 'package-lock.json'
+      - '.github/workflows/strat-meet-phase-one.yml'
+
+permissions:
+  contents: read
+
+jobs:
+  phase-one:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22.12.0'
+      - name: Install project dependencies
+        run: npm install --no-package-lock
+      - name: Verify Strat Meet Phase 1 scope and original assets
+        run: npm run test:strat-meet-phase-one
+      - name: TypeScript check
+        run: npm run typecheck
+      - name: Production bundle check
+        run: npx vite build
+      - name: Install Chromium for browser QA
+        run: npx playwright install --with-deps chromium
+      - name: Start the Vite smoke harness
+        run: |
+          npm run dev -- --host 127.0.0.1 > /tmp/strat-meet-vite.log 2>&1 &
+          for attempt in {1..30}; do
+            if curl --fail --silent http://127.0.0.1:5173/tests/strat-meet-smoke.html > /dev/null; then exit 0; fi
+            sleep 1
+          done
+          cat /tmp/strat-meet-vite.log
+          exit 1
+      - name: Browser interaction and responsive checks
+        run: node scripts/verify-strat-meet-browser.mjs

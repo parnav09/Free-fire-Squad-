@@ -1,0 +1,185 @@
+import assert from "node:assert/strict";
+import { readFile } from "node:fs/promises";
+import { chromium } from "playwright";
+
+const baseUrl = "http://127.0.0.1:5173/tests/strat-meet-smoke.html";
+const browser = await chromium.launch({ headless: true });
+const pageErrors = [];
+
+async function openGallery(page) {
+  await page.goto(baseUrl, { waitUntil: "networkidle" });
+  await page.locator(".strat-mode-full").click();
+  await page.locator(".strat-map-card").first().waitFor();
+  assert.equal(await page.locator(".strat-map-card").count(), 7);
+  await page.waitForFunction(() =>
+    [...document.querySelectorAll(".strat-map-image-wrap img")].every((image) => image.complete && image.naturalWidth > 0),
+  );
+}
+
+try {
+  const desktop = await browser.newPage({ viewport: { width: 1440, height: 900 } });
+  desktop.on("pageerror", (error) => pageErrors.push(error.message));
+  await desktop.goto(baseUrl, { waitUntil: "networkidle" });
+  assert.equal(await desktop.locator(".strat-mode-card").count(), 2, "Entry screen must show exactly two mode cards.");
+  assert.equal(await desktop.locator(".strat-mode-upcoming").getAttribute("aria-disabled"), "true");
+  assert.equal(await desktop.locator(".strat-mode-upcoming").evaluate((node) => node.tagName), "DIV", "Drone View must remain non-interactive.");
+  await desktop.locator(".strat-mode-full").click();
+  assert.equal(await desktop.locator(".strat-map-card").count(), 7);
+  await desktop.waitForFunction(() =>
+    [...document.querySelectorAll(".strat-map-image-wrap img")].every((image) => image.complete && image.naturalWidth > 0),
+  );
+  const mapImageChecks = await desktop.locator(".strat-map-image-wrap img").evaluateAll((images) =>
+    images.map((image) => ({ alt: image.alt, width: image.naturalWidth, height: image.naturalHeight, fit: getComputedStyle(image).objectFit })),
+  );
+  assert.deepEqual(mapImageChecks.map((item) => item.width).sort((a, b) => a - b), [938, 1000, 1024, 1024, 1024, 1024, 4096].sort((a, b) => a - b));
+  assert.ok(mapImageChecks.every((item) => item.width === item.height && item.fit === "contain"));
+
+  await desktop.locator(".strat-map-card").filter({ hasText: "Solara" }).click();
+  const original = desktop.locator('img[alt="Solara original full map"]');
+  await original.waitFor();
+  await desktop.waitForFunction(() => {
+    const image = document.querySelector('img[alt="Solara original full map"]');
+    return image instanceof HTMLImageElement && image.complete && image.naturalWidth === 4096 && image.naturalHeight === 4096;
+  });
+  assert.equal(await desktop.locator(".strat-map-viewport").evaluate((node) => getComputedStyle(node).overflow), "hidden");
+  await desktop.locator('[aria-label="Zoom in"]').click();
+  assert.match(await desktop.locator(".strat-map-stage").getAttribute("style"), /scale\(1\.2\)/);
+
+  await desktop.locator('.strat-tool-rail button[title="Pan map"]').click();
+  const stageBox = await desktop.locator(".strat-map-stage").boundingBox();
+  assert.ok(stageBox);
+  await desktop.mouse.move(stageBox.x + stageBox.width / 2, stageBox.y + stageBox.height / 2);
+  await desktop.mouse.down();
+  await desktop.mouse.move(stageBox.x + stageBox.width / 2 + 36, stageBox.y + stageBox.height / 2 + 22, { steps: 3 });
+  await desktop.mouse.up();
+  assert.match(await desktop.locator(".strat-map-stage").getAttribute("style"), /translate\(/);
+  await desktop.locator(".strat-canvas-toolbar button").filter({ hasText: "Fit" }).click();
+
+  const stage = desktop.locator(".strat-map-stage");
+  await desktop.locator('.strat-tool-rail button[title="Add pin"]').click();
+  let box = await stage.boundingBox();
+  await desktop.mouse.click(box.x + box.width * 0.32, box.y + box.height * 0.34);
+  assert.equal(await desktop.locator(".strat-annotation-pin").count(), 1);
+  const pinMarker = desktop.locator(".strat-annotation-pin").first();
+  const pinBefore = await pinMarker.boundingBox();
+  assert.ok(pinBefore);
+  await desktop.mouse.move(pinBefore.x + pinBefore.width / 2, pinBefore.y + pinBefore.height / 2);
+  await desktop.mouse.down();
+  await desktop.mouse.move(pinBefore.x + pinBefore.width / 2 + 28, pinBefore.y + pinBefore.height / 2 + 18, { steps: 3 });
+  await desktop.mouse.up();
+  const pinAfter = await pinMarker.boundingBox();
+  assert.ok(pinAfter && (Math.abs(pinAfter.x - pinBefore.x) > 15 || Math.abs(pinAfter.y - pinBefore.y) > 10), "A selected pin must be draggable to a new map position.");
+
+  await desktop.locator('.strat-tool-rail button[title="Assign player"]').click();
+  await desktop.locator("#strat-player").selectOption("member-1");
+  box = await stage.boundingBox();
+  await desktop.mouse.click(box.x + box.width * 0.48, box.y + box.height * 0.46);
+  assert.equal(await desktop.locator(".strat-annotation-player").count(), 1);
+
+  await desktop.locator('.strat-tool-rail button[title="Add text"]').click();
+  await desktop.locator("#strat-text").fill("North Hold");
+  box = await stage.boundingBox();
+  await desktop.mouse.click(box.x + box.width * 0.62, box.y + box.height * 0.58);
+  assert.equal(await desktop.locator(".strat-text-marker").count(), 1);
+
+  const draftKey = "squad-os:strat-meet:draft:v1:strat-meet-smoke-team:smoke-user:solara";
+  await desktop.waitForFunction((key) => {
+    const saved = JSON.parse(localStorage.getItem(key) || "[]");
+    return saved.length === 3;
+  }, draftKey);
+
+  const [download] = await Promise.all([
+    desktop.waitForEvent("download"),
+    desktop.locator(".strat-export-button").click(),
+  ]);
+  const exportedPath = await download.path();
+  assert.ok(exportedPath, "PNG export should create a downloadable file.");
+  const png = await readFile(exportedPath);
+  assert.deepEqual([...png.subarray(0, 8)], [137, 80, 78, 71, 13, 10, 26, 10]);
+  assert.equal(png.readUInt32BE(16), 4096, "PNG export must retain the full original map width.");
+  assert.equal(png.readUInt32BE(20), 4096, "PNG export must retain the full original map height.");
+
+  await desktop.reload({ waitUntil: "networkidle" });
+  await desktop.locator(".strat-mode-full").click();
+  await desktop.locator(".strat-map-card").filter({ hasText: "Solara" }).click();
+  await desktop.locator(".strat-annotation").nth(2).waitFor();
+  assert.equal(await desktop.locator(".strat-annotation").count(), 3, "Local draft must survive a page reload.");
+
+  await desktop.goto(baseUrl + "?user=other-user", { waitUntil: "networkidle" });
+  await desktop.locator(".strat-mode-full").click();
+  await desktop.locator(".strat-map-card").filter({ hasText: "Solara" }).click();
+  assert.equal(await desktop.locator(".strat-annotation").count(), 0, "A different signed-in user must not see another user's local draft.");
+
+  await openGallery(desktop);
+  await desktop.locator(".strat-map-card").filter({ hasText: "Kalahari" }).click();
+  await desktop.waitForFunction(() => {
+    const image = document.querySelector('img[alt="Kalahari original full map"]');
+    return image instanceof HTMLImageElement && image.complete && image.naturalWidth === 1024;
+  });
+  const zoomIn = desktop.locator('[aria-label="Zoom in"]');
+  for (let index = 0; index < 20 && !(await zoomIn.isDisabled()); index += 1) {
+    await zoomIn.click();
+  }
+  assert.equal(await zoomIn.isDisabled(), true, "A 1024px source must stop zooming before the image is enlarged beyond its native pixel density.");
+  const displayedZoom = Number((await desktop.locator(".strat-canvas-toolbar strong").textContent()).replace("%", "")) / 100;
+  const nativeStageWidth = await desktop.locator(".strat-map-stage").evaluate((node) => node.clientWidth);
+  assert.ok(displayedZoom <= 1024 / nativeStageWidth + 0.02);
+
+  await desktop.locator(".strat-back-link").first().click();
+  await desktop.locator(".strat-map-card").filter({ hasText: "Bermuda" }).last().click();
+  assert.equal(await desktop.locator(".strat-annotation").count(), 0, "Different maps must not share local drafts.");
+
+  for (const viewport of [
+    { name: "tablet", width: 820, height: 1180 },
+    { name: "android-sized phone", width: 390, height: 844 },
+  ]) {
+    const context = await browser.newContext({ viewport: { width: viewport.width, height: viewport.height }, deviceScaleFactor: viewport.width < 600 ? 3 : 2, isMobile: viewport.width < 600, hasTouch: viewport.width < 600 });
+    const page = await context.newPage();
+    page.on("pageerror", (error) => pageErrors.push(error.message));
+    await openGallery(page);
+    assert.equal(await page.locator(".strat-map-card").count(), 7);
+    assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth), `${viewport.name}: gallery must not overflow horizontally.`);
+    await page.locator(".strat-map-card").filter({ hasText: viewport.width < 600 ? "Solara" : "Alpine" }).click();
+    assert.equal(await page.locator(".strat-map-viewport").evaluate((node) => getComputedStyle(node).overflow), "hidden");
+    assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth), `${viewport.name}: workstation must not overflow horizontally.`);
+    if (viewport.width < 600) {
+      assert.notEqual(await page.locator(".strat-mobile-tools").evaluate((node) => getComputedStyle(node).display), "none");
+      assert.equal(await page.locator(".strat-tool-rail").evaluate((node) => getComputedStyle(node).display), "none");
+      assert.equal(await page.locator('[aria-label="Zoom in"]').isDisabled(), false, "The 4096px Solara original must retain useful zoom on a high-density phone viewport.");
+      await page.locator('[aria-label="Zoom in"]').click();
+      await page.locator(".strat-mobile-tools button").filter({ hasText: "pin" }).click();
+      const mobileStage = await page.locator(".strat-map-stage").boundingBox();
+      assert.ok(mobileStage);
+      await page.touchscreen.tap(mobileStage.x + mobileStage.width * 0.4, mobileStage.y + mobileStage.height * 0.4);
+      await page.locator(".strat-annotation-pin").waitFor();
+      assert.equal(await page.locator(".strat-annotation-pin").count(), 1, "Touch input must place a marker on the mobile canvas.");
+    }
+    await context.close();
+  }
+
+  const readOnlyContext = await browser.newContext({ viewport: { width: 1280, height: 800 } });
+  const readOnlyPage = await readOnlyContext.newPage();
+  readOnlyPage.on("pageerror", (error) => pageErrors.push(error.message));
+  await readOnlyPage.goto(baseUrl + "?readonly=1", { waitUntil: "networkidle" });
+  await readOnlyPage.locator(".strat-mode-full").click();
+  await readOnlyPage.locator(".strat-map-card").filter({ hasText: "Alpine" }).click();
+  await readOnlyPage.locator(".strat-readonly-note").waitFor();
+  await readOnlyPage.locator('.strat-tool-rail button[title="Add pin"]').click();
+  const readOnlyStage = await readOnlyPage.locator(".strat-map-stage").boundingBox();
+  assert.ok(readOnlyStage);
+  await readOnlyPage.mouse.click(readOnlyStage.x + readOnlyStage.width / 2, readOnlyStage.y + readOnlyStage.height / 2);
+  assert.equal(await readOnlyPage.locator(".strat-annotation").count(), 0, "Read-only members must not add annotations.");
+  await readOnlyPage.locator('.strat-tool-rail button[title="Pan map"]').click();
+  const panStage = await readOnlyPage.locator(".strat-map-stage").boundingBox();
+  await readOnlyPage.mouse.move(panStage.x + panStage.width / 2, panStage.y + panStage.height / 2);
+  await readOnlyPage.mouse.down();
+  await readOnlyPage.mouse.move(panStage.x + panStage.width / 2 + 30, panStage.y + panStage.height / 2 + 20, { steps: 3 });
+  await readOnlyPage.mouse.up();
+  assert.doesNotMatch(await readOnlyPage.locator(".strat-map-stage").getAttribute("style"), /translate\(0px, 0px\)/, "Read-only members must still be able to pan the map.");
+  await readOnlyContext.close();
+
+  assert.deepEqual(pageErrors, [], "Browser pages should not throw runtime errors.");
+  console.log("Strat Meet Phase 1 browser checks passed: entry, seven originals, workstation tools, drag, local draft privacy, full-frame PNG, read-only access, tablet and phone touch layout.");
+} finally {
+  await browser.close();
+}
