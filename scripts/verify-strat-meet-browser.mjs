@@ -73,7 +73,7 @@ try {
   await desktop.mouse.click(box.x + box.width * 0.62, box.y + box.height * 0.58);
   assert.equal(await desktop.locator(".strat-text-marker").count(), 1);
 
-  const draftKey = "squad-os:strat-meet:draft:v1:strat-meet-smoke-team:solara";
+  const draftKey = "squad-os:strat-meet:draft:v1:strat-meet-smoke-team:smoke-user:solara";
   await desktop.waitForFunction((key) => {
     const saved = JSON.parse(localStorage.getItem(key) || "[]");
     return saved.length === 3;
