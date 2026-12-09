@@ -119,18 +119,20 @@ try {
     { name: "tablet", width: 820, height: 1180 },
     { name: "android-sized phone", width: 390, height: 844 },
   ]) {
-    const context = await browser.newContext({ viewport: { width: viewport.width, height: viewport.height }, isMobile: viewport.width < 600, hasTouch: viewport.width < 600 });
+    const context = await browser.newContext({ viewport: { width: viewport.width, height: viewport.height }, deviceScaleFactor: viewport.width < 600 ? 3 : 2, isMobile: viewport.width < 600, hasTouch: viewport.width < 600 });
     const page = await context.newPage();
     page.on("pageerror", (error) => pageErrors.push(error.message));
     await openGallery(page);
     assert.equal(await page.locator(".strat-map-card").count(), 7);
     assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth), `${viewport.name}: gallery must not overflow horizontally.`);
-    await page.locator(".strat-map-card").filter({ hasText: "Alpine" }).click();
+    await page.locator(".strat-map-card").filter({ hasText: viewport.width < 600 ? "Solara" : "Alpine" }).click();
     assert.equal(await page.locator(".strat-map-viewport").evaluate((node) => getComputedStyle(node).overflow), "hidden");
     assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth), `${viewport.name}: workstation must not overflow horizontally.`);
     if (viewport.width < 600) {
       assert.notEqual(await page.locator(".strat-mobile-tools").evaluate((node) => getComputedStyle(node).display), "none");
       assert.equal(await page.locator(".strat-tool-rail").evaluate((node) => getComputedStyle(node).display), "none");
+      assert.equal(await page.locator('[aria-label="Zoom in"]').isDisabled(), false, "The 4096px Solara original must retain useful zoom on a high-density phone viewport.");
+      await page.locator('[aria-label="Zoom in"]').click();
       await page.locator(".strat-mobile-tools button").filter({ hasText: "pin" }).click();
       const mobileStage = await page.locator(".strat-map-stage").boundingBox();
       assert.ok(mobileStage);
