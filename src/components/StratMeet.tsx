@@ -21,15 +21,16 @@ type Member = {
 };
 type Props = {
   teamId: string;
+  userId: string;
   members: Member[];
   canEdit: boolean;
 };
 
-const draftKey = (teamId: string, mapId: string) => `squad-os:strat-meet:draft:v1:${teamId}:${mapId}`;
+const draftKey = (teamId: string, userId: string, mapId: string) => `squad-os:strat-meet:draft:v1:${teamId}:${userId}:${mapId}`;
 const clamp = (value: number, min: number, max: number) => Math.min(max, Math.max(min, value));
 const makeId = () => `mark-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`;
 
-export default function StratMeet({ teamId, members, canEdit }: Props) {
+export default function StratMeet({ teamId, userId, members, canEdit }: Props) {
   const [screen, setScreen] = useState<"entry" | "gallery" | "workstation">("entry");
   const [map, setMap] = useState<StratMeetMap | null>(null);
   const [tool, setTool] = useState<Tool>("select");
@@ -81,7 +82,7 @@ export default function StratMeet({ teamId, members, canEdit }: Props) {
   useEffect(() => {
     if (!map || !teamId) return;
     try {
-      const raw = window.localStorage.getItem(draftKey(teamId, map.id));
+      const raw = window.localStorage.getItem(draftKey(teamId, userId, map.id));
       const parsed: unknown = raw ? JSON.parse(raw) : [];
       setAnnotations(Array.isArray(parsed) ? parsed.filter((item): item is Annotation =>
         item && typeof item === "object" &&
@@ -100,7 +101,7 @@ export default function StratMeet({ teamId, members, canEdit }: Props) {
       setHydratedMapKey(draftKey(teamId, map.id));
       setStatus("Saved draft could not be read. A new local draft is ready.");
     }
-  }, [map?.id, teamId]);
+  }, [map?.id, teamId, userId]);
 
   useEffect(() => {
     if (!map || !teamId || hydratedMapKey !== draftKey(teamId, map.id)) return;
@@ -109,7 +110,7 @@ export default function StratMeet({ teamId, members, canEdit }: Props) {
     } catch {
       setStatus("Device storage is full. Export your map before leaving.");
     }
-  }, [annotations, hydratedMapKey, map?.id, teamId]);
+  }, [annotations, hydratedMapKey, map?.id, teamId, userId]);
 
   const openMap = useCallback((nextMap: StratMeetMap) => {
     setMap(nextMap);
