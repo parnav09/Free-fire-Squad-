@@ -92,13 +92,68 @@ These are app-bundled assets, not Supabase Storage uploads.
 ## Map selection screen
 
 Each map tile needs:
-- Map thumbnail and name
-- Select action
-- Clear selected state
-- Correct image aspect ratio
-- Loading placeholder
+- A visual thumbnail generated from the approved map image asset.
+- The verified map name (for example, Bermuda and Bermuda Remastered remain separate entries).
+- Select action, clear selected state, correct aspect ratio, and loading placeholder.
+- Consistent preview crop and readable map title.
+- A clear selected state that does not depend on color alone.
 
-Selecting a map opens its full workspace.
+Selecting a map opens its full-map workspace. The gallery must use the approved image assets bundled with the app, not generic search thumbnails or stale placeholder images.
+
+### Map and location discovery flow
+
+The intended user flow is:
+
+1. **Select Map:** Show the approved map gallery. The user selects a map such as Bermuda or Bermuda Remastered.
+2. **Full Map:** Open the complete, permanent/base map image first. Do not default to a seasonal/event variant unless that exact variant is explicitly approved as a separate map asset.
+3. **Select Area:** Let the user find an area by its verified location name through a searchable location list/search field. Examples may include Peak, Clock Tower, Factory, and other names only when verified against the supplied reference for that map.
+4. **Automatic Area Preview:** Selecting a location name automatically opens the matching area image preview. The user should not have to browse folders or manually paste an image.
+5. **Choose View:** Offer:
+   - **Full Map** — the complete map image.
+   - **Area View** — a larger view of the selected named location.
+   - **Close-up / Drone-style View** — a detailed, static overhead image of the selected location, not a simulated 3D camera or live drone.
+6. **Explain Strategy:** Open the chosen image in the same annotation workspace so the Presenter can place player positions, routes, zones, arrows, labels, and tactical drawings.
+7. **Return / Switch View:** Keep a clear path such as `Bermuda → Peak → Close-up` and allow switching back to Area View or Full Map without losing the strategy work.
+
+### Location navigation and visual behavior
+
+- Location discovery is name-based, not based on copying Garena's numbered hotspot/numbered-marker navigation.
+- Do not display Garena-style numbered location hotspots as the primary area selector. The app may still offer numbered tactical markers as a separate annotation tool.
+- Show a small, clear image preview when a location name is selected; tapping/opening it enters the larger working canvas.
+- Search and location lists must be keyboard-, mouse-, touch-, and Android-friendly.
+- The location list must be specific to the selected map. Never mix Bermuda and Bermuda Remastered location names or images.
+- The same location name can have different image assets per map/version; key assets by map ID plus location ID, not by name alone.
+- If a location has no verified dedicated close-up image, show the best available approved area crop and label its view honestly. Never fabricate a detailed view from a low-resolution thumbnail.
+- When switching between Full Map, Area View, and Close-up, preserve annotations where a verified image-to-map coordinate registration exists. Each area asset must include mapping metadata (crop bounds or an equivalent transform) to map its coordinates back to the canonical full-map coordinate space. If registration is unavailable, treat that view as a separate view and do not pretend markers are spatially aligned across views.
+
+### Image asset preparation and quality
+
+The user will provide the map and area/close-up source images. These user-provided files are the visual source of truth for final asset preparation unless the user explicitly approves another source.
+
+For each supplied image:
+- Keep the original file unchanged as the archival source.
+- Create a separate optimized presentation derivative for the app.
+- Apply restrained color grading, sharper but natural contrast, clarity/sharpness, and improved label readability.
+- Balance terrain, water, buildings, roads, and map labels without changing their actual geography or tactical meaning.
+- Keep text and location labels crisp; do not paint over, invent, or silently rename map locations.
+- Avoid over-saturation, crushed shadows, halos, artificial textures, or excessive sharpening.
+- Preserve the source aspect ratio and sufficient resolution for the intended zoom level.
+- Create consistent visual treatment across all maps so the gallery and map workspace feel like one product.
+- Do not use AI-generated detail to invent buildings, roads, landmarks, or map geometry. If a source is too small or blurry for a reliable close-up, flag it and request a better source rather than fabricating detail.
+- Keep map imagery separate from strategy annotations so color grading never bakes tactical pins/routes into the base image.
+
+### Location-name verification
+
+- Verify names and spelling against the exact supplied map image/reference for that map/version.
+- Maintain a map-specific location manifest containing stable location IDs, display names, aliases/search terms, image asset paths, and view/coordinate metadata.
+- Do not copy labels from an old Bermuda image into a newer Bermuda layout.
+- Do not infer that a location is unchanged just because its name remains the same.
+- If a name, boundary, or layout is uncertain, mark it as unverified in the asset inventory and ask the user before shipping it.
+- Never invent missing location names.
+
+### Map count decision gate
+
+The existing blueprint specifies exactly six built-in map slots, while the official Garena directory previously reviewed exposed seven map entries. Do not silently omit a map or expand the scope. During Phase 1 asset inventory, list every map image actually supplied, compare it with the intended map gallery, and ask the user to confirm the final map set/count before implementation. Bermuda and Bermuda Remastered must remain separate if both are approved.
 
 ## Asset requirements
 
@@ -107,6 +162,9 @@ Selecting a map opens its full workspace.
 - Maintain enough resolution to inspect buildings and small map details when zoomed.
 - Decode only the selected map where practical to reduce mobile memory use.
 - Keep map image and user-created strategy data as separate objects.
+- Bundle approved map and area images as static app assets; do not upload them to Supabase Storage.
+- Keep source originals and app-optimized derivatives clearly separated.
+- Include a manifest that links each map, location name, view type, image path, and coordinate-registration metadata.
 
 # 5. Responsive Workspace Design
 
@@ -691,9 +749,17 @@ Every phase must deliver its complete scope: UI, logic, backend where required, 
 **UI and feature scope**
 - New Strategy Meeting navigation tab.
 - Desktop full label and mobile short label.
-- Map selection screen.
-- Six built-in map slots.
-- Static map asset integration.
+- Map selection screen and approved map gallery.
+- Final map count and exact map list confirmed with the user after asset inventory (do not silently assume six or seven).
+- Static full-map, area, and close-up image asset integration.
+- Full Map → Select Area by name → automatic image preview → Choose View flow.
+- Full Map, Area View, and Close-up / Drone-style static overhead view.
+- Map-specific searchable location list; no Garena-style numbered hotspot navigation.
+- Small image preview on location selection and a larger selected-image working canvas.
+- Verified map/location names and spelling manifest.
+- Original-image preservation and separate enhanced derivatives with consistent color grading, natural sharpness/clarity, and readable labels.
+- Image quality review at fit-to-screen and target zoom levels; flag inadequate sources instead of inventing details.
+- Coordinate registration metadata between full-map and area/close-up images wherever cross-view annotation alignment is supported.
 - Main canvas.
 - Pan and zoom.
 - Fit to screen.
@@ -705,21 +771,41 @@ Every phase must deliver its complete scope: UI, logic, backend where required, 
 - PNG export.
 - Responsive layout.
 
+**Asset preflight — mandatory before Phase 1 planning is finalized**
+1. Read the current Strat Meet blueprint and inspect the current implementation/asset branch state.
+2. Search the repository and available project/conversation files for map images already supplied or committed.
+3. Produce an asset inventory with exact file paths, map names, location names, image dimensions/resolution, and whether each is original, enhanced, or missing.
+4. If the user's images are already present, reuse them and do not ask the user to upload them again.
+5. If images are not present or cannot be accessed, explicitly tell the user that the map images have not been found/are not available in the checked sources, then ask the user to provide them. Never claim they were saved merely because they were mentioned or linked in chat.
+6. Do not use old web thumbnails or guessed image URLs as substitutes for missing user assets.
+7. Confirm the final map count and map list with the user before locking the asset manifest.
+8. Review sample original/enhanced image pairs and the color-grading/sharpness treatment with the user before batch-processing all assets.
+9. Do not begin feature implementation until the Phase 1 plan, UI direction, asset inventory, and scope have passed the mandatory user-approval workflow in Section 22.
+
 **Logic**
 - Map asset manifest.
+- Map-specific location manifest and name search/index.
+- Full-map/area/close-up view manifest.
 - Normalized map coordinates.
+- Image-to-canonical-map coordinate registration metadata where available.
 - Local draft model.
 - Annotation data model.
 
 **Tests**
-- Six map assets load.
+- Every approved map asset loads and matches its displayed map name.
+- Every approved location name opens the correct map-specific preview.
+- Bermuda and Bermuda Remastered assets/location lists never cross-load.
+- Full Map, Area View, and Close-up switching works.
+- Coordinate registration is verified for views that claim shared annotation alignment.
+- Image sharpness, color grading, text readability, and zoom quality are reviewed against the preserved originals.
+- Missing/low-resolution area images are reported rather than fabricated.
 - Zoom and pan.
 - Pin placement.
 - Player assignment.
 - Save and reload.
-- Desktop and mobile layout.
+- Desktop, tablet, and Android/mobile layout.
 
-**Completion gate:** A user can select a map, create and move markers, and export a local map image.
+**Completion gate:** A user can select an approved map, find a verified location by name, automatically open its correct image preview, switch to a supported view, create and move markers, and export a local map image. The user has approved the final map asset set and image treatment.
 
 ## PHASE 2 — Live Meeting and Realtime Sync
 
@@ -931,6 +1017,8 @@ This workflow is mandatory in every new chat and every future implementation ses
 
 When the user says to continue Strat Meet, start from this blueprint and the current state of its PR/implementation branch. Read this document before proposing work. Do not ask the user to paste the blueprint again when it is available in the repository. Briefly state the current phase and its actual status based on repository evidence; never assume a phase is complete merely because it was discussed.
 
+**Mandatory map-asset preflight for every new chat before asking the user to resend anything:** Inspect the current implementation/asset branch and search repository paths plus accessible Project/conversation files for the map images and map asset manifest. Report what was actually found, with exact paths and map/location coverage. If the required images are present, reuse those exact assets and tell the user they are available. If they are absent or inaccessible, say plainly that the images were not found in the checked sources and ask the user to provide them. A link, prior discussion, or statement that the user intends to upload images is not proof that image files were saved. Never claim that an image is stored in GitHub unless a repository file/path confirms it. Do not substitute old web thumbnails or guessed sources. Also re-check the confirmed map count and whether Bermuda and Bermuda Remastered are separate approved assets.
+
 ## 22.2 One phase at a time — planning before implementation
 
 For each phase, follow this exact sequence:
@@ -957,6 +1045,8 @@ Every phase briefing must contain:
 - Performance and compatibility considerations.
 - Test plan and objective completion criteria.
 - Dependencies, blockers, assets needed, and decisions required from the user.
+- For Phase 1, the actual map asset inventory and exact paths; which map images and location/close-up images are present or missing; image dimensions/resolution; location-name verification status; image-to-map registration status; and whether the map count has been confirmed.
+- For Phase 1, a before/after sample of the proposed image color grading, contrast, sharpness, and label readability for user review before applying the treatment to the complete asset set.
 - A clear list of possible upgrades, with trade-offs, rather than silently adding them.
 
 ## 22.4 Change control and scope protection
