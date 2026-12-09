@@ -93,6 +93,7 @@ try {
   await desktop.reload({ waitUntil: "networkidle" });
   await desktop.locator(".strat-mode-full").click();
   await desktop.locator(".strat-map-card").filter({ hasText: "Solara" }).click();
+  await desktop.locator(".strat-annotation").nth(2).waitFor();
   assert.equal(await desktop.locator(".strat-annotation").count(), 3, "Local draft must survive a page reload.");
 
   await openGallery(desktop);
