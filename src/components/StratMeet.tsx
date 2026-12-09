@@ -22,7 +22,6 @@ type Member = {
 type Props = {
   teamId: string;
   members: Member[];
-  userId: string;
   canEdit: boolean;
 };
 
@@ -30,7 +29,7 @@ const draftKey = (teamId: string, mapId: string) => `squad-os:strat-meet:draft:v
 const clamp = (value: number, min: number, max: number) => Math.min(max, Math.max(min, value));
 const makeId = () => `mark-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`;
 
-export default function StratMeet({ teamId, members, userId, canEdit }: Props) {
+export default function StratMeet({ teamId, members, canEdit }: Props) {
   const [screen, setScreen] = useState<"entry" | "gallery" | "workstation">("entry");
   const [map, setMap] = useState<StratMeetMap | null>(null);
   const [tool, setTool] = useState<Tool>("select");
@@ -38,6 +37,7 @@ export default function StratMeet({ teamId, members, userId, canEdit }: Props) {
   const [selectedPlayerId, setSelectedPlayerId] = useState("");
   const [textDraft, setTextDraft] = useState("");
   const [annotations, setAnnotations] = useState<Annotation[]>([]);
+  const [hydratedMapKey, setHydratedMapKey] = useState("");
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [zoom, setZoom] = useState(1);
   const [offset, setOffset] = useState({ x: 0, y: 0 });
@@ -67,24 +67,26 @@ export default function StratMeet({ teamId, members, userId, canEdit }: Props) {
         typeof (item as Annotation).y === "number" &&
         ["pin", "player", "text"].includes((item as Annotation).kind),
       ) : []);
+      setHydratedMapKey(draftKey(teamId, map.id));
       setSelectedId(null);
       setZoom(1);
       setOffset({ x: 0, y: 0 });
       setStatus("");
     } catch {
       setAnnotations([]);
+      setHydratedMapKey(draftKey(teamId, map.id));
       setStatus("Saved draft could not be read. A new local draft is ready.");
     }
   }, [map?.id, teamId]);
 
   useEffect(() => {
-    if (!map || !teamId) return;
+    if (!map || !teamId || hydratedMapKey !== draftKey(teamId, map.id)) return;
     try {
       window.localStorage.setItem(draftKey(teamId, map.id), JSON.stringify(annotations));
     } catch {
       setStatus("Device storage is full. Export your map before leaving.");
     }
-  }, [annotations, map?.id, teamId]);
+  }, [annotations, hydratedMapKey, map?.id, teamId]);
 
   const openMap = useCallback((nextMap: StratMeetMap) => {
     setMap(nextMap);
@@ -290,7 +292,10 @@ export default function StratMeet({ teamId, members, userId, canEdit }: Props) {
               }}
               onPointerMove={(event) => {
                 if (pan?.pointerId === event.pointerId) {
-                  setOffset({ x: pan.offsetX + event.clientX - pan.x, y: pan.offsetY + event.clientY - pan.y });
+                  const bounds = viewportRef.current?.getBoundingClientRect();
+                  const maxX = bounds ? Math.max(0, (bounds.width * (zoom - 1)) / 2 + 8) : 0;
+                  const maxY = bounds ? Math.max(0, (bounds.height * (zoom - 1)) / 2 + 8) : 0;
+                  setOffset({ x: clamp(pan.offsetX + event.clientX - pan.x, -maxX, maxX), y: clamp(pan.offsetY + event.clientY - pan.y, -maxY, maxY) });
                 }
               }}
               onPointerUp={(event) => { if (pan?.pointerId === event.pointerId) setPan(null); }}
