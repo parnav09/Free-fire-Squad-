@@ -1,0 +1,37 @@
+name: Strat Meet Phase 1 — focused verification
+
+on:
+  push:
+    branches:
+      - feat/strat-meet-phase-1
+    paths:
+      - 'src/App.tsx'
+      - 'src/components/StratMeet.tsx'
+      - 'src/components/StratMeet.css'
+      - 'src/data/stratMeetMaps.ts'
+      - 'public/maps/full-map/**'
+      - 'scripts/verify-strat-meet-phase-one.mjs'
+      - 'package.json'
+      - 'package-lock.json'
+      - '.github/workflows/strat-meet-phase-one.yml'
+
+permissions:
+  contents: read
+
+jobs:
+  phase-one:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22.12.0'
+          cache: npm
+      - name: Install locked dependencies
+        run: npm ci
+      - name: Verify Strat Meet Phase 1 scope and original assets
+        run: npm run test:strat-meet-phase-one
+      - name: TypeScript check
+        run: npm run typecheck
+      - name: Production bundle check
+        run: npx vite build
