@@ -1,0 +1,350 @@
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { STRAT_MEET_MAPS, type StratMeetMap } from "../data/stratMeetMaps";
+import "./StratMeet.css";
+
+type Tool = "select" | "pan" | "pin" | "player" | "text";
+type AnnotationKind = "pin" | "player" | "text";
+type Annotation = {
+  id: string;
+  kind: AnnotationKind;
+  x: number;
+  y: number;
+  label: string;
+  playerId?: string;
+  pinType?: "PLAN" | "HOLD" | "DANGER";
+};
+type Member = {
+  user_id: string;
+  display_name: string;
+  player_number: number | null;
+  assigned_role: string | null;
+};
+type Props = {
+  teamId: string;
+  members: Member[];
+  userId: string;
+  canEdit: boolean;
+};
+
+const draftKey = (teamId: string, mapId: string) => `squad-os:strat-meet:draft:v1:${teamId}:${mapId}`;
+const clamp = (value: number, min: number, max: number) => Math.min(max, Math.max(min, value));
+const makeId = () => `mark-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`;
+
+export default function StratMeet({ teamId, members, userId, canEdit }: Props) {
+  const [screen, setScreen] = useState<"entry" | "gallery" | "workstation">("entry");
+  const [map, setMap] = useState<StratMeetMap | null>(null);
+  const [tool, setTool] = useState<Tool>("select");
+  const [pinType, setPinType] = useState<"PLAN" | "HOLD" | "DANGER">("PLAN");
+  const [selectedPlayerId, setSelectedPlayerId] = useState("");
+  const [textDraft, setTextDraft] = useState("");
+  const [annotations, setAnnotations] = useState<Annotation[]>([]);
+  const [selectedId, setSelectedId] = useState<string | null>(null);
+  const [zoom, setZoom] = useState(1);
+  const [offset, setOffset] = useState({ x: 0, y: 0 });
+  const [status, setStatus] = useState("");
+  const [drag, setDrag] = useState<{ id: string; pointerId: number } | null>(null);
+  const [pan, setPan] = useState<{ pointerId: number; x: number; y: number; offsetX: number; offsetY: number } | null>(null);
+  const stageRef = useRef<HTMLDivElement>(null);
+  const imageRef = useRef<HTMLImageElement>(null);
+  const viewportRef = useRef<HTMLDivElement>(null);
+
+  const selected = annotations.find((item) => item.id === selectedId) ?? null;
+  const selectedPlayer = members.find((member) => member.user_id === selectedPlayerId) ?? null;
+  const sortedMembers = useMemo(
+    () => [...members].sort((a, b) => (a.player_number ?? 99) - (b.player_number ?? 99)),
+    [members],
+  );
+
+  useEffect(() => {
+    if (!map || !teamId) return;
+    try {
+      const raw = window.localStorage.getItem(draftKey(teamId, map.id));
+      const parsed: unknown = raw ? JSON.parse(raw) : [];
+      setAnnotations(Array.isArray(parsed) ? parsed.filter((item): item is Annotation =>
+        item && typeof item === "object" &&
+        typeof (item as Annotation).id === "string" &&
+        typeof (item as Annotation).x === "number" &&
+        typeof (item as Annotation).y === "number" &&
+        ["pin", "player", "text"].includes((item as Annotation).kind),
+      ) : []);
+      setSelectedId(null);
+      setZoom(1);
+      setOffset({ x: 0, y: 0 });
+      setStatus("");
+    } catch {
+      setAnnotations([]);
+      setStatus("Saved draft could not be read. A new local draft is ready.");
+    }
+  }, [map?.id, teamId]);
+
+  useEffect(() => {
+    if (!map || !teamId) return;
+    try {
+      window.localStorage.setItem(draftKey(teamId, map.id), JSON.stringify(annotations));
+    } catch {
+      setStatus("Device storage is full. Export your map before leaving.");
+    }
+  }, [annotations, map?.id, teamId]);
+
+  const openMap = useCallback((nextMap: StratMeetMap) => {
+    setMap(nextMap);
+    setScreen("workstation");
+    setTool("select");
+  }, []);
+
+  const addAnnotation = useCallback((event: React.PointerEvent<HTMLDivElement>) => {
+    if (!canEdit || !map || tool === "select" || tool === "pan") return;
+    const bounds = stageRef.current?.getBoundingClientRect();
+    if (!bounds || bounds.width === 0 || bounds.height === 0) return;
+    const x = clamp((event.clientX - bounds.left) / bounds.width, 0, 1);
+    const y = clamp((event.clientY - bounds.top) / bounds.height, 0, 1);
+    let next: Annotation;
+    if (tool === "player") {
+      if (!selectedPlayer) {
+        setStatus("Choose a team player before placing their marker.");
+        return;
+      }
+      next = { id: makeId(), kind: "player", x, y, playerId: selectedPlayer.user_id, label: selectedPlayer.display_name };
+    } else if (tool === "text") {
+      const label = textDraft.trim();
+      if (!label) {
+        setStatus("Enter a short label before placing it.");
+        return;
+      }
+      next = { id: makeId(), kind: "text", x, y, label: label.slice(0, 48) };
+      setTextDraft("");
+    } else {
+      next = { id: makeId(), kind: "pin", x, y, label: pinType, pinType };
+    }
+    setAnnotations((current) => [...current, next]);
+    setSelectedId(next.id);
+    setStatus("Draft saved on this device.");
+    setTool("select");
+  }, [canEdit, map, pinType, selectedPlayer, textDraft, tool]);
+
+  const moveAnnotation = useCallback((id: string, event: React.PointerEvent<HTMLButtonElement>) => {
+    if (!canEdit || tool !== "select") return;
+    const bounds = stageRef.current?.getBoundingClientRect();
+    if (!bounds || bounds.width === 0 || bounds.height === 0) return;
+    setAnnotations((current) => current.map((item) => item.id === id ? {
+      ...item,
+      x: clamp((event.clientX - bounds.left) / bounds.width, 0, 1),
+      y: clamp((event.clientY - bounds.top) / bounds.height, 0, 1),
+    } : item));
+  }, [canEdit, tool]);
+
+  const exportPng = useCallback(async () => {
+    if (!map) return;
+    const source = imageRef.current;
+    if (!source?.complete || !source.naturalWidth || !source.naturalHeight) {
+      setStatus("Map is still loading. Try export again in a moment.");
+      return;
+    }
+    const canvas = document.createElement("canvas");
+    canvas.width = source.naturalWidth;
+    canvas.height = source.naturalHeight;
+    const context = canvas.getContext("2d");
+    if (!context) {
+      setStatus("PNG export is not available in this browser.");
+      return;
+    }
+    context.drawImage(source, 0, 0, canvas.width, canvas.height);
+    const scale = canvas.width / 1000;
+    annotations.forEach((item) => {
+      const x = item.x * canvas.width;
+      const y = item.y * canvas.height;
+      if (item.kind === "text") {
+        context.font = `700 ${Math.max(18, 20 * scale)}px Arial, sans-serif`;
+        context.lineWidth = Math.max(3, 4 * scale);
+        context.strokeStyle = "rgba(5, 8, 16, .92)";
+        context.fillStyle = "#f4fbff";
+        context.strokeText(item.label, x + 14 * scale, y - 12 * scale);
+        context.fillText(item.label, x + 14 * scale, y - 12 * scale);
+        return;
+      }
+      const radius = Math.max(12, 17 * scale);
+      context.beginPath();
+      context.arc(x, y, radius, 0, Math.PI * 2);
+      context.fillStyle = item.kind === "player" ? "#70d8ed" : item.pinType === "DANGER" ? "#ff8999" : item.pinType === "HOLD" ? "#9b86f4" : "#79d9b2";
+      context.fill();
+      context.lineWidth = Math.max(2, 3 * scale);
+      context.strokeStyle = "#07101c";
+      context.stroke();
+      const label = item.kind === "player" ? item.label : item.pinType ?? "PLAN";
+      context.font = `800 ${Math.max(13, 15 * scale)}px Arial, sans-serif`;
+      context.lineWidth = Math.max(3, 4 * scale);
+      context.strokeStyle = "rgba(5, 8, 16, .94)";
+      context.fillStyle = "#ffffff";
+      context.strokeText(label, x + radius + 7 * scale, y + 5 * scale);
+      context.fillText(label, x + radius + 7 * scale, y + 5 * scale);
+    });
+    const blob = await new Promise<Blob | null>((resolve) => canvas.toBlob(resolve, "image/png"));
+    if (!blob) {
+      setStatus("PNG export failed. Your local draft is still saved.");
+      return;
+    }
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement("a");
+    link.href = url;
+    link.download = `strat-meet-${map.id}.png`;
+    link.click();
+    URL.revokeObjectURL(url);
+    setStatus("Full-map PNG exported with the complete original frame.");
+  }, [annotations, map]);
+
+  const updateSelected = (patch: Partial<Annotation>) => {
+    if (!selected || !canEdit) return;
+    setAnnotations((current) => current.map((item) => item.id === selected.id ? { ...item, ...patch } : item));
+  };
+
+  const removeSelected = () => {
+    if (!selected || !canEdit) return;
+    setAnnotations((current) => current.filter((item) => item.id !== selected.id));
+    setSelectedId(null);
+  };
+
+  if (screen === "entry") {
+    return (
+      <section className="strat-meet">
+        <header className="strat-meet-heading">
+          <div><span className="strat-kicker">TEAM STRATEGY WORKSPACE</span><h2>Strat Meet</h2><p>Open a map and build your team's plan.</p></div>
+          <span className="strat-local-badge">DEVICE DRAFTS</span>
+        </header>
+        <div className="strat-mode-grid">
+          <button className="strat-mode-card strat-mode-full" type="button" onClick={() => setScreen("gallery")}>
+            <span className="strat-mode-icon" aria-hidden="true">⌖</span>
+            <span className="strat-mode-copy"><strong>Full Map</strong><small>Open the seven-map library and start a plan.</small></span>
+            <span className="strat-mode-arrow" aria-hidden="true">↗</span>
+          </button>
+          <div className="strat-mode-card strat-mode-upcoming" aria-disabled="true">
+            <span className="strat-mode-icon" aria-hidden="true">◌</span>
+            <span className="strat-mode-copy"><strong>Drone View</strong><small>More map views are planned for a later update.</small></span>
+            <span className="strat-upcoming">UPCOMING</span>
+          </div>
+        </div>
+      </section>
+    );
+  }
+
+  if (screen === "gallery") {
+    return (
+      <section className="strat-meet">
+        <header className="strat-meet-heading strat-gallery-heading">
+          <div><button className="strat-back-link" type="button" onClick={() => setScreen("entry")}>← Back</button><span className="strat-kicker">FULL MAP LIBRARY</span><h2>Choose a map</h2><p>Seven original maps · Full frame preserved</p></div>
+          <span className="strat-map-count">07 MAPS</span>
+        </header>
+        <div className="strat-map-gallery">
+          {STRAT_MEET_MAPS.map((item) => (
+            <button className="strat-map-card" type="button" key={item.id} onClick={() => openMap(item)}>
+              <span className="strat-map-image-wrap"><img src={item.src} alt={item.name + " full map"} loading="lazy" /></span>
+              <span className="strat-map-card-name">{item.name}</span>
+              <span className="strat-map-card-meta">{item.width.toLocaleString()} × {item.height.toLocaleString()}</span>
+              <span className="strat-map-open" aria-hidden="true">↗</span>
+            </button>
+          ))}
+        </div>
+      </section>
+    );
+  }
+
+  if (!map) return null;
+
+  return (
+    <section className="strat-meet strat-workstation">
+      <header className="strat-workstation-header">
+        <div className="strat-workstation-title">
+          <button className="strat-back-link" type="button" onClick={() => { setScreen("gallery"); setSelectedId(null); }}>← Maps</button>
+          <div><span className="strat-kicker">FULL MAP WORKSTATION</span><h2>{map.name}</h2></div>
+        </div>
+        <div className="strat-workstation-actions">
+          <span className="strat-save-state"><i/>Local draft</span>
+          <button className="strat-export-button" type="button" onClick={() => void exportPng()}>↓ Export PNG</button>
+        </div>
+      </header>
+      <div className="strat-workspace-layout">
+        <aside className="strat-tool-rail" aria-label="Map tools">
+          <button type="button" className={tool === "select" ? "active" : ""} onClick={() => setTool("select")} title="Select and move">↖<small>Select</small></button>
+          <button type="button" className={tool === "pan" ? "active" : ""} onClick={() => setTool("pan")} title="Pan map">✥<small>Pan</small></button>
+          <button type="button" className={tool === "pin" ? "active" : ""} onClick={() => setTool("pin")} title="Add pin">⌖<small>Pin</small></button>
+          <button type="button" className={tool === "player" ? "active" : ""} onClick={() => setTool("player")} title="Assign player">♙<small>Player</small></button>
+          <button type="button" className={tool === "text" ? "active" : ""} onClick={() => setTool("text")} title="Add text">T<small>Text</small></button>
+        </aside>
+        <div className="strat-canvas-column">
+          <div className="strat-canvas-toolbar">
+            <span>{tool === "pan" ? "Drag to move the map" : tool === "select" ? "Select a marker to move or edit" : "Tap the map to place your item"}</span>
+            <div><button type="button" aria-label="Zoom out" onClick={() => setZoom((value) => clamp(Number((value - 0.2).toFixed(2)), 1, 4))}>−</button><strong>{Math.round(zoom * 100)}%</strong><button type="button" aria-label="Zoom in" onClick={() => setZoom((value) => clamp(Number((value + 0.2).toFixed(2)), 1, 4))}>+</button><button type="button" onClick={() => { setZoom(1); setOffset({ x: 0, y: 0 }); }}>Fit</button></div>
+          </div>
+          <div className="strat-map-viewport" ref={viewportRef}>
+            <div
+              className={"strat-map-stage" + (tool === "pan" ? " is-panning" : "")}
+              ref={stageRef}
+              style={{ transform: `translate(${offset.x}px, ${offset.y}px) scale(${zoom})` }}
+              onPointerDown={(event) => {
+                if (!canEdit) return;
+                if (tool === "pan") {
+                  event.currentTarget.setPointerCapture(event.pointerId);
+                  setPan({ pointerId: event.pointerId, x: event.clientX, y: event.clientY, offsetX: offset.x, offsetY: offset.y });
+                  return;
+                }
+                if (event.target === event.currentTarget || event.target === imageRef.current) addAnnotation(event);
+              }}
+              onPointerMove={(event) => {
+                if (pan?.pointerId === event.pointerId) {
+                  setOffset({ x: pan.offsetX + event.clientX - pan.x, y: pan.offsetY + event.clientY - pan.y });
+                }
+              }}
+              onPointerUp={(event) => { if (pan?.pointerId === event.pointerId) setPan(null); }}
+              onPointerCancel={() => setPan(null)}
+            >
+              <img ref={imageRef} src={map.src} alt={map.name + " original full map"} draggable={false} onLoad={() => setStatus("")} onError={() => setStatus("This map image could not be loaded.")}/>
+              <div className="strat-annotation-layer">
+                {annotations.map((item) => (
+                  <button
+                    type="button"
+                    key={item.id}
+                    className={`strat-annotation strat-annotation-${item.kind} ${item.kind === "pin" ? "pin-" + (item.pinType ?? "PLAN").toLowerCase() : ""} ${selectedId === item.id ? "is-selected" : ""}`}
+                    style={{ left: `${item.x * 100}%`, top: `${item.y * 100}%` }}
+                    aria-label={item.kind === "player" ? "Player " + item.label : item.label}
+                    onPointerDown={(event) => {
+                      event.stopPropagation();
+                      if (!canEdit || tool !== "select") return;
+                      event.currentTarget.setPointerCapture(event.pointerId);
+                      setSelectedId(item.id);
+                      setDrag({ id: item.id, pointerId: event.pointerId });
+                    }}
+                    onPointerMove={(event) => {
+                      if (drag?.id === item.id && drag.pointerId === event.pointerId) moveAnnotation(item.id, event);
+                    }}
+                    onPointerUp={(event) => { if (drag?.id === item.id && drag.pointerId === event.pointerId) setDrag(null); }}
+                    onPointerCancel={() => setDrag(null)}
+                    onClick={() => setSelectedId(item.id)}
+                  >
+                    {item.kind === "text" ? <span className="strat-text-marker">{item.label}</span> : <><i>{item.kind === "player" ? item.label.slice(0, 1).toUpperCase() : "●"}</i><span>{item.kind === "player" ? item.label : item.pinType}</span></>}
+                  </button>
+                ))}
+              </div>
+            </div>
+          </div>
+          {status && <p className="strat-status" role="status">{status}</p>}
+          {!canEdit && <p className="strat-readonly-note">Only the Team Owner or assigned IGL can edit this workspace in Phase 1.</p>}
+        </div>
+        <aside className="strat-properties">
+          <div className="strat-panel-heading"><span className="strat-kicker">TOOLS & DETAILS</span><strong>{selected ? "Selected item" : "Add to map"}</strong></div>
+          {tool === "pin" && <div className="strat-control-group"><label htmlFor="strat-pin-type">Pin type</label><select id="strat-pin-type" value={pinType} onChange={(event) => setPinType(event.target.value as typeof pinType)}><option value="PLAN">Plan</option><option value="HOLD">Hold</option><option value="DANGER">Danger</option></select><small>Choose Pin, then tap the map.</small></div>}
+          {tool === "player" && <div className="strat-control-group"><label htmlFor="strat-player">Team player</label><select id="strat-player" value={selectedPlayerId} onChange={(event) => setSelectedPlayerId(event.target.value)}><option value="">Choose player</option>{sortedMembers.map((member) => <option key={member.user_id} value={member.user_id}>{member.player_number ? `P${member.player_number} · ` : ""}{member.display_name}</option>)}</select><small>Choose Player, then tap their map position.</small></div>}
+          {tool === "text" && <div className="strat-control-group"><label htmlFor="strat-text">Text label</label><input id="strat-text" value={textDraft} maxLength={48} onChange={(event) => setTextDraft(event.target.value)} placeholder="e.g. Hold this side"/><small>Choose Text, then tap the map.</small></div>}
+          {selected && <div className="strat-selected-editor">
+            <span className="strat-selected-type">{selected.kind.toUpperCase()}</span>
+            {selected.kind === "text" ? <label>Label<input value={selected.label} maxLength={48} onChange={(event) => updateSelected({ label: event.target.value })}/></label> : selected.kind === "pin" ? <label>Pin type<select value={selected.pinType ?? "PLAN"} onChange={(event) => updateSelected({ pinType: event.target.value as Annotation["pinType"], label: event.target.value })}><option value="PLAN">Plan</option><option value="HOLD">Hold</option><option value="DANGER">Danger</option></select></label> : <label>Player<select value={selected.playerId ?? ""} onChange={(event) => { const member = members.find((item) => item.user_id === event.target.value); updateSelected({ playerId: member?.user_id, label: member?.display_name ?? selected.label }); }}><option value="">Choose player</option>{sortedMembers.map((member) => <option key={member.user_id} value={member.user_id}>{member.display_name}</option>)}</select></label>}
+            <button type="button" className="strat-delete-button" onClick={removeSelected}>Remove item</button>
+          </div>}
+          {!selected && <div className="strat-empty-properties"><span>⌖</span><p>Select a tool, then tap the map to add a marker.</p></div>}
+          <div className="strat-panel-foot"><span>{annotations.length} items</span><span>Saved on this device</span></div>
+        </aside>
+      </div>
+      <div className="strat-mobile-tools" aria-label="Map tools">
+        {(["select", "pan", "pin", "player", "text"] as Tool[]).map((item) => <button type="button" key={item} className={tool === item ? "active" : ""} onClick={() => setTool(item)}>{item === "select" ? "↖" : item === "pan" ? "✥" : item === "pin" ? "⌖" : item === "player" ? "♙" : "T"}<small>{item}</small></button>)}
+      </div>
+    </section>
+  );
+}
