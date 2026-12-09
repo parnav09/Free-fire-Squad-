@@ -65,7 +65,7 @@ test("workstation supports local drafts, bounded pan/zoom, selection, pins, play
     /localStorage\.setItem/,
     /draftKey\(teamId, userId, map\.id\)/,
     /setZoom/,
-    /sourceWidth \/ Math\.max\(1, stageWidth \* pixelRatio\)/,
+    /return 3;/,
     /maxZoom/,
     /setOffset/,
     /setPointerCapture/,

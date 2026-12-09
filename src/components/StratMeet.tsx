@@ -58,12 +58,9 @@ export default function StratMeet({ teamId, userId, members, canEdit }: Props) {
   const selectedPlayer = members.find((member) => member.user_id === selectedPlayerId) ?? null;
   const calculateMaxZoom = useCallback(() => {
     if (!map) return 1;
-    const stageWidth = stageRef.current?.clientWidth || 640;
-    const sourceWidth = imageRef.current?.naturalWidth || map.width;
-    // Keep a little zoom headroom on high-density phones: using the full DPR
-    // as a hard limit made 938px maps effectively impossible to zoom on mobile.
-    const pixelRatio = Math.min(2, Math.max(1, window.devicePixelRatio || 1));
-    return clamp(sourceWidth / Math.max(1, stageWidth * pixelRatio), 1.1, 4);
+    // User-requested workstation ceiling: 300% (3×). Source resolution is
+    // preserved; higher zoom can reveal softness on smaller original maps.
+    return 3;
   }, [map]);
   const clampOffset = useCallback((x: number, y: number, nextZoom: number) => {
     const viewport = viewportRef.current;
@@ -292,7 +289,7 @@ export default function StratMeet({ teamId, userId, members, canEdit }: Props) {
     return (
       <section className="strat-meet">
         <header className="strat-meet-heading strat-gallery-heading">
-          <div><button className="strat-back-link" type="button" onClick={() => setScreen("entry")}>← Back</button><span className="strat-kicker">FULL MAP LIBRARY</span><h2>Choose a map</h2><p>Seven original maps · Full frame preserved</p></div>
+          <div><button className="strat-back-link" type="button" onClick={() => setScreen("entry")}><span className="strat-icon-back" aria-hidden="true" />Back</button><span className="strat-kicker">FULL MAP LIBRARY</span><h2>Choose a map</h2><p>Seven original maps · Full frame preserved</p></div>
           <span className="strat-map-count">07 MAPS</span>
         </header>
         <div className="strat-map-gallery">
@@ -301,7 +298,7 @@ export default function StratMeet({ teamId, userId, members, canEdit }: Props) {
               <span className="strat-map-image-wrap"><img src={item.src} alt={item.name + " full map"} loading="lazy" /></span>
               <span className="strat-map-card-name">{item.name}</span>
               <span className="strat-map-card-meta">{item.width.toLocaleString()} × {item.height.toLocaleString()}</span>
-              <span className="strat-map-open" aria-hidden="true">↗</span>
+              <span className="strat-map-open" aria-hidden="true"><i /></span>
             </button>
           ))}
         </div>
@@ -315,12 +312,12 @@ export default function StratMeet({ teamId, userId, members, canEdit }: Props) {
     <section className="strat-meet strat-workstation">
       <header className="strat-workstation-header">
         <div className="strat-workstation-title">
-          <button className="strat-back-link" type="button" onClick={() => { setScreen("gallery"); setSelectedId(null); }}>← Maps</button>
+          <button className="strat-back-link" type="button" onClick={() => { setScreen("gallery"); setSelectedId(null); }}><span className="strat-icon-back" aria-hidden="true" />Maps</button>
           <div><span className="strat-kicker">FULL MAP WORKSTATION</span><h2>{map.name}</h2></div>
         </div>
         <div className="strat-workstation-actions">
           <span className="strat-save-state"><i/>Local draft</span>
-          <button className="strat-export-button" type="button" onClick={() => void exportPng()}>↓ Export PNG</button>
+          <button className="strat-export-button" type="button" onClick={() => void exportPng()}><span className="strat-icon-export" aria-hidden="true" />Export PNG</button>
         </div>
       </header>
       <div className="strat-workspace-layout">
@@ -426,7 +423,8 @@ export default function StratMeet({ teamId, userId, members, canEdit }: Props) {
                     key={item.id}
                     className={`strat-annotation strat-annotation-${item.kind} ${item.kind === "pin" ? "pin-" + (item.pinType ?? "PLAN").toLowerCase() : ""} ${selectedId === item.id ? "is-selected" : ""}`}
                     style={{ left: `${item.x * 100}%`, top: `${item.y * 100}%`, transform: `translate(-50%, -50%) scale(${(item.kind === "player" ? item.size ?? 1 : 1) / zoom})` }}
-                    aria-label={item.kind === "player" ? "Player " + item.label : item.label}
+                    aria-label={item.kind === "player" ? "Player " + item.label : item.kind === "pin" ? (item.pinType ?? "PLAN") + " marker" : item.label}
+                    title={item.kind === "player" ? item.label : item.kind === "pin" ? (item.pinType ?? "PLAN") + " marker" : item.label}
                     onPointerDown={(event) => {
                       event.stopPropagation();
                       if (!canEdit || tool !== "select") return;
@@ -441,7 +439,7 @@ export default function StratMeet({ teamId, userId, members, canEdit }: Props) {
                     onPointerCancel={() => setDrag(null)}
                     onClick={() => setSelectedId(item.id)}
                   >
-                    {item.kind === "text" ? <span className="strat-text-marker">{item.label}</span> : <><i>{item.kind === "player" ? item.label.slice(0, 1).toUpperCase() : "●"}</i><span>{item.kind === "player" ? item.label : item.pinType}</span></>}
+                    {item.kind === "text" ? <span className="strat-text-marker">{item.label}</span> : item.kind === "player" ? (() => { const member = members.find((candidate) => candidate.user_id === item.playerId); const playerTag = member?.player_number ? `P${member.player_number}` : item.label.slice(0, 1).toUpperCase(); return <><i className="strat-player-token">{playerTag}</i><span className="strat-player-name" title={item.label}>{item.label}</span></>; })() : <><i className={`strat-pin-symbol pin-symbol-${(item.pinType ?? "PLAN").toLowerCase()}`} aria-hidden="true">{item.pinType === "HOLD" ? "⬟" : item.pinType === "DANGER" ? "⚠" : "⚑"}</i><span className="strat-pin-caption">{item.pinType === "HOLD" ? "Hold" : item.pinType === "DANGER" ? "Danger" : "Plan"}</span></>}
                   </button>
                 ))}
               </div>
