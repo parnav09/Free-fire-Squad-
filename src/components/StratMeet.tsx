@@ -58,8 +58,6 @@ export default function StratMeet({ teamId, userId, members, canEdit }: Props) {
   const selectedPlayer = members.find((member) => member.user_id === selectedPlayerId) ?? null;
   const calculateMaxZoom = useCallback(() => {
     if (!map) return 1;
-    const stageWidth = stageRef.current?.clientWidth || 640;
-    const sourceWidth = imageRef.current?.naturalWidth || map.width;
     // User-requested workstation ceiling: 300% (3×). Source resolution is
     // preserved; higher zoom can reveal softness on smaller original maps.
     return 3;
