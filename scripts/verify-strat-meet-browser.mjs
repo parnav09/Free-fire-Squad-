@@ -75,6 +75,20 @@ try {
   box = await stage.boundingBox();
   await desktop.mouse.click(box.x + box.width * 0.48, box.y + box.height * 0.46);
   assert.equal(await desktop.locator(".strat-annotation-player").count(), 1);
+  const playerMarker = desktop.locator(".strat-annotation-player").first();
+  await playerMarker.click();
+  const playerSize = desktop.getByLabel("Player marker size");
+  assert.equal(await playerSize.inputValue(), "1");
+  const playerBeforeSize = await playerMarker.boundingBox();
+  await playerSize.evaluate((element) => {
+    const input = element;
+    input.value = "1.6";
+    input.dispatchEvent(new Event("input", { bubbles: true }));
+    input.dispatchEvent(new Event("change", { bubbles: true }));
+  });
+  await desktop.waitForFunction(() => document.querySelector('input[aria-label="Player marker size"]')?.value === "1.6");
+  const playerAfterSize = await playerMarker.boundingBox();
+  assert.ok(playerBeforeSize && playerAfterSize && playerAfterSize.width > playerBeforeSize.width, "Player marker size must be adjustable without changing its map position.");
 
   await desktop.locator('.strat-tool-rail button[title="Add text"]').click();
   await desktop.locator("#strat-text").fill("North Hold");
@@ -147,6 +161,18 @@ try {
       assert.equal(await page.locator(".strat-tool-rail").evaluate((node) => getComputedStyle(node).display), "none");
       assert.equal(await page.locator('[aria-label="Zoom in"]').isDisabled(), false, "The 4096px Solara original must retain useful zoom on a high-density phone viewport.");
       await page.locator('[aria-label="Zoom in"]').click();
+      const beforePinch = Number((await page.locator(".strat-canvas-toolbar strong").textContent()).replace("%", ""));
+      const mobileCanvas = await page.locator(".strat-map-stage").boundingBox();
+      assert.ok(mobileCanvas);
+      const cdp = await context.newCDPSession(page);
+      const centerX = mobileCanvas.x + mobileCanvas.width / 2;
+      const centerY = mobileCanvas.y + mobileCanvas.height / 2;
+      await cdp.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [{ x: centerX - 22, y: centerY, id: 1 }, { x: centerX + 22, y: centerY, id: 2 }] });
+      await cdp.send("Input.dispatchTouchEvent", { type: "touchMove", touchPoints: [{ x: centerX - 68, y: centerY, id: 1 }, { x: centerX + 68, y: centerY, id: 2 }] });
+      await cdp.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
+      await cdp.detach();
+      const afterPinch = Number((await page.locator(".strat-canvas-toolbar strong").textContent()).replace("%", ""));
+      assert.ok(afterPinch > beforePinch, "Two-finger pinch must zoom the map in on Android-sized touch viewports.");
       await page.locator(".strat-mobile-tools button").filter({ hasText: "pin" }).click();
       const mobileStage = await page.locator(".strat-map-stage").boundingBox();
       assert.ok(mobileStage);
