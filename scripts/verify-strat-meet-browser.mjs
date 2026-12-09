@@ -175,6 +175,13 @@ try {
       await page.touchscreen.tap(mobileStage.x + mobileStage.width * 0.4, mobileStage.y + mobileStage.height * 0.4);
       await page.locator(".strat-annotation-pin").waitFor();
       assert.equal(await page.locator(".strat-annotation-pin").count(), 1, "Touch input must place a marker on the mobile canvas.");
+      await page.locator(".strat-mobile-tools button").filter({ hasText: "player" }).click();
+      await page.locator("#strat-player").selectOption("member-1");
+      const playerCanvas = await page.locator(".strat-map-stage").boundingBox();
+      assert.ok(playerCanvas);
+      await page.touchscreen.tap(playerCanvas.x + playerCanvas.width * 0.58, playerCanvas.y + playerCanvas.height * 0.62);
+      await page.locator(".strat-annotation-player").waitFor();
+      assert.equal(await page.locator(".strat-annotation-player").count(), 1, "Mobile player selection and placement must work after choosing a roster member.");
     }
     await context.close();
   }
