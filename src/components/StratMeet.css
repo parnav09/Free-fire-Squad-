@@ -168,11 +168,17 @@ button.strat-mode-card:hover { border-color: rgba(112,216,237,.62); transform: t
 .strat-map-stage.is-panning { cursor: grab; }
 .strat-map-stage img { display: block; width: 100%; height: 100%; object-fit: contain; object-position: center; pointer-events: none; user-select: none; }
 .strat-annotation-layer { position: absolute; inset: 0; pointer-events: none; }
-.strat-annotation { position: absolute; display: inline-flex; align-items: center; gap: 5px; max-width: 190px; min-height: 28px; padding: 2px 7px 2px 3px; border: 1px solid rgba(6,14,24,.86); border-radius: 999px; color: white; background: rgba(8,17,30,.92); box-shadow: 0 3px 12px rgba(0,0,0,.55); font-size: 9px; font-weight: 850; white-space: nowrap; transform: translate(-50%,-50%); pointer-events: auto; cursor: grab; touch-action: none; }
-.strat-annotation i { display: grid; flex: 0 0 20px; width: 20px; height: 20px; place-items: center; border-radius: 50%; color: #07121a; background: #70d8ed; font-size: 10px; font-style: normal; }
-.strat-annotation-pin i { background: #79d9b2; }
-.strat-annotation-pin.pin-hold i { background: #b9aaff; }
-.strat-annotation-pin.pin-danger i { background: #ff8999; }
+.strat-annotation { position: absolute; display: inline-flex; align-items: center; gap: 5px; width: max-content; max-width: 156px; min-height: 28px; padding: 2px 7px 2px 3px; border: 1px solid rgba(6,14,24,.86); border-radius: 999px; color: white; background: rgba(8,17,30,.94); box-shadow: 0 3px 12px rgba(0,0,0,.55); font-size: 9px; font-weight: 850; white-space: nowrap; transform: translate(-50%,-50%); pointer-events: auto; cursor: grab; touch-action: none; }
+.strat-annotation i { display: grid; flex: 0 0 22px; width: 22px; height: 22px; place-items: center; border-radius: 50%; color: #07121a; background: #70d8ed; font-size: 9px; font-style: normal; font-weight: 950; }
+.strat-annotation-player { max-width: 142px; }
+.strat-annotation-player .strat-player-token { flex-basis: 24px; width: 24px; height: 24px; color: #06131b; background: linear-gradient(145deg,#a7f1fb,#55c8e0); border: 1px solid rgba(230,251,255,.8); }
+.strat-annotation-player .strat-player-name { display: block; min-width: 0; max-width: 106px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 9px; letter-spacing: -.01em; }
+.strat-annotation-pin { max-width: 112px; padding-right: 9px; }
+.strat-annotation-pin .strat-pin-symbol { flex-basis: 22px; width: 22px; height: 22px; color: #07121a; font-size: 13px; }
+.strat-annotation-pin .pin-symbol-plan { background: #70d8ed; }
+.strat-annotation-pin .pin-symbol-hold { color: #151026; background: #b9aaff; }
+.strat-annotation-pin .pin-symbol-danger { color: #2a0710; background: #ff8999; }
+.strat-annotation-pin .strat-pin-caption { font-size: 9px; font-weight: 900; letter-spacing: .015em; }
 .strat-annotation-player i { background: #70d8ed; }
 .strat-annotation.is-selected { outline: 2px solid #a5eaf5; outline-offset: 3px; z-index: 3; }
 .strat-selected-editor input[type="range"] { min-height: 28px; padding: 0; accent-color: #70d8ed; cursor: ew-resize; }
