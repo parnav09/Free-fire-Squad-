@@ -157,11 +157,14 @@ export default function StratMeet({ teamId, members, canEdit }: Props) {
       const y = item.y * canvas.height;
       if (item.kind === "text") {
         context.font = `700 ${Math.max(18, 20 * scale)}px Arial, sans-serif`;
+        const labelWidth = context.measureText(item.label).width;
+        const labelX = clamp(x + 14 * scale, 8 * scale, canvas.width - labelWidth - 8 * scale);
+        const labelY = clamp(y - 12 * scale, 20 * scale, canvas.height - 8 * scale);
         context.lineWidth = Math.max(3, 4 * scale);
         context.strokeStyle = "rgba(5, 8, 16, .92)";
         context.fillStyle = "#f4fbff";
-        context.strokeText(item.label, x + 14 * scale, y - 12 * scale);
-        context.fillText(item.label, x + 14 * scale, y - 12 * scale);
+        context.strokeText(item.label, labelX, labelY);
+        context.fillText(item.label, labelX, labelY);
         return;
       }
       const radius = Math.max(12, 17 * scale);
@@ -174,11 +177,14 @@ export default function StratMeet({ teamId, members, canEdit }: Props) {
       context.stroke();
       const label = item.kind === "player" ? item.label : item.pinType ?? "PLAN";
       context.font = `800 ${Math.max(13, 15 * scale)}px Arial, sans-serif`;
+      const labelWidth = context.measureText(label).width;
+      const labelX = clamp(x + radius + 7 * scale, 8 * scale, canvas.width - labelWidth - 8 * scale);
+      const labelY = clamp(y + 5 * scale, 20 * scale, canvas.height - 8 * scale);
       context.lineWidth = Math.max(3, 4 * scale);
       context.strokeStyle = "rgba(5, 8, 16, .94)";
       context.fillStyle = "#ffffff";
-      context.strokeText(label, x + radius + 7 * scale, y + 5 * scale);
-      context.fillText(label, x + radius + 7 * scale, y + 5 * scale);
+      context.strokeText(label, labelX, labelY);
+      context.fillText(label, labelX, labelY);
     });
     const blob = await new Promise<Blob | null>((resolve) => canvas.toBlob(resolve, "image/png"));
     if (!blob) {
