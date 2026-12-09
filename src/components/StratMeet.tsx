@@ -63,7 +63,7 @@ export default function StratMeet({ teamId, userId, members, canEdit }: Props) {
     // Keep a little zoom headroom on high-density phones: using the full DPR
     // as a hard limit made 938px maps effectively impossible to zoom on mobile.
     const pixelRatio = Math.min(2, Math.max(1, window.devicePixelRatio || 1));
-    return clamp(sourceWidth / Math.max(1, stageWidth * pixelRatio), 1.5, 4);
+    return clamp(sourceWidth / Math.max(1, stageWidth * pixelRatio), 1.1, 4);
   }, [map]);
   const clampOffset = useCallback((x: number, y: number, nextZoom: number) => {
     const viewport = viewportRef.current;
