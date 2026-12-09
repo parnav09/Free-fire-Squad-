@@ -282,12 +282,12 @@ export default function StratMeet({ teamId, members, canEdit }: Props) {
               ref={stageRef}
               style={{ transform: `translate(${offset.x}px, ${offset.y}px) scale(${zoom})` }}
               onPointerDown={(event) => {
-                if (!canEdit) return;
                 if (tool === "pan") {
                   event.currentTarget.setPointerCapture(event.pointerId);
                   setPan({ pointerId: event.pointerId, x: event.clientX, y: event.clientY, offsetX: offset.x, offsetY: offset.y });
                   return;
                 }
+                if (!canEdit) return;
                 if (event.target === event.currentTarget || event.target === imageRef.current) addAnnotation(event);
               }}
               onPointerMove={(event) => {
