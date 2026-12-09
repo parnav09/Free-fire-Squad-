@@ -30,7 +30,7 @@ No production records, schemas, policies, grants, or settings were changed durin
 
 | Area | Current implementation path | Current source of truth |
 |---|---|---|
-| Daily Evaluation | `src/App.tsx` — Evaluation section and `saveEvaluation` | `daily_scores` |
+| Legacy Daily Evaluation history | `src/App.tsx` — read-only history loader for Weekly Review / Player Trends; standalone Evaluation form retired in the legacy-tab cleanup PR | `daily_scores` (preserved) |
 | Private evaluation feedback | `src/App.tsx` — feedback load/save alongside evaluation history | `daily_score_feedback` |
 | Legacy drill assignments | `src/App.tsx` — `loadAssignments`, `createAssignment`, `updateAssignment` | `player_drill_assignments` |
 | Planning and training | `src/components/PlanningTrainingCenter.tsx` | `practice_plans`, `practice_plan_blocks`, `practice_tasks`, `training_drills`, `training_sessions`, `training_session_participants`, `training_results` |

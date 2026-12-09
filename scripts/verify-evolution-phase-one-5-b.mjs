@@ -38,18 +38,13 @@ test("midnight refresh is scheduled for India midnight, not device-local midnigh
   assert.throws(() => identity.indiaDateISO(new Date("invalid")), RangeError);
 });
 
-test("Daily Evaluation auto-selects and locks the India date without a date input", () => {
-  assert.match(appSource, /useState\(\(\)=>\(\{iso:indiaDateISO\(\),label:indiaDateLabel\(\)\}\)\)/);
-  assert.match(appSource, /millisecondsUntilIndiaMidnight\(now\)/);
-  assert.match(appSource, /Today's evaluation · \{evalDateLabel\}/);
-  assert.match(appSource, /India date · UTC\+05:30 · auto-selected and locked for today/);
-  const start = appSource.indexOf('{section==="Evaluation" && <>');
-  const end = appSource.indexOf('{section==="Assignments" && <>', start);
-  const evaluation = appSource.slice(start, end);
-  assert.ok(start >= 0 && end > start);
-  assert.doesNotMatch(evaluation, /type=["']date["']/);
-  assert.match(appSource, /\.eq\("score_date",evalDate\)/);
-  assert.match(appSource, /score_date:evalDate/);
+test("legacy standalone Evaluation UI is removed without touching historical Daily Scores", () => {
+  assert.doesNotMatch(appSource, /section===["']Evaluation["']/);
+  assert.doesNotMatch(appSource, /evalPlayer|evalScores|saveEvaluation/);
+  assert.ok(appSource.includes('from("daily_scores")'));
+  assert.match(appSource, /fetchEvaluationHistory/);
+  assert.match(appSource, /PeerDailyEvaluationWorkspace/);
+  assert.match(appSource, /RubricRoleWeightEditor/);
 });
 
 test("staged migration normalizes database-default and legacy timezone values to IST and rejects other zones", () => {

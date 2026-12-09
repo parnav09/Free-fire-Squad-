@@ -29,11 +29,11 @@ test("E Phase One.5-D: full build runs the base, B, C and D verification suites"
   ]) assert.ok(pkg.scripts.build.includes(script), "build is missing: " + script);
 });
 
-test("E Phase One.5-D: B verification covers IST-only validation, locked evaluation date and midnight boundary", () => {
+test("E Phase One.5-D: B verification covers IST validation, midnight boundary and retired legacy Evaluation navigation", () => {
   for (const expected of [
     "India-only timezone contract accepts IST and its legacy alias only",
     "India date key flips exactly at 00:00 IST",
-    "Daily Evaluation auto-selects and locks the India date without a date input",
+    "legacy standalone Evaluation UI is removed without touching historical Daily Scores",
   ]) assert.ok(bSuite.includes(expected), "B suite missing: " + expected);
   assert.ok(forward.includes("NEW.timezone IN ('UTC', 'Asia/Calcutta')"));
   assert.ok(forward.includes("Unsupported team timezone"));
