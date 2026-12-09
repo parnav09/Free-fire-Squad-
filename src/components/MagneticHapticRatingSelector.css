@@ -29,3 +29,10 @@
 @media(prefers-reduced-motion:reduce){.mhre-number{transition:none!important}.mhre-rail{scroll-behavior:auto;scroll-snap-type:x mandatory}}
 
 @media(min-width:761px) and (max-width:1100px){.mhre-rail{min-height:72px}.mhre-number{flex-basis:50px;width:50px;height:50px}}
+
+
+/* Desktop mouse support: drag the rail naturally; touch keeps native pan behaviour. */
+@media(hover:hover) and (pointer:fine){
+  .mhre-rail{cursor:grab;user-select:none;-webkit-user-select:none}
+  .mhre-rail.is-mouse-dragging{cursor:grabbing;scroll-snap-type:none}
+}
