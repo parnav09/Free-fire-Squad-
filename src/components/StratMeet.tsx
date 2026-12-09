@@ -40,6 +40,7 @@ export default function StratMeet({ teamId, members, canEdit }: Props) {
   const [hydratedMapKey, setHydratedMapKey] = useState("");
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [zoom, setZoom] = useState(1);
+  const [maxZoom, setMaxZoom] = useState(1.5);
   const [offset, setOffset] = useState({ x: 0, y: 0 });
   const [status, setStatus] = useState("");
   const [drag, setDrag] = useState<{ id: string; pointerId: number } | null>(null);
@@ -50,10 +51,31 @@ export default function StratMeet({ teamId, members, canEdit }: Props) {
 
   const selected = annotations.find((item) => item.id === selectedId) ?? null;
   const selectedPlayer = members.find((member) => member.user_id === selectedPlayerId) ?? null;
+  const calculateMaxZoom = useCallback(() => {
+    if (!map) return 1;
+    const stageWidth = stageRef.current?.getBoundingClientRect().width || 640;
+    const sourceWidth = imageRef.current?.naturalWidth || map.width;
+    return clamp(sourceWidth / Math.max(1, stageWidth), 1, 4);
+  }, [map]);
   const sortedMembers = useMemo(
     () => [...members].sort((a, b) => (a.player_number ?? 99) - (b.player_number ?? 99)),
     [members],
   );
+
+  useEffect(() => {
+    if (!map || screen !== "workstation") return;
+    const stage = stageRef.current;
+    if (!stage) return;
+    const updateZoomLimit = () => {
+      const nextLimit = calculateMaxZoom();
+      setMaxZoom(nextLimit);
+      setZoom((current) => Math.min(current, nextLimit));
+    };
+    updateZoomLimit();
+    const observer = typeof ResizeObserver !== "undefined" ? new ResizeObserver(updateZoomLimit) : null;
+    observer?.observe(stage);
+    return () => observer?.disconnect();
+  }, [calculateMaxZoom, map?.id, screen]);
 
   useEffect(() => {
     if (!map || !teamId) return;
@@ -280,7 +302,7 @@ export default function StratMeet({ teamId, members, canEdit }: Props) {
         <div className="strat-canvas-column">
           <div className="strat-canvas-toolbar">
             <span>{tool === "pan" ? "Drag to move the map" : tool === "select" ? "Select a marker to move or edit" : "Tap the map to place your item"}</span>
-            <div><button type="button" aria-label="Zoom out" onClick={() => setZoom((value) => clamp(Number((value - 0.2).toFixed(2)), 1, 4))}>−</button><strong>{Math.round(zoom * 100)}%</strong><button type="button" aria-label="Zoom in" onClick={() => setZoom((value) => clamp(Number((value + 0.2).toFixed(2)), 1, 4))}>+</button><button type="button" onClick={() => { setZoom(1); setOffset({ x: 0, y: 0 }); }}>Fit</button></div>
+            <div><button type="button" aria-label="Zoom out" disabled={zoom <= 1} onClick={() => setZoom((value) => clamp(Number((value - 0.2).toFixed(2)), 1, maxZoom))}>−</button><strong>{Math.round(zoom * 100)}%</strong><button type="button" aria-label="Zoom in" disabled={zoom >= maxZoom - 0.01} onClick={() => setZoom((value) => clamp(Number((value + 0.2).toFixed(2)), 1, maxZoom))}>+</button><button type="button" onClick={() => { setZoom(1); setOffset({ x: 0, y: 0 }); }}>Fit</button></div>
           </div>
           <div className="strat-map-viewport" ref={viewportRef}>
             <div
@@ -307,7 +329,7 @@ export default function StratMeet({ teamId, members, canEdit }: Props) {
               onPointerUp={(event) => { if (pan?.pointerId === event.pointerId) setPan(null); }}
               onPointerCancel={() => setPan(null)}
             >
-              <img ref={imageRef} src={map.src} alt={map.name + " original full map"} draggable={false} onLoad={() => setStatus("")} onError={() => setStatus("This map image could not be loaded.")}/>
+              <img ref={imageRef} src={map.src} alt={map.name + " original full map"} draggable={false} onLoad={() => { setStatus(""); const nextLimit = calculateMaxZoom(); setMaxZoom(nextLimit); setZoom((current) => Math.min(current, nextLimit)); }} onError={() => setStatus("This map image could not be loaded.")}/>
               <div className="strat-annotation-layer">
                 {annotations.map((item) => (
                   <button
