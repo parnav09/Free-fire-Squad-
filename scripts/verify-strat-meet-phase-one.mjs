@@ -54,7 +54,8 @@ test("gallery preserves the full image frame and Drone View remains Upcoming", a
   assert.match(component, /strat-mode-upcoming/);
   assert.match(css, /object-fit:\s*contain/);
   assert.match(css, /overflow:\s*hidden/);
-  assert.doesNotMatch(component, /supabase|storage\.from\(/i);
+  assert.doesNotMatch(component, /storage\.from\(/i, "Map artwork must not be loaded from Supabase Storage; cloud drafts may use Supabase database sync.");
+  assert.match(component, /strat_meet_drafts/, "Cloud drafts must use the dedicated Strat Meet database table.");
 });
 
 test("workstation supports local drafts, bounded pan/zoom, selection, pins, player assignment, text and full-frame PNG export", async () => {
