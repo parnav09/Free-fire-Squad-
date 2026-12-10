@@ -511,6 +511,36 @@ BEGIN
   END IF;
 END $verify$;
 
+-- Shared focus stores normalized map-space regions with its own sequence, separate from camera and operations.
+SELECT set_config('request.jwt.claim.sub','10000000-0000-0000-0000-000000000002',false);
+SELECT public.strat_meet_commit_focus(
+  current_setting('test.selected_session_id')::uuid,
+  '{"actor_id":"10000000-0000-0000-0000-000000000002","intent":"settled-camera","region":{"x":0.2,"y":0.25,"width":0.3,"height":0.35},"sent_at":"2026-12-11T00:00:00Z"}'::jsonb,
+  1
+);
+DO $verify$
+DECLARE v_focus_seq bigint;v_camera_seq bigint;v_focus jsonb;
+BEGIN
+  SELECT focus_sequence_number,camera_sequence_number,focus_state
+    INTO v_focus_seq,v_camera_seq,v_focus
+    FROM public.strat_meet_live_state
+    WHERE session_id=current_setting('test.selected_session_id')::uuid;
+  IF v_focus_seq<>1 OR v_focus->'region'->>'x'<>'0.2' THEN
+    RAISE EXCEPTION 'normalized shared focus did not persist';
+  END IF;
+  IF v_camera_seq<>1 THEN RAISE EXCEPTION 'focus write changed the independent camera sequence'; END IF;
+END $verify$;
+DO $verify$
+BEGIN
+  PERFORM public.strat_meet_commit_focus(
+    current_setting('test.selected_session_id')::uuid,
+    '{"actor_id":"10000000-0000-0000-0000-000000000002","intent":"settled-camera","region":{"x":0.2,"y":0.25,"width":0.3,"height":0.35},"sent_at":"2026-12-11T00:00:00Z"}'::jsonb,
+    3
+  );
+  RAISE EXCEPTION 'focus sequence gap was unexpectedly accepted';
+EXCEPTION WHEN serialization_failure THEN NULL;
+END $verify$;
+
 -- Simulate the trusted server-side Clear/generation transition as the database owner.
 -- Direct client writes remain denied; all following journal operations run again as authenticated.
 RESET ROLE;
