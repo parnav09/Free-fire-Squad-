@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { projectionFromSnapshot, replayBoardOperations, enqueuePendingOperation, reconcilePendingOperations, readPendingOperationQueue, writePendingOperationQueue, removeAcceptedPendingOperations, partitionPendingOperationsBySession, applyOptimisticOperation, diffBoardObjects, applyOptimisticOperations, retryDelayMs } from "../src/lib/strat-meet/operations.ts";
+import { projectionFromSnapshot, replayBoardOperations, enqueuePendingOperation, reconcilePendingOperations, readPendingOperationQueue, writePendingOperationQueue, removeAcceptedPendingOperations, partitionPendingOperationsBySession, rebaseBoardObjects, applyOptimisticOperation, diffBoardObjects, applyOptimisticOperations, retryDelayMs } from "../src/lib/strat-meet/operations.ts";
 import { createStratMeetChannel } from "../src/lib/strat-meet/realtime.ts";
 const op=(sequence,revision,type,payload,id="obj")=>({session_id:"s",operation_sequence:sequence,op_id:"op"+sequence,actor_id:"u",client_id:"c",client_sequence:sequence,board_generation:1,schema_version:1,operation_type:type,object_id:id,object_revision:revision,payload,accepted_at:"2026-01-01T00:00:00Z"});
 test("legacy snapshot hydrates as checkpoint base",()=>{const snapshot=[{id:"a",kind:"pin",x:.2,y:.3,label:"A"}];const p=projectionFromSnapshot(snapshot,4,1,{a:3});assert.deepEqual(p.objects,snapshot);assert.equal(p.lastSequence,4);assert.equal(p.revisions.a,3);});
@@ -133,4 +133,27 @@ test("private Realtime channel subscribes to durable operation notifications and
  assert.deepEqual(received,[event]);
  await client.removeChannel(subscribed);
  assert.equal(removed,channel,"cleanup must remove the exact subscribed channel");
+});
+
+test("three-way rebase preserves independent remote edits and applies local changes",()=>{
+ const base=[{id:"a",label:"Base",color:"blue"},{id:"b",label:"B"}];
+ const local=[{id:"a",label:"Local label",color:"blue"},{id:"b",label:"B"}];
+ const remote=[{id:"a",label:"Base",color:"red"},{id:"b",label:"B"},{id:"c",label:"Remote addition"}];
+ const result=rebaseBoardObjects(base,local,remote);
+ assert.deepEqual(result.conflicts,[]);
+ assert.deepEqual(result.objects.find(item=>item.id==="a"),{id:"a",label:"Local label",color:"red"});
+ assert.equal(result.objects.at(-1).id,"c");
+});
+
+test("three-way rebase refuses conflicting edits to the same object field",()=>{
+ const result=rebaseBoardObjects([{id:"a",label:"Base"}],[{id:"a",label:"Local"}],[{id:"a",label:"Remote"}]);
+ assert.ok(result.conflicts.includes("a:label"));
+ assert.equal(result.objects[0].label,"Remote","A conflict must return the confirmed remote projection unchanged.");
+});
+
+test("three-way rebase detects delete-versus-update and create collisions",()=>{
+ const deleted=rebaseBoardObjects([{id:"a",label:"Base"}],[],[{id:"a",label:"Remote edit"}]);
+ assert.ok(deleted.conflicts.includes("a:delete-vs-update"));
+ const collision=rebaseBoardObjects([],[{id:"new",label:"Local"}],[{id:"new",label:"Remote"}]);
+ assert.ok(collision.conflicts.includes("new:create-collision"));
 });
