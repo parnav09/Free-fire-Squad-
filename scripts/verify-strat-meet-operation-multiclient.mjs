@@ -118,9 +118,10 @@ try{
   assert.equal(afterAck,0,"Queue item is removed only after the accepted operation is visible in the journal.");
 
   // Simulate a server commit whose acknowledgement is lost before the client clears its durable queue.
-  const lostAckOperation=await pageA.evaluate(()=>{
+  const lostAckOperation=await pageA.evaluate(async()=>{
+    const ops=await import("/src/lib/strat-meet/operations.ts");
     const operation={session_id:"s",op_id:crypto.randomUUID(),actor_id:"user-a",client_id:"client-a",client_sequence:4,board_generation:1,schema_version:1,operation_type:"update",object_id:"pin-b",base_revision:2,payload:{label:"Committed · acknowledgement lost"}};
-    window.__ops.writePendingOperationQueue(window.localStorage,"operation-queue",[{created_at:Date.now(),operation}]);
+    ops.writePendingOperationQueue(window.localStorage,"operation-queue",[{created_at:Date.now(),operation}]);
     return operation;
   });
   const committedWithoutAck=await pageA.evaluate(op=>window.appendOperation(op),lostAckOperation);
