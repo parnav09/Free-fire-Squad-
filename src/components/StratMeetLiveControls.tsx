@@ -87,6 +87,11 @@ export default function StratMeetLiveControls(props: Props) {
     setHydrated(false);setConnection("reconnecting");
     const channel=createStratMeetChannel(client,session.id,userId,(event:StratMeetBoardEvent)=>{
       if(!hydratedOnce){if(!bufferedEvent||event.sequence_number>bufferedEvent.sequence_number)bufferedEvent=event;return;}
+      if(event.camera && Number.isSafeInteger(event.camera_sequence_number) && (event.camera_sequence_number as number)>cameraSequenceRef.current){
+        cameraSequenceRef.current=event.camera_sequence_number as number;
+        lastRemoteCameraRef.current=JSON.stringify(event.camera);
+        onCameraChange(event.camera);
+      }
       if(event.sequence_number<=sequenceRef.current)return;
       sequenceRef.current=event.sequence_number;
       lastRemoteRef.current=JSON.stringify(event.snapshot);
@@ -101,6 +106,11 @@ export default function StratMeetLiveControls(props: Props) {
           const snapshot=Array.isArray(state.snapshot)?state.snapshot:[];
           lastRemoteRef.current=JSON.stringify(snapshot);
           onAnnotationsChange(snapshot);
+        }
+        if(state.camera && (Number(state.camera_sequence_number)||0)>=cameraSequenceRef.current){
+          cameraSequenceRef.current=Number(state.camera_sequence_number)||0;
+          lastRemoteCameraRef.current=JSON.stringify(state.camera);
+          onCameraChange(state.camera);
         }
         hydratedOnce=true;
         setHydrated(true);
