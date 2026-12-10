@@ -561,19 +561,26 @@ export default function StratMeet({ teamId, userId, members, canEdit, isOwner, a
     const pixelDx = event.clientX - activeDrag.startClientX;
     const pixelDy = event.clientY - activeDrag.startClientY;
     if (!activeDrag.moved && Math.hypot(pixelDx,pixelDy) < 3) return;
-    if (!activeDrag.moved) {
-      activeDrag.moved = true;
-      undoStackRef.current = [...undoStackRef.current.slice(-39), activeDrag.before];
-      redoStackRef.current = [];
-    }
     const dx = pixelDx / bounds.width;
     const dy = pixelDy / bounds.height;
     const starts = new Map(activeDrag.startItems.map((item)=>[item.id,item]));
-    setAnnotations((current)=>current.map((item)=>{
-      const original=starts.get(item.id);
-      if(!original)return item;
-      return {...item,x:clamp(original.x+dx,0,1),y:clamp(original.y+dy,0,1),points:original.points?.map((point)=>({x:clamp(point.x+dx,0,1),y:clamp(point.y+dy,0,1)}))};
-    }));
+    setAnnotations((current)=>{
+      const next=current.map((item)=>{
+        const original=starts.get(item.id);
+        if(!original)return item;
+        return {...item,x:clamp(original.x+dx,0,1),y:clamp(original.y+dy,0,1),points:original.points?.map((point)=>({x:clamp(point.x+dx,0,1),y:clamp(point.y+dy,0,1)}))};
+      });
+      if(!activeDrag.moved){
+        activeDrag.moved=true;
+        undoStackRef.current=[...undoStackRef.current.slice(-39),{before:activeDrag.before,after:next}];
+        redoStackRef.current=[];
+      }else{
+        const previous=undoStackRef.current.at(-1);
+        if(previous)undoStackRef.current[undoStackRef.current.length-1]={...previous,after:next};
+      }
+      annotationsRef.current=next;
+      return next;
+    });
   }, [canEditCanvas, tool]);
   const endAnnotationDrag = (pointerId:number) => {
     if(dragRef.current?.pointerId!==pointerId)return;
