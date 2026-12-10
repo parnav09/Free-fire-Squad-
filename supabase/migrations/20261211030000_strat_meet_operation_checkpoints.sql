@@ -1,7 +1,12 @@
 -- Atomic operation checkpointing. Snapshot/camera and operation sequence domains remain separate.
 alter table public.strat_meet_live_state
-  add column if not exists object_revisions jsonb not null default '{}'::jsonb
-  check (jsonb_typeof(object_revisions)='object');
+  add column if not exists object_revisions jsonb not null default '{}'::jsonb check (jsonb_typeof(object_revisions)='object'),
+  add column if not exists operation_checkpoint_snapshot jsonb not null default '[]'::jsonb check (jsonb_typeof(operation_checkpoint_snapshot)='array'),
+  add column if not exists checkpoint_snapshot_sequence_number bigint not null default 0 check (checkpoint_snapshot_sequence_number>=0);
+
+update public.strat_meet_live_state
+  set operation_checkpoint_snapshot=snapshot,
+      checkpoint_snapshot_sequence_number=sequence_number;
 
 create or replace function public.strat_meet_checkpoint_board(
   p_session_id uuid,
@@ -49,6 +54,8 @@ begin
     set snapshot=p_snapshot,
         sequence_number=sequence_number+1,
         checkpoint_operation_sequence=p_operation_sequence,
+        operation_checkpoint_snapshot=p_snapshot,
+        checkpoint_snapshot_sequence_number=sequence_number+1,
         object_revisions=p_object_revisions,
         updated_by=auth.uid(),
         updated_at=now()
