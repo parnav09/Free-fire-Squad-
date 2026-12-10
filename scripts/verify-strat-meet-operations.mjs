@@ -119,3 +119,21 @@ test("two-context browser harness covers live replay, conflicts, offline reload 
  const browser=await read("../scripts/verify-strat-meet-operation-multiclient.mjs");
  for(const requirement of ["board_operation","Duplicate delivery","object_revision_conflict","pageA.reload","checkpoint","generation_mismatch"])assert.ok(browser.includes(requirement),requirement);
 });
+
+test("live editor lifecycle uses session-scoped recovery, safe rebase and missed-event catch-up",async()=>{
+ const live=await read("../src/components/StratMeetLiveControls.tsx");
+ const editor=await read("../src/components/StratMeet.tsx");
+ const styles=await read("../src/components/StratMeet.css");
+ const controls=await read("../src/components/StratMeetLiveControls.css");
+ assert.match(live,/partitionPendingOperationsBySession/);
+ assert.match(live,/rebaseBoardObjects/);
+ assert.match(live,/operationPollTimer/);
+ assert.match(live,/operationConflictRef/);
+ assert.match(live,/baseAnnotations/);
+ assert.match(live,/strat-live-end-button/);
+ assert.match(editor,/setHydratedMapKey\(key\)/);
+ assert.match(editor,/Loading live board/);
+ assert.match(styles,/white-space:\s*pre-wrap/);
+ assert.match(controls,/\.strat-live-actions \.strat-live-end-button/);
+ assert.doesNotMatch(controls,/\.strat-live-actions button:last-child/);
+});
