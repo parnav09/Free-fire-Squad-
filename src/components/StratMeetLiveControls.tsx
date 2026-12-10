@@ -7,7 +7,7 @@ import {
   findAcceptedStratMeetOperations, loadStratMeetOperations, trackStratMeetPresence, type StratMeetBoardEvent, type StratMeetHandoverRequest, type StratMeetOperation,
   type StratMeetPresence, type StratMeetSession,
 } from "../lib/strat-meet/realtime";
-import { applyOptimisticOperations, diffBoardObjects, projectionFromSnapshot, readPendingOperationQueue, removeAcceptedPendingOperations, replayBoardOperations, retryDelayMs, writePendingOperationQueue, type BoardObject, type BoardOperation, type PendingOperation, type Projection } from "../lib/strat-meet/operations";
+import { applyOptimisticOperations, diffBoardObjects, partitionPendingOperationsBySession, projectionFromSnapshot, readPendingOperationQueue, removeAcceptedPendingOperations, replayBoardOperations, retryDelayMs, writePendingOperationQueue, type BoardObject, type BoardOperation, type PendingOperation, type Projection } from "../lib/strat-meet/operations";
 import "./StratMeetLiveControls.css";
 
 type Member = { user_id: string; display_name: string; player_number: number | null };
@@ -268,8 +268,7 @@ export default function StratMeetLiveControls(props: Props) {
       clientIdRef.current=window.localStorage.getItem(clientKey)??crypto.randomUUID();window.localStorage.setItem(clientKey,clientIdRef.current);
       const currentQueue=readPendingOperationQueue(window.localStorage,operationStorageKey);
       const legacyQueue=readPendingOperationQueue(window.localStorage,legacyOperationStorageKey);
-      const migrated=legacyQueue.filter(item=>item.operation.session_id===sessionId);
-      const otherSessions=legacyQueue.filter(item=>item.operation.session_id!==sessionId);
+      const {current:migrated,otherSessions}=partitionPendingOperationsBySession(legacyQueue,sessionId);
       const uniqueQueue=new Map([...currentQueue,...migrated].map(item=>[item.operation.op_id,item]));
       pendingOperationsRef.current=[...uniqueQueue.values()].sort((a,b)=>a.operation.client_sequence-b.operation.client_sequence);
       if(migrated.length)writePendingOperationQueue(window.localStorage,operationStorageKey,pendingOperationsRef.current);
