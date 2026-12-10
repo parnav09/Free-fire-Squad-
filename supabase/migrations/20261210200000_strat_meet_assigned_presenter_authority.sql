@@ -7,7 +7,7 @@ begin
    last_activity_at=now(),expires_at=now()+interval '2 hours'
  where s.id=p_session_id and s.status='active' and s.current_presenter_id=auth.uid()
  and (exists(select 1 from public.teams t where t.id=s.team_id and t.owner_id=auth.uid())
-   or exists(select 1 from public.team_members tm where tm.team_id=s.team_id and tm.user_id=auth.uid() and tm.status='active'));
+   or exists(select 1 from public.team_members tm where tm.team_id=s.team_id and tm.user_id=auth.uid() and tm.status='active'))
  returning s.presenter_lease_expires_at into v_expires;
  if v_expires is null then raise exception 'presenter_lease_not_owned' using errcode='42501'; end if;
  return v_expires;
