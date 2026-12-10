@@ -59,12 +59,15 @@ export default function StratMeetLiveControls(props: Props) {
   useEffect(()=>{
     let cancelled=false;
     if(!supabase||!teamId){setSession(null);return;}
-    void loadActiveStratMeet(supabase,teamId).then(active=>{
+    const refresh=()=>void loadActiveStratMeet(supabase,teamId).then(active=>{
       if(cancelled)return;
-      if(active?.map_id===mapId)setSession(active);
+      if(active?.map_id===mapId)setSession(current=>current?.id===active.id&&current.current_presenter_id===active.current_presenter_id?current:active);
       else if(active)setNotice("A meeting is already active on another map. End it before starting a new one.");
+      else setSession(null);
     }).catch(e=>{if(!cancelled)setNotice(e instanceof Error?e.message:"Could not check active meeting.");});
-    return()=>{cancelled=true;};
+    refresh();
+    const timer=window.setInterval(refresh,4000);
+    return()=>{cancelled=true;window.clearInterval(timer);};
   },[teamId,mapId]);
 
   useEffect(()=>{
