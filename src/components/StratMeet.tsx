@@ -1012,7 +1012,7 @@ export default function StratMeet({ teamId, userId, members, canEdit, isOwner, a
                       focusPressStartRef.current=null;focusPressTimerRef.current=undefined;
                       const sentAt=new Date().toISOString(),expiresAt=new Date(Date.now()+4500).toISOString();
                       const member=members.find(row=>row.user_id===userId);
-                      const localFocus:StratMeetEphemeralEvent={session_id:"local",event_id:makeId(),actor_id:userId,user_id:userId,display_name:displayName,player_number:member?.player_number??null,event_type:"focus",x:press.mapX,y:press.mapY,sent_at:sentAt,expires_at:expiresAt};
+                      const localFocus:StratMeetEphemeralEvent={session_id:"local",event_id:makeId(),actor_id:userId,user_id:userId,display_name:member?.display_name??"Team member",player_number:member?.player_number??null,event_type:"focus",x:press.mapX,y:press.mapY,sent_at:sentAt,expires_at:expiresAt};
                       setEphemeralEvents(current=>[...current.filter(row=>row.actor_id!==userId),localFocus].slice(-12));
                       ephemeralPublisherRef.current({event_type:"focus",x:press.mapX,y:press.mapY});
                       setStatus("Focus point shared with the meeting.");
