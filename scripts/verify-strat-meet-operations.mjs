@@ -63,7 +63,8 @@ test("object revision migration provides optimistic concurrency and replay primi
  const engine = await read("../src/lib/strat-meet/operations.ts");
  assert.match(migration,/strat_meet_append_operation_v2/);
  assert.match(migration,/object_revision_conflict/);
- assert.match(migration,/row_number\(\) over/);
+ assert.match(migration,/partition by session_id, board_generation, object_id/);
+ assert.match(migration,/board_generation=p_board_generation/);
  assert.match(engine,/replayBoardOperations/);
  assert.match(engine,/readPendingOperationQueue/);
  assert.match(engine,/applyOptimisticOperation/);
