@@ -64,7 +64,7 @@ test("selection can target a locked object for unlock without making it draggabl
 });
 
 test("rotated object hit-testing transforms the pointer into object-local coordinates",()=>{
- const object=base("rotated","pin",{points:undefined,x:.5,y:.5,rotation:90});
- assert.equal(pointOnObject({x:.5,y:.52},object,.025),true);
- assert.equal(pointOnObject({x:.52,y:.5},object,.025),true);
+ const object=base("rotated","shape",{x:.5,y:.5,rotation:90,shape:"rectangle",points:[{x:.4,y:.45},{x:.6,y:.55}]});
+ assert.equal(pointOnObject({x:.5,y:.58},object,.005),true,"A point inside the rotated long axis must hit.");
+ assert.equal(pointOnObject({x:.5,y:.58},{...object,rotation:0},.005),false,"The same point must miss the unrotated narrow axis.");
 });
