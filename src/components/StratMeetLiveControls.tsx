@@ -183,7 +183,7 @@ export default function StratMeetLiveControls(props: Props) {
             const legacy=projectionFromSnapshot(state.snapshot,checkpoint,generation,state.object_revisions??{});
             let snapshotVersion=Number(state.checkpoint_snapshot_sequence_number)||0;
             let legacySequence=Number(state.sequence_number)||sequenceRef.current;
-            if(isPresenter){
+            if(canEditBoard){
               const checkpointed=await checkpointStratMeetBoard(client,{sessionId,snapshot:legacy.objects,operationSequence:checkpoint,boardGeneration:generation,objectRevisions:legacy.revisions});
               snapshotVersion=Number(checkpointed.checkpoint_snapshot_sequence_number)||legacySequence+1;
               legacySequence=Number(checkpointed.sequence_number)||legacySequence;
@@ -192,8 +192,8 @@ export default function StratMeetLiveControls(props: Props) {
             checkpointSnapshotSequenceRef.current=snapshotVersion;sequenceRef.current=legacySequence;
             lastRemoteRef.current=JSON.stringify(legacy.objects);
             visibleProjectionRef.current=legacy;suppressAnnotationEffectRef.current=true;onAnnotationsChangeRef.current(legacy.objects);
-            hydratedOnce=true;setHydrated(true);setReadySessionId(sessionId);setOperationReady(isPresenter);setOperationConflict(false);
-            setNotice(isPresenter?"Legacy snapshot safely adopted as the next operation checkpoint.":"Legacy snapshot displayed in read-only compatibility mode.");
+            hydratedOnce=true;setHydrated(true);setReadySessionId(sessionId);setOperationReady(canEditBoard);setOperationConflict(false);
+            setNotice(canEditBoard?"Legacy snapshot safely adopted as the next operation checkpoint.":"Legacy snapshot displayed in read-only compatibility mode.");
             return legacy;
           }
           throw new Error("legacy_snapshot_operation_conflict");
@@ -277,7 +277,23 @@ export default function StratMeetLiveControls(props: Props) {
     },setPresence,status=>{
       setConnection(status);
       if(status==="online")void sync().then(()=>void drain()).catch(error=>{setOperationConflict(true);setNotice(error instanceof Error?error.message:"Operation recovery failed; editing paused until recovery.");});
-    },()=>{void sync().then(()=>void drain()).catch(error=>{setOperationConflict(true);setNotice(error instanceof Error?error.message:"Operation event recovery failed; editing paused until recovery.");});});
+    },()=>{void sync().then(()=>void drain()).catch(error=>{setOperationConflict(true);setNotice(error instanceof Error?error.message:"Operation event recovery failed; editing paused until recovery.");});},undefined,(event:StratMeetAccessEvent)=>{
+      if(event.user_id!==userId)return;
+      void canEditStratMeetBoard(client,sessionId).then(allowed=>{
+        setBoardEditAllowed(allowed);
+        if(!allowed){
+          setOperationReady(false);
+          if(pendingOperationsRef.current.length){
+            try{window.localStorage.setItem(recoveryStorageKey,JSON.stringify({sessionId,generation:boardGenerationRef.current,baseAnnotations:confirmedProjectionRef.current?.objects??[],annotations:onAnnotationsChangeRef.current}));}catch{}
+            operationConflictRef.current=true;setOperationConflict(true);
+            setNotice("Tool Access was revoked. Unsent edits are preserved for recovery and will not be replayed.");
+          }else{setOperationConflict(false);setNotice("Tool Access was revoked. The shared board is now read-only.");}
+        }else if(!operationConflictRef.current){
+          setOperationReady(hydratedOnce);setReadySessionId(sessionId);
+          setNotice("Tool Access confirmed. Shared-board editing is enabled.");
+        }
+      }).catch(error=>setNotice(error instanceof Error?error.message:"Tool Access status could not be refreshed."));
+    });
     channelRef.current=channel;
     const operationPollTimer=window.setInterval(()=>{
       if(!disposed&&hydratedOnce&&connectionRef.current==="online")void sync().then(()=>void drain()).catch(error=>{
@@ -330,7 +346,7 @@ export default function StratMeetLiveControls(props: Props) {
   },[session?.id,session?.map_id,mapId,isPresenter]);
 
   useEffect(()=>{
-    if(!operationReady||readySessionId!==session?.id||operationConflict||!session||session.map_id!==mapId||!isPresenter||!visibleProjectionRef.current)return;
+    if(!operationReady||readySessionId!==session?.id||operationConflict||!session||session.map_id!==mapId||!canEditBoard||!visibleProjectionRef.current)return;
     if(suppressAnnotationEffectRef.current){suppressAnnotationEffectRef.current=false;return;}
     const base=visibleProjectionRef.current;
     if(JSON.stringify(base.objects)===JSON.stringify(annotations))return;
@@ -361,7 +377,7 @@ export default function StratMeetLiveControls(props: Props) {
       drainPendingRef.current();
     },120);
     return()=>{if(operationDebounceTimerRef.current)window.clearTimeout(operationDebounceTimerRef.current);};
-  },[annotations,operationReady,readySessionId,operationConflict,session?.id,session?.map_id,mapId,isPresenter,userId,operationStorageKey,recoveryStorageKey]);
+  },[annotations,operationReady,readySessionId,operationConflict,session?.id,session?.map_id,mapId,canEditBoard,userId,operationStorageKey,recoveryStorageKey]);
 
   const flushSnapshot=useCallback(async()=>{
     if(!supabase||!session||session.map_id!==mapId||!isPresenter||!hydrated||operationReady||operationConflict||commitBusyRef.current)return;
@@ -529,6 +545,6 @@ export default function StratMeetLiveControls(props: Props) {
       {presence.map(p=><span key={p.user_id} title={p.display_name} className="strat-live-avatar">{(p.display_name||"P").slice(0,1).toUpperCase()}</span>)}
     </div>}
     {notice&&<p className="strat-live-notice" role="status">{notice}</p>}
-    {session&&isPresenter&&queuedSnapshotRef.current&&!operationReady&&<button type="button" className="strat-live-retry" disabled={busy} onClick={()=>void flushSnapshot()}>Retry Sync</button>}{session&&isPresenter&&operationConflict&&pendingOperationCount>0&&<button type="button" className="strat-live-retry" onClick={()=>void rebaseLocalEdits()}>Rebase Safe Edits</button>}{session&&operationReady&&pendingOperationCount>0&&<span className="strat-live-notice" role="status">{pendingOperationCount} pending board edits</span>}
+    {session&&isPresenter&&queuedSnapshotRef.current&&!operationReady&&<button type="button" className="strat-live-retry" disabled={busy} onClick={()=>void flushSnapshot()}>Retry Sync</button>}{session&&canEditBoard&&operationConflict&&pendingOperationCount>0&&<button type="button" className="strat-live-retry" onClick={()=>void rebaseLocalEdits()}>Rebase Safe Edits</button>}{session&&operationReady&&pendingOperationCount>0&&<span className="strat-live-notice" role="status">{pendingOperationCount} pending board edits</span>}
   </section>;
 }
