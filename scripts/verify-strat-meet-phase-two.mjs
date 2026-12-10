@@ -43,7 +43,7 @@ test("Realtime client uses private channels, presence and sequenced snapshots", 
 
 test("Live workspace covers meeting lifecycle, presenter handover, recovery and map switching", async () => {
   const ui = await read("../src/components/StratMeetLiveControls.tsx");
-  for (const label of ["Create Meeting", "Take Over", "Request Handover", "Accept", "Decline", "End Meeting", "Open Active Map"]) {
+  for (const label of ["Create Meeting", "Take Over", "Request to Present", "Accept", "Decline", "End Meeting", "Open Active Map"]) {
     assert.ok(ui.includes(label), "Missing live control: " + label);
   }
   assert.match(ui, /bufferedEvent/);
