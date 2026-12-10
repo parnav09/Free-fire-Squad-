@@ -156,6 +156,36 @@ try {
     return Array.isArray(annotations) && annotations.length === 3;
   }, draftKey);
 
+  // Layer selection, multi-object duplication, lock protection and collaborative undo/redo projection.
+  await desktop.getByRole("button", { name: "Select all objects in Objects" }).click();
+  assert.equal(await desktop.locator(".strat-annotation.is-selected").count(), 3, "Selecting a layer must select all its visible objects.");
+  await desktop.getByRole("button", { name: "Duplicate" }).click();
+  assert.equal(await desktop.locator(".strat-annotation").count(), 6, "Multi-object duplicate must preserve all selected objects.");
+  assert.equal(await desktop.locator(".strat-annotation.is-selected").count(), 3, "Only the duplicated set should remain selected.");
+  await desktop.getByRole("button", { name: "Lock selected" }).click();
+  await desktop.getByRole("button", { name: "Unlock all" }).waitFor();
+  const lockedCopy = desktop.locator(".strat-annotation.is-selected").first();
+  const lockedBefore = await lockedCopy.boundingBox();
+  assert.ok(lockedBefore);
+  await desktop.mouse.move(lockedBefore.x + lockedBefore.width / 2, lockedBefore.y + lockedBefore.height / 2);
+  await desktop.mouse.down();
+  await desktop.mouse.move(lockedBefore.x + lockedBefore.width / 2 + 35, lockedBefore.y + lockedBefore.height / 2 + 25, { steps: 3 });
+  await desktop.mouse.up();
+  const lockedAfter = await lockedCopy.boundingBox();
+  assert.ok(lockedAfter && Math.abs(lockedAfter.x - lockedBefore.x) < 2 && Math.abs(lockedAfter.y - lockedBefore.y) < 2, "Locked objects must not move from pointer drag.");
+  await desktop.locator(".strat-map-viewport").focus();
+  await desktop.keyboard.press("Control+z");
+  await desktop.getByRole("button", { name: "Lock selected" }).waitFor();
+  await desktop.keyboard.press("Control+z");
+  assert.equal(await desktop.locator(".strat-annotation").count(), 3, "Undo must remove the duplicate set without affecting original objects.");
+  await desktop.keyboard.press("Control+y");
+  assert.equal(await desktop.locator(".strat-annotation").count(), 6, "Redo must restore the duplicate set.");
+  await desktop.keyboard.press("Control+y");
+  await desktop.getByRole("button", { name: "Unlock all" }).waitFor();
+  await desktop.keyboard.press("Control+z");
+  await desktop.keyboard.press("Control+z");
+  assert.equal(await desktop.locator(".strat-annotation").count(), 3, "Undo after redo must return to the original object set.");
+
   const [download] = await Promise.all([
     desktop.waitForEvent("download"),
     desktop.locator(".strat-export-button").click(),
