@@ -393,10 +393,14 @@ BEGIN
 END $verify$;
 
 
--- A new board generation starts a fresh object-revision namespace.
+-- Simulate the trusted server-side Clear/generation transition as the database owner.
+-- Direct client writes remain denied; all following journal operations run again as authenticated.
+RESET ROLE;
 UPDATE public.strat_meet_live_state
   SET board_generation=2,checkpoint_operation_sequence=operation_sequence_number,snapshot='[]'::jsonb,operation_checkpoint_snapshot='[]'::jsonb,checkpoint_snapshot_sequence_number=sequence_number,object_revisions='{}'::jsonb
   WHERE session_id=current_setting('test.selected_session_id')::uuid;
+SET ROLE authenticated;
+-- A new board generation starts a fresh object-revision namespace.
 SELECT public.strat_meet_append_operation_v2(
   current_setting('test.selected_session_id')::uuid,
   '30000000-0000-0000-0000-000000000040'::uuid,
