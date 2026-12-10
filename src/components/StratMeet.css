@@ -358,3 +358,15 @@ button.strat-mode-card:hover { border-color: rgba(112,216,237,.62); transform: t
 .strat-layer-manager small{color:#8092ad;}
 .strat-object-actions{display:flex;gap:6px;margin:9px 0;}
 .strat-object-actions button{flex:1;border:1px solid rgba(135,160,200,.18);border-radius:8px;background:rgba(255,255,255,.03);color:#c4d3e8;padding:8px;font-size:10px;}
+
+@media(max-width:700px){
+ .strat-tool-rail{display:none!important;}
+ .strat-mobile-tools{display:grid!important;position:sticky;bottom:0;z-index:20;grid-template-columns:repeat(6,minmax(52px,1fr));gap:5px;overflow-x:auto;padding:8px;background:rgba(5,8,15,.96);border-top:1px solid rgba(135,160,200,.18);backdrop-filter:blur(12px);}
+ .strat-mobile-tools button{min-width:52px;min-height:50px;display:grid;place-items:center;align-content:center;gap:2px;border:1px solid rgba(135,160,200,.16);border-radius:9px;background:rgba(255,255,255,.025);color:#b9c8dd;}
+ .strat-mobile-tools button.active{border-color:rgba(114,216,238,.5);background:rgba(114,216,238,.1);color:#c7f7ff;}
+ .strat-mobile-tools button small{font-size:9px;}
+ .strat-workspace-layout{grid-template-rows:minmax(300px,54dvh) auto;gap:8px;}
+ .strat-properties{grid-row:2;max-height:38dvh;overflow:auto;}
+ .strat-waypoint-row{display:grid;grid-template-columns:42px 1fr 1fr 28px;align-items:end;gap:5px;}
+ .strat-waypoint-row label{min-width:0;}
+}
