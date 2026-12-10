@@ -3,7 +3,7 @@ import { supabase } from "../lib/supabase/client";
 import {
   broadcastStratMeetBoard, commitStratMeetBoard, commitStratMeetCamera, createStratMeet, createStratMeetChannel,
   endStratMeet, failoverStratMeetToSelf, heartbeatStratMeet, loadActiveStratMeet, loadStratMeetState,
-  requestStratMeetHandover, respondStratMeetHandover, takeoverStratMeet,
+  requestStratMeetHandover, respondStratMeetHandover, takeoverStratMeet, assignStratMeetPresenter,
   trackStratMeetPresence, type StratMeetBoardEvent, type StratMeetHandoverRequest,
   type StratMeetPresence, type StratMeetSession,
 } from "../lib/strat-meet/realtime";
@@ -48,6 +48,7 @@ export default function StratMeetLiveControls(props: Props) {
   const queuedSnapshotRef=useRef<unknown[]|null>(null);
 
   const isPresenter=session?.current_presenter_id===userId;
+  const isController=isOwner||userId===assignedIglId;
   const presenterLeaseExpired=!!session&&new Date(session.presenter_lease_expires_at).getTime()<=clockNow;
   useEffect(()=>{const timer=window.setInterval(()=>setClockNow(Date.now()),1000);return()=>window.clearInterval(timer);},[]);
   useEffect(()=>{if(session&&!isPresenter){queuedSnapshotRef.current=null;if(commitTimerRef.current)window.clearTimeout(commitTimerRef.current);}},[session?.id,session?.current_presenter_id,isPresenter]);
