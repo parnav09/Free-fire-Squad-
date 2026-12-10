@@ -44,6 +44,7 @@ export default function StratMeet({ teamId, userId, members, canEdit, isOwner, a
   const [selectedPlayerId, setSelectedPlayerId] = useState("");
   const [textDraft, setTextDraft] = useState("");
   const [annotations, setAnnotations] = useState<Annotation[]>([]);
+  const [syncRetryToken, setSyncRetryToken] = useState(0);
   const [hydratedMapKey, setHydratedMapKey] = useState("");
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [zoom, setZoom] = useState(1);
@@ -231,7 +232,13 @@ export default function StratMeet({ teamId, userId, members, canEdit, isOwner, a
       })();
     }, 1100);
     return () => window.clearTimeout(timer);
-  }, [annotations, hydratedMapKey, map?.id, teamId, userId]);
+  }, [annotations, hydratedMapKey, map?.id, teamId, userId, syncRetryToken]);
+
+  useEffect(() => {
+    const retry = () => setSyncRetryToken((value) => value + 1);
+    window.addEventListener("online", retry);
+    return () => window.removeEventListener("online", retry);
+  }, []);
 
   useEffect(() => {
     if (!map || hydratedMapKey !== draftKey(teamId, userId, map.id)) return;
