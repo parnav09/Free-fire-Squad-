@@ -1000,6 +1000,25 @@ export default function StratMeet({ teamId, userId, members, canEdit, isOwner, a
                 }
                 const forcePan = event.pointerType === "mouse" &&
                   (event.button === 1 || (event.button === 0 && spacePanRef.current));
+                if(event.pointerType==="touch"&&liveMeetingActive&&canEditCanvas&&isCanvasBackground&&(tool==="select"||tool==="pan")){
+                  const bounds=stageRef.current?.getBoundingClientRect();
+                  if(bounds&&bounds.width>0&&bounds.height>0){
+                    const mapX=clamp((event.clientX-bounds.left)/bounds.width,0,1),mapY=clamp((event.clientY-bounds.top)/bounds.height,0,1);
+                    focusPressStartRef.current={pointerId:event.pointerId,x:event.clientX,y:event.clientY,mapX,mapY};
+                    if(focusPressTimerRef.current)window.clearTimeout(focusPressTimerRef.current);
+                    focusPressTimerRef.current=window.setTimeout(()=>{
+                      const press=focusPressStartRef.current;
+                      if(!press||press.pointerId!==event.pointerId)return;
+                      focusPressStartRef.current=null;focusPressTimerRef.current=undefined;
+                      const sentAt=new Date().toISOString(),expiresAt=new Date(Date.now()+4500).toISOString();
+                      const member=members.find(row=>row.user_id===userId);
+                      const localFocus:StratMeetEphemeralEvent={session_id:"local",event_id:makeId(),actor_id:userId,user_id:userId,display_name:displayName,player_number:member?.player_number??null,event_type:"focus",x:press.mapX,y:press.mapY,sent_at:sentAt,expires_at:expiresAt};
+                      setEphemeralEvents(current=>[...current.filter(row=>row.actor_id!==userId),localFocus].slice(-12));
+                      ephemeralPublisherRef.current({event_type:"focus",x:press.mapX,y:press.mapY});
+                      setStatus("Focus point shared with the meeting.");
+                    },520);
+                  }
+                }
                 if(tool==="select"&&isCanvasBackground&&!forcePan){
                   const bounds=stageRef.current?.getBoundingClientRect();
                   const point=bounds&&bounds.width>0&&bounds.height>0?{x:clamp((event.clientX-bounds.left)/bounds.width,0,1),y:clamp((event.clientY-bounds.top)/bounds.height,0,1)}:null;
@@ -1032,6 +1051,17 @@ export default function StratMeet({ teamId, userId, members, canEdit, isOwner, a
               onPointerMove={(event) => {
                 if (drag && drag.pointerId===event.pointerId) moveAnnotation(drag.id,event);
                 if (pointersRef.current.has(event.pointerId)) pointersRef.current.set(event.pointerId, { x: event.clientX, y: event.clientY });
+                const focusPress=focusPressStartRef.current;
+                if(focusPress?.pointerId===event.pointerId&&Math.hypot(event.clientX-focusPress.x,event.clientY-focusPress.y)>10){
+                  focusPressStartRef.current=null;if(focusPressTimerRef.current)window.clearTimeout(focusPressTimerRef.current);focusPressTimerRef.current=undefined;
+                }
+                if(event.pointerType==="mouse"&&liveMeetingActive&&canEditCanvas&&Date.now()-lastCursorPublishRef.current>=90){
+                  const bounds=stageRef.current?.getBoundingClientRect();
+                  if(bounds&&bounds.width>0&&bounds.height>0){
+                    lastCursorPublishRef.current=Date.now();
+                    ephemeralPublisherRef.current({event_type:"cursor",x:clamp((event.clientX-bounds.left)/bounds.width,0,1),y:clamp((event.clientY-bounds.top)/bounds.height,0,1)});
+                  }
+                }
                 if (pinchRef.current && pointersRef.current.size >= 2) {
                   const points = [...pointersRef.current.values()].slice(0, 2);
                   const dx = points[1].x - points[0].x;
@@ -1069,6 +1099,7 @@ export default function StratMeet({ teamId, userId, members, canEdit, isOwner, a
                 }
               }}
               onPointerUp={(event) => {
+                if(focusPressStartRef.current?.pointerId===event.pointerId){focusPressStartRef.current=null;if(focusPressTimerRef.current)window.clearTimeout(focusPressTimerRef.current);focusPressTimerRef.current=undefined;}
                 if(drag?.pointerId===event.pointerId)endAnnotationDrag(event.pointerId);
                 if (drawPointerRef.current === event.pointerId) {
                   const points = drawPointsRef.current;
@@ -1089,6 +1120,7 @@ export default function StratMeet({ teamId, userId, members, canEdit, isOwner, a
                 if (panRef.current?.pointerId === event.pointerId) panRef.current = null;
               }}
               onPointerCancel={(event) => {
+                if(focusPressStartRef.current?.pointerId===event.pointerId){focusPressStartRef.current=null;if(focusPressTimerRef.current)window.clearTimeout(focusPressTimerRef.current);focusPressTimerRef.current=undefined;}
                 if(drag?.pointerId===event.pointerId)endAnnotationDrag(event.pointerId);
                 if (drawPointerRef.current === event.pointerId) { drawPointerRef.current = null; drawPointsRef.current = []; }
                 pointersRef.current.delete(event.pointerId);
@@ -1097,6 +1129,7 @@ export default function StratMeet({ teamId, userId, members, canEdit, isOwner, a
                 panRef.current = null;
               }}
               onLostPointerCapture={(event) => {
+                if(focusPressStartRef.current?.pointerId===event.pointerId){focusPressStartRef.current=null;if(focusPressTimerRef.current)window.clearTimeout(focusPressTimerRef.current);focusPressTimerRef.current=undefined;}
                 pointersRef.current.delete(event.pointerId);
                 if (touchTapRef.current?.pointerId === event.pointerId) touchTapRef.current = null;
                 if (drawPointerRef.current === event.pointerId) { drawPointerRef.current = null; drawPointsRef.current = []; }
