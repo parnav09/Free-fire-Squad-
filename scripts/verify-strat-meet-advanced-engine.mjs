@@ -1,5 +1,5 @@
 import test from "node:test"; import assert from "node:assert/strict";
-import {findTopmostDrawingHit,pointInPolygon,pointInTriangle,pointOnObject,snapCoordinate,applyOperation,OperationHistory,groupObjects,ungroupObjects,alignObjects,distributeObjects,reorderLayer,validateImageUpload,detectZoneOverlaps,TEAM_PALETTES,TACTICAL_LEGEND_DEFAULTS} from "../src/lib/strat-meet/advanced-engine.ts";
+import {findTopmostDrawingHit,findTopmostHit,pointInPolygon,pointInTriangle,pointOnObject,snapCoordinate,applyOperation,OperationHistory,groupObjects,ungroupObjects,alignObjects,distributeObjects,reorderLayer,validateImageUpload,detectZoneOverlaps,duplicateTacticalObjects,reconcileHistorySnapshot,TEAM_PALETTES,TACTICAL_LEGEND_DEFAULTS} from "../src/lib/strat-meet/advanced-engine.ts";
 const base=(id,kind="draw",extra={})=>({id,kind,x:.2,y:.2,label:id,points:[{x:.1,y:.1},{x:.3,y:.3}],...extra});
 test("eraser only selects unlocked drawing strokes",()=>{const a=[base("pin","pin"),base("player","player"),base("route","route"),base("zone","zone"),base("stroke","draw")];assert.equal(findTopmostDrawingHit(a,{x:.2,y:.2})?.id,"stroke");assert.equal(findTopmostDrawingHit(a.slice(0,4),{x:.2,y:.2}),null);assert.equal(findTopmostDrawingHit([base("locked","draw",{locked:true})],{x:.2,y:.2}),null);});
 test("polygon hit testing uses real vertices",()=>{const v=[{x:.1,y:.1},{x:.8,y:.1},{x:.45,y:.8}];assert.equal(pointInPolygon({x:.45,y:.3},v),true);assert.equal(pointInPolygon({x:.9,y:.9},v),false);assert.equal(pointOnObject({x:.45,y:.3},base("poly","shape",{shape:"polygon",points:v})),true);});
@@ -11,3 +11,48 @@ test("undo cannot reverse another actor or a superseded edit",()=>{const h=new O
 test("grouping, alignment, distribution and layer ordering work",()=>{const a=[base("a","pin",{x:.1,y:.2}),base("b","pin",{x:.3,y:.4}),base("c","pin",{x:.8,y:.6})];assert.equal(groupObjects(a,["a","b"],"g")[0].groupId,"g");assert.equal(ungroupObjects(groupObjects(a,["a","b"],"g"),"g")[0].groupId,undefined);assert.equal(alignObjects(a,["a","b"],"top")[1].y,.2);assert.ok(Math.abs(distributeObjects(a,["a","b","c"],"x")[1].x-.45)<1e-9);assert.deepEqual(reorderLayer([{id:"a",name:"A",visible:true,locked:false,order:0},{id:"b",name:"B",visible:true,locked:false,order:1}],"b",-1).map(x=>x.id),["b","a"]);});
 test("image validation and palette/legend data are bounded",()=>{assert.equal(validateImageUpload({type:"image/png",size:1024}).ok,true);assert.equal(validateImageUpload({type:"image/gif",size:1024}).ok,false);assert.equal(validateImageUpload({type:"image/png",size:9*1024*1024}).ok,false);assert.ok(TEAM_PALETTES.squad.length>=5);assert.ok(TACTICAL_LEGEND_DEFAULTS.every(x=>x.label&&x.color&&x.symbol));});
 test("zone overlap detection returns intersecting pairs",()=>{const z=[base("a","zone",{points:[{x:.1,y:.1},{x:.5,y:.5}]}),base("b","zone",{points:[{x:.4,y:.4},{x:.8,y:.8}]}),base("c","zone",{points:[{x:.8,y:.1},{x:.9,y:.2}]})];assert.deepEqual(detectZoneOverlaps(z),[["a","b"]]);});
+
+test("object selection hit-testing chooses the topmost visible target and ignores locked targets",()=>{
+ const objects=[base("lower","pin",{points:undefined,x:.5,y:.5}),base("top","pin",{points:undefined,x:.5,y:.5}),base("locked","pin",{points:undefined,x:.5,y:.5,locked:true})];
+ assert.equal(findTopmostHit(objects,{x:.5,y:.5})?.id,"top");
+ assert.equal(findTopmostHit(objects.slice(0,1),{x:.9,y:.9}),null);
+});
+
+test("duplicate preserves object properties, layer and group while shifting all geometry uniformly inside bounds",()=>{
+ let n=0;const ids=["a","b"];
+ const objects=[base("a","route",{x:.92,y:.91,points:[{x:.9,y:.9},{x:1,y:.95}],layer:"Routes",groupId:"g",color:"#f00",locked:false}),base("b","pin",{x:.8,y:.8,points:undefined,layer:"Routes",groupId:"g"})];
+ const copies=duplicateTacticalObjects(objects,ids,()=> "copy-"+(++n),.05);
+ assert.equal(copies.length,2);assert.equal(copies[0].layer,"Routes");assert.equal(copies[0].color,"#f00");assert.equal(copies[0].groupId,copies[1].groupId);assert.notEqual(copies[0].groupId,"g");
+ assert.ok(copies[0].x<=1&&copies[0].points.every(p=>p.x<=1&&p.y<=1));
+ assert.equal(copies[0].points[1].x-copies[0].points[0].x,.1);
+});
+
+test("duplicate excludes locked objects and preserves complete selected geometry",()=>{
+ let n=0;const objects=[base("locked","draw",{locked:true}),base("free","draw",{points:[{x:.1,y:.2},{x:.4,y:.5}],opacity:.35,dash:"dotted"})];
+ const copies=duplicateTacticalObjects(objects,["locked","free"],()=> "new-"+(++n));
+ assert.equal(copies.length,1);assert.equal(copies[0].opacity,.35);assert.equal(copies[0].dash,"dotted");assert.deepEqual(copies[0].points,[{x:.125,y:.225},{x:.425,y:.525}]);
+});
+
+test("collaborative undo applies unchanged local objects while preserving another user's newer object edits",()=>{
+ const baseState=[base("a","pin",{points:undefined,label:"base"}),base("b","pin",{points:undefined,label:"b"})];
+ const after=[{...baseState[0],label:"local" },baseState[1]];
+ const current=[{...baseState[0],label:"remote newer"},baseState[1],base("c","pin",{points:undefined})];
+ const result=reconcileHistorySnapshot(current,after,baseState);
+ assert.ok(result.conflicts.includes("a"));assert.equal(result.objects.find(o=>o.id==="a").label,"remote newer");assert.ok(result.objects.some(o=>o.id==="c"));
+});
+
+test("collaborative undo reverses only still-current edits and preserves independent remote additions",()=>{
+ const before=[base("a","pin",{points:undefined,label:"before"})];
+ const after=[{...before[0],label:"after"}];
+ const current=[...after,base("remote","pin",{points:undefined})];
+ const result=reconcileHistorySnapshot(current,after,before);
+ assert.deepEqual(result.conflicts,[]);assert.equal(result.objects.find(o=>o.id==="a").label,"before");assert.ok(result.objects.some(o=>o.id==="remote"));
+});
+
+test("collaborative undo refuses to modify a newly locked object",()=>{
+ const before=[base("a","pin",{points:undefined,label:"before"})];
+ const after=[{...before[0],label:"after"}];
+ const current=[{...after[0],locked:true}];
+ const result=reconcileHistorySnapshot(current,after,before);
+ assert.ok(result.conflicts.includes("a"));assert.equal(result.objects[0].label,"after");assert.equal(result.objects[0].locked,true);
+});
