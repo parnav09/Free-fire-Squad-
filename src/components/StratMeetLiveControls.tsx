@@ -64,6 +64,7 @@ export default function StratMeetLiveControls(props: Props) {
   const clientSequenceRef=useRef(0);
   const boardGenerationRef=useRef(1);
   const checkpointSequenceRef=useRef(0);
+  const checkpointSnapshotSequenceRef=useRef(0);
   const operationStorageKey=useMemo(()=>`squad-os:strat-meet:operations:v1:${teamId}:${userId}:${mapId}`,[teamId,userId,mapId]);
   const recoveryStorageKey=operationStorageKey+":recovery";
   const drainPendingRef=useRef<()=>void>(()=>{});
@@ -161,10 +162,14 @@ export default function StratMeetLiveControls(props: Props) {
         if(legacySnapshotAhead){
           if(pendingOperationsRef.current.length===0&&operationSequence===checkpoint){
             const legacy=projectionFromSnapshot(state.snapshot,checkpoint,generation,state.object_revisions??{});
+            const checkpointed=await checkpointStratMeetBoard(client,{sessionId,snapshot:legacy.objects,operationSequence:checkpoint,boardGeneration:generation,objectRevisions:legacy.revisions});
             confirmedProjectionRef.current=legacy;boardGenerationRef.current=generation;checkpointSequenceRef.current=checkpoint;
+            checkpointSnapshotSequenceRef.current=Number(checkpointed.checkpoint_snapshot_sequence_number)||Number(state.sequence_number)+1;
+            sequenceRef.current=Number(checkpointed.sequence_number)||sequenceRef.current;
+            lastRemoteRef.current=JSON.stringify(legacy.objects);
             visibleProjectionRef.current=legacy;suppressAnnotationEffectRef.current=true;onAnnotationsChangeRef.current(legacy.objects);
-            hydratedOnce=true;setHydrated(true);setReadySessionId(sessionId);setOperationReady(false);setOperationConflict(false);
-            setNotice("A legacy snapshot writer was detected. This meeting is using snapshot compatibility mode; operation sync is paused safely.");
+            hydratedOnce=true;setHydrated(true);setReadySessionId(sessionId);setOperationReady(true);setOperationConflict(false);
+            setNotice("Legacy snapshot safely adopted as the next operation checkpoint.");
             return legacy;
           }
           throw new Error("legacy_snapshot_operation_conflict");
@@ -179,7 +184,7 @@ export default function StratMeetLiveControls(props: Props) {
         if(pendingOperationsRef.current.some(item=>item.operation.board_generation!==generation))
           setNotice("Board generation changed. Old-generation edits remain in local recovery and were not applied.");
         confirmedProjectionRef.current=confirmed;boardGenerationRef.current=generation;checkpointSequenceRef.current=checkpoint;
-        sequenceRef.current=Number(state.sequence_number)||sequenceRef.current;lastRemoteRef.current=JSON.stringify(state.snapshot??[]);
+        sequenceRef.current=Number(state.sequence_number)||sequenceRef.current;checkpointSnapshotSequenceRef.current=checkpointSnapshotSequence;lastRemoteRef.current=JSON.stringify(state.snapshot??[]);
         rebuild();setPendingOperationCount(pendingOperationsRef.current.length);
         try{writePendingOperationQueue(window.localStorage,operationStorageKey,pendingOperationsRef.current);}catch{setNotice("Pending edits remain in memory; device storage is unavailable.");}
         if(pendingOperationsRef.current.length===0){try{window.localStorage.removeItem(recoveryStorageKey);}catch{}}
@@ -222,7 +227,7 @@ export default function StratMeetLiveControls(props: Props) {
         const confirmed=confirmedProjectionRef.current;
         if(confirmed&&!pendingOperationsRef.current.length&&confirmed.lastSequence-checkpointSequenceRef.current>=40){
           void checkpointStratMeetBoard(client,{sessionId,snapshot:confirmed.objects,operationSequence:confirmed.lastSequence,boardGeneration:confirmed.generation,objectRevisions:confirmed.revisions})
-            .then(state=>{checkpointSequenceRef.current=Number(state.checkpoint_operation_sequence)||confirmed.lastSequence;})
+            .then(state=>{checkpointSequenceRef.current=Number(state.checkpoint_operation_sequence)||confirmed.lastSequence;checkpointSnapshotSequenceRef.current=Number(state.checkpoint_snapshot_sequence_number)||checkpointSnapshotSequenceRef.current;})
             .catch(error=>setNotice(error instanceof Error?error.message:"Checkpoint could not be saved."));
         }
       }
@@ -232,7 +237,7 @@ export default function StratMeetLiveControls(props: Props) {
       if(event.camera&&Number.isSafeInteger(event.camera_sequence_number)&&(event.camera_sequence_number as number)>cameraSequenceRef.current){
         cameraSequenceRef.current=event.camera_sequence_number as number;lastRemoteCameraRef.current=JSON.stringify(event.camera);onCameraChange(event.camera);
       }
-      if(!hydratedOnce&&event.sequence_number>sequenceRef.current)lastRemoteRef.current=JSON.stringify(event.snapshot);
+      if(!hydratedOnce&&event.sequence_number>sequenceRef.current)lastRemoteRef.current=JSON.stringify(event.snapshot);\n      else if(hydratedOnce&&event.sequence_number>checkpointSnapshotSequenceRef.current)void sync().then(()=>void drain()).catch(error=>{setOperationConflict(true);setNotice(error instanceof Error?error.message:"Legacy snapshot conflict; board editing paused.");});
     },setPresence,status=>{
       setConnection(status);
       if(status==="online")void sync().then(()=>void drain()).catch(error=>{setOperationConflict(true);setNotice(error instanceof Error?error.message:"Operation recovery failed; editing paused until recovery.");});
