@@ -4,6 +4,16 @@ alter table public.strat_meet_operations
   add column if not exists object_revision bigint not null default 1
   check (object_revision > 0);
 
+with ranked as (
+  select session_id, operation_sequence,
+    row_number() over (partition by session_id, object_id order by operation_sequence) as revision
+  from public.strat_meet_operations
+)
+update public.strat_meet_operations o
+  set object_revision=ranked.revision
+  from ranked
+  where o.session_id=ranked.session_id and o.operation_sequence=ranked.operation_sequence;
+
 create index if not exists strat_meet_operations_object_revision_idx
   on public.strat_meet_operations(session_id, object_id, object_revision desc);
 
