@@ -176,6 +176,24 @@ BEGIN
     RAISE EXCEPTION 'operation append unexpectedly overwrote the legacy snapshot';
   END IF;
 END $verify$;
+
+-- Owner retains permanent operation authority even while the assigned IGL is Presenter.
+SELECT set_config('request.jwt.claim.sub','10000000-0000-0000-0000-000000000001',false);
+SELECT public.strat_meet_append_operation(
+  current_setting('test.selected_session_id')::uuid,
+  '30000000-0000-0000-0000-000000000003'::uuid,
+  '40000000-0000-0000-0000-000000000002'::uuid,
+  1, 1, 'create', 'owner-pin',
+  '{"id":"owner-pin","kind":"pin","x":0.2,"y":0.3,"label":"HOLD","pinType":"HOLD"}'::jsonb
+);
+DO $verify$
+DECLARE v_count bigint; v_seq bigint;
+BEGIN
+  SELECT count(*),max(operation_sequence) INTO v_count,v_seq
+    FROM public.strat_meet_operations
+    WHERE session_id=current_setting('test.selected_session_id')::uuid;
+  IF v_count <> 3 OR v_seq <> 3 THEN RAISE EXCEPTION 'Owner permanent edit permission failed'; END IF;
+END $verify$;
 DO $verify$
 DECLARE v_camera jsonb;
 BEGIN
@@ -188,6 +206,18 @@ END $verify$;
 
 -- Viewer cannot commit shared camera state.
 SELECT set_config('request.jwt.claim.sub','10000000-0000-0000-0000-000000000003',false);
+DO $verify$
+BEGIN
+  PERFORM public.strat_meet_append_operation(
+    current_setting('test.selected_session_id')::uuid,
+    '30000000-0000-0000-0000-000000000004'::uuid,
+    '40000000-0000-0000-0000-000000000003'::uuid,
+    1, 1, 'create', 'viewer-pin',
+    '{"id":"viewer-pin","kind":"pin","x":0.3,"y":0.3,"label":"PLAN","pinType":"PLAN"}'::jsonb
+  );
+  RAISE EXCEPTION 'Viewer operation append unexpectedly accepted';
+EXCEPTION WHEN insufficient_privilege THEN NULL;
+END $verify$;
 DO $verify$
 BEGIN
   PERFORM public.strat_meet_commit_camera(
