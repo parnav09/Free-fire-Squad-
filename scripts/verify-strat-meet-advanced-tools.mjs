@@ -40,3 +40,24 @@ test("Database snapshot validator accepts the new tactical object types without 
  assert.match(sql,/presenter_lease_expires_at<now\(\)/);
  assert.match(sql,/pg_column_size\(p_snapshot\)>500000/);
 });
+
+test("Assigned players can heartbeat and commit while Owner/IGL retain meeting control",async()=>{
+ const sql=await read("../supabase/migrations/20261210200000_strat_meet_assigned_presenter_authority.sql");
+ assert.match(sql,/current_presenter_id=auth\.uid\(\)/);
+ assert.match(sql,/team_members tm where tm\.team_id=s\.team_id and tm\.user_id=auth\.uid\(\) and tm\.status='active'/);
+ assert.match(sql,/create or replace function public\.strat_meet_commit_board/);
+});
+
+test("Players can request Presenter access and only Owner/assigned IGL can resolve requests",async()=>{
+ const sql=await read("../supabase/migrations/20261210203000_strat_meet_player_presenter_requests.sql");
+ const client=await read("../src/lib/strat-meet/realtime.ts");
+ const ui=await read("../src/components/StratMeetLiveControls.tsx");
+ assert.match(sql,/strat_meet_request_presenter_access/);
+ assert.match(sql,/strat_meet_resolve_presenter_request/);
+ assert.match(sql,/meeting_controller_required/);
+ assert.match(sql,/presenter_request_not_available/);
+ assert.match(client,/requestStratMeetPresenterAccess/);
+ assert.match(client,/resolveStratMeetPresenterRequest/);
+ assert.match(ui,/Request to Present/);
+ assert.match(ui,/Grant Presenter access/);
+});
