@@ -1,0 +1,55 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { readFile } from "node:fs/promises";
+const read = (path) => readFile(new URL(path, import.meta.url), "utf8");
+
+test("durable operation migration preserves legacy snapshot and camera sequences", async () => {
+  const sql = await read("../supabase/migrations/20261211010000_strat_meet_durable_operations.sql");
+  assert.match(sql, /add column if not exists operation_sequence_number/);
+  assert.match(sql, /add column if not exists checkpoint_operation_sequence/);
+  assert.match(sql, /add column if not exists board_generation/);
+  assert.match(sql, /strat_meet_operations/);
+  assert.match(sql, /unique \(session_id, op_id\)/);
+  assert.match(sql, /unique \(session_id, actor_id, client_id, client_sequence\)/);
+  assert.match(sql, /strat_meet_append_operation/);
+  assert.match(sql, /board_generation_conflict/);
+  assert.match(sql, /operation_id_reuse/);
+  assert.match(sql, /client_sequence_reuse/);
+  assert.match(sql, /operation_sequence_number = v_next_sequence/);
+  assert.doesNotMatch(sql, /set snapshot\s*=/i, "Appending an operation must not rewrite the legacy snapshot.");
+  assert.match(sql, /strat_meet_can_edit_board/);
+  assert.match(sql, /s\.assigned_igl_id = auth\.uid\(\)/);
+  assert.match(sql, /s\.current_presenter_id = auth\.uid\(\)/);
+});
+
+test("operation journal is RLS-readable but cannot be mutated directly", async () => {
+  const sql = await read("../supabase/migrations/20261211010000_strat_meet_durable_operations.sql");
+  assert.match(sql, /enable row level security/);
+  assert.match(sql, /revoke all on public\.strat_meet_operations from public, anon, authenticated/);
+  assert.match(sql, /grant select on public\.strat_meet_operations to authenticated/);
+  assert.match(sql, /for select to authenticated using/);
+  assert.match(sql, /revoke all on function public\.strat_meet_append_operation/);
+  assert.match(sql, /grant execute on function public\.strat_meet_append_operation/);
+  assert.match(sql, /board_operation/);
+});
+
+test("Realtime client exposes versioned append, replay query and optional operation events without removing snapshots", async () => {
+  const client = await read("../src/lib/strat-meet/realtime.ts");
+  assert.match(client, /export type StratMeetOperation =/);
+  assert.match(client, /appendStratMeetOperation/);
+  assert.match(client, /strat_meet_append_operation/);
+  assert.match(client, /loadStratMeetOperations/);
+  assert.match(client, /operation_sequence/);
+  assert.match(client, /board_operation/);
+  assert.match(client, /onOperationEvent\?/);
+  assert.match(client, /commitStratMeetBoard/);
+  assert.match(client, /board_snapshot/);
+});
+
+test("database regression harness covers duplicate replay, separate sequence domains and permissions", async () => {
+  const sql = await read("../scripts/verify-strat-meet-phase-two-db.sql");
+  assert.match(sql, /Replaying the same operation ID and client sequence is idempotent/);
+  assert.match(sql, /operation append unexpectedly overwrote the legacy snapshot/);
+  assert.match(sql, /Owner permanent edit permission failed/);
+  assert.match(sql, /Viewer operation append unexpectedly accepted/);
+});
