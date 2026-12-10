@@ -303,8 +303,8 @@ BEGIN
   END IF;
 END $verify$;
 
--- A legacy snapshot write must not overwrite the immutable operation checkpoint.
-SELECT set_config('request.jwt.claim.sub','10000000-0000-0000-0000-000000000002',false);
+-- A legacy snapshot write by the selected session's actual Presenter must not overwrite the immutable operation checkpoint.
+SELECT set_config('request.jwt.claim.sub','10000000-0000-0000-0000-000000000001',false);
 SELECT public.strat_meet_heartbeat(current_setting('test.selected_session_id')::uuid);
 SELECT public.strat_meet_commit_board(
   current_setting('test.selected_session_id')::uuid,
