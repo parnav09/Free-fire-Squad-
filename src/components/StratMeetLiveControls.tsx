@@ -349,7 +349,7 @@ export default function StratMeetLiveControls(props: Props) {
   },[annotations,operationReady,readySessionId,operationConflict,session?.id,session?.map_id,mapId,isPresenter,userId,operationStorageKey,recoveryStorageKey]);
 
   const flushSnapshot=useCallback(async()=>{
-    if(!supabase||!session||session.map_id!==mapId||!isPresenter||!hydrated||operationReady||commitBusyRef.current)return;
+    if(!supabase||!session||session.map_id!==mapId||!isPresenter||!hydrated||operationReady||operationConflict||commitBusyRef.current)return;
     const next=queuedSnapshotRef.current;
     if(!next)return;
     queuedSnapshotRef.current=null;commitBusyRef.current=true;
@@ -382,7 +382,7 @@ export default function StratMeetLiveControls(props: Props) {
       commitBusyRef.current=false;
       if(retryQueued&&queuedSnapshotRef.current)void flushSnapshot();
     }
-  },[session?.id,session?.map_id,mapId,isPresenter,hydrated,operationReady,userId,connection,onAnnotationsChange]);
+  },[session?.id,session?.map_id,mapId,isPresenter,hydrated,operationReady,operationConflict,userId,connection,onAnnotationsChange]);
 
   useEffect(()=>{
     if(!session||session.map_id!==mapId||!isPresenter||!hydrated||!supabase)return;
@@ -419,13 +419,13 @@ export default function StratMeetLiveControls(props: Props) {
   },[session?.id,session?.map_id,session?.presenter_lease_expires_at,mapId,isPresenter]);
 
   useEffect(()=>{
-    if(!session||session.map_id!==mapId||!isPresenter||!hydrated||operationReady)return;
+    if(!session||session.map_id!==mapId||!isPresenter||!hydrated||operationReady||operationConflict)return;
     const serialized=JSON.stringify(annotations);
     if(serialized===lastRemoteRef.current)return;
     queuedSnapshotRef.current=annotations;
     if(commitTimerRef.current)window.clearTimeout(commitTimerRef.current);
     commitTimerRef.current=window.setTimeout(()=>void flushSnapshot(),180);
-  },[annotations,session?.id,session?.map_id,mapId,isPresenter,hydrated,operationReady,flushSnapshot]);
+  },[annotations,session?.id,session?.map_id,mapId,isPresenter,hydrated,operationReady,operationConflict,flushSnapshot]);
 
   useEffect(()=>{
     if(!session||session.map_id!==mapId||!isController)return;
@@ -434,7 +434,7 @@ export default function StratMeetLiveControls(props: Props) {
     return()=>window.clearInterval(timer);
   },[session?.id,session?.map_id,mapId,isController,refreshPending]);
 
-  useEffect(()=>{if(!operationReady&&connection==="online"&&session?.map_id===mapId&&queuedSnapshotRef.current&&isPresenter)void flushSnapshot();},[connection,isPresenter,operationReady,session?.map_id,mapId,flushSnapshot]);
+  useEffect(()=>{if(!operationReady&&!operationConflict&&connection==="online"&&session?.map_id===mapId&&queuedSnapshotRef.current&&isPresenter)void flushSnapshot();},[connection,isPresenter,operationReady,operationConflict,session?.map_id,mapId,flushSnapshot]);
 
   const rebaseLocalEdits=async()=>{
     if(!session||!confirmedProjectionRef.current){setNotice("The latest board is not ready for recovery.");return;}
