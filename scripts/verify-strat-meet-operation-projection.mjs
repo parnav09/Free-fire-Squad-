@@ -1,6 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { projectionFromSnapshot, replayBoardOperations, enqueuePendingOperation, reconcilePendingOperations, readPendingOperationQueue, writePendingOperationQueue, removeAcceptedPendingOperations, applyOptimisticOperation, diffBoardObjects, applyOptimisticOperations, retryDelayMs } from "../src/lib/strat-meet/operations.ts";
+import { projectionFromSnapshot, replayBoardOperations, enqueuePendingOperation, reconcilePendingOperations, readPendingOperationQueue, writePendingOperationQueue, removeAcceptedPendingOperations, partitionPendingOperationsBySession, applyOptimisticOperation, diffBoardObjects, applyOptimisticOperations, retryDelayMs } from "../src/lib/strat-meet/operations.ts";
+import { createStratMeetChannel } from "../src/lib/strat-meet/realtime.ts";
 const op=(sequence,revision,type,payload,id="obj")=>({session_id:"s",operation_sequence:sequence,op_id:"op"+sequence,actor_id:"u",client_id:"c",client_sequence:sequence,board_generation:1,schema_version:1,operation_type:type,object_id:id,object_revision:revision,payload,accepted_at:"2026-01-01T00:00:00Z"});
 test("legacy snapshot hydrates as checkpoint base",()=>{const snapshot=[{id:"a",kind:"pin",x:.2,y:.3,label:"A"}];const p=projectionFromSnapshot(snapshot,4,1,{a:3});assert.deepEqual(p.objects,snapshot);assert.equal(p.lastSequence,4);assert.equal(p.revisions.a,3);});
 test("ordered replay applies contiguous operations deterministically",()=>{const r=replayBoardOperations(projectionFromSnapshot([],0,1),[op(2,2,"update",{label:"B"}),op(1,1,"create",{id:"obj",kind:"pin",x:.1,y:.1,label:"A"})]);assert.equal(r.status,"complete");assert.equal(r.projection.objects[0].label,"B");});
@@ -96,4 +97,40 @@ test("newly created objects inserted at the front receive reorder operations",()
  const optimistic=applyOptimisticOperations(base,pending);
  assert.deepEqual(optimistic.objects.map(item=>item.id),["c","a","b"]);
  assert.ok(pending.some(item=>item.operation.operation_type==="reorder"&&item.operation.object_id==="c"));
+});
+
+test("pending queue migration keeps operations isolated to their originating meeting session",()=>{
+ const current={operation:{...op(1,1,"update",{label:"A"}),session_id:"session-a",operation_sequence:undefined,object_revision:undefined,accepted_at:undefined,base_revision:0},created_at:1};
+ const previous={operation:{...op(2,1,"update",{label:"B"}),session_id:"session-b",operation_sequence:undefined,object_revision:undefined,accepted_at:undefined,base_revision:0},created_at:2};
+ const partition=partitionPendingOperationsBySession([current,previous],"session-a");
+ assert.deepEqual(partition.current,[current]);
+ assert.deepEqual(partition.otherSessions,[previous]);
+});
+
+test("private Realtime channel subscribes to durable operation notifications and can be removed",async()=>{
+ const handlers=[];let channelName="",channelConfig=null,removed=null,status="";
+ const channel={
+  on(type,filter,callback){handlers.push({type,filter,callback});return this;},
+  presenceState(){return{};},
+  subscribe(callback){callback("SUBSCRIBED");return this;}
+ };
+ const client={
+  channel(name,config){channelName=name;channelConfig=config;return channel;},
+  async removeChannel(value){removed=value;return "ok";}
+ };
+ const received=[];
+ const subscribed=createStratMeetChannel(client,"session-a","client-a",()=>{},()=>{},value=>{status=value;},event=>received.push(event));
+ assert.equal(channelName,"strat-meet:session-a");
+ assert.equal(channelConfig.config.private,true);
+ assert.equal(status,"online");
+ const listener=handlers.find(item=>item.type==="broadcast"&&item.filter.event==="board_operation");
+ assert.ok(listener,"operation event listener must be registered");
+ const event={session_id:"session-a",event_id:"event-a",actor_id:"user-a",event_type:"operation",sent_at:"2026-12-11T00:00:00Z",operation:{
+  session_id:"session-a",operation_sequence:1,op_id:"op-a",actor_id:"user-a",client_id:"client-a",client_sequence:1,
+  board_generation:1,schema_version:1,operation_type:"update",object_id:"object-a",object_revision:1,payload:{label:"A"},accepted_at:"2026-12-11T00:00:00Z"
+ }};
+ listener.callback({payload:event});
+ assert.deepEqual(received,[event]);
+ await client.removeChannel(subscribed);
+ assert.equal(removed,channel,"cleanup must remove the exact subscribed channel");
 });
