@@ -587,7 +587,7 @@ export default function StratMeetLiveControls(props: Props) {
         </div>
       </details>}
       {session&&isController&&<label className="strat-presenter-select">Presenter / Focus Lead<select value={selectedPresenterId} onChange={event=>setSelectedPresenterId(event.target.value)}><option value={userId}>You · {displayName}</option>{members.filter(m=>m.user_id!==userId).map(m=><option key={m.user_id} value={m.user_id}>{m.player_number ? "P"+m.player_number+" · " : ""}{m.display_name}</option>)}</select></label>}
-      {session&&isController&&selectedPresenterId!==session.current_presenter_id&&<button type="button" disabled={busy} onClick={assign}>Assign Presenter</button>
+      {session&&isController&&selectedPresenterId!==session.current_presenter_id&&<button type="button" disabled={busy} onClick={assign}>Assign Presenter</button>}
       {session&&canRequestPresenter&&<button type="button" disabled={busy} onClick={request}>Request to Present</button>}
       {session&&isOwner&&!isPresenter&&<button type="button" disabled={busy} onClick={takeover}>Take Over</button>}
       {session&&isController&&<button type="button" className="strat-live-end-button" disabled={busy} onClick={end}>End Meeting</button>}
