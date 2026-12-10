@@ -152,9 +152,30 @@ export default function StratMeet({ teamId, userId, members, canEdit, isOwner, a
     if (!map || !teamId || hydratedMapKey !== draftKey(teamId, userId, map.id)) return;
     try {
       window.localStorage.setItem(draftKey(teamId, userId, map.id), JSON.stringify(annotations));
+      setStatus("Saved on this device.");
     } catch {
-      setStatus("Device storage is full. Export your map before leaving.");
+      setStatus("Could not save this draft on the device. Export before leaving.");
     }
+  }, [annotations, hydratedMapKey, map?.id, teamId, userId]);
+
+  useEffect(() => {
+    if (!map || hydratedMapKey !== draftKey(teamId, userId, map.id)) return;
+    const persistBeforeExit = () => {
+      try {
+        window.localStorage.setItem(draftKey(teamId, userId, map.id), JSON.stringify(annotations));
+      } catch {
+        // The visible save state already reports a storage failure from the normal save effect.
+      }
+    };
+    const onVisibilityChange = () => {
+      if (document.visibilityState === "hidden") persistBeforeExit();
+    };
+    window.addEventListener("pagehide", persistBeforeExit);
+    document.addEventListener("visibilitychange", onVisibilityChange);
+    return () => {
+      window.removeEventListener("pagehide", persistBeforeExit);
+      document.removeEventListener("visibilitychange", onVisibilityChange);
+    };
   }, [annotations, hydratedMapKey, map?.id, teamId, userId]);
 
   const openMap = useCallback((nextMap: StratMeetMap) => {
