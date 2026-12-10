@@ -479,6 +479,11 @@ export default function StratMeet({ teamId, userId, members, canEdit, isOwner, a
     setAnnotations((current) => current.filter((item) => item.id !== selected.id));
     setSelectedId(null);
   };
+  const duplicateSelected = () => {
+    if (!selected || !canEditCanvas) return;
+    const copy: Annotation = { ...selected, id: makeId(), x: clamp(selected.x + .025, 0, 1), y: clamp(selected.y + .025, 0, 1), label: (selected.label + " copy").slice(0, 48), points: selected.points?.map((point) => ({x:clamp(point.x+.025,0,1),y:clamp(point.y+.025,0,1)})) };
+    setAnnotations((current) => [...current, copy]); setSelectedId(copy.id);
+  };
 
   if (screen === "entry") {
     return (
@@ -716,6 +721,14 @@ export default function StratMeet({ teamId, userId, members, canEdit, isOwner, a
           {tool === "route" && <div className="strat-control-group"><small>{routeDraft.length ? "First point set · tap a second point to create the route." : "Tap the map to set the route start, then tap its next waypoint."}</small><button type="button" onClick={() => { setRouteDraft([]); setTool("select"); }}>Cancel route</button></div>}
           {selected && <div className="strat-selected-editor">
             <span className="strat-selected-type">{selected.kind.toUpperCase()}</span>
+            {["route","draw","shape","zone","marker"].includes(selected.kind) && <>
+              <label>Label<input value={selected.label} maxLength={48} onChange={(event)=>updateSelected({label:event.target.value})}/></label>
+              <label>Stroke color<input type="color" value={selected.color??"#72d8ee"} onChange={(event)=>updateSelected({color:event.target.value})}/></label>
+              {(selected.kind==="shape"||selected.kind==="zone")&&<><label>Fill color<input type="color" value={selected.fill??"#72d8ee"} onChange={(event)=>updateSelected({fill:event.target.value})}/></label><label>Fill opacity<input type="range" min=".05" max=".8" step=".05" value={selected.opacity??.2} onChange={(event)=>updateSelected({opacity:Number(event.target.value)})}/></label></>}
+              <label>Line width<input type="range" min="1" max="10" value={selected.width??3} onChange={(event)=>updateSelected({width:Number(event.target.value)})}/></label>
+              <label>Line style<select value={selected.dash??"solid"} onChange={(event)=>updateSelected({dash:event.target.value})}><option value="solid">Solid</option><option value="dashed">Dashed</option><option value="dotted">Dotted</option></select></label>
+            </>}
+            <div className="strat-object-actions"><button type="button" onClick={duplicateSelected}>Duplicate</button><button type="button" onClick={()=>updateSelected({locked:!selected.locked})}>{selected.locked?"Unlock":"Lock"}</button></div>
             {selected.kind === "text" ? <><label>Label<textarea value={selected.label} maxLength={180} rows={3} onChange={(event) => updateSelected({ label: event.target.value })}/></label><label>Text size<input aria-label="Text size" type="range" min="10" max="28" step="1" value={selected.fontSize ?? 14} onChange={(event) => updateSelected({ fontSize: Number(event.target.value) })}/><small>{selected.fontSize ?? 14}px</small></label></> : selected.kind === "pin" ? <label>Pin type<select value={selected.pinType ?? "PLAN"} onChange={(event) => updateSelected({ pinType: event.target.value as Annotation["pinType"], label: event.target.value })}><option value="PLAN">Plan</option><option value="HOLD">Hold</option><option value="DANGER">Danger</option></select></label> : <><label>Player<select value={selected.playerId ?? ""} onChange={(event) => { const member = members.find((item) => item.user_id === event.target.value); updateSelected({ playerId: member?.user_id, label: member?.display_name ?? selected.label }); }}><option value="">Choose player</option>{sortedMembers.map((member) => <option key={member.user_id} value={member.user_id}>{member.display_name}</option>)}</select></label><label>Marker size<input aria-label="Player marker size" type="range" min="0.6" max="1.6" step="0.1" value={selected.size ?? 1} onChange={(event) => updateSelected({ size: Number(event.target.value) })}/><small>{Math.round((selected.size ?? 1) * 100)}%</small></label></>}
             <button type="button" className="strat-delete-button" onClick={removeSelected}>Remove item</button>
           </div>}
