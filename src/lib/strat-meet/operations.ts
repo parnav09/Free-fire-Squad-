@@ -141,7 +141,7 @@ export function diffBoardObjects(before:BoardObject[],after:BoardObject[],revisi
     const keys=new Set([...Object.keys(old),...Object.keys(next)]);
     keys.delete("id");
     for(const key of keys){
-      if(!(key in next)){unset.push(key);continue;}
+      if(!(key in next)){patch[key]=null;continue;}
       if(JSON.stringify(old[key])!==JSON.stringify(next[key])) patch[key]=next[key];
     }
     if(unset.length) patch.__unset=unset;
