@@ -623,3 +623,8 @@ button.strat-mode-card:hover { border-color: rgba(112,216,237,.62); transform: t
  .strat-map-card{scroll-snap-align:start;}
 }
 
+
+.strat-layer-manager .strat-layer-select{min-width:0;flex:1;padding:5px 7px;border:0;border-radius:6px;color:#cbd8ed;background:transparent;text-align:left;font:inherit;font-size:11px;cursor:pointer}
+.strat-layer-manager .strat-layer-select:hover{color:#9cecff;background:rgba(112,216,237,.08)}
+.strat-layer-manager .strat-layer-select:focus-visible{outline:2px solid rgba(112,216,237,.8);outline-offset:2px}
+.strat-annotation-layer svg g.is-selected path,.strat-annotation-layer svg g.is-selected polygon,.strat-annotation-layer svg g.is-selected rect,.strat-annotation-layer svg g.is-selected ellipse{filter:drop-shadow(0 0 5px rgba(112,216,237,.9));}
