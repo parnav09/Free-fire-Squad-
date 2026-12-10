@@ -64,3 +64,10 @@ test("pending queue retains retry attempt count after reload",()=>{
  const loaded=readPendingOperationQueue(memory,"k");
  assert.equal(loaded[0].attempts,4);
 });
+
+test("malformed pending queue entries are quarantined for recovery",()=>{
+ const memory={value:"",quarantine:"",getItem(){return this.value||null;},setItem(k,v){if(k.endsWith(":invalid"))this.quarantine=v;else this.value=v;},removeItem(){this.value="";}};
+ memory.value=JSON.stringify([{broken:true}]);
+ assert.deepEqual(readPendingOperationQueue(memory,"k"),[]);
+ assert.equal(JSON.parse(memory.quarantine).length,1);
+});
