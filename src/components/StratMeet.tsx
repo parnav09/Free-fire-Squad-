@@ -364,6 +364,8 @@ export default function StratMeet({ teamId, userId, members, canEdit, isOwner, a
         members={members}
         annotations={annotations}
         onAnnotationsChange={(items) => setAnnotations(items as Annotation[])}
+        camera={{ zoom, x: offset.x, y: offset.y }}
+        onCameraChange={(nextCamera) => { setZoom(clamp(nextCamera.zoom, 1, maxZoom)); setOffset(clampOffset(nextCamera.x, nextCamera.y, nextCamera.zoom)); }}
       />
       <div className="strat-workspace-layout">
         <aside className="strat-tool-rail" aria-label="Map tools">
