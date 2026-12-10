@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { STRAT_MEET_MAPS, type StratMeetMap } from "../data/stratMeetMaps";
+import { supabase } from "../lib/supabase/client";
 import "./StratMeet.css";
 import StratMeetLiveControls from "./StratMeetLiveControls";
 
@@ -126,50 +127,119 @@ export default function StratMeet({ teamId, userId, members, canEdit, isOwner, a
   useEffect(() => {
     setMapImageReady(false);
     if (!map || !teamId) return;
-    try {
-      const raw = window.localStorage.getItem(draftKey(teamId, userId, map.id));
-      const parsed: unknown = raw ? JSON.parse(raw) : [];
-      setAnnotations(Array.isArray(parsed) ? parsed.filter((item): item is Annotation =>
-        item && typeof item === "object" &&
-        typeof (item as Annotation).id === "string" &&
-        typeof (item as Annotation).x === "number" &&
-        typeof (item as Annotation).y === "number" &&
-        ["pin", "player", "text"].includes((item as Annotation).kind),
-      ) : []);
-      setHydratedMapKey(draftKey(teamId, userId, map.id));
-      setSelectedId(null);
-      setZoom(1);
-      setOffset({ x: 0, y: 0 });
-      setStatus("");
-    } catch {
-      setAnnotations([]);
-      setHydratedMapKey(draftKey(teamId, userId, map.id));
-      setStatus("Saved draft could not be read. A new local draft is ready.");
-    }
+    let cancelled = false;
+    const key = draftKey(teamId, userId, map.id);
+    const readLocal = () => {
+      try {
+        const raw = window.localStorage.getItem(key);
+        if (!raw) return null;
+        const value: unknown = JSON.parse(raw);
+        if (Array.isArray(value)) return { annotations: value as Annotation[], updatedAt: 0 };
+        if (value && typeof value === "object" && Array.isArray((value as { annotations?: unknown }).annotations)) {
+          return { annotations: (value as { annotations: Annotation[] }).annotations, updatedAt: Number((value as { updatedAt?: number }).updatedAt) || 0 };
+        }
+      } catch { /* Keep the remote copy available if a local cache is corrupt. */ }
+      return null;
+    };
+    const valid = (items: unknown): Annotation[] => Array.isArray(items) ? items.filter((item): item is Annotation =>
+      item && typeof item === "object" &&
+      typeof (item as Annotation).id === "string" &&
+      typeof (item as Annotation).x === "number" &&
+      typeof (item as Annotation).y === "number" &&
+      typeof (item as Annotation).label === "string" &&
+      ["pin", "player", "text"].includes((item as Annotation).kind),
+    ).slice(0, 250) : [];
+    const local = readLocal();
+    setHydratedMapKey("");
+    setSelectedId(null);
+    setZoom(1);
+    setOffset({ x: 0, y: 0 });
+    setStatus("Loading saved map…");
+    void (async () => {
+      let remote: { snapshot: unknown; client_updated_at: string; deleted_at: string | null } | null = null;
+      if (supabase) {
+        const { data, error } = await supabase.from("strat_meet_drafts")
+          .select("snapshot,client_updated_at,deleted_at")
+          .eq("team_id", teamId).eq("user_id", userId).eq("map_id", map.id).maybeSingle();
+        if (error) {
+          if (cancelled) return;
+          setAnnotations(valid(local?.annotations ?? []));
+          setHydratedMapKey(key);
+          setStatus(local ? "Offline · local draft restored; cloud sync will retry." : "Cloud draft unavailable. You can still work offline.");
+          return;
+        }
+        remote = data as typeof remote;
+      }
+      if (cancelled) return;
+      const remoteTime = remote ? new Date(remote.client_updated_at).getTime() : -1;
+      if (local && local.updatedAt > remoteTime) {
+        setAnnotations(valid(local.annotations));
+        setStatus("Pending sync · restoring this device's newer draft.");
+      } else {
+        setAnnotations(remote && !remote.deleted_at ? valid(remote.snapshot) : []);
+        if (remote) {
+          try { window.localStorage.removeItem(key); } catch { /* no-op */ }
+          setStatus("Cloud draft restored.");
+        } else {
+          setAnnotations(valid(local?.annotations ?? []));
+          setStatus(local ? "Local draft restored · waiting for cloud sync." : "New map draft.");
+        }
+      }
+      setHydratedMapKey(key);
+    })();
+    return () => { cancelled = true; };
   }, [map?.id, teamId, userId]);
 
   useEffect(() => {
     if (!map || !teamId || hydratedMapKey !== draftKey(teamId, userId, map.id)) return;
+    const key = draftKey(teamId, userId, map.id);
+    const serialized = JSON.stringify(annotations);
+    const localEnvelope = JSON.stringify({ annotations, updatedAt: Date.now() });
     try {
-      window.localStorage.setItem(draftKey(teamId, userId, map.id), JSON.stringify(annotations));
-      setStatus("Saved on this device.");
+      window.localStorage.setItem(key, localEnvelope);
     } catch {
-      setStatus("Could not save this draft on the device. Export before leaving.");
+      setStatus("Device storage is full. Keep this map open until cloud save confirms.");
     }
+    if (!supabase) {
+      setStatus("Saved on this device · cloud unavailable.");
+      return;
+    }
+    setStatus("Saved on device · cloud sync pending.");
+    const timer = window.setTimeout(() => {
+      void (async () => {
+        try {
+          if (annotations.length > 250 || serialized.length > 500000) {
+            setStatus("Draft is too large to sync. Remove some markers or shorten notes.");
+            return;
+          }
+          const { error } = await supabase.from("strat_meet_drafts").upsert({
+            team_id: teamId,
+            user_id: userId,
+            map_id: map.id,
+            snapshot: annotations,
+            revision: Date.now(),
+            client_updated_at: new Date().toISOString(),
+            updated_at: new Date().toISOString(),
+            deleted_at: annotations.length === 0 ? new Date().toISOString() : null,
+          }, { onConflict: "team_id,user_id,map_id" });
+          if (error) throw error;
+          if (window.localStorage.getItem(key) === localEnvelope) window.localStorage.removeItem(key);
+          setStatus("Cloud saved · device draft cleaned up.");
+        } catch {
+          setStatus("Cloud sync pending · local backup kept; retrying when you edit or reopen.");
+        }
+      })();
+    }, 1100);
+    return () => window.clearTimeout(timer);
   }, [annotations, hydratedMapKey, map?.id, teamId, userId]);
 
   useEffect(() => {
     if (!map || hydratedMapKey !== draftKey(teamId, userId, map.id)) return;
     const persistBeforeExit = () => {
-      try {
-        window.localStorage.setItem(draftKey(teamId, userId, map.id), JSON.stringify(annotations));
-      } catch {
-        // The visible save state already reports a storage failure from the normal save effect.
-      }
+      try { window.localStorage.setItem(draftKey(teamId, userId, map.id), JSON.stringify({ annotations, updatedAt: Date.now() })); }
+      catch { /* Local backup is best effort; normal save status reports failures. */ }
     };
-    const onVisibilityChange = () => {
-      if (document.visibilityState === "hidden") persistBeforeExit();
-    };
+    const onVisibilityChange = () => { if (document.visibilityState === "hidden") persistBeforeExit(); };
     window.addEventListener("pagehide", persistBeforeExit);
     document.addEventListener("visibilitychange", onVisibilityChange);
     return () => {
@@ -212,7 +282,7 @@ export default function StratMeet({ teamId, userId, members, canEdit, isOwner, a
     setAnnotations((current) => [...current, next]);
     setSelectedId(next.id);
     if (next.kind === "player") setPlayerLabelVisibleId(next.id);
-    setStatus("Draft saved on this device.");
+    setStatus("Saved locally · cloud sync queued.");
     setTool("select");
   }, [canEditCanvas, map, pinType, selectedPlayer, textDraft, tool]);
 
@@ -333,7 +403,7 @@ export default function StratMeet({ teamId, userId, members, canEdit, isOwner, a
       <section className="strat-meet">
         <header className="strat-meet-heading">
           <div><span className="strat-kicker">TEAM STRATEGY WORKSPACE</span><h2>Strat Meet</h2><p>Open a map and build your team's plan.</p></div>
-          <span className="strat-local-badge">DEVICE DRAFTS</span>
+          <span className="strat-local-badge">CLOUD + OFFLINE DRAFTS</span>
         </header>
         <div className="strat-mode-grid">
           <button className="strat-mode-card strat-mode-full" type="button" onClick={() => setScreen("gallery")}>
