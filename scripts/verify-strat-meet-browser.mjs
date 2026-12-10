@@ -45,6 +45,9 @@ try {
   await desktop.locator('[aria-label="Zoom in"]').click();
   assert.match(await desktop.locator(".strat-map-stage").getAttribute("style"), /scale\(1\.2\)/);
 
+  const wheelViewport = await desktop.locator(".strat-map-viewport").boundingBox();
+  assert.ok(wheelViewport);
+  await desktop.mouse.move(wheelViewport.x + wheelViewport.width / 2, wheelViewport.y + wheelViewport.height / 2);
   await desktop.mouse.wheel(0, -360);
   const wheelZoom = Number((await desktop.locator(".strat-canvas-toolbar strong").textContent()).replace("%", "")) / 100;
   assert.ok(wheelZoom > 1.2, "Mouse wheel must zoom smoothly beyond the button's first step.");
