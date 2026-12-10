@@ -153,6 +153,17 @@ export default function StratMeet({ teamId, userId, members, canEdit, isOwner, a
   const lastCursorPublishRef=useRef(0);
   const canEditCanvas = (canEdit || (liveMeetingActive && canEditLiveBoard)) && (!liveMeetingActive || (canEditLiveBoard && liveMapMatches));
   const handleStratMeetBoardAccessState = useCallback((active: boolean, editor: boolean, mapMatches: boolean) => { setLiveMeetingActive(active); setCanEditLiveBoard(editor); setLiveMapMatches(mapMatches); }, []);
+  useEffect(()=>{
+    if(!liveMeetingActive||!canEditLiveBoard||canEdit){setFocusCoachMarkVisible(false);return;}
+    if(!window.matchMedia("(pointer: coarse)").matches)return;
+    const key=`squad-os:strat-meet:focus-coach:v1:${userId}`;
+    try{if(window.localStorage.getItem(key))return;window.localStorage.setItem(key,"1");}catch{}
+    setFocusCoachMarkVisible(true);
+    const timer=window.setTimeout(()=>setFocusCoachMarkVisible(false),6500);
+    return()=>window.clearTimeout(timer);
+  },[liveMeetingActive,canEditLiveBoard,canEdit,userId]);
+  useEffect(()=>()=>{if(focusPressTimerRef.current)window.clearTimeout(focusPressTimerRef.current);},[]);
+
   const [drag, setDrag] = useState<{ id: string; pointerId: number } | null>(null);
   const dragRef = useRef<{ pointerId:number; startClientX:number; startClientY:number; ids:string[]; before:Annotation[]; startItems:Annotation[]; moved:boolean } | null>(null);
   const clipboardRef = useRef<Annotation[]>([]);
