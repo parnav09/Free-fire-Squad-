@@ -3,6 +3,7 @@ import { STRAT_MEET_MAPS, type StratMeetMap } from "../data/stratMeetMaps";
 import { supabase } from "../lib/supabase/client";
 import "./StratMeet.css";
 import StratMeetLiveControls from "./StratMeetLiveControls";
+import type { StratMeetEphemeralDraft, StratMeetEphemeralEvent } from "../lib/strat-meet/realtime";
 import { duplicateTacticalObjects, findTopmostDrawingHit, findTopmostHit, reconcileHistorySnapshot } from "../lib/strat-meet/advanced-engine";
 
 type Tool = "select" | "pan" | "pin" | "player" | "text" | "route" | "draw" | "highlighter" | "brush" | "arrow" | "shape" | "zone" | "marker" | "image" | "eraser";
@@ -143,6 +144,13 @@ export default function StratMeet({ teamId, userId, members, canEdit, isOwner, a
   liveMeetingActiveRef.current = liveMeetingActive;
   const [canEditLiveBoard, setCanEditLiveBoard] = useState(false);
   const [liveMapMatches, setLiveMapMatches] = useState(true);
+  const [ephemeralEvents,setEphemeralEvents]=useState<StratMeetEphemeralEvent[]>([]);
+  const ephemeralPublisherRef=useRef<(event:StratMeetEphemeralDraft)=>void>(()=>{});
+  const registerEphemeralPublisher=useCallback((publish:(event:StratMeetEphemeralDraft)=>void)=>{ephemeralPublisherRef.current=publish;},[]);
+  const [focusCoachMarkVisible,setFocusCoachMarkVisible]=useState(false);
+  const focusPressTimerRef=useRef<number|undefined>(undefined);
+  const focusPressStartRef=useRef<{pointerId:number;x:number;y:number;mapX:number;mapY:number}|null>(null);
+  const lastCursorPublishRef=useRef(0);
   const canEditCanvas = (canEdit || (liveMeetingActive && canEditLiveBoard)) && (!liveMeetingActive || (canEditLiveBoard && liveMapMatches));
   const handleStratMeetBoardAccessState = useCallback((active: boolean, editor: boolean, mapMatches: boolean) => { setLiveMeetingActive(active); setCanEditLiveBoard(editor); setLiveMapMatches(mapMatches); }, []);
   const [drag, setDrag] = useState<{ id: string; pointerId: number } | null>(null);
@@ -911,6 +919,8 @@ export default function StratMeet({ teamId, userId, members, canEdit, isOwner, a
         assignedIglId={assignedIglId}
         canPresent={canEdit}
         onBoardAccessStateChange={handleStratMeetBoardAccessState}
+        onEphemeralEventsChange={setEphemeralEvents}
+        onRegisterEphemeralPublisher={registerEphemeralPublisher}
         onOpenMap={(mapId)=>{const target=STRAT_MEET_MAPS.find((item)=>item.id===mapId);if(target)openMap(target);}}
         mapId={map.id}
         members={members}
