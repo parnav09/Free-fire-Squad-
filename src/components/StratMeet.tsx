@@ -94,6 +94,27 @@ export default function StratMeet({ teamId, userId, members, canEdit, isOwner, a
   const viewportRef = useRef<HTMLDivElement>(null);
 
   const selected = annotations.find((item) => item.id === selectedId) ?? null;
+  const undoStackRef = useRef<Annotation[][]>([]);
+  const redoStackRef = useRef<Annotation[][]>([]);
+  const commitAnnotations = (updater: (current: Annotation[]) => Annotation[]) => setAnnotations((current) => {
+    undoStackRef.current = [...undoStackRef.current.slice(-39), current];
+    redoStackRef.current = [];
+    return updater(current);
+  });
+  const undoAnnotations = () => {
+    const previous = undoStackRef.current.pop();
+    if (!previous) return;
+    redoStackRef.current.push(annotations);
+    setAnnotations(previous);
+    setSelectedId(null);
+  };
+  const redoAnnotations = () => {
+    const next = redoStackRef.current.pop();
+    if (!next) return;
+    undoStackRef.current.push(annotations);
+    setAnnotations(next);
+  };
+
   const selectedPlayer = members.find((member) => member.user_id === selectedPlayerId) ?? null;
   const calculateMaxZoom = useCallback(() => {
     if (!map) return 1;
@@ -302,7 +323,7 @@ export default function StratMeet({ teamId, userId, members, canEdit, isOwner, a
         const updated = [...current, { x, y }];
         if (updated.length >= 2) {
           const route: Annotation = { id: makeId(), kind: "route", x: updated[0].x, y: updated[0].y, points: updated, label: "Rotation", color: objectColor, width: strokeWidth, variant: "multi-waypoint", dash: "solid", layer: "Routes" };
-          setAnnotations((items) => [...items, route]); setSelectedId(route.id); setTool("select"); return [];
+          commitAnnotations((items) => [...items, route]); setSelectedId(route.id); setTool("select"); return [];
         }
         setStatus("Route point added · tap the next point to finish."); return updated;
       });
@@ -312,7 +333,7 @@ export default function StratMeet({ teamId, userId, members, canEdit, isOwner, a
         if (current.length === 0) { setStatus("Start point set · tap the opposite corner to size this object."); return [{x,y}]; }
         const first=current[0];
         const item:Annotation={id:makeId(),kind:tool,x:first.x,y:first.y,points:[first,{x,y}],shape:tool==="zone"?zoneType:shapeType,label:tool==="zone"?zoneType.toUpperCase():shapeType,color:objectColor,fill:fillColor,opacity:.2,width:strokeWidth,layer:tool==="zone"?"Zones":"Shapes"};
-        setAnnotations((items)=>[...items,item]);setSelectedId(item.id);setTool("select");return [];
+        commitAnnotations((items)=>[...items,item]);setSelectedId(item.id);setTool("select");return [];
       });
       return;
     } else if (tool === "draw") {
@@ -463,6 +484,23 @@ export default function StratMeet({ teamId, userId, members, canEdit, isOwner, a
     return () => window.clearTimeout(timer);
   }, [playerLabelVisibleId]);
 
+  useEffect(() => {
+    const onKeyDown = (event: KeyboardEvent) => {
+      const target=event.target as HTMLElement|null;
+      if(target&&(target.tagName==="INPUT"||target.tagName==="TEXTAREA"||target.isContentEditable))return;
+      if((event.ctrlKey||event.metaKey)&&event.key.toLowerCase()==="z"){event.preventDefault();if(event.shiftKey)redoAnnotations();else undoAnnotations();return;}
+      if((event.ctrlKey||event.metaKey)&&event.key.toLowerCase()==="y"){event.preventDefault();redoAnnotations();return;}
+      if((event.ctrlKey||event.metaKey)&&event.key.toLowerCase()==="d"){event.preventDefault();duplicateSelected();return;}
+      if(event.key==="Delete"||event.key==="Backspace"){if(selected&&canEditCanvas){event.preventDefault();removeSelected();}return;}
+      if(event.key==="Escape"){setRouteDraft([]);setShapeDraft([]);setSelectedId(null);setTool("select");return;}
+      const shortcuts:Record<string,Tool>={v:"select",h:"pan",r:"route",p:"draw",s:"shape",z:"zone",m:"marker",t:"text",e:"eraser"};
+      const next=shortcuts[event.key.toLowerCase()];
+      if(next&&!event.ctrlKey&&!event.metaKey&&canEditCanvas){setTool(next);if(next==="route")setRouteDraft([]);if(next==="shape"||next==="zone")setShapeDraft([]);}
+    };
+    window.addEventListener("keydown",onKeyDown);
+    return()=>window.removeEventListener("keydown",onKeyDown);
+  },[annotations,selected,canEditCanvas]);
+
   const clearCurrentMap = () => {
     if (!canEditCanvas) return;
     setAnnotations([]);
@@ -473,18 +511,18 @@ export default function StratMeet({ teamId, userId, members, canEdit, isOwner, a
 
   const updateSelected = (patch: Partial<Annotation>) => {
     if (!selected || !canEditCanvas) return;
-    setAnnotations((current) => current.map((item) => item.id === selected.id ? { ...item, ...patch } : item));
+    commitAnnotations((current) => current.map((item) => item.id === selected.id ? { ...item, ...patch } : item));
   };
 
   const removeSelected = () => {
     if (!selected || !canEditCanvas) return;
-    setAnnotations((current) => current.filter((item) => item.id !== selected.id));
+    commitAnnotations((current) => current.filter((item) => item.id !== selected.id));
     setSelectedId(null);
   };
   const duplicateSelected = () => {
     if (!selected || !canEditCanvas) return;
     const copy: Annotation = { ...selected, id: makeId(), x: clamp(selected.x + .025, 0, 1), y: clamp(selected.y + .025, 0, 1), label: (selected.label + " copy").slice(0, 48), points: selected.points?.map((point) => ({x:clamp(point.x+.025,0,1),y:clamp(point.y+.025,0,1)})) };
-    setAnnotations((current) => [...current, copy]); setSelectedId(copy.id);
+    commitAnnotations((current) => [...current, copy]); setSelectedId(copy.id);
   };
 
   if (screen === "entry") {
