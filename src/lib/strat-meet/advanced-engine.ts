@@ -37,6 +37,58 @@ export function findTopmostHit(objects:readonly TacticalObject[],p:TacticalPoint
 /** Erasing is deliberately limited to drawing strokes; every other object kind is protected. */
 export function findTopmostDrawingHit(objects:readonly TacticalObject[],p:TacticalPoint,t=.035):TacticalObject|null { for(let i=objects.length-1;i>=0;i--){const o=objects[i];if(o.kind==="draw"&&!o.locked&&pointOnObject(p,o,t))return o;}return null; }
 export function translateObject<T extends TacticalObject>(o:T,dx:number,dy:number):T { return {...o,x:clamp01(o.x+dx),y:clamp01(o.y+dy),points:o.points?.map(p=>({x:clamp01(p.x+dx),y:clamp01(p.y+dy)}))}; }
+
+export function duplicateTacticalObjects<T extends TacticalObject>(objects:readonly T[],ids:readonly string[],createId:()=>string,offset=.025):T[] {
+ const selected=objects.filter(item=>ids.includes(item.id)&&!item.locked);
+ if(!selected.length)return [];
+ const allPoints=selected.flatMap(item=>[{x:item.x,y:item.y},...(item.points??[])]);
+ const minX=Math.min(...allPoints.map(point=>point.x)),maxX=Math.max(...allPoints.map(point=>point.x));
+ const minY=Math.min(...allPoints.map(point=>point.y)),maxY=Math.max(...allPoints.map(point=>point.y));
+ const dx=Math.max(-minX,Math.min(offset,1-maxX)),dy=Math.max(-minY,Math.min(offset,1-maxY));
+ const groups=new Map<string,string>();
+ for(const item of selected)if(item.groupId&&!groups.has(item.groupId))groups.set(item.groupId,createId());
+ return selected.map(item=>({
+   ...item,id:createId(),x:item.x+dx,y:item.y+dy,
+   points:item.points?.map(point=>({x:point.x+dx,y:point.y+dy})),
+   label:item.label?item.label.slice(0,42)+" copy":item.label,
+   groupId:item.groupId?groups.get(item.groupId):undefined,
+ } as T));
+}
+
+export type HistoryReconcileResult<T>={objects:T[];conflicts:string[];appliedIds:string[]};
+/** Apply only the parts of a local history change that still match its expected state. */
+export function reconcileHistorySnapshot<T extends TacticalObject>(current:T[],expected:T[],target:T[]):HistoryReconcileResult<T>{
+ const equal=(a:unknown,b:unknown)=>JSON.stringify(a)===JSON.stringify(b);
+ const expectedById=new Map(expected.map(item=>[item.id,item]));
+ const targetById=new Map(target.map(item=>[item.id,item]));
+ const currentById=new Map(current.map(item=>[item.id,item]));
+ const result=new Map(current.map(item=>[item.id,{...item} as T]));
+ const conflicts:string[]=[],appliedIds:string[]=[];
+ const affected=new Set([...expectedById.keys(),...targetById.keys()]);
+ for(const id of affected){
+   const before=expectedById.get(id),after=targetById.get(id);
+   if(equal(before,after))continue;
+   const now=currentById.get(id);
+   if(!equal(now,before)){conflicts.push(id);continue;}
+   if(now?.locked&&before&&after){
+     const beforeUnlocked={...before,locked:undefined},afterUnlocked={...after,locked:undefined};
+     if(!equal(beforeUnlocked,afterUnlocked)){conflicts.push(id);continue;}
+   }
+   if(after)result.set(id,{...after} as T);else result.delete(id);
+   appliedIds.push(id);
+ }
+ const expectedOrder=expected.map(item=>item.id),targetOrder=target.map(item=>item.id);
+ if(!equal(expectedOrder,targetOrder)){
+   const currentExpectedOrder=current.map(item=>item.id).filter(id=>expectedById.has(id));
+   if(equal(currentExpectedOrder,expectedOrder)){
+     const ordered=[...targetOrder.filter(id=>result.has(id)),...current.map(item=>item.id).filter(id=>result.has(id)&&!targetById.has(id))];
+     const tail=[...result.keys()].filter(id=>!ordered.includes(id));
+     return {objects:[...ordered,...tail].map(id=>result.get(id)!),conflicts,appliedIds};
+   }
+   conflicts.push("board:order");
+ }
+ return {objects:current.map(item=>result.get(item.id)).filter((item):item is T=>!!item).concat([...result.values()].filter(item=>!currentById.has(item.id))),conflicts:[...new Set(conflicts)],appliedIds};
+}
 export function resizeObject<T extends TacticalObject>(o:T,sx:number,sy:number,anchor:TacticalPoint={x:o.x,y:o.y}):T { const f=(p:TacticalPoint)=>({x:clamp01(anchor.x+(p.x-anchor.x)*sx),y:clamp01(anchor.y+(p.y-anchor.y)*sy)});return {...o,...f({x:o.x,y:o.y}),points:o.points?.map(f)}; }
 export function rotateObject<T extends TacticalObject>(o:T,degrees:number):T { return {...o,rotation:((Number(o.rotation??0)+degrees)%360+360)%360}; }
 export function alignObjects(objects:TacticalObject[],ids:string[],axis:"left"|"center-x"|"right"|"top"|"center-y"|"bottom"):TacticalObject[] {const a=objects.filter(o=>ids.includes(o.id)&&!o.locked);if(a.length<2)return objects;const xs=a.map(o=>o.x),ys=a.map(o=>o.y),v=axis==="left"?Math.min(...xs):axis==="right"?Math.max(...xs):axis==="center-x"?(Math.min(...xs)+Math.max(...xs))/2:axis==="top"?Math.min(...ys):axis==="bottom"?Math.max(...ys):(Math.min(...ys)+Math.max(...ys))/2;return objects.map(o=>ids.includes(o.id)&&!o.locked?{...o,...(["left","right","center-x"].includes(axis)?{x:v}:{y:v})}:o);}
