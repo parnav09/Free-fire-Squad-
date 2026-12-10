@@ -57,7 +57,6 @@ export default function StratMeet({ teamId, userId, members, canEdit, isOwner, a
   const [liveMapMatches, setLiveMapMatches] = useState(true);
   const canEditCanvas = canEdit && (!liveMeetingActive || (isLivePresenter && liveMapMatches));
   const handleStratMeetPresenterState = useCallback((active: boolean, presenter: boolean, mapMatches: boolean) => { setLiveMeetingActive(active); setIsLivePresenter(presenter); setLiveMapMatches(mapMatches); }, []);
-  const handleStratMeetCameraChange = useCallback((nextCamera: { zoom: number; x: number; y: number }) => { setZoom(clamp(nextCamera.zoom, 1, maxZoom)); setOffset(clampOffset(nextCamera.x, nextCamera.y, nextCamera.zoom)); }, [maxZoom, clampOffset]);
   const [drag, setDrag] = useState<{ id: string; pointerId: number } | null>(null);
   const panRef = useRef<{ pointerId: number; x: number; y: number; offsetX: number; offsetY: number } | null>(null);
   const pointersRef = useRef(new Map<number, { x: number; y: number }>());
@@ -86,6 +85,8 @@ export default function StratMeet({ teamId, userId, members, canEdit, isOwner, a
     const maxY = Math.max(64, (stage.clientHeight * nextZoom - viewport.clientHeight) / 2);
     return { x: clamp(x, -maxX, maxX), y: clamp(y, -maxY, maxY) };
   }, []);
+
+  const handleStratMeetCameraChange = useCallback((nextCamera: { zoom: number; x: number; y: number }) => { setZoom(clamp(nextCamera.zoom, 1, maxZoom)); setOffset(clampOffset(nextCamera.x, nextCamera.y, nextCamera.zoom)); }, [maxZoom, clampOffset]);
 
   const zoomAt = useCallback((nextZoom: number, clientX?: number, clientY?: number) => {
     const viewport = viewportRef.current;
