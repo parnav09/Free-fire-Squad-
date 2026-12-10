@@ -17,6 +17,7 @@ type Props = {
   isOwner: boolean;
   assignedIglId: string | null;
   canPresent: boolean;
+  onPresenterStateChange: (active: boolean, presenter: boolean) => void;
   mapId: string;
   members: Member[];
   annotations: unknown[];
@@ -24,7 +25,7 @@ type Props = {
 };
 
 export default function StratMeetLiveControls(props: Props) {
-  const { teamId,userId,displayName,isOwner,assignedIglId,canPresent,mapId,members,annotations,onAnnotationsChange }=props;
+  const { teamId,userId,displayName,isOwner,assignedIglId,canPresent,onPresenterStateChange,mapId,members,annotations,onAnnotationsChange }=props;
   const [session,setSession]=useState<StratMeetSession|null>(null);
   const [presence,setPresence]=useState<StratMeetPresence[]>([]);
   const [connection,setConnection]=useState<"online"|"offline"|"reconnecting">("offline");
@@ -40,6 +41,7 @@ export default function StratMeetLiveControls(props: Props) {
   const queuedSnapshotRef=useRef<unknown[]|null>(null);
 
   const isPresenter=session?.current_presenter_id===userId;
+  useEffect(()=>{onPresenterStateChange(!!session,!!session&&isPresenter);},[session?.id,session?.current_presenter_id,isPresenter,onPresenterStateChange]);
   const canRequestHandover=!!session && canPresent && !isPresenter &&
     (userId===session.owner_id || userId===session.assigned_igl_id);
   const presenterName=useMemo(()=>members.find(m=>m.user_id===session?.current_presenter_id)?.display_name ??
@@ -167,7 +169,7 @@ export default function StratMeetLiveControls(props: Props) {
     <div className="strat-live-main">
       <span className={`strat-live-indicator ${connection}`}><i/>{session?(connection==="online"?"LIVE":connection==="reconnecting"?"RECONNECTING":"OFFLINE"):"NO MEETING"}</span>
       {session&&<span className="strat-live-presenter">Presenter · <strong>{presenterName}</strong></span>}
-      {session&&<span className="strat-live-presence">{presence.length} online</span>}
+      {session&&<span className="strat-live-presence">{presence.length} online</span>}{!session&&isOwner&&!assignedIglId&&<span className="strat-live-presence">No IGL assigned · Owner can host</span>}
     </div>
     <div className="strat-live-actions">
       {!session&&canPresent&&<button type="button" disabled={busy} onClick={start}>Create Meeting</button>}
