@@ -243,7 +243,7 @@ export default function StratMeetLiveControls(props: Props) {
         cameraSequenceRef.current=event.camera_sequence_number as number;lastRemoteCameraRef.current=JSON.stringify(event.camera);onCameraChange(event.camera);
       }
       if(!hydratedOnce&&event.sequence_number>sequenceRef.current)lastRemoteRef.current=JSON.stringify(event.snapshot);
-      else if(hydratedOnce&&event.sequence_number>checkpointSnapshotSequenceRef.current)void sync().then(()=>void drain()).catch(error=>{setOperationConflict(true);setNotice(error instanceof Error?error.message:"Legacy snapshot conflict; board editing paused.");});
+      else if(hydratedOnce&&event.sequence_number>sequenceRef.current){sequenceRef.current=event.sequence_number;void sync().then(()=>void drain()).catch(error=>{setOperationConflict(true);setNotice(error instanceof Error?error.message:"Legacy snapshot conflict; board editing paused.");});}
     },setPresence,status=>{
       setConnection(status);
       if(status==="online")void sync().then(()=>void drain()).catch(error=>{setOperationConflict(true);setNotice(error instanceof Error?error.message:"Operation recovery failed; editing paused until recovery.");});
