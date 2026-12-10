@@ -50,6 +50,38 @@ export type StratMeetBoardEvent = {
   camera_sequence_number?: number;
 };
 
+export type StratMeetOperation = {
+  session_id: string;
+  operation_sequence: number;
+  op_id: string;
+  actor_id: string;
+  client_id: string;
+  client_sequence: number;
+  board_generation: number;
+  schema_version: 1;
+  operation_type: "create" | "update" | "move" | "resize" | "rotate" | "delete" | "restore" | "reorder" | "group" | "ungroup" | "lock" | "unlock";
+  object_id: string;
+  payload: Record<string, unknown>;
+  accepted_at: string;
+};
+
+export type StratMeetOperationEvent = {
+  session_id: string;
+  event_id: string;
+  actor_id: string;
+  event_type: "operation";
+  operation: StratMeetOperation;
+  sent_at: string;
+};
+
+export type StratMeetOperationAck = {
+  accepted: boolean;
+  duplicate: boolean;
+  operation_sequence: number;
+  board_generation: number;
+  op_id: string;
+};
+
 const unwrap = <T,>(result: { data: T | null; error: { message: string } | null }): T => {
   if (result.error) throw new Error(result.error.message);
   if (result.data === null) throw new Error("Strat Meet returned an empty response.");
@@ -136,6 +168,50 @@ export async function commitStratMeetBoard(
   return unwrap({ data: data as StratMeetLiveState | null, error });
 }
 
+export async function appendStratMeetOperation(
+  client: SupabaseClient,
+  input: {
+    sessionId: string;
+    opId: string;
+    clientId: string;
+    clientSequence: number;
+    boardGeneration: number;
+    operationType: StratMeetOperation["operation_type"];
+    objectId: string;
+    payload: Record<string, unknown>;
+  },
+): Promise<StratMeetOperationAck> {
+  const { data, error } = await client.rpc("strat_meet_append_operation", {
+    p_session_id: input.sessionId,
+    p_op_id: input.opId,
+    p_client_id: input.clientId,
+    p_client_sequence: input.clientSequence,
+    p_board_generation: input.boardGeneration,
+    p_operation_type: input.operationType,
+    p_object_id: input.objectId,
+    p_payload: input.payload,
+  });
+  return unwrap({ data: data as StratMeetOperationAck | null, error });
+}
+
+export async function loadStratMeetOperations(
+  client: SupabaseClient,
+  sessionId: string,
+  afterSequence: number,
+  limit = 250,
+): Promise<StratMeetOperation[]> {
+  const boundedLimit = Math.max(1, Math.min(500, Math.floor(limit)));
+  const { data, error } = await client
+    .from("strat_meet_operations")
+    .select("session_id,operation_sequence,op_id,actor_id,client_id,client_sequence,board_generation,schema_version,operation_type,object_id,payload,accepted_at")
+    .eq("session_id", sessionId)
+    .gt("operation_sequence", Math.max(0, Math.floor(afterSequence)))
+    .order("operation_sequence", { ascending: true })
+    .limit(boundedLimit);
+  if (error) throw new Error(error.message);
+  return (data ?? []) as StratMeetOperation[];
+}
+
 export async function requestStratMeetPresenterAccess(client: SupabaseClient, sessionId: string): Promise<StratMeetHandoverRequest> {
   const { data, error } = await client.rpc("strat_meet_request_presenter_access", { p_session_id: sessionId });
   return unwrap({ data: data as StratMeetHandoverRequest | null, error });
@@ -196,6 +272,7 @@ export function createStratMeetChannel(
   sessionId: string,
   presenceKey: string,
   onBoardEvent: (event: StratMeetBoardEvent) => void,
+  onOperationEvent: (event: StratMeetOperationEvent) => void,
   onPresenceChange: (presence: StratMeetPresence[]) => void,
   onStatusChange: (status: "online" | "offline" | "reconnecting") => void,
 ): RealtimeChannel {
@@ -205,6 +282,13 @@ export function createStratMeetChannel(
   channel.on("broadcast", { event: "board_snapshot" }, ({ payload }) => {
     const event = payload as StratMeetBoardEvent;
     if (event?.session_id === sessionId && event.event_type === "snapshot" && Number.isSafeInteger(event.sequence_number) && Array.isArray(event.snapshot)) onBoardEvent(event);
+  });
+  channel.on("broadcast", { event: "board_operation" }, ({ payload }) => {
+    const event = payload as StratMeetOperationEvent;
+    const op = event?.operation;
+    if (event?.session_id === sessionId && event.event_type === "operation" &&
+      op?.session_id === sessionId && Number.isSafeInteger(op.operation_sequence) &&
+      typeof op.op_id === "string" && typeof op.object_id === "string") onOperationEvent(event);
   });
   channel.on("presence", { event: "sync" }, () => {
     const state = channel.presenceState<StratMeetPresence>();
@@ -233,4 +317,12 @@ export async function broadcastStratMeetBoard(
 ) {
   const status = await channel.send({ type: "broadcast", event: "board_snapshot", payload: event });
   if (status !== "ok") throw new Error("Live update could not be sent.");
+}
+
+export async function broadcastStratMeetOperation(
+  channel: RealtimeChannel,
+  event: StratMeetOperationEvent,
+) {
+  const status = await channel.send({ type: "broadcast", event: "board_operation", payload: event });
+  if (status !== "ok") throw new Error("Live operation could not be sent.");
 }
