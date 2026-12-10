@@ -93,7 +93,7 @@ export type StratMeetOperationAck = {
 };
 
 export type StratMeetToolAccessGrant = { user_id:string; granted_by:string; granted_at:string };
-export type StratMeetEphemeralDraft=Pick<StratMeetEphemeralEvent,"event_type"|"x"|"y"|"region">;
+export type StratMeetEphemeralDraft=Pick<StratMeetEphemeralEvent,"event_type"|"intent"|"x"|"y"|"region">;
 export type StratMeetAccessEvent={session_id:string;actor_id:string;user_id:string;granted:boolean;sent_at:string};
 export type StratMeetEphemeralEvent = {
   session_id:string;event_id:string;actor_id:string;user_id:string;display_name:string;
