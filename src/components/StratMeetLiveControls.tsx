@@ -117,7 +117,19 @@ export default function StratMeetLiveControls(props: Props) {
       const confirmed=confirmedProjectionRef.current;if(!confirmed)return;
       const ready=pendingOperationsRef.current.filter(item=>item.operation.board_generation===confirmed.generation);
       try{publish(applyOptimisticOperations(confirmed,ready));}
-      catch{publish(confirmed);setNotice("A pending local edit conflicts with the latest board. It has been retained for recovery.");}
+      catch{
+        setOperationConflict(true);
+        try{
+          const raw=window.localStorage.getItem(recoveryStorageKey);
+          const saved=raw?JSON.parse(raw):null;
+          if(saved?.generation===confirmed.generation&&Array.isArray(saved.annotations)){
+            visibleProjectionRef.current={...confirmed,objects:saved.annotations};
+            suppressAnnotationEffectRef.current=true;
+            onAnnotationsChangeRef.current(saved.annotations);
+          }
+        }catch{}
+        setNotice("A pending local edit conflicts with the latest board. Your local recovery copy is preserved; editing is paused.");
+      }
     };
     const loadThrough=async(base:Projection,target:number)=>{
       let current=base;
@@ -133,7 +145,10 @@ export default function StratMeetLiveControls(props: Props) {
       return current;
     };
     const sync=async()=>{
-      if(disposed)return null;\n      while(syncing&&!disposed)await new Promise(resolve=>window.setTimeout(resolve,20));\n      if(disposed)return null;\n      syncing=true;
+      if(disposed)return null;
+      while(syncing&&!disposed)await new Promise(resolve=>window.setTimeout(resolve,20));
+      if(disposed)return null;
+      syncing=true;
       try{
         const state=await loadStratMeetState(client,sessionId);
         const generation=Number(state.board_generation)||1,checkpoint=Number(state.checkpoint_operation_sequence)||0;
