@@ -3,6 +3,7 @@ on:
   push:
     branches:
       - feat/strat-meet-phase-2-live-collaboration
+      - feat/strat-meet-advanced-tactical-workspace
   pull_request:
     branches: [main]
     paths:
