@@ -278,7 +278,7 @@ button.strat-mode-card:hover { border-color: rgba(112,216,237,.62); transform: t
 .strat-map-gallery { overscroll-behavior-inline:contain; }
 .strat-workspace-layout { grid-template-columns:minmax(0,1fr); grid-template-rows:minmax(420px,68vh) auto auto; gap:12px; min-height:0; }
 .strat-canvas-column { grid-column:1; grid-row:1; min-height:420px; }
-.strat-tool-rail { grid-column:1; grid-row:2; flex-direction:row; justify-content:center; gap:8px; padding:9px; }
+.strat-tool-rail { position:relative; z-index:5; grid-column:1; grid-row:2; flex-direction:row; justify-content:center; gap:8px; padding:9px; }
 .strat-tool-rail button { width:auto; min-width:104px; justify-content:center; gap:8px; padding:9px 14px; border:1px solid rgba(135,160,200,.13); background:rgba(255,255,255,.018); }
 .strat-tool-rail button.active { border-color:rgba(112,216,237,.48); color:#c7f7ff; background:linear-gradient(180deg,rgba(112,216,237,.15),rgba(112,216,237,.065)); box-shadow:inset 0 1px 0 rgba(255,255,255,.08),0 5px 18px rgba(0,0,0,.16); }
 .strat-properties { grid-column:1; grid-row:3; max-height:none; min-height:100px; }
