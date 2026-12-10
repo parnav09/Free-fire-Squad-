@@ -106,7 +106,7 @@ export function readPendingOperationQueue(storage:KeyValueStorage,key:string):Pe
       Number.isSafeInteger((item as PendingOperation).operation?.client_sequence));
     if(valid.length!==parsed.length)storage.setItem(key+":invalid",JSON.stringify(parsed.filter(item=>!valid.includes(item as PendingOperation))));
     return valid;
-  } catch { return []; }
+  } catch { try{const raw=storage.getItem(key);if(raw)storage.setItem(key+":corrupt",raw);}catch{} return []; }
 }
 export function writePendingOperationQueue(storage:KeyValueStorage,key:string,queue:PendingOperation[]):void {
   storage.setItem(key,JSON.stringify(queue));
