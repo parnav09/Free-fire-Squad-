@@ -313,3 +313,12 @@ button.strat-mode-card:hover { border-color: rgba(112,216,237,.62); transform: t
  .strat-clear-button { min-height:40px; }
  .strat-mobile-tools { display:none !important; }
 }
+
+
+/* Live viewers are intentionally read-only; do not render editor affordances. */
+.strat-workstation.is-live-viewer .strat-tool-rail,
+.strat-workstation.is-live-viewer .strat-properties,
+.strat-workstation.is-live-viewer .strat-mobile-tools { display:none !important; }
+.strat-workstation.is-live-viewer .strat-workspace-layout { grid-template-rows:minmax(420px,78vh); }
+.strat-workstation.is-live-viewer .strat-canvas-column { grid-row:1; }
+.strat-workstation.is-live-viewer .strat-map-viewport { cursor:default; }
