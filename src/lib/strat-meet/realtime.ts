@@ -136,6 +136,16 @@ export async function commitStratMeetBoard(
   return unwrap({ data: data as StratMeetLiveState | null, error });
 }
 
+export async function requestStratMeetPresenterAccess(client: SupabaseClient, sessionId: string): Promise<StratMeetHandoverRequest> {
+  const { data, error } = await client.rpc("strat_meet_request_presenter_access", { p_session_id: sessionId });
+  return unwrap({ data: data as StratMeetHandoverRequest | null, error });
+}
+
+export async function resolveStratMeetPresenterRequest(client: SupabaseClient, requestId: string, grant: boolean): Promise<StratMeetSession> {
+  const { data, error } = await client.rpc("strat_meet_resolve_presenter_request", { p_request_id: requestId, p_grant: grant });
+  return unwrap({ data: data as StratMeetSession | null, error });
+}
+
 export async function assignStratMeetPresenter(
   client: SupabaseClient,
   sessionId: string,
