@@ -65,7 +65,6 @@ export async function loadActiveStratMeet(
     .select("id,team_id,map_id,owner_id,assigned_igl_id,current_presenter_id,status,presenter_lease_expires_at,expires_at")
     .eq("team_id", teamId)
     .eq("status", "active")
-    .gt("expires_at", new Date().toISOString())
     .order("created_at", { ascending: false })
     .limit(1)
     .maybeSingle();
