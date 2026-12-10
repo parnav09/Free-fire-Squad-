@@ -77,7 +77,7 @@ export function replayBoardOperations(base:Projection, incoming:BoardOperation[]
   return {projection,applied,ignored,buffered,status:buffered.length?"gap":"complete"};
 }
 
-export type PendingOperation = { operation: Omit<BoardOperation,"operation_sequence"|"object_revision"|"accepted_at"> & { base_revision:number }; created_at:number };
+export type PendingOperation = { operation: Omit<BoardOperation,"operation_sequence"|"object_revision"|"accepted_at"> & { base_revision:number }; created_at:number; attempts?:number };
 export function enqueuePendingOperation(queue:PendingOperation[], operation:PendingOperation):PendingOperation[] {
   if(queue.some(item=>item.operation.op_id===operation.operation.op_id)) return queue;
   return [...queue,clone(operation)].sort((a,b)=>a.operation.client_sequence-b.operation.client_sequence);
