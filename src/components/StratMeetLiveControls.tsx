@@ -141,8 +141,15 @@ export default function StratMeetLiveControls(props: Props) {
         if(!base||base.generation!==generation||checkpoint>base.lastSequence)
           base=projectionFromSnapshot(state.snapshot,checkpoint,generation,state.object_revisions??{});
         const confirmed=await loadThrough(base,Number(state.operation_sequence_number)||checkpoint);
-        const allRows=await loadStratMeetOperations(client,sessionId,checkpoint,500);
-        const accepted=new Set(allRows.map(row=>row.op_id));
+        const accepted=new Set<string>();
+        let acceptedCursor=checkpoint;
+        while(true){
+          const page=await loadStratMeetOperations(client,sessionId,acceptedCursor,500,generation);
+          if(!page.length)break;
+          page.forEach(row=>accepted.add(row.op_id));
+          acceptedCursor=page[page.length-1].operation_sequence;
+          if(page.length<500)break;
+        }
         pendingOperationsRef.current=removeAcceptedPendingOperations(pendingOperationsRef.current,accepted);
         if(pendingOperationsRef.current.some(item=>item.operation.board_generation!==generation))
           setNotice("Board generation changed. Old-generation edits remain in local recovery and were not applied.");
