@@ -122,4 +122,61 @@ BEGIN
   IF current_status <> 'ended' THEN RAISE EXCEPTION 'Owner could not end the meeting'; END IF;
 END $$;
 
+
+-- QA follow-up: Owner can choose the assigned IGL as the single active presenter.
+SELECT set_config('request.jwt.claim.sub','10000000-0000-0000-0000-000000000001',false);
+SELECT (public.strat_meet_create_session_selected(
+  '20000000-0000-0000-0000-000000000001','bermuda','10000000-0000-0000-0000-000000000002'
+)).id AS selected_session_id \gset
+SELECT set_config('test.selected_session_id', :'selected_session_id', false);
+
+-- The selected IGL can persist a shared camera transform.
+SELECT set_config('request.jwt.claim.sub','10000000-0000-0000-0000-000000000002',false);
+SELECT public.strat_meet_heartbeat(current_setting('test.selected_session_id')::uuid);
+SELECT public.strat_meet_commit_camera(
+  current_setting('test.selected_session_id')::uuid,
+  '{"zoom":2.25,"x":-140,"y":90}'::jsonb,
+  1
+);
+DO $
+DECLARE v_camera jsonb;
+BEGIN
+  SELECT camera INTO v_camera FROM public.strat_meet_live_state
+  WHERE session_id=current_setting('test.selected_session_id')::uuid;
+  IF v_camera <> '{"zoom":2.25,"x":-140,"y":90}'::jsonb THEN
+    RAISE EXCEPTION 'shared camera state was not persisted';
+  END IF;
+END $;
+
+-- Viewer cannot commit shared camera state.
+SELECT set_config('request.jwt.claim.sub','10000000-0000-0000-0000-000000000003',false);
+DO $
+BEGIN
+  PERFORM public.strat_meet_commit_camera(
+    current_setting('test.selected_session_id')::uuid,
+    '{"zoom":3,"x":0,"y":0}'::jsonb,2
+  );
+  RAISE EXCEPTION 'viewer camera write unexpectedly accepted';
+EXCEPTION WHEN insufficient_privilege THEN NULL;
+END $;
+
+-- Simulate an expired presenter lease, then verify the eligible Owner can fail over to self.
+RESET ROLE;
+UPDATE public.strat_meet_sessions
+SET presenter_lease_expires_at=now()-interval '5 seconds'
+WHERE id=current_setting('test.selected_session_id')::uuid;
+SET ROLE authenticated;
+SELECT set_config('request.jwt.claim.sub','10000000-0000-0000-0000-000000000001',false);
+SELECT public.strat_meet_failover_to_self(current_setting('test.selected_session_id')::uuid);
+DO $
+DECLARE v_presenter uuid;
+BEGIN
+  SELECT current_presenter_id INTO v_presenter FROM public.strat_meet_sessions
+  WHERE id=current_setting('test.selected_session_id')::uuid;
+  IF v_presenter <> '10000000-0000-0000-0000-000000000001'::uuid THEN
+    RAISE EXCEPTION 'presenter failover did not transfer control to the eligible Owner';
+  END IF;
+END $;
+SELECT public.strat_meet_end_session(current_setting('test.selected_session_id')::uuid);
+
 RESET ROLE;
