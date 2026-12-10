@@ -106,7 +106,7 @@ $$;
 create or replace function public.strat_meet_can_broadcast(p_session_id uuid)
 returns boolean
 language sql stable security definer set search_path=''
-as $
+as $$
   select exists(
     select 1 from public.strat_meet_sessions s
     where s.id=p_session_id and s.status='active'
@@ -120,7 +120,7 @@ as $
             where tm.team_id=s.team_id and tm.user_id=auth.uid() and tm.status='active'))
       )
   );
-$;
+$$;
 
 revoke all on function public.strat_meet_can_edit_board(uuid) from public,anon;
 revoke all on function public.strat_meet_set_tool_access(uuid,uuid,boolean) from public,anon;
