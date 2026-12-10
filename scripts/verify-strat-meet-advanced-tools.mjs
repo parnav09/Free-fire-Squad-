@@ -5,7 +5,10 @@ const read=(path)=>readFile(new URL(path,import.meta.url),"utf8");
 
 test("Strat Meet exposes the expanded tactical tool families in its existing workstation",async()=>{
  const ui=await read("../src/components/StratMeet.tsx");
- for(const tool of ["route","draw","shape","zone","marker","eraser"]) assert.ok(ui.includes(`setTool("${tool}")`),`Missing tool ${tool}`);
+ for(const tool of ["route","draw","shape","zone"]) assert.ok(ui.includes(`setTool("${tool}")`),`Missing direct tool control ${tool}`);
+ const moreTools=ui.match(/\(\["highlighter","brush","arrow","marker","image","eraser"\] as Tool\[\]\)/);
+ assert.ok(moreTools,"Missing the expected secondary tools in the More panel");
+ assert.match(ui,/setTool\(item\);setMoreToolsOpen\(false\)/,"More-panel tools must activate through the shared dynamic handler");
  for(const kind of ["route","draw","shape","zone","marker"]) assert.ok(ui.includes('kind: "' + kind + '"' ) || ui.includes('kind:"' + kind + '"' ) || ui.includes('kind==="' + kind + '"' ), "Missing object kind " + kind);
  assert.match(ui,/Tactical routes and zones/);
  assert.match(ui,/moveAnnotation/);
