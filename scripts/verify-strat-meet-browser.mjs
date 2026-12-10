@@ -139,10 +139,13 @@ try {
   assert.ok(playerBeforeSize && playerAfterSize && playerAfterSize.width > playerBeforeSize.width, "Player marker size must be adjustable without changing its map position.");
 
   await desktop.locator('.strat-tool-rail button[title="Add text"]').click();
-  await desktop.locator("#strat-text").fill("North Hold");
+  await desktop.locator("#strat-text").fill("North Hold\\nFallback Route");
   box = await stage.boundingBox();
   await desktop.mouse.click(box.x + box.width * 0.62, box.y + box.height * 0.58);
   assert.equal(await desktop.locator(".strat-text-marker").count(), 1);
+  const multilineMarker = desktop.locator(".strat-text-marker").first();
+  assert.equal(await multilineMarker.evaluate((node) => getComputedStyle(node).whiteSpace), "pre-wrap", "Tactical labels must preserve user-entered line breaks.");
+  assert.equal(await multilineMarker.innerText(), "North Hold\\nFallback Route", "Multiline tactical labels must retain each line in the rendered object.");
 
   const draftKey = "squad-os:strat-meet:draft:v1:strat-meet-smoke-team:smoke-user:solara";
   await desktop.waitForFunction((key) => {
