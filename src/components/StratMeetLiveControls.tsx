@@ -1,10 +1,10 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { supabase } from "../lib/supabase/client";
 import {
-  appendStratMeetOperation, broadcastStratMeetBoard, broadcastStratMeetOperation, checkpointStratMeetBoard, commitStratMeetBoard, commitStratMeetCamera, createStratMeet, createStratMeetChannel,
+  appendStratMeetOperation, broadcastStratMeetBoard, broadcastStratMeetOperation, broadcastStratMeetAccessChange, canEditStratMeetBoard, listStratMeetToolAccess, setStratMeetToolAccess, checkpointStratMeetBoard, commitStratMeetBoard, commitStratMeetCamera, createStratMeet, createStratMeetChannel,
   endStratMeet, failoverStratMeetToSelf, heartbeatStratMeet, loadActiveStratMeet, loadStratMeetState,
   takeoverStratMeet, assignStratMeetPresenter, requestStratMeetPresenterAccess, resolveStratMeetPresenterRequest,
-  findAcceptedStratMeetOperations, loadStratMeetOperations, trackStratMeetPresence, type StratMeetBoardEvent, type StratMeetHandoverRequest, type StratMeetOperation,
+  findAcceptedStratMeetOperations, loadStratMeetOperations, trackStratMeetPresence, type StratMeetAccessEvent, type StratMeetBoardEvent, type StratMeetHandoverRequest, type StratMeetOperation, type StratMeetToolAccessGrant,
   type StratMeetPresence, type StratMeetSession,
 } from "../lib/strat-meet/realtime";
 import { applyOptimisticOperations, diffBoardObjects, partitionPendingOperationsBySession, projectionFromSnapshot, readPendingOperationQueue, rebaseBoardObjects, removeAcceptedPendingOperations, replayBoardOperations, retryDelayMs, writePendingOperationQueue, type BoardObject, type BoardOperation, type PendingOperation, type Projection } from "../lib/strat-meet/operations";
@@ -47,6 +47,9 @@ export default function StratMeetLiveControls(props: Props) {
   useEffect(()=>{operationConflictRef.current=operationConflict;},[operationConflict]);
   const [clockNow,setClockNow]=useState(Date.now());
   const [selectedPresenterId,setSelectedPresenterId]=useState(userId);
+  const [toolAccessGrants,setToolAccessGrants]=useState<StratMeetToolAccessGrant[]>([]);
+  const [boardEditAllowed,setBoardEditAllowed]=useState(false);
+  const [toolAccessBusy,setToolAccessBusy]=useState(false);
   const cameraSequenceRef=useRef(0);
   const lastRemoteCameraRef=useRef("");
   const channelRef=useRef<ReturnType<typeof createStratMeetChannel>|null>(null);
@@ -76,10 +79,22 @@ export default function StratMeetLiveControls(props: Props) {
 
   const isPresenter=session?.current_presenter_id===userId;
   const isController=isOwner||userId===assignedIglId;
+  const canEditBoard=!!session&&session.map_id===mapId&&boardEditAllowed;
   const presenterLeaseExpired=!!session&&new Date(session.presenter_lease_expires_at).getTime()<=clockNow;
+  useEffect(()=>{
+    if(!supabase||!session||session.map_id!==mapId){setBoardEditAllowed(false);setToolAccessGrants([]);return;}
+    let active=true;
+    const client=supabase,sessionId=session.id;
+    void canEditStratMeetBoard(client,sessionId).then(allowed=>{if(active)setBoardEditAllowed(allowed);})
+      .catch(()=>{if(active)setBoardEditAllowed(false);});
+    if(isController)void listStratMeetToolAccess(client,sessionId).then(rows=>{if(active)setToolAccessGrants(rows);})
+      .catch(error=>{if(active)setNotice(error instanceof Error?error.message:"Tool Access list could not be loaded.");});
+    else setToolAccessGrants([]);
+    return()=>{active=false;};
+  },[session?.id,session?.map_id,mapId,isController]);
   useEffect(()=>{const timer=window.setInterval(()=>setClockNow(Date.now()),1000);return()=>window.clearInterval(timer);},[]);
   useEffect(()=>{if(session&&!isPresenter){queuedSnapshotRef.current=null;if(commitTimerRef.current)window.clearTimeout(commitTimerRef.current);}},[session?.id,session?.current_presenter_id,isPresenter]);
-  useEffect(()=>{onPresenterStateChange(!!session,!!session&&isPresenter&&readySessionId===session.id&&(operationReady||hydrated)&&!operationConflict,!!session&&session.map_id===mapId);},[session?.id,session?.current_presenter_id,session?.map_id,mapId,isPresenter,operationReady,readySessionId,hydrated,operationConflict,onPresenterStateChange]);
+  useEffect(()=>{onPresenterStateChange(!!session,canEditBoard,!!session&&session.map_id===mapId);},[session?.id,session?.map_id,mapId,canEditBoard,onPresenterStateChange]);
   const canRequestPresenter=!!session && session.map_id===mapId && !isPresenter && !isController && members.some(member=>member.user_id===userId);
   const presenterName=useMemo(()=>members.find(m=>m.user_id===session?.current_presenter_id)?.display_name ??
     (session?.current_presenter_id===userId?displayName:"Team Presenter"),[members,session?.current_presenter_id,userId,displayName]);
