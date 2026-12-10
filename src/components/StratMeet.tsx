@@ -3,8 +3,9 @@ import { STRAT_MEET_MAPS, type StratMeetMap } from "../data/stratMeetMaps";
 import { supabase } from "../lib/supabase/client";
 import "./StratMeet.css";
 import StratMeetLiveControls from "./StratMeetLiveControls";
+import { findTopmostDrawingHit } from "../lib/strat-meet/advanced-engine";
 
-type Tool = "select" | "pan" | "pin" | "player" | "text" | "route" | "draw" | "shape" | "zone" | "marker" | "eraser";
+type Tool = "select" | "pan" | "pin" | "player" | "text" | "route" | "draw" | "highlighter" | "brush" | "arrow" | "shape" | "zone" | "marker" | "eraser";
 type AnnotationKind = "pin" | "player" | "text" | "route" | "draw" | "shape" | "zone" | "marker";
 type Annotation = {
   id: string;
@@ -18,7 +19,7 @@ type Annotation = {
   fontSize?: number;
   points?: { x: number; y: number }[];
   color?: string; fill?: string; opacity?: number; width?: number;
-  variant?: string; shape?: string; dash?: string; arrowhead?: boolean; locked?: boolean; layer?: string;
+  variant?: string; shape?: string; dash?: string; arrowhead?: boolean; locked?: boolean; layer?: string; groupId?: string; rotation?: number;
 };
 type CloudDraftRow = { snapshot: unknown; client_updated_at: string; deleted_at: string | null };
 type CloudDraftQuery = {
@@ -58,12 +59,13 @@ export default function StratMeet({ teamId, userId, members, canEdit, isOwner, a
   const [screen, setScreen] = useState<"entry" | "gallery" | "workstation">("entry");
   const [map, setMap] = useState<StratMeetMap | null>(null);
   const [tool, setTool] = useState<Tool>("select");
+  const [moreToolsOpen, setMoreToolsOpen] = useState(false);
   const [pinType, setPinType] = useState<"PLAN" | "HOLD" | "DANGER">("PLAN");
   const [selectedPlayerId, setSelectedPlayerId] = useState("");
   const [textDraft, setTextDraft] = useState("");
   const [textVariant, setTextVariant] = useState("plain");
   const [routeDraft, setRouteDraft] = useState<{x:number;y:number}[]>([]);
-  const [, setShapeDraft] = useState<{x:number;y:number}[]>([]);
+  const [shapeDraft, setShapeDraft] = useState<{x:number;y:number}[]>([]);
   const [objectColor, setObjectColor] = useState("#72d8ee");
   const [shapeType, setShapeType] = useState("circle");
   const [zoneType, setZoneType] = useState("hold");
@@ -78,6 +80,8 @@ export default function StratMeet({ teamId, userId, members, canEdit, isOwner, a
   const [syncRetryToken, setSyncRetryToken] = useState(0);
   const [hydratedMapKey, setHydratedMapKey] = useState("");
   const [selectedId, setSelectedId] = useState<string | null>(null);
+  const [selectedIds, setSelectedIds] = useState<string[]>([]);
+  const [multiSelectMode, setMultiSelectMode] = useState(false);
   const [zoom, setZoom] = useState(1);
   const [maxZoom, setMaxZoom] = useState(1.5);
   const [offset, setOffset] = useState({ x: 0, y: 0 });
@@ -93,6 +97,8 @@ export default function StratMeet({ teamId, userId, members, canEdit, isOwner, a
   const [drag, setDrag] = useState<{ id: string; pointerId: number } | null>(null);
   const panRef = useRef<{ pointerId: number; x: number; y: number; offsetX: number; offsetY: number } | null>(null);
   const pointersRef = useRef(new Map<number, { x: number; y: number }>());
+  const drawPointerRef = useRef<number | null>(null);
+  const drawPointsRef = useRef<{x:number;y:number}[]>([]);
   const pinchRef = useRef<{ distance: number; zoom: number; offsetX: number; offsetY: number; centerX: number; centerY: number } | null>(null);
   const touchTapRef = useRef<{ pointerId: number; x: number; y: number } | null>(null);
   const stageRef = useRef<HTMLDivElement>(null);
@@ -327,12 +333,19 @@ export default function StratMeet({ teamId, userId, members, canEdit, isOwner, a
     if (tool === "route") {
       setRouteDraft((current) => {
         const updated = [...current, { x, y }];
-        if (updated.length >= 2) {
-          const route: Annotation = { id: makeId(), kind: "route", x: updated[0].x, y: updated[0].y, points: updated, label: "Rotation", color: objectColor, width: strokeWidth, variant: routeStyle, dash: routeDash, arrowhead: routeArrow, layer: "Routes" };
-          commitAnnotations((items) => [...items, route]); setSelectedId(route.id); setTool("select"); return [];
-        }
-        setStatus("Route point added · tap the next point to finish."); return updated;
+        setStatus(updated.length < 2 ? "Route start set · add another waypoint." : String(updated.length) + " route points · finish when the path is complete.");
+        return updated;
       });
+      return;
+    } else if (tool === "arrow") {
+      setRouteDraft((current) => {
+        if (current.length === 0) { setStatus("Arrow start set · tap its end point."); return [{x,y}]; }
+        const item: Annotation = { id: makeId(), kind: "route", x: current[0].x, y: current[0].y, points: [current[0], {x,y}], label: "Direction", color: objectColor, width: strokeWidth, variant: "straight", arrowhead: true, layer: "Routes" };
+        commitAnnotations((items) => [...items, item]); setSelectedId(item.id); setSelectedIds([item.id]); setTool("select"); setStatus("Arrow added."); return [];
+      });
+      return;
+    } else if (tool === "shape" && shapeType === "polygon") {
+      setShapeDraft((current) => { const updated = [...current, { x, y }]; setStatus(String(updated.length) + " polygon vertices · add at least 3, then finish."); return updated; });
       return;
     } else if (tool === "shape" || tool === "zone") {
       setShapeDraft((current) => {
@@ -352,7 +365,7 @@ export default function StratMeet({ teamId, userId, members, canEdit, isOwner, a
     } else if (tool === "marker") {
       next = { id: makeId(), kind: "marker", x, y, label: markerType.toUpperCase(), variant: markerType, color: objectColor, layer: "Markers" };
     } else if (tool === "eraser") {
-      const hit = annotations.find((item) => !item.locked && Math.hypot(item.x-x,item.y-y)<.035);
+      const hit = findTopmostDrawingHit(annotations, { x, y }, .035);
       if (hit) commitAnnotations((items)=>items.filter((item)=>item.id!==hit.id));
       return;
     } else if (tool === "player") {
@@ -373,7 +386,7 @@ export default function StratMeet({ teamId, userId, members, canEdit, isOwner, a
       next = { id: makeId(), kind: "pin", x, y, label: pinType, pinType };
     }
     commitAnnotations((current) => [...current, next]);
-    setSelectedId(next.id);
+    setSelectedId(next.id); setSelectedIds([next.id]);
     if (next.kind === "player") setPlayerLabelVisibleId(next.id);
     // Pin-only focus behavior: keep the newly placed pin centered in the viewport.
     // Other object types deliberately do not change the shared camera.
@@ -392,6 +405,26 @@ export default function StratMeet({ teamId, userId, members, canEdit, isOwner, a
     setStatus("Saved locally · cloud sync queued.");
     setTool("select");
   }, [annotations, annotations.length, canEditCanvas, fillColor, map, markerType, objectColor, pinType, textVariant, routeArrow, routeDash, routeStyle, selectedPlayer, shapeType, strokeWidth, textDraft, tool, zoneType]);
+
+  const finishRoute = useCallback(() => {
+    if (routeDraft.length < 2) { setStatus("Add at least two route points."); return; }
+    const route: Annotation = { id: makeId(), kind: "route", x: routeDraft[0].x, y: routeDraft[0].y, points: routeDraft, label: "Rotation", color: objectColor, width: strokeWidth, variant: routeStyle, dash: routeDash, arrowhead: routeArrow, layer: "Routes" };
+    commitAnnotations((items) => [...items, route]); setSelectedId(route.id); setSelectedIds([route.id]); setRouteDraft([]); setTool("select"); setStatus("Route added.");
+  }, [routeDraft, objectColor, strokeWidth, routeStyle, routeDash, routeArrow]);
+
+  const finishPolygon = useCallback(() => {
+    if (shapeDraft.length < 3) { setStatus("A polygon needs at least three vertices."); return; }
+    const polygon: Annotation = { id: makeId(), kind: "shape", x: shapeDraft[0].x, y: shapeDraft[0].y, points: shapeDraft, shape: "polygon", label: "Polygon", color: objectColor, fill: fillColor, opacity: .2, width: strokeWidth, layer: "Shapes" };
+    commitAnnotations((items) => [...items, polygon]); setSelectedId(polygon.id); setSelectedIds([polygon.id]); setShapeDraft([]); setTool("select"); setStatus("Polygon added.");
+  }, [shapeDraft, objectColor, fillColor, strokeWidth]);
+
+  const groupSelected = () => { if (selectedIds.length < 2) return; const groupId=makeId(); commitAnnotations((items)=>items.map((item)=>selectedIds.includes(item.id)&&!item.locked?{...item,groupId}:item)); setStatus("Selected objects grouped."); };
+  const ungroupSelected = () => { const groups=new Set(annotations.filter((item)=>selectedIds.includes(item.id)&&item.groupId).map((item)=>item.groupId)); if(!groups.size)return; commitAnnotations((items)=>items.map((item)=>groups.has(item.groupId)?{...item,groupId:undefined}:item)); setStatus("Group released."); };
+  const alignSelected = (axis:"x"|"y",edge:"start"|"center"|"end") => { const picked=annotations.filter((item)=>selectedIds.includes(item.id)&&!item.locked);if(picked.length<2)return;const values=picked.map((item)=>item[axis]);const target=edge==="start"?Math.min(...values):edge==="end"?Math.max(...values):(Math.min(...values)+Math.max(...values))/2;commitAnnotations((items)=>items.map((item)=>selectedIds.includes(item.id)&&!item.locked?{...item,[axis]:target}:item)); };
+  const distributeSelected = (axis:"x"|"y") => { const picked=annotations.filter((item)=>selectedIds.includes(item.id)&&!item.locked).sort((a,b)=>a[axis]-b[axis]);if(picked.length<3)return;const start=picked[0][axis],step=(picked[picked.length-1][axis]-start)/(picked.length-1),positions=new Map(picked.map((item,index)=>[item.id,start+step*index]));commitAnnotations((items)=>items.map((item)=>positions.has(item.id)?{...item,[axis]:positions.get(item.id)!}:item)); };
+  const moveSelectedStack = (direction:-1|1) => { if(!selectedIds.length)return;commitAnnotations((items)=>{const next=[...items],picked=new Set(selectedIds);if(direction>0){for(let i=next.length-2;i>=0;i--)if(picked.has(next[i].id)&&!picked.has(next[i+1].id))[next[i],next[i+1]]=[next[i+1],next[i]];}else{for(let i=1;i<next.length;i++)if(picked.has(next[i].id)&&!picked.has(next[i-1].id))[next[i],next[i-1]]=[next[i-1],next[i]];}return next;}); };
+  const rotateSelected = (degrees:number) => { if(!selectedIds.length)return;commitAnnotations((items)=>items.map((item)=>selectedIds.includes(item.id)&&!item.locked?{...item,rotation:((Number(item.rotation??0)+degrees)%360+360)%360}:item)); };
+  const moveLayerStack = (layer:string,direction:-1|1) => { const names=Array.from(new Set(annotations.map((item)=>item.layer??"Objects")));const i=names.indexOf(layer),n=i+direction;if(i<0||n<0||n>=names.length)return;[names[i],names[n]]=[names[n],names[i]];const rank=new Map(names.map((name,index)=>[name,index]));commitAnnotations((items)=>items.map((item,index)=>({item,index})).sort((a,b)=>(rank.get(a.item.layer??"Objects")??0)-(rank.get(b.item.layer??"Objects")??0)||a.index-b.index).map((entry)=>entry.item)); };
 
   const moveAnnotation = useCallback((id: string, event: React.PointerEvent<HTMLElement>) => {
     if (!canEditCanvas || tool !== "select") return;
@@ -495,9 +528,9 @@ export default function StratMeet({ teamId, userId, members, canEdit, isOwner, a
       if((event.ctrlKey||event.metaKey)&&event.key.toLowerCase()==="z"){event.preventDefault();if(event.shiftKey)redoAnnotations();else undoAnnotations();return;}
       if((event.ctrlKey||event.metaKey)&&event.key.toLowerCase()==="y"){event.preventDefault();redoAnnotations();return;}
       if((event.ctrlKey||event.metaKey)&&event.key.toLowerCase()==="d"){event.preventDefault();if(selected&&canEditCanvas){const copy:Annotation={...selected,id:makeId(),x:clamp(selected.x+.025,0,1),y:clamp(selected.y+.025,0,1),label:(selected.label+" copy").slice(0,48),points:selected.points?.map((point)=>({x:clamp(point.x+.025,0,1),y:clamp(point.y+.025,0,1)}))};commitAnnotations((items)=>[...items,copy]);setSelectedId(copy.id);}return;}
-      if(event.key==="Delete"||event.key==="Backspace"){if(selected&&canEditCanvas){event.preventDefault();commitAnnotations((items)=>items.filter((item)=>item.id!==selected.id));setSelectedId(null);}return;}
-      if(event.key==="Escape"){setRouteDraft([]);setShapeDraft([]);setSelectedId(null);setTool("select");return;}
-      const shortcuts:Record<string,Tool>={v:"select",h:"pan",r:"route",p:"draw",s:"shape",z:"zone",m:"marker",t:"text",e:"eraser"};
+      if(event.key==="Delete"||event.key==="Backspace"){if(selectedIds.length&&canEditCanvas){event.preventDefault();commitAnnotations((items)=>items.filter((item)=>!selectedIds.includes(item.id)));setSelectedId(null);setSelectedIds([]);}else if(selected&&canEditCanvas){event.preventDefault();commitAnnotations((items)=>items.filter((item)=>item.id!==selected.id));setSelectedId(null);setSelectedIds([]);}return;}
+      if(event.key==="Escape"){setRouteDraft([]);setShapeDraft([]);setSelectedId(null);setSelectedIds([]);setMoreToolsOpen(false);setTool("select");return;}
+      const shortcuts:Record<string,Tool>={v:"select",h:"pan",r:"route",p:"draw",b:"brush",u:"highlighter",a:"arrow",s:"shape",z:"zone",m:"marker",t:"text",e:"eraser"};
       const next=shortcuts[event.key.toLowerCase()];
       if(next&&!event.ctrlKey&&!event.metaKey&&canEditCanvas){setTool(next);if(next==="route")setRouteDraft([]);if(next==="shape"||next==="zone")setShapeDraft([]);}
     };
@@ -609,7 +642,10 @@ export default function StratMeet({ teamId, userId, members, canEdit, isOwner, a
           <button type="button" className={tool === "player" ? "active" : ""} onClick={() => setTool("player")} title="Assign player">♙<small>Player</small></button>
           <button type="button" className={tool === "text" ? "active" : ""} onClick={() => setTool("text")} title="Add text">T<small>Text</small></button>
           <button type="button" className={tool === "route" ? "active" : ""} onClick={() => { setRouteDraft([]); setTool("route"); }} title="Draw route">➜<small>Route</small></button>
-          <button type="button" className={tool === "draw" ? "active" : ""} onClick={() => setTool("draw")} title="Draw">✎<small>Draw</small></button>
+          <button type="button" className={tool === "draw" ? "active" : ""} onClick={() => setTool("draw")} title="Pen">✎<small>Pen</small></button>
+          <button type="button" className={tool === "highlighter" ? "active" : ""} onClick={() => setTool("highlighter")} title="Highlighter">▰<small>Highlight</small></button>
+          <button type="button" className={tool === "brush" ? "active" : ""} onClick={() => setTool("brush")} title="Brush">✒<small>Brush</small></button>
+          <button type="button" className={tool === "arrow" ? "active" : ""} onClick={() => { setRouteDraft([]); setTool("arrow"); }} title="Arrow">➜<small>Arrow</small></button>
           <button type="button" className={tool === "shape" ? "active" : ""} onClick={() => { setShapeDraft([]); setTool("shape"); }} title="Shape">◇<small>Shape</small></button>
           <button type="button" className={tool === "zone" ? "active" : ""} onClick={() => { setShapeDraft([]); setTool("zone"); }} title="Tactical zone">⬡<small>Zone</small></button>
           <button type="button" className={tool === "marker" ? "active" : ""} onClick={() => setTool("marker")} title="Marker">⌖<small>Marker</small></button>
@@ -660,6 +696,15 @@ export default function StratMeet({ teamId, userId, members, canEdit, isOwner, a
                   return;
                 }
                 if (!canEditCanvas) return;
+                if ((tool === "draw" || tool === "highlighter" || tool === "brush") && isCanvasBackground) {
+                  const bounds = stageRef.current?.getBoundingClientRect();
+                  if (bounds && bounds.width > 0 && bounds.height > 0) {
+                    drawPointerRef.current = event.pointerId;
+                    drawPointsRef.current = [{ x: clamp((event.clientX - bounds.left) / bounds.width, 0, 1), y: clamp((event.clientY - bounds.top) / bounds.height, 0, 1) }];
+                    touchTapRef.current = null;
+                    return;
+                  }
+                }
                 if (event.pointerType === "touch") {
                   touchTapRef.current = { pointerId: event.pointerId, x: event.clientX, y: event.clientY };
                   return;
@@ -690,6 +735,15 @@ export default function StratMeet({ teamId, userId, members, canEdit, isOwner, a
                   }
                   return;
                 }
+                if (drawPointerRef.current === event.pointerId) {
+                  const bounds = stageRef.current?.getBoundingClientRect();
+                  if (bounds && bounds.width > 0 && bounds.height > 0) {
+                    const point = { x: clamp((event.clientX - bounds.left) / bounds.width, 0, 1), y: clamp((event.clientY - bounds.top) / bounds.height, 0, 1) };
+                    const last = drawPointsRef.current[drawPointsRef.current.length - 1];
+                    if (!last || Math.hypot(point.x - last.x, point.y - last.y) > .0025) drawPointsRef.current.push(point);
+                  }
+                  return;
+                }
                 const activePan = panRef.current;
                 if (activePan?.pointerId === event.pointerId) {
                   const nextOffset = clampOffset(activePan.offsetX + event.clientX - activePan.x, activePan.offsetY + event.clientY - activePan.y, zoom);
@@ -698,6 +752,15 @@ export default function StratMeet({ teamId, userId, members, canEdit, isOwner, a
               }}
               onPointerUp={(event) => {
                 if(drag?.pointerId===event.pointerId)setDrag(null);
+                if (drawPointerRef.current === event.pointerId) {
+                  const points = drawPointsRef.current;
+                  if (points.length >= 2) {
+                    const variant = tool === "highlighter" ? "highlighter" : tool === "brush" ? "brush" : "pen";
+                    const item: Annotation = { id: makeId(), kind: "draw", x: points[0].x, y: points[0].y, points, label: variant, variant, color: objectColor, width: tool === "highlighter" ? Math.max(8, strokeWidth * 3.5) : tool === "brush" ? Math.max(4, strokeWidth * 1.8) : strokeWidth, opacity: tool === "highlighter" ? .28 : 1, layer: "Drawings" };
+                    commitAnnotations((items) => [...items, item]); setSelectedId(item.id); setSelectedIds([item.id]); setStatus("Stroke added.");
+                  }
+                  drawPointerRef.current = null; drawPointsRef.current = [];
+                }
                 const touchTap = touchTapRef.current;
                 if (touchTap?.pointerId === event.pointerId && pointersRef.current.size === 1 && !pinchRef.current && tool !== "pan" && Math.hypot(event.clientX - touchTap.x, event.clientY - touchTap.y) < 12) {
                   if (event.target === event.currentTarget || event.target === imageRef.current) addAnnotation(event);
@@ -708,6 +771,7 @@ export default function StratMeet({ teamId, userId, members, canEdit, isOwner, a
                 if (panRef.current?.pointerId === event.pointerId) panRef.current = null;
               }}
               onPointerCancel={(event) => {
+                if (drawPointerRef.current === event.pointerId) { drawPointerRef.current = null; drawPointsRef.current = []; }
                 pointersRef.current.delete(event.pointerId);
                 if (touchTapRef.current?.pointerId === event.pointerId) touchTapRef.current = null;
                 pinchRef.current = null;
@@ -717,9 +781,10 @@ export default function StratMeet({ teamId, userId, members, canEdit, isOwner, a
               <img ref={imageRef} src={map.src} alt={map.name + " original full map"} draggable={false} onLoad={() => { setMapImageReady(true); setStatus(""); const nextLimit = calculateMaxZoom(); setMaxZoom(nextLimit); setZoom((current) => Math.min(current, nextLimit)); }} onError={() => { setMapImageReady(false); setStatus("This map image could not be loaded. Saved annotations are being kept safely."); }}/>
               {mapImageReady && hydratedMapKey === draftKey(teamId, userId, map.id) && <div className="strat-annotation-layer">
                 <svg aria-label="Tactical routes and zones" viewBox="0 0 1000 1000" preserveAspectRatio="none" style={{position:"absolute",inset:0,width:"100%",height:"100%",overflow:"visible",pointerEvents:"none"}}><defs><marker id="strat-route-arrow" markerWidth="8" markerHeight="8" refX="6" refY="3" orient="auto"><path d="M0,0 L0,6 L7,3 z" fill="#72d8ee"/></marker></defs>
-                  {annotations.filter((item)=>layerVisibility[item.layer??"Objects"]!==false&&["route","draw","shape","zone"].includes(item.kind)).map((item)=><g key={item.id} style={{pointerEvents:"auto",cursor:item.locked?"not-allowed":"move"}} onPointerDown={(event)=>{event.stopPropagation();setSelectedId(item.id);if(canEditCanvas&&!item.locked&&tool==="select"){event.currentTarget.ownerSVGElement?.setPointerCapture(event.pointerId);setDrag({id:item.id,pointerId:event.pointerId});}}} onClick={()=>setSelectedId(item.id)}>
-                    {item.kind==="route"||item.kind==="draw" ? <path d={(()=>{const pts=item.points??[];if(!pts.length)return "";const first=pts[0];let d="M "+(first.x*1000)+" "+(first.y*1000);for(let i=1;i<pts.length;i++){const a=pts[i-1],b=pts[i];if(item.variant==="orthogonal")d+=" L "+(b.x*1000)+" "+(a.y*1000)+" L "+(b.x*1000)+" "+(b.y*1000);else if(item.variant==="curved")d+=" Q "+((a.x+b.x)*500)+" "+((a.y+b.y)*500-22)+" "+(b.x*1000)+" "+(b.y*1000);else d+=" L "+(b.x*1000)+" "+(b.y*1000);}return d;})()} fill="none" stroke={item.color??"#72d8ee"} strokeWidth={item.width??3} strokeLinecap="round" strokeLinejoin="round" strokeDasharray={item.dash==="dashed"?"12 8":item.dash==="dotted"?"2 8":item.dash==="dash-dot"?"12 6 2 6":undefined} markerEnd={item.kind==="route"&&item.arrowhead!==false?"url(#strat-route-arrow)":undefined}/> :
+                  {annotations.filter((item)=>layerVisibility[item.layer??"Objects"]!==false&&["route","draw","shape","zone"].includes(item.kind)).map((item)=><g key={item.id} transform={item.rotation ? "rotate(" + item.rotation + " " + item.x*1000 + " " + item.y*1000 + ")" : undefined} style={{pointerEvents:"auto",cursor:item.locked?"not-allowed":"move"}} onPointerDown={(event)=>{event.stopPropagation();setSelectedId(item.id);if(event.shiftKey||multiSelectMode){setSelectedIds((current)=>current.includes(item.id)?current.filter((id)=>id!==item.id):[...current,item.id]);}else{setSelectedIds([item.id]);}if(canEditCanvas&&!item.locked&&tool==="select"){event.currentTarget.ownerSVGElement?.setPointerCapture(event.pointerId);setDrag({id:item.id,pointerId:event.pointerId});}}} onClick={()=>setSelectedId(item.id)}>
+                    {item.kind==="route"||item.kind==="draw" ? <path d={(()=>{const pts=item.points??[];if(!pts.length)return "";const first=pts[0];let d="M "+(first.x*1000)+" "+(first.y*1000);for(let i=1;i<pts.length;i++){const a=pts[i-1],b=pts[i];if(item.variant==="orthogonal")d+=" L "+(b.x*1000)+" "+(a.y*1000)+" L "+(b.x*1000)+" "+(b.y*1000);else if(item.variant==="curved")d+=" Q "+((a.x+b.x)*500)+" "+((a.y+b.y)*500-22)+" "+(b.x*1000)+" "+(b.y*1000);else d+=" L "+(b.x*1000)+" "+(b.y*1000);}return d;})()} fill="none" stroke={item.color??"#72d8ee"} strokeWidth={item.width??3} strokeOpacity={item.opacity??1} strokeLinecap="round" strokeLinejoin="round" strokeDasharray={item.dash==="dashed"?"12 8":item.dash==="dotted"?"2 8":item.dash==="dash-dot"?"12 6 2 6":undefined} markerEnd={item.kind==="route"&&item.arrowhead!==false?"url(#strat-route-arrow)":undefined}/> :
                     item.shape==="rectangle"||item.shape==="rounded-rectangle" ? <rect x={Math.min(item.points?.[0]?.x??item.x,item.points?.[1]?.x??item.x)*1000} y={Math.min(item.points?.[0]?.y??item.y,item.points?.[1]?.y??item.y)*1000} width={Math.abs((item.points?.[1]?.x??item.x)-(item.points?.[0]?.x??item.x))*1000} height={Math.abs((item.points?.[1]?.y??item.y)-(item.points?.[0]?.y??item.y))*1000} rx={item.shape==="rounded-rectangle"?12:0} fill={item.fill??"#72d8ee"} fillOpacity={item.opacity??.2} stroke={item.color??"#72d8ee"} strokeWidth={item.width??3}/> :
+                    item.shape==="polygon" ? <polygon points={(item.points??[]).map((point)=>String(point.x*1000)+","+String(point.y*1000)).join(" ")} fill={item.fill??"#72d8ee"} fillOpacity={item.opacity??.2} stroke={item.color??"#72d8ee"} strokeWidth={item.width??3}/> :
                     item.shape==="triangle" ? <polygon points={(()=>{const a=item.points?.[0]??{x:item.x,y:item.y},b=item.points?.[1]??a;const l=Math.min(a.x,b.x)*1000,r=Math.max(a.x,b.x)*1000,t=Math.min(a.y,b.y)*1000,bt=Math.max(a.y,b.y)*1000;return ((l+r)/2)+","+t+" "+r+","+bt+" "+l+","+bt;})()} fill={item.fill??"#72d8ee"} fillOpacity={item.opacity??.2} stroke={item.color??"#72d8ee"} strokeWidth={item.width??3}/> :
                     <ellipse cx={((item.points?.[0]?.x??item.x)+(item.points?.[1]?.x??item.x))*500} cy={((item.points?.[0]?.y??item.y)+(item.points?.[1]?.y??item.y))*500} rx={Math.max(5,Math.abs((item.points?.[1]?.x??item.x)-(item.points?.[0]?.x??item.x))*500)} ry={Math.max(5,Math.abs((item.points?.[1]?.y??item.y)-(item.points?.[0]?.y??item.y))*500)} fill={item.fill??"#72d8ee"} fillOpacity={item.opacity??.2} stroke={item.color??"#72d8ee"} strokeWidth={item.width??3}/>}
                   </g>)}
@@ -758,14 +823,16 @@ export default function StratMeet({ teamId, userId, members, canEdit, isOwner, a
           {!canEditCanvas && <p className="strat-readonly-note">{liveMeetingActive ? "LIVE · VIEW ONLY — Following the active Presenter." : "Only the Team Owner or assigned IGL can edit this workspace."}</p>}
         </div>
         <aside className="strat-properties">
-          <div className="strat-panel-heading"><span className="strat-kicker">TOOL SETTINGS</span><strong>{selected ? "Selected item" : "Add to map"}</strong></div>
+          <div className="strat-panel-heading"><span className="strat-kicker">TOOL SETTINGS</span><strong>{selected ? (selectedIds.length>1?selectedIds.length+" selected":"Selected item") : "Add to map"}</strong></div>
+          <label className="strat-multiselect-toggle"><input type="checkbox" checked={multiSelectMode} onChange={(event)=>{setMultiSelectMode(event.target.checked);if(!event.target.checked&&selectedId)setSelectedIds([selectedId]);}}/> Multi-select</label>
+          {selectedIds.length>1 && <div className="strat-object-actions strat-selection-actions"><button type="button" onClick={groupSelected}>Group</button><button type="button" onClick={ungroupSelected}>Ungroup</button><button type="button" onClick={()=>alignSelected("x","start")}>Align left</button><button type="button" onClick={()=>alignSelected("y","start")}>Align top</button><button type="button" onClick={()=>distributeSelected("x")}>Distribute X</button><button type="button" onClick={()=>distributeSelected("y")}>Distribute Y</button><button type="button" onClick={()=>moveSelectedStack(-1)}>Send backward</button><button type="button" onClick={()=>moveSelectedStack(1)}>Bring forward</button><button type="button" onClick={()=>rotateSelected(-15)}>Rotate −15°</button><button type="button" onClick={()=>rotateSelected(15)}>Rotate +15°</button></div>}
           {tool === "pin" && <div className="strat-control-group"><label htmlFor="strat-pin-type">Pin type</label><select id="strat-pin-type" value={pinType} onChange={(event) => setPinType(event.target.value as typeof pinType)}><option value="PLAN">Plan</option><option value="HOLD">Hold</option><option value="DANGER">Danger</option></select><small>Choose Pin, then tap the map.</small></div>}
           {tool === "player" && <div className="strat-control-group"><label htmlFor="strat-player">Team player</label><select id="strat-player" value={selectedPlayerId} onChange={(event) => setSelectedPlayerId(event.target.value)}><option value="">Choose player</option>{sortedMembers.map((member) => <option key={member.user_id} value={member.user_id}>{member.player_number ? `P${member.player_number} · ` : ""}{member.display_name}</option>)}</select><small>Choose Player, then tap their map position.</small></div>}
           {tool === "text" && <div className="strat-control-group"><label htmlFor="strat-text">Text label</label><textarea id="strat-text" value={textDraft} maxLength={180} onChange={(event) => setTextDraft(event.target.value)} placeholder="Write a map note…" rows={3}/><label>Text style<select value={textVariant} onChange={(event)=>setTextVariant(event.target.value)}><option value="plain">Plain text</option><option value="heading">Heading</option><option value="instruction">Numbered instruction</option><option value="callout">Callout bubble</option><option value="sticky">Sticky note</option></select></label><label>Text color<input type="color" value={objectColor} onChange={(event)=>setObjectColor(event.target.value)}/></label><label>Background<input type="color" value={fillColor} onChange={(event)=>setFillColor(event.target.value)}/></label><small>{textDraft.length}/180 · Choose Text, then tap the map.</small></div>}
-          {(tool === "shape" || tool === "zone") && <div className="strat-control-group"><label>{tool === "zone" ? "Zone type" : "Shape type"}</label><select value={tool === "zone" ? zoneType : shapeType} onChange={(event) => tool === "zone" ? setZoneType(event.target.value) : setShapeType(event.target.value)}>{(tool === "zone" ? ["safe","danger","contested","hold","loot","regroup","observation","custom"] : ["circle","ellipse","rectangle","triangle","polygon"]).map((value) => <option key={value} value={value}>{value}</option>)}</select></div>}
+          {(tool === "shape" || tool === "zone") && <div className="strat-control-group"><label>{tool === "zone" ? "Zone type" : "Shape type"}</label><select value={tool === "zone" ? zoneType : shapeType} onChange={(event) => tool === "zone" ? setZoneType(event.target.value) : setShapeType(event.target.value)}>{(tool === "zone" ? ["safe","danger","contested","hold","loot","regroup","observation","custom"] : ["circle","ellipse","rectangle","triangle","polygon"]).map((value) => <option key={value} value={value}>{value}</option>)}</select>{tool === "shape" && shapeType === "polygon" && shapeDraft.length >= 3 && <button type="button" onClick={finishPolygon}>Finish polygon · {shapeDraft.length} vertices</button>}</div>}
           {tool === "marker" && <div className="strat-control-group"><label>Marker type</label><select value={markerType} onChange={(event) => setMarkerType(event.target.value)}>{["start","checkpoint","destination","objective","loot","numbered","custom"].map((value) => <option key={value}>{value}</option>)}</select></div>}
           {["route","draw","shape","zone","marker"].includes(tool) && <div className="strat-control-group"><label>Color</label><input type="color" value={objectColor} onChange={(event) => setObjectColor(event.target.value)}/><label>Fill</label><input type="color" value={fillColor} onChange={(event) => setFillColor(event.target.value)}/><label>Width</label><input type="range" min="1" max="10" value={strokeWidth} onChange={(event) => setStrokeWidth(Number(event.target.value))}/></div>}
-          {tool === "route" && <div className="strat-control-group"><label>Route shape<select value={routeStyle} onChange={(event)=>setRouteStyle(event.target.value)}><option value="straight">Straight / Multi-waypoint</option><option value="curved">Curved</option><option value="orthogonal">Right-angle</option></select></label><label>Line pattern<select value={routeDash} onChange={(event)=>setRouteDash(event.target.value)}><option value="solid">Solid</option><option value="dashed">Dashed</option><option value="dotted">Dotted</option><option value="dash-dot">Dash-dot</option></select></label><label><input type="checkbox" checked={routeArrow} onChange={(event)=>setRouteArrow(event.target.checked)}/> Arrowhead</label><small>{routeDraft.length ? "First point set · tap a second point to create the route." : "Tap the map to set the route start, then tap its next waypoint."}</small><button type="button" onClick={() => { setRouteDraft([]); setTool("select"); }}>Cancel route</button></div>}
+          {tool === "route" && <div className="strat-control-group"><label>Route shape<select value={routeStyle} onChange={(event)=>setRouteStyle(event.target.value)}><option value="straight">Straight / Multi-waypoint</option><option value="curved">Curved</option><option value="orthogonal">Right-angle</option></select></label><label>Line pattern<select value={routeDash} onChange={(event)=>setRouteDash(event.target.value)}><option value="solid">Solid</option><option value="dashed">Dashed</option><option value="dotted">Dotted</option><option value="dash-dot">Dash-dot</option></select></label><label><input type="checkbox" checked={routeArrow} onChange={(event)=>setRouteArrow(event.target.checked)}/> Arrowhead</label><small>{routeDraft.length ? String(routeDraft.length) + " points · add waypoints, then finish." : "Tap the map to set the route start, then add waypoints."}</small>{routeDraft.length >= 2 && <button type="button" onClick={finishRoute}>Finish route</button>}<button type="button" onClick={() => { setRouteDraft([]); setTool("select"); }}>Cancel route</button></div>}
           {selected && <div className="strat-selected-editor">
             <span className="strat-selected-type">{selected.kind.toUpperCase()}</span>
             {["route","draw","shape","zone","marker"].includes(selected.kind) && <>
@@ -781,18 +848,22 @@ export default function StratMeet({ teamId, userId, members, canEdit, isOwner, a
                 {(selected.points??[]).map((point,index)=><div className="strat-waypoint-row" key={index}><span>WP {index+1}</span><label>X<input type="number" min="0" max="1" step=".001" value={point.x.toFixed(3)} onChange={(event)=>updateSelected({points:(selected.points??[]).map((p,i)=>i===index?{...p,x:clamp(Number(event.target.value),0,1)}:p)})}/></label><label>Y<input type="number" min="0" max="1" step=".001" value={point.y.toFixed(3)} onChange={(event)=>updateSelected({points:(selected.points??[]).map((p,i)=>i===index?{...p,y:clamp(Number(event.target.value),0,1)}:p)})}/></label><button type="button" disabled={(selected.points??[]).length<=2} onClick={()=>updateSelected({points:(selected.points??[]).filter((_,i)=>i!==index)})}>×</button></div>)}
               </>}
             </>}
-            <div className="strat-object-actions"><button type="button" onClick={duplicateSelected}>Duplicate</button><button type="button" onClick={()=>updateSelected({locked:!selected.locked})}>{selected.locked?"Unlock":"Lock"}</button></div>
+            <div className="strat-object-actions"><button type="button" onClick={duplicateSelected}>Duplicate</button><button type="button" onClick={()=>updateSelected({locked:!selected.locked})}>{selected.locked?"Unlock":"Lock"}</button><button type="button" onClick={()=>moveSelectedStack(-1)}>Send back</button><button type="button" onClick={()=>moveSelectedStack(1)}>Bring forward</button><button type="button" onClick={()=>rotateSelected(-15)}>↶ 15°</button><button type="button" onClick={()=>rotateSelected(15)}>↷ 15°</button></div>
             {selected.kind === "text" ? <><label>Label<textarea value={selected.label} maxLength={180} rows={3} onChange={(event) => updateSelected({ label: event.target.value })}/></label><label>Text size<input aria-label="Text size" type="range" min="10" max="28" step="1" value={selected.fontSize ?? 14} onChange={(event) => updateSelected({ fontSize: Number(event.target.value) })}/><small>{selected.fontSize ?? 14}px</small></label><label>Text style<select value={selected.variant??"plain"} onChange={(event)=>updateSelected({variant:event.target.value})}><option value="plain">Plain</option><option value="heading">Heading</option><option value="instruction">Instruction</option><option value="callout">Callout</option><option value="sticky">Sticky note</option></select></label><label>Text color<input type="color" value={selected.color??"#f4fbff"} onChange={(event)=>updateSelected({color:event.target.value})}/></label><label>Background<input type="color" value={selected.fill??"#07101c"} onChange={(event)=>updateSelected({fill:event.target.value})}/></label></> : selected.kind === "pin" ? <label>Pin type<select value={selected.pinType ?? "PLAN"} onChange={(event) => updateSelected({ pinType: event.target.value as Annotation["pinType"], label: event.target.value })}><option value="PLAN">Plan</option><option value="HOLD">Hold</option><option value="DANGER">Danger</option></select></label> : selected.kind === "player" ? <><label>Player<select value={selected.playerId ?? ""} onChange={(event) => { const member = members.find((item) => item.user_id === event.target.value); updateSelected({ playerId: member?.user_id, label: member?.display_name ?? selected.label }); }}><option value="">Choose player</option>{sortedMembers.map((member) => <option key={member.user_id} value={member.user_id}>{member.display_name}</option>)}</select></label><label>Marker size<input aria-label="Player marker size" type="range" min="0.6" max="1.6" step="0.1" value={selected.size ?? 1} onChange={(event) => updateSelected({ size: Number(event.target.value) })}/><small>{Math.round((selected.size ?? 1) * 100)}%</small></label></> : null}
             <button type="button" className="strat-delete-button" onClick={removeSelected}>Remove item</button>
           </div>}
           {!selected && <div className="strat-empty-properties"><span>⌖</span><p>Select a tool, then tap the map to add a marker.</p></div>}
-          <div className="strat-layer-manager"><strong>LAYERS</strong>{Array.from(new Set(annotations.map((item)=>item.layer??"Objects"))).map((layer)=><div key={layer}><button type="button" aria-label={(layerVisibility[layer]===false?"Show ":"Hide ")+layer} onClick={()=>setLayerVisibility((current)=>({...current,[layer]:current[layer]===false?true:false}))}>{layerVisibility[layer]===false?"◌":"◉"}</button><span>{layer}</span><small>{annotations.filter((item)=>(item.layer??"Objects")===layer).length}</small></div>)}</div>
+          <div className="strat-layer-manager"><strong>LAYERS</strong>{Array.from(new Set(annotations.map((item)=>item.layer??"Objects"))).map((layer)=><div key={layer}><button type="button" aria-label={(layerVisibility[layer]===false?"Show ":"Hide ")+layer} onClick={()=>setLayerVisibility((current)=>({...current,[layer]:current[layer]===false?true:false}))}>{layerVisibility[layer]===false?"◌":"◉"}</button><span>{layer}</span><small>{annotations.filter((item)=>(item.layer??"Objects")===layer).length}</small><button type="button" aria-label={"Move " + layer + " up"} onClick={()=>moveLayerStack(layer,-1)}>↑</button><button type="button" aria-label={"Move " + layer + " down"} onClick={()=>moveLayerStack(layer,1)}>↓</button></div>)}</div>
           <div className="strat-panel-foot"><span>{annotations.length} items</span><span>Saved on this device</span></div>
         </aside>
       </div>
       {clearConfirmOpen && <div className="strat-confirm-backdrop" role="presentation" onMouseDown={(event) => { if (event.target === event.currentTarget) setClearConfirmOpen(false); }}><section className="strat-confirm-dialog" role="dialog" aria-modal="true" aria-labelledby="strat-clear-title"><span className="strat-confirm-kicker">MAP RESET</span><h3 id="strat-clear-title">Clear {map.name}?</h3><p>This removes the annotations on this map only. Your other maps and their saved discussions stay untouched.</p><div className="strat-confirm-actions"><button type="button" className="strat-confirm-cancel" onClick={() => setClearConfirmOpen(false)}>Cancel</button><button type="button" className="strat-confirm-danger" onClick={clearCurrentMap}>Clear Map</button></div></section></div>}
-      <div className="strat-mobile-tools" aria-label="Map tools">
-        {(["select", "pan", "pin", "player", "text", "route", "draw", "shape", "zone", "marker", "eraser"] as Tool[]).map((item) => <button type="button" key={item} className={tool === item ? "active" : ""} onClick={() => setTool(item)}>{item === "select" ? "↖" : item === "pan" ? "✥" : item === "pin" || item === "marker" ? "⌖" : item === "player" ? "♙" : item === "route" ? "➜" : item === "draw" ? "✎" : item === "shape" ? "◇" : item === "zone" ? "⬡" : item === "eraser" ? "⌫" : "T"}<small>{item}</small></button>)}
+      <div className="strat-mobile-tools" aria-label="Primary map tools">
+        {(["select", "pan", "pin", "player", "route", "text"] as Tool[]).map((item) => <button type="button" key={item} className={tool === item ? "active" : ""} onClick={() => { setTool(item); setMoreToolsOpen(false); }}>{item === "select" ? "↖" : item === "pan" ? "✥" : item === "pin" ? "⌖" : item === "player" ? "♙" : item === "route" ? "➜" : "T"}<small>{item}</small></button>)}
+        <button type="button" className={moreToolsOpen ? "active" : ""} aria-expanded={moreToolsOpen} onClick={() => setMoreToolsOpen((open) => !open)}><span>•••</span><small>More</small></button>
+      </div>
+      {moreToolsOpen && <div className="strat-mobile-more-panel" aria-label="More map tools">
+        {(["draw", "highlighter", "brush", "arrow", "shape", "zone", "marker", "eraser"] as Tool[]).map((item) => <button type="button" key={item} className={tool === item ? "active" : ""} onClick={() => { setTool(item); setMoreToolsOpen(false); if (item === "shape" || item === "zone") setShapeDraft([]); if (item === "arrow" || item === "route") setRouteDraft([]); }}>{item === "draw" ? "✎" : item === "highlighter" ? "▰" : item === "brush" ? "✒" : item === "arrow" ? "➜" : item === "shape" ? "◇" : item === "zone" ? "⬡" : item === "eraser" ? "⌫" : "⌖"}<small>{item}</small></button>)}
       </div>
     </section>
   );
