@@ -24,7 +24,7 @@ create table if not exists public.strat_meet_operations (
   primary key (session_id, operation_sequence),
   unique (session_id, op_id),
   unique (session_id, actor_id, client_id, client_sequence),
-  check (pg_column_size(payload) <= 32768)
+  check (pg_column_size(payload) <= 500000)
 );
 
 create index if not exists strat_meet_operations_object_idx
@@ -104,7 +104,7 @@ begin
      or p_operation_type not in ('create','update','move','resize','rotate','delete','restore','reorder','group','ungroup','lock','unlock')
      or p_object_id is null or length(p_object_id) not between 1 and 100
      or p_payload is null or jsonb_typeof(p_payload) <> 'object'
-     or pg_column_size(p_payload) > 32768 then
+     or pg_column_size(p_payload) > 500000 then
     raise exception 'board_operation_invalid' using errcode='22023';
   end if;
 
@@ -163,13 +163,13 @@ begin
   elsif p_operation_type in ('update','move','resize','rotate','reorder','group','ungroup','lock','unlock') then
     if exists(select 1 from jsonb_object_keys(p_payload) k
       where k not in ('x','y','label','points','color','fill','opacity','width','variant','shape','dash',
-        'arrowhead','layer','groupId','rotation','size','fontSize','pinType','layerOrder','locked')) then
+        'arrowhead','layer','groupId','rotation','size','fontSize','pinType','layerOrder','locked','imageData','imageAlt')) then
       raise exception 'board_operation_patch_invalid' using errcode='22023';
     end if;
     if (p_payload ? 'x' and (jsonb_typeof(p_payload->'x') <> 'number' or (p_payload->>'x')::numeric not between 0 and 1))
        or (p_payload ? 'y' and (jsonb_typeof(p_payload->'y') <> 'number' or (p_payload->>'y')::numeric not between 0 and 1))
        or (p_payload ? 'points' and (jsonb_typeof(p_payload->'points') <> 'array' or jsonb_array_length(p_payload->'points') > 100))
-       or (p_payload ? 'label' and (jsonb_typeof(p_payload->'label') <> 'string' or length(p_payload->>'label') > 180)) then
+       or (p_payload ? 'label' and (jsonb_typeof(p_payload->'label') <> 'string' or length(p_payload->>'label') > 180))\n       or (p_payload ? 'imageData' and (jsonb_typeof(p_payload->'imageData') <> 'string' or length(p_payload->>'imageData') > 480000))\n       or (p_payload ? 'imageAlt' and (jsonb_typeof(p_payload->'imageAlt') <> 'string' or length(p_payload->>'imageAlt') > 100)) then
       raise exception 'board_operation_patch_invalid' using errcode='22023';
     end if;
   elsif p_operation_type = 'delete' then
