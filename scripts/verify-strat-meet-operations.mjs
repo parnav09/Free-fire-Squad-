@@ -147,7 +147,7 @@ test("live editor lifecycle uses session-scoped recovery, safe rebase and missed
 test("disposable database exercises locked-object rejection and authorized unlock",async()=>{
  const sql=await read("../scripts/verify-strat-meet-phase-two-db.sql");
  assert.match(sql,/Locked state is reconstructed from the immutable checkpoint/);
- assert.match(sql,/board_object_locked/);
+ assert.match(sql,/locked object update was unexpectedly accepted/);
  assert.match(sql,/OWNER MUST NOT BYPASS LOCK/);
  assert.match(sql,/UNLOCKED EDIT ACCEPTED/);
 });
