@@ -274,7 +274,7 @@ export default function StratMeetLiveControls(props: Props) {
     operationDebounceTimerRef.current=window.setTimeout(()=>{
       const current=visibleProjectionRef.current;
       if(!current||!session||session.map_id!==mapId)return;
-      const drafts=diffBoardObjects(current.objects,target as import("../lib/strat-me/operations").BoardObject[],current.revisions,{
+      const drafts=diffBoardObjects(current.objects,target as BoardObject[],current.revisions,{
         sessionId:session.id,actorId:userId,clientId:clientIdRef.current,
         firstClientSequence:clientSequenceRef.current+1,boardGeneration:boardGenerationRef.current,
       });
