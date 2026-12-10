@@ -160,13 +160,14 @@ begin
        ))
        or (p_payload->>'kind'='image' and not (p_payload ? 'imageData'))
        or (p_payload ? 'imageData' and (jsonb_typeof(p_payload->'imageData') <> 'string' or length(p_payload->>'imageData') > 480000))
-       or (p_payload ? 'imageAlt' and (jsonb_typeof(p_payload->'imageAlt') <> 'string' or length(p_payload->>'imageAlt') > 100)) then
+       or (p_payload ? 'imageAlt' and (jsonb_typeof(p_payload->'imageAlt') <> 'string' or length(p_payload->>'imageAlt') > 100))
+       or (p_operation_type='reorder' and (jsonb_typeof(p_payload->'index') <> 'number' or (p_payload->>'index')::integer not between 0 and 249)) then
       raise exception 'board_operation_payload_invalid' using errcode='22023';
     end if;
   elsif p_operation_type in ('update','move','resize','rotate','reorder','group','ungroup','lock','unlock') then
     if exists(select 1 from jsonb_object_keys(p_payload) k
       where k not in ('x','y','label','points','color','fill','opacity','width','variant','shape','dash',
-        'arrowhead','layer','groupId','rotation','size','fontSize','pinType','layerOrder','locked','imageData','imageAlt','playerId')) then
+        'arrowhead','layer','groupId','rotation','size','fontSize','pinType','layerOrder','locked','imageData','imageAlt','playerId','index')) then
       raise exception 'board_operation_patch_invalid' using errcode='22023';
     end if;
     if (p_payload ? 'x' and (jsonb_typeof(p_payload->'x') <> 'number' or (p_payload->>'x')::numeric not between 0 and 1))
