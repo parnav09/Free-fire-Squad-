@@ -291,6 +291,11 @@ try {
       await page.touchscreen.tap(playerCanvas.x + playerCanvas.width * 0.42, playerCanvas.y + playerCanvas.height * 0.42);
       await page.locator(".strat-annotation-player").waitFor();
       assert.equal(await page.locator(".strat-annotation-player").count(), 1, "Mobile player selection and placement must work after choosing a roster member.");
+      const mobilePin=page.locator(".strat-annotation-pin").first();
+      const mobilePinBox=await mobilePin.boundingBox();
+      assert.ok(mobilePinBox);
+      await page.touchscreen.tap(mobilePinBox.x+mobilePinBox.width/2,mobilePinBox.y+mobilePinBox.height/2);
+      assert.equal(await mobilePin.evaluate(node=>node.classList.contains("is-selected")),true,"Touch selection must open and highlight the tapped object.");
     }
     await context.close();
   }
