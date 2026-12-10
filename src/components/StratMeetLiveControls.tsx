@@ -61,7 +61,8 @@ export default function StratMeetLiveControls(props: Props) {
   useEffect(()=>{
     let cancelled=false;
     if(!supabase||!teamId){setSession(null);return;}
-    const refresh=()=>void loadActiveStratMeet(supabase,teamId).then(active=>{
+    const client=supabase;
+    const refresh=()=>void loadActiveStratMeet(client,teamId).then(active=>{
       if(cancelled)return;
       if(active){setSession(current=>current?.id===active.id&&current.current_presenter_id===active.current_presenter_id?current:active);if(active.map_id!==mapId)setNotice("A live meeting is active on another map. Open that map to join it.");else setNotice("");}
       else setSession(null);
@@ -73,11 +74,12 @@ export default function StratMeetLiveControls(props: Props) {
 
   useEffect(()=>{
     if(!supabase||!session||session.map_id!==mapId){setHydrated(false);setPresence([]);setConnection("offline");return;}
+    const client=supabase;
     let disposed=false;
     let hydratedOnce=false;
     let bufferedEvent:StratMeetBoardEvent|null=null;
     setHydrated(false);setConnection("reconnecting");
-    const channel=createStratMeetChannel(supabase,session.id,userId,(event:StratMeetBoardEvent)=>{
+    const channel=createStratMeetChannel(client,session.id,userId,(event:StratMeetBoardEvent)=>{
       if(!hydratedOnce){if(!bufferedEvent||event.sequence_number>bufferedEvent.sequence_number)bufferedEvent=event;return;}
       if(event.sequence_number<=sequenceRef.current)return;
       sequenceRef.current=event.sequence_number;
@@ -85,7 +87,7 @@ export default function StratMeetLiveControls(props: Props) {
       onAnnotationsChange(event.snapshot);
     },setPresence,(status)=>{
       setConnection(status);
-      if(status==="online")void loadStratMeetState(supabase,session.id).then(state=>{
+      if(status==="online")void loadStratMeetState(client,session.id).then(state=>{
         if(disposed)return;
         const nextSequence=Number(state.sequence_number)||0;
         if(nextSequence>sequenceRef.current){
@@ -99,7 +101,7 @@ export default function StratMeetLiveControls(props: Props) {
       }).catch(e=>{if(!disposed)setNotice(e instanceof Error?e.message:"Reconnect sync could not be completed.");});
     });
     channelRef.current=channel;
-    void loadStratMeetState(supabase,session.id).then(state=>{
+    void loadStratMeetState(client,session.id).then(state=>{
       if(disposed)return;
       let snapshot=Array.isArray(state.snapshot)?state.snapshot:[];
       let sequence=Number(state.sequence_number)||0;
@@ -115,7 +117,7 @@ export default function StratMeetLiveControls(props: Props) {
       disposed=true;
       if(commitTimerRef.current)window.clearTimeout(commitTimerRef.current);
       channelRef.current=null;
-      void supabase?.removeChannel(channel);
+      void client.removeChannel(channel);
     };
   },[session?.id,session?.map_id,mapId]);
 
@@ -130,7 +132,9 @@ export default function StratMeetLiveControls(props: Props) {
 
   useEffect(()=>{
     if(!session||session.map_id!==mapId||!isPresenter||!supabase)return;
-    const timer=window.setInterval(()=>{void heartbeatStratMeet(supabase,session.id).catch(e=>{
+    const client=supabase;
+    const sessionId=session.id;
+    const timer=window.setInterval(()=>{void heartbeatStratMeet(client,sessionId).catch(e=>{
       setNotice(e instanceof Error?e.message:"Presenter connection needs to be restored.");
       setConnection("reconnecting");
     });},20000);
