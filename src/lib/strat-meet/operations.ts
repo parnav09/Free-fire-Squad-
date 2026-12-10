@@ -43,7 +43,7 @@ function applyOne(projection:Projection, op:BoardOperation):Projection {
     const patch={...clone(op.payload)};
     const unset=Array.isArray(patch.__unset)?patch.__unset.filter((key):key is string=>typeof key==="string"):[];
     delete patch.__unset;
-    const updated={...next[index],...patch,id:op.object_id};
+    const updated:BoardObject={...next[index],...patch,id:op.object_id};
     for(const key of unset) delete updated[key];
     next[index]=updated;
     objects=next;
