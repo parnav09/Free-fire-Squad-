@@ -64,6 +64,7 @@ export type StratMeetOperation = {
   schema_version: 1;
   operation_type: "create" | "update" | "move" | "resize" | "rotate" | "delete" | "restore" | "reorder" | "group" | "ungroup" | "lock" | "unlock";
   object_id: string;
+  object_revision: number;
   payload: Record<string, unknown>;
   accepted_at: string;
 };
@@ -184,12 +185,13 @@ export async function appendStratMeetOperation(
     payload: Record<string, unknown>;
   },
 ): Promise<StratMeetOperationAck> {
-  const { data, error } = await client.rpc("strat_meet_append_operation", {
+  const { data, error } = await client.rpc("strat_meet_append_operation_v2", {
     p_session_id: input.sessionId,
     p_op_id: input.opId,
     p_client_id: input.clientId,
     p_client_sequence: input.clientSequence,
     p_board_generation: input.boardGeneration,
+    p_base_revision: input.baseRevision,
     p_operation_type: input.operationType,
     p_object_id: input.objectId,
     p_payload: input.payload,
@@ -206,7 +208,7 @@ export async function loadStratMeetOperations(
   const boundedLimit = Math.max(1, Math.min(500, Math.floor(limit)));
   const { data, error } = await client
     .from("strat_meet_operations")
-    .select("session_id,operation_sequence,op_id,actor_id,client_id,client_sequence,board_generation,schema_version,operation_type,object_id,payload,accepted_at")
+    .select("session_id,operation_sequence,op_id,actor_id,client_id,client_sequence,board_generation,schema_version,operation_type,object_id,object_revision,payload,accepted_at")
     .eq("session_id", sessionId)
     .gt("operation_sequence", Math.max(0, Math.floor(afterSequence)))
     .order("operation_sequence", { ascending: true })
