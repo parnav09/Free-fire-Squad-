@@ -138,7 +138,7 @@ SELECT public.strat_meet_commit_camera(
   '{"zoom":2.25,"x":-140,"y":90}'::jsonb,
   1
 );
-DO $
+DO $verify$
 DECLARE v_camera jsonb;
 BEGIN
   SELECT camera INTO v_camera FROM public.strat_meet_live_state
@@ -146,11 +146,11 @@ BEGIN
   IF v_camera <> '{"zoom":2.25,"x":-140,"y":90}'::jsonb THEN
     RAISE EXCEPTION 'shared camera state was not persisted';
   END IF;
-END $;
+END $verify$;
 
 -- Viewer cannot commit shared camera state.
 SELECT set_config('request.jwt.claim.sub','10000000-0000-0000-0000-000000000003',false);
-DO $
+DO $verify$
 BEGIN
   PERFORM public.strat_meet_commit_camera(
     current_setting('test.selected_session_id')::uuid,
@@ -158,7 +158,7 @@ BEGIN
   );
   RAISE EXCEPTION 'viewer camera write unexpectedly accepted';
 EXCEPTION WHEN insufficient_privilege THEN NULL;
-END $;
+END $verify$;
 
 -- Simulate an expired presenter lease, then verify the eligible Owner can fail over to self.
 RESET ROLE;
@@ -168,7 +168,7 @@ WHERE id=current_setting('test.selected_session_id')::uuid;
 SET ROLE authenticated;
 SELECT set_config('request.jwt.claim.sub','10000000-0000-0000-0000-000000000001',false);
 SELECT public.strat_meet_failover_to_self(current_setting('test.selected_session_id')::uuid);
-DO $
+DO $verify$
 DECLARE v_presenter uuid;
 BEGIN
   SELECT current_presenter_id INTO v_presenter FROM public.strat_meet_sessions
@@ -176,7 +176,7 @@ BEGIN
   IF v_presenter <> '10000000-0000-0000-0000-000000000001'::uuid THEN
     RAISE EXCEPTION 'presenter failover did not transfer control to the eligible Owner';
   END IF;
-END $;
+END $verify$;
 SELECT public.strat_meet_end_session(current_setting('test.selected_session_id')::uuid);
 
 RESET ROLE;
