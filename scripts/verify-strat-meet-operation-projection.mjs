@@ -80,3 +80,10 @@ test("checkpoint hydration retains deleted-object tombstone revisions",()=>{
 test("retry jitter never exceeds the configured hard cap",()=>{
  assert.equal(retryDelayMs(99,()=>1),30000);
 });
+
+test("removed optional object fields become valid null patches",()=>{
+ const before=[{id:"a",label:"A",groupId:"g"}],after=[{id:"a",label:"A"}];
+ const pending=diffBoardObjects(before,after,{a:1},{sessionId:"s",actorId:"u",clientId:"c",firstClientSequence:1,boardGeneration:1,createdAt:1});
+ assert.equal(pending[0].operation.payload.groupId,null);
+ assert.equal("__unset" in pending[0].operation.payload,false);
+});
