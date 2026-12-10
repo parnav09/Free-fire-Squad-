@@ -56,6 +56,36 @@ const draftKey = (teamId: string, userId: string, mapId: string) => `squad-os:st
 const clamp = (value: number, min: number, max: number) => Math.min(max, Math.max(min, value));
 const makeId = () => `mark-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`;
 
+const TOOL_ICON_PATHS: Record<Tool, string> = {
+  select: "M5 3.5v16l4.2-4.2 3 6 2.4-1.2-3-6h6.2L5 3.5Z",
+  pan: "M12 3v18M3 12h18M12 3l-3 3m3-3 3 3M12 21l-3-3m3 3 3-3M3 12l3-3m-3 3 3 3M21 12l-3-3m3 3-3 3",
+  pin: "M19 10.2c0 5-7 10.1-7 10.1S5 15.2 5 10.2a7 7 0 1 1 14 0Z M12 10.2h.01",
+  player: "M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8ZM4.5 20a7.5 7.5 0 0 1 15 0",
+  text: "M5 5h14M12 5v14M8 19h8",
+  route: "M4 18 9 13l4 2 7-9M15 6h5v5",
+  draw: "m4 17 9.8-9.8 3 3L7 20H4v-3ZM12.8 8.2l3 3M17 5l2 2",
+  shape: "m12 3 8 4.5v9L12 21l-8-4.5v-9L12 3Z",
+  zone: "M12 3 20 6v6c0 4.8-3.2 7.5-8 9-4.8-1.5-8-4.2-8-9V6l8-3Z",
+  highlighter: "m4 15 8.5-8.5 5 5L9 20H4v-5ZM14 5l5 5M4 21h16",
+  brush: "M14 4 20 10 10 20H4v-6L14 4ZM12 6l6 6",
+  arrow: "M4 12h15M13 5l7 7-7 7",
+  marker: "M12 3 19 10l-7 11L5 10l7-7Z M12 9v5",
+  image: "M4 5h16v14H4z M4 15l4-4 4 4 3-3 5 5M15.5 9h.01",
+  eraser: "m4 15 9-10 7 7-8 8H7l-3-3ZM10 20h10",
+};
+function StratToolIcon({ tool }: { tool: Tool }) {
+  return <svg className="strat-tool-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d={TOOL_ICON_PATHS[tool]} /></svg>;
+}
+function StratBackGlyph() {
+  return <svg className="strat-back-glyph" viewBox="0 0 28 28" aria-hidden="true" focusable="false"><path d="M15.8 5.5 8.2 13.8l7.6 8.1" /><path d="M8.8 13.8h11.1" /><path d="M5.5 7.2v13.6" /></svg>;
+}
+function StratMoreGlyph() {
+  return <svg className="strat-more-glyph" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="5" cy="12" r="1.35"/><circle cx="12" cy="12" r="1.35"/><circle cx="19" cy="12" r="1.35"/></svg>;
+}
+function StratZoomGlyph({ mode }: { mode: "in" | "out" }) {
+  return <svg className="strat-zoom-glyph" viewBox="0 0 20 20" aria-hidden="true" focusable="false"><path d="M4 10h12" />{mode === "in" && <path d="M10 4v12" />}</svg>;
+}
+
 export default function StratMeet({ teamId, userId, members, canEdit, isOwner, assignedIglId }: Props) {
   const [screen, setScreen] = useState<"entry" | "gallery" | "workstation">("entry");
   const [map, setMap] = useState<StratMeetMap | null>(null);
@@ -749,7 +779,7 @@ export default function StratMeet({ teamId, userId, members, canEdit, isOwner, a
     return (
       <section className="strat-meet">
         <header className="strat-meet-heading strat-gallery-heading">
-          <div><button className="strat-back-link" type="button" onClick={() => setScreen("entry")}><span className="strat-icon-back" aria-hidden="true" />Back</button><span className="strat-kicker">FULL MAP LIBRARY</span><h2>Choose a map</h2><p>Seven original maps · Full frame preserved</p></div>
+          <div><button className="strat-back-link" type="button" onClick={() => setScreen("entry")}><span className="strat-icon-back"><StratBackGlyph /></span>Back</button><span className="strat-kicker">FULL MAP LIBRARY</span><h2>Choose a map</h2><p>Seven original maps · Full frame preserved</p></div>
           <span className="strat-map-count">07 MAPS</span>
         </header>
         <div className="strat-map-gallery" onWheel={(event) => { if (window.matchMedia("(min-width: 1101px)").matches && Math.abs(event.deltaY) > Math.abs(event.deltaX)) { event.preventDefault(); event.currentTarget.scrollBy({ left: event.deltaY, behavior: "smooth" }); } }}>
@@ -797,24 +827,24 @@ export default function StratMeet({ teamId, userId, members, canEdit, isOwner, a
       />
       <div className="strat-workspace-layout">
         <aside className="strat-tool-rail" aria-label="Map tools">
-          <button type="button" className={tool === "select" ? "active" : ""} onClick={() => setTool("select")} title="Select and move">↖<small>Select</small></button>
-          <button type="button" className={tool === "pan" ? "active" : ""} onClick={() => setTool("pan")} title="Pan map">✥<small>Pan</small></button>
-          <button type="button" className={tool === "pin" ? "active" : ""} onClick={() => setTool("pin")} title="Add pin">⌖<small>Pin</small></button>
-          <button type="button" className={tool === "player" ? "active" : ""} onClick={() => setTool("player")} title="Assign player">♙<small>Player</small></button>
-          <button type="button" className={tool === "text" ? "active" : ""} onClick={() => setTool("text")} title="Add text">T<small>Text</small></button>
-          <button type="button" className={tool === "route" ? "active" : ""} onClick={() => { setRouteDraft([]); setTool("route"); }} title="Draw route">➜<small>Route</small></button>
-          <button type="button" className={tool === "draw" ? "active" : ""} onClick={() => setTool("draw")} title="Pen">✎<small>Pen</small></button>
-          <button type="button" className={tool === "shape" ? "active" : ""} onClick={() => { setShapeDraft([]); setTool("shape"); }} title="Shape">◇<small>Shape</small></button>
-          <button type="button" className={tool === "zone" ? "active" : ""} onClick={() => { setShapeDraft([]); setTool("zone"); }} title="Tactical zone">⬡<small>Zone</small></button>
-          <button type="button" className={moreToolsOpen ? "active" : ""} aria-expanded={moreToolsOpen} onClick={() => setMoreToolsOpen((open)=>!open)} title="More tools">•••<small>More</small></button>
+          <button type="button" className={tool === "select" ? "active" : ""} onClick={() => setTool("select")} title="Select and move"><StratToolIcon tool="select" /><small>Select</small></button>
+          <button type="button" className={tool === "pan" ? "active" : ""} onClick={() => setTool("pan")} title="Pan map"><StratToolIcon tool="pan" /><small>Pan</small></button>
+          <button type="button" className={tool === "pin" ? "active" : ""} onClick={() => setTool("pin")} title="Add pin"><StratToolIcon tool="pin" /><small>Pin</small></button>
+          <button type="button" className={tool === "player" ? "active" : ""} onClick={() => setTool("player")} title="Assign player"><StratToolIcon tool="player" /><small>Player</small></button>
+          <button type="button" className={tool === "text" ? "active" : ""} onClick={() => setTool("text")} title="Add text"><StratToolIcon tool="text" /><small>Text</small></button>
+          <button type="button" className={tool === "route" ? "active" : ""} onClick={() => { setRouteDraft([]); setTool("route"); }} title="Draw route"><StratToolIcon tool="route" /><small>Route</small></button>
+          <button type="button" className={tool === "draw" ? "active" : ""} onClick={() => setTool("draw")} title="Pen"><StratToolIcon tool="draw" /><small>Pen</small></button>
+          <button type="button" className={tool === "shape" ? "active" : ""} onClick={() => { setShapeDraft([]); setTool("shape"); }} title="Shape"><StratToolIcon tool="shape" /><small>Shape</small></button>
+          <button type="button" className={tool === "zone" ? "active" : ""} onClick={() => { setShapeDraft([]); setTool("zone"); }} title="Tactical zone"><StratToolIcon tool="zone" /><small>Zone</small></button>
+          <button type="button" className={moreToolsOpen ? "active" : ""} aria-expanded={moreToolsOpen} onClick={() => setMoreToolsOpen((open)=>!open)} title="More tools"><StratMoreGlyph /><small>More</small></button>
         </aside>
         {moreToolsOpen && <div className="strat-desktop-more-panel" aria-label="More tactical tools">
-          {(["highlighter","brush","arrow","marker","image","eraser"] as Tool[]).map((item)=><button type="button" key={item} className={tool===item?"active":""} onClick={()=>{setTool(item);setMoreToolsOpen(false);if(item==="arrow")setRouteDraft([]);}}><span>{item==="highlighter"?"▰":item==="brush"?"✒":item==="arrow"?"➜":item==="marker"?"⌖":item==="image"?"▧":"⌫"}</span><small>{item}</small></button>)}
+          {(["highlighter","brush","arrow","marker","image","eraser"] as Tool[]).map((item)=><button type="button" key={item} className={tool===item?"active":""} onClick={()=>{setTool(item);setMoreToolsOpen(false);if(item==="arrow")setRouteDraft([]);}}><StratToolIcon tool={item} /><small>{item}</small></button>)}
         </div>}
         <div className="strat-canvas-column">
           <div className="strat-canvas-toolbar" onWheel={(event) => { if (liveMeetingActive && !isLivePresenter) return; event.preventDefault(); const factor = Math.exp(-event.deltaY * 0.0015); zoomAt(clamp(zoom * factor, 1, maxZoom), event.clientX, event.clientY); }}>
             <span>{liveMeetingActive && !isLivePresenter ? "Following the active Presenter’s shared map view" : tool === "pan" ? "Drag to move the map" : tool === "select" ? "Select a marker to move or edit" : "Tap the map to place your item"}</span>
-            <div><button type="button" aria-label="Zoom out" disabled={zoom <= 1} onClick={() => zoomAt(clamp(Number((zoom - 0.2).toFixed(2)), 1, maxZoom))}>−</button><strong>{Math.round(zoom * 100)}%</strong><button type="button" aria-label="Zoom in" disabled={zoom >= maxZoom - 0.01} onClick={() => zoomAt(clamp(Number((zoom + 0.2).toFixed(2)), 1, maxZoom))}>+</button><button type="button" onClick={() => { setZoom(1); setOffset({ x: 0, y: 0 }); pinchRef.current = null; }}>Fit</button></div>
+            <div><button type="button" aria-label="Zoom out" disabled={zoom <= 1} onClick={() => zoomAt(clamp(Number((zoom - 0.2).toFixed(2)), 1, maxZoom))}><StratZoomGlyph mode="out" /></button><strong>{Math.round(zoom * 100)}%</strong><button type="button" aria-label="Zoom in" disabled={zoom >= maxZoom - 0.01} onClick={() => zoomAt(clamp(Number((zoom + 0.2).toFixed(2)), 1, maxZoom))}><StratZoomGlyph mode="in" /></button><button type="button" onClick={() => { setZoom(1); setOffset({ x: 0, y: 0 }); pinchRef.current = null; }}>Fit</button></div>
           </div>
           <div
             className="strat-map-viewport"
@@ -1024,11 +1054,11 @@ export default function StratMeet({ teamId, userId, members, canEdit, isOwner, a
       </div>
       {clearConfirmOpen && <div className="strat-confirm-backdrop" role="presentation" onMouseDown={(event) => { if (event.target === event.currentTarget) setClearConfirmOpen(false); }}><section className="strat-confirm-dialog" role="dialog" aria-modal="true" aria-labelledby="strat-clear-title"><span className="strat-confirm-kicker">MAP RESET</span><h3 id="strat-clear-title">Clear {map.name}?</h3><p>This removes the annotations on this map only. Your other maps and their saved discussions stay untouched.</p><div className="strat-confirm-actions"><button type="button" className="strat-confirm-cancel" onClick={() => setClearConfirmOpen(false)}>Cancel</button><button type="button" className="strat-confirm-danger" onClick={clearCurrentMap}>Clear Map</button></div></section></div>}
       <div className="strat-mobile-tools" aria-label="Primary map tools">
-        {(["select", "pan", "pin", "player", "route", "text"] as Tool[]).map((item) => <button type="button" key={item} className={tool === item ? "active" : ""} onClick={() => { setTool(item); setMoreToolsOpen(false); }}>{item === "select" ? "↖" : item === "pan" ? "✥" : item === "pin" ? "⌖" : item === "player" ? "♙" : item === "route" ? "➜" : "T"}<small>{item}</small></button>)}
+        {(["select", "pan", "pin", "player", "route", "text"] as Tool[]).map((item) => <button type="button" key={item} className={tool === item ? "active" : ""} onClick={() => { setTool(item); setMoreToolsOpen(false); }}><StratToolIcon tool={item} /><small>{item}</small></button>)}
         <button type="button" className={moreToolsOpen ? "active" : ""} aria-expanded={moreToolsOpen} onClick={() => setMoreToolsOpen((open) => !open)}><span>•••</span><small>More</small></button>
       </div>
       {moreToolsOpen && <div className="strat-mobile-more-panel" aria-label="More map tools">
-        {(["draw", "highlighter", "brush", "arrow", "shape", "zone", "marker", "image", "eraser"] as Tool[]).map((item) => <button type="button" key={item} className={tool === item ? "active" : ""} onClick={() => { setTool(item); setMoreToolsOpen(false); if (item === "shape" || item === "zone") setShapeDraft([]); if (item === "arrow" || item === "route") setRouteDraft([]); }}>{item === "draw" ? "✎" : item === "highlighter" ? "▰" : item === "brush" ? "✒" : item === "arrow" ? "➜" : item === "shape" ? "◇" : item === "zone" ? "⬡" : item === "image" ? "▧" : item === "eraser" ? "⌫" : "⌖"}<small>{item}</small></button>)}
+        {(["draw", "highlighter", "brush", "arrow", "shape", "zone", "marker", "image", "eraser"] as Tool[]).map((item) => <button type="button" key={item} className={tool === item ? "active" : ""} onClick={() => { setTool(item); setMoreToolsOpen(false); if (item === "shape" || item === "zone") setShapeDraft([]); if (item === "arrow" || item === "route") setRouteDraft([]); }}><StratToolIcon tool={item} /><small>{item}</small></button>)}
       </div>}
     </section>
   );
