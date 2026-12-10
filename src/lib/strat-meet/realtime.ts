@@ -218,15 +218,16 @@ export async function loadStratMeetOperations(
   sessionId: string,
   afterSequence: number,
   limit = 250,
+  boardGeneration?: number,
 ): Promise<StratMeetOperation[]> {
   const boundedLimit = Math.max(1, Math.min(500, Math.floor(limit)));
-  const { data, error } = await client
+  let query = client
     .from("strat_meet_operations")
     .select("session_id,operation_sequence,op_id,actor_id,client_id,client_sequence,board_generation,schema_version,operation_type,object_id,object_revision,payload,accepted_at")
     .eq("session_id", sessionId)
-    .gt("operation_sequence", Math.max(0, Math.floor(afterSequence)))
-    .order("operation_sequence", { ascending: true })
-    .limit(boundedLimit);
+    .gt("operation_sequence", Math.max(0, Math.floor(afterSequence)));
+  if (Number.isSafeInteger(boardGeneration)) query = query.eq("board_generation", boardGeneration);
+  const { data, error } = await query.order("operation_sequence", { ascending: true }).limit(boundedLimit);
   if (error) throw new Error(error.message);
   return (data ?? []) as StratMeetOperation[];
 }
