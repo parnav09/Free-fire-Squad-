@@ -66,9 +66,9 @@ export default function StratMeet({ teamId, userId, members, canEdit, isOwner, a
   const selectedPlayer = members.find((member) => member.user_id === selectedPlayerId) ?? null;
   const calculateMaxZoom = useCallback(() => {
     if (!map) return 1;
-    // User-requested workstation ceiling: 300% (3×). Source resolution is
-    // preserved; higher zoom can reveal softness on smaller original maps.
-    return 3;
+    // Workstation zoom ceiling: 400% (4×), including lower-resolution maps.
+    // The original image pixels remain intact; browser interpolation may soften smaller maps.
+    return 4;
   }, [map]);
   const clampOffset = useCallback((x: number, y: number, nextZoom: number) => {
     const viewport = viewportRef.current;
@@ -358,9 +358,19 @@ export default function StratMeet({ teamId, userId, members, canEdit, isOwner, a
             <span>{tool === "pan" ? "Drag to move the map" : tool === "select" ? "Select a marker to move or edit" : "Tap the map to place your item"}</span>
             <div><button type="button" aria-label="Zoom out" disabled={zoom <= 1} onClick={() => zoomAt(clamp(Number((zoom - 0.2).toFixed(2)), 1, maxZoom))}>−</button><strong>{Math.round(zoom * 100)}%</strong><button type="button" aria-label="Zoom in" disabled={zoom >= maxZoom - 0.01} onClick={() => zoomAt(clamp(Number((zoom + 0.2).toFixed(2)), 1, maxZoom))}>+</button><button type="button" onClick={() => { setZoom(1); setOffset({ x: 0, y: 0 }); pinchRef.current = null; }}>Fit</button></div>
           </div>
-          <div className="strat-map-viewport" ref={viewportRef}>
+          <div
+            className="strat-map-viewport"
+            ref={viewportRef}
+            onWheel={(event) => {
+              event.preventDefault();
+              // Exponential scaling keeps mouse-wheel and trackpad zoom smooth
+              // and anchored to the pointer instead of jumping in fixed steps.
+              const factor = Math.exp(-event.deltaY * 0.0015);
+              zoomAt(clamp(zoom * factor, 1, maxZoom), event.clientX, event.clientY);
+            }}
+          >
             <div
-              className={"strat-map-stage" + (tool === "pan" ? " is-panning" : "")}
+              className={"strat-map-stage" + (tool === "pan" || tool === "select" ? " is-panning" : "")}
               ref={stageRef}
               style={{ transform: `translate(${offset.x}px, ${offset.y}px) scale(${zoom})` }}
               onPointerDown={(event) => {
@@ -379,7 +389,8 @@ export default function StratMeet({ teamId, userId, members, canEdit, isOwner, a
                   panRef.current = null;
                   return;
                 }
-                if (tool === "pan") {
+                const isCanvasBackground = event.target === event.currentTarget || event.target === imageRef.current;
+                if (tool === "pan" || (tool === "select" && isCanvasBackground)) {
                   const nextPan = { pointerId: event.pointerId, x: event.clientX, y: event.clientY, offsetX: offset.x, offsetY: offset.y };
                   panRef.current = nextPan;
                   return;
@@ -419,11 +430,6 @@ export default function StratMeet({ teamId, userId, members, canEdit, isOwner, a
                   const nextOffset = clampOffset(activePan.offsetX + event.clientX - activePan.x, activePan.offsetY + event.clientY - activePan.y, zoom);
                   setOffset(nextOffset);
                 }
-              }}
-              onWheel={(event) => {
-                event.preventDefault();
-                const factor = event.deltaY < 0 ? 1.12 : 1 / 1.12;
-                zoomAt(clamp(zoom * factor, 1, maxZoom), event.clientX, event.clientY);
               }}
               onPointerUp={(event) => {
                 const touchTap = touchTapRef.current;
