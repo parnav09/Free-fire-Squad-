@@ -310,7 +310,8 @@ export default function StratMeetLiveControls(props: Props) {
         const optimistic=applyOptimisticOperations(current,drafts);
         visibleProjectionRef.current=optimistic;
       }catch{
-        setNotice("This edit could not be safely queued. The previous board state is preserved.");
+        setOperationConflict(true);
+        setNotice("This edit could not be safely queued. The local recovery copy is preserved and editing is paused.");
         suppressAnnotationEffectRef.current=true;onAnnotationsChangeRef.current(current.objects);return;
       }
       setPendingOperationCount(pendingOperationsRef.current.length);
