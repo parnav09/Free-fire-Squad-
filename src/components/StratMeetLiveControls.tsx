@@ -61,7 +61,9 @@ export default function StratMeetLiveControls(props: Props) {
   const boardGenerationRef=useRef(1);
   const checkpointSequenceRef=useRef(0);
   const operationStorageKey=useMemo(()=>`squad-os:strat-meet:operations:v1:${teamId}:${userId}:${mapId}`,[teamId,userId,mapId]);
-  const drainPendingRef=useRef<()=>void>(()=>{});\n  const connectionRef=useRef(connection);\n  useEffect(()=>{connectionRef.current=connection;},[connection]);
+  const drainPendingRef=useRef<()=>void>(()=>{});
+  const connectionRef=useRef(connection);
+  useEffect(()=>{connectionRef.current=connection;},[connection]);
 
   const isPresenter=session?.current_presenter_id===userId;
   const isController=isOwner||userId===assignedIglId;
@@ -332,7 +334,7 @@ export default function StratMeetLiveControls(props: Props) {
   },[session?.id,session?.map_id,session?.presenter_lease_expires_at,mapId,isPresenter]);
 
   useEffect(()=>{
-    if(!session||session.map_id!==mapId||!isPresenter||!hydrated)return;
+    if(!session||session.map_id!==mapId||!isPresenter||!hydrated||operationReady)return;
     const serialized=JSON.stringify(annotations);
     if(serialized===lastRemoteRef.current)return;
     queuedSnapshotRef.current=annotations;
