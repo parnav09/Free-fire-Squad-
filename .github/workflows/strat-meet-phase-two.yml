@@ -52,6 +52,8 @@ jobs:
         run: psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f supabase/migrations/20261210120000_strat_meet_phase_two_live_collaboration.sql
       - name: Apply Strat Meet QA follow-up migration to disposable PostgreSQL only
         run: psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f supabase/migrations/20261210143000_strat_meet_presenter_camera_recovery.sql
+      - name: Apply Strat Meet cloud drafts migration to disposable PostgreSQL only
+        run: psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f supabase/migrations/20261210160000_strat_meet_cloud_drafts.sql
       - name: Verify database RPC, RLS, Presenter handover and Realtime policies
         run: psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f scripts/verify-strat-meet-phase-two-db.sql
       - name: TypeScript check
