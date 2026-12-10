@@ -115,3 +115,5 @@ test("Presenter selection, live-viewer locking, camera following and QA map work
   const ids = [...maps.matchAll(/id: "([^"]+)"/g)].map((m) => m[1]);
   assert.deepEqual(ids, ["bermuda", "purgatory", "kalahari", "nexterra", "solara", "alpine", "bermuda-remastered"]);
 });
+
+// Trigger the Strat Meet-only CI after updating the legacy Phase 1 regression assertion.
