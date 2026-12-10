@@ -51,6 +51,7 @@ export default function StratMeet({ teamId, userId, members, canEdit, isOwner, a
   const [liveMeetingActive, setLiveMeetingActive] = useState(false);
   const [isLivePresenter, setIsLivePresenter] = useState(false);
   const canEditCanvas = canEdit && (!liveMeetingActive || isLivePresenter);
+  const handleStratMeetPresenterState = useCallback((active: boolean, presenter: boolean) => { setLiveMeetingActive(active); setIsLivePresenter(presenter); }, []);
   const [drag, setDrag] = useState<{ id: string; pointerId: number } | null>(null);
   const [pan, setPan] = useState<{ pointerId: number; x: number; y: number; offsetX: number; offsetY: number } | null>(null);
   const pointersRef = useRef(new Map<number, { x: number; y: number }>());
