@@ -18,7 +18,7 @@ type Annotation = {
   fontSize?: number;
   points?: { x: number; y: number }[];
   color?: string; fill?: string; opacity?: number; width?: number;
-  variant?: string; shape?: string; dash?: string; locked?: boolean; layer?: string;
+  variant?: string; shape?: string; dash?: string; arrowhead?: boolean; locked?: boolean; layer?: string;
 };
 type CloudDraftRow = { snapshot: unknown; client_updated_at: string; deleted_at: string | null };
 type CloudDraftQuery = {
@@ -67,6 +67,9 @@ export default function StratMeet({ teamId, userId, members, canEdit, isOwner, a
   const [shapeType, setShapeType] = useState("circle");
   const [zoneType, setZoneType] = useState("hold");
   const [markerType, setMarkerType] = useState("checkpoint");
+  const [routeStyle, setRouteStyle] = useState("straight");
+  const [routeDash, setRouteDash] = useState("solid");
+  const [routeArrow, setRouteArrow] = useState(true);
   const [strokeWidth, setStrokeWidth] = useState(3);
   const [fillColor, setFillColor] = useState("#72d8ee");
   const [layerVisibility, setLayerVisibility] = useState<Record<string,boolean>>({});
@@ -324,7 +327,7 @@ export default function StratMeet({ teamId, userId, members, canEdit, isOwner, a
       setRouteDraft((current) => {
         const updated = [...current, { x, y }];
         if (updated.length >= 2) {
-          const route: Annotation = { id: makeId(), kind: "route", x: updated[0].x, y: updated[0].y, points: updated, label: "Rotation", color: objectColor, width: strokeWidth, variant: "multi-waypoint", dash: "solid", layer: "Routes" };
+          const route: Annotation = { id: makeId(), kind: "route", x: updated[0].x, y: updated[0].y, points: updated, label: "Rotation", color: objectColor, width: strokeWidth, variant: routeStyle, dash: routeDash, arrowhead: routeArrow, layer: "Routes" };
           commitAnnotations((items) => [...items, route]); setSelectedId(route.id); setTool("select"); return [];
         }
         setStatus("Route point added · tap the next point to finish."); return updated;
@@ -387,7 +390,7 @@ export default function StratMeet({ teamId, userId, members, canEdit, isOwner, a
     }
     setStatus("Saved locally · cloud sync queued.");
     setTool("select");
-  }, [annotations, annotations.length, canEditCanvas, fillColor, map, markerType, objectColor, pinType, selectedPlayer, shapeType, strokeWidth, textDraft, tool, zoneType]);
+  }, [annotations, annotations.length, canEditCanvas, fillColor, map, markerType, objectColor, pinType, routeArrow, routeDash, routeStyle, selectedPlayer, shapeType, strokeWidth, textDraft, tool, zoneType]);
 
   const moveAnnotation = useCallback((id: string, event: React.PointerEvent<HTMLElement>) => {
     if (!canEditCanvas || tool !== "select") return;
@@ -712,10 +715,11 @@ export default function StratMeet({ teamId, userId, members, canEdit, isOwner, a
             >
               <img ref={imageRef} src={map.src} alt={map.name + " original full map"} draggable={false} onLoad={() => { setMapImageReady(true); setStatus(""); const nextLimit = calculateMaxZoom(); setMaxZoom(nextLimit); setZoom((current) => Math.min(current, nextLimit)); }} onError={() => { setMapImageReady(false); setStatus("This map image could not be loaded. Saved annotations are being kept safely."); }}/>
               {mapImageReady && hydratedMapKey === draftKey(teamId, userId, map.id) && <div className="strat-annotation-layer">
-                <svg aria-label="Tactical routes and zones" viewBox="0 0 1000 1000" preserveAspectRatio="none" style={{position:"absolute",inset:0,width:"100%",height:"100%",overflow:"visible",pointerEvents:"none"}}>
+                <svg aria-label="Tactical routes and zones" viewBox="0 0 1000 1000" preserveAspectRatio="none" style={{position:"absolute",inset:0,width:"100%",height:"100%",overflow:"visible",pointerEvents:"none"}}><defs><marker id="strat-route-arrow" markerWidth="8" markerHeight="8" refX="6" refY="3" orient="auto"><path d="M0,0 L0,6 L7,3 z" fill="#72d8ee"/></marker></defs>
                   {annotations.filter((item)=>layerVisibility[item.layer??"Objects"]!==false&&["route","draw","shape","zone"].includes(item.kind)).map((item)=><g key={item.id} style={{pointerEvents:"auto",cursor:item.locked?"not-allowed":"move"}} onPointerDown={(event)=>{event.stopPropagation();setSelectedId(item.id);if(canEditCanvas&&!item.locked&&tool==="select"){event.currentTarget.ownerSVGElement?.setPointerCapture(event.pointerId);setDrag({id:item.id,pointerId:event.pointerId});}}} onClick={()=>setSelectedId(item.id)}>
-                    {item.kind==="route"||item.kind==="draw" ? <path d={(item.points??[]).map((point,index)=>`${index?"L":"M"} ${point.x*1000} ${point.y*1000}`).join(" ")} fill="none" stroke={item.color??"#72d8ee"} strokeWidth={item.width??3} strokeLinecap="round" strokeLinejoin="round" strokeDasharray={item.dash==="dashed"?"12 8":undefined}/> :
-                    item.shape==="rectangle" ? <rect x={Math.min(item.points?.[0]?.x??item.x,item.points?.[1]?.x??item.x)*1000} y={Math.min(item.points?.[0]?.y??item.y,item.points?.[1]?.y??item.y)*1000} width={Math.abs((item.points?.[1]?.x??item.x)-(item.points?.[0]?.x??item.x))*1000} height={Math.abs((item.points?.[1]?.y??item.y)-(item.points?.[0]?.y??item.y))*1000} fill={item.fill??"#72d8ee"} fillOpacity={item.opacity??.2} stroke={item.color??"#72d8ee"} strokeWidth={item.width??3}/> :
+                    {item.kind==="route"||item.kind==="draw" ? <path d={(()=>{const pts=item.points??[];if(!pts.length)return "";const first=pts[0];let d="M "+(first.x*1000)+" "+(first.y*1000);for(let i=1;i<pts.length;i++){const a=pts[i-1],b=pts[i];if(item.variant==="orthogonal")d+=" L "+(b.x*1000)+" "+(a.y*1000)+" L "+(b.x*1000)+" "+(b.y*1000);else if(item.variant==="curved")d+=" Q "+((a.x+b.x)*500)+" "+((a.y+b.y)*500-22)+" "+(b.x*1000)+" "+(b.y*1000);else d+=" L "+(b.x*1000)+" "+(b.y*1000);}return d;})()} fill="none" stroke={item.color??"#72d8ee"} strokeWidth={item.width??3} strokeLinecap="round" strokeLinejoin="round" strokeDasharray={item.dash==="dashed"?"12 8":item.dash==="dotted"?"2 8":item.dash==="dash-dot"?"12 6 2 6":undefined} markerEnd={item.kind==="route"&&item.arrowhead!==false?"url(#strat-route-arrow)":undefined}/> :
+                    item.shape==="rectangle"||item.shape==="rounded-rectangle" ? <rect x={Math.min(item.points?.[0]?.x??item.x,item.points?.[1]?.x??item.x)*1000} y={Math.min(item.points?.[0]?.y??item.y,item.points?.[1]?.y??item.y)*1000} width={Math.abs((item.points?.[1]?.x??item.x)-(item.points?.[0]?.x??item.x))*1000} height={Math.abs((item.points?.[1]?.y??item.y)-(item.points?.[0]?.y??item.y))*1000} rx={item.shape==="rounded-rectangle"?12:0} fill={item.fill??"#72d8ee"} fillOpacity={item.opacity??.2} stroke={item.color??"#72d8ee"} strokeWidth={item.width??3}/> :
+                    item.shape==="triangle" ? <polygon points={(()=>{const a=item.points?.[0]??{x:item.x,y:item.y},b=item.points?.[1]??a;const l=Math.min(a.x,b.x)*1000,r=Math.max(a.x,b.x)*1000,t=Math.min(a.y,b.y)*1000,bt=Math.max(a.y,b.y)*1000;return ((l+r)/2)+","+t+" "+r+","+bt+" "+l+","+bt;})()} fill={item.fill??"#72d8ee"} fillOpacity={item.opacity??.2} stroke={item.color??"#72d8ee"} strokeWidth={item.width??3}/> :
                     <ellipse cx={((item.points?.[0]?.x??item.x)+(item.points?.[1]?.x??item.x))*500} cy={((item.points?.[0]?.y??item.y)+(item.points?.[1]?.y??item.y))*500} rx={Math.max(5,Math.abs((item.points?.[1]?.x??item.x)-(item.points?.[0]?.x??item.x))*500)} ry={Math.max(5,Math.abs((item.points?.[1]?.y??item.y)-(item.points?.[0]?.y??item.y))*500)} fill={item.fill??"#72d8ee"} fillOpacity={item.opacity??.2} stroke={item.color??"#72d8ee"} strokeWidth={item.width??3}/>}
                   </g>)}
                 </svg>
@@ -760,7 +764,7 @@ export default function StratMeet({ teamId, userId, members, canEdit, isOwner, a
           {(tool === "shape" || tool === "zone") && <div className="strat-control-group"><label>{tool === "zone" ? "Zone type" : "Shape type"}</label><select value={tool === "zone" ? zoneType : shapeType} onChange={(event) => tool === "zone" ? setZoneType(event.target.value) : setShapeType(event.target.value)}>{(tool === "zone" ? ["safe","danger","contested","hold","loot","regroup","observation","custom"] : ["circle","ellipse","rectangle","triangle","polygon"]).map((value) => <option key={value} value={value}>{value}</option>)}</select></div>}
           {tool === "marker" && <div className="strat-control-group"><label>Marker type</label><select value={markerType} onChange={(event) => setMarkerType(event.target.value)}>{["start","checkpoint","destination","objective","loot","numbered","custom"].map((value) => <option key={value}>{value}</option>)}</select></div>}
           {["route","draw","shape","zone","marker"].includes(tool) && <div className="strat-control-group"><label>Color</label><input type="color" value={objectColor} onChange={(event) => setObjectColor(event.target.value)}/><label>Fill</label><input type="color" value={fillColor} onChange={(event) => setFillColor(event.target.value)}/><label>Width</label><input type="range" min="1" max="10" value={strokeWidth} onChange={(event) => setStrokeWidth(Number(event.target.value))}/></div>}
-          {tool === "route" && <div className="strat-control-group"><small>{routeDraft.length ? "First point set · tap a second point to create the route." : "Tap the map to set the route start, then tap its next waypoint."}</small><button type="button" onClick={() => { setRouteDraft([]); setTool("select"); }}>Cancel route</button></div>}
+          {tool === "route" && <div className="strat-control-group"><label>Route shape<select value={routeStyle} onChange={(event)=>setRouteStyle(event.target.value)}><option value="straight">Straight / Multi-waypoint</option><option value="curved">Curved</option><option value="orthogonal">Right-angle</option></select></label><label>Line pattern<select value={routeDash} onChange={(event)=>setRouteDash(event.target.value)}><option value="solid">Solid</option><option value="dashed">Dashed</option><option value="dotted">Dotted</option><option value="dash-dot">Dash-dot</option></select></label><label><input type="checkbox" checked={routeArrow} onChange={(event)=>setRouteArrow(event.target.checked)}/> Arrowhead</label><small>{routeDraft.length ? "First point set · tap a second point to create the route." : "Tap the map to set the route start, then tap its next waypoint."}</small><button type="button" onClick={() => { setRouteDraft([]); setTool("select"); }}>Cancel route</button></div>}
           {selected && <div className="strat-selected-editor">
             <span className="strat-selected-type">{selected.kind.toUpperCase()}</span>
             {["route","draw","shape","zone","marker"].includes(selected.kind) && <>
