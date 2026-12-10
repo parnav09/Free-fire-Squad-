@@ -232,7 +232,7 @@ export default function StratMeetLiveControls(props: Props) {
         const confirmed=confirmedProjectionRef.current;
         if(confirmed&&!pendingOperationsRef.current.length&&confirmed.lastSequence-checkpointSequenceRef.current>=40){
           void checkpointStratMeetBoard(client,{sessionId,snapshot:confirmed.objects,operationSequence:confirmed.lastSequence,boardGeneration:confirmed.generation,objectRevisions:confirmed.revisions})
-            .then(state=>{checkpointSequenceRef.current=Number(state.checkpoint_operation_sequence)||confirmed.lastSequence;checkpointSnapshotSequenceRef.current=Number(state.checkpoint_snapshot_sequence_number)||checkpointSnapshotSequenceRef.current;})
+            .then(state=>{checkpointSequenceRef.current=Number(state.checkpoint_operation_sequence)||confirmed.lastSequence;checkpointSnapshotSequenceRef.current=Number(state.checkpoint_snapshot_sequence_number)||checkpointSnapshotSequenceRef.current;sequenceRef.current=Number(state.sequence_number)||sequenceRef.current;})
             .catch(error=>setNotice(error instanceof Error?error.message:"Checkpoint could not be saved."));
         }
       }
