@@ -428,7 +428,7 @@ export default function StratMeet({ teamId, userId, members, canEdit, isOwner, a
   const rotateSelected = (degrees:number) => { if(!selectedIds.length)return;commitAnnotations((items)=>items.map((item)=>selectedIds.includes(item.id)&&!item.locked?{...item,rotation:((Number(item.rotation??0)+degrees)%360+360)%360}:item)); };
   const moveLayerStack = (layer:string,direction:-1|1) => { const names=Array.from(new Set(annotations.map((item)=>item.layer??"Objects")));const i=names.indexOf(layer),n=i+direction;if(i<0||n<0||n>=names.length)return;[names[i],names[n]]=[names[n],names[i]];const rank=new Map(names.map((name,index)=>[name,index]));commitAnnotations((items)=>items.map((item,index)=>({item,index})).sort((a,b)=>(rank.get(a.item.layer??"Objects")??0)-(rank.get(b.item.layer??"Objects")??0)||a.index-b.index).map((entry)=>entry.item)); };
 
-  const beginAnnotationDrag = (id:string,event:React.PointerEvent<HTMLElement>) => {
+  const beginAnnotationDrag = (id:string,event:React.PointerEvent<Element>) => {
     if (!canEditCanvas || tool !== "select") return;
     const ids = event.shiftKey || multiSelectMode
       ? (selectedIds.includes(id) ? selectedIds : [...selectedIds,id])
@@ -440,7 +440,7 @@ export default function StratMeet({ teamId, userId, members, canEdit, isOwner, a
     dragRef.current = { pointerId:event.pointerId,startClientX:event.clientX,startClientY:event.clientY,ids:startItems.map((item)=>item.id),before:annotations,startItems,moved:false };
     setDrag({id,pointerId:event.pointerId});
   };
-  const moveAnnotation = useCallback((_id: string, event: React.PointerEvent<HTMLElement>) => {
+  const moveAnnotation = useCallback((_id: string, event: React.PointerEvent<Element>) => {
     const activeDrag = dragRef.current;
     if (!canEditCanvas || tool !== "select" || !activeDrag || activeDrag.pointerId !== event.pointerId) return;
     const bounds = stageRef.current?.getBoundingClientRect();
