@@ -137,6 +137,7 @@ export default function StratMeet({ teamId, userId, members, canEdit, isOwner, a
   const [mapImageReady, setMapImageReady] = useState(false);
   const [playerLabelVisibleId, setPlayerLabelVisibleId] = useState<string | null>(null);
   const [liveMeetingActive, setLiveMeetingActive] = useState(false);
+  const liveMeetingTouchedRef = useRef(false);
   const [isLivePresenter, setIsLivePresenter] = useState(false);
   const [liveMapMatches, setLiveMapMatches] = useState(true);
   const canEditCanvas = (canEdit || (liveMeetingActive && isLivePresenter)) && (!liveMeetingActive || (isLivePresenter && liveMapMatches));
@@ -328,6 +329,8 @@ export default function StratMeet({ teamId, userId, members, canEdit, isOwner, a
   }, [map?.id, teamId, userId]);
 
   useEffect(() => {
+    if (liveMeetingActive) { liveMeetingTouchedRef.current = true; return; }
+    if (liveMeetingTouchedRef.current) { liveMeetingTouchedRef.current = false; return; }
     if (!map || !teamId || hydratedMapKey !== draftKey(teamId, userId, map.id)) return;
     const key = draftKey(teamId, userId, map.id);
     const serialized = JSON.stringify(annotations);
@@ -369,7 +372,7 @@ export default function StratMeet({ teamId, userId, members, canEdit, isOwner, a
       })();
     }, 1100);
     return () => window.clearTimeout(timer);
-  }, [annotations, hydratedMapKey, map?.id, teamId, userId, syncRetryToken]);
+  }, [annotations, hydratedMapKey, map?.id, teamId, userId, syncRetryToken, liveMeetingActive]);
 
   useEffect(() => {
     const retry = () => setSyncRetryToken((value) => value + 1);
