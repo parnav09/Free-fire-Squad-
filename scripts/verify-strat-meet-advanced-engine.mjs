@@ -56,3 +56,15 @@ test("collaborative undo refuses to modify a newly locked object",()=>{
  const result=reconcileHistorySnapshot(current,after,before);
  assert.ok(result.conflicts.includes("a"));assert.equal(result.objects[0].label,"after");assert.equal(result.objects[0].locked,true);
 });
+
+test("selection can target a locked object for unlock without making it draggable",()=>{
+ const objects=[base("free","pin",{points:undefined,x:.5,y:.5}),base("locked","pin",{points:undefined,x:.5,y:.5,locked:true})];
+ assert.equal(findTopmostHit(objects,{x:.5,y:.5},.025,true)?.id,"locked");
+ assert.equal(findTopmostHit(objects,{x:.5,y:.5},.025,false)?.id,"free");
+});
+
+test("rotated object hit-testing transforms the pointer into object-local coordinates",()=>{
+ const object=base("rotated","pin",{points:undefined,x:.5,y:.5,rotation:90});
+ assert.equal(pointOnObject({x:.5,y:.52},object,.025),true);
+ assert.equal(pointOnObject({x:.52,y:.5},object,.025),true);
+});
