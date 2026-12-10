@@ -813,7 +813,7 @@ export default function StratMeet({ teamId, userId, members, canEdit, isOwner, a
     <section className={`strat-meet strat-workstation${liveMeetingActive && !isLivePresenter ? " is-live-viewer" : ""}`}>
       <header className="strat-workstation-header">
         <div className="strat-workstation-title">
-          <button className="strat-back-link" type="button" disabled={liveMeetingActive && !isLivePresenter} onClick={() => { setScreen("gallery"); setSelectedId(null); }}><span className="strat-icon-back" aria-hidden="true" />Maps</button>
+          <button className="strat-back-link" type="button" disabled={liveMeetingActive && !isLivePresenter} onClick={() => { setScreen("gallery"); setSelectedId(null); }}><span className="strat-icon-back"><StratBackGlyph /></span>Maps</button>
           <div><span className="strat-kicker">FULL MAP WORKSTATION</span><h2>{map.name}</h2></div>
         </div>
         <div className="strat-workstation-actions">
