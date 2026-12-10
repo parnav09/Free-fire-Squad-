@@ -166,7 +166,7 @@ begin
   elsif p_operation_type in ('update','move','resize','rotate','reorder','group','ungroup','lock','unlock') then
     if exists(select 1 from jsonb_object_keys(p_payload) k
       where k not in ('x','y','label','points','color','fill','opacity','width','variant','shape','dash',
-        'arrowhead','layer','groupId','rotation','size','fontSize','pinType','layerOrder','locked','imageData','imageAlt')) then
+        'arrowhead','layer','groupId','rotation','size','fontSize','pinType','layerOrder','locked','imageData','imageAlt','playerId')) then
       raise exception 'board_operation_patch_invalid' using errcode='22023';
     end if;
     if (p_payload ? 'x' and (jsonb_typeof(p_payload->'x') <> 'number' or (p_payload->>'x')::numeric not between 0 and 1))
