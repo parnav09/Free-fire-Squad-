@@ -95,11 +95,13 @@ export interface KeyValueStorage { getItem(key:string):string|null; setItem(key:
 export function readPendingOperationQueue(storage:KeyValueStorage,key:string):PendingOperation[] {
   try {
     const parsed:unknown=JSON.parse(storage.getItem(key)??"[]");
-    if(!Array.isArray(parsed)) return [];
-    return parsed.filter((item):item is PendingOperation => !!item && typeof item==="object" &&
+    if(!Array.isArray(parsed)){storage.setItem(key+":corrupt",storage.getItem(key)??"");return [];}
+    const valid=parsed.filter((item):item is PendingOperation => !!item && typeof item==="object" &&
       typeof (item as PendingOperation).created_at==="number" &&
       typeof (item as PendingOperation).operation?.op_id==="string" &&
       Number.isSafeInteger((item as PendingOperation).operation?.client_sequence));
+    if(valid.length!==parsed.length)storage.setItem(key+":invalid",JSON.stringify(parsed.filter(item=>!valid.includes(item as PendingOperation))));
+    return valid;
   } catch { return []; }
 }
 export function writePendingOperationQueue(storage:KeyValueStorage,key:string,queue:PendingOperation[]):void {
