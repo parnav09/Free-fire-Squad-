@@ -266,7 +266,7 @@ export default function StratMeetLiveControls(props: Props) {
   },[session?.id,session?.map_id,mapId,isPresenter]);
 
   useEffect(()=>{
-    if(!operationReady||operationConflict||!session||session.map_id!==mapId||!isPresenter||!visibleProjectionRef.current)return;
+    if(!operationReady||readySessionId!==session?.id||operationConflict||!session||session.map_id!==mapId||!isPresenter||!visibleProjectionRef.current)return;
     if(suppressAnnotationEffectRef.current){suppressAnnotationEffectRef.current=false;return;}
     const base=visibleProjectionRef.current;
     if(JSON.stringify(base.objects)===JSON.stringify(annotations))return;
@@ -296,7 +296,7 @@ export default function StratMeetLiveControls(props: Props) {
       drainPendingRef.current();
     },120);
     return()=>{if(operationDebounceTimerRef.current)window.clearTimeout(operationDebounceTimerRef.current);};
-  },[annotations,operationReady,operationConflict,session?.id,session?.map_id,mapId,isPresenter,userId,operationStorageKey,recoveryStorageKey]);
+  },[annotations,operationReady,readySessionId,operationConflict,session?.id,session?.map_id,mapId,isPresenter,userId,operationStorageKey,recoveryStorageKey]);
 
   const flushSnapshot=useCallback(async()=>{
     if(!supabase||!session||session.map_id!==mapId||!isPresenter||!hydrated||operationReady||commitBusyRef.current)return;
