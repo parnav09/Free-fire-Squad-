@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { supabase } from "../lib/supabase/client";
 import {
-  appendStratMeetOperation, broadcastStratMeetBoard, broadcastStratMeetOperation, broadcastStratMeetAccessChange, canEditStratMeetBoard, listStratMeetToolAccess, setStratMeetToolAccess, checkpointStratMeetBoard, commitStratMeetBoard, commitStratMeetCamera, createStratMeet, createStratMeetChannel,
+  appendStratMeetOperation, broadcastStratMeetBoard, broadcastStratMeetOperation, broadcastStratMeetAccessChange, broadcastStratMeetEphemeral, canEditStratMeetBoard, listStratMeetToolAccess, setStratMeetToolAccess, checkpointStratMeetBoard, commitStratMeetBoard, commitStratMeetCamera, createStratMeet, createStratMeetChannel,
   endStratMeet, failoverStratMeetToSelf, heartbeatStratMeet, loadActiveStratMeet, loadStratMeetState,
   takeoverStratMeet, assignStratMeetPresenter, requestStratMeetPresenterAccess, resolveStratMeetPresenterRequest,
   findAcceptedStratMeetOperations, loadStratMeetOperations, trackStratMeetPresence, type StratMeetAccessEvent, type StratMeetBoardEvent, type StratMeetEphemeralDraft, type StratMeetEphemeralEvent, type StratMeetHandoverRequest, type StratMeetOperation, type StratMeetToolAccessGrant,
@@ -101,7 +101,8 @@ export default function StratMeetLiveControls(props: Props) {
   useEffect(()=>{onBoardAccessStateChange(!!session,canEditBoard,!!session&&session.map_id===mapId);},[session?.id,session?.map_id,mapId,canEditBoard,onBoardAccessStateChange]);
   const canRequestPresenter=!!session && session.map_id===mapId && !isPresenter && !isController && members.some(member=>member.user_id===userId);
   const publishEphemeral=useCallback((draft:StratMeetEphemeralDraft)=>{
-    if(!session||!canEditBoard||connection!=="online"||!channelRef.current)return;
+    const channel=channelRef.current;
+    if(!session||!canEditBoard||connection!=="online"||!channel)return;
     const now=Date.now();
     if(draft.event_type==="cursor"&&now-lastEphemeralPublishRef.current<90)return;
     lastEphemeralPublishRef.current=now;
@@ -112,7 +113,7 @@ export default function StratMeetLiveControls(props: Props) {
       event_type:draft.event_type,x:draft.x,y:draft.y,region:draft.region,
       sent_at:new Date(now).toISOString(),expires_at:new Date(now+(draft.event_type==="focus"?4500:2200)).toISOString()
     };
-    void broadcastStratMeetEphemeral(channelRef.current,event).catch(()=>{});
+    void broadcastStratMeetEphemeral(channel,event).catch(()=>{});
   },[session?.id,canEditBoard,connection,userId,displayName,members]);
   useEffect(()=>{onRegisterEphemeralPublisher(publishEphemeral);return()=>onRegisterEphemeralPublisher(()=>{});},[publishEphemeral,onRegisterEphemeralPublisher]);
   useEffect(()=>{onEphemeralEventsChange(ephemeralEvents);},[ephemeralEvents,onEphemeralEventsChange]);
