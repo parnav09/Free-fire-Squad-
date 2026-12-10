@@ -75,13 +75,15 @@ test("atomic checkpoint stores snapshot and per-object revision metadata", async
  assert.match(migration,/strat_meet_checkpoint_board/);
  assert.match(migration,/checkpoint_operation_sequence=p_operation_sequence/);
  assert.match(migration,/object_revisions=p_object_revisions/);
- assert.match(client,/checkpointStratMeetBoard/);\n assert.match(client,/findAcceptedStratMeetOperations/);
+ assert.match(client,/checkpointStratMeetBoard/);
+ assert.match(client,/findAcceptedStratMeetOperations/);
 });
 
 test("live board is wired to operation replay, optimistic mutation, durable queue and checkpointing", async () => {
  const live = await read("../src/components/StratMeetLiveControls.tsx");
  const editor = await read("../src/components/StratMeet.tsx");
- assert.match(live,/loadStratMeetOperations/);\n assert.match(live,/findAcceptedStratMeetOperations/);
+ assert.match(live,/loadStratMeetOperations/);
+ assert.match(live,/findAcceptedStratMeetOperations/);
  assert.match(live,/replayBoardOperations/);
  assert.match(live,/createStratMeetChannel/);
  assert.match(live,/appendStratMeetOperation/);
