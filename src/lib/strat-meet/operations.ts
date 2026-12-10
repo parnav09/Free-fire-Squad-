@@ -144,7 +144,6 @@ export function diffBoardObjects(before:BoardObject[],after:BoardObject[],revisi
       if(!(key in next)){patch[key]=null;continue;}
       if(JSON.stringify(old[key])!==JSON.stringify(next[key])) patch[key]=next[key];
     }
-    if(unset.length) patch.__unset=unset;
     if(Object.keys(patch).length) make("update",next.id,revisions[next.id]??0,patch);
   }
   const oldOrder=before.map(item=>item.id).join("|"), newOrder=after.map(item=>item.id).join("|");
