@@ -104,7 +104,8 @@ test("live board is wired to operation replay, optimistic mutation, durable queu
  assert.match(editor,/StratMeetLiveControls/);
  assert.match(editor,/liveMeetingActive\) \{ liveMeetingTouchedRef\.current = true; return; \}/);
  assert.match(editor,/liveMeetingActiveRef\.current/);
- assert.match(editor,/Live meeting active · personal draft remains separate/);
+ assert.match(editor,/setHydratedMapKey\(key\)/);
+ assert.match(editor,/Loading live board/);
 });
 
 test("operation RPC accepts bounded compressed image data and validates image metadata",async()=>{
