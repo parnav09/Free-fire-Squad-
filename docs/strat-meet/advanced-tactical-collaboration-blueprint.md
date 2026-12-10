@@ -219,6 +219,20 @@ A desktop and phone cannot share identical pixel zoom or pixel offsets. They mus
 - A deliberate new shared focus from the active editor updates followers.
 - On first meeting join, initialize each participant to a sensible full-map fit; then apply the current shared focus if one exists.
 
+### 5.2.1 Automatic shared centering across different screen sizes
+
+The user's requested "centralize" behavior is a **shared map-space focus**, not synchronized screen pixels or identical zoom percentages.
+
+- When Owner/IGL or an explicitly granted editor deliberately places an object, commits a meaningful map edit, selects an object and invokes focus, or explicitly taps the map to explain a location, publish a focus intent containing the normalized map-space point and (when available) the object's/selection's bounding region.
+- A participant in Follow Focus mode smoothly centers that same point/region in their own map viewport. The desktop may show more surrounding terrain; the phone may use a closer fit. Both must keep the important point/region visible and legible.
+- Calculate each device's camera transform locally from its own viewport width/height, map aspect ratio, safe areas, and minimum/maximum zoom. Never copy the sender's raw CSS pixel offset, physical pixel coordinate, or zoom factor to another device.
+- For a point-only intent, frame a useful context radius around the point. For an object or selection, frame its map-space bounds with responsive padding. Clamp the resulting camera so the map cannot be flung out of view.
+- Do not emit focus intents for toolbar taps, property inspector changes, panel controls, cursor movement, or incidental touches. A gesture is classified once at pointer-down and only the completed eligible canvas action may publish focus.
+- If the user is actively panning/zooming locally, pause auto-follow immediately and preserve their personal camera. Show a compact Follow Focus control; resume only after an explicit user action or a clearly defined meeting-follow preference.
+- The sender's own camera must not jump just because they placed an object. Local editing remains immediate; other participants independently frame the focus.
+- If a focus region cannot fit at the device's minimum zoom, center the region and show the largest useful portion without violating map bounds.
+- On initial join, fit the full map first; then apply the latest valid shared focus if Follow Focus is enabled.
+
 ### 5.3 Avoid viewport ping-pong and multi-user conflicts
 
 - Do not broadcast every local camera animation frame to the database.
@@ -322,6 +336,29 @@ Preferred safe workflow:
 
 If the user later explicitly chooses an automatic “Export & Clear” preference, it must still require a deliberate confirmation for the current board and must not silently clear on a background export.
 
+### 8.1.1 Export failure, full device storage, and proof of save
+
+The export path must protect the shared plan if the device cannot save the image.
+
+1. Render the export locally and validate that the output Blob exists, has a non-zero size, uses an allowed image MIME type, and has the expected dimensions. Treat render/encoding errors, a tainted canvas, missing Blob, and zero-byte output as export failures.
+2. Prefer a supported native share flow with a File when available; otherwise use a normal download handoff. Keep the original board open and unchanged throughout.
+3. A browser generally cannot reliably inspect free space in the user's Gallery or prove that Android's download/share target actually persisted the file. Storage quota estimates for browser origin storage are not proof of Gallery capacity. Do not claim "saved to Gallery" merely because a Blob was generated or a share/download intent was launched.
+4. If rendering, file creation, download handoff, or sharing fails—or the user reports storage full—show a recoverable failure state with **Retry**, a lower-resolution/compressed export option, and the option to free device storage and retry. Never clear the shared board on any failure or uncertain outcome.
+5. After a successful handoff, ask the Owner to verify the file is visible in Gallery/Files and explicitly confirm before offering/starting Clear. The confirmation must be deliberate and tied to the current map/session and board generation.
+6. If the Owner cannot confirm the file exists, keep the shared board intact and allow another export attempt. A cancelled share sheet, dismissed download, or uncertain browser result is not a successful save confirmation.
+7. If the user explicitly chooses Clear without exporting, that remains a valid Owner decision after the destructive confirmation; do not block Clear by requiring an export.
+
+### 8.1.2 Export & Clear state machine
+
+Use a single explicit state flow to prevent race conditions:
+
+- `editing` → `exporting` → `export_handoff_ready` → `owner_save_confirmed` → `clear_confirming` → `clearing` → `cleared_new_generation`.
+- Any export error/cancel/storage-full result returns to `editing` with all shared board content intact.
+- Owner declining Clear after export returns to `editing`; the board and its server data remain available.
+- The Clear request carries the exact session/map ID and current board generation. If a new edit arrives before Clear commits, the server must either include it in the generation being cleared after Owner confirmation or reject the stale clear request and require reconfirmation; it must never silently clear a different/newer planning generation.
+- Disable duplicate Clear submissions while one transaction is in progress. The RPC must be idempotent so retries cannot create partial or repeated destructive side effects.
+- On successful clear, all online clients immediately render the empty new generation. Offline clients must discard/reject old-generation operations when they reconnect.
+
 ### 8.2 Clear Board behavior
 
 - The visible **Clear Board** action clears the shared planning for the selected map/session.
@@ -351,6 +388,19 @@ Database row deletion and object-storage blob deletion are not one atomic transa
 - Retry failures without blocking the new empty board.
 - Do not use broad bucket wipes or delete shared map assets.
 - Record cleanup completion/failure in minimal operational metadata, not in retained board content.
+
+### 8.3.1 No indefinite server archive when a meeting ends
+
+The shared board is a **live meeting workspace**, not a permanent server backup or archive.
+
+- While the meeting is active, keep the minimum durable board state required for live collaboration, reconnect, and session recovery.
+- When the meeting ends, mark the board as expired-pending-cleanup and start a bounded grace window so the Owner can still return and export if they have not done so. Recommended initial grace window: **24 hours** after meeting end; make the duration centrally configurable and verify it against actual product/session behavior before release.
+- Notify the Owner that the shared plan will be permanently cleared at the expiry deadline, and provide an Export action during the grace window. Do not extend the deadline silently through background reads or cursor activity.
+- At expiry, use a bounded scheduled cleanup worker to run the same idempotent atomic clear/generation invalidation path and enqueue referenced uploaded-image blobs for deletion. Batch cleanup to avoid spikes; do not poll every board continuously.
+- If the Owner manually clears earlier, delete the planning immediately through the atomic clear path; do not retain a hidden content backup, soft-deleted snapshot, undo archive, or recoverable server copy.
+- After cleanup, retain only the minimum non-content session/tombstone metadata needed for authorization, idempotency, cleanup retries, and stale-client rejection. Remove that metadata when its safety/operational retention window expires.
+- An export saved to the user's device is the independent copy. The server must not keep a second export archive unless the user later explicitly asks for a separate cloud-export feature.
+- Be transparent: if the Owner neither exports nor returns within the grace period, the plan is permanently deleted and cannot be restored from the server. The UI must warn before the deadline.
 
 ### 8.4 Fresh planning
 
