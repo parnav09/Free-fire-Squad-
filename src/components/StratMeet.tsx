@@ -284,13 +284,23 @@ export default function StratMeet({ teamId, userId, members, canEdit, isOwner, a
       setStatus("PNG export failed. Your local draft is still saved.");
       return;
     }
+    const file = new File([blob], `strat-meet-${map.id}.png`, { type: "image/png" });
+    if (navigator.share && navigator.canShare?.({ files: [file] })) {
+      try {
+        await navigator.share({ files: [file], title: `Strat Meet · ${map.name}` });
+        setStatus("High-resolution map is ready to save or share.");
+        return;
+      } catch (error) {
+        if (error instanceof Error && error.name === "AbortError") return;
+      }
+    }
     const url = URL.createObjectURL(blob);
     const link = document.createElement("a");
     link.href = url;
     link.download = `strat-meet-${map.id}.png`;
     link.click();
-    URL.revokeObjectURL(url);
-    setStatus("Full-map PNG exported with the complete original frame.");
+    window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+    setStatus("High-resolution PNG exported. On mobile, use the share sheet or Downloads to save it to your gallery.");
   }, [annotations, map]);
 
   useEffect(() => {
