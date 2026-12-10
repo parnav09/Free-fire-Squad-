@@ -216,6 +216,56 @@ BEGIN
   END IF;
 END $verify$;
 
+
+-- Distinct users can append edits to different objects; same-object stale edits conflict.
+SELECT set_config('request.jwt.claim.sub','10000000-0000-0000-0000-000000000001',false);
+SELECT public.strat_meet_append_operation_v2(
+  current_setting('test.selected_session_id')::uuid,
+  '30000000-0000-0000-0000-000000000020'::uuid,
+  '40000000-0000-0000-0000-000000000020'::uuid,
+  1, 1, 2, 'update', 'revision-pin', '{"label":"OWNER EDIT"}'::jsonb
+);
+SELECT set_config('request.jwt.claim.sub','10000000-0000-0000-0000-000000000002',false);
+DO $verify$
+BEGIN
+  PERFORM public.strat_meet_append_operation_v2(
+    current_setting('test.selected_session_id')::uuid,
+    '30000000-0000-0000-0000-000000000021'::uuid,
+    '40000000-0000-0000-0000-000000000021'::uuid,
+    1, 1, 2, 'update', 'revision-pin', '{"label":"STALE IGL EDIT"}'::jsonb
+  );
+  RAISE EXCEPTION 'same-object stale edit from second user was unexpectedly accepted';
+EXCEPTION WHEN serialization_failure THEN NULL;
+END $verify$;
+SELECT set_config('request.jwt.claim.sub','10000000-0000-0000-0000-000000000001',false);
+SELECT public.strat_meet_append_operation_v2(
+  current_setting('test.selected_session_id')::uuid,
+  '30000000-0000-0000-0000-000000000022'::uuid,
+  '40000000-0000-0000-0000-000000000022'::uuid,
+  1, 1, 0, 'create', 'owner-object',
+  '{"id":"owner-object","kind":"pin","label":"OWNER"}'::jsonb
+);
+SELECT set_config('request.jwt.claim.sub','10000000-0000-0000-0000-000000000002',false);
+SELECT public.strat_meet_append_operation_v2(
+  current_setting('test.selected_session_id')::uuid,
+  '30000000-0000-0000-0000-000000000023'::uuid,
+  '40000000-0000-0000-0000-000000000023'::uuid,
+  1, 1, 0, 'create', 'igl-object',
+  '{"id":"igl-object","kind":"pin","label":"IGL"}'::jsonb
+);
+DO $verify$
+BEGIN
+  PERFORM public.strat_meet_append_operation_v2(
+    current_setting('test.selected_session_id')::uuid,
+    '30000000-0000-0000-0000-000000000024'::uuid,
+    '40000000-0000-0000-0000-000000000024'::uuid,
+    1, 2, 0, 'create', 'wrong-generation',
+    '{"id":"wrong-generation","kind":"pin"}'::jsonb
+  );
+  RAISE EXCEPTION 'old-generation operation was unexpectedly accepted';
+EXCEPTION WHEN serialization_failure THEN NULL;
+END $verify$;
+
 -- Owner retains permanent operation authority even while the assigned IGL is Presenter.
 SELECT set_config('request.jwt.claim.sub','10000000-0000-0000-0000-000000000001',false);
 SELECT public.strat_meet_append_operation(
@@ -231,15 +281,15 @@ BEGIN
   SELECT count(*),max(operation_sequence) INTO v_count,v_seq
     FROM public.strat_meet_operations
     WHERE session_id=current_setting('test.selected_session_id')::uuid;
-  IF v_count <> 5 OR v_seq <> 5 THEN RAISE EXCEPTION 'Owner permanent edit permission failed'; END IF;
+  IF v_count <> 8 OR v_seq <> 8 THEN RAISE EXCEPTION 'Owner permanent edit permission failed'; END IF;
 END $verify$;
 
 -- Atomic checkpoint stores the snapshot and matching object revisions together.
 SELECT public.strat_meet_checkpoint_board(
   current_setting('test.selected_session_id')::uuid,
-  '[{"id":"op-pin-1","kind":"pin","x":0.45,"y":0.65,"label":"PLAN"},{"id":"revision-pin","kind":"pin","x":0.1,"y":0.2,"label":"UPDATED"},{"id":"owner-pin","kind":"pin","x":0.2,"y":0.3,"label":"HOLD"}]'::jsonb,
-  5, 1,
-  '{"op-pin-1":2,"revision-pin":2,"owner-pin":1}'::jsonb
+  '[{"id":"op-pin-1","kind":"pin","x":0.45,"y":0.65,"label":"PLAN"},{"id":"revision-pin","kind":"pin","x":0.1,"y":0.2,"label":"OWNER EDIT"},{"id":"owner-object","kind":"pin","label":"OWNER"},{"id":"igl-object","kind":"pin","label":"IGL"},{"id":"owner-pin","kind":"pin","x":0.2,"y":0.3,"label":"HOLD"}]'::jsonb,
+  8, 1,
+  '{"op-pin-1":2,"revision-pin":3,"owner-object":1,"igl-object":1,"owner-pin":1}'::jsonb
 );
 DO $verify$
 DECLARE v_checkpoint bigint; v_revisions jsonb; v_snapshot jsonb;
@@ -248,7 +298,7 @@ BEGIN
     INTO v_checkpoint,v_revisions,v_snapshot
     FROM public.strat_meet_live_state
     WHERE session_id=current_setting('test.selected_session_id')::uuid;
-  IF v_checkpoint<>5 OR v_revisions->>'revision-pin'<>'2' OR jsonb_array_length(v_snapshot)<>3 THEN
+  IF v_checkpoint<>8 OR v_revisions->>'revision-pin'<>'3' OR jsonb_array_length(v_snapshot)<>5 THEN
     RAISE EXCEPTION 'atomic operation checkpoint failed';
   END IF;
 END $verify$;
