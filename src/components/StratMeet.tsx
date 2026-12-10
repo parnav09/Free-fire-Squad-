@@ -524,40 +524,131 @@ export default function StratMeet({ teamId, userId, members, canEdit, isOwner, a
     }
     context.drawImage(source, 0, 0, canvas.width, canvas.height);
     const scale = canvas.width / 1000;
-    annotations.forEach((item) => {
+    for (const item of annotations) {
       const x = item.x * canvas.width;
       const y = item.y * canvas.height;
-      if (item.kind === "text") {
-        context.font = `700 ${Math.max(18, (item.fontSize ?? 14) * scale)}px Arial, sans-serif`;
-        const labelWidth = context.measureText(item.label).width;
-        const labelX = clamp(x + 14 * scale, 8 * scale, canvas.width - labelWidth - 8 * scale);
-        const labelY = clamp(y - 12 * scale, 20 * scale, canvas.height - 8 * scale);
-        context.lineWidth = Math.max(3, 4 * scale);
-        context.strokeStyle = "rgba(5, 8, 16, .92)";
-        context.fillStyle = "#f4fbff";
-        context.strokeText(item.label, labelX, labelY);
-        context.fillText(item.label, labelX, labelY);
-        return;
+      if (item.kind === "image" && item.imageData) {
+        const image = new Image();
+        image.src = item.imageData;
+        if (!image.complete) await new Promise<void>((resolve,reject)=>{ image.onload=()=>resolve(); image.onerror=()=>reject(new Error("An image could not be exported.")); });
+        const width = canvas.width * .12 * (item.size ?? 1);
+        const height = width * image.naturalHeight / Math.max(1,image.naturalWidth);
+        context.save();
+        context.translate(x,y);
+        context.rotate((item.rotation ?? 0) * Math.PI / 180);
+        context.drawImage(image,-width/2,-height/2,width,height);
+        context.restore();
+        continue;
       }
-      const radius = Math.max(12, 17 * scale * (item.kind === "player" ? item.size ?? 1 : 1));
+      if (item.kind === "route" || item.kind === "draw") {
+        const points = item.points ?? [];
+        if (points.length < 2) continue;
+        context.save();
+        context.beginPath();
+        context.moveTo(points[0].x*canvas.width,points[0].y*canvas.height);
+        for(let index=1;index<points.length;index++){
+          const previous=points[index-1],point=points[index];
+          if(item.variant==="orthogonal"){
+            context.lineTo(point.x*canvas.width,previous.y*canvas.height);
+            context.lineTo(point.x*canvas.width,point.y*canvas.height);
+          } else if(item.variant==="curved"){
+            context.quadraticCurveTo((previous.x+point.x)*canvas.width/2,(previous.y+point.y)*canvas.height/2-22*scale,point.x*canvas.width,point.y*canvas.height);
+          } else {
+            context.lineTo(point.x*canvas.width,point.y*canvas.height);
+          }
+        }
+        context.strokeStyle=item.color??"#72d8ee";
+        context.globalAlpha=item.opacity??1;
+        context.lineWidth=Math.max(2,(item.width??3)*scale);
+        context.lineCap="round";
+        context.lineJoin="round";
+        if(item.dash==="dashed")context.setLineDash([12*scale,8*scale]);
+        else if(item.dash==="dotted")context.setLineDash([2*scale,8*scale]);
+        else if(item.dash==="dash-dot")context.setLineDash([12*scale,6*scale,2*scale,6*scale]);
+        context.stroke();
+        if(item.kind==="route"&&item.arrowhead!==false){
+          const last=points[points.length-1],previous=points[points.length-2];
+          const angle=Math.atan2((last.y-previous.y)*canvas.height,(last.x-previous.x)*canvas.width);
+          const size=12*scale;
+          context.setLineDash([]);
+          context.beginPath();
+          context.moveTo(last.x*canvas.width,last.y*canvas.height);
+          context.lineTo(last.x*canvas.width-size*Math.cos(angle-.48),last.y*canvas.height-size*Math.sin(angle-.48));
+          context.lineTo(last.x*canvas.width-size*Math.cos(angle+.48),last.y*canvas.height-size*Math.sin(angle+.48));
+          context.closePath();
+          context.fillStyle=item.color??"#72d8ee";
+          context.fill();
+        }
+        context.restore();
+        continue;
+      }
+      if (item.kind === "shape" || item.kind === "zone") {
+        const points=item.points??[];
+        const first=points[0]??{x:item.x,y:item.y};
+        const second=points[1]??first;
+        const left=Math.min(first.x,second.x)*canvas.width;
+        const top=Math.min(first.y,second.y)*canvas.height;
+        const width=Math.max(1,Math.abs(second.x-first.x)*canvas.width);
+        const height=Math.max(1,Math.abs(second.y-first.y)*canvas.height);
+        context.save();
+        context.beginPath();
+        if(item.shape==="polygon"&&points.length>=3){
+          context.moveTo(points[0].x*canvas.width,points[0].y*canvas.height);
+          for(const point of points.slice(1))context.lineTo(point.x*canvas.width,point.y*canvas.height);
+          context.closePath();
+        } else if(item.shape==="rectangle"||item.shape==="rounded-rectangle"){
+          context.roundRect(left,top,width,height,item.shape==="rounded-rectangle"?12*scale:0);
+        } else if(item.shape==="triangle"){
+          context.moveTo(left+width/2,top);context.lineTo(left+width,top+height);context.lineTo(left,top+height);context.closePath();
+        } else {
+          context.ellipse((first.x+second.x)*canvas.width/2,(first.y+second.y)*canvas.height/2,Math.max(1,width/2),Math.max(1,height/2),0,0,Math.PI*2);
+        }
+        context.globalAlpha=item.opacity??.2;
+        context.fillStyle=item.fill??"#72d8ee";
+        context.fill();
+        context.globalAlpha=1;
+        context.strokeStyle=item.color??"#72d8ee";
+        context.lineWidth=Math.max(2,(item.width??3)*scale);
+        context.stroke();
+        context.restore();
+        continue;
+      }
+      if (item.kind === "text") {
+        context.save();
+        context.font = "700 " + Math.max(18,(item.fontSize??14)*scale) + "px Arial, sans-serif";
+        const labelWidth=context.measureText(item.label).width;
+        const labelX=clamp(x+14*scale,8*scale,canvas.width-labelWidth-8*scale);
+        const labelY=clamp(y-12*scale,20*scale,canvas.height-8*scale);
+        if(item.fill&&item.variant!=="plain"&&item.variant!=="heading"){
+          context.fillStyle=item.fill;context.fillRect(labelX-7*scale,labelY-20*scale,labelWidth+14*scale,28*scale);
+        }
+        context.lineWidth=Math.max(3,4*scale);
+        context.strokeStyle="rgba(5,8,16,.92)";
+        context.fillStyle=item.color??"#f4fbff";
+        context.strokeText(item.label,labelX,labelY);
+        context.fillText(item.label,labelX,labelY);
+        context.restore();
+        continue;
+      }
+      const radius=Math.max(12,17*scale*((item.kind==="player"||item.kind==="image")?item.size??1:1));
       context.beginPath();
-      context.arc(x, y, radius, 0, Math.PI * 2);
-      context.fillStyle = item.kind === "player" ? "#70d8ed" : item.pinType === "DANGER" ? "#ff8999" : item.pinType === "HOLD" ? "#9b86f4" : "#79d9b2";
+      context.arc(x,y,radius,0,Math.PI*2);
+      context.fillStyle=item.kind==="player"?"#70d8ed":item.kind==="marker"?(item.color??"#72d8ee"):item.pinType==="DANGER"?"#ff8999":item.pinType==="HOLD"?"#9b86f4":"#79d9b2";
       context.fill();
-      context.lineWidth = Math.max(2, 3 * scale);
-      context.strokeStyle = "#07101c";
+      context.lineWidth=Math.max(2,3*scale);
+      context.strokeStyle="#07101c";
       context.stroke();
-      const label = item.kind === "player" ? item.label : item.pinType ?? "PLAN";
-      context.font = `800 ${Math.max(13, 15 * scale)}px Arial, sans-serif`;
-      const labelWidth = context.measureText(label).width;
-      const labelX = clamp(x + radius + 7 * scale, 8 * scale, canvas.width - labelWidth - 8 * scale);
-      const labelY = clamp(y + 5 * scale, 20 * scale, canvas.height - 8 * scale);
-      context.lineWidth = Math.max(3, 4 * scale);
-      context.strokeStyle = "rgba(5, 8, 16, .94)";
-      context.fillStyle = "#ffffff";
-      context.strokeText(label, labelX, labelY);
-      context.fillText(label, labelX, labelY);
-    });
+      const label=item.kind==="player"?item.label:item.kind==="marker"?item.label:item.pinType??"PLAN";
+      context.font="800 "+Math.max(13,15*scale)+"px Arial, sans-serif";
+      const labelWidth=context.measureText(label).width;
+      const labelX=clamp(x+radius+7*scale,8*scale,canvas.width-labelWidth-8*scale);
+      const labelY=clamp(y+5*scale,20*scale,canvas.height-8*scale);
+      context.lineWidth=Math.max(3,4*scale);
+      context.strokeStyle="rgba(5,8,16,.94)";
+      context.fillStyle="#ffffff";
+      context.strokeText(label,labelX,labelY);
+      context.fillText(label,labelX,labelY);
+    }
     const blob = await new Promise<Blob | null>((resolve) => canvas.toBlob(resolve, "image/png"));
     if (!blob) {
       setStatus("PNG export failed. Your local draft is still saved.");
