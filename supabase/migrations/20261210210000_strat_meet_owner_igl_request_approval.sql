@@ -10,9 +10,8 @@ for select to authenticated using (
   or exists(select 1 from public.strat_meet_sessions s join public.teams t on t.id=s.team_id
     where s.id=session_id and t.owner_id=(select auth.uid()))
   or exists(select 1 from public.strat_meet_sessions s
-    join public.team_settings ts on ts.team_id=s.team_id and ts.setting_key='igl_user_id'
     join public.team_members tm on tm.team_id=s.team_id and tm.user_id=(select auth.uid()) and tm.status='active'
-    where s.id=session_id and ts.setting_value #>> '{}'=(select auth.uid())::text)
+    where s.id=session_id and s.assigned_igl_id=(select auth.uid()))
 );
 
 create or replace function public.strat_meet_resolve_presenter_request(p_request_id uuid,p_grant boolean)
