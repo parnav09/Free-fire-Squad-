@@ -110,6 +110,8 @@ export default function StratMeetLiveControls(props: Props) {
       confirmedProjectionRef.current=null;visibleProjectionRef.current=null;return;
     }
     const client=supabase,sessionId=session.id;
+    confirmedProjectionRef.current=null;visibleProjectionRef.current=null;pendingOperationsRef.current=[];setPendingOperationCount(0);
+    setHydrated(false);setOperationReady(false);setReadySessionId("");
     let disposed=false,hydratedOnce=false,syncing=false;
     const publish=(projection:Projection)=>{
       visibleProjectionRef.current=projection;suppressAnnotationEffectRef.current=true;onAnnotationsChangeRef.current(projection.objects);
