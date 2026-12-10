@@ -140,26 +140,26 @@ SELECT public.strat_meet_commit_camera(
 );
 
 -- Durable operation journal is independent of the legacy snapshot and camera sequences.
-SELECT public.strat_meet_append_operation(
+SELECT public.strat_meet_append_operation_v2(
   current_setting('test.selected_session_id')::uuid,
   '30000000-0000-0000-0000-000000000001'::uuid,
   '40000000-0000-0000-0000-000000000001'::uuid,
-  1, 1, 'create', 'op-pin-1',
+  1, 1, 0, 'create', 'op-pin-1',
   '{"id":"op-pin-1","kind":"pin","x":0.4,"y":0.6,"label":"PLAN","pinType":"PLAN"}'::jsonb
 );
 -- Replaying the same operation ID and client sequence is idempotent.
-SELECT public.strat_meet_append_operation(
+SELECT public.strat_meet_append_operation_v2(
   current_setting('test.selected_session_id')::uuid,
   '30000000-0000-0000-0000-000000000001'::uuid,
   '40000000-0000-0000-0000-000000000001'::uuid,
-  1, 1, 'create', 'op-pin-1',
+  1, 1, 0, 'create', 'op-pin-1',
   '{"id":"op-pin-1","kind":"pin","x":0.4,"y":0.6,"label":"PLAN","pinType":"PLAN"}'::jsonb
 );
-SELECT public.strat_meet_append_operation(
+SELECT public.strat_meet_append_operation_v2(
   current_setting('test.selected_session_id')::uuid,
   '30000000-0000-0000-0000-000000000002'::uuid,
   '40000000-0000-0000-0000-000000000001'::uuid,
-  2, 1, 'move', 'op-pin-1', '{"x":0.45,"y":0.65}'::jsonb
+  2, 1, 1, 'move', 'op-pin-1', '{"x":0.45,"y":0.65}'::jsonb
 );
 DO $verify$
 DECLARE v_ops bigint; v_op_seq bigint; v_checkpoint bigint; v_snapshot jsonb;
@@ -268,11 +268,11 @@ END $verify$;
 
 -- Owner retains permanent operation authority even while the assigned IGL is Presenter.
 SELECT set_config('request.jwt.claim.sub','10000000-0000-0000-0000-000000000001',false);
-SELECT public.strat_meet_append_operation(
+SELECT public.strat_meet_append_operation_v2(
   current_setting('test.selected_session_id')::uuid,
   '30000000-0000-0000-0000-000000000003'::uuid,
   '40000000-0000-0000-0000-000000000002'::uuid,
-  1, 1, 'create', 'owner-pin',
+  1, 1, 0, 'create', 'owner-pin',
   '{"id":"owner-pin","kind":"pin","x":0.2,"y":0.3,"label":"HOLD","pinType":"HOLD"}'::jsonb
 );
 DO $verify$
@@ -392,6 +392,63 @@ BEGIN
   IF v_revision<>2 THEN RAISE EXCEPTION 'object reorder revision was not persisted'; END IF;
 END $verify$;
 
+-- Locked state is reconstructed from the immutable checkpoint plus post-checkpoint journal changes.
+SELECT public.strat_meet_append_operation_v2(
+  current_setting('test.selected_session_id')::uuid,
+  '30000000-0000-0000-0000-000000000050'::uuid,
+  '40000000-0000-0000-0000-000000000050'::uuid,
+  1,1,0,'create','lock-object',
+  '{"id":"lock-object","kind":"pin","x":0.3,"y":0.4,"label":"LOCK TEST"}'::jsonb
+);
+SELECT public.strat_meet_append_operation_v2(
+  current_setting('test.selected_session_id')::uuid,
+  '30000000-0000-0000-0000-000000000051'::uuid,
+  '40000000-0000-0000-0000-000000000050'::uuid,
+  2,1,1,'update','lock-object','{"locked":true}'::jsonb
+);
+SELECT set_config('request.jwt.claim.sub','10000000-0000-0000-0000-000000000001',false);
+DO $verify$
+BEGIN
+  PERFORM public.strat_meet_append_operation_v2(
+    current_setting('test.selected_session_id')::uuid,
+    '30000000-0000-0000-0000-000000000052'::uuid,
+    '40000000-0000-0000-0000-000000000052'::uuid,
+    1,1,2,'update','lock-object','{"label":"OWNER MUST NOT BYPASS LOCK"}'::jsonb
+  );
+  RAISE EXCEPTION 'locked object update was unexpectedly accepted';
+EXCEPTION WHEN insufficient_privilege THEN NULL;
+END $verify$;
+SELECT public.strat_meet_append_operation_v2(
+  current_setting('test.selected_session_id')::uuid,
+  '30000000-0000-0000-0000-000000000053'::uuid,
+  '40000000-0000-0000-0000-000000000053'::uuid,
+  1,1,2,'update','lock-object','{"locked":false}'::jsonb
+);
+SELECT set_config('request.jwt.claim.sub','10000000-0000-0000-0000-000000000002',false);
+SELECT public.strat_meet_append_operation_v2(
+  current_setting('test.selected_session_id')::uuid,
+  '30000000-0000-0000-0000-000000000054'::uuid,
+  '40000000-0000-0000-0000-000000000054'::uuid,
+  1,1,3,'update','lock-object','{"label":"UNLOCKED EDIT ACCEPTED"}'::jsonb
+);
+DO $verify$
+DECLARE v_revision bigint; v_label text; v_locked boolean;
+BEGIN
+  SELECT object_revision INTO v_revision FROM public.strat_meet_operations
+  WHERE session_id=current_setting('test.selected_session_id')::uuid AND object_id='lock-object'
+  ORDER BY operation_sequence DESC LIMIT 1;
+  SELECT coalesce((o.payload->>'locked')::boolean,false) INTO v_locked
+  FROM public.strat_meet_operations o
+  WHERE o.session_id=current_setting('test.selected_session_id')::uuid
+    AND o.object_id='lock-object' AND o.payload ? 'locked'
+  ORDER BY o.operation_sequence DESC LIMIT 1;
+  SELECT payload->>'label' INTO v_label FROM public.strat_meet_operations
+  WHERE session_id=current_setting('test.selected_session_id')::uuid AND object_id='lock-object'
+  ORDER BY operation_sequence DESC LIMIT 1;
+  IF v_revision<>4 OR v_locked OR v_label<>'UNLOCKED EDIT ACCEPTED' THEN
+    RAISE EXCEPTION 'locked-object state did not persist or unlock did not restore editing';
+  END IF;
+END $verify$;
 
 -- Simulate the trusted server-side Clear/generation transition as the database owner.
 -- Direct client writes remain denied; all following journal operations run again as authenticated.
@@ -421,11 +478,11 @@ END $verify$;
 SELECT set_config('request.jwt.claim.sub','10000000-0000-0000-0000-000000000003',false);
 DO $verify$
 BEGIN
-  PERFORM public.strat_meet_append_operation(
+  PERFORM public.strat_meet_append_operation_v2(
     current_setting('test.selected_session_id')::uuid,
     '30000000-0000-0000-0000-000000000004'::uuid,
     '40000000-0000-0000-0000-000000000003'::uuid,
-    1, 1, 'create', 'viewer-pin',
+    1, 1, 0, 'create', 'viewer-pin',
     '{"id":"viewer-pin","kind":"pin","x":0.3,"y":0.3,"label":"PLAN","pinType":"PLAN"}'::jsonb
   );
   RAISE EXCEPTION 'Viewer operation append unexpectedly accepted';
