@@ -476,9 +476,19 @@ SELECT public.strat_meet_append_operation_v2(
   1,1,0,'create','tool-access-pin',
   '{"id":"tool-access-pin","kind":"pin","x":0.4,"y":0.4,"label":"GRANTED EDITOR"}'::jsonb
 );
+SELECT set_config('realtime.topic','strat-meet:' || current_setting('test.selected_session_id')::uuid,false);
+INSERT INTO realtime.messages(extension,topic,payload)
+VALUES('broadcast',current_setting('realtime.topic'),'{"event":"board_cursor"}'::jsonb);
 SELECT set_config('request.jwt.claim.sub','10000000-0000-0000-0000-000000000001',false);
 SELECT public.strat_meet_set_tool_access(current_setting('test.selected_session_id')::uuid,'10000000-0000-0000-0000-000000000003'::uuid,false);
 SELECT set_config('request.jwt.claim.sub','10000000-0000-0000-0000-000000000003',false);
+DO $verify$
+BEGIN
+  INSERT INTO realtime.messages(extension,topic,payload)
+  VALUES('broadcast','strat-meet:' || current_setting('test.selected_session_id')::uuid,'{"event":"board_focus"}'::jsonb);
+  RAISE EXCEPTION 'revoked editor focus broadcast was unexpectedly accepted';
+EXCEPTION WHEN insufficient_privilege THEN NULL;
+END $verify$;
 DO $verify$
 BEGIN
   IF public.strat_meet_can_edit_board(current_setting('test.selected_session_id')::uuid) THEN
