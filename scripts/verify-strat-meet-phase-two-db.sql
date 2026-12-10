@@ -177,6 +177,45 @@ BEGIN
   END IF;
 END $verify$;
 
+
+-- Per-object optimistic revisions: create, update, and stale concurrent update conflict.
+SELECT public.strat_meet_append_operation_v2(
+  current_setting('test.selected_session_id')::uuid,
+  '30000000-0000-0000-0000-000000000010'::uuid,
+  '40000000-0000-0000-0000-000000000010'::uuid,
+  1, 1, 0, 'create', 'revision-pin',
+  '{"id":"revision-pin","kind":"pin","x":0.1,"y":0.2,"label":"START"}'::jsonb
+);
+SELECT public.strat_meet_append_operation_v2(
+  current_setting('test.selected_session_id')::uuid,
+  '30000000-0000-0000-0000-000000000011'::uuid,
+  '40000000-0000-0000-0000-000000000010'::uuid,
+  2, 1, 1, 'update', 'revision-pin', '{"label":"UPDATED"}'::jsonb
+);
+DO $verify$
+BEGIN
+  PERFORM public.strat_meet_append_operation_v2(
+    current_setting('test.selected_session_id')::uuid,
+    '30000000-0000-0000-0000-000000000012'::uuid,
+    '40000000-0000-0000-0000-000000000010'::uuid,
+    3, 1, 1, 'update', 'revision-pin', '{"label":"STALE"}'::jsonb
+  );
+  RAISE EXCEPTION 'stale object revision was unexpectedly accepted';
+EXCEPTION WHEN serialization_failure THEN NULL;
+END $verify$;
+DO $verify$
+DECLARE v_revision bigint; v_label text;
+BEGIN
+  SELECT o.object_revision,o.payload->>'label' INTO v_revision,v_label
+  FROM public.strat_meet_operations o
+  WHERE o.session_id=current_setting('test.selected_session_id')::uuid
+    AND o.object_id='revision-pin'
+  ORDER BY o.operation_sequence DESC LIMIT 1;
+  IF v_revision<>2 OR v_label<>'UPDATED' THEN
+    RAISE EXCEPTION 'per-object revision did not advance deterministically';
+  END IF;
+END $verify$;
+
 -- Owner retains permanent operation authority even while the assigned IGL is Presenter.
 SELECT set_config('request.jwt.claim.sub','10000000-0000-0000-0000-000000000001',false);
 SELECT public.strat_meet_append_operation(
