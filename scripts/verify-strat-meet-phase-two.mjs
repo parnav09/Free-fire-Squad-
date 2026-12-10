@@ -46,7 +46,10 @@ test("Live workspace covers meeting lifecycle, presenter handover, recovery and 
   for (const label of ["Create Meeting", "Take Over", "Request to Present", "Accept", "Decline", "End Meeting", "Open Active Map"]) {
     assert.ok(ui.includes(label), "Missing live control: " + label);
   }
-  assert.match(ui, /bufferedEvent/);
+  assert.match(ui, /loadStratMeetOperations/);
+  assert.match(ui, /replayBoardOperations/);
+  assert.match(ui, /operationReady/);
+  assert.match(ui, /checkpointStratMeetBoard/);
   assert.match(ui, /session.map_id!==mapId/);
   assert.match(ui, /loadStratMeetState/);
   assert.match(ui, /heartbeatStratMeet/);
