@@ -46,6 +46,7 @@ test("Assigned players can heartbeat and commit while Owner/IGL retain meeting c
  assert.match(sql,/current_presenter_id=auth\.uid\(\)/);
  assert.match(sql,/team_members tm where tm\.team_id=s\.team_id and tm\.user_id=auth\.uid\(\) and tm\.status='active'/);
  assert.match(sql,/create or replace function public\.strat_meet_commit_board/);
+ assert.match(sql,/create or replace function public\.strat_meet_commit_camera/);
 });
 
 test("Players can request Presenter access and only Owner/assigned IGL can resolve requests",async()=>{
