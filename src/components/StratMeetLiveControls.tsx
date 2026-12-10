@@ -227,7 +227,8 @@ export default function StratMeetLiveControls(props: Props) {
     try{
       const clientKey=`squad-os:strat-meet:client:v1:${teamId}:${userId}`;
       clientIdRef.current=window.localStorage.getItem(clientKey)??crypto.randomUUID();window.localStorage.setItem(clientKey,clientIdRef.current);
-      pendingOperationsRef.current=readPendingOperationQueue(window.localStorage,operationStorageKey);\n      setPendingOperationCount(pendingOperationsRef.current.length);
+      pendingOperationsRef.current=readPendingOperationQueue(window.localStorage,operationStorageKey);
+      setPendingOperationCount(pendingOperationsRef.current.length);
       const sequenceKey=`squad-os:strat-meet:client-seq:v1:${sessionId}:${clientIdRef.current}`;
       clientSequenceRef.current=Math.max(Number(window.localStorage.getItem(sequenceKey))||0,pendingOperationsRef.current.reduce((max,item)=>Math.max(max,item.operation.client_sequence),0));
     }catch{clientIdRef.current=crypto.randomUUID();}
