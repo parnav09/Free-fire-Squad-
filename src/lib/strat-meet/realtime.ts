@@ -136,6 +136,18 @@ export async function commitStratMeetBoard(
   return unwrap({ data: data as StratMeetLiveState | null, error });
 }
 
+export async function assignStratMeetPresenter(
+  client: SupabaseClient,
+  sessionId: string,
+  targetPresenterId: string,
+): Promise<StratMeetSession> {
+  const { data, error } = await client.rpc("strat_meet_assign_presenter", {
+    p_session_id: sessionId,
+    p_target_presenter_id: targetPresenterId,
+  });
+  return unwrap({ data: data as StratMeetSession | null, error });
+}
+
 export async function takeoverStratMeet(
   client: SupabaseClient,
   sessionId: string,
