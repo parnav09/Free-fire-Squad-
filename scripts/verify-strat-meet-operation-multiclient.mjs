@@ -51,8 +51,19 @@ try{
     const before=window.__projection.objects,after=before.map(item=>item.id==="pin-b"?{...item,label:"B from user B"}:item);
     return window.__ops.diffBoardObjects(before,after,window.__projection.revisions,{sessionId:"s",actorId:"user-b",clientId:"client-b",firstClientSequence:1,boardGeneration:1})[0].operation;
   });
+  const optimisticB=await pageB.evaluate(op=>{
+    const pending={created_at:Date.now(),operation:op};
+    const preview=window.__ops.applyOptimisticOperations(window.__projection,[pending]);
+    return preview.objects.find(item=>item.id==="pin-b")?.label;
+  },editB);
+  assert.equal(optimisticB,"B from user B","The originating client must render its optimistic edit before acknowledgement.");
   const rowB=await pageB.evaluate(op=>window.appendOperation(op),editB);
   assert.equal(rowB.operation_sequence,2);
+  await pageB.evaluate(row=>{
+    const replay=window.__ops.replayBoardOperations(window.__projection,[row]);
+    if(replay.status!=="complete")throw new Error("browser_origin_ack_replay_"+replay.status);
+    window.__projection=replay.projection;
+  },rowB);
   await pageA.waitForFunction(()=>window.__projection?.lastSequence===2);
   const boardA=await pageA.evaluate(()=>window.__projection.objects);
   const boardB=await pageB.evaluate(()=>window.__projection.objects);
