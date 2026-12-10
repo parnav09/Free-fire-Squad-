@@ -233,6 +233,26 @@ BEGIN
     WHERE session_id=current_setting('test.selected_session_id')::uuid;
   IF v_count <> 5 OR v_seq <> 5 THEN RAISE EXCEPTION 'Owner permanent edit permission failed'; END IF;
 END $verify$;
+
+-- Atomic checkpoint stores the snapshot and matching object revisions together.
+SELECT public.strat_meet_checkpoint_board(
+  current_setting('test.selected_session_id')::uuid,
+  '[{"id":"op-pin-1","kind":"pin","x":0.45,"y":0.65,"label":"PLAN"},{"id":"revision-pin","kind":"pin","x":0.1,"y":0.2,"label":"UPDATED"},{"id":"owner-pin","kind":"pin","x":0.2,"y":0.3,"label":"HOLD"}]'::jsonb,
+  5, 1,
+  '{"op-pin-1":2,"revision-pin":2,"owner-pin":1}'::jsonb
+);
+DO $verify$
+DECLARE v_checkpoint bigint; v_revisions jsonb; v_snapshot jsonb;
+BEGIN
+  SELECT checkpoint_operation_sequence,object_revisions,snapshot
+    INTO v_checkpoint,v_revisions,v_snapshot
+    FROM public.strat_meet_live_state
+    WHERE session_id=current_setting('test.selected_session_id')::uuid;
+  IF v_checkpoint<>5 OR v_revisions->>'revision-pin'<>'2' OR jsonb_array_length(v_snapshot)<>3 THEN
+    RAISE EXCEPTION 'atomic operation checkpoint failed';
+  END IF;
+END $verify$;
+
 DO $verify$
 DECLARE v_camera jsonb;
 BEGIN
