@@ -8,7 +8,7 @@ LANGUAGE sql STABLE
 AS $$ SELECT nullif(current_setting('request.jwt.claim.sub', true), '')::uuid $$;
 
 CREATE SCHEMA realtime;
-CREATE TABLE realtime.messages (extension text NOT NULL, topic text NOT NULL);
+CREATE TABLE realtime.messages (extension text NOT NULL, topic text NOT NULL, payload jsonb NOT NULL DEFAULT '{}'::jsonb);
 ALTER TABLE realtime.messages ENABLE ROW LEVEL SECURITY;
 CREATE FUNCTION realtime.topic() RETURNS text
 LANGUAGE sql STABLE
