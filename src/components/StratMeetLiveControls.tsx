@@ -18,7 +18,7 @@ type Props = {
   isOwner: boolean;
   assignedIglId: string | null;
   canPresent: boolean;
-  onPresenterStateChange: (active: boolean, presenter: boolean, mapMatches: boolean) => void;
+  onBoardAccessStateChange: (active: boolean, editor: boolean, mapMatches: boolean) => void;
   onOpenMap: (mapId: string) => void;
   mapId: string;
   members: Member[];
@@ -29,7 +29,7 @@ type Props = {
 };
 
 export default function StratMeetLiveControls(props: Props) {
-  const { teamId,userId,displayName,isOwner,assignedIglId,canPresent,onPresenterStateChange,onOpenMap,mapId,members,annotations,onAnnotationsChange,camera,onCameraChange }=props;
+  const { teamId,userId,displayName,isOwner,assignedIglId,canPresent,onBoardAccessStateChange,onOpenMap,mapId,members,annotations,onAnnotationsChange,camera,onCameraChange }=props;
   const onAnnotationsChangeRef=useRef(onAnnotationsChange);
   useEffect(()=>{onAnnotationsChangeRef.current=onAnnotationsChange;},[onAnnotationsChange]);
   const [session,setSession]=useState<StratMeetSession|null>(null);
@@ -94,7 +94,7 @@ export default function StratMeetLiveControls(props: Props) {
   },[session?.id,session?.map_id,mapId,isController]);
   useEffect(()=>{const timer=window.setInterval(()=>setClockNow(Date.now()),1000);return()=>window.clearInterval(timer);},[]);
   useEffect(()=>{if(session&&!isPresenter){queuedSnapshotRef.current=null;if(commitTimerRef.current)window.clearTimeout(commitTimerRef.current);}},[session?.id,session?.current_presenter_id,isPresenter]);
-  useEffect(()=>{onPresenterStateChange(!!session,canEditBoard,!!session&&session.map_id===mapId);},[session?.id,session?.map_id,mapId,canEditBoard,onPresenterStateChange]);
+  useEffect(()=>{onBoardAccessStateChange(!!session,canEditBoard,!!session&&session.map_id===mapId);},[session?.id,session?.map_id,mapId,canEditBoard,onBoardAccessStateChange]);
   const canRequestPresenter=!!session && session.map_id===mapId && !isPresenter && !isController && members.some(member=>member.user_id===userId);
   const presenterName=useMemo(()=>members.find(m=>m.user_id===session?.current_presenter_id)?.display_name ??
     (session?.current_presenter_id===userId?displayName:"Team Presenter"),[members,session?.current_presenter_id,userId,displayName]);
@@ -284,7 +284,7 @@ export default function StratMeetLiveControls(props: Props) {
         if(!allowed){
           setOperationReady(false);
           if(pendingOperationsRef.current.length){
-            try{window.localStorage.setItem(recoveryStorageKey,JSON.stringify({sessionId,generation:boardGenerationRef.current,baseAnnotations:confirmedProjectionRef.current?.objects??[],annotations:onAnnotationsChangeRef.current}));}catch{}
+            try{window.localStorage.setItem(recoveryStorageKey,JSON.stringify({sessionId,generation:boardGenerationRef.current,baseAnnotations:confirmedProjectionRef.current?.objects??[],annotations:visibleProjectionRef.current?.objects??confirmedProjectionRef.current?.objects??[]}));}catch{}
             operationConflictRef.current=true;setOperationConflict(true);
             setNotice("Tool Access was revoked. Unsent edits are preserved for recovery and will not be replayed.");
           }else{setOperationConflict(false);setNotice("Tool Access was revoked. The shared board is now read-only.");}
