@@ -22,14 +22,19 @@ test("durable operation migration preserves legacy snapshot and camera sequences
   assert.match(sql, /s\.current_presenter_id = auth\.uid\(\)/);
 });
 
-test("operation journal is RLS-readable but cannot be mutated directly", async () => {
+test("operation journal is RLS-readable and clients can only append through the revision-checked RPC", async () => {
   const sql = await read("../supabase/migrations/20261211010000_strat_meet_durable_operations.sql");
+  const lockMigration = await read("../supabase/migrations/20261211120000_strat_meet_locked_object_enforcement.sql");
   assert.match(sql, /enable row level security/);
   assert.match(sql, /revoke all on public\.strat_meet_operations from public, anon, authenticated/);
   assert.match(sql, /grant select on public\.strat_meet_operations to authenticated/);
   assert.match(sql, /for select to authenticated using/);
   assert.match(sql, /revoke all on function public\.strat_meet_append_operation/);
-  assert.match(sql, /grant execute on function public\.strat_meet_append_operation/);
+  assert.match(lockMigration, /revoke all on function public\.strat_meet_append_operation\([^;]+from public,anon,authenticated/);
+  assert.match(lockMigration, /grant execute on function public\.strat_meet_append_operation_v2/);
+  assert.match(lockMigration, /board_object_locked/);
+  assert.match(lockMigration, /operation_checkpoint_snapshot/);
+  assert.match(lockMigration, /checkpoint_operation_sequence/);
   assert.match(sql, /board_operation/);
 });
 
@@ -137,4 +142,12 @@ test("live editor lifecycle uses session-scoped recovery, safe rebase and missed
  assert.match(styles,/white-space:\s*pre-wrap/);
  assert.match(controls,/\.strat-live-actions \.strat-live-end-button/);
  assert.doesNotMatch(controls,/\.strat-live-actions button:last-child/);
+});
+
+test("disposable database exercises locked-object rejection and authorized unlock",async()=>{
+ const sql=await read("../scripts/verify-strat-meet-phase-two-db.sql");
+ assert.match(sql,/Locked state is reconstructed from the immutable checkpoint/);
+ assert.match(sql,/board_object_locked/);
+ assert.match(sql,/OWNER MUST NOT BYPASS LOCK/);
+ assert.match(sql,/UNLOCKED EDIT ACCEPTED/);
 });
