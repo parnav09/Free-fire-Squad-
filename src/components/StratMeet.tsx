@@ -428,6 +428,8 @@ export default function StratMeet({ teamId, userId, members, canEdit, isOwner, a
     setMap(nextMap);
     setScreen("workstation");
     setTool("select");
+    setSelectedId(null);setSelectedIds([]);
+    undoStackRef.current=[];redoStackRef.current=[];
   }, []);
 
   const addAnnotation = useCallback((event: React.PointerEvent<HTMLDivElement>) => {
@@ -770,10 +772,10 @@ export default function StratMeet({ teamId, userId, members, canEdit, isOwner, a
       if(!target?.closest(".strat-map-viewport"))return;
       if((event.ctrlKey||event.metaKey)&&event.key.toLowerCase()==="z"){event.preventDefault();if(event.shiftKey)redoAnnotations();else undoAnnotations();return;}
       if((event.ctrlKey||event.metaKey)&&event.key.toLowerCase()==="y"){event.preventDefault();redoAnnotations();return;}
-      if((event.ctrlKey||event.metaKey)&&event.key.toLowerCase()==="c"){event.preventDefault();clipboardRef.current=annotations.filter((item)=>selectedIds.includes(item.id)).map((item)=>({...item,points:item.points?.map((point)=>({...point}))}));return;}
-      if((event.ctrlKey||event.metaKey)&&event.key.toLowerCase()==="v"){event.preventDefault();if(canEditCanvas&&clipboardRef.current.length){const copies=clipboardRef.current.map((item)=>({...item,id:makeId(),x:clamp(item.x+.025,0,1),y:clamp(item.y+.025,0,1),label:(item.label+" copy").slice(0,48),points:item.points?.map((point)=>({x:clamp(point.x+.025,0,1),y:clamp(point.y+.025,0,1)}))}));commitAnnotations((items)=>[...items,...copies]);setSelectedId(copies[0].id);setSelectedIds(copies.map((item)=>item.id));}return;}
-      if((event.ctrlKey||event.metaKey)&&event.key.toLowerCase()==="d"){event.preventDefault();if(selected&&canEditCanvas){const copy:Annotation={...selected,id:makeId(),x:clamp(selected.x+.025,0,1),y:clamp(selected.y+.025,0,1),label:(selected.label+" copy").slice(0,48),points:selected.points?.map((point)=>({x:clamp(point.x+.025,0,1),y:clamp(point.y+.025,0,1)}))};commitAnnotations((items)=>[...items,copy]);setSelectedId(copy.id);setSelectedIds([copy.id]);}return;}
-      if(event.key==="Delete"||event.key==="Backspace"){if(selectedIds.length&&canEditCanvas){event.preventDefault();commitAnnotations((items)=>items.filter((item)=>!selectedIds.includes(item.id)));setSelectedId(null);setSelectedIds([]);}else if(selected&&canEditCanvas){event.preventDefault();commitAnnotations((items)=>items.filter((item)=>item.id!==selected.id));setSelectedId(null);setSelectedIds([]);}return;}
+      if((event.ctrlKey||event.metaKey)&&event.key.toLowerCase()==="c"){event.preventDefault();clipboardRef.current=annotations.filter((item)=>selectedIds.includes(item.id)&&!item.locked).map((item)=>({...item,points:item.points?.map((point)=>({...point}))}));return;}
+      if((event.ctrlKey||event.metaKey)&&event.key.toLowerCase()==="v"){event.preventDefault();if(canEditCanvas&&clipboardRef.current.length){const copies=duplicateTacticalObjects(clipboardRef.current,clipboardRef.current.map(item=>item.id),makeId,.025) as Annotation[];if(copies.length){commitAnnotations((items)=>[...items,...copies]);setSelectedId(copies[0].id);setSelectedIds(copies.map(item=>item.id));}}return;}
+      if((event.ctrlKey||event.metaKey)&&event.key.toLowerCase()==="d"){event.preventDefault();duplicateSelected();return;}
+      if(event.key==="Delete"||event.key==="Backspace"){if(selectedIds.length&&canEditCanvas){event.preventDefault();removeSelected();}return;}
       if(event.key==="Escape"){setRouteDraft([]);setShapeDraft([]);setSelectedId(null);setSelectedIds([]);setMoreToolsOpen(false);setTool("select");return;}
       const shortcuts:Record<string,Tool>={v:"select",h:"pan",r:"route",p:"draw",b:"brush",u:"highlighter",a:"arrow",s:"shape",z:"zone",m:"marker",i:"image",t:"text",e:"eraser"};
       const next=shortcuts[event.key.toLowerCase()];
@@ -818,10 +820,14 @@ export default function StratMeet({ teamId, userId, members, canEdit, isOwner, a
   };
 
   const removeSelected = () => {
-    if (!selected || !canEditCanvas) return;
-    if(selected.locked){setStatus("Unlock this object before removing it.");return;}
-    commitAnnotations((current) => current.filter((item) => item.id !== selected.id));
-    setSelectedId(null);setSelectedIds((current)=>current.filter(id=>id!==selected.id));
+    if (!canEditCanvas) return;
+    const ids=selectedIds.length?selectedIds:(selected?[selected.id]:[]);
+    const removable=annotations.filter(item=>ids.includes(item.id)&&!item.locked).map(item=>item.id);
+    if(!removable.length){setStatus("Unlock the selected object before removing it.");return;}
+    commitAnnotations((current) => current.filter((item) => !removable.includes(item.id)));
+    setSelectedIds(current=>current.filter(id=>!removable.includes(id)));
+    setSelectedId(current=>removable.includes(current??"")?null:current);
+    if(removable.length<ids.length)setStatus("Unlocked objects removed. Locked objects were preserved.");
   };
   const duplicateSelected = () => {
     if (!canEditCanvas) return;
@@ -1118,7 +1124,7 @@ export default function StratMeet({ teamId, userId, members, canEdit, isOwner, a
         <aside className="strat-properties">
           <div className="strat-panel-heading"><span className="strat-kicker">TOOL SETTINGS</span><strong>{selected ? (selectedIds.length>1?selectedIds.length+" selected":"Selected item") : "Add to map"}</strong></div>
           <label className="strat-multiselect-toggle"><input type="checkbox" checked={multiSelectMode} onChange={(event)=>{setMultiSelectMode(event.target.checked);if(!event.target.checked&&selectedId)setSelectedIds([selectedId]);}}/> Multi-select</label>
-          {selectedIds.length>1 && <div className="strat-object-actions strat-selection-actions"><button type="button" onClick={groupSelected}>Group</button><button type="button" onClick={ungroupSelected}>Ungroup</button><button type="button" onClick={()=>alignSelected("x","start")}>Align left</button><button type="button" onClick={()=>alignSelected("y","start")}>Align top</button><button type="button" onClick={()=>distributeSelected("x")}>Distribute X</button><button type="button" onClick={()=>distributeSelected("y")}>Distribute Y</button><button type="button" onClick={()=>moveSelectedStack(-1)}>Send backward</button><button type="button" onClick={()=>moveSelectedStack(1)}>Bring forward</button><button type="button" onClick={()=>rotateSelected(-15)}>Rotate −15°</button><button type="button" onClick={()=>rotateSelected(15)}>Rotate +15°</button></div>}
+          {selectedIds.length>1 && <div className="strat-object-actions strat-selection-actions"><button type="button" onClick={()=>{const picked=annotations.filter(item=>selectedIds.includes(item.id));const unlock=picked.length>0&&picked.every(item=>item.locked);commitAnnotations(items=>items.map(item=>selectedIds.includes(item.id)?{...item,locked:!unlock}:item));setStatus(unlock?"Selected objects unlocked.":"Selected objects locked.");}}>{annotations.filter(item=>selectedIds.includes(item.id)).every(item=>item.locked)?"Unlock all":"Lock selected"}</button><button type="button" onClick={groupSelected}>Group</button><button type="button" onClick={ungroupSelected}>Ungroup</button><button type="button" onClick={()=>alignSelected("x","start")}>Align left</button><button type="button" onClick={()=>alignSelected("y","start")}>Align top</button><button type="button" onClick={()=>distributeSelected("x")}>Distribute X</button><button type="button" onClick={()=>distributeSelected("y")}>Distribute Y</button><button type="button" onClick={()=>moveSelectedStack(-1)}>Send backward</button><button type="button" onClick={()=>moveSelectedStack(1)}>Bring forward</button><button type="button" onClick={()=>rotateSelected(-15)}>Rotate −15°</button><button type="button" onClick={()=>rotateSelected(15)}>Rotate +15°</button></div>}
           {tool === "pin" && <div className="strat-control-group"><label htmlFor="strat-pin-type">Pin type</label><select id="strat-pin-type" value={pinType} onChange={(event) => setPinType(event.target.value as typeof pinType)}><option value="PLAN">Plan</option><option value="HOLD">Hold</option><option value="DANGER">Danger</option></select><small>Choose Pin, then tap the map.</small></div>}
           {tool === "player" && <div className="strat-control-group"><label htmlFor="strat-player">Team player</label><select id="strat-player" value={selectedPlayerId} onChange={(event) => setSelectedPlayerId(event.target.value)}><option value="">Choose player</option>{sortedMembers.map((member) => <option key={member.user_id} value={member.user_id}>{member.player_number ? `P${member.player_number} · ` : ""}{member.display_name}</option>)}</select><small>Choose Player, then tap their map position.</small></div>}
           {tool === "text" && <div className="strat-control-group"><label htmlFor="strat-text">Text label</label><textarea id="strat-text" value={textDraft} maxLength={180} onChange={(event) => setTextDraft(event.target.value)} placeholder="Write a map note…" rows={3}/><label>Text style<select value={textVariant} onChange={(event)=>setTextVariant(event.target.value)}><option value="plain">Plain text</option><option value="heading">Heading</option><option value="instruction">Numbered instruction</option><option value="callout">Callout bubble</option><option value="sticky">Sticky note</option></select></label><label>Text color<input type="color" value={objectColor} onChange={(event)=>setObjectColor(event.target.value)}/></label><label>Background<input type="color" value={fillColor} onChange={(event)=>setFillColor(event.target.value)}/></label><small>{textDraft.length}/180 · Choose Text, then tap the map.</small></div>}
