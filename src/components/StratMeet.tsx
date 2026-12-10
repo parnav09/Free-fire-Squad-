@@ -1174,6 +1174,14 @@ export default function StratMeet({ teamId, userId, members, canEdit, isOwner, a
                     {item.kind === "image" ? <img className="strat-image-marker" src={item.imageData} alt={item.imageAlt ?? item.label} draggable={false}/> : item.kind === "text" ? <span className={`strat-text-marker strat-text-${item.variant??"plain"}`} style={{ fontSize: `${item.fontSize ?? 14}px`, color:item.color??"#f4fbff", background:item.variant==="plain"||item.variant==="heading"?"transparent":item.fill??"rgba(7,16,28,.88)" }}>{item.label}</span> : item.kind === "player" ? (() => { const member = members.find((candidate) => candidate.user_id === item.playerId); const playerTag = member?.player_number ? `P${member.player_number}` : item.label.slice(0, 1).toUpperCase(); return <><i className="strat-player-token">{playerTag}</i>{playerLabelVisibleId === item.id && <span className="strat-player-name" title={item.label}>{item.label}</span>}</>; })() : <><i className={`strat-pin-symbol pin-symbol-${(item.pinType ?? "PLAN").toLowerCase()}`} aria-hidden="true">{item.kind === "marker" ? (item.variant === "start" ? "S" : item.variant === "destination" ? "D" : "◆") : item.pinType === "HOLD" ? "⬟" : item.pinType === "DANGER" ? "⚠" : "⚑"}</i><span className="strat-pin-caption">{item.kind === "marker" ? item.label : item.pinType === "HOLD" ? "Hold" : item.pinType === "DANGER" ? "Danger" : "Plan"}</span></>}
                   </button>
                 ))}
+                {ephemeralEvents.filter(event=>event.event_type==="cursor"||event.event_type==="focus").map(event=>{
+                  const hue=event.player_number?((event.player_number*67)%360):190;
+                  return <div key={event.event_id} className={"strat-live-pointer strat-live-pointer-"+event.event_type} style={{left:String(event.x*100)+"%",top:String(event.y*100)+"%",borderColor:"hsl("+hue+" 86% 68%)",color:"hsl("+hue+" 86% 74%)"}} aria-label={event.display_name+" shared "+event.event_type}>
+                    {event.event_type==="cursor"?<span className="strat-live-cursor-glyph">✛</span>:<span className="strat-live-focus-ring"/>}
+                    <span className="strat-live-pointer-name">{event.player_number?"P"+event.player_number+" · ":""}{event.display_name}</span>
+                  </div>;
+                })}
+                {focusCoachMarkVisible&&<div className="strat-focus-coach"><strong>Quick focus</strong><span>Press and hold the map to share a focus point with your team.</span><button type="button" onClick={()=>setFocusCoachMarkVisible(false)}>Got it</button></div>}
               </div>}
             </div>
           </div>
