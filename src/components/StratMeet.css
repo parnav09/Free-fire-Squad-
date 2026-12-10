@@ -709,4 +709,5 @@ button.strat-mode-card:hover { border-color: rgba(112,216,237,.62); transform: t
 .strat-layer-manager > div button:active { transform: scale(.96); }
 .strat-object-actions button { display: inline-flex; align-items: center; justify-content: center; gap: 6px; }
 .strat-waypoint-row button { display: inline-grid; place-items: center; }
+.strat-icon-back::before { content: none !important; }
 
