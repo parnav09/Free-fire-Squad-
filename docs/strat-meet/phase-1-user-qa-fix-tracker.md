@@ -103,6 +103,9 @@ This is a tracking-only draft PR. It records issues and requested UX improvement
 
 
 ### Presenter selection, exclusive control, read-only viewers, and automatic failover
+- [ ] Meeting setup must make the meeting map explicit before Start Meeting. Example: the IGL selects **Bermuda** and starts the meeting; Bermuda must open as the active meeting map for the presenter and every participant, with the shared camera/annotation state initialized for that map. Do not leave viewers on a previous map or require them to select the meeting map manually.
+- [ ] Place the compact **Presenter Control** selector in a predictable, easy-to-find upper meeting-controls area (not over the map or among annotation tools). It should clearly show the current presenter and allow the authorized Owner to select Owner or IGL before starting the meeting; preserve the same clear hierarchy on desktop and mobile.
+- [ ] During an active meeting, the meeting map selection is part of the authoritative shared meeting state. Viewers cannot switch the shared meeting map; a valid presenter-controlled map change, if supported, must update all participants together.
 - [ ] Add a compact, clearly labeled **Presenter Control** selector in the meeting setup/controls so the authorized meeting controller can choose whether the Owner or IGL is the active presenter. Keep the control visually secondary and compact; it must not dominate the map workspace.
 - [ ] Enforce exactly one active presenter at a time. The selected presenter alone has authority to control the shared meeting map, including zoom, pan, pins, player markers, text annotations, and their create/move/edit/delete operations.
 - [ ] If Owner and IGL are the same account/person, represent them as one presenter identity and avoid duplicate choices, duplicate leases, or conflicting permissions.
