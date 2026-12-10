@@ -42,6 +42,7 @@ export default function StratMeetLiveControls(props: Props) {
   const queuedSnapshotRef=useRef<unknown[]|null>(null);
 
   const isPresenter=session?.current_presenter_id===userId;
+  useEffect(()=>{if(session&&!isPresenter){queuedSnapshotRef.current=null;if(commitTimerRef.current)window.clearTimeout(commitTimerRef.current);}},[session?.id,session?.current_presenter_id,isPresenter]);
   useEffect(()=>{onPresenterStateChange(!!session,!!session&&isPresenter,!!session&&session.map_id===mapId);},[session?.id,session?.current_presenter_id,session?.map_id,mapId,isPresenter,onPresenterStateChange]);
   const canRequestHandover=!!session && session.map_id===mapId && canPresent && !isPresenter &&
     (isOwner || userId===assignedIglId);
@@ -119,7 +120,7 @@ export default function StratMeetLiveControls(props: Props) {
       channelRef.current=null;
       void client.removeChannel(channel);
     };
-  },[session?.id,session?.map_id,mapId]);
+  },[session?.id,session?.current_presenter_id,session?.map_id,mapId]);
 
   useEffect(()=>{
     if(!session||session.map_id!==mapId||connection!=="online"||!channelRef.current)return;
