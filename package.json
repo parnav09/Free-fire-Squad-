@@ -58,7 +58,8 @@
     "test:strat-meet-cloud-drafts": "node --test scripts/verify-strat-meet-cloud-drafts.mjs",
     "test:strat-meet-advanced": "node --test scripts/verify-strat-meet-advanced-tools.mjs",
     "test:strat-meet-advanced-engine": "node --experimental-strip-types --test scripts/verify-strat-meet-advanced-engine.mjs",
-    "test:strat-meet-operations": "node --test scripts/verify-strat-meet-operations.mjs"
+    "test:strat-meet-operations": "node --test scripts/verify-strat-meet-operations.mjs",
+    "test:strat-meet-operation-projection": "node --experimental-strip-types --test scripts/verify-strat-meet-operation-projection.mjs"
   },
   "dependencies": {
     "@supabase/supabase-js": "2.117.1",
