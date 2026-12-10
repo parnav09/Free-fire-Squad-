@@ -370,3 +370,13 @@ button.strat-mode-card:hover { border-color: rgba(112,216,237,.62); transform: t
  .strat-waypoint-row{display:grid;grid-template-columns:42px 1fr 1fr 28px;align-items:end;gap:5px;}
  .strat-waypoint-row label{min-width:0;}
 }
+
+.strat-text-marker{display:inline-block;max-width:240px;padding:4px 7px;border:1px solid transparent;border-radius:6px;white-space:pre-wrap;line-height:1.35;text-shadow:0 1px 3px rgba(0,0,0,.8);}
+.strat-text-heading{font-weight:950;letter-spacing:.02em;font-size:1.35em!important;}
+.strat-text-instruction{padding:7px 10px;border-radius:9px;font-weight:800;border-color:rgba(114,216,238,.35);}
+.strat-text-callout{padding:8px 12px;border-radius:13px 13px 13px 3px;border-color:rgba(114,216,238,.35);box-shadow:0 5px 16px rgba(0,0,0,.25);}
+.strat-text-sticky{padding:11px 13px;border-radius:3px 10px 10px 10px;border-color:rgba(255,255,255,.15);box-shadow:2px 5px 14px rgba(0,0,0,.28);}
+.strat-waypoint-row{display:grid;grid-template-columns:44px 1fr 1fr 28px;align-items:end;gap:6px;margin:6px 0;padding:7px;border:1px solid rgba(135,160,200,.14);border-radius:8px;}
+.strat-waypoint-row span{font-size:10px;color:#8fa3bd;padding-bottom:9px;}
+.strat-waypoint-row input{width:100%;min-width:0;}
+.strat-waypoint-row button{min-height:30px;border:1px solid rgba(255,140,150,.25);border-radius:7px;background:rgba(255,140,150,.07);color:#ffb3bd;}
