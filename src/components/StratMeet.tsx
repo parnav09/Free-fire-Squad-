@@ -95,6 +95,8 @@ export default function StratMeet({ teamId, userId, members, canEdit, isOwner, a
   const canEditCanvas = (canEdit || (liveMeetingActive && isLivePresenter)) && (!liveMeetingActive || (isLivePresenter && liveMapMatches));
   const handleStratMeetPresenterState = useCallback((active: boolean, presenter: boolean, mapMatches: boolean) => { setLiveMeetingActive(active); setIsLivePresenter(presenter); setLiveMapMatches(mapMatches); }, []);
   const [drag, setDrag] = useState<{ id: string; pointerId: number } | null>(null);
+  const dragRef = useRef<{ pointerId:number; startClientX:number; startClientY:number; ids:string[]; before:Annotation[]; startItems:Annotation[]; moved:boolean } | null>(null);
+  const clipboardRef = useRef<Annotation[]>([]);
   const panRef = useRef<{ pointerId: number; x: number; y: number; offsetX: number; offsetY: number } | null>(null);
   const pointersRef = useRef(new Map<number, { x: number; y: number }>());
   const drawPointerRef = useRef<number | null>(null);
@@ -426,18 +428,45 @@ export default function StratMeet({ teamId, userId, members, canEdit, isOwner, a
   const rotateSelected = (degrees:number) => { if(!selectedIds.length)return;commitAnnotations((items)=>items.map((item)=>selectedIds.includes(item.id)&&!item.locked?{...item,rotation:((Number(item.rotation??0)+degrees)%360+360)%360}:item)); };
   const moveLayerStack = (layer:string,direction:-1|1) => { const names=Array.from(new Set(annotations.map((item)=>item.layer??"Objects")));const i=names.indexOf(layer),n=i+direction;if(i<0||n<0||n>=names.length)return;[names[i],names[n]]=[names[n],names[i]];const rank=new Map(names.map((name,index)=>[name,index]));commitAnnotations((items)=>items.map((item,index)=>({item,index})).sort((a,b)=>(rank.get(a.item.layer??"Objects")??0)-(rank.get(b.item.layer??"Objects")??0)||a.index-b.index).map((entry)=>entry.item)); };
 
-  const moveAnnotation = useCallback((id: string, event: React.PointerEvent<HTMLElement>) => {
+  const beginAnnotationDrag = (id:string,event:React.PointerEvent<HTMLElement>) => {
     if (!canEditCanvas || tool !== "select") return;
+    const ids = event.shiftKey || multiSelectMode
+      ? (selectedIds.includes(id) ? selectedIds : [...selectedIds,id])
+      : [id];
+    const startItems = annotations.filter((item)=>ids.includes(item.id)&&!item.locked);
+    if (!startItems.some((item)=>item.id===id)) return;
+    setSelectedId(id);
+    setSelectedIds(ids);
+    dragRef.current = { pointerId:event.pointerId,startClientX:event.clientX,startClientY:event.clientY,ids:startItems.map((item)=>item.id),before:annotations,startItems,moved:false };
+    setDrag({id,pointerId:event.pointerId});
+  };
+  const moveAnnotation = useCallback((_id: string, event: React.PointerEvent<HTMLElement>) => {
+    const activeDrag = dragRef.current;
+    if (!canEditCanvas || tool !== "select" || !activeDrag || activeDrag.pointerId !== event.pointerId) return;
     const bounds = stageRef.current?.getBoundingClientRect();
     if (!bounds || bounds.width === 0 || bounds.height === 0) return;
-    const nextX=clamp((event.clientX-bounds.left)/bounds.width,0,1);
-    const nextY=clamp((event.clientY-bounds.top)/bounds.height,0,1);
-    commitAnnotations((current) => current.map((item) => {
-      if(item.id!==id||item.locked)return item;
-      const dx=nextX-item.x,dy=nextY-item.y;
-      return {...item,x:nextX,y:nextY,points:item.points?.map((point)=>({x:clamp(point.x+dx,0,1),y:clamp(point.y+dy,0,1)}))};
+    const pixelDx = event.clientX - activeDrag.startClientX;
+    const pixelDy = event.clientY - activeDrag.startClientY;
+    if (!activeDrag.moved && Math.hypot(pixelDx,pixelDy) < 3) return;
+    if (!activeDrag.moved) {
+      activeDrag.moved = true;
+      undoStackRef.current = [...undoStackRef.current.slice(-39), activeDrag.before];
+      redoStackRef.current = [];
+    }
+    const dx = pixelDx / bounds.width;
+    const dy = pixelDy / bounds.height;
+    const starts = new Map(activeDrag.startItems.map((item)=>[item.id,item]));
+    setAnnotations((current)=>current.map((item)=>{
+      const original=starts.get(item.id);
+      if(!original)return item;
+      return {...item,x:clamp(original.x+dx,0,1),y:clamp(original.y+dy,0,1),points:original.points?.map((point)=>({x:clamp(point.x+dx,0,1),y:clamp(point.y+dy,0,1)}))};
     }));
   }, [canEditCanvas, tool]);
+  const endAnnotationDrag = (pointerId:number) => {
+    if(dragRef.current?.pointerId!==pointerId)return;
+    dragRef.current=null;
+    setDrag(null);
+  };
 
   const exportPng = useCallback(async () => {
     if (!map) return;
@@ -525,9 +554,12 @@ export default function StratMeet({ teamId, userId, members, canEdit, isOwner, a
     const onKeyDown = (event: KeyboardEvent) => {
       const target=event.target as HTMLElement|null;
       if(target&&(target.tagName==="INPUT"||target.tagName==="TEXTAREA"||target.isContentEditable))return;
+      if(!target?.closest(".strat-map-viewport"))return;
       if((event.ctrlKey||event.metaKey)&&event.key.toLowerCase()==="z"){event.preventDefault();if(event.shiftKey)redoAnnotations();else undoAnnotations();return;}
       if((event.ctrlKey||event.metaKey)&&event.key.toLowerCase()==="y"){event.preventDefault();redoAnnotations();return;}
-      if((event.ctrlKey||event.metaKey)&&event.key.toLowerCase()==="d"){event.preventDefault();if(selected&&canEditCanvas){const copy:Annotation={...selected,id:makeId(),x:clamp(selected.x+.025,0,1),y:clamp(selected.y+.025,0,1),label:(selected.label+" copy").slice(0,48),points:selected.points?.map((point)=>({x:clamp(point.x+.025,0,1),y:clamp(point.y+.025,0,1)}))};commitAnnotations((items)=>[...items,copy]);setSelectedId(copy.id);}return;}
+      if((event.ctrlKey||event.metaKey)&&event.key.toLowerCase()==="c"){event.preventDefault();clipboardRef.current=annotations.filter((item)=>selectedIds.includes(item.id)).map((item)=>({...item,points:item.points?.map((point)=>({...point}))}));return;}
+      if((event.ctrlKey||event.metaKey)&&event.key.toLowerCase()==="v"){event.preventDefault();if(canEditCanvas&&clipboardRef.current.length){const copies=clipboardRef.current.map((item)=>({...item,id:makeId(),x:clamp(item.x+.025,0,1),y:clamp(item.y+.025,0,1),label:(item.label+" copy").slice(0,48),points:item.points?.map((point)=>({x:clamp(point.x+.025,0,1),y:clamp(point.y+.025,0,1)}))}));commitAnnotations((items)=>[...items,...copies]);setSelectedId(copies[0].id);setSelectedIds(copies.map((item)=>item.id));}return;}
+      if((event.ctrlKey||event.metaKey)&&event.key.toLowerCase()==="d"){event.preventDefault();if(selected&&canEditCanvas){const copy:Annotation={...selected,id:makeId(),x:clamp(selected.x+.025,0,1),y:clamp(selected.y+.025,0,1),label:(selected.label+" copy").slice(0,48),points:selected.points?.map((point)=>({x:clamp(point.x+.025,0,1),y:clamp(point.y+.025,0,1)}))};commitAnnotations((items)=>[...items,copy]);setSelectedId(copy.id);setSelectedIds([copy.id]);}return;}
       if(event.key==="Delete"||event.key==="Backspace"){if(selectedIds.length&&canEditCanvas){event.preventDefault();commitAnnotations((items)=>items.filter((item)=>!selectedIds.includes(item.id)));setSelectedId(null);setSelectedIds([]);}else if(selected&&canEditCanvas){event.preventDefault();commitAnnotations((items)=>items.filter((item)=>item.id!==selected.id));setSelectedId(null);setSelectedIds([]);}return;}
       if(event.key==="Escape"){setRouteDraft([]);setShapeDraft([]);setSelectedId(null);setSelectedIds([]);setMoreToolsOpen(false);setTool("select");return;}
       const shortcuts:Record<string,Tool>={v:"select",h:"pan",r:"route",p:"draw",b:"brush",u:"highlighter",a:"arrow",s:"shape",z:"zone",m:"marker",t:"text",e:"eraser"};
@@ -536,7 +568,7 @@ export default function StratMeet({ teamId, userId, members, canEdit, isOwner, a
     };
     window.addEventListener("keydown",onKeyDown);
     return()=>window.removeEventListener("keydown",onKeyDown);
-  },[annotations,selected,canEditCanvas]);
+  },[annotations,selected,selectedIds,canEditCanvas]);
 
   const clearCurrentMap = () => {
     if (!canEditCanvas) return;
@@ -659,6 +691,7 @@ export default function StratMeet({ teamId, userId, members, canEdit, isOwner, a
           <div
             className="strat-map-viewport"
             ref={viewportRef}
+            tabIndex={0}
             onWheel={(event) => {
               event.preventDefault();
               if (liveMeetingActive && !isLivePresenter) return;
@@ -751,7 +784,7 @@ export default function StratMeet({ teamId, userId, members, canEdit, isOwner, a
                 }
               }}
               onPointerUp={(event) => {
-                if(drag?.pointerId===event.pointerId)setDrag(null);
+                if(drag?.pointerId===event.pointerId)endAnnotationDrag(event.pointerId);
                 if (drawPointerRef.current === event.pointerId) {
                   const points = drawPointsRef.current;
                   if (points.length >= 2) {
@@ -781,7 +814,7 @@ export default function StratMeet({ teamId, userId, members, canEdit, isOwner, a
               <img ref={imageRef} src={map.src} alt={map.name + " original full map"} draggable={false} onLoad={() => { setMapImageReady(true); setStatus(""); const nextLimit = calculateMaxZoom(); setMaxZoom(nextLimit); setZoom((current) => Math.min(current, nextLimit)); }} onError={() => { setMapImageReady(false); setStatus("This map image could not be loaded. Saved annotations are being kept safely."); }}/>
               {mapImageReady && hydratedMapKey === draftKey(teamId, userId, map.id) && <div className="strat-annotation-layer">
                 <svg aria-label="Tactical routes and zones" viewBox="0 0 1000 1000" preserveAspectRatio="none" style={{position:"absolute",inset:0,width:"100%",height:"100%",overflow:"visible",pointerEvents:"none"}}><defs><marker id="strat-route-arrow" markerWidth="8" markerHeight="8" refX="6" refY="3" orient="auto"><path d="M0,0 L0,6 L7,3 z" fill="#72d8ee"/></marker></defs>
-                  {annotations.filter((item)=>layerVisibility[item.layer??"Objects"]!==false&&["route","draw","shape","zone"].includes(item.kind)).map((item)=><g key={item.id} transform={item.rotation ? "rotate(" + item.rotation + " " + item.x*1000 + " " + item.y*1000 + ")" : undefined} style={{pointerEvents:"auto",cursor:item.locked?"not-allowed":"move"}} onPointerDown={(event)=>{event.stopPropagation();setSelectedId(item.id);if(event.shiftKey||multiSelectMode){setSelectedIds((current)=>current.includes(item.id)?current.filter((id)=>id!==item.id):[...current,item.id]);}else{setSelectedIds([item.id]);}if(canEditCanvas&&!item.locked&&tool==="select"){event.currentTarget.ownerSVGElement?.setPointerCapture(event.pointerId);setDrag({id:item.id,pointerId:event.pointerId});}}} onClick={()=>setSelectedId(item.id)}>
+                  {annotations.filter((item)=>layerVisibility[item.layer??"Objects"]!==false&&["route","draw","shape","zone"].includes(item.kind)).map((item)=><g key={item.id} transform={item.rotation ? "rotate(" + item.rotation + " " + item.x*1000 + " " + item.y*1000 + ")" : undefined} style={{pointerEvents:"auto",cursor:item.locked?"not-allowed":"move"}} onPointerDown={(event)=>{event.stopPropagation();setSelectedId(item.id);if(event.shiftKey||multiSelectMode){setSelectedIds((current)=>current.includes(item.id)?current.filter((id)=>id!==item.id):[...current,item.id]);}else{setSelectedIds([item.id]);}if(canEditCanvas&&!item.locked&&tool==="select"){event.currentTarget.ownerSVGElement?.setPointerCapture(event.pointerId);beginAnnotationDrag(item.id,event);}}} onClick={()=>setSelectedId(item.id)}>
                     {item.kind==="route"||item.kind==="draw" ? <path d={(()=>{const pts=item.points??[];if(!pts.length)return "";const first=pts[0];let d="M "+(first.x*1000)+" "+(first.y*1000);for(let i=1;i<pts.length;i++){const a=pts[i-1],b=pts[i];if(item.variant==="orthogonal")d+=" L "+(b.x*1000)+" "+(a.y*1000)+" L "+(b.x*1000)+" "+(b.y*1000);else if(item.variant==="curved")d+=" Q "+((a.x+b.x)*500)+" "+((a.y+b.y)*500-22)+" "+(b.x*1000)+" "+(b.y*1000);else d+=" L "+(b.x*1000)+" "+(b.y*1000);}return d;})()} fill="none" stroke={item.color??"#72d8ee"} strokeWidth={item.width??3} strokeOpacity={item.opacity??1} strokeLinecap="round" strokeLinejoin="round" strokeDasharray={item.dash==="dashed"?"12 8":item.dash==="dotted"?"2 8":item.dash==="dash-dot"?"12 6 2 6":undefined} markerEnd={item.kind==="route"&&item.arrowhead!==false?"url(#strat-route-arrow)":undefined}/> :
                     item.shape==="rectangle"||item.shape==="rounded-rectangle" ? <rect x={Math.min(item.points?.[0]?.x??item.x,item.points?.[1]?.x??item.x)*1000} y={Math.min(item.points?.[0]?.y??item.y,item.points?.[1]?.y??item.y)*1000} width={Math.abs((item.points?.[1]?.x??item.x)-(item.points?.[0]?.x??item.x))*1000} height={Math.abs((item.points?.[1]?.y??item.y)-(item.points?.[0]?.y??item.y))*1000} rx={item.shape==="rounded-rectangle"?12:0} fill={item.fill??"#72d8ee"} fillOpacity={item.opacity??.2} stroke={item.color??"#72d8ee"} strokeWidth={item.width??3}/> :
                     item.shape==="polygon" ? <polygon points={(item.points??[]).map((point)=>String(point.x*1000)+","+String(point.y*1000)).join(" ")} fill={item.fill??"#72d8ee"} fillOpacity={item.opacity??.2} stroke={item.color??"#72d8ee"} strokeWidth={item.width??3}/> :
@@ -805,13 +838,13 @@ export default function StratMeet({ teamId, userId, members, canEdit, isOwner, a
                       if (event.shiftKey || multiSelectMode) setSelectedIds((current)=>current.includes(item.id)?current.filter((id)=>id!==item.id):[...current,item.id]);
                       else setSelectedIds([item.id]);
                       if (item.kind === "player") setPlayerLabelVisibleId(item.id);
-                      setDrag({ id: item.id, pointerId: event.pointerId });
+                      beginAnnotationDrag(item.id,event);
                     }}
                     onPointerMove={(event) => {
                       if (drag?.id === item.id && drag.pointerId === event.pointerId) moveAnnotation(item.id, event);
                     }}
-                    onPointerUp={(event) => { if (drag?.id === item.id && drag.pointerId === event.pointerId) setDrag(null); }}
-                    onPointerCancel={() => setDrag(null)}
+                    onPointerUp={(event) => { if (drag?.id === item.id && drag.pointerId === event.pointerId) endAnnotationDrag(event.pointerId); }}
+                    onPointerCancel={(event) => endAnnotationDrag(event.pointerId)}
                     onClick={() => { setSelectedId(item.id); if (item.kind === "player") setPlayerLabelVisibleId(item.id); }}
                   >
                     {item.kind === "text" ? <span className={`strat-text-marker strat-text-${item.variant??"plain"}`} style={{ fontSize: `${item.fontSize ?? 14}px`, color:item.color??"#f4fbff", background:item.variant==="plain"||item.variant==="heading"?"transparent":item.fill??"rgba(7,16,28,.88)" }}>{item.label}</span> : item.kind === "player" ? (() => { const member = members.find((candidate) => candidate.user_id === item.playerId); const playerTag = member?.player_number ? `P${member.player_number}` : item.label.slice(0, 1).toUpperCase(); return <><i className="strat-player-token">{playerTag}</i>{playerLabelVisibleId === item.id && <span className="strat-player-name" title={item.label}>{item.label}</span>}</>; })() : <><i className={`strat-pin-symbol pin-symbol-${(item.pinType ?? "PLAN").toLowerCase()}`} aria-hidden="true">{item.kind === "marker" ? (item.variant === "start" ? "S" : item.variant === "destination" ? "D" : "◆") : item.pinType === "HOLD" ? "⬟" : item.pinType === "DANGER" ? "⚠" : "⚑"}</i><span className="strat-pin-caption">{item.kind === "marker" ? item.label : item.pinType === "HOLD" ? "Hold" : item.pinType === "DANGER" ? "Danger" : "Plan"}</span></>}
