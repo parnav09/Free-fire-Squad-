@@ -162,14 +162,19 @@ export default function StratMeetLiveControls(props: Props) {
         if(legacySnapshotAhead){
           if(pendingOperationsRef.current.length===0&&operationSequence===checkpoint){
             const legacy=projectionFromSnapshot(state.snapshot,checkpoint,generation,state.object_revisions??{});
-            const checkpointed=await checkpointStratMeetBoard(client,{sessionId,snapshot:legacy.objects,operationSequence:checkpoint,boardGeneration:generation,objectRevisions:legacy.revisions});
+            let snapshotVersion=Number(state.checkpoint_snapshot_sequence_number)||0;
+            let legacySequence=Number(state.sequence_number)||sequenceRef.current;
+            if(isPresenter){
+              const checkpointed=await checkpointStratMeetBoard(client,{sessionId,snapshot:legacy.objects,operationSequence:checkpoint,boardGeneration:generation,objectRevisions:legacy.revisions});
+              snapshotVersion=Number(checkpointed.checkpoint_snapshot_sequence_number)||legacySequence+1;
+              legacySequence=Number(checkpointed.sequence_number)||legacySequence;
+            }
             confirmedProjectionRef.current=legacy;boardGenerationRef.current=generation;checkpointSequenceRef.current=checkpoint;
-            checkpointSnapshotSequenceRef.current=Number(checkpointed.checkpoint_snapshot_sequence_number)||Number(state.sequence_number)+1;
-            sequenceRef.current=Number(checkpointed.sequence_number)||sequenceRef.current;
+            checkpointSnapshotSequenceRef.current=snapshotVersion;sequenceRef.current=legacySequence;
             lastRemoteRef.current=JSON.stringify(legacy.objects);
             visibleProjectionRef.current=legacy;suppressAnnotationEffectRef.current=true;onAnnotationsChangeRef.current(legacy.objects);
-            hydratedOnce=true;setHydrated(true);setReadySessionId(sessionId);setOperationReady(true);setOperationConflict(false);
-            setNotice("Legacy snapshot safely adopted as the next operation checkpoint.");
+            hydratedOnce=true;setHydrated(true);setReadySessionId(sessionId);setOperationReady(isPresenter);setOperationConflict(false);
+            setNotice(isPresenter?"Legacy snapshot safely adopted as the next operation checkpoint.":"Legacy snapshot displayed in read-only compatibility mode.");
             return legacy;
           }
           throw new Error("legacy_snapshot_operation_conflict");
