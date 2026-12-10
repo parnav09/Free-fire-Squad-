@@ -24,13 +24,13 @@ test("duplicate preserves object properties, layer and group while shifting all 
  const copies=duplicateTacticalObjects(objects,ids,()=> "copy-"+(++n),.05);
  assert.equal(copies.length,2);assert.equal(copies[0].layer,"Routes");assert.equal(copies[0].color,"#f00");assert.equal(copies[0].groupId,copies[1].groupId);assert.notEqual(copies[0].groupId,"g");
  assert.ok(copies[0].x<=1&&copies[0].points.every(p=>p.x<=1&&p.y<=1));
- assert.equal(copies[0].points[1].x-copies[0].points[0].x,.1);
+ assert.ok(Math.abs((copies[0].points[1].x-copies[0].points[0].x)-.1)<1e-9);
 });
 
 test("duplicate excludes locked objects and preserves complete selected geometry",()=>{
  let n=0;const objects=[base("locked","draw",{locked:true}),base("free","draw",{points:[{x:.1,y:.2},{x:.4,y:.5}],opacity:.35,dash:"dotted"})];
  const copies=duplicateTacticalObjects(objects,["locked","free"],()=> "new-"+(++n));
- assert.equal(copies.length,1);assert.equal(copies[0].opacity,.35);assert.equal(copies[0].dash,"dotted");assert.deepEqual(copies[0].points,[{x:.125,y:.225},{x:.425,y:.525}]);
+ assert.equal(copies.length,1);assert.equal(copies[0].opacity,.35);assert.equal(copies[0].dash,"dotted");assert.equal(copies[0].points.length,2);assert.ok(Math.abs(copies[0].points[0].x-.125)<1e-9&&Math.abs(copies[0].points[0].y-.225)<1e-9);assert.ok(Math.abs(copies[0].points[1].x-.425)<1e-9&&Math.abs(copies[0].points[1].y-.525)<1e-9);
 });
 
 test("collaborative undo applies unchanged local objects while preserving another user's newer object edits",()=>{
