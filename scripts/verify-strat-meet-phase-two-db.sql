@@ -313,6 +313,23 @@ BEGIN
   END IF;
 END $verify$;
 
+
+-- Compressed image payloads must fit the live operation transport budget.
+SELECT public.strat_meet_append_operation_v2(
+  current_setting('test.selected_session_id')::uuid,
+  '30000000-0000-0000-0000-000000000030'::uuid,
+  '40000000-0000-0000-0000-000000000030'::uuid,
+  1, 1, 0, 'create', 'image-object',
+  jsonb_build_object('id','image-object','kind','image','x',0.5,'y',0.5,'label','Image','imageData','data:image/webp;base64,'||repeat('A',40000),'imageAlt','Test image')
+);
+DO $verify$
+DECLARE n bigint;
+BEGIN
+  SELECT pg_column_size(payload) INTO n FROM public.strat_meet_operations
+  WHERE session_id=current_setting('test.selected_session_id')::uuid AND object_id='image-object';
+  IF n<40000 OR n>500000 THEN RAISE EXCEPTION 'compressed image operation payload was not persisted within limits'; END IF;
+END $verify$;
+
 -- Viewer cannot commit shared camera state.
 SELECT set_config('request.jwt.claim.sub','10000000-0000-0000-0000-000000000003',false);
 DO $verify$
