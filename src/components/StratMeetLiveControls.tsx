@@ -4,7 +4,7 @@ import {
   appendStratMeetOperation, broadcastStratMeetBoard, broadcastStratMeetOperation, broadcastStratMeetAccessChange, canEditStratMeetBoard, listStratMeetToolAccess, setStratMeetToolAccess, checkpointStratMeetBoard, commitStratMeetBoard, commitStratMeetCamera, createStratMeet, createStratMeetChannel,
   endStratMeet, failoverStratMeetToSelf, heartbeatStratMeet, loadActiveStratMeet, loadStratMeetState,
   takeoverStratMeet, assignStratMeetPresenter, requestStratMeetPresenterAccess, resolveStratMeetPresenterRequest,
-  findAcceptedStratMeetOperations, loadStratMeetOperations, trackStratMeetPresence, type StratMeetAccessEvent, type StratMeetBoardEvent, type StratMeetHandoverRequest, type StratMeetOperation, type StratMeetToolAccessGrant,
+  findAcceptedStratMeetOperations, loadStratMeetOperations, trackStratMeetPresence, type StratMeetAccessEvent, type StratMeetBoardEvent, type StratMeetEphemeralDraft, type StratMeetEphemeralEvent, type StratMeetHandoverRequest, type StratMeetOperation, type StratMeetToolAccessGrant,
   type StratMeetPresence, type StratMeetSession,
 } from "../lib/strat-meet/realtime";
 import { applyOptimisticOperations, diffBoardObjects, partitionPendingOperationsBySession, projectionFromSnapshot, readPendingOperationQueue, rebaseBoardObjects, removeAcceptedPendingOperations, replayBoardOperations, retryDelayMs, writePendingOperationQueue, type BoardObject, type BoardOperation, type PendingOperation, type Projection } from "../lib/strat-meet/operations";
@@ -19,6 +19,8 @@ type Props = {
   assignedIglId: string | null;
   canPresent: boolean;
   onBoardAccessStateChange: (active: boolean, editor: boolean, mapMatches: boolean) => void;
+  onEphemeralEventsChange: (events:StratMeetEphemeralEvent[])=>void;
+  onRegisterEphemeralPublisher: (publish:(event:StratMeetEphemeralDraft)=>void)=>void;
   onOpenMap: (mapId: string) => void;
   mapId: string;
   members: Member[];
@@ -29,7 +31,7 @@ type Props = {
 };
 
 export default function StratMeetLiveControls(props: Props) {
-  const { teamId,userId,displayName,isOwner,assignedIglId,canPresent,onBoardAccessStateChange,onOpenMap,mapId,members,annotations,onAnnotationsChange,camera,onCameraChange }=props;
+  const { teamId,userId,displayName,isOwner,assignedIglId,canPresent,onBoardAccessStateChange,onEphemeralEventsChange,onRegisterEphemeralPublisher,onOpenMap,mapId,members,annotations,onAnnotationsChange,camera,onCameraChange }=props;
   const onAnnotationsChangeRef=useRef(onAnnotationsChange);
   useEffect(()=>{onAnnotationsChangeRef.current=onAnnotationsChange;},[onAnnotationsChange]);
   const [session,setSession]=useState<StratMeetSession|null>(null);
@@ -50,6 +52,8 @@ export default function StratMeetLiveControls(props: Props) {
   const [toolAccessGrants,setToolAccessGrants]=useState<StratMeetToolAccessGrant[]>([]);
   const [boardEditAllowed,setBoardEditAllowed]=useState(false);
   const [toolAccessBusy,setToolAccessBusy]=useState(false);
+  const [ephemeralEvents,setEphemeralEvents]=useState<StratMeetEphemeralEvent[]>([]);
+  const lastEphemeralPublishRef=useRef(0);
   const cameraSequenceRef=useRef(0);
   const lastRemoteCameraRef=useRef("");
   const channelRef=useRef<ReturnType<typeof createStratMeetChannel>|null>(null);
@@ -96,6 +100,31 @@ export default function StratMeetLiveControls(props: Props) {
   useEffect(()=>{if(session&&!isPresenter){queuedSnapshotRef.current=null;if(commitTimerRef.current)window.clearTimeout(commitTimerRef.current);}},[session?.id,session?.current_presenter_id,isPresenter]);
   useEffect(()=>{onBoardAccessStateChange(!!session,canEditBoard,!!session&&session.map_id===mapId);},[session?.id,session?.map_id,mapId,canEditBoard,onBoardAccessStateChange]);
   const canRequestPresenter=!!session && session.map_id===mapId && !isPresenter && !isController && members.some(member=>member.user_id===userId);
+  const publishEphemeral=useCallback((draft:StratMeetEphemeralDraft)=>{
+    if(!session||!canEditBoard||connection!=="online"||!channelRef.current)return;
+    const now=Date.now();
+    if(draft.event_type==="cursor"&&now-lastEphemeralPublishRef.current<90)return;
+    lastEphemeralPublishRef.current=now;
+    const member=members.find(row=>row.user_id===userId);
+    const event:StratMeetEphemeralEvent={
+      session_id:session.id,event_id:crypto.randomUUID(),actor_id:userId,user_id:userId,
+      display_name:displayName,player_number:member?.player_number??null,
+      event_type:draft.event_type,x:draft.x,y:draft.y,region:draft.region,
+      sent_at:new Date(now).toISOString(),expires_at:new Date(now+(draft.event_type==="focus"?4500:2200)).toISOString()
+    };
+    void broadcastStratMeetEphemeral(channelRef.current,event).catch(()=>{});
+  },[session?.id,canEditBoard,connection,userId,displayName,members]);
+  useEffect(()=>{onRegisterEphemeralPublisher(publishEphemeral);return()=>onRegisterEphemeralPublisher(()=>{});},[publishEphemeral,onRegisterEphemeralPublisher]);
+  useEffect(()=>{onEphemeralEventsChange(ephemeralEvents);},[ephemeralEvents,onEphemeralEventsChange]);
+  useEffect(()=>{
+    if(!session){setEphemeralEvents([]);return;}
+    const timer=window.setInterval(()=>setEphemeralEvents(current=>{
+      const now=Date.now(),next=current.filter(event=>Date.parse(event.expires_at)>now);
+      return next.length===current.length?current:next;
+    }),500);
+    return()=>window.clearInterval(timer);
+  },[session?.id]);
+
   const presenterName=useMemo(()=>members.find(m=>m.user_id===session?.current_presenter_id)?.display_name ??
     (session?.current_presenter_id===userId?displayName:"Team Presenter"),[members,session?.current_presenter_id,userId,displayName]);
 
@@ -277,7 +306,10 @@ export default function StratMeetLiveControls(props: Props) {
     },setPresence,status=>{
       setConnection(status);
       if(status==="online")void sync().then(()=>void drain()).catch(error=>{setOperationConflict(true);setNotice(error instanceof Error?error.message:"Operation recovery failed; editing paused until recovery.");});
-    },()=>{void sync().then(()=>void drain()).catch(error=>{setOperationConflict(true);setNotice(error instanceof Error?error.message:"Operation event recovery failed; editing paused until recovery.");});},undefined,(event:StratMeetAccessEvent)=>{
+    },()=>{void sync().then(()=>void drain()).catch(error=>{setOperationConflict(true);setNotice(error instanceof Error?error.message:"Operation event recovery failed; editing paused until recovery.");});},(event:StratMeetEphemeralEvent)=>{
+      if(event.actor_id===userId)return;
+      setEphemeralEvents(current=>[...current.filter(row=>row.actor_id!==event.actor_id),event].slice(-12));
+    },(event:StratMeetAccessEvent)=>{
       if(event.user_id!==userId)return;
       void canEditStratMeetBoard(client,sessionId).then(allowed=>{
         setBoardEditAllowed(allowed);
