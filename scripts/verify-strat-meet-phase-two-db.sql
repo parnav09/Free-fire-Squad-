@@ -332,6 +332,20 @@ BEGIN
     RAISE EXCEPTION 'compressed image operation payload was not persisted within limits';
   END IF;
 END $verify$;
+SELECT public.strat_meet_append_operation_v2(
+  current_setting('test.selected_session_id')::uuid,
+  '30000000-0000-0000-0000-000000000031'::uuid,
+  '40000000-0000-0000-0000-000000000030'::uuid,
+  2, 1, 1, 'reorder', 'image-object', '{"index":0}'::jsonb
+);
+DO $verify$
+DECLARE v_revision bigint; v_index integer;
+BEGIN
+  SELECT object_revision INTO v_revision FROM public.strat_meet_operations
+  WHERE session_id=current_setting('test.selected_session_id')::uuid AND object_id='image-object'
+  ORDER BY operation_sequence DESC LIMIT 1;
+  IF v_revision<>2 THEN RAISE EXCEPTION 'object reorder revision was not persisted'; END IF;
+END $verify$;
 
 -- Viewer cannot commit shared camera state.
 SELECT set_config('request.jwt.claim.sub','10000000-0000-0000-0000-000000000003',false);
