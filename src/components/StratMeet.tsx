@@ -173,7 +173,7 @@ export default function StratMeet({ teamId, userId, members, canEdit, isOwner, a
       }
       if (cancelled) return;
       const remoteTime = remote ? new Date(remote.client_updated_at).getTime() : -1;
-      if (local && local.updatedAt > remoteTime) {
+      if (local && local.updatedAt > remoteTime && !remote?.deleted_at) {
         setAnnotations(valid(local.annotations));
         setStatus("Pending sync · restoring this device's newer draft.");
       } else {
