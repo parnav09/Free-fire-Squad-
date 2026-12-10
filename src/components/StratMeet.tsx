@@ -1,7 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { STRAT_MEET_MAPS, type StratMeetMap } from "../data/stratMeetMaps";
 import "./StratMeet.css";
-import StratMeetLiveControls from "./StratMeetLiveControls";
 
 type Tool = "select" | "pan" | "pin" | "player" | "text";
 type AnnotationKind = "pin" | "player" | "text";
@@ -26,15 +25,13 @@ type Props = {
   userId: string;
   members: Member[];
   canEdit: boolean;
-  isOwner: boolean;
-  assignedIglId: string | null;
 };
 
 const draftKey = (teamId: string, userId: string, mapId: string) => `squad-os:strat-meet:draft:v1:${teamId}:${userId}:${mapId}`;
 const clamp = (value: number, min: number, max: number) => Math.min(max, Math.max(min, value));
 const makeId = () => `mark-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`;
 
-export default function StratMeet({ teamId, userId, members, canEdit, isOwner, assignedIglId }: Props) {
+export default function StratMeet({ teamId, userId, members, canEdit }: Props) {
   const [screen, setScreen] = useState<"entry" | "gallery" | "workstation">("entry");
   const [map, setMap] = useState<StratMeetMap | null>(null);
   const [tool, setTool] = useState<Tool>("select");
@@ -48,10 +45,6 @@ export default function StratMeet({ teamId, userId, members, canEdit, isOwner, a
   const [maxZoom, setMaxZoom] = useState(1.5);
   const [offset, setOffset] = useState({ x: 0, y: 0 });
   const [status, setStatus] = useState("");
-  const [liveMeetingActive, setLiveMeetingActive] = useState(false);
-  const [isLivePresenter, setIsLivePresenter] = useState(false);
-  const canEditCanvas = canEdit && (!liveMeetingActive || isLivePresenter);
-  const handleStratMeetPresenterState = useCallback((active: boolean, presenter: boolean) => { setLiveMeetingActive(active); setIsLivePresenter(presenter); }, []);
   const [drag, setDrag] = useState<{ id: string; pointerId: number } | null>(null);
   const [pan, setPan] = useState<{ pointerId: number; x: number; y: number; offsetX: number; offsetY: number } | null>(null);
   const pointersRef = useRef(new Map<number, { x: number; y: number }>());
@@ -153,7 +146,7 @@ export default function StratMeet({ teamId, userId, members, canEdit, isOwner, a
   }, []);
 
   const addAnnotation = useCallback((event: React.PointerEvent<HTMLDivElement>) => {
-    if (!canEditCanvas || !map || tool === "select" || tool === "pan") return;
+    if (!canEdit || !map || tool === "select" || tool === "pan") return;
     const bounds = stageRef.current?.getBoundingClientRect();
     if (!bounds || bounds.width === 0 || bounds.height === 0) return;
     const x = clamp((event.clientX - bounds.left) / bounds.width, 0, 1);
@@ -180,10 +173,10 @@ export default function StratMeet({ teamId, userId, members, canEdit, isOwner, a
     setSelectedId(next.id);
     setStatus("Draft saved on this device.");
     setTool("select");
-  }, [canEditCanvas, map, pinType, selectedPlayer, textDraft, tool]);
+  }, [canEdit, map, pinType, selectedPlayer, textDraft, tool]);
 
   const moveAnnotation = useCallback((id: string, event: React.PointerEvent<HTMLButtonElement>) => {
-    if (!canEditCanvas || tool !== "select") return;
+    if (!canEdit || tool !== "select") return;
     const bounds = stageRef.current?.getBoundingClientRect();
     if (!bounds || bounds.width === 0 || bounds.height === 0) return;
     setAnnotations((current) => current.map((item) => item.id === id ? {
@@ -191,7 +184,7 @@ export default function StratMeet({ teamId, userId, members, canEdit, isOwner, a
       x: clamp((event.clientX - bounds.left) / bounds.width, 0, 1),
       y: clamp((event.clientY - bounds.top) / bounds.height, 0, 1),
     } : item));
-  }, [canEditCanvas, tool]);
+  }, [canEdit, tool]);
 
   const exportPng = useCallback(async () => {
     if (!map) return;
@@ -259,7 +252,7 @@ export default function StratMeet({ teamId, userId, members, canEdit, isOwner, a
   }, [annotations, map]);
 
   const updateSelected = (patch: Partial<Annotation>) => {
-    if (!selected || !canEditCanvas) return;
+    if (!selected || !canEdit) return;
     setAnnotations((current) => current.map((item) => item.id === selected.id ? { ...item, ...patch } : item));
   };
 
@@ -327,19 +320,6 @@ export default function StratMeet({ teamId, userId, members, canEdit, isOwner, a
           <button className="strat-export-button" type="button" onClick={() => void exportPng()}><span className="strat-icon-export" aria-hidden="true" />Export PNG</button>
         </div>
       </header>
-      <StratMeetLiveControls
-        teamId={teamId}
-        userId={userId}
-        displayName={members.find((member) => member.user_id === userId)?.display_name ?? "Team member"}
-        isOwner={isOwner}
-        assignedIglId={assignedIglId}
-        canPresent={canEdit}
-        onPresenterStateChange={handleStratMeetPresenterState}
-        mapId={map.id}
-        members={members}
-        annotations={annotations}
-        onAnnotationsChange={(items) => setAnnotations(items as Annotation[])}
-      />
       <div className="strat-workspace-layout">
         <aside className="strat-tool-rail" aria-label="Map tools">
           <button type="button" className={tool === "select" ? "active" : ""} onClick={() => setTool("select")} title="Select and move">↖<small>Select</small></button>
@@ -378,7 +358,7 @@ export default function StratMeet({ teamId, userId, members, canEdit, isOwner, a
                   setPan({ pointerId: event.pointerId, x: event.clientX, y: event.clientY, offsetX: offset.x, offsetY: offset.y });
                   return;
                 }
-                if (!canEditCanvas) return;
+                if (!canEdit) return;
                 if (event.pointerType === "touch") {
                   touchTapRef.current = { pointerId: event.pointerId, x: event.clientX, y: event.clientY };
                   return;
@@ -447,7 +427,7 @@ export default function StratMeet({ teamId, userId, members, canEdit, isOwner, a
                     title={item.kind === "player" ? item.label : item.kind === "pin" ? (item.pinType ?? "PLAN") + " marker" : item.label}
                     onPointerDown={(event) => {
                       event.stopPropagation();
-                      if (!canEditCanvas || tool !== "select") return;
+                      if (!canEdit || tool !== "select") return;
                       event.currentTarget.setPointerCapture(event.pointerId);
                       setSelectedId(item.id);
                       setDrag({ id: item.id, pointerId: event.pointerId });
@@ -466,7 +446,7 @@ export default function StratMeet({ teamId, userId, members, canEdit, isOwner, a
             </div>
           </div>
           {status && <p className="strat-status" role="status">{status}</p>}
-          {!canEditCanvas && <p className="strat-readonly-note">{liveMeetingActive ? "Viewer mode · Only the current Presenter can edit the live board." : "Only the Team Owner or assigned IGL can edit this workspace."}</p>}
+          {!canEdit && <p className="strat-readonly-note">Only the Team Owner or assigned IGL can edit this workspace in Phase 1.</p>}
         </div>
         <aside className="strat-properties">
           <div className="strat-panel-heading"><span className="strat-kicker">TOOLS & DETAILS</span><strong>{selected ? "Selected item" : "Add to map"}</strong></div>
