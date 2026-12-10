@@ -151,3 +151,28 @@ test("disposable database exercises locked-object rejection and authorized unloc
  assert.match(sql,/OWNER MUST NOT BYPASS LOCK/);
  assert.match(sql,/UNLOCKED EDIT ACCEPTED/);
 });
+
+test("Tool Access grants are controller-managed, active-member-only and independent of Presenter leases",async()=>{
+ const migration=await read("../supabase/migrations/20261211130000_strat_meet_multi_editor_tool_access.sql");
+ const client=await read("../src/lib/strat-meet/realtime.ts");
+ const ui=await read("../src/components/StratMeetLiveControls.tsx");
+ const editor=await read("../src/components/StratMeet.tsx");
+ const db=await read("../scripts/verify-strat-meet-phase-two-db.sql");
+ assert.match(migration,/create table if not exists public\.strat_meet_tool_access/);
+ assert.match(migration,/strat_meet_controller_required/);
+ assert.match(migration,/tool_access_target_not_active/);
+ assert.match(migration,/strat_meet_can_edit_board/);
+ assert.match(migration,/strat_meet_set_tool_access/);
+ assert.match(migration,/strat_meet_list_tool_access/);
+ assert.match(migration,/board_access/);
+ assert.match(client,/canEditStratMeetBoard/);
+ assert.match(client,/listStratMeetToolAccess/);
+ assert.match(client,/setStratMeetToolAccess/);
+ assert.match(ui,/Tool Access/);
+ assert.match(ui,/toggleToolAccess/);
+ assert.match(ui,/member\.user_id!==session\.owner_id&&member\.user_id!==session\.assigned_igl_id/);
+ assert.match(editor,/onBoardAccessStateChange/);
+ assert.match(db,/Explicitly granted active member did not receive board edit access/);
+ assert.match(db,/Revoked member retained board edit access/);
+ assert.match(db,/Revoked member operation was unexpectedly accepted/);
+});
