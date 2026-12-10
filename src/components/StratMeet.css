@@ -328,3 +328,8 @@ button.strat-mode-card:hover { border-color: rgba(112,216,237,.62); transform: t
  .strat-map-gallery{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(190px,230px);grid-template-columns:none;overflow-x:auto;overflow-y:hidden;padding:5px 2px 13px;scroll-snap-type:x proximity;scroll-behavior:smooth;scrollbar-width:thin;scrollbar-color:rgba(112,216,237,.35) rgba(135,160,200,.07)}
  .strat-map-card{scroll-snap-align:start}
 }
+
+
+.strat-workstation.is-live-viewer .strat-canvas-toolbar button{display:none!important}
+.strat-workstation.is-live-viewer .strat-annotation{pointer-events:none;cursor:default}
+.strat-workstation.is-live-viewer .strat-workstation-title .strat-back-link{opacity:.42;cursor:not-allowed}
