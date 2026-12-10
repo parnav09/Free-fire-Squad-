@@ -5,8 +5,8 @@ import "./StratMeet.css";
 import StratMeetLiveControls from "./StratMeetLiveControls";
 import { findTopmostDrawingHit } from "../lib/strat-meet/advanced-engine";
 
-type Tool = "select" | "pan" | "pin" | "player" | "text" | "route" | "draw" | "highlighter" | "brush" | "arrow" | "shape" | "zone" | "marker" | "eraser";
-type AnnotationKind = "pin" | "player" | "text" | "route" | "draw" | "shape" | "zone" | "marker";
+type Tool = "select" | "pan" | "pin" | "player" | "text" | "route" | "draw" | "highlighter" | "brush" | "arrow" | "shape" | "zone" | "marker" | "image" | "eraser";
+type AnnotationKind = "pin" | "player" | "text" | "route" | "draw" | "shape" | "zone" | "marker" | "image";
 type Annotation = {
   id: string;
   kind: AnnotationKind;
@@ -20,6 +20,7 @@ type Annotation = {
   points?: { x: number; y: number }[];
   color?: string; fill?: string; opacity?: number; width?: number;
   variant?: string; shape?: string; dash?: string; arrowhead?: boolean; locked?: boolean; layer?: string; groupId?: string; rotation?: number;
+  imageData?: string; imageAlt?: string;
 };
 type CloudDraftRow = { snapshot: unknown; client_updated_at: string; deleted_at: string | null };
 type CloudDraftQuery = {
@@ -70,6 +71,8 @@ export default function StratMeet({ teamId, userId, members, canEdit, isOwner, a
   const [shapeType, setShapeType] = useState("circle");
   const [zoneType, setZoneType] = useState("hold");
   const [zoneBoundary, setZoneBoundary] = useState("ellipse");
+  const [imageDraft, setImageDraft] = useState<string | null>(null);
+  const [imageDraftName, setImageDraftName] = useState("");
   const [markerType, setMarkerType] = useState("checkpoint");
   const [routeStyle, setRouteStyle] = useState("straight");
   const [routeDash, setRouteDash] = useState("solid");
@@ -131,6 +134,33 @@ export default function StratMeet({ teamId, userId, members, canEdit, isOwner, a
   };
 
   const selectedPlayer = members.find((member) => member.user_id === selectedPlayerId) ?? null;
+  const handleImageUpload = async (file?: File) => {
+    if (!file) return;
+    if (!["image/png","image/jpeg","image/webp"].includes(file.type) || file.size > 4 * 1024 * 1024) {
+      setStatus("Choose a PNG, JPG or WebP image under 4 MB.");
+      return;
+    }
+    try {
+      const bitmap = await createImageBitmap(file);
+      const scale = Math.min(1, 1200 / Math.max(bitmap.width, bitmap.height));
+      const canvas = document.createElement("canvas");
+      canvas.width = Math.max(1, Math.round(bitmap.width * scale));
+      canvas.height = Math.max(1, Math.round(bitmap.height * scale));
+      const context = canvas.getContext("2d");
+      if (!context) throw new Error("Image processing is unavailable.");
+      context.drawImage(bitmap,0,0,canvas.width,canvas.height);
+      bitmap.close();
+      let compressed = canvas.toDataURL("image/webp",.84);
+      if (compressed.length > 480_000) compressed = canvas.toDataURL("image/webp",.68);
+      if (compressed.length > 480_000) throw new Error("This image is too detailed. Choose a smaller image.");
+      setImageDraft(compressed);
+      setImageDraftName(file.name.replace(/\.[^.]+$/,"").slice(0,48) || "Team image");
+      setTool("image");
+      setStatus("Image ready · tap the map to place it.");
+    } catch (error) {
+      setStatus(error instanceof Error ? error.message : "Image could not be processed.");
+    }
+  };
   const calculateMaxZoom = useCallback(() => {
     if (!map) return 1;
     // Workstation zoom ceiling: 400% (4×), including lower-resolution maps.
@@ -371,6 +401,12 @@ export default function StratMeet({ teamId, userId, members, canEdit, isOwner, a
       const hit = findTopmostDrawingHit(annotations, { x, y }, .035);
       if (hit) commitAnnotations((items)=>items.filter((item)=>item.id!==hit.id));
       return;
+    } else if (tool === "image") {
+      if (!imageDraft) { setStatus("Choose an image before placing it."); return; }
+      const imageCount = annotations.filter((item)=>item.kind==="image").length;
+      if (imageCount >= 8) { setStatus("Image limit reached · remove an image before adding another."); return; }
+      next = { id:makeId(),kind:"image",x,y,label:imageDraftName || "Team image",imageData:imageDraft,imageAlt:imageDraftName || "Team image",size:1,rotation:0,layer:"Images" };
+      setImageDraft(null);
     } else if (tool === "player") {
       if (!selectedPlayer) {
         setStatus("Choose a team player before placing their marker.");
@@ -683,6 +719,7 @@ export default function StratMeet({ teamId, userId, members, canEdit, isOwner, a
           <button type="button" className={tool === "shape" ? "active" : ""} onClick={() => { setShapeDraft([]); setTool("shape"); }} title="Shape">◇<small>Shape</small></button>
           <button type="button" className={tool === "zone" ? "active" : ""} onClick={() => { setShapeDraft([]); setTool("zone"); }} title="Tactical zone">⬡<small>Zone</small></button>
           <button type="button" className={tool === "marker" ? "active" : ""} onClick={() => setTool("marker")} title="Marker">⌖<small>Marker</small></button>
+          <button type="button" className={tool === "image" ? "active" : ""} onClick={() => setTool("image")} title="Add team image">▧<small>Image</small></button>
           <button type="button" className={tool === "eraser" ? "active" : ""} onClick={() => setTool("eraser")} title="Erase">⌫<small>Eraser</small></button>
         </aside>
         <div className="strat-canvas-column">
@@ -830,7 +867,7 @@ export default function StratMeet({ teamId, userId, members, canEdit, isOwner, a
                     type="button"
                     key={item.id}
                     className={`strat-annotation strat-annotation-${item.kind} ${item.kind === "pin" ? "pin-" + (item.pinType ?? "PLAN").toLowerCase() : ""} ${selectedId === item.id ? "is-selected" : ""}`}
-                    style={{ left: `${item.x * 100}%`, top: `${item.y * 100}%`, transform: `translate(-50%, -50%) rotate(${item.rotation ?? 0}deg) scale(${(item.kind === "player" ? item.size ?? 1 : 1) / zoom})` }}
+                    style={{ left: `${item.x * 100}%`, top: `${item.y * 100}%`, transform: `translate(-50%, -50%) rotate(${item.rotation ?? 0}deg) scale(${((item.kind === "player" || item.kind === "image") ? item.size ?? 1 : 1) / zoom})` }}
                     aria-label={item.kind === "player" ? "Player " + item.label : item.kind === "pin" ? (item.pinType ?? "PLAN") + " marker" : item.label}
                     title={item.kind === "player" ? item.label : item.kind === "pin" ? (item.pinType ?? "PLAN") + " marker" : item.label}
                     onPointerDown={(event) => {
@@ -850,7 +887,7 @@ export default function StratMeet({ teamId, userId, members, canEdit, isOwner, a
                     onPointerCancel={(event) => endAnnotationDrag(event.pointerId)}
                     onClick={() => { setSelectedId(item.id); if (item.kind === "player") setPlayerLabelVisibleId(item.id); }}
                   >
-                    {item.kind === "text" ? <span className={`strat-text-marker strat-text-${item.variant??"plain"}`} style={{ fontSize: `${item.fontSize ?? 14}px`, color:item.color??"#f4fbff", background:item.variant==="plain"||item.variant==="heading"?"transparent":item.fill??"rgba(7,16,28,.88)" }}>{item.label}</span> : item.kind === "player" ? (() => { const member = members.find((candidate) => candidate.user_id === item.playerId); const playerTag = member?.player_number ? `P${member.player_number}` : item.label.slice(0, 1).toUpperCase(); return <><i className="strat-player-token">{playerTag}</i>{playerLabelVisibleId === item.id && <span className="strat-player-name" title={item.label}>{item.label}</span>}</>; })() : <><i className={`strat-pin-symbol pin-symbol-${(item.pinType ?? "PLAN").toLowerCase()}`} aria-hidden="true">{item.kind === "marker" ? (item.variant === "start" ? "S" : item.variant === "destination" ? "D" : "◆") : item.pinType === "HOLD" ? "⬟" : item.pinType === "DANGER" ? "⚠" : "⚑"}</i><span className="strat-pin-caption">{item.kind === "marker" ? item.label : item.pinType === "HOLD" ? "Hold" : item.pinType === "DANGER" ? "Danger" : "Plan"}</span></>}
+                    {item.kind === "image" ? <img className="strat-image-marker" src={item.imageData} alt={item.imageAlt ?? item.label} draggable={false}/> : item.kind === "text" ? <span className={`strat-text-marker strat-text-${item.variant??"plain"}`} style={{ fontSize: `${item.fontSize ?? 14}px`, color:item.color??"#f4fbff", background:item.variant==="plain"||item.variant==="heading"?"transparent":item.fill??"rgba(7,16,28,.88)" }}>{item.label}</span> : item.kind === "player" ? (() => { const member = members.find((candidate) => candidate.user_id === item.playerId); const playerTag = member?.player_number ? `P${member.player_number}` : item.label.slice(0, 1).toUpperCase(); return <><i className="strat-player-token">{playerTag}</i>{playerLabelVisibleId === item.id && <span className="strat-player-name" title={item.label}>{item.label}</span>}</>; })() : <><i className={`strat-pin-symbol pin-symbol-${(item.pinType ?? "PLAN").toLowerCase()}`} aria-hidden="true">{item.kind === "marker" ? (item.variant === "start" ? "S" : item.variant === "destination" ? "D" : "◆") : item.pinType === "HOLD" ? "⬟" : item.pinType === "DANGER" ? "⚠" : "⚑"}</i><span className="strat-pin-caption">{item.kind === "marker" ? item.label : item.pinType === "HOLD" ? "Hold" : item.pinType === "DANGER" ? "Danger" : "Plan"}</span></>}
                   </button>
                 ))}
               </div>}
@@ -869,6 +906,7 @@ export default function StratMeet({ teamId, userId, members, canEdit, isOwner, a
           {tool === "text" && <div className="strat-control-group"><label htmlFor="strat-text">Text label</label><textarea id="strat-text" value={textDraft} maxLength={180} onChange={(event) => setTextDraft(event.target.value)} placeholder="Write a map note…" rows={3}/><label>Text style<select value={textVariant} onChange={(event)=>setTextVariant(event.target.value)}><option value="plain">Plain text</option><option value="heading">Heading</option><option value="instruction">Numbered instruction</option><option value="callout">Callout bubble</option><option value="sticky">Sticky note</option></select></label><label>Text color<input type="color" value={objectColor} onChange={(event)=>setObjectColor(event.target.value)}/></label><label>Background<input type="color" value={fillColor} onChange={(event)=>setFillColor(event.target.value)}/></label><small>{textDraft.length}/180 · Choose Text, then tap the map.</small></div>}
           {(tool === "shape" || tool === "zone") && <div className="strat-control-group">{tool === "zone" ? <><label>Zone type<select value={zoneType} onChange={(event)=>setZoneType(event.target.value)}>{["safe","danger","contested","hold","loot","regroup","observation","custom"].map((value)=><option key={value} value={value}>{value}</option>)}</select></label><label>Boundary<select value={zoneBoundary} onChange={(event)=>setZoneBoundary(event.target.value)}>{["circle","ellipse","rectangle","polygon"].map((value)=><option key={value} value={value}>{value}</option>)}</select></label></> : <label>Shape type<select value={shapeType} onChange={(event)=>setShapeType(event.target.value)}>{["circle","ellipse","rectangle","triangle","polygon"].map((value)=><option key={value} value={value}>{value}</option>)}</select></label>}{((tool === "shape" && shapeType === "polygon") || (tool === "zone" && zoneBoundary === "polygon")) && shapeDraft.length >= 3 && <button type="button" onClick={finishPolygon}>Finish {tool === "zone" ? "zone" : "polygon"} · {shapeDraft.length} vertices</button>}</div>}
           {tool === "marker" && <div className="strat-control-group"><label>Marker type</label><select value={markerType} onChange={(event) => setMarkerType(event.target.value)}>{["start","checkpoint","destination","objective","loot","numbered","custom"].map((value) => <option key={value}>{value}</option>)}</select></div>}
+          {tool === "image" && <div className="strat-control-group"><label>Team image / logo</label><input type="file" accept="image/png,image/jpeg,image/webp" onChange={(event)=>handleImageUpload(event.target.files?.[0])}/><small>PNG, JPG or WebP · source up to 4 MB · compressed before saving.</small>{imageDraft && <button type="button" onClick={()=>setStatus("Image ready · tap the map to place it.")}>Ready to place · {imageDraftName}</button>}</div>}
           {["route","draw","highlighter","brush","arrow","shape","zone","marker"].includes(tool) && <div className="strat-control-group"><label>Color</label><input type="color" value={objectColor} onChange={(event) => setObjectColor(event.target.value)}/><label>Fill</label><input type="color" value={fillColor} onChange={(event) => setFillColor(event.target.value)}/><label>Width</label><input type="range" min="1" max="10" value={strokeWidth} onChange={(event) => setStrokeWidth(Number(event.target.value))}/></div>}
           {tool === "route" && <div className="strat-control-group"><label>Route shape<select value={routeStyle} onChange={(event)=>setRouteStyle(event.target.value)}><option value="straight">Straight / Multi-waypoint</option><option value="curved">Curved</option><option value="orthogonal">Right-angle</option></select></label><label>Line pattern<select value={routeDash} onChange={(event)=>setRouteDash(event.target.value)}><option value="solid">Solid</option><option value="dashed">Dashed</option><option value="dotted">Dotted</option><option value="dash-dot">Dash-dot</option></select></label><label><input type="checkbox" checked={routeArrow} onChange={(event)=>setRouteArrow(event.target.checked)}/> Arrowhead</label><small>{routeDraft.length ? String(routeDraft.length) + " points · add waypoints, then finish." : "Tap the map to set the route start, then add waypoints."}</small>{routeDraft.length >= 2 && <button type="button" onClick={finishRoute}>Finish route</button>}<button type="button" onClick={() => { setRouteDraft([]); setTool("select"); }}>Cancel route</button></div>}
           {selected && <div className="strat-selected-editor">
@@ -887,7 +925,7 @@ export default function StratMeet({ teamId, userId, members, canEdit, isOwner, a
               </>}
             </>}
             <div className="strat-object-actions"><button type="button" onClick={duplicateSelected}>Duplicate</button><button type="button" onClick={()=>updateSelected({locked:!selected.locked})}>{selected.locked?"Unlock":"Lock"}</button><button type="button" onClick={()=>moveSelectedStack(-1)}>Send back</button><button type="button" onClick={()=>moveSelectedStack(1)}>Bring forward</button><button type="button" onClick={()=>rotateSelected(-15)}>↶ 15°</button><button type="button" onClick={()=>rotateSelected(15)}>↷ 15°</button></div>
-            {selected.kind === "text" ? <><label>Label<textarea value={selected.label} maxLength={180} rows={3} onChange={(event) => updateSelected({ label: event.target.value })}/></label><label>Text size<input aria-label="Text size" type="range" min="10" max="28" step="1" value={selected.fontSize ?? 14} onChange={(event) => updateSelected({ fontSize: Number(event.target.value) })}/><small>{selected.fontSize ?? 14}px</small></label><label>Text style<select value={selected.variant??"plain"} onChange={(event)=>updateSelected({variant:event.target.value})}><option value="plain">Plain</option><option value="heading">Heading</option><option value="instruction">Instruction</option><option value="callout">Callout</option><option value="sticky">Sticky note</option></select></label><label>Text color<input type="color" value={selected.color??"#f4fbff"} onChange={(event)=>updateSelected({color:event.target.value})}/></label><label>Background<input type="color" value={selected.fill??"#07101c"} onChange={(event)=>updateSelected({fill:event.target.value})}/></label></> : selected.kind === "pin" ? <label>Pin type<select value={selected.pinType ?? "PLAN"} onChange={(event) => updateSelected({ pinType: event.target.value as Annotation["pinType"], label: event.target.value })}><option value="PLAN">Plan</option><option value="HOLD">Hold</option><option value="DANGER">Danger</option></select></label> : selected.kind === "player" ? <><label>Player<select value={selected.playerId ?? ""} onChange={(event) => { const member = members.find((item) => item.user_id === event.target.value); updateSelected({ playerId: member?.user_id, label: member?.display_name ?? selected.label }); }}><option value="">Choose player</option>{sortedMembers.map((member) => <option key={member.user_id} value={member.user_id}>{member.display_name}</option>)}</select></label><label>Marker size<input aria-label="Player marker size" type="range" min="0.6" max="1.6" step="0.1" value={selected.size ?? 1} onChange={(event) => updateSelected({ size: Number(event.target.value) })}/><small>{Math.round((selected.size ?? 1) * 100)}%</small></label></> : null}
+            {selected.kind === "image" ? <><label>Image label<input value={selected.label} maxLength={48} onChange={(event)=>updateSelected({label:event.target.value,imageAlt:event.target.value})}/></label><label>Image scale<input type="range" min=".25" max="2.5" step=".05" value={selected.size??1} onChange={(event)=>updateSelected({size:Number(event.target.value)})}/><small>{Math.round((selected.size??1)*100)}%</small></label><label>Rotation<input type="range" min="-180" max="180" value={selected.rotation??0} onChange={(event)=>updateSelected({rotation:Number(event.target.value)})}/></label></> : selected.kind === "text" ? <><label>Label<textarea value={selected.label} maxLength={180} rows={3} onChange={(event) => updateSelected({ label: event.target.value })}/></label><label>Text size<input aria-label="Text size" type="range" min="10" max="28" step="1" value={selected.fontSize ?? 14} onChange={(event) => updateSelected({ fontSize: Number(event.target.value) })}/><small>{selected.fontSize ?? 14}px</small></label><label>Text style<select value={selected.variant??"plain"} onChange={(event)=>updateSelected({variant:event.target.value})}><option value="plain">Plain</option><option value="heading">Heading</option><option value="instruction">Instruction</option><option value="callout">Callout</option><option value="sticky">Sticky note</option></select></label><label>Text color<input type="color" value={selected.color??"#f4fbff"} onChange={(event)=>updateSelected({color:event.target.value})}/></label><label>Background<input type="color" value={selected.fill??"#07101c"} onChange={(event)=>updateSelected({fill:event.target.value})}/></label></> : selected.kind === "pin" ? <label>Pin type<select value={selected.pinType ?? "PLAN"} onChange={(event) => updateSelected({ pinType: event.target.value as Annotation["pinType"], label: event.target.value })}><option value="PLAN">Plan</option><option value="HOLD">Hold</option><option value="DANGER">Danger</option></select></label> : selected.kind === "player" ? <><label>Player<select value={selected.playerId ?? ""} onChange={(event) => { const member = members.find((item) => item.user_id === event.target.value); updateSelected({ playerId: member?.user_id, label: member?.display_name ?? selected.label }); }}><option value="">Choose player</option>{sortedMembers.map((member) => <option key={member.user_id} value={member.user_id}>{member.display_name}</option>)}</select></label><label>Marker size<input aria-label="Player marker size" type="range" min="0.6" max="1.6" step="0.1" value={selected.size ?? 1} onChange={(event) => updateSelected({ size: Number(event.target.value) })}/><small>{Math.round((selected.size ?? 1) * 100)}%</small></label></> : null}
             <button type="button" className="strat-delete-button" onClick={removeSelected}>Remove item</button>
           </div>}
           {!selected && <div className="strat-empty-properties"><span>⌖</span><p>Select a tool, then tap the map to add a marker.</p></div>}
