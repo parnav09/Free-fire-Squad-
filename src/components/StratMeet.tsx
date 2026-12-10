@@ -4,8 +4,8 @@ import { supabase } from "../lib/supabase/client";
 import "./StratMeet.css";
 import StratMeetLiveControls from "./StratMeetLiveControls";
 
-type Tool = "select" | "pan" | "pin" | "player" | "text";
-type AnnotationKind = "pin" | "player" | "text";
+type Tool = "select" | "pan" | "pin" | "player" | "text" | "route" | "draw" | "shape" | "zone" | "marker" | "eraser";
+type AnnotationKind = "pin" | "player" | "text" | "route" | "draw" | "shape" | "zone" | "marker";
 type Annotation = {
   id: string;
   kind: AnnotationKind;
@@ -16,6 +16,9 @@ type Annotation = {
   pinType?: "PLAN" | "HOLD" | "DANGER";
   size?: number;
   fontSize?: number;
+  points?: { x: number; y: number }[];
+  color?: string; fill?: string; opacity?: number; width?: number;
+  variant?: string; shape?: string; dash?: string; locked?: boolean; layer?: string;
 };
 type CloudDraftRow = { snapshot: unknown; client_updated_at: string; deleted_at: string | null };
 type CloudDraftQuery = {
@@ -58,6 +61,13 @@ export default function StratMeet({ teamId, userId, members, canEdit, isOwner, a
   const [pinType, setPinType] = useState<"PLAN" | "HOLD" | "DANGER">("PLAN");
   const [selectedPlayerId, setSelectedPlayerId] = useState("");
   const [textDraft, setTextDraft] = useState("");
+  const [routeDraft, setRouteDraft] = useState<{x:number;y:number}[]>([]);
+  const [objectColor, setObjectColor] = useState("#72d8ee");
+  const [shapeType, setShapeType] = useState("circle");
+  const [zoneType, setZoneType] = useState("hold");
+  const [markerType, setMarkerType] = useState("checkpoint");
+  const [strokeWidth, setStrokeWidth] = useState(3);
+  const [fillColor, setFillColor] = useState("#72d8ee");
   const [annotations, setAnnotations] = useState<Annotation[]>([]);
   const [syncRetryToken, setSyncRetryToken] = useState(0);
   const [hydratedMapKey, setHydratedMapKey] = useState("");
@@ -163,7 +173,7 @@ export default function StratMeet({ teamId, userId, members, canEdit, isOwner, a
       typeof (item as Annotation).x === "number" &&
       typeof (item as Annotation).y === "number" &&
       typeof (item as Annotation).label === "string" &&
-      ["pin", "player", "text"].includes((item as Annotation).kind),
+      ["pin", "player", "text", "route", "draw", "shape", "zone", "marker"].includes((item as Annotation).kind),
     ).slice(0, 250) : [];
     const local = readLocal();
     setHydratedMapKey("");
@@ -287,7 +297,27 @@ export default function StratMeet({ teamId, userId, members, canEdit, isOwner, a
     const x = clamp((event.clientX - bounds.left) / bounds.width, 0, 1);
     const y = clamp((event.clientY - bounds.top) / bounds.height, 0, 1);
     let next: Annotation;
-    if (tool === "player") {
+    if (tool === "route") {
+      setRouteDraft((current) => {
+        const updated = [...current, { x, y }];
+        if (updated.length >= 2) {
+          const route: Annotation = { id: makeId(), kind: "route", x: updated[0].x, y: updated[0].y, points: updated, label: "Rotation", color: objectColor, width: strokeWidth, variant: "multi-waypoint", dash: "solid", layer: "Routes" };
+          setAnnotations((items) => [...items, route]); setSelectedId(route.id); setTool("select"); return [];
+        }
+        setStatus("Route point added · tap the next point to finish."); return updated;
+      });
+      return;
+    } else if (tool === "shape" || tool === "zone") {
+      next = { id: makeId(), kind: tool, x, y, points: [{x,y},{x,y}], shape: tool === "zone" ? zoneType : shapeType, label: tool === "zone" ? zoneType.toUpperCase() : shapeType, color: objectColor, fill: fillColor, opacity: .2, width: strokeWidth, layer: tool === "zone" ? "Zones" : "Shapes" };
+    } else if (tool === "marker") {
+      next = { id: makeId(), kind: "marker", x, y, label: markerType.toUpperCase(), variant: markerType, color: objectColor, layer: "Markers" };
+    } else if (tool === "draw") {
+      next = { id: makeId(), kind: "draw", x, y, points: [{x,y}], label: "Drawing", color: objectColor, width: strokeWidth, layer: "Drawings" };
+    } else if (tool === "eraser") {
+      const hit = annotations.find((item) => !item.locked && Math.hypot(item.x-x,item.y-y)<.035);
+      if (hit) setAnnotations((items)=>items.filter((item)=>item.id!==hit.id));
+      return;
+    } else if (tool === "player") {
       if (!selectedPlayer) {
         setStatus("Choose a team player before placing their marker.");
         return;
@@ -323,7 +353,7 @@ export default function StratMeet({ teamId, userId, members, canEdit, isOwner, a
     }
     setStatus("Saved locally · cloud sync queued.");
     setTool("select");
-  }, [annotations.length, canEditCanvas, map, pinType, selectedPlayer, textDraft, tool]);
+  }, [annotations, annotations.length, canEditCanvas, fillColor, map, markerType, objectColor, pinType, selectedPlayer, shapeType, strokeWidth, textDraft, tool, zoneType]);
 
   const moveAnnotation = useCallback((id: string, event: React.PointerEvent<HTMLButtonElement>) => {
     if (!canEditCanvas || tool !== "select") return;
