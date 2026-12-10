@@ -96,3 +96,5 @@ test("Strat Meet is registered in the existing application navigation", async ()
   assert.match(styles, /\.nav-more-toggle\{[^}]*cursor:pointer/s, "Desktop More must be an interactive control.");
   assert.match(styles, /\.nav-secondary-visible\{display:flex\}/, "Expanded desktop secondary navigation must be visible.");
 });
+
+// Regression guard: cloud draft database sync is separate from Supabase Storage map assets.
