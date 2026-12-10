@@ -265,6 +265,7 @@ export default function StratMeetLiveControls(props: Props) {
   const takeover=()=>run(async()=>{if(!supabase||!session)throw new Error("Meeting is unavailable.");setSession(await takeoverStratMeet(supabase,session.id));},"Owner control transferred.");
   const request=()=>run(async()=>{if(!supabase||!session)throw new Error("Meeting is unavailable.");await requestStratMeetHandover(supabase,session.id);},"Handover request sent to the current Presenter.");
   const respond=(accept:boolean)=>run(async()=>{if(!supabase||!pending)throw new Error("No pending request.");setSession(await respondStratMeetHandover(supabase,pending.id,accept));setPending(null);},accept?"Handover accepted. You are now Presenter.":"Handover request declined.");
+  const assign=()=>run(async()=>{if(!supabase||!session)throw new Error("Meeting is unavailable.");if(!selectedPresenterId)throw new Error("Choose a team member first.");setSession(await assignStratMeetPresenter(supabase,session.id,selectedPresenterId));},"Presenter permission updated. The previous Presenter is now view-only.");
   const end=()=>run(async()=>{if(!supabase||!session)throw new Error("Meeting is unavailable.");await endStratMeet(supabase,session.id);setSession(null);setPresence([]);setConnection("offline");},"Meeting ended.");
 
   return <section className="strat-live-controls" aria-label="Live meeting controls">
