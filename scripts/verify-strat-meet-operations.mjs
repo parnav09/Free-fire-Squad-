@@ -95,4 +95,5 @@ test("live board is wired to operation replay, optimistic mutation, durable queu
  assert.match(live,/recoveryStorageKey/);
  assert.match(live,/!operationReady/);
  assert.match(editor,/StratMeetLiveControls/);
+ assert.match(editor,/liveMeetingActive\) \{ liveMeetingTouchedRef\.current = true; return; \}/);
 });
