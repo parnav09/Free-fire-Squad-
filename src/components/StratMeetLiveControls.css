@@ -101,3 +101,13 @@
   }
 }
 
+
+.strat-tool-access{position:relative;display:inline-flex;align-items:center}
+.strat-tool-access summary{list-style:none;display:flex;align-items:center;gap:8px;min-height:34px;padding:0 11px;border:1px solid rgba(112,216,237,.24);border-radius:9px;color:#d7e5f4;background:rgba(112,216,237,.06);font-size:11px;font-weight:700;cursor:pointer}
+.strat-tool-access summary::-webkit-details-marker{display:none}
+.strat-tool-access summary span{color:#80d9ee;font-size:10px;font-weight:600}
+.strat-tool-access[open] .strat-tool-access-list{position:absolute;z-index:40;top:calc(100% + 7px);left:0;width:min(280px,calc(100vw - 36px));max-height: min(360px,60vh);overflow:auto;padding:10px;border:1px solid rgba(112,216,237,.2);border-radius:12px;background:#0b111b;box-shadow:0 18px 44px rgba(0,0,0,.48)}
+.strat-tool-access-list label{display:flex;align-items:center;gap:9px;min-height:38px;padding:5px 6px;border-radius:7px;color:#d5e0ef;font-size:12px;cursor:pointer}
+.strat-tool-access-list label:hover{background:rgba(112,216,237,.07)}
+.strat-tool-access-list input{accent-color:#72d8ee;width:15px;height:15px}
+.strat-tool-access-list small{display:block;padding:8px 6px;color:#8294aa;font-size:10px;line-height:1.45}
