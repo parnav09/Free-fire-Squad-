@@ -294,7 +294,14 @@ export default function StratMeet({ teamId, userId, members, canEdit, isOwner, a
     setZoom(1);
     setOffset({ x: 0, y: 0 });
     setStatus("Loading saved map…");
-    if (liveMeetingActive) { setStatus("Live meeting active · personal draft remains separate."); return () => { cancelled = true; }; }
+    if (liveMeetingActive) {
+      // The shared board owns annotations during a meeting; do not leave the personal draft
+      // hydration gate closed for viewers joining an already-running session.
+      setAnnotations([]);
+      setHydratedMapKey(key);
+      setStatus("Loading live board…");
+      return () => { cancelled = true; };
+    }
     void (async () => {
       let remote: { snapshot: unknown; client_updated_at: string; deleted_at: string | null } | null = null;
       const cloud = supabase as unknown as CloudDraftClient | null;
