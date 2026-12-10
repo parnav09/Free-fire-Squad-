@@ -500,7 +500,7 @@ export default function StratMeetLiveControls(props: Props) {
       {session&&isController&&selectedPresenterId!==session.current_presenter_id&&<button type="button" disabled={busy} onClick={assign}>Grant Presenter access</button>}
       {session&&canRequestPresenter&&<button type="button" disabled={busy} onClick={request}>Request to Present</button>}
       {session&&isOwner&&!isPresenter&&<button type="button" disabled={busy} onClick={takeover}>Take Over</button>}
-      {session&&isController&&<button type="button" disabled={busy} onClick={end}>End Meeting</button>}
+      {session&&isController&&<button type="button" className="strat-live-end-button" disabled={busy} onClick={end}>End Meeting</button>}
       {session&&session.map_id!==mapId&&<button type="button" disabled={busy} onClick={()=>onOpenMap(session.map_id)}>Open Active Map</button>}
     </div>
     {pending&&isController&&<div className="strat-handover-prompt">
