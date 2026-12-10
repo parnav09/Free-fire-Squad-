@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { STRAT_MEET_MAPS, type StratMeetMap } from "../data/stratMeetMaps";
 import "./StratMeet.css";
+import StratMeetLiveControls from "./StratMeetLiveControls";
 
 type Tool = "select" | "pan" | "pin" | "player" | "text";
 type AnnotationKind = "pin" | "player" | "text";
@@ -25,13 +26,15 @@ type Props = {
   userId: string;
   members: Member[];
   canEdit: boolean;
+  isOwner: boolean;
+  assignedIglId: string | null;
 };
 
 const draftKey = (teamId: string, userId: string, mapId: string) => `squad-os:strat-meet:draft:v1:${teamId}:${userId}:${mapId}`;
 const clamp = (value: number, min: number, max: number) => Math.min(max, Math.max(min, value));
 const makeId = () => `mark-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`;
 
-export default function StratMeet({ teamId, userId, members, canEdit }: Props) {
+export default function StratMeet({ teamId, userId, members, canEdit, isOwner, assignedIglId }: Props) {
   const [screen, setScreen] = useState<"entry" | "gallery" | "workstation">("entry");
   const [map, setMap] = useState<StratMeetMap | null>(null);
   const [tool, setTool] = useState<Tool>("select");
@@ -320,6 +323,18 @@ export default function StratMeet({ teamId, userId, members, canEdit }: Props) {
           <button className="strat-export-button" type="button" onClick={() => void exportPng()}><span className="strat-icon-export" aria-hidden="true" />Export PNG</button>
         </div>
       </header>
+      <StratMeetLiveControls
+        teamId={teamId}
+        userId={userId}
+        displayName={members.find((member) => member.user_id === userId)?.display_name ?? "Team member"}
+        isOwner={isOwner}
+        assignedIglId={assignedIglId}
+        canPresent={canEdit}
+        mapId={map.id}
+        members={members}
+        annotations={annotations}
+        onAnnotationsChange={(items) => setAnnotations(items as Annotation[])}
+      />
       <div className="strat-workspace-layout">
         <aside className="strat-tool-rail" aria-label="Map tools">
           <button type="button" className={tool === "select" ? "active" : ""} onClick={() => setTool("select")} title="Select and move">↖<small>Select</small></button>
