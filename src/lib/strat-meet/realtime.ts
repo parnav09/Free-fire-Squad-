@@ -90,6 +90,13 @@ export type StratMeetOperationAck = {
   op_id: string;
 };
 
+export type StratMeetToolAccessGrant = { user_id:string; granted_by:string; granted_at:string };
+export type StratMeetEphemeralEvent = {
+  session_id:string;event_id:string;actor_id:string;user_id:string;display_name:string;
+  player_number:number|null;event_type:"cursor"|"focus"|"preview";x:number;y:number;
+  region?:{x:number;y:number;width:number;height:number};sent_at:string;expires_at:string;
+};
+
 const unwrap = <T,>(result: { data: T | null; error: { message: string } | null }): T => {
   if (result.error) throw new Error(result.error.message);
   if (result.data === null) throw new Error("Strat Meet returned an empty response.");
@@ -252,6 +259,15 @@ export async function findAcceptedStratMeetOperations(
   return found;
 }
 
+export async function listStratMeetToolAccess(client:SupabaseClient,sessionId:string):Promise<StratMeetToolAccessGrant[]>{
+  const {data,error}=await client.rpc("strat_meet_list_tool_access",{p_session_id:sessionId});
+  return unwrap({data:data as StratMeetToolAccessGrant[]|null,error});
+}
+export async function setStratMeetToolAccess(client:SupabaseClient,sessionId:string,userId:string,grant:boolean):Promise<{session_id:string;user_id:string;granted:boolean}>{
+  const {data,error}=await client.rpc("strat_meet_set_tool_access",{p_session_id:sessionId,p_user_id:userId,p_grant:grant});
+  return unwrap({data:data as {session_id:string;user_id:string;granted:boolean}|null,error});
+}
+
 export async function requestStratMeetPresenterAccess(client: SupabaseClient, sessionId: string): Promise<StratMeetHandoverRequest> {
   const { data, error } = await client.rpc("strat_meet_request_presenter_access", { p_session_id: sessionId });
   return unwrap({ data: data as StratMeetHandoverRequest | null, error });
@@ -315,6 +331,7 @@ export function createStratMeetChannel(
   onPresenceChange: (presence: StratMeetPresence[]) => void,
   onStatusChange: (status: "online" | "offline" | "reconnecting") => void,
   onOperationEvent?: (event: StratMeetOperationEvent) => void,
+  onEphemeralEvent?: (event:StratMeetEphemeralEvent)=>void,
 ): RealtimeChannel {
   const channel = client.channel(`strat-meet:${sessionId}`, {
     config: { private: true, presence: { key: presenceKey } },
@@ -330,6 +347,22 @@ export function createStratMeetChannel(
       op?.session_id === sessionId && Number.isSafeInteger(op.operation_sequence) &&
       typeof op.op_id === "string" && typeof op.object_id === "string") onOperationEvent(event);
   });
+  if(onEphemeralEvent){
+    for(const channelEvent of ["board_cursor","board_focus","board_preview"] as const){
+      channel.on("broadcast",{event:channelEvent},({payload})=>{
+        const event=payload as StratMeetEphemeralEvent;
+        const expiry=Date.parse(event?.expires_at??"");
+        if(event?.session_id!==sessionId||!event.event_id||!event.actor_id||!event.user_id||
+          !["cursor","focus","preview"].includes(event.event_type)||
+          !Number.isFinite(event.x)||!Number.isFinite(event.y)||event.x<0||event.x>1||event.y<0||event.y>1||
+          !Number.isFinite(expiry)||expiry<=Date.now())return;
+        if(event.region&&(![event.region.x,event.region.y,event.region.width,event.region.height].every(Number.isFinite)||
+          event.region.x<0||event.region.y<0||event.region.width<=0||event.region.height<=0||
+          event.region.x+event.region.width>1.001||event.region.y+event.region.height>1.001))return;
+        onEphemeralEvent(event);
+      });
+    }
+  }
   channel.on("presence", { event: "sync" }, () => {
     const state = channel.presenceState<StratMeetPresence>();
     onPresenceChange(Object.values(state).flat());
@@ -365,4 +398,10 @@ export async function broadcastStratMeetOperation(
 ) {
   const status = await channel.send({ type: "broadcast", event: "board_operation", payload: event });
   if (status !== "ok") throw new Error("Live operation could not be sent.");
+}
+
+export async function broadcastStratMeetEphemeral(channel:RealtimeChannel,event:StratMeetEphemeralEvent){
+  const channelEvent=event.event_type==="cursor"?"board_cursor":event.event_type==="focus"?"board_focus":"board_preview";
+  const status=await channel.send({type:"broadcast",event:channelEvent,payload:event});
+  if(status!=="ok")throw new Error("Live focus signal could not be sent.");
 }
