@@ -368,15 +368,17 @@ export default function StratMeet({ teamId, userId, members, canEdit, isOwner, a
     setTool("select");
   }, [annotations, annotations.length, canEditCanvas, fillColor, map, markerType, objectColor, pinType, selectedPlayer, shapeType, strokeWidth, textDraft, tool, zoneType]);
 
-  const moveAnnotation = useCallback((id: string, event: React.PointerEvent<HTMLButtonElement>) => {
+  const moveAnnotation = useCallback((id: string, event: React.PointerEvent<HTMLElement>) => {
     if (!canEditCanvas || tool !== "select") return;
     const bounds = stageRef.current?.getBoundingClientRect();
     if (!bounds || bounds.width === 0 || bounds.height === 0) return;
-    setAnnotations((current) => current.map((item) => item.id === id ? {
-      ...item,
-      x: clamp((event.clientX - bounds.left) / bounds.width, 0, 1),
-      y: clamp((event.clientY - bounds.top) / bounds.height, 0, 1),
-    } : item));
+    const nextX=clamp((event.clientX-bounds.left)/bounds.width,0,1);
+    const nextY=clamp((event.clientY-bounds.top)/bounds.height,0,1);
+    setAnnotations((current) => current.map((item) => {
+      if(item.id!==id||item.locked)return item;
+      const dx=nextX-item.x,dy=nextY-item.y;
+      return {...item,x:nextX,y:nextY,points:item.points?.map((point)=>({x:clamp(point.x+dx,0,1),y:clamp(point.y+dy,0,1)}))};
+    }));
   }, [canEditCanvas, tool]);
 
   const exportPng = useCallback(async () => {
@@ -623,6 +625,7 @@ export default function StratMeet({ teamId, userId, members, canEdit, isOwner, a
                 if (event.target === event.currentTarget || event.target === imageRef.current) addAnnotation(event);
               }}
               onPointerMove={(event) => {
+                if (drag && drag.pointerId===event.pointerId) moveAnnotation(drag.id,event);
                 if (pointersRef.current.has(event.pointerId)) pointersRef.current.set(event.pointerId, { x: event.clientX, y: event.clientY });
                 if (pinchRef.current && pointersRef.current.size >= 2) {
                   const points = [...pointersRef.current.values()].slice(0, 2);
@@ -652,6 +655,7 @@ export default function StratMeet({ teamId, userId, members, canEdit, isOwner, a
                 }
               }}
               onPointerUp={(event) => {
+                if(drag?.pointerId===event.pointerId)setDrag(null);
                 const touchTap = touchTapRef.current;
                 if (touchTap?.pointerId === event.pointerId && pointersRef.current.size === 1 && !pinchRef.current && tool !== "pan" && Math.hypot(event.clientX - touchTap.x, event.clientY - touchTap.y) < 12) {
                   if (event.target === event.currentTarget || event.target === imageRef.current) addAnnotation(event);
@@ -671,7 +675,7 @@ export default function StratMeet({ teamId, userId, members, canEdit, isOwner, a
               <img ref={imageRef} src={map.src} alt={map.name + " original full map"} draggable={false} onLoad={() => { setMapImageReady(true); setStatus(""); const nextLimit = calculateMaxZoom(); setMaxZoom(nextLimit); setZoom((current) => Math.min(current, nextLimit)); }} onError={() => { setMapImageReady(false); setStatus("This map image could not be loaded. Saved annotations are being kept safely."); }}/>
               {mapImageReady && hydratedMapKey === draftKey(teamId, userId, map.id) && <div className="strat-annotation-layer">
                 <svg aria-label="Tactical routes and zones" viewBox="0 0 1000 1000" preserveAspectRatio="none" style={{position:"absolute",inset:0,width:"100%",height:"100%",overflow:"visible",pointerEvents:"none"}}>
-                  {annotations.filter((item)=>["route","draw","shape","zone"].includes(item.kind)).map((item)=><g key={item.id} style={{pointerEvents:"auto",cursor:"pointer"}} onClick={()=>setSelectedId(item.id)}>
+                  {annotations.filter((item)=>["route","draw","shape","zone"].includes(item.kind)).map((item)=><g key={item.id} style={{pointerEvents:"auto",cursor:item.locked?"not-allowed":"move"}} onPointerDown={(event)=>{event.stopPropagation();setSelectedId(item.id);if(canEditCanvas&&!item.locked&&tool==="select"){event.currentTarget.ownerSVGElement?.setPointerCapture(event.pointerId);setDrag({id:item.id,pointerId:event.pointerId});}}} onClick={()=>setSelectedId(item.id)}>
                     {item.kind==="route"||item.kind==="draw" ? <path d={(item.points??[]).map((point,index)=>`${index?"L":"M"} ${point.x*1000} ${point.y*1000}`).join(" ")} fill="none" stroke={item.color??"#72d8ee"} strokeWidth={item.width??3} strokeLinecap="round" strokeLinejoin="round" strokeDasharray={item.dash==="dashed"?"12 8":undefined}/> :
                     item.shape==="rectangle" ? <rect x={Math.min(item.points?.[0]?.x??item.x,item.points?.[1]?.x??item.x)*1000} y={Math.min(item.points?.[0]?.y??item.y,item.points?.[1]?.y??item.y)*1000} width={Math.abs((item.points?.[1]?.x??item.x)-(item.points?.[0]?.x??item.x))*1000} height={Math.abs((item.points?.[1]?.y??item.y)-(item.points?.[0]?.y??item.y))*1000} fill={item.fill??"#72d8ee"} fillOpacity={item.opacity??.2} stroke={item.color??"#72d8ee"} strokeWidth={item.width??3}/> :
                     <ellipse cx={((item.points?.[0]?.x??item.x)+(item.points?.[1]?.x??item.x))*500} cy={((item.points?.[0]?.y??item.y)+(item.points?.[1]?.y??item.y))*500} rx={Math.max(5,Math.abs((item.points?.[1]?.x??item.x)-(item.points?.[0]?.x??item.x))*500)} ry={Math.max(5,Math.abs((item.points?.[1]?.y??item.y)-(item.points?.[0]?.y??item.y))*500)} fill={item.fill??"#72d8ee"} fillOpacity={item.opacity??.2} stroke={item.color??"#72d8ee"} strokeWidth={item.width??3}/>}
