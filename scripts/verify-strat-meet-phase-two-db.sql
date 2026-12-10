@@ -303,6 +303,25 @@ BEGIN
   END IF;
 END $verify$;
 
+-- A legacy snapshot write must not overwrite the immutable operation checkpoint.
+SELECT public.strat_meet_commit_board(
+  current_setting('test.selected_session_id')::uuid,
+  '[{"id":"legacy-pin","kind":"pin","x":0.3,"y":0.4,"label":"LEGACY","pinType":"PLAN"}]'::jsonb,
+  3
+);
+DO $verify$
+DECLARE v_checkpoint_snapshot jsonb; v_snapshot jsonb; v_checkpoint_version bigint; v_snapshot_version bigint;
+BEGIN
+  SELECT operation_checkpoint_snapshot,snapshot,checkpoint_snapshot_sequence_number,sequence_number
+    INTO v_checkpoint_snapshot,v_snapshot,v_checkpoint_version,v_snapshot_version
+    FROM public.strat_meet_live_state
+    WHERE session_id=current_setting('test.selected_session_id')::uuid;
+  IF jsonb_array_length(v_checkpoint_snapshot)<>5 OR jsonb_array_length(v_snapshot)<>1
+     OR v_checkpoint_version<>2 OR v_snapshot_version<>3 THEN
+    RAISE EXCEPTION 'legacy snapshot write overwrote or failed to identify the immutable operation checkpoint';
+  END IF;
+END $verify$;
+
 DO $verify$
 DECLARE v_camera jsonb;
 BEGIN
@@ -372,7 +391,7 @@ END $verify$;
 
 -- A new board generation starts a fresh object-revision namespace.
 UPDATE public.strat_meet_live_state
-  SET board_generation=2,checkpoint_operation_sequence=operation_sequence_number,snapshot='[]'::jsonb,object_revisions='{}'::jsonb
+  SET board_generation=2,checkpoint_operation_sequence=operation_sequence_number,snapshot='[]'::jsonb,operation_checkpoint_snapshot='[]'::jsonb,checkpoint_snapshot_sequence_number=sequence_number,object_revisions='{}'::jsonb
   WHERE session_id=current_setting('test.selected_session_id')::uuid;
 SELECT public.strat_meet_append_operation_v2(
   current_setting('test.selected_session_id')::uuid,
