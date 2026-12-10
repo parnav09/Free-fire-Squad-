@@ -22,6 +22,7 @@ export type StratMeetLiveState = {
   operation_sequence_number?: number;
   checkpoint_operation_sequence?: number;
   board_generation?: number;
+  object_revisions?: Record<string, number>;
 };
 
 export type StratMeetHandoverRequest = {
@@ -170,6 +171,17 @@ export async function commitStratMeetBoard(
     p_sequence: sequence,
   });
   return unwrap({ data: data as StratMeetLiveState | null, error });
+}
+
+export async function checkpointStratMeetBoard(
+  client: SupabaseClient,
+  input: { sessionId:string; snapshot:unknown[]; operationSequence:number; boardGeneration:number; objectRevisions:Record<string,number> },
+): Promise<StratMeetLiveState> {
+  const {data,error}=await client.rpc("strat_meet_checkpoint_board",{
+    p_session_id:input.sessionId,p_snapshot:input.snapshot,p_operation_sequence:input.operationSequence,
+    p_board_generation:input.boardGeneration,p_object_revisions:input.objectRevisions,
+  });
+  return unwrap({data:data as StratMeetLiveState|null,error});
 }
 
 export async function appendStratMeetOperation(
