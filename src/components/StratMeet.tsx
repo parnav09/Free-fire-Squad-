@@ -138,6 +138,8 @@ export default function StratMeet({ teamId, userId, members, canEdit, isOwner, a
   const [playerLabelVisibleId, setPlayerLabelVisibleId] = useState<string | null>(null);
   const [liveMeetingActive, setLiveMeetingActive] = useState(false);
   const liveMeetingTouchedRef = useRef(false);
+  const liveMeetingActiveRef = useRef(liveMeetingActive);
+  liveMeetingActiveRef.current = liveMeetingActive;
   const [isLivePresenter, setIsLivePresenter] = useState(false);
   const [liveMapMatches, setLiveMapMatches] = useState(true);
   const canEditCanvas = (canEdit || (liveMeetingActive && isLivePresenter)) && (!liveMeetingActive || (isLivePresenter && liveMapMatches));
@@ -326,7 +328,7 @@ export default function StratMeet({ teamId, userId, members, canEdit, isOwner, a
       setHydratedMapKey(key);
     })();
     return () => { cancelled = true; };
-  }, [map?.id, teamId, userId]);
+  }, [map?.id, teamId, userId, liveMeetingActive]);
 
   useEffect(() => {
     if (liveMeetingActive) { liveMeetingTouchedRef.current = true; return; }
