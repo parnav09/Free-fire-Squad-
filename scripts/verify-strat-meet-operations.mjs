@@ -68,3 +68,12 @@ test("object revision migration provides optimistic concurrency and replay primi
  assert.match(engine,/readPendingOperationQueue/);
  assert.match(engine,/applyOptimisticOperation/);
 });
+
+test("atomic checkpoint stores snapshot and per-object revision metadata", async () => {
+ const migration = await read("../supabase/migrations/20261211030000_strat_meet_operation_checkpoints.sql");
+ const client = await read("../src/lib/strat-meet/realtime.ts");
+ assert.match(migration,/strat_meet_checkpoint_board/);
+ assert.match(migration,/checkpoint_operation_sequence=p_operation_sequence/);
+ assert.match(migration,/object_revisions=p_object_revisions/);
+ assert.match(client,/checkpointStratMeetBoard/);
+});
