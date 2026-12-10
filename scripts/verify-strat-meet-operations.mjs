@@ -57,3 +57,14 @@ test("database regression harness covers duplicate replay, separate sequence dom
   assert.match(sql, /Owner permanent edit permission failed/);
   assert.match(sql, /Viewer operation append unexpectedly accepted/);
 });
+
+test("object revision migration provides optimistic concurrency and replay primitives are covered", async () => {
+ const migration = await read("../supabase/migrations/20261211020000_strat_meet_operation_projection.sql");
+ const engine = await read("../src/lib/strat-meet/operations.ts");
+ assert.match(migration,/strat_meet_append_operation_v2/);
+ assert.match(migration,/object_revision_conflict/);
+ assert.match(migration,/row_number\(\) over/);
+ assert.match(engine,/replayBoardOperations/);
+ assert.match(engine,/readPendingOperationQueue/);
+ assert.match(engine,/applyOptimisticOperation/);
+});
