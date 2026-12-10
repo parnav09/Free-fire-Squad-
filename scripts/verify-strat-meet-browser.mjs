@@ -45,7 +45,11 @@ try {
   await desktop.locator('[aria-label="Zoom in"]').click();
   assert.match(await desktop.locator(".strat-map-stage").getAttribute("style"), /scale\(1\.2\)/);
 
-  await desktop.locator('.strat-tool-rail button[title="Pan map"]').click();
+  await desktop.mouse.wheel(0, -360);
+  const wheelZoom = Number((await desktop.locator(".strat-canvas-toolbar strong").textContent()).replace("%", "")) / 100;
+  assert.ok(wheelZoom > 1.2, "Mouse wheel must zoom smoothly beyond the button's first step.");
+  await desktop.locator(".strat-canvas-toolbar button").filter({ hasText: "Fit" }).click();
+
   const stageBox = await desktop.locator(".strat-map-stage").boundingBox();
   assert.ok(stageBox);
   await desktop.mouse.move(stageBox.x + stageBox.width / 2, stageBox.y + stageBox.height / 2);
@@ -134,7 +138,7 @@ try {
   }
   assert.equal(await zoomIn.isDisabled(), true, "A 1024px source must stop zooming before the image is enlarged beyond its native pixel density.");
   const displayedZoom = Number((await desktop.locator(".strat-canvas-toolbar strong").textContent()).replace("%", "")) / 100;
-  assert.ok(displayedZoom <= 3.02 && displayedZoom >= 2.95, "The existing workstation must reach, but never exceed, its 300% zoom ceiling.");
+  assert.ok(displayedZoom <= 4.02 && displayedZoom >= 3.95, "The workstation must reach, but never exceed, its 400% zoom ceiling.");
 
   await desktop.locator(".strat-back-link").first().click();
   await desktop.locator(".strat-map-card").filter({ hasText: "Bermuda" }).last().click();
@@ -201,7 +205,6 @@ try {
   assert.equal(await readOnlyPage.locator(".strat-annotation").count(), 0, "Read-only members must not add annotations.");
   await readOnlyPage.locator('[aria-label="Zoom in"]').click();
   assert.match(await readOnlyPage.locator(".strat-map-stage").getAttribute("style"), /scale\(1\.2\)/, "Read-only members must be able to zoom before panning.");
-  await readOnlyPage.locator('.strat-tool-rail button[title="Pan map"]').click();
   const panStage = await readOnlyPage.locator(".strat-map-stage").boundingBox();
   await readOnlyPage.mouse.move(panStage.x + panStage.width / 2, panStage.y + panStage.height / 2);
   await readOnlyPage.mouse.down();
@@ -211,7 +214,7 @@ try {
   await readOnlyContext.close();
 
   assert.deepEqual(pageErrors, [], "Browser pages should not throw runtime errors.");
-  console.log("Strat Meet Phase 1 browser checks passed: entry, seven originals, workstation tools, drag, local draft privacy, full-frame PNG, read-only access, tablet and phone touch layout.");
+  console.log("Strat Meet browser checks passed: entry, seven originals, mouse wheel zoom, select-mode drag pan, 400% zoom, local draft privacy, full-frame PNG, read-only access, tablet and phone touch layout.");
 } finally {
   await browser.close();
 }
