@@ -114,6 +114,12 @@ export function writePendingOperationQueue(storage:KeyValueStorage,key:string,qu
 export function removeAcceptedPendingOperations(queue:PendingOperation[],acceptedIds:Set<string>):PendingOperation[] {
   return queue.filter(item=>!acceptedIds.has(item.operation.op_id));
 }
+
+export function partitionPendingOperationsBySession(queue:PendingOperation[],sessionId:string):{current:PendingOperation[];otherSessions:PendingOperation[]} {
+  const current:PendingOperation[]=[],otherSessions:PendingOperation[]=[];
+  for(const item of queue) (item.operation.session_id===sessionId?current:otherSessions).push(item);
+  return {current,otherSessions};
+}
 export function applyOptimisticOperation(base:Projection,operation:PendingOperation):Projection {
   const op={...operation.operation,operation_sequence:base.lastSequence+1,
     object_revision:operation.operation.base_revision+1,accepted_at:new Date(operation.created_at).toISOString()} as BoardOperation;
