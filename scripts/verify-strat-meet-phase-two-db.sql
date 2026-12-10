@@ -56,7 +56,6 @@ VALUES ('broadcast','strat-meet:' || current_setting('test.session_id')::uuid);
 SELECT set_config('request.jwt.claim.sub','10000000-0000-0000-0000-000000000002',false);
 SELECT (public.strat_meet_request_handover(current_setting('test.session_id')::uuid)).id AS handover_id \gset
 SELECT set_config('test.handover_id', :'handover_id', false);
-SELECT public.strat_meet_heartbeat(current_setting('test.session_id')::uuid);
 
 SELECT set_config('request.jwt.claim.sub','10000000-0000-0000-0000-000000000001',false);
 SELECT public.strat_meet_respond_handover(current_setting('test.handover_id')::uuid,true);
