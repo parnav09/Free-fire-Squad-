@@ -179,4 +179,44 @@ BEGIN
 END $verify$;
 SELECT public.strat_meet_end_session(current_setting('test.selected_session_id')::uuid);
 
+
+-- Player Presenter requests must be visible to, and approvable by, both Owner and assigned IGL.
+SET ROLE authenticated;
+SELECT set_config('request.jwt.claim.sub','10000000-0000-0000-0000-000000000001',false);
+SELECT (public.strat_meet_create_session_selected(
+  '20000000-0000-0000-0000-000000000001','bermuda','10000000-0000-0000-0000-000000000002'
+)).id AS request_session_id \\gset
+SELECT set_config('test.request_session_id', :'request_session_id', false);
+SELECT set_config('request.jwt.claim.sub','10000000-0000-0000-0000-000000000003',false);
+SELECT (public.strat_meet_request_presenter_access(current_setting('test.request_session_id')::uuid)).id AS presenter_request_id \\gset
+SELECT set_config('test.presenter_request_id', :'presenter_request_id', false);
+
+SELECT set_config('request.jwt.claim.sub','10000000-0000-0000-0000-000000000001',false);
+DO $verify$
+DECLARE n integer;
+BEGIN
+  SELECT count(*) INTO n FROM public.strat_meet_handover_requests
+  WHERE id=current_setting('test.presenter_request_id')::uuid AND status='pending';
+  IF n<>1 THEN RAISE EXCEPTION 'Owner cannot see pending player Presenter request'; END IF;
+END $verify$;
+
+SELECT set_config('request.jwt.claim.sub','10000000-0000-0000-0000-000000000002',false);
+DO $verify$
+DECLARE n integer;
+BEGIN
+  SELECT count(*) INTO n FROM public.strat_meet_handover_requests
+  WHERE id=current_setting('test.presenter_request_id')::uuid AND status='pending';
+  IF n<>1 THEN RAISE EXCEPTION 'Assigned IGL cannot see pending player Presenter request'; END IF;
+END $verify$;
+SELECT public.strat_meet_resolve_presenter_request(current_setting('test.presenter_request_id')::uuid,true);
+DO $verify$
+DECLARE v_presenter uuid;
+BEGIN
+  SELECT current_presenter_id INTO v_presenter FROM public.strat_meet_sessions
+  WHERE id=current_setting('test.request_session_id')::uuid;
+  IF v_presenter<>'10000000-0000-0000-0000-000000000003'::uuid THEN
+    RAISE EXCEPTION 'Assigned IGL could not approve the player Presenter request';
+  END IF;
+END $verify$;
+SELECT public.strat_meet_end_session(current_setting('test.request_session_id')::uuid);
 RESET ROLE;
