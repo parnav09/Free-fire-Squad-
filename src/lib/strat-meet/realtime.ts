@@ -1,0 +1,190 @@
+import type { RealtimeChannel, SupabaseClient } from "@supabase/supabase-js";
+
+export type StratMeetSession = {
+  id: string;
+  team_id: string;
+  map_id: string;
+  owner_id: string;
+  assigned_igl_id: string | null;
+  current_presenter_id: string;
+  status: "active" | "ended";
+  presenter_lease_expires_at: string;
+  expires_at: string;
+};
+
+export type StratMeetLiveState = {
+  session_id: string;
+  snapshot: unknown[];
+  sequence_number: number;
+  updated_at: string;
+};
+
+export type StratMeetHandoverRequest = {
+  id: string;
+  session_id: string;
+  requester_id: string;
+  target_presenter_id: string;
+  status: "pending" | "accepted" | "declined" | "cancelled" | "expired";
+  created_at: string;
+  expires_at?: string;
+};
+
+export type StratMeetPresence = {
+  user_id: string;
+  display_name: string;
+  player_number: number | null;
+  joined_at: string;
+};
+
+export type StratMeetBoardEvent = {
+  session_id: string;
+  event_id: string;
+  actor_id: string;
+  sequence_number: number;
+  event_type: "snapshot";
+  snapshot: unknown[];
+  sent_at: string;
+};
+
+const unwrap = <T,>(result: { data: T | null; error: { message: string } | null }): T => {
+  if (result.error) throw new Error(result.error.message);
+  if (result.data === null) throw new Error("Strat Meet returned an empty response.");
+  return result.data;
+};
+
+export async function loadActiveStratMeet(
+  client: SupabaseClient,
+  teamId: string,
+): Promise<StratMeetSession | null> {
+  const { data, error } = await client
+    .from("strat_meet_sessions")
+    .select("id,team_id,map_id,owner_id,assigned_igl_id,current_presenter_id,status,presenter_lease_expires_at,expires_at")
+    .eq("team_id", teamId)
+    .eq("status", "active")
+    .gt("expires_at", new Date().toISOString())
+    .order("created_at", { ascending: false })
+    .limit(1)
+    .maybeSingle();
+  if (error) throw new Error(error.message);
+  return data as StratMeetSession | null;
+}
+
+export async function loadStratMeetState(
+  client: SupabaseClient,
+  sessionId: string,
+): Promise<StratMeetLiveState> {
+  const { data, error } = await client
+    .from("strat_meet_live_state")
+    .select("session_id,snapshot,sequence_number,updated_at")
+    .eq("session_id", sessionId)
+    .single();
+  return unwrap({ data: data as StratMeetLiveState | null, error });
+}
+
+export async function createStratMeet(
+  client: SupabaseClient,
+  teamId: string,
+  mapId: string,
+): Promise<StratMeetSession> {
+  const { data, error } = await client.rpc("strat_meet_create_session", {
+    p_team_id: teamId,
+    p_map_id: mapId,
+  });
+  return unwrap({ data: data as StratMeetSession | null, error });
+}
+
+export async function heartbeatStratMeet(client: SupabaseClient, sessionId: string) {
+  const { data, error } = await client.rpc("strat_meet_heartbeat", { p_session_id: sessionId });
+  return unwrap({ data: data as string | null, error });
+}
+
+export async function commitStratMeetBoard(
+  client: SupabaseClient,
+  sessionId: string,
+  snapshot: unknown[],
+  sequence: number,
+): Promise<StratMeetLiveState> {
+  const { data, error } = await client.rpc("strat_meet_commit_board", {
+    p_session_id: sessionId,
+    p_snapshot: snapshot,
+    p_sequence: sequence,
+  });
+  return unwrap({ data: data as StratMeetLiveState | null, error });
+}
+
+export async function takeoverStratMeet(
+  client: SupabaseClient,
+  sessionId: string,
+): Promise<StratMeetSession> {
+  const { data, error } = await client.rpc("strat_meet_takeover", { p_session_id: sessionId });
+  return unwrap({ data: data as StratMeetSession | null, error });
+}
+
+export async function requestStratMeetHandover(
+  client: SupabaseClient,
+  sessionId: string,
+): Promise<StratMeetHandoverRequest> {
+  const { data, error } = await client.rpc("strat_meet_request_handover", { p_session_id: sessionId });
+  return unwrap({ data: data as StratMeetHandoverRequest | null, error });
+}
+
+export async function respondStratMeetHandover(
+  client: SupabaseClient,
+  requestId: string,
+  accept: boolean,
+): Promise<StratMeetSession> {
+  const { data, error } = await client.rpc("strat_meet_respond_handover", {
+    p_request_id: requestId,
+    p_accept: accept,
+  });
+  return unwrap({ data: data as StratMeetSession | null, error });
+}
+
+export async function endStratMeet(client: SupabaseClient, sessionId: string) {
+  const { error } = await client.rpc("strat_meet_end_session", { p_session_id: sessionId });
+  if (error) throw new Error(error.message);
+}
+
+export function createStratMeetChannel(
+  client: SupabaseClient,
+  sessionId: string,
+  presenceKey: string,
+  onBoardEvent: (event: StratMeetBoardEvent) => void,
+  onPresenceChange: (presence: StratMeetPresence[]) => void,
+  onStatusChange: (status: "online" | "offline" | "reconnecting") => void,
+): RealtimeChannel {
+  const channel = client.channel(`strat-meet:${sessionId}`, {
+    config: { private: true, presence: { key: presenceKey } },
+  });
+  channel.on("broadcast", { event: "board_snapshot" }, ({ payload }) => {
+    const event = payload as StratMeetBoardEvent;
+    if (event?.session_id === sessionId && event.event_type === "snapshot" && Number.isSafeInteger(event.sequence_number) && Array.isArray(event.snapshot)) onBoardEvent(event);
+  });
+  channel.on("presence", { event: "sync" }, () => {
+    const state = channel.presenceState<StratMeetPresence>();
+    onPresenceChange(Object.values(state).flat());
+  });
+  channel.subscribe((status) => {
+    if (status === "SUBSCRIBED") onStatusChange("online");
+    else if (status === "CHANNEL_ERROR" || status === "TIMED_OUT" || status === "CLOSED") {
+      onStatusChange(status === "CLOSED" ? "offline" : "reconnecting");
+    }
+  });
+  return channel;
+}
+
+export async function trackStratMeetPresence(
+  channel: RealtimeChannel,
+  presence: StratMeetPresence,
+) {
+  const status = await channel.track(presence);
+  if (status !== "ok") throw new Error("Could not publish team presence.");
+}
+
+export async function broadcastStratMeetBoard(
+  channel: RealtimeChannel,
+  event: StratMeetBoardEvent,
+) {
+  const status = await channel.send({ type: "broadcast", event: "board_snapshot", payload: event });
+  if (status !== "ok") throw new Error("Live update could not be sent.");
+}

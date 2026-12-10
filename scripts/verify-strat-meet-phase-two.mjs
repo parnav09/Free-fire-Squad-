@@ -1,0 +1,84 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { readFile } from "node:fs/promises";
+const read = (path) => readFile(new URL(path, import.meta.url), "utf8");
+
+test("Phase 2 migration creates isolated, RLS-protected live collaboration records", async () => {
+  const sql = await read("../supabase/migrations/20261210120000_strat_meet_phase_two_live_collaboration.sql");
+  for (const table of ["strat_meet_sessions", "strat_meet_live_state", "strat_meet_handover_requests"]) {
+    assert.ok(sql.includes("create table if not exists public." + table));
+    assert.ok(sql.includes("alter table public." + table + " enable row level security"));
+  }
+  assert.ok(sql.includes("strat_meet_one_active_session_per_team"));
+  assert.ok(sql.includes("presenter_lease_expires_at"));
+  assert.ok(sql.includes("jsonb_array_length(p_snapshot)>250"));
+  assert.ok(sql.includes("pg_column_size(p_snapshot)>500000"));
+  assert.ok(sql.includes("map_not_supported"));
+});
+
+test("Presenter authority is server-enforced and all mutations use restricted RPCs", async () => {
+  const sql = await read("../supabase/migrations/20261210120000_strat_meet_phase_two_live_collaboration.sql");
+  for (const rpc of ["strat_meet_create_session", "strat_meet_heartbeat", "strat_meet_commit_board", "strat_meet_takeover", "strat_meet_request_handover", "strat_meet_respond_handover", "strat_meet_end_session", "strat_meet_can_broadcast"]) {
+    assert.ok(sql.includes("create or replace function public." + rpc));
+    assert.ok(sql.includes("revoke all on function public." + rpc));
+    assert.ok(sql.includes("grant execute on function public." + rpc));
+  }
+  assert.ok(sql.includes("owner_only_takeover"));
+  assert.ok(sql.includes("presenter_lease_not_owned"));
+  assert.ok(sql.includes("handover_request_not_available"));
+  assert.ok(sql.includes("realtime.messages.extension='broadcast'"));
+  assert.ok(sql.includes("returns boolean language sql stable security definer set search_path=''"));
+  assert.ok(sql.includes("realtime.messages.extension='presence'"));
+});
+
+test("Realtime client uses private channels, presence and sequenced snapshots", async () => {
+  const client = await read("../src/lib/strat-meet/realtime.ts");
+  assert.match(client, /private: true/);
+  assert.match(client, /presence: \{ key: presenceKey \}/);
+  assert.match(client, /presenceState/);
+  assert.match(client, /board_snapshot/);
+  assert.match(client, /sequence_number/);
+  assert.match(client, /strat_meet_commit_board/);
+});
+
+test("Live workspace covers meeting lifecycle, presenter handover, recovery and map switching", async () => {
+  const ui = await read("../src/components/StratMeetLiveControls.tsx");
+  for (const label of ["Create Meeting", "Take Over", "Request Handover", "Accept", "Decline", "End Meeting", "Open Active Map"]) {
+    assert.ok(ui.includes(label), "Missing live control: " + label);
+  }
+  assert.match(ui, /bufferedEvent/);
+  assert.match(ui, /session.map_id!==mapId/);
+  assert.match(ui, /loadStratMeetState/);
+  assert.match(ui, /heartbeatStratMeet/);
+  assert.match(ui, /queuedSnapshotRef/);
+  assert.match(ui, /sequenceRef/);
+  assert.match(ui, /onPresenterStateChange/);
+});
+
+test("Phase 1 map workstation remains additive and viewer mode is enforced", async () => {
+  const component = await read("../src/components/StratMeet.tsx");
+  const app = await read("../src/App.tsx");
+  const maps = await read("../src/data/stratMeetMaps.ts");
+  assert.match(component, /STRAT_MEET_MAPS/);
+  assert.match(component, /exportPng/);
+  assert.match(component, /canEditCanvas = canEdit && \(!liveMeetingActive \|\| \(isLivePresenter && liveMapMatches\)\)/);
+  assert.match(component, /<StratMeetLiveControls/);
+  assert.ok(app.includes('team.membership_role === "owner" || iglUserId === sessionUserId'));
+  assert.ok(app.includes("assignedIglId={iglUserId || null}"));
+  for (const map of ["alpine.jpg","bermuda.png","bermuda-remastered.jpg","kalahari.jpg","nexterra.jpg","purgatory.jpg","solara.jpg"]) {
+    assert.ok(maps.includes(map), "Missing original Phase 1 map reference: " + map);
+  }
+});
+
+test("Disposable PostgreSQL harness exercises the real migration and authorization boundaries", async () => {
+  const fixtures = await read("../scripts/strat-meet-phase-two-db-fixtures.sql");
+  const db = await read("../scripts/verify-strat-meet-phase-two-db.sql");
+  assert.match(fixtures, /CREATE SCHEMA auth/);
+  assert.match(fixtures, /CREATE SCHEMA realtime/);
+  assert.match(db, /strat_meet_create_session/);
+  assert.match(db, /strat_meet_request_handover/);
+  assert.match(db, /strat_meet_respond_handover/);
+  assert.match(db, /strat_meet_takeover/);
+  assert.match(db, /viewer broadcast unexpectedly accepted/);
+  assert.match(db, /non-member can read team meeting/);
+});

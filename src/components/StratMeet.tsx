@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { STRAT_MEET_MAPS, type StratMeetMap } from "../data/stratMeetMaps";
 import "./StratMeet.css";
+import StratMeetLiveControls from "./StratMeetLiveControls";
 
 type Tool = "select" | "pan" | "pin" | "player" | "text";
 type AnnotationKind = "pin" | "player" | "text";
@@ -25,13 +26,15 @@ type Props = {
   userId: string;
   members: Member[];
   canEdit: boolean;
+  isOwner: boolean;
+  assignedIglId: string | null;
 };
 
 const draftKey = (teamId: string, userId: string, mapId: string) => `squad-os:strat-meet:draft:v1:${teamId}:${userId}:${mapId}`;
 const clamp = (value: number, min: number, max: number) => Math.min(max, Math.max(min, value));
 const makeId = () => `mark-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`;
 
-export default function StratMeet({ teamId, userId, members, canEdit }: Props) {
+export default function StratMeet({ teamId, userId, members, canEdit, isOwner, assignedIglId }: Props) {
   const [screen, setScreen] = useState<"entry" | "gallery" | "workstation">("entry");
   const [map, setMap] = useState<StratMeetMap | null>(null);
   const [tool, setTool] = useState<Tool>("select");
@@ -45,8 +48,13 @@ export default function StratMeet({ teamId, userId, members, canEdit }: Props) {
   const [maxZoom, setMaxZoom] = useState(1.5);
   const [offset, setOffset] = useState({ x: 0, y: 0 });
   const [status, setStatus] = useState("");
+  const [liveMeetingActive, setLiveMeetingActive] = useState(false);
+  const [isLivePresenter, setIsLivePresenter] = useState(false);
+  const [liveMapMatches, setLiveMapMatches] = useState(true);
+  const canEditCanvas = canEdit && (!liveMeetingActive || (isLivePresenter && liveMapMatches));
+  const handleStratMeetPresenterState = useCallback((active: boolean, presenter: boolean, mapMatches: boolean) => { setLiveMeetingActive(active); setIsLivePresenter(presenter); setLiveMapMatches(mapMatches); }, []);
   const [drag, setDrag] = useState<{ id: string; pointerId: number } | null>(null);
-  const [pan, setPan] = useState<{ pointerId: number; x: number; y: number; offsetX: number; offsetY: number } | null>(null);
+  const panRef = useRef<{ pointerId: number; x: number; y: number; offsetX: number; offsetY: number } | null>(null);
   const pointersRef = useRef(new Map<number, { x: number; y: number }>());
   const pinchRef = useRef<{ distance: number; zoom: number; offsetX: number; offsetY: number; centerX: number; centerY: number } | null>(null);
   const touchTapRef = useRef<{ pointerId: number; x: number; y: number } | null>(null);
@@ -66,8 +74,11 @@ export default function StratMeet({ teamId, userId, members, canEdit }: Props) {
     const viewport = viewportRef.current;
     const stage = stageRef.current;
     if (!viewport || !stage) return { x, y };
-    const maxX = Math.max(0, (stage.clientWidth * nextZoom - viewport.clientWidth) / 2);
-    const maxY = Math.max(0, (stage.clientHeight * nextZoom - viewport.clientHeight) / 2);
+    // Keep a small, intentional pan range even when the fitted map is smaller
+    // than the viewport. This preserves drag navigation at low zoom levels
+    // without allowing the map to be dragged completely out of view.
+    const maxX = Math.max(64, (stage.clientWidth * nextZoom - viewport.clientWidth) / 2);
+    const maxY = Math.max(64, (stage.clientHeight * nextZoom - viewport.clientHeight) / 2);
     return { x: clamp(x, -maxX, maxX), y: clamp(y, -maxY, maxY) };
   }, []);
 
@@ -146,7 +157,7 @@ export default function StratMeet({ teamId, userId, members, canEdit }: Props) {
   }, []);
 
   const addAnnotation = useCallback((event: React.PointerEvent<HTMLDivElement>) => {
-    if (!canEdit || !map || tool === "select" || tool === "pan") return;
+    if (!canEditCanvas || !map || tool === "select" || tool === "pan") return;
     const bounds = stageRef.current?.getBoundingClientRect();
     if (!bounds || bounds.width === 0 || bounds.height === 0) return;
     const x = clamp((event.clientX - bounds.left) / bounds.width, 0, 1);
@@ -173,10 +184,10 @@ export default function StratMeet({ teamId, userId, members, canEdit }: Props) {
     setSelectedId(next.id);
     setStatus("Draft saved on this device.");
     setTool("select");
-  }, [canEdit, map, pinType, selectedPlayer, textDraft, tool]);
+  }, [canEditCanvas, map, pinType, selectedPlayer, textDraft, tool]);
 
   const moveAnnotation = useCallback((id: string, event: React.PointerEvent<HTMLButtonElement>) => {
-    if (!canEdit || tool !== "select") return;
+    if (!canEditCanvas || tool !== "select") return;
     const bounds = stageRef.current?.getBoundingClientRect();
     if (!bounds || bounds.width === 0 || bounds.height === 0) return;
     setAnnotations((current) => current.map((item) => item.id === id ? {
@@ -184,7 +195,7 @@ export default function StratMeet({ teamId, userId, members, canEdit }: Props) {
       x: clamp((event.clientX - bounds.left) / bounds.width, 0, 1),
       y: clamp((event.clientY - bounds.top) / bounds.height, 0, 1),
     } : item));
-  }, [canEdit, tool]);
+  }, [canEditCanvas, tool]);
 
   const exportPng = useCallback(async () => {
     if (!map) return;
@@ -252,12 +263,12 @@ export default function StratMeet({ teamId, userId, members, canEdit }: Props) {
   }, [annotations, map]);
 
   const updateSelected = (patch: Partial<Annotation>) => {
-    if (!selected || !canEdit) return;
+    if (!selected || !canEditCanvas) return;
     setAnnotations((current) => current.map((item) => item.id === selected.id ? { ...item, ...patch } : item));
   };
 
   const removeSelected = () => {
-    if (!selected || !canEdit) return;
+    if (!selected || !canEditCanvas) return;
     setAnnotations((current) => current.filter((item) => item.id !== selected.id));
     setSelectedId(null);
   };
@@ -316,10 +327,24 @@ export default function StratMeet({ teamId, userId, members, canEdit }: Props) {
           <div><span className="strat-kicker">FULL MAP WORKSTATION</span><h2>{map.name}</h2></div>
         </div>
         <div className="strat-workstation-actions">
-          <span className="strat-save-state"><i/>Local draft</span>
+          <span className="strat-save-state"><i/>{liveMeetingActive?"Live board":"Local draft"}</span>
           <button className="strat-export-button" type="button" onClick={() => void exportPng()}><span className="strat-icon-export" aria-hidden="true" />Export PNG</button>
         </div>
       </header>
+      <StratMeetLiveControls
+        teamId={teamId}
+        userId={userId}
+        displayName={members.find((member) => member.user_id === userId)?.display_name ?? "Team member"}
+        isOwner={isOwner}
+        assignedIglId={assignedIglId}
+        canPresent={canEdit}
+        onPresenterStateChange={handleStratMeetPresenterState}
+        onOpenMap={(mapId)=>{const target=STRAT_MEET_MAPS.find((item)=>item.id===mapId);if(target)openMap(target);}}
+        mapId={map.id}
+        members={members}
+        annotations={annotations}
+        onAnnotationsChange={(items) => setAnnotations(items as Annotation[])}
+      />
       <div className="strat-workspace-layout">
         <aside className="strat-tool-rail" aria-label="Map tools">
           <button type="button" className={tool === "select" ? "active" : ""} onClick={() => setTool("select")} title="Select and move">↖<small>Select</small></button>
@@ -351,14 +376,15 @@ export default function StratMeet({ teamId, userId, members, canEdit }: Props) {
                     centerX: (points[0].x + points[1].x) / 2,
                     centerY: (points[0].y + points[1].y) / 2,
                   };
-                  setPan(null);
+                  panRef.current = null;
                   return;
                 }
                 if (tool === "pan") {
-                  setPan({ pointerId: event.pointerId, x: event.clientX, y: event.clientY, offsetX: offset.x, offsetY: offset.y });
+                  const nextPan = { pointerId: event.pointerId, x: event.clientX, y: event.clientY, offsetX: offset.x, offsetY: offset.y };
+                  panRef.current = nextPan;
                   return;
                 }
-                if (!canEdit) return;
+                if (!canEditCanvas) return;
                 if (event.pointerType === "touch") {
                   touchTapRef.current = { pointerId: event.pointerId, x: event.clientX, y: event.clientY };
                   return;
@@ -388,8 +414,9 @@ export default function StratMeet({ teamId, userId, members, canEdit }: Props) {
                   }
                   return;
                 }
-                if (pan?.pointerId === event.pointerId) {
-                  const nextOffset = clampOffset(pan.offsetX + event.clientX - pan.x, pan.offsetY + event.clientY - pan.y, zoom);
+                const activePan = panRef.current;
+                if (activePan?.pointerId === event.pointerId) {
+                  const nextOffset = clampOffset(activePan.offsetX + event.clientX - activePan.x, activePan.offsetY + event.clientY - activePan.y, zoom);
                   setOffset(nextOffset);
                 }
               }}
@@ -406,13 +433,13 @@ export default function StratMeet({ teamId, userId, members, canEdit }: Props) {
                 if (touchTap?.pointerId === event.pointerId) touchTapRef.current = null;
                 pointersRef.current.delete(event.pointerId);
                 if (pointersRef.current.size < 2) pinchRef.current = null;
-                if (pan?.pointerId === event.pointerId) setPan(null);
+                if (panRef.current?.pointerId === event.pointerId) panRef.current = null;
               }}
               onPointerCancel={(event) => {
                 pointersRef.current.delete(event.pointerId);
                 if (touchTapRef.current?.pointerId === event.pointerId) touchTapRef.current = null;
                 pinchRef.current = null;
-                setPan(null);
+                panRef.current = null;
               }}
             >
               <img ref={imageRef} src={map.src} alt={map.name + " original full map"} draggable={false} onLoad={() => { setStatus(""); const nextLimit = calculateMaxZoom(); setMaxZoom(nextLimit); setZoom((current) => Math.min(current, nextLimit)); }} onError={() => setStatus("This map image could not be loaded.")}/>
@@ -427,7 +454,7 @@ export default function StratMeet({ teamId, userId, members, canEdit }: Props) {
                     title={item.kind === "player" ? item.label : item.kind === "pin" ? (item.pinType ?? "PLAN") + " marker" : item.label}
                     onPointerDown={(event) => {
                       event.stopPropagation();
-                      if (!canEdit || tool !== "select") return;
+                      if (!canEditCanvas || tool !== "select") return;
                       event.currentTarget.setPointerCapture(event.pointerId);
                       setSelectedId(item.id);
                       setDrag({ id: item.id, pointerId: event.pointerId });
@@ -446,10 +473,10 @@ export default function StratMeet({ teamId, userId, members, canEdit }: Props) {
             </div>
           </div>
           {status && <p className="strat-status" role="status">{status}</p>}
-          {!canEdit && <p className="strat-readonly-note">Only the Team Owner or assigned IGL can edit this workspace in Phase 1.</p>}
+          {!canEditCanvas && <p className="strat-readonly-note">{liveMeetingActive ? "Viewer mode · Only the current Presenter can edit the live board." : "Only the Team Owner or assigned IGL can edit this workspace."}</p>}
         </div>
         <aside className="strat-properties">
-          <div className="strat-panel-heading"><span className="strat-kicker">TOOLS & DETAILS</span><strong>{selected ? "Selected item" : "Add to map"}</strong></div>
+          <div className="strat-panel-heading"><span className="strat-kicker">TOOL SETTINGS</span><strong>{selected ? "Selected item" : "Add to map"}</strong></div>
           {tool === "pin" && <div className="strat-control-group"><label htmlFor="strat-pin-type">Pin type</label><select id="strat-pin-type" value={pinType} onChange={(event) => setPinType(event.target.value as typeof pinType)}><option value="PLAN">Plan</option><option value="HOLD">Hold</option><option value="DANGER">Danger</option></select><small>Choose Pin, then tap the map.</small></div>}
           {tool === "player" && <div className="strat-control-group"><label htmlFor="strat-player">Team player</label><select id="strat-player" value={selectedPlayerId} onChange={(event) => setSelectedPlayerId(event.target.value)}><option value="">Choose player</option>{sortedMembers.map((member) => <option key={member.user_id} value={member.user_id}>{member.player_number ? `P${member.player_number} · ` : ""}{member.display_name}</option>)}</select><small>Choose Player, then tap their map position.</small></div>}
           {tool === "text" && <div className="strat-control-group"><label htmlFor="strat-text">Text label</label><input id="strat-text" value={textDraft} maxLength={48} onChange={(event) => setTextDraft(event.target.value)} placeholder="e.g. Hold this side"/><small>Choose Text, then tap the map.</small></div>}

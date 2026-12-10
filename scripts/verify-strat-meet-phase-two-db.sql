@@ -1,0 +1,125 @@
+\set ON_ERROR_STOP on
+
+INSERT INTO auth.users(id) VALUES
+ ('10000000-0000-0000-0000-000000000001'),
+ ('10000000-0000-0000-0000-000000000002'),
+ ('10000000-0000-0000-0000-000000000003'),
+ ('10000000-0000-0000-0000-000000000004');
+INSERT INTO public.teams(id,owner_id)
+VALUES ('20000000-0000-0000-0000-000000000001','10000000-0000-0000-0000-000000000001');
+INSERT INTO public.team_members(team_id,user_id,status,display_name,player_number)
+VALUES
+ ('20000000-0000-0000-0000-000000000001','10000000-0000-0000-0000-000000000002','active','Assigned IGL',4),
+ ('20000000-0000-0000-0000-000000000001','10000000-0000-0000-0000-000000000003','active','Viewer',2);
+INSERT INTO public.team_settings(team_id,setting_key,setting_value)
+VALUES ('20000000-0000-0000-0000-000000000001','igl_user_id',to_jsonb('10000000-0000-0000-0000-000000000002'::text));
+
+SET ROLE authenticated;
+SELECT set_config('request.jwt.claim.sub','10000000-0000-0000-0000-000000000001',false);
+SELECT (public.strat_meet_create_session('20000000-0000-0000-0000-000000000001','bermuda')).id AS session_id \gset
+SELECT set_config('test.session_id', :'session_id', false);
+
+-- Unsupported maps and malformed snapshots must be rejected.
+DO $$
+BEGIN
+  PERFORM public.strat_meet_create_session('20000000-0000-0000-0000-000000000001','not-a-map');
+  RAISE EXCEPTION 'unsupported map unexpectedly accepted';
+EXCEPTION WHEN invalid_parameter_value THEN NULL;
+END $$;
+DO $$
+BEGIN
+  PERFORM public.strat_meet_commit_board(current_setting('test.session_id')::uuid,'[{"id":"bad","kind":"pin","x":2,"y":0.5,"label":"PLAN","pinType":"PLAN"}]'::jsonb,1);
+  RAISE EXCEPTION 'invalid snapshot unexpectedly accepted';
+EXCEPTION WHEN invalid_parameter_value THEN NULL;
+END $$;
+
+SELECT public.strat_meet_heartbeat(current_setting('test.session_id')::uuid);
+SELECT public.strat_meet_commit_board(
+  current_setting('test.session_id')::uuid,
+  '[{"id":"pin-1","kind":"pin","x":0.25,"y":0.4,"label":"PLAN","pinType":"PLAN"}]'::jsonb,
+  1
+);
+
+-- One active meeting per team is enforced atomically.
+DO $$
+BEGIN
+  PERFORM public.strat_meet_create_session('20000000-0000-0000-0000-000000000001','bermuda');
+  RAISE EXCEPTION 'duplicate active meeting unexpectedly accepted';
+EXCEPTION WHEN unique_violation THEN NULL;
+END $$;
+
+SELECT set_config('realtime.topic','strat-meet:' || current_setting('test.session_id')::uuid,false);
+INSERT INTO realtime.messages(extension,topic)
+VALUES ('broadcast','strat-meet:' || current_setting('test.session_id')::uuid);
+
+-- The assigned active IGL can request handover; only the current Presenter can accept.
+SELECT set_config('request.jwt.claim.sub','10000000-0000-0000-0000-000000000002',false);
+SELECT (public.strat_meet_request_handover(current_setting('test.session_id')::uuid)).id AS handover_id \gset
+SELECT set_config('test.handover_id', :'handover_id', false);
+
+SELECT set_config('request.jwt.claim.sub','10000000-0000-0000-0000-000000000001',false);
+SELECT public.strat_meet_respond_handover(current_setting('test.handover_id')::uuid,true);
+
+SELECT set_config('request.jwt.claim.sub','10000000-0000-0000-0000-000000000002',false);
+SELECT public.strat_meet_heartbeat(current_setting('test.session_id')::uuid);
+SELECT public.strat_meet_commit_board(
+  current_setting('test.session_id')::uuid,
+  '[{"id":"pin-2","kind":"pin","x":0.7,"y":0.3,"label":"HOLD","pinType":"HOLD"}]'::jsonb,
+  2
+);
+INSERT INTO realtime.messages(extension,topic)
+VALUES ('broadcast','strat-meet:' || current_setting('test.session_id')::uuid);
+
+-- An ordinary member may publish presence and read the live board, but cannot broadcast or mutate it.
+SELECT set_config('request.jwt.claim.sub','10000000-0000-0000-0000-000000000003',false);
+INSERT INTO realtime.messages(extension,topic)
+VALUES ('presence','strat-meet:' || current_setting('test.session_id')::uuid);
+DO $$
+BEGIN
+  INSERT INTO realtime.messages(extension,topic)
+  VALUES ('broadcast','strat-meet:' || current_setting('test.session_id')::uuid);
+  RAISE EXCEPTION 'viewer broadcast unexpectedly accepted';
+EXCEPTION WHEN insufficient_privilege THEN NULL;
+END $$;
+DO $$
+DECLARE n integer;
+BEGIN
+  SELECT count(*) INTO n FROM public.strat_meet_sessions WHERE id=current_setting('test.session_id')::uuid;
+  IF n <> 1 THEN RAISE EXCEPTION 'active team member cannot read meeting session'; END IF;
+  SELECT count(*) INTO n FROM public.strat_meet_live_state WHERE session_id=current_setting('test.session_id')::uuid;
+  IF n <> 1 THEN RAISE EXCEPTION 'active team member cannot read live board'; END IF;
+END $$;
+DO $$
+BEGIN
+  PERFORM public.strat_meet_commit_board(current_setting('test.session_id')::uuid,'[]'::jsonb,3);
+  RAISE EXCEPTION 'viewer board write unexpectedly accepted';
+EXCEPTION WHEN insufficient_privilege THEN NULL;
+END $$;
+DO $$
+BEGIN
+  UPDATE public.strat_meet_sessions SET map_id='alpine' WHERE id=current_setting('test.session_id')::uuid;
+  RAISE EXCEPTION 'direct table write unexpectedly accepted';
+EXCEPTION WHEN insufficient_privilege THEN NULL;
+END $$;
+
+-- A user outside the team cannot read the meeting.
+SELECT set_config('request.jwt.claim.sub','10000000-0000-0000-0000-000000000004',false);
+DO $$
+DECLARE n integer;
+BEGIN
+  SELECT count(*) INTO n FROM public.strat_meet_sessions;
+  IF n <> 0 THEN RAISE EXCEPTION 'non-member can read team meeting'; END IF;
+END $$;
+
+-- Owner takeover remains available, and Owner can end the meeting.
+SELECT set_config('request.jwt.claim.sub','10000000-0000-0000-0000-000000000001',false);
+SELECT public.strat_meet_takeover(current_setting('test.session_id')::uuid);
+SELECT public.strat_meet_end_session(current_setting('test.session_id')::uuid);
+DO $$
+DECLARE current_status text;
+BEGIN
+  SELECT status INTO current_status FROM public.strat_meet_sessions WHERE id=current_setting('test.session_id')::uuid;
+  IF current_status <> 'ended' THEN RAISE EXCEPTION 'Owner could not end the meeting'; END IF;
+END $$;
+
+RESET ROLE;

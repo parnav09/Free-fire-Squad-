@@ -1,0 +1,75 @@
+name: Strat Meet Phase 2 verification
+on:
+  push:
+    branches:
+      - feat/strat-meet-phase-2-live-collaboration
+  pull_request:
+    branches: [main]
+    paths:
+      - 'src/App.tsx'
+      - 'src/components/StratMeet*'
+      - 'src/lib/strat-meet/**'
+      - 'supabase/migrations/*strat_meet*'
+      - 'scripts/verify-strat-meet-phase-two.mjs'
+      - 'scripts/verify-strat-meet-browser.mjs'
+      - 'scripts/strat-meet-phase-two-db-fixtures.sql'
+      - 'scripts/verify-strat-meet-phase-two-db.sql'
+      - 'package.json'
+      - '.github/workflows/strat-meet-phase-two.yml'
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    env:
+      DATABASE_URL: postgresql://postgres:postgres@localhost:5432/squad_os_test
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: squad_os_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres -d squad_os_test"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22.12.0'
+      - name: Install dependencies (repository has no lockfile)
+        run: npm install --no-package-lock --no-audit --no-fund
+      - name: Install PostgreSQL client for isolated migration verification
+        run: sudo apt-get update && sudo apt-get install -y postgresql-client
+      - name: Create disposable Supabase-compatible test fixtures
+        run: psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f scripts/strat-meet-phase-two-db-fixtures.sql
+      - name: Apply Phase 2 migration to disposable PostgreSQL only
+        run: psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f supabase/migrations/20261210120000_strat_meet_phase_two_live_collaboration.sql
+      - name: Verify database RPC, RLS, Presenter handover and Realtime policies
+        run: psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f scripts/verify-strat-meet-phase-two-db.sql
+      - name: TypeScript check
+        run: npm run typecheck
+      - name: Phase 1 regression checks
+        run: npm run test:strat-meet-phase-one
+      - name: Phase 2 collaboration checks
+        run: npm run test:strat-meet-phase-two
+      - name: Production bundle
+        run: npx vite build
+      - name: Install Chromium for Phase 1 browser regression
+        run: npx playwright install --with-deps chromium
+      - name: Start Vite smoke harness
+        run: |
+          npm run dev -- --host 127.0.0.1 > /tmp/strat-meet-vite.log 2>&1 &
+          for attempt in {1..30}; do
+            if curl --fail --silent http://127.0.0.1:5173/tests/strat-meet-smoke.html > /dev/null; then exit 0; fi
+            sleep 1
+          done
+          cat /tmp/strat-meet-vite.log
+          exit 1
+      - name: Phase 1 browser and responsive regression
+        run: node scripts/verify-strat-meet-browser.mjs
