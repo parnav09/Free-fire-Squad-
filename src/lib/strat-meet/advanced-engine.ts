@@ -1,0 +1,62 @@
+export type TacticalPoint = { x: number; y: number };
+export type TacticalKind = "pin" | "player" | "text" | "route" | "draw" | "shape" | "zone" | "marker" | "image";
+export type TacticalObject = {
+  id: string; kind: TacticalKind; x: number; y: number; label: string;
+  points?: TacticalPoint[]; color?: string; fill?: string; opacity?: number; width?: number;
+  variant?: string; shape?: string; dash?: string; arrowhead?: boolean; locked?: boolean;
+  layer?: string; groupId?: string; rotation?: number; size?: number; fontSize?: number;
+  playerId?: string; pinType?: "PLAN" | "HOLD" | "DANGER"; layerOrder?: number;
+};
+export type TacticalLayer = { id: string; name: string; visible: boolean; locked: boolean; order: number };
+export type TacticalLegendItem = { id: string; label: string; color: string; symbol: string; visible: boolean; includeInExport: boolean; order: number };
+export type TacticalOperation =
+  | { opId: string; actorId: string; sequence: number; at: number; type: "create"; object: TacticalObject }
+  | { opId: string; actorId: string; sequence: number; at: number; type: "restore"; object: TacticalObject }
+  | { opId: string; actorId: string; sequence: number; at: number; type: "update"; objectId: string; before: Partial<TacticalObject>; after: Partial<TacticalObject> }
+  | { opId: string; actorId: string; sequence: number; at: number; type: "delete"; object: TacticalObject }
+  | { opId: string; actorId: string; sequence: number; at: number; type: "reorder"; objectId: string; before: number; after: number };
+export type ApplyResult = { objects: TacticalObject[]; applied: boolean; conflict?: "stale-sequence" | "object-missing" | "object-exists" | "object-locked" | "invalid-object" };
+export const clamp01 = (n: number) => Math.max(0, Math.min(1, Number.isFinite(n) ? n : 0));
+export const snapCoordinate = (p: TacticalPoint, grid = .025): TacticalPoint => { const s = Math.max(.001, Math.min(.25, grid)); return {x:clamp01(Math.round(p.x/s)*s),y:clamp01(Math.round(p.y/s)*s)}; };
+export const distance = (a:TacticalPoint,b:TacticalPoint) => Math.hypot(a.x-b.x,a.y-b.y);
+export function distanceToSegment(p:TacticalPoint,a:TacticalPoint,b:TacticalPoint):number { const dx=b.x-a.x,dy=b.y-a.y,l=dx*dx+dy*dy;if(!l)return distance(p,a);const t=Math.max(0,Math.min(1,((p.x-a.x)*dx+(p.y-a.y)*dy)/l));return distance(p,{x:a.x+t*dx,y:a.y+t*dy}); }
+export function pointInPolygon(p:TacticalPoint,v:TacticalPoint[]):boolean { let inside=false;for(let i=0,j=v.length-1;i<v.length;j=i++){const a=v[i],b=v[j];if((a.y>p.y)!==(b.y>p.y)&&p.x<((b.x-a.x)*(p.y-a.y))/((b.y-a.y)||Number.EPSILON)+a.x)inside=!inside;}return inside; }
+export function pointOnObject(p:TacticalPoint,o:TacticalObject,t=.025):boolean {
+ const pts=o.points?.length?o.points:[{x:o.x,y:o.y}];
+ if(o.kind==="route"||o.kind==="draw")return pts.length===1?distance(p,pts[0])<=t:pts.slice(1).some((q,i)=>distanceToSegment(p,pts[i],q)<=t+(o.width??2)/2400);
+ if(o.kind==="shape"||o.kind==="zone"){const a=pts[0],b=pts[1]??a,l=Math.min(a.x,b.x),r=Math.max(a.x,b.x),top=Math.min(a.y,b.y),bottom=Math.max(a.y,b.y);if(o.shape==="polygon"&&pts.length>=3)return pointInPolygon(p,pts);if(o.shape==="circle"||o.shape==="ellipse"||o.kind==="zone"){const rx=Math.max(t,(r-l)/2),ry=Math.max(t,(bottom-top)/2),nx=(p.x-(l+r)/2)/rx,ny=(p.y-(top+bottom)/2)/ry;return nx*nx+ny*ny<=1+t;}return p.x>=l-t&&p.x<=r+t&&p.y>=top-t&&p.y<=bottom+t;}
+ return distance(p,{x:o.x,y:o.y})<=t*Math.max(.65,o.size??1);
+}
+export function findTopmostHit(objects:readonly TacticalObject[],p:TacticalPoint,t=.025):TacticalObject|null { for(let i=objects.length-1;i>=0;i--)if(!objects[i].locked&&pointOnObject(p,objects[i],t))return objects[i];return null; }
+/** Erasing is deliberately limited to drawing strokes; every other object kind is protected. */
+export function findTopmostDrawingHit(objects:readonly TacticalObject[],p:TacticalPoint,t=.035):TacticalObject|null { for(let i=objects.length-1;i>=0;i--){const o=objects[i];if(o.kind==="draw"&&!o.locked&&pointOnObject(p,o,t))return o;}return null; }
+export function translateObject<T extends TacticalObject>(o:T,dx:number,dy:number):T { return {...o,x:clamp01(o.x+dx),y:clamp01(o.y+dy),points:o.points?.map(p=>({x:clamp01(p.x+dx),y:clamp01(p.y+dy)}))}; }
+export function resizeObject<T extends TacticalObject>(o:T,sx:number,sy:number,anchor:TacticalPoint={x:o.x,y:o.y}):T { const f=(p:TacticalPoint)=>({x:clamp01(anchor.x+(p.x-anchor.x)*sx),y:clamp01(anchor.y+(p.y-anchor.y)*sy)});return {...o,...f({x:o.x,y:o.y}),points:o.points?.map(f)}; }
+export function rotateObject<T extends TacticalObject>(o:T,degrees:number):T { return {...o,rotation:((Number(o.rotation??0)+degrees)%360+360)%360}; }
+export function alignObjects(objects:TacticalObject[],ids:string[],axis:"left"|"center-x"|"right"|"top"|"center-y"|"bottom"):TacticalObject[] {const a=objects.filter(o=>ids.includes(o.id)&&!o.locked);if(a.length<2)return objects;const xs=a.map(o=>o.x),ys=a.map(o=>o.y),v=axis==="left"?Math.min(...xs):axis==="right"?Math.max(...xs):axis==="center-x"?(Math.min(...xs)+Math.max(...xs))/2:axis==="top"?Math.min(...ys):axis==="bottom"?Math.max(...ys):(Math.min(...ys)+Math.max(...ys))/2;return objects.map(o=>ids.includes(o.id)&&!o.locked?{...o,...(["left","right","center-x"].includes(axis)?{x:v}:{y:v})}:o);}
+export function distributeObjects(objects:TacticalObject[],ids:string[],axis:"x"|"y"):TacticalObject[]{const a=objects.filter(o=>ids.includes(o.id)&&!o.locked).sort((x,y)=>x[axis]-y[axis]);if(a.length<3)return objects;const step=(a[a.length-1][axis]-a[0][axis])/(a.length-1),m=new Map(a.map((o,i)=>[o.id,a[0][axis]+step*i]));return objects.map(o=>m.has(o.id)?{...o,[axis]:m.get(o.id)!}:o);}
+export function groupObjects(objects:TacticalObject[],ids:string[],groupId:string):TacticalObject[]{return ids.length<2?objects:objects.map(o=>ids.includes(o.id)&&!o.locked?{...o,groupId}:o);}
+export function ungroupObjects(objects:TacticalObject[],groupId:string):TacticalObject[]{return objects.map(o=>o.groupId===groupId?{...o,groupId:undefined}:o);}
+export function reorderLayer(layers:TacticalLayer[],id:string,direction:-1|1):TacticalLayer[]{const a=[...layers].sort((x,y)=>x.order-y.order),i=a.findIndex(x=>x.id===id),n=i+direction;if(i<0||n<0||n>=a.length)return layers;[a[i],a[n]]=[a[n],a[i]];return a.map((x,order)=>({...x,order}));}
+export function validateImageUpload(file:{type:string;size:number},maxBytes=8*1024*1024):{ok:boolean;reason?:string}{if(!["image/png","image/jpeg","image/webp","image/svg+xml"].includes(file.type))return{ok:false,reason:"Use PNG, JPG, WEBP or SVG."};if(file.size<=0||file.size>maxBytes)return{ok:false,reason:"Image must be smaller than 8 MB."};return{ok:true};}
+export function detectZoneOverlaps(zones:TacticalObject[]):Array<[string,string]>{const b=(o:TacticalObject)=>{const p=o.points?.length?o.points:[{x:o.x,y:o.y}];return{l:Math.min(...p.map(x=>x.x)),r:Math.max(...p.map(x=>x.x)),t:Math.min(...p.map(x=>x.y)),b:Math.max(...p.map(x=>x.y))};};const out:Array<[string,string]>=[];for(let i=0;i<zones.length;i++)for(let j=i+1;j<zones.length;j++){const a=b(zones[i]),c=b(zones[j]);if(a.l<=c.r&&a.r>=c.l&&a.t<=c.b&&a.b>=c.t)out.push([zones[i].id,zones[j].id]);}return out;}
+export const TEAM_PALETTES={squad:["#72d8ee","#f5c86b","#f16d79","#9c8cff","#73d6a3","#f3f5f8"],tactical:["#44d7b6","#f6c45e","#ff657a","#8b9cff","#f3f5f8","#a5b1c5"]} as const;
+export const TACTICAL_LEGEND_DEFAULTS:TacticalLegendItem[]=[
+{id:"route-primary",label:"Primary route",color:"#72d8ee",symbol:"arrow",visible:true,includeInExport:true,order:0},
+{id:"route-backup",label:"Backup route",color:"#f5c86b",symbol:"dashed-arrow",visible:true,includeInExport:true,order:1},
+{id:"zone-danger",label:"Danger zone",color:"#f16d79",symbol:"zone",visible:true,includeInExport:true,order:2},
+{id:"zone-hold",label:"Hold zone",color:"#73d6a3",symbol:"zone",visible:true,includeInExport:true,order:3}];
+export function applyOperation(objects:TacticalObject[],op:TacticalOperation,lastSequence:number):ApplyResult{
+ if(!op.opId||!op.actorId||!Number.isInteger(op.sequence)||op.sequence<=lastSequence)return{objects,applied:false,conflict:"stale-sequence"};
+ if(op.type==="create"||op.type==="restore"){if(!op.object.id||objects.some(o=>o.id===op.object.id))return{objects,applied:false,conflict:"object-exists"};if(![op.object.x,op.object.y].every(n=>Number.isFinite(n)&&n>=0&&n<=1))return{objects,applied:false,conflict:"invalid-object"};return{objects:[...objects,op.object],applied:true};}
+ if(op.type==="delete"){const i=objects.findIndex(o=>o.id===op.object.id);if(i<0)return{objects,applied:false,conflict:"object-missing"};if(objects[i].locked)return{objects,applied:false,conflict:"object-locked"};return{objects:objects.filter(o=>o.id!==op.object.id),applied:true};}
+ const i=objects.findIndex(o=>o.id===op.objectId);if(i<0)return{objects,applied:false,conflict:"object-missing"};if(objects[i].locked&&op.type!=="reorder")return{objects,applied:false,conflict:"object-locked"};
+ if(op.type==="update")return{objects:objects.map(o=>o.id===op.objectId?{...o,...op.after}:o),applied:true};
+ return{objects:objects.map(o=>o.id===op.objectId?{...o,layerOrder:op.after}:o),applied:true};
+}
+export class OperationHistory{
+ private undoStack:TacticalOperation[]=[];private redoStack:TacticalOperation[]=[];
+ record(op:TacticalOperation){this.undoStack.push(op);this.redoStack=[];}
+ undo(actorId:string,current:TacticalObject[],latestByObject:Map<string,string>){const op=this.undoStack[this.undoStack.length-1];if(!op)return{objects:current};const id=op.type==="create"||op.type==="restore"||op.type==="delete"?op.object.id:op.objectId;if(op.actorId!==actorId)return{objects:current,conflict:"not-owner" as const};if(latestByObject.get(id)!==op.opId)return{objects:current,conflict:"superseded" as const};this.undoStack.pop();this.redoStack.push(op);if(op.type==="create"||op.type==="restore")return{objects:current.filter(o=>o.id!==id)};if(op.type==="delete")return{objects:[...current,op.object]};if(op.type==="update")return{objects:current.map(o=>o.id===id?{...o,...op.before}:o)};return{objects:current};}
+ redo(actorId:string,current:TacticalObject[]){const op=this.redoStack[this.redoStack.length-1];if(!op)return{objects:current};if(op.actorId!==actorId)return{objects:current,conflict:"not-owner" as const};this.redoStack.pop();this.undoStack.push(op);if(op.type==="create"||op.type==="restore")return{objects:[...current,op.object]};if(op.type==="delete")return{objects:current.filter(o=>o.id!==op.object.id)};if(op.type==="update")return{objects:current.map(o=>o.id===op.objectId?{...o,...op.after}:o)};return{objects:current};}
+}
