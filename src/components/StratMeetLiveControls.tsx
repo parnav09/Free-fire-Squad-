@@ -53,7 +53,7 @@ export default function StratMeetLiveControls(props: Props) {
   useEffect(()=>{const timer=window.setInterval(()=>setClockNow(Date.now()),1000);return()=>window.clearInterval(timer);},[]);
   useEffect(()=>{if(session&&!isPresenter){queuedSnapshotRef.current=null;if(commitTimerRef.current)window.clearTimeout(commitTimerRef.current);}},[session?.id,session?.current_presenter_id,isPresenter]);
   useEffect(()=>{onPresenterStateChange(!!session,!!session&&isPresenter,!!session&&session.map_id===mapId);},[session?.id,session?.current_presenter_id,session?.map_id,mapId,isPresenter,onPresenterStateChange]);
-  const canRequestPresenter=!!session && session.map_id===mapId && canPresent && !isPresenter && !isController;
+  const canRequestPresenter=!!session && session.map_id===mapId && !isPresenter && !isController && members.some(member=>member.user_id===userId);
   const presenterName=useMemo(()=>members.find(m=>m.user_id===session?.current_presenter_id)?.display_name ??
     (session?.current_presenter_id===userId?displayName:"Team Presenter"),[members,session?.current_presenter_id,userId,displayName]);
 
@@ -241,11 +241,11 @@ export default function StratMeetLiveControls(props: Props) {
   },[annotations,session?.id,session?.map_id,mapId,isPresenter,hydrated,flushSnapshot]);
 
   useEffect(()=>{
-    if(!session||session.map_id!==mapId||!isPresenter)return;
+    if(!session||session.map_id!==mapId||!isController)return;
     void refreshPending();
     const timer=window.setInterval(()=>void refreshPending(),3500);
     return()=>window.clearInterval(timer);
-  },[session?.id,session?.map_id,mapId,isPresenter,refreshPending]);
+  },[session?.id,session?.map_id,mapId,isController,refreshPending]);
 
   useEffect(()=>{if(connection==="online"&&session?.map_id===mapId&&queuedSnapshotRef.current&&isPresenter)void flushSnapshot();},[connection,isPresenter,session?.map_id,mapId,flushSnapshot]);
 
