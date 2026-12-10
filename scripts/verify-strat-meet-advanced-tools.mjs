@@ -1,0 +1,42 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { readFile } from "node:fs/promises";
+const read=(path)=>readFile(new URL(path,import.meta.url),"utf8");
+
+test("Strat Meet exposes the expanded tactical tool families in its existing workstation",async()=>{
+ const ui=await read("../src/components/StratMeet.tsx");
+ for(const tool of ["route","draw","shape","zone","marker","eraser"]) assert.ok(ui.includes(`setTool("${tool}")`),`Missing tool ${tool}`);
+ for(const kind of ["route","draw","shape","zone","marker"]) assert.ok(ui.includes(`kind: "${kind}"`)||ui.includes(`kind=== "${kind}"`),`Missing object kind ${kind}`);
+ assert.match(ui,/Tactical routes and zones/);
+ assert.match(ui,/moveAnnotation/);
+ assert.match(ui,/duplicateSelected/);
+});
+
+test("Pin auto-centering is deliberately scoped to pins",async()=>{
+ const ui=await read("../src/components/StratMeet.tsx");
+ const block=ui.slice(ui.indexOf("// Pin-only focus behavior"),ui.indexOf('setStatus("Saved locally · cloud sync queued.")'));
+ assert.match(block,/next.kind === "pin"/);
+ assert.doesNotMatch(block,/next.kind === "player"|next.kind === "route"|next.kind === "zone"/);
+});
+
+test("Presenter assignment is a restricted server-side RPC and only host controls can grant or end",async()=>{
+ const sql=await read("../supabase/migrations/20261210180000_strat_meet_controller_presenter_assignment.sql");
+ const client=await read("../src/lib/strat-meet/realtime.ts");
+ const ui=await read("../src/components/StratMeetLiveControls.tsx");
+ assert.match(sql,/strat_meet_assign_presenter/);
+ assert.match(sql,/meeting_controller_required/);
+ assert.match(sql,/presenter_must_be_active_team_member/);
+ assert.match(sql,/revoke all on function/);
+ assert.match(sql,/grant execute on function/);
+ assert.match(client,/assignStratMeetPresenter/);
+ assert.match(ui,/Grant Presenter access/);
+ assert.match(ui,/session&&isController&&<button[^>]+onClick=\{end\}/);
+});
+
+test("Database snapshot validator accepts the new tactical object types without widening writer authority",async()=>{
+ const sql=await read("../supabase/migrations/20261210183000_strat_meet_tactical_object_types.sql");
+ assert.match(sql,/not in \('pin','player','text','route','draw','shape','zone','marker'\)/);
+ assert.match(sql,/current_presenter_id<>auth.uid\(\)/);
+ assert.match(sql,/presenter_lease_expires_at<now\(\)/);
+ assert.match(sql,/pg_column_size\(p_snapshot\)>500000/);
+});
