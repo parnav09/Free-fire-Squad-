@@ -232,6 +232,24 @@ export async function loadStratMeetOperations(
   return (data ?? []) as StratMeetOperation[];
 }
 
+export async function findAcceptedStratMeetOperations(
+  client: SupabaseClient,
+  sessionId: string,
+  operationIds: string[],
+): Promise<StratMeetOperation[]> {
+  const found:StratMeetOperation[]=[];
+  for(let offset=0;offset<operationIds.length;offset+=100){
+    const ids=operationIds.slice(offset,offset+100);
+    if(!ids.length)continue;
+    const {data,error}=await client.from("strat_meet_operations")
+      .select("session_id,operation_sequence,op_id,actor_id,client_id,client_sequence,board_generation,schema_version,operation_type,object_id,object_revision,payload,accepted_at")
+      .eq("session_id",sessionId).in("op_id",ids);
+    if(error)throw new Error(error.message);
+    found.push(...((data??[]) as StratMeetOperation[]));
+  }
+  return found;
+}
+
 export async function requestStratMeetPresenterAccess(client: SupabaseClient, sessionId: string): Promise<StratMeetHandoverRequest> {
   const { data, error } = await client.rpc("strat_meet_request_presenter_access", { p_session_id: sessionId });
   return unwrap({ data: data as StratMeetHandoverRequest | null, error });
