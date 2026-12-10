@@ -231,7 +231,7 @@ BEGIN
   SELECT count(*),max(operation_sequence) INTO v_count,v_seq
     FROM public.strat_meet_operations
     WHERE session_id=current_setting('test.selected_session_id')::uuid;
-  IF v_count <> 3 OR v_seq <> 3 THEN RAISE EXCEPTION 'Owner permanent edit permission failed'; END IF;
+  IF v_count <> 5 OR v_seq <> 5 THEN RAISE EXCEPTION 'Owner permanent edit permission failed'; END IF;
 END $verify$;
 DO $verify$
 DECLARE v_camera jsonb;
