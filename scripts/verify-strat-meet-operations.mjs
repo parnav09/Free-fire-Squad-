@@ -83,7 +83,7 @@ test("live board is wired to operation replay, optimistic mutation, durable queu
  const editor = await read("../src/components/StratMeet.tsx");
  assert.match(live,/loadStratMeetOperations/);
  assert.match(live,/replayBoardOperations/);
- assert.match(live,/onOperationEvent/);
+ assert.match(live,/createStratMeetChannel/);
  assert.match(live,/appendStratMeetOperation/);
  assert.match(live,/broadcastStratMeetOperation/);
  assert.match(live,/diffBoardObjects/);
@@ -91,7 +91,7 @@ test("live board is wired to operation replay, optimistic mutation, durable queu
  assert.match(live,/writePendingOperationQueue/);
  assert.match(live,/retryDelayMs/);
  assert.match(live,/checkpointStratMeetBoard/);
- assert.match(live,/operationReady/);
+ assert.match(live,/operationReady/);\n assert.match(live,/recoveryStorageKey/);
  assert.match(live,/!operationReady/);
  assert.match(editor,/StratMeetLiveControls/);
 });
