@@ -490,8 +490,8 @@ export default function StratMeet({ teamId, userId, members, canEdit, isOwner, a
       if(target&&(target.tagName==="INPUT"||target.tagName==="TEXTAREA"||target.isContentEditable))return;
       if((event.ctrlKey||event.metaKey)&&event.key.toLowerCase()==="z"){event.preventDefault();if(event.shiftKey)redoAnnotations();else undoAnnotations();return;}
       if((event.ctrlKey||event.metaKey)&&event.key.toLowerCase()==="y"){event.preventDefault();redoAnnotations();return;}
-      if((event.ctrlKey||event.metaKey)&&event.key.toLowerCase()==="d"){event.preventDefault();duplicateSelected();return;}
-      if(event.key==="Delete"||event.key==="Backspace"){if(selected&&canEditCanvas){event.preventDefault();removeSelected();}return;}
+      if((event.ctrlKey||event.metaKey)&&event.key.toLowerCase()==="d"){event.preventDefault();if(selected&&canEditCanvas){const copy:Annotation={...selected,id:makeId(),x:clamp(selected.x+.025,0,1),y:clamp(selected.y+.025,0,1),label:(selected.label+" copy").slice(0,48),points:selected.points?.map((point)=>({x:clamp(point.x+.025,0,1),y:clamp(point.y+.025,0,1)}))};commitAnnotations((items)=>[...items,copy]);setSelectedId(copy.id);}return;}
+      if(event.key==="Delete"||event.key==="Backspace"){if(selected&&canEditCanvas){event.preventDefault();commitAnnotations((items)=>items.filter((item)=>item.id!==selected.id));setSelectedId(null);}return;}
       if(event.key==="Escape"){setRouteDraft([]);setShapeDraft([]);setSelectedId(null);setTool("select");return;}
       const shortcuts:Record<string,Tool>={v:"select",h:"pan",r:"route",p:"draw",s:"shape",z:"zone",m:"marker",t:"text",e:"eraser"};
       const next=shortcuts[event.key.toLowerCase()];
