@@ -40,6 +40,7 @@ export default function StratMeetLiveControls(props: Props) {
   const [pending,setPending]=useState<StratMeetHandoverRequest|null>(null);
   const [hydrated,setHydrated]=useState(false);
   const [operationReady,setOperationReady]=useState(false);
+  const [readySessionId,setReadySessionId]=useState("");
   const [pendingOperationCount,setPendingOperationCount]=useState(0);
   const [operationConflict,setOperationConflict]=useState(false);
   const [clockNow,setClockNow]=useState(Date.now());
@@ -74,7 +75,7 @@ export default function StratMeetLiveControls(props: Props) {
   const presenterLeaseExpired=!!session&&new Date(session.presenter_lease_expires_at).getTime()<=clockNow;
   useEffect(()=>{const timer=window.setInterval(()=>setClockNow(Date.now()),1000);return()=>window.clearInterval(timer);},[]);
   useEffect(()=>{if(session&&!isPresenter){queuedSnapshotRef.current=null;if(commitTimerRef.current)window.clearTimeout(commitTimerRef.current);}},[session?.id,session?.current_presenter_id,isPresenter]);
-  useEffect(()=>{onPresenterStateChange(!!session,!!session&&isPresenter&&(operationReady||(hydrated&&!operationConflict)),!!session&&session.map_id===mapId);},[session?.id,session?.current_presenter_id,session?.map_id,mapId,isPresenter,operationReady,hydrated,operationConflict,onPresenterStateChange]);
+  useEffect(()=>{onPresenterStateChange(!!session,!!session&&isPresenter&&readySessionId===session.id&&(operationReady||(hydrated&&!operationConflict)),!!session&&session.map_id===mapId);},[session?.id,session?.current_presenter_id,session?.map_id,mapId,isPresenter,operationReady,readySessionId,hydrated,operationConflict,onPresenterStateChange]);
   const canRequestPresenter=!!session && session.map_id===mapId && !isPresenter && !isController && members.some(member=>member.user_id===userId);
   const presenterName=useMemo(()=>members.find(m=>m.user_id===session?.current_presenter_id)?.display_name ??
     (session?.current_presenter_id===userId?displayName:"Team Presenter"),[members,session?.current_presenter_id,userId,displayName]);
@@ -105,7 +106,7 @@ export default function StratMeetLiveControls(props: Props) {
 
   useEffect(()=>{
     if(!supabase||!session||session.map_id!==mapId){
-      setHydrated(false);setOperationReady(false);setPresence([]);setConnection("offline");
+      setHydrated(false);setOperationReady(false);setReadySessionId("");setPresence([]);setConnection("offline");
       confirmedProjectionRef.current=null;visibleProjectionRef.current=null;return;
     }
     const client=supabase,sessionId=session.id;
@@ -176,7 +177,7 @@ export default function StratMeetLiveControls(props: Props) {
         if(state.camera&&(Number(state.camera_sequence_number)||0)>=cameraSequenceRef.current){
           cameraSequenceRef.current=Number(state.camera_sequence_number)||0;lastRemoteCameraRef.current=JSON.stringify(state.camera);onCameraChange(state.camera);
         }
-        hydratedOnce=true;setHydrated(true);setOperationReady(true);return confirmed;
+        hydratedOnce=true;setHydrated(true);setReadySessionId(sessionId);setOperationReady(true);return confirmed;
       }finally{syncing=false;}
     };
     const drain=async()=>{
@@ -235,8 +236,8 @@ export default function StratMeetLiveControls(props: Props) {
       const sequenceKey=`squad-os:strat-meet:client-seq:v1:${sessionId}:${clientIdRef.current}`;
       clientSequenceRef.current=Math.max(Number(window.localStorage.getItem(sequenceKey))||0,pendingOperationsRef.current.reduce((max,item)=>Math.max(max,item.operation.client_sequence),0));
     }catch{clientIdRef.current=crypto.randomUUID();}
-    setHydrated(false);setOperationReady(false);setConnection("reconnecting");
-    void sync().then(()=>void drain()).catch(async error=>{if(!disposed){setNotice(error instanceof Error?error.message:"Operation hydration failed; local recovery is preserved.");setOperationConflict(true);setOperationReady(false);try{const state=await loadStratMeetState(client,sessionId);const generation=Number(state.board_generation)||1;const checkpoint=Number(state.checkpoint_operation_sequence)||0;const target=Number(state.operation_sequence_number)||checkpoint;if(target===checkpoint){suppressAnnotationEffectRef.current=true;onAnnotationsChangeRef.current(Array.isArray(state.snapshot)?state.snapshot:[]);setHydrated(true);setOperationConflict(false);setNotice("Operation journal is unavailable · legacy snapshot compatibility mode is active.");}else{const raw=window.localStorage.getItem(recoveryStorageKey);const saved=raw?JSON.parse(raw):null;if(saved?.generation===generation&&Array.isArray(saved.annotations)){suppressAnnotationEffectRef.current=true;onAnnotationsChangeRef.current(saved.annotations);}}}catch{}}});
+    setHydrated(false);setReadySessionId("");setOperationReady(false);setConnection("reconnecting");
+    void sync().then(()=>void drain()).catch(async error=>{if(!disposed){setNotice(error instanceof Error?error.message:"Operation hydration failed; local recovery is preserved.");setOperationConflict(true);setOperationReady(false);try{const state=await loadStratMeetState(client,sessionId);const generation=Number(state.board_generation)||1;const checkpoint=Number(state.checkpoint_operation_sequence)||0;const target=Number(state.operation_sequence_number)||checkpoint;if(target===checkpoint){suppressAnnotationEffectRef.current=true;onAnnotationsChangeRef.current(Array.isArray(state.snapshot)?state.snapshot:[]);setHydrated(true);setReadySessionId(sessionId);setOperationConflict(false);setNotice("Operation journal is unavailable · legacy snapshot compatibility mode is active.");}else{const raw=window.localStorage.getItem(recoveryStorageKey);const saved=raw?JSON.parse(raw):null;if(saved?.generation===generation&&Array.isArray(saved.annotations)){suppressAnnotationEffectRef.current=true;onAnnotationsChangeRef.current(saved.annotations);}}}catch{}}});
     return()=>{
       disposed=true;if(commitTimerRef.current)window.clearTimeout(commitTimerRef.current);
       if(operationRetryTimerRef.current)window.clearTimeout(operationRetryTimerRef.current);
