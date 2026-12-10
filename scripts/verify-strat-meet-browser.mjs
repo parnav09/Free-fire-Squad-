@@ -45,9 +45,11 @@ try {
   await desktop.locator('[aria-label="Zoom in"]').click();
   assert.match(await desktop.locator(".strat-map-stage").getAttribute("style"), /scale\(1\.2\)/);
 
-  const wheelStage = await desktop.locator(".strat-map-stage").boundingBox();
-  assert.ok(wheelStage);
-  await desktop.mouse.move(wheelStage.x + wheelStage.width / 2, wheelStage.y + wheelStage.height / 2);
+  // Wheel zoom is delegated by the viewport, not the transformed stage.
+  // Target the viewport center so the event is guaranteed to hit the actual listener.
+  const wheelViewport = await desktop.locator(".strat-map-viewport").boundingBox();
+  assert.ok(wheelViewport);
+  await desktop.mouse.move(wheelViewport.x + wheelViewport.width / 2, wheelViewport.y + wheelViewport.height / 2);
   await desktop.mouse.wheel(0, -360);
   await desktop.waitForFunction(() => Number(document.querySelector(".strat-canvas-toolbar strong")?.textContent?.replace("%", "")) > 120, { timeout: 3000 });
   const wheelZoom = Number((await desktop.locator(".strat-canvas-toolbar strong").textContent()).replace("%", "")) / 100;
