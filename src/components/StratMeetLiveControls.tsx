@@ -295,7 +295,7 @@ export default function StratMeetLiveControls(props: Props) {
       drainPendingRef.current();
     },120);
     return()=>{if(operationDebounceTimerRef.current)window.clearTimeout(operationDebounceTimerRef.current);};
-  },[annotations,operationReady,operationConflict,session?.id,session?.map_id,mapId,isPresenter,userId,operationStorageKey,recoveryStorageKey,onAnnotationsChange]);
+  },[annotations,operationReady,operationConflict,session?.id,session?.map_id,mapId,isPresenter,userId,operationStorageKey,recoveryStorageKey]);
 
   const flushSnapshot=useCallback(async()=>{
     if(!supabase||!session||session.map_id!==mapId||!isPresenter||!hydrated||operationReady||commitBusyRef.current)return;
