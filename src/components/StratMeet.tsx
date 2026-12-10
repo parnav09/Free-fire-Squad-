@@ -3,7 +3,7 @@ import { STRAT_MEET_MAPS, type StratMeetMap } from "../data/stratMeetMaps";
 import { supabase } from "../lib/supabase/client";
 import "./StratMeet.css";
 import StratMeetLiveControls from "./StratMeetLiveControls";
-import { findTopmostDrawingHit } from "../lib/strat-meet/advanced-engine";
+import { duplicateTacticalObjects, findTopmostDrawingHit, findTopmostHit, reconcileHistorySnapshot } from "../lib/strat-meet/advanced-engine";
 
 type Tool = "select" | "pan" | "pin" | "player" | "text" | "route" | "draw" | "highlighter" | "brush" | "arrow" | "shape" | "zone" | "marker" | "image" | "eraser";
 type AnnotationKind = "pin" | "player" | "text" | "route" | "draw" | "shape" | "zone" | "marker" | "image";
@@ -55,6 +55,7 @@ type Props = {
 const draftKey = (teamId: string, userId: string, mapId: string) => `squad-os:strat-meet:draft:v1:${teamId}:${userId}:${mapId}`;
 const clamp = (value: number, min: number, max: number) => Math.min(max, Math.max(min, value));
 const makeId = () => `mark-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`;
+type AnnotationHistoryEntry = { before: Annotation[]; after: Annotation[] };
 
 const TOOL_ICON_PATHS: Record<Tool, string> = {
   select: "M5 3.5v16l4.2-4.2 3 6 2.4-1.2-3-6h6.2L5 3.5Z",
@@ -159,25 +160,42 @@ export default function StratMeet({ teamId, userId, members, canEdit, isOwner, a
   const viewportRef = useRef<HTMLDivElement>(null);
 
   const selected = annotations.find((item) => item.id === selectedId) ?? null;
-  const undoStackRef = useRef<Annotation[][]>([]);
-  const redoStackRef = useRef<Annotation[][]>([]);
-  const commitAnnotations = (updater: (current: Annotation[]) => Annotation[]) => setAnnotations((current) => {
-    undoStackRef.current = [...undoStackRef.current.slice(-39), current];
-    redoStackRef.current = [];
-    return updater(current);
-  });
+  const annotationsRef = useRef<Annotation[]>(annotations);
+  useEffect(()=>{annotationsRef.current=annotations;},[annotations]);
+  const undoStackRef = useRef<AnnotationHistoryEntry[]>([]);
+  const redoStackRef = useRef<AnnotationHistoryEntry[]>([]);
+  const commitAnnotations = (updater: (current: Annotation[]) => Annotation[]) => {
+    const current=annotationsRef.current;
+    const next=updater(current);
+    if(JSON.stringify(current)===JSON.stringify(next))return;
+    undoStackRef.current=[...undoStackRef.current.slice(-39),{before:current,after:next}];
+    redoStackRef.current=[];
+    annotationsRef.current=next;
+    setAnnotations(next);
+  };
   const undoAnnotations = () => {
-    const previous = undoStackRef.current.pop();
-    if (!previous) return;
-    redoStackRef.current.push(annotations);
-    setAnnotations(previous);
-    setSelectedId(null);
+    if(!canEditCanvas){setStatus("Undo is unavailable while this board is read-only.");return;}
+    const entry=undoStackRef.current.pop();
+    if(!entry)return;
+    const result=reconcileHistorySnapshot(annotationsRef.current,entry.after,entry.before);
+    if(!result.appliedIds.length){setStatus("Undo blocked: the affected objects have newer edits or are locked.");return;}
+    redoStackRef.current.push(entry);
+    annotationsRef.current=result.objects as Annotation[];
+    setAnnotations(result.objects as Annotation[]);
+    setSelectedIds((current)=>current.filter(id=>result.objects.some(item=>item.id===id)));
+    setSelectedId((current)=>result.objects.some(item=>item.id===current)?current:null);
+    setStatus(result.conflicts.length?"Undo applied to unchanged objects only. Newer conflicting edits were preserved.":"Undo applied as a collaborative compensating edit.");
   };
   const redoAnnotations = () => {
-    const next = redoStackRef.current.pop();
-    if (!next) return;
-    undoStackRef.current.push(annotations);
-    setAnnotations(next);
+    if(!canEditCanvas){setStatus("Redo is unavailable while this board is read-only.");return;}
+    const entry=redoStackRef.current.pop();
+    if(!entry)return;
+    const result=reconcileHistorySnapshot(annotationsRef.current,entry.before,entry.after);
+    if(!result.appliedIds.length){setStatus("Redo blocked: the affected objects have newer edits or are locked.");return;}
+    undoStackRef.current=[...undoStackRef.current.slice(-39),entry];
+    annotationsRef.current=result.objects as Annotation[];
+    setAnnotations(result.objects as Annotation[]);
+    setStatus(result.conflicts.length?"Redo applied to unchanged objects only. Newer conflicting edits were preserved.":"Redo applied as a collaborative compensating edit.");
   };
 
   const selectedPlayer = members.find((member) => member.user_id === selectedPlayerId) ?? null;
@@ -524,14 +542,14 @@ export default function StratMeet({ teamId, userId, members, canEdit, isOwner, a
   const moveLayerStack = (layer:string,direction:-1|1) => { const names=Array.from(new Set(annotations.map((item)=>item.layer??"Objects")));const i=names.indexOf(layer),n=i+direction;if(i<0||n<0||n>=names.length)return;[names[i],names[n]]=[names[n],names[i]];const rank=new Map(names.map((name,index)=>[name,index]));commitAnnotations((items)=>items.map((item,index)=>({item,index})).sort((a,b)=>(rank.get(a.item.layer??"Objects")??0)-(rank.get(b.item.layer??"Objects")??0)||a.index-b.index).map((entry)=>entry.item)); };
 
   const beginAnnotationDrag = (id:string,event:React.PointerEvent<Element>) => {
-    if (!canEditCanvas || tool !== "select") return;
-    const ids = event.shiftKey || multiSelectMode
-      ? (selectedIds.includes(id) ? selectedIds : [...selectedIds,id])
-      : [id];
-    const startItems = annotations.filter((item)=>ids.includes(item.id)&&!item.locked);
-    if (!startItems.some((item)=>item.id===id)) return;
-    setSelectedId(id);
+    if (tool !== "select") return;
+    const additive=event.shiftKey||multiSelectMode;
+    const ids=additive?(selectedIds.includes(id)?selectedIds.filter(value=>value!==id):[...selectedIds,id]):[id];
+    setSelectedId(ids.includes(id)?id:(ids.at(-1)??null));
     setSelectedIds(ids);
+    if(!canEditCanvas||!ids.includes(id))return;
+    const startItems = annotations.filter((item)=>ids.includes(item.id)&&!item.locked);
+    if (!startItems.some((item)=>item.id===id)) {setStatus("Object selected · unlock it before moving.");return;}
     dragRef.current = { pointerId:event.pointerId,startClientX:event.clientX,startClientY:event.clientY,ids:startItems.map((item)=>item.id),before:annotations,startItems,moved:false };
     setDrag({id,pointerId:event.pointerId});
   };
@@ -787,18 +805,26 @@ export default function StratMeet({ teamId, userId, members, canEdit, isOwner, a
 
   const updateSelected = (patch: Partial<Annotation>) => {
     if (!selected || !canEditCanvas) return;
+    const unlocking=Object.keys(patch).length===1&&patch.locked===false;
+    if(selected.locked&&!unlocking){setStatus("This object is locked. Unlock it before editing.");return;}
     commitAnnotations((current) => current.map((item) => item.id === selected.id ? { ...item, ...patch } : item));
   };
 
   const removeSelected = () => {
     if (!selected || !canEditCanvas) return;
+    if(selected.locked){setStatus("Unlock this object before removing it.");return;}
     commitAnnotations((current) => current.filter((item) => item.id !== selected.id));
-    setSelectedId(null);
+    setSelectedId(null);setSelectedIds((current)=>current.filter(id=>id!==selected.id));
   };
   const duplicateSelected = () => {
-    if (!selected || !canEditCanvas) return;
-    const copy: Annotation = { ...selected, id: makeId(), x: clamp(selected.x + .025, 0, 1), y: clamp(selected.y + .025, 0, 1), label: (selected.label + " copy").slice(0, 48), points: selected.points?.map((point) => ({x:clamp(point.x+.025,0,1),y:clamp(point.y+.025,0,1)})) };
-    commitAnnotations((current) => [...current, copy]); setSelectedId(copy.id);
+    if (!canEditCanvas) return;
+    const ids=selectedIds.length?selectedIds:(selected?[selected.id]:[]);
+    const copies=duplicateTacticalObjects(annotations,ids,makeId,.025) as Annotation[];
+    if(!copies.length){setStatus("Select at least one unlocked object to duplicate.");return;}
+    if(annotations.length+copies.length>250){setStatus("Map limit reached · remove an object before duplicating.");return;}
+    commitAnnotations((current) => [...current, ...copies]);
+    setSelectedId(copies[0].id);setSelectedIds(copies.map(item=>item.id));
+    setStatus(copies.length===1?"Object duplicated with its layer and geometry.":`${copies.length} objects duplicated with their grouping and layer properties.`);
   };
 
   if (screen === "entry") {
