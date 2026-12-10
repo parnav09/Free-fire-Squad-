@@ -313,11 +313,9 @@ export default function StratMeet({ teamId, userId, members, canEdit, isOwner, a
       const stage = stageRef.current;
       const viewport = viewportRef.current;
       if (stage && viewport) {
-        const centerX = viewport.clientWidth / 2;
-        const centerY = viewport.clientHeight / 2;
         const nextOffset = clampOffset(
-          centerX - (x - 0.5) * stage.clientWidth * zoom,
-          centerY - (y - 0.5) * stage.clientHeight * zoom,
+          -(x - 0.5) * stage.clientWidth * zoom,
+          -(y - 0.5) * stage.clientHeight * zoom,
           zoom,
         );
         setOffset(nextOffset);
