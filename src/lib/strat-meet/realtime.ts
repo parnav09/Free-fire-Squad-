@@ -272,9 +272,9 @@ export function createStratMeetChannel(
   sessionId: string,
   presenceKey: string,
   onBoardEvent: (event: StratMeetBoardEvent) => void,
-  onOperationEvent: (event: StratMeetOperationEvent) => void,
   onPresenceChange: (presence: StratMeetPresence[]) => void,
   onStatusChange: (status: "online" | "offline" | "reconnecting") => void,
+  onOperationEvent?: (event: StratMeetOperationEvent) => void,
 ): RealtimeChannel {
   const channel = client.channel(`strat-meet:${sessionId}`, {
     config: { private: true, presence: { key: presenceKey } },
@@ -283,7 +283,7 @@ export function createStratMeetChannel(
     const event = payload as StratMeetBoardEvent;
     if (event?.session_id === sessionId && event.event_type === "snapshot" && Number.isSafeInteger(event.sequence_number) && Array.isArray(event.snapshot)) onBoardEvent(event);
   });
-  channel.on("broadcast", { event: "board_operation" }, ({ payload }) => {
+  if (onOperationEvent) channel.on("broadcast", { event: "board_operation" }, ({ payload }) => {
     const event = payload as StratMeetOperationEvent;
     const op = event?.operation;
     if (event?.session_id === sessionId && event.event_type === "operation" &&
