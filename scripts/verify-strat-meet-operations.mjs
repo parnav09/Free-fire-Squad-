@@ -40,6 +40,8 @@ test("Realtime client exposes versioned append, replay query and optional operat
   assert.match(client, /strat_meet_append_operation/);
   assert.match(client, /loadStratMeetOperations/);
   assert.match(client, /operation_sequence/);
+  assert.match(client, /checkpoint_operation_sequence/);
+  assert.match(client, /board_generation/);
   assert.match(client, /board_operation/);
   assert.match(client, /onOperationEvent\?/);
   assert.match(client, /commitStratMeetBoard/);
