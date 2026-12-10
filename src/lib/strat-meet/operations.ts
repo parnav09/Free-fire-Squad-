@@ -137,7 +137,7 @@ export function diffBoardObjects(before:BoardObject[],after:BoardObject[],revisi
   for(let index=0;index<after.length;index++){
     const next=after[index], old=oldById.get(next.id);
     if(!old){make("create",next.id,revisions[next.id]??0,next);continue;}
-    const patch:Record<string,unknown>={}, unset:string[]=[];
+    const patch:Record<string,unknown>={};
     const keys=new Set([...Object.keys(old),...Object.keys(next)]);
     keys.delete("id");
     for(const key of keys){
