@@ -13,8 +13,9 @@
 .strat-live-actions{display:flex;align-items:center;gap:7px;flex-wrap:wrap}
 .strat-live-actions button,.strat-handover-prompt button{min-height:36px;padding:0 12px;border:1px solid rgba(112,216,237,.25);border-radius:9px;color:#c9f5fb;background:rgba(112,216,237,.09);font-size:10px;font-weight:850;cursor:pointer}
 .strat-live-actions button:hover,.strat-handover-prompt button:hover{border-color:rgba(112,216,237,.55);background:rgba(112,216,237,.15)}
+.strat-live-actions .strat-live-end-button:hover:not(:disabled){border-color:rgba(255,137,153,.48);background:rgba(255,137,153,.12)}
 .strat-live-actions button:disabled,.strat-handover-prompt button:disabled{opacity:.55;cursor:not-allowed}
-.strat-live-actions button:last-child{border-color:rgba(255,137,153,.25);color:#ffb4bf;background:rgba(255,137,153,.07)}
+.strat-live-actions .strat-live-end-button{border-color:rgba(255,137,153,.25);color:#ffb4bf;background:rgba(255,137,153,.07)}
 .strat-live-roster{display:flex;align-items:center;gap:4px;margin-left:auto}
 .strat-live-avatar{display:grid;width:27px;height:27px;place-items:center;border:1px solid rgba(112,216,237,.3);border-radius:50%;color:#c8f5fb;background:linear-gradient(145deg,#1b3c51,#292847);font-size:10px;font-weight:900}
 .strat-handover-prompt{display:flex;align-items:center;gap:8px;flex-wrap:wrap;width:100%;padding:9px 10px;border:1px solid rgba(155,134,244,.25);border-radius:10px;background:rgba(155,134,244,.07);color:#c4cbe0;font-size:11px}
