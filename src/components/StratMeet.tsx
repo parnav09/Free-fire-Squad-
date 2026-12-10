@@ -866,7 +866,7 @@ export default function StratMeet({ teamId, userId, members, canEdit, isOwner, a
       </div>
       {moreToolsOpen && <div className="strat-mobile-more-panel" aria-label="More map tools">
         {(["draw", "highlighter", "brush", "arrow", "shape", "zone", "marker", "eraser"] as Tool[]).map((item) => <button type="button" key={item} className={tool === item ? "active" : ""} onClick={() => { setTool(item); setMoreToolsOpen(false); if (item === "shape" || item === "zone") setShapeDraft([]); if (item === "arrow" || item === "route") setRouteDraft([]); }}>{item === "draw" ? "✎" : item === "highlighter" ? "▰" : item === "brush" ? "✒" : item === "arrow" ? "➜" : item === "shape" ? "◇" : item === "zone" ? "⬡" : item === "eraser" ? "⌫" : "⌖"}<small>{item}</small></button>)}
-      </div>
+      </div>}
     </section>
   );
 }
