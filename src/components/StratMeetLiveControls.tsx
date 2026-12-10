@@ -518,8 +518,21 @@ export default function StratMeetLiveControls(props: Props) {
   const takeover=()=>run(async()=>{if(!supabase||!session)throw new Error("Meeting is unavailable.");setSession(await takeoverStratMeet(supabase,session.id));},"Owner control transferred.");
   const request=()=>run(async()=>{if(!supabase||!session)throw new Error("Meeting is unavailable.");await requestStratMeetPresenterAccess(supabase,session.id);},"Presenter request sent to the meeting controller.");
   const respond=(accept:boolean)=>run(async()=>{if(!supabase||!pending)throw new Error("No pending request.");setSession(await resolveStratMeetPresenterRequest(supabase,pending.id,accept));setPending(null);},accept?"Presenter access granted.":"Presenter request declined.");
-  const assign=()=>run(async()=>{if(!supabase||!session)throw new Error("Meeting is unavailable.");if(!selectedPresenterId)throw new Error("Choose a team member first.");setSession(await assignStratMeetPresenter(supabase,session.id,selectedPresenterId));},"Presenter permission updated. The previous Presenter is now view-only.");
-  const end=()=>run(async()=>{if(!supabase||!session)throw new Error("Meeting is unavailable.");await endStratMeet(supabase,session.id);setSession(null);setPresence([]);setConnection("offline");},"Meeting ended.");
+  const assign=()=>run(async()=>{if(!supabase||!session)throw new Error("Meeting is unavailable.");if(!selectedPresenterId)throw new Error("Choose a team member first.");setSession(await assignStratMeetPresenter(supabase,session.id,selectedPresenterId));},"Presenter focus lead updated. Board edit grants remain unchanged.");
+  const toggleToolAccess=async(targetUserId:string,grant:boolean)=>{
+    if(!supabase||!session||!isController||toolAccessBusy)return;
+    setToolAccessBusy(true);
+    try{
+      await setStratMeetToolAccess(supabase,session.id,targetUserId,grant);
+      setToolAccessGrants(current=>grant
+        ?[...current.filter(row=>row.user_id!==targetUserId),{user_id:targetUserId,granted_by:userId,granted_at:new Date().toISOString()}]
+        :current.filter(row=>row.user_id!==targetUserId));
+      if(channelRef.current)try{await broadcastStratMeetAccessChange(channelRef.current,{session_id:session.id,actor_id:userId,user_id:targetUserId,granted:grant,sent_at:new Date().toISOString()});}catch{}
+      setNotice(grant?"Tool Access granted. The player can now edit the shared board.":"Tool Access revoked. Committed work remains; new operations are blocked.");
+    }catch(error){setNotice(error instanceof Error?error.message:"Tool Access could not be updated.");}
+    finally{setToolAccessBusy(false);}
+  };
+  const end=()=>run(async()=>{if(!supabase||!session)throw new Error("Meeting is unavailable.");await endStratMeet(supabase,session.id);setSession(null);setPresence([]);setToolAccessGrants([]);setBoardEditAllowed(false);setConnection("offline");},"Meeting ended.");
 
   return <section className="strat-live-controls" aria-label="Live meeting controls">
     <div className="strat-live-main">
@@ -529,8 +542,19 @@ export default function StratMeetLiveControls(props: Props) {
     </div>
     <div className="strat-live-actions">
       {!session&&canPresent&&<>{isOwner&&assignedIglId&&assignedIglId!==userId&&<label className="strat-presenter-select">Presenter<select value={selectedPresenterId} onChange={event=>setSelectedPresenterId(event.target.value)}><option value={userId}>Owner · You</option><option value={assignedIglId}>Assigned IGL</option></select></label>}<button type="button" disabled={busy} onClick={start}>Create Meeting</button></>}
-      {session&&isController&&<label className="strat-presenter-select">Give Presenter access<select value={selectedPresenterId} onChange={event=>setSelectedPresenterId(event.target.value)}><option value={userId}>You · {displayName}</option>{members.filter(m=>m.user_id!==userId).map(m=><option key={m.user_id} value={m.user_id}>{m.player_number ? "P"+m.player_number+" · " : ""}{m.display_name}</option>)}</select></label>}
-      {session&&isController&&selectedPresenterId!==session.current_presenter_id&&<button type="button" disabled={busy} onClick={assign}>Grant Presenter access</button>}
+      {session&&isController&&<details className="strat-tool-access">
+        <summary>Tool Access <span>{toolAccessGrants.length?toolAccessGrants.length+" granted":"No Access"}</span></summary>
+        <div className="strat-tool-access-list">
+          {members.filter(member=>member.user_id!==session.owner_id&&member.user_id!==session.assigned_igl_id).map(member=><label key={member.user_id}>
+            <input type="checkbox" checked={toolAccessGrants.some(row=>row.user_id===member.user_id)} disabled={toolAccessBusy} onChange={event=>void toggleToolAccess(member.user_id,event.target.checked)}/>
+            <span>{member.player_number?"P"+member.player_number+" · ":""}{member.display_name}</span>
+          </label>)}
+          {!members.some(member=>member.user_id!==session.owner_id&&member.user_id!==session.assigned_igl_id)&&<small>No additional active members are available.</small>}
+          <small>Owner and assigned IGL always retain edit access. Grants allow multiple players to edit concurrently.</small>
+        </div>
+      </details>}
+      {session&&isController&&<label className="strat-presenter-select">Presenter / Focus Lead<select value={selectedPresenterId} onChange={event=>setSelectedPresenterId(event.target.value)}><option value={userId}>You · {displayName}</option>{members.filter(m=>m.user_id!==userId).map(m=><option key={m.user_id} value={m.user_id}>{m.player_number ? "P"+m.player_number+" · " : ""}{m.display_name}</option>)}</select></label>}
+      {session&&isController&&selectedPresenterId!==session.current_presenter_id&&<button type="button" disabled={busy} onClick={assign}>Assign Presenter</button>
       {session&&canRequestPresenter&&<button type="button" disabled={busy} onClick={request}>Request to Present</button>}
       {session&&isOwner&&!isPresenter&&<button type="button" disabled={busy} onClick={takeover}>Take Over</button>}
       {session&&isController&&<button type="button" className="strat-live-end-button" disabled={busy} onClick={end}>End Meeting</button>}
