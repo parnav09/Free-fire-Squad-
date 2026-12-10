@@ -17,6 +17,21 @@ type Annotation = {
   size?: number;
   fontSize?: number;
 };
+type CloudDraftRow = { snapshot: unknown; client_updated_at: string; deleted_at: string | null };
+type CloudDraftQuery = {
+  select(columns: string): {
+    eq(column: string, value: string): {
+      eq(column: string, value: string): {
+        eq(column: string, value: string): {
+          maybeSingle(): Promise<{ data: CloudDraftRow | null; error: unknown }>;
+        };
+      };
+    };
+  };
+  upsert(values: Record<string, unknown>, options: { onConflict: string }): Promise<{ error: unknown }>;
+};
+type CloudDraftClient = { from(table: string): CloudDraftQuery };
+
 type Member = {
   user_id: string;
   display_name: string;
@@ -158,8 +173,9 @@ export default function StratMeet({ teamId, userId, members, canEdit, isOwner, a
     setStatus("Loading saved map…");
     void (async () => {
       let remote: { snapshot: unknown; client_updated_at: string; deleted_at: string | null } | null = null;
-      if (supabase) {
-        const { data, error } = await supabase.from("strat_meet_drafts")
+      const cloud = supabase as unknown as CloudDraftClient | null;
+      if (cloud) {
+        const { data, error } = await cloud.from("strat_meet_drafts")
           .select("snapshot,client_updated_at,deleted_at")
           .eq("team_id", teamId).eq("user_id", userId).eq("map_id", map.id).maybeSingle();
         if (error) {
@@ -169,7 +185,7 @@ export default function StratMeet({ teamId, userId, members, canEdit, isOwner, a
           setStatus(local ? "Offline · local draft restored; cloud sync will retry." : "Cloud draft unavailable. You can still work offline.");
           return;
         }
-        remote = data as typeof remote;
+        remote = data;
       }
       if (cancelled) return;
       const remoteTime = remote ? new Date(remote.client_updated_at).getTime() : -1;
@@ -201,7 +217,8 @@ export default function StratMeet({ teamId, userId, members, canEdit, isOwner, a
     } catch {
       setStatus("Device storage is full. Keep this map open until cloud save confirms.");
     }
-    if (!supabase) {
+    const cloud = supabase as unknown as CloudDraftClient | null;
+    if (!cloud) {
       setStatus("Saved on this device · cloud unavailable.");
       return;
     }
@@ -213,7 +230,7 @@ export default function StratMeet({ teamId, userId, members, canEdit, isOwner, a
             setStatus("Draft is too large to sync. Remove some markers or shorten notes.");
             return;
           }
-          const { error } = await supabase.from("strat_meet_drafts").upsert({
+          const { error } = await cloud.from("strat_meet_drafts").upsert({
             team_id: teamId,
             user_id: userId,
             map_id: map.id,
