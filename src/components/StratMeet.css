@@ -349,3 +349,12 @@ button.strat-mode-card:hover { border-color: rgba(112,216,237,.62); transform: t
  .strat-mobile-tools button small{font-size:9px;}
  .strat-properties{min-width:0;}
 }
+
+.strat-layer-manager{display:grid;gap:7px;padding:12px 0;border-top:1px solid rgba(135,160,200,.16);}
+.strat-layer-manager>strong{font-size:9px;letter-spacing:.14em;color:#8294ad;}
+.strat-layer-manager>div{display:flex;align-items:center;gap:8px;font-size:11px;color:#c1cde0;}
+.strat-layer-manager>div span{flex:1;}
+.strat-layer-manager button{border:0;background:transparent;color:#72d8ee;cursor:pointer;padding:4px 7px;}
+.strat-layer-manager small{color:#8092ad;}
+.strat-object-actions{display:flex;gap:6px;margin:9px 0;}
+.strat-object-actions button{flex:1;border:1px solid rgba(135,160,200,.18);border-radius:8px;background:rgba(255,255,255,.03);color:#c4d3e8;padding:8px;font-size:10px;}
