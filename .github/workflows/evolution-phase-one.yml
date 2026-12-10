@@ -16,7 +16,6 @@ on:
       - 'scripts/verify-role-intelligence-part-2*'
       - 'scripts/verify-mhre*'
       - 'scripts/verify-characters*'
-      - '.github/workflows/evolution-phase-one.yml'
     paths:
       - 'src/components/*Evolution*'
       - 'src/components/WeeklyReview*'
