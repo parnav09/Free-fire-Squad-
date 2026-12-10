@@ -150,7 +150,7 @@ export function diffBoardObjects(before:BoardObject[],after:BoardObject[],revisi
   if(oldOrder!==newOrder){
     for(let index=0;index<after.length;index++){
       const id=after[index].id;
-      if(before[index]?.id!==id && oldById.has(id)) make("reorder",id,(revisions[id]??0)+result.filter(item=>item.operation.object_id===id).length,{index});
+      if(before[index]?.id!==id) make("reorder",id,(revisions[id]??0)+result.filter(item=>item.operation.object_id===id).length,{index});
     }
   }
   return result;
