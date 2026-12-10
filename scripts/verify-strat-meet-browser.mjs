@@ -159,6 +159,18 @@ try {
   // Layer selection, multi-object duplication, lock protection and collaborative undo/redo projection.
   await desktop.getByRole("button", { name: "Select all objects in Objects" }).click();
   assert.equal(await desktop.locator(".strat-annotation.is-selected").count(), 3, "Selecting a layer must select all its visible objects.");
+  await desktop.getByLabel("Multi-select").check();
+  const beforeMultiMove=await desktop.locator(".strat-annotation.is-selected").evaluateAll(nodes=>nodes.map(node=>{const r=node.getBoundingClientRect();return{x:r.x,y:r.y};}));
+  const multiDragTarget=desktop.locator(".strat-annotation-pin").first();
+  const multiDragBox=await multiDragTarget.boundingBox();
+  assert.ok(multiDragBox);
+  await desktop.mouse.move(multiDragBox.x+multiDragBox.width/2,multiDragBox.y+multiDragBox.height/2);
+  await desktop.mouse.down();
+  await desktop.mouse.move(multiDragBox.x+multiDragBox.width/2+24,multiDragBox.y+multiDragBox.height/2+16,{steps:3});
+  await desktop.mouse.up();
+  const afterMultiMove=await desktop.locator(".strat-annotation.is-selected").evaluateAll(nodes=>nodes.map(node=>{const r=node.getBoundingClientRect();return{x:r.x,y:r.y};}));
+  assert.equal(afterMultiMove.length,3);
+  assert.ok(afterMultiMove.every((point,index)=>Math.abs((point.x-beforeMultiMove[index].x)-24)<3&&Math.abs((point.y-beforeMultiMove[index].y)-16)<3),"Multi-select drag must move every selected object by the same map-space delta.");
   await desktop.getByRole("button", { name: "Duplicate" }).click();
   assert.equal(await desktop.locator(".strat-annotation").count(), 6, "Multi-object duplicate must preserve all selected objects.");
   assert.equal(await desktop.locator(".strat-annotation.is-selected").count(), 3, "Only the duplicated set should remain selected.");
@@ -175,7 +187,7 @@ try {
   assert.ok(lockedAfter && Math.abs(lockedAfter.x - lockedBefore.x) < 2 && Math.abs(lockedAfter.y - lockedBefore.y) < 2, "Locked objects must not move from pointer drag.");
   await desktop.locator(".strat-map-viewport").focus();
   await desktop.keyboard.press("Control+z");
-  await desktop.getByRole("button", { name: "Lock" }).waitFor();
+  await desktop.getByRole("button", { name: "Lock selected" }).waitFor();
   await desktop.keyboard.press("Control+z");
   assert.equal(await desktop.locator(".strat-annotation").count(), 3, "Undo must remove the duplicate set without affecting original objects.");
   await desktop.keyboard.press("Control+y");
