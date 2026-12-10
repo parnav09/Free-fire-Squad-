@@ -79,3 +79,26 @@ export function reconcilePendingOperations(queue:PendingOperation[], acceptedIds
 export function replaceProjectionFromCheckpoint(snapshot:unknown, checkpointSequence:number, generation:number):Projection {
   return projectionFromSnapshot(snapshot,checkpointSequence,generation);
 }
+
+export interface KeyValueStorage { getItem(key:string):string|null; setItem(key:string,value:string):void; removeItem(key:string):void }
+export function readPendingOperationQueue(storage:KeyValueStorage,key:string):PendingOperation[] {
+  try {
+    const parsed:unknown=JSON.parse(storage.getItem(key)??"[]");
+    if(!Array.isArray(parsed)) return [];
+    return parsed.filter((item):item is PendingOperation => !!item && typeof item==="object" &&
+      typeof (item as PendingOperation).created_at==="number" &&
+      typeof (item as PendingOperation).operation?.op_id==="string" &&
+      Number.isSafeInteger((item as PendingOperation).operation?.client_sequence));
+  } catch { return []; }
+}
+export function writePendingOperationQueue(storage:KeyValueStorage,key:string,queue:PendingOperation[]):void {
+  storage.setItem(key,JSON.stringify(queue));
+}
+export function removeAcceptedPendingOperations(queue:PendingOperation[],acceptedIds:Set<string>):PendingOperation[] {
+  return queue.filter(item=>!acceptedIds.has(item.operation.op_id));
+}
+export function applyOptimisticOperation(base:Projection,operation:PendingOperation):Projection {
+  const op={...operation.operation,operation_sequence:base.lastSequence+1,
+    object_revision:operation.operation.base_revision+1,accepted_at:new Date(operation.created_at).toISOString()} as BoardOperation;
+  return applyOne(base,op);
+}
