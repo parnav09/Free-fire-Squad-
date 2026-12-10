@@ -70,6 +70,10 @@ jobs:
         run: npm run test:strat-meet-phase-one
       - name: Phase 2 collaboration checks
         run: npm run test:strat-meet-phase-two
+      - name: Advanced tactical tool engine and UI checks
+        run: |
+          npm run test:strat-meet-advanced-engine
+          npm run test:strat-meet-advanced
       - name: Production bundle
         run: npx vite build
       - name: Install Chromium for Phase 1 browser regression
