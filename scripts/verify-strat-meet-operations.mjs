@@ -159,7 +159,7 @@ test("Tool Access grants are controller-managed, active-member-only and independ
  const editor=await read("../src/components/StratMeet.tsx");
  const db=await read("../scripts/verify-strat-meet-phase-two-db.sql");
  assert.match(migration,/create table if not exists public\.strat_meet_tool_access/);
- assert.match(migration,/strat_meet_controller_required/);
+ assert.match(migration,/meeting_controller_required/);
  assert.match(migration,/tool_access_target_not_active/);
  assert.match(migration,/strat_meet_can_edit_board/);
  assert.match(migration,/strat_meet_set_tool_access/);
