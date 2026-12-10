@@ -323,11 +323,14 @@ SELECT public.strat_meet_append_operation_v2(
   jsonb_build_object('id','image-object','kind','image','x',0.5,'y',0.5,'label','Image','imageData','data:image/webp;base64,'||repeat('A',40000),'imageAlt','Test image')
 );
 DO $verify$
-DECLARE n bigint;
+DECLARE n bigint; image_length integer;
 BEGIN
-  SELECT pg_column_size(payload) INTO n FROM public.strat_meet_operations
+  SELECT pg_column_size(payload),length(payload->>'imageData') INTO n,image_length
+  FROM public.strat_meet_operations
   WHERE session_id=current_setting('test.selected_session_id')::uuid AND object_id='image-object';
-  IF n<40000 OR n>500000 THEN RAISE EXCEPTION 'compressed image operation payload was not persisted within limits'; END IF;
+  IF image_length<=40000 OR image_length>480000 OR n>500000 THEN
+    RAISE EXCEPTION 'compressed image operation payload was not persisted within limits';
+  END IF;
 END $verify$;
 
 -- Viewer cannot commit shared camera state.
