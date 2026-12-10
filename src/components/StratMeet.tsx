@@ -305,7 +305,6 @@ export default function StratMeet({ teamId, userId, members, canEdit, isOwner, a
           <button className="strat-mode-card strat-mode-full" type="button" onClick={() => setScreen("gallery")}>
             <span className="strat-mode-icon" aria-hidden="true">⌖</span>
             <span className="strat-mode-copy"><strong>Full Map</strong><small>Open the seven-map library and start a plan.</small></span>
-            <span className="strat-mode-arrow" aria-hidden="true">↗</span>
           </button>
           <div className="strat-mode-card strat-mode-upcoming" aria-disabled="true">
             <span className="strat-mode-icon" aria-hidden="true">◌</span>
@@ -324,7 +323,7 @@ export default function StratMeet({ teamId, userId, members, canEdit, isOwner, a
           <div><button className="strat-back-link" type="button" onClick={() => setScreen("entry")}><span className="strat-icon-back" aria-hidden="true" />Back</button><span className="strat-kicker">FULL MAP LIBRARY</span><h2>Choose a map</h2><p>Seven original maps · Full frame preserved</p></div>
           <span className="strat-map-count">07 MAPS</span>
         </header>
-        <div className="strat-map-gallery">
+        <div className="strat-map-gallery" onWheel={(event) => { if (window.matchMedia("(min-width: 1101px)").matches && Math.abs(event.deltaY) > Math.abs(event.deltaX)) { event.preventDefault(); event.currentTarget.scrollBy({ left: event.deltaY, behavior: "smooth" }); } }}>
           {STRAT_MEET_MAPS.map((item) => (
             <button className="strat-map-card" type="button" key={item.id} onClick={() => openMap(item)}>
               <span className="strat-map-image-wrap"><img src={item.src} alt={item.name + " full map"} loading="lazy" /></span>
@@ -487,6 +486,7 @@ export default function StratMeet({ teamId, userId, members, canEdit, isOwner, a
                       if (!canEditCanvas || tool !== "select") return;
                       event.currentTarget.setPointerCapture(event.pointerId);
                       setSelectedId(item.id);
+                      if (item.kind === "player") setPlayerLabelVisibleId(item.id);
                       setDrag({ id: item.id, pointerId: event.pointerId });
                     }}
                     onPointerMove={(event) => {
