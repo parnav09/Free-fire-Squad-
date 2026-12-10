@@ -76,6 +76,8 @@ test("atomic checkpoint stores snapshot and per-object revision metadata", async
  assert.match(migration,/strat_meet_checkpoint_board/);
  assert.match(migration,/checkpoint_operation_sequence=p_operation_sequence/);
  assert.match(migration,/object_revisions=p_object_revisions/);
+ assert.match(migration,/operation_checkpoint_snapshot=p_snapshot/);
+ assert.match(migration,/checkpoint_snapshot_sequence_number=sequence_number\+1/);
  assert.match(client,/checkpointStratMeetBoard/);
  assert.match(client,/findAcceptedStratMeetOperations/);
 });
