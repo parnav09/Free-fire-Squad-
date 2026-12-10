@@ -450,6 +450,57 @@ BEGIN
   END IF;
 END $verify$;
 
+-- Tool Access is independent of the single Presenter lease and supports multiple editors.
+SELECT set_config('request.jwt.claim.sub','10000000-0000-0000-0000-000000000001',false);
+SELECT public.strat_meet_set_tool_access(current_setting('test.selected_session_id')::uuid,'10000000-0000-0000-0000-000000000003'::uuid,true);
+DO $verify$
+DECLARE v_count integer;
+BEGIN
+  IF NOT public.strat_meet_can_edit_board(current_setting('test.selected_session_id')::uuid) THEN
+    RAISE EXCEPTION 'Owner lost permanent board edit access';
+  END IF;
+  SELECT count(*) INTO v_count FROM public.strat_meet_list_tool_access(current_setting('test.selected_session_id')::uuid);
+  IF v_count<>1 THEN RAISE EXCEPTION 'Tool Access grant was not listed for the controller'; END IF;
+END $verify$;
+SELECT set_config('request.jwt.claim.sub','10000000-0000-0000-0000-000000000003',false);
+DO $verify$
+BEGIN
+  IF NOT public.strat_meet_can_edit_board(current_setting('test.selected_session_id')::uuid) THEN
+    RAISE EXCEPTION 'Explicitly granted active member did not receive board edit access';
+  END IF;
+END $verify$;
+SELECT public.strat_meet_append_operation_v2(
+  current_setting('test.selected_session_id')::uuid,
+  '30000000-0000-0000-0000-000000000060'::uuid,
+  '40000000-0000-0000-0000-000000000060'::uuid,
+  1,1,0,'create','tool-access-pin',
+  '{"id":"tool-access-pin","kind":"pin","x":0.4,"y":0.4,"label":"GRANTED EDITOR"}'::jsonb
+);
+SELECT set_config('request.jwt.claim.sub','10000000-0000-0000-0000-000000000001',false);
+SELECT public.strat_meet_set_tool_access(current_setting('test.selected_session_id')::uuid,'10000000-0000-0000-0000-000000000003'::uuid,false);
+SELECT set_config('request.jwt.claim.sub','10000000-0000-0000-0000-000000000003',false);
+DO $verify$
+BEGIN
+  IF public.strat_meet_can_edit_board(current_setting('test.selected_session_id')::uuid) THEN
+    RAISE EXCEPTION 'Revoked member retained board edit access';
+  END IF;
+  PERFORM public.strat_meet_append_operation_v2(
+    current_setting('test.selected_session_id')::uuid,
+    '30000000-0000-0000-0000-000000000061'::uuid,
+    '40000000-0000-0000-0000-000000000061'::uuid,
+    1,1,1,'update','tool-access-pin','{"label":"REVOKED WRITE"}'::jsonb
+  );
+  RAISE EXCEPTION 'Revoked member operation was unexpectedly accepted';
+EXCEPTION WHEN insufficient_privilege THEN NULL;
+END $verify$;
+SELECT set_config('request.jwt.claim.sub','10000000-0000-0000-0000-000000000002',false);
+DO $verify$
+BEGIN
+  IF NOT public.strat_meet_can_edit_board(current_setting('test.selected_session_id')::uuid) THEN
+    RAISE EXCEPTION 'Assigned IGL lost permanent board edit access after revocation';
+  END IF;
+END $verify$;
+
 -- Simulate the trusted server-side Clear/generation transition as the database owner.
 -- Direct client writes remain denied; all following journal operations run again as authenticated.
 RESET ROLE;
