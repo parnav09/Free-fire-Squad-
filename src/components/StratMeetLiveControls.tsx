@@ -441,13 +441,15 @@ export default function StratMeetLiveControls(props: Props) {
     let saved:{sessionId?:string;generation?:number;baseAnnotations?:BoardObject[];annotations?:BoardObject[]}|null=null;
     try{const raw=window.localStorage.getItem(recoveryStorageKey);saved=raw?JSON.parse(raw):null;}catch{}
     const confirmed=confirmedProjectionRef.current;
-    if(!saved||saved.sessionId!==session.id||saved.generation!==confirmed.generation||!Array.isArray(saved.baseAnnotations)||!Array.isArray(saved.annotations)){
-      setNotice("This recovery copy belongs to an older board generation or is incomplete. It remains saved and cannot be safely rebased automatically.");
+    if(!saved||saved.sessionId!==session.id||!Array.isArray(saved.baseAnnotations)||!Array.isArray(saved.annotations)){
+      setNotice("This recovery copy is incomplete or belongs to another meeting. It remains saved for manual recovery.");
       return;
     }
+    const generationChanged=saved.generation!==confirmed.generation;
     const result=rebaseBoardObjects(saved.baseAnnotations,saved.annotations,confirmed.objects);
     if(result.conflicts.length){
-      setNotice("Some objects changed on both sides ("+result.conflicts.slice(0,4).join(", ")+"). The local recovery copy is preserved; conflicting items need manual review.");
+      const reason=generationChanged?"The board generation changed and some old objects no longer have a safe match. ":"";
+      setNotice(reason+"Some objects changed on both sides ("+result.conflicts.slice(0,4).join(", ")+"). The local recovery copy is preserved; conflicting items need manual review.");
       return;
     }
     const drafts=diffBoardObjects(confirmed.objects,result.objects,confirmed.revisions,{
