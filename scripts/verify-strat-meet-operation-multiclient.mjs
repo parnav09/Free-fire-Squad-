@@ -155,7 +155,7 @@ try{
     const continued=ops.replayBoardOperations(snap,[next]);
     return {last:snap.lastSequence,ignored:resumed.ignored,status:resumed.status,continued:continued.status,label:continued.projection.objects.find(item=>item.id==="pin-a")?.label};
   });
-  assert.equal(checkpoint.last,4);
+  assert.equal(checkpoint.last,5);
   assert.equal(checkpoint.status,"complete");
   assert.equal(checkpoint.continued,"complete");
   assert.equal(checkpoint.label,"After checkpoint");
