@@ -369,6 +369,27 @@ BEGIN
   IF v_revision<>2 THEN RAISE EXCEPTION 'object reorder revision was not persisted'; END IF;
 END $verify$;
 
+
+-- A new board generation starts a fresh object-revision namespace.
+UPDATE public.strat_meet_live_state
+  SET board_generation=2,checkpoint_operation_sequence=operation_sequence_number
+  WHERE session_id=current_setting('test.selected_session_id')::uuid;
+SELECT public.strat_meet_append_operation_v2(
+  current_setting('test.selected_session_id')::uuid,
+  '30000000-0000-0000-0000-000000000040'::uuid,
+  '40000000-0000-0000-0000-000000000040'::uuid,
+  1, 2, 0, 'create', 'revision-pin',
+  '{"id":"revision-pin","kind":"pin","x":0.2,"y":0.2,"label":"NEW GENERATION"}'::jsonb
+);
+DO $verify$
+DECLARE v_revision bigint;
+BEGIN
+  SELECT object_revision INTO v_revision FROM public.strat_meet_operations
+  WHERE session_id=current_setting('test.selected_session_id')::uuid
+    AND board_generation=2 AND object_id='revision-pin';
+  IF v_revision<>1 THEN RAISE EXCEPTION 'new generation did not reset object revision'; END IF;
+END $verify$;
+
 -- Viewer cannot commit shared camera state.
 SELECT set_config('request.jwt.claim.sub','10000000-0000-0000-0000-000000000003',false);
 DO $verify$
