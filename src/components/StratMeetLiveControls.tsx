@@ -61,6 +61,7 @@ export default function StratMeetLiveControls(props: Props) {
   const boardGenerationRef=useRef(1);
   const checkpointSequenceRef=useRef(0);
   const operationStorageKey=useMemo(()=>`squad-os:strat-meet:operations:v1:${teamId}:${userId}:${mapId}`,[teamId,userId,mapId]);
+  const drainPendingRef=useRef<()=>void>(()=>{});
 
   const isPresenter=session?.current_presenter_id===userId;
   const isController=isOwner||userId===assignedIglId;
@@ -182,6 +183,7 @@ export default function StratMeetLiveControls(props: Props) {
         }
       }
     };
+    drainPendingRef.current=()=>{void drain();};
     const channel=createStratMeetChannel(client,sessionId,userId,(event:StratMeetBoardEvent)=>{
       if(event.camera&&Number.isSafeInteger(event.camera_sequence_number)&&(event.camera_sequence_number as number)>cameraSequenceRef.current){
         cameraSequenceRef.current=event.camera_sequence_number as number;lastRemoteCameraRef.current=JSON.stringify(event.camera);onCameraChange(event.camera);
@@ -227,8 +229,40 @@ export default function StratMeetLiveControls(props: Props) {
     return()=>window.clearInterval(timer);
   },[session?.id,session?.map_id,mapId,isPresenter]);
 
+  useEffect(()=>{
+    if(!operationReady||!session||session.map_id!==mapId||!isPresenter||!visibleProjectionRef.current)return;
+    if(suppressAnnotationEffectRef.current){suppressAnnotationEffectRef.current=false;return;}
+    const base=visibleProjectionRef.current;
+    if(JSON.stringify(base.objects)===JSON.stringify(annotations))return;
+    if(operationDebounceTimerRef.current)window.clearTimeout(operationDebounceTimerRef.current);
+    const target=annotations;
+    operationDebounceTimerRef.current=window.setTimeout(()=>{
+      const current=visibleProjectionRef.current;
+      if(!current||!session||session.map_id!==mapId)return;
+      const drafts=diffBoardObjects(current.objects,target as import("../lib/strat-me/operations").BoardObject[],current.revisions,{
+        sessionId:session.id,actorId:userId,clientId:clientIdRef.current,
+        firstClientSequence:clientSequenceRef.current+1,boardGeneration:boardGenerationRef.current,
+      });
+      if(!drafts.length)return;
+      clientSequenceRef.current+=drafts.length;
+      pendingOperationsRef.current=[...pendingOperationsRef.current,...drafts];
+      try{writePendingOperationQueue(window.localStorage,operationStorageKey,pendingOperationsRef.current);}
+      catch{setNotice("Device storage is unavailable. Keep this meeting open until pending edits sync.");}
+      try{
+        const optimistic=applyOptimisticOperations(current,drafts);
+        visibleProjectionRef.current=optimistic;
+      }catch{
+        setNotice("This edit could not be safely queued. The previous board state is preserved.");
+        suppressAnnotationEffectRef.current=true;onAnnotationsChange(current.objects);return;
+      }
+      setPendingOperationCount(pendingOperationsRef.current.length);
+      drainPendingRef.current();
+    },120);
+    return()=>{if(operationDebounceTimerRef.current)window.clearTimeout(operationDebounceTimerRef.current);};
+  },[annotations,operationReady,session?.id,session?.map_id,mapId,isPresenter,userId,operationStorageKey,onAnnotationsChange]);
+
   const flushSnapshot=useCallback(async()=>{
-    if(!supabase||!session||session.map_id!==mapId||!isPresenter||!hydrated||commitBusyRef.current)return;
+    if(!supabase||!session||session.map_id!==mapId||!isPresenter||!hydrated||operationReady||commitBusyRef.current)return;
     const next=queuedSnapshotRef.current;
     if(!next)return;
     queuedSnapshotRef.current=null;commitBusyRef.current=true;
@@ -261,7 +295,7 @@ export default function StratMeetLiveControls(props: Props) {
       commitBusyRef.current=false;
       if(retryQueued&&queuedSnapshotRef.current)void flushSnapshot();
     }
-  },[session?.id,session?.map_id,mapId,isPresenter,hydrated,userId,connection,onAnnotationsChange]);
+  },[session?.id,session?.map_id,mapId,isPresenter,hydrated,operationReady,userId,connection,onAnnotationsChange]);
 
   useEffect(()=>{
     if(!session||session.map_id!==mapId||!isPresenter||!hydrated||!supabase)return;
@@ -304,7 +338,7 @@ export default function StratMeetLiveControls(props: Props) {
     queuedSnapshotRef.current=annotations;
     if(commitTimerRef.current)window.clearTimeout(commitTimerRef.current);
     commitTimerRef.current=window.setTimeout(()=>void flushSnapshot(),180);
-  },[annotations,session?.id,session?.map_id,mapId,isPresenter,hydrated,flushSnapshot]);
+  },[annotations,session?.id,session?.map_id,mapId,isPresenter,hydrated,operationReady,flushSnapshot]);
 
   useEffect(()=>{
     if(!session||session.map_id!==mapId||!isController)return;
@@ -357,6 +391,6 @@ export default function StratMeetLiveControls(props: Props) {
       {presence.map(p=><span key={p.user_id} title={p.display_name} className="strat-live-avatar">{(p.display_name||"P").slice(0,1).toUpperCase()}</span>)}
     </div>}
     {notice&&<p className="strat-live-notice" role="status">{notice}</p>}
-    {session&&isPresenter&&queuedSnapshotRef.current&&<button type="button" className="strat-live-retry" disabled={busy} onClick={()=>void flushSnapshot()}>Retry Sync</button>}
+    {session&&isPresenter&&queuedSnapshotRef.current&&!operationReady&&<button type="button" className="strat-live-retry" disabled={busy} onClick={()=>void flushSnapshot()}>Retry Sync</button>}{session&&operationReady&&pendingOperationCount>0&&<span className="strat-live-notice" role="status">{pendingOperationCount} pending board edits</span>}
   </section>;
 }
