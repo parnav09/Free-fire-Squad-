@@ -628,3 +628,13 @@ button.strat-mode-card:hover { border-color: rgba(112,216,237,.62); transform: t
 .strat-layer-manager .strat-layer-select:hover{color:#9cecff;background:rgba(112,216,237,.08)}
 .strat-layer-manager .strat-layer-select:focus-visible{outline:2px solid rgba(112,216,237,.8);outline-offset:2px}
 .strat-annotation-layer svg g.is-selected path,.strat-annotation-layer svg g.is-selected polygon,.strat-annotation-layer svg g.is-selected rect,.strat-annotation-layer svg g.is-selected ellipse{filter:drop-shadow(0 0 5px rgba(112,216,237,.9));}
+
+.strat-live-pointer{position:absolute;z-index:90;transform:translate(-50%,-50%);display:flex;align-items:center;gap:5px;pointer-events:none;white-space:nowrap;text-shadow:0 1px 4px #05070c}
+.strat-live-pointer-cursor{border:0}
+.strat-live-cursor-glyph{font-size:22px;font-weight:900;line-height:1;color:inherit;filter:drop-shadow(0 0 4px currentColor)}
+.strat-live-pointer-name{padding:3px 6px;border:1px solid currentColor;border-radius:6px;background:rgba(5,8,15,.88);font-size:9px;font-weight:800;letter-spacing:.02em;color:inherit}
+.strat-live-focus-ring{width:24px;height:24px;border:2px solid currentColor;border-radius:50%;box-shadow:0 0 0 5px color-mix(in srgb,currentColor 22%,transparent),0 0 16px currentColor}
+.strat-focus-coach{position:absolute;z-index:110;top:10px;left:50%;transform:translateX(-50%);display:flex;align-items:center;gap:10px;max-width:min(420px,calc(100% - 20px));padding:9px 11px;border:1px solid rgba(112,216,237,.34);border-radius:10px;background:rgba(7,13,23,.96);box-shadow:0 8px 24px rgba(0,0,0,.42);color:#dbeaf8;font-size:10px;pointer-events:auto}
+.strat-focus-coach strong{color:#86e3f5;white-space:nowrap}
+.strat-focus-coach span{line-height:1.4}
+.strat-focus-coach button{flex:0 0 auto;padding:5px 8px;border:1px solid rgba(112,216,237,.28);border-radius:6px;background:rgba(112,216,237,.1);color:#a9eafa;font-size:10px}
