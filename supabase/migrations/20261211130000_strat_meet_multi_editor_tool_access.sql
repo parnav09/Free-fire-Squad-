@@ -103,6 +103,25 @@ begin
 end;
 $$;
 
+create or replace function public.strat_meet_can_broadcast(p_session_id uuid)
+returns boolean
+language sql stable security definer set search_path=''
+as $
+  select exists(
+    select 1 from public.strat_meet_sessions s
+    where s.id=p_session_id and s.status='active'
+      and (
+        exists(select 1 from public.teams t where t.id=s.team_id and t.owner_id=auth.uid())
+        or exists(select 1 from public.team_members tm
+          where tm.team_id=s.team_id and tm.user_id=auth.uid() and tm.status='active'
+            and s.assigned_igl_id=auth.uid())
+        or (s.current_presenter_id=auth.uid() and s.presenter_lease_expires_at>now()
+          and exists(select 1 from public.team_members tm
+            where tm.team_id=s.team_id and tm.user_id=auth.uid() and tm.status='active'))
+      )
+  );
+$;
+
 revoke all on function public.strat_meet_can_edit_board(uuid) from public,anon;
 revoke all on function public.strat_meet_set_tool_access(uuid,uuid,boolean) from public,anon;
 revoke all on function public.strat_meet_list_tool_access(uuid) from public,anon;
