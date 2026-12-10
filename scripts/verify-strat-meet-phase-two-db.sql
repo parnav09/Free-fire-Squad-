@@ -138,6 +138,44 @@ SELECT public.strat_meet_commit_camera(
   '{"zoom":2.25,"x":-140,"y":90}'::jsonb,
   1
 );
+
+-- Durable operation journal is independent of the legacy snapshot and camera sequences.
+SELECT public.strat_meet_append_operation(
+  current_setting('test.selected_session_id')::uuid,
+  '30000000-0000-0000-0000-000000000001'::uuid,
+  '40000000-0000-0000-0000-000000000001'::uuid,
+  1, 1, 'create', 'op-pin-1',
+  '{"id":"op-pin-1","kind":"pin","x":0.4,"y":0.6,"label":"PLAN","pinType":"PLAN"}'::jsonb
+);
+-- Replaying the same operation ID and client sequence is idempotent.
+SELECT public.strat_meet_append_operation(
+  current_setting('test.selected_session_id')::uuid,
+  '30000000-0000-0000-0000-000000000001'::uuid,
+  '40000000-0000-0000-0000-000000000001'::uuid,
+  1, 1, 'create', 'op-pin-1',
+  '{"id":"op-pin-1","kind":"pin","x":0.4,"y":0.6,"label":"PLAN","pinType":"PLAN"}'::jsonb
+);
+SELECT public.strat_meet_append_operation(
+  current_setting('test.selected_session_id')::uuid,
+  '30000000-0000-0000-0000-000000000002'::uuid,
+  '40000000-0000-0000-0000-000000000001'::uuid,
+  2, 1, 'move', 'op-pin-1', '{"x":0.45,"y":0.65}'::jsonb
+);
+DO $verify$
+DECLARE v_ops bigint; v_op_seq bigint; v_checkpoint bigint; v_snapshot jsonb;
+BEGIN
+  SELECT count(*) INTO v_ops FROM public.strat_meet_operations
+    WHERE session_id=current_setting('test.selected_session_id')::uuid;
+  SELECT operation_sequence_number,checkpoint_operation_sequence,snapshot
+    INTO v_op_seq,v_checkpoint,v_snapshot FROM public.strat_meet_live_state
+    WHERE session_id=current_setting('test.selected_session_id')::uuid;
+  IF v_ops <> 2 OR v_op_seq <> 2 OR v_checkpoint <> 0 THEN
+    RAISE EXCEPTION 'operation idempotency or independent sequencing failed';
+  END IF;
+  IF v_snapshot <> '[]'::jsonb THEN
+    RAISE EXCEPTION 'operation append unexpectedly overwrote the legacy snapshot';
+  END IF;
+END $verify$;
 DO $verify$
 DECLARE v_camera jsonb;
 BEGIN
