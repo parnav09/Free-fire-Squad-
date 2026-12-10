@@ -3,7 +3,7 @@ import { supabase } from "../lib/supabase/client";
 import {
   broadcastStratMeetBoard, commitStratMeetBoard, commitStratMeetCamera, createStratMeet, createStratMeetChannel,
   endStratMeet, failoverStratMeetToSelf, heartbeatStratMeet, loadActiveStratMeet, loadStratMeetState,
-  requestStratMeetHandover, respondStratMeetHandover, takeoverStratMeet, assignStratMeetPresenter,
+  requestStratMeetHandover, respondStratMeetHandover, takeoverStratMeet, assignStratMeetPresenter, requestStratMeetPresenterAccess, resolveStratMeetPresenterRequest,
   trackStratMeetPresence, type StratMeetBoardEvent, type StratMeetHandoverRequest,
   type StratMeetPresence, type StratMeetSession,
 } from "../lib/strat-meet/realtime";
@@ -53,20 +53,19 @@ export default function StratMeetLiveControls(props: Props) {
   useEffect(()=>{const timer=window.setInterval(()=>setClockNow(Date.now()),1000);return()=>window.clearInterval(timer);},[]);
   useEffect(()=>{if(session&&!isPresenter){queuedSnapshotRef.current=null;if(commitTimerRef.current)window.clearTimeout(commitTimerRef.current);}},[session?.id,session?.current_presenter_id,isPresenter]);
   useEffect(()=>{onPresenterStateChange(!!session,!!session&&isPresenter,!!session&&session.map_id===mapId);},[session?.id,session?.current_presenter_id,session?.map_id,mapId,isPresenter,onPresenterStateChange]);
-  const canRequestHandover=!!session && session.map_id===mapId && canPresent && !isPresenter &&
-    (isOwner || userId===assignedIglId);
+  const canRequestPresenter=!!session && session.map_id===mapId && canPresent && !isPresenter && !isController;
   const presenterName=useMemo(()=>members.find(m=>m.user_id===session?.current_presenter_id)?.display_name ??
     (session?.current_presenter_id===userId?displayName:"Team Presenter"),[members,session?.current_presenter_id,userId,displayName]);
 
   const refreshPending=useCallback(async()=>{
-    if(!supabase||!session||session.map_id!==mapId||!isPresenter)return;
+    if(!supabase||!session||session.map_id!==mapId||!isController)return;
     const {data,error}=await supabase.from("strat_meet_handover_requests")
       .select("id,session_id,requester_id,target_presenter_id,status,created_at,expires_at")
       .gt("expires_at",new Date().toISOString())
       .eq("session_id",session.id).eq("target_presenter_id",userId).eq("status","pending")
       .order("created_at",{ascending:false}).limit(1).maybeSingle();
     if(!error)setPending(data as StratMeetHandoverRequest|null);
-  },[session,isPresenter,userId,mapId]);
+  },[session,isController,userId,mapId]);
 
   useEffect(()=>{
     let cancelled=false;
@@ -263,8 +262,8 @@ export default function StratMeetLiveControls(props: Props) {
     const created=await createStratMeet(supabase,teamId,mapId,presenterId);setSession(created);
   },"Meeting created. Team members can now join.");
   const takeover=()=>run(async()=>{if(!supabase||!session)throw new Error("Meeting is unavailable.");setSession(await takeoverStratMeet(supabase,session.id));},"Owner control transferred.");
-  const request=()=>run(async()=>{if(!supabase||!session)throw new Error("Meeting is unavailable.");await requestStratMeetHandover(supabase,session.id);},"Handover request sent to the current Presenter.");
-  const respond=(accept:boolean)=>run(async()=>{if(!supabase||!pending)throw new Error("No pending request.");setSession(await respondStratMeetHandover(supabase,pending.id,accept));setPending(null);},accept?"Handover accepted. You are now Presenter.":"Handover request declined.");
+  const request=()=>run(async()=>{if(!supabase||!session)throw new Error("Meeting is unavailable.");await requestStratMeetPresenterAccess(supabase,session.id);},"Presenter request sent to the meeting controller.");
+  const respond=(accept:boolean)=>run(async()=>{if(!supabase||!pending)throw new Error("No pending request.");setSession(await resolveStratMeetPresenterRequest(supabase,pending.id,accept));setPending(null);},accept?"Presenter access granted.":"Presenter request declined.");
   const assign=()=>run(async()=>{if(!supabase||!session)throw new Error("Meeting is unavailable.");if(!selectedPresenterId)throw new Error("Choose a team member first.");setSession(await assignStratMeetPresenter(supabase,session.id,selectedPresenterId));},"Presenter permission updated. The previous Presenter is now view-only.");
   const end=()=>run(async()=>{if(!supabase||!session)throw new Error("Meeting is unavailable.");await endStratMeet(supabase,session.id);setSession(null);setPresence([]);setConnection("offline");},"Meeting ended.");
 
@@ -278,13 +277,13 @@ export default function StratMeetLiveControls(props: Props) {
       {!session&&canPresent&&<>{isOwner&&assignedIglId&&assignedIglId!==userId&&<label className="strat-presenter-select">Presenter<select value={selectedPresenterId} onChange={event=>setSelectedPresenterId(event.target.value)}><option value={userId}>Owner · You</option><option value={assignedIglId}>Assigned IGL</option></select></label>}<button type="button" disabled={busy} onClick={start}>Create Meeting</button></>}
       {session&&isController&&<label className="strat-presenter-select">Give Presenter access<select value={selectedPresenterId} onChange={event=>setSelectedPresenterId(event.target.value)}><option value={userId}>You · {displayName}</option>{members.filter(m=>m.user_id!==userId).map(m=><option key={m.user_id} value={m.user_id}>{m.player_number ? "P"+m.player_number+" · " : ""}{m.display_name}</option>)}</select></label>}
       {session&&isController&&selectedPresenterId!==session.current_presenter_id&&<button type="button" disabled={busy} onClick={assign}>Grant Presenter access</button>}
-      {session&&!isPresenter&&canRequestHandover&&!isController&&<button type="button" disabled={busy} onClick={request}>Request Handover</button>}
+      {session&&canRequestPresenter&&<button type="button" disabled={busy} onClick={request}>Request to Present</button>}
       {session&&isOwner&&!isPresenter&&<button type="button" disabled={busy} onClick={takeover}>Take Over</button>}
       {session&&isController&&<button type="button" disabled={busy} onClick={end}>End Meeting</button>}
       {session&&session.map_id!==mapId&&<button type="button" disabled={busy} onClick={()=>onOpenMap(session.map_id)}>Open Active Map</button>}
     </div>
-    {pending&&isPresenter&&<div className="strat-handover-prompt">
-      <span><strong>{members.find(m=>m.user_id===pending.requester_id)?.display_name??"A team host"}</strong> requests Presenter control.</span>
+    {pending&&isController&&<div className="strat-handover-prompt">
+      <span><strong>{members.find(m=>m.user_id===pending.requester_id)?.display_name??"A team host"}</strong> requests Presenter access.</span>
       <button type="button" disabled={busy} onClick={()=>respond(true)}>Accept</button>
       <button type="button" disabled={busy} onClick={()=>respond(false)}>Decline</button>
     </div>}
