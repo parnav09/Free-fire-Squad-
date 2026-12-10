@@ -120,7 +120,7 @@ try{
   const generation=await pageA.evaluate(async()=>{
     const ops=await import("/src/lib/strat-meet/operations.ts");
     const stale=ops.projectionFromSnapshot([{id:"pin-a",kind:"pin",label:"A"}],3,1,{"pin-a":2});
-    const op={session_id:"s",operation_sequence:4,op_id:"old-generation",actor_id:"u",client_id:"c",client_sequence:1,board_generation:1,schema_version:1,operation_type:"update",object_id:"pin-a",object_revision:3,payload:{label:"stale"},accepted_at:new Date().toISOString()};
+    const op={session_id:"s",operation_sequence:4,op_id:"old-generation",actor_id:"u",client_id:"c",client_sequence:1,board_generation:2,schema_version:1,operation_type:"update",object_id:"pin-a",object_revision:3,payload:{label:"stale"},accepted_at:new Date().toISOString()};
     return ops.replayBoardOperations(stale,[op]).status;
   });
   assert.equal(generation,"generation_mismatch");
