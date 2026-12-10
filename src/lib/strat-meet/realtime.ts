@@ -19,6 +19,9 @@ export type StratMeetLiveState = {
   updated_at: string;
   camera?: { zoom: number; x: number; y: number };
   camera_sequence_number?: number;
+  operation_sequence_number?: number;
+  checkpoint_operation_sequence?: number;
+  board_generation?: number;
 };
 
 export type StratMeetHandoverRequest = {
@@ -110,7 +113,7 @@ export async function loadStratMeetState(
 ): Promise<StratMeetLiveState> {
   const { data, error } = await client
     .from("strat_meet_live_state")
-    .select("session_id,snapshot,sequence_number,updated_at,camera,camera_sequence_number")
+    .select("session_id,snapshot,sequence_number,updated_at,camera,camera_sequence_number,operation_sequence_number,checkpoint_operation_sequence,board_generation")
     .eq("session_id", sessionId)
     .single();
   return unwrap({ data: data as StratMeetLiveState | null, error });
