@@ -63,6 +63,7 @@ jobs:
           psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f supabase/migrations/20261210203000_strat_meet_player_presenter_requests.sql
           psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f supabase/migrations/20261210210000_strat_meet_owner_igl_request_approval.sql
           psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f supabase/migrations/20261211010000_strat_meet_durable_operations.sql
+          psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f supabase/migrations/20261211020000_strat_meet_operation_projection.sql
       - name: Verify database RPC, RLS, Presenter handover and Realtime policies
         run: psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f scripts/verify-strat-meet-phase-two-db.sql
       - name: TypeScript check
@@ -76,6 +77,7 @@ jobs:
           npm run test:strat-meet-advanced-engine
           npm run test:strat-meet-advanced
           npm run test:strat-meet-operations
+          npm run test:strat-meet-operation-projection
       - name: Production bundle
         run: npx vite build
       - name: Install Chromium for Phase 1 browser regression
