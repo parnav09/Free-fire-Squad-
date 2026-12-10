@@ -322,6 +322,28 @@ SELECT public.strat_meet_append_operation_v2(
   1, 1, 0, 'create', 'image-object',
   jsonb_build_object('id','image-object','kind','image','x',0.5,'y',0.5,'label','Image','imageData','data:image/webp;base64,'||repeat('A',40000),'imageAlt','Test image')
 );
+SELECT public.strat_meet_append_operation_v2(
+  current_setting('test.selected_session_id')::uuid,
+  '30000000-0000-0000-0000-000000000030'::uuid,
+  '40000000-0000-0000-0000-000000000030'::uuid,
+  1, 1, 0, 'create', 'image-object',
+  jsonb_build_object('id','image-object','kind','image','x',0.5,'y',0.5,'label','Image','imageData','data:image/webp;base64,'||repeat('A',40000),'imageAlt','Test image')
+);
+DO $verify$
+DECLARE v_sequence bigint; v_revision bigint;
+BEGIN
+  SELECT operation_sequence,object_revision INTO v_sequence,v_revision
+  FROM public.strat_meet_operations
+  WHERE session_id=current_setting('test.selected_session_id')::uuid AND op_id='30000000-0000-0000-0000-000000000030'::uuid;
+  IF v_sequence<>9 OR v_revision<>1 THEN RAISE EXCEPTION 'image create acknowledgement metadata invalid'; END IF;
+END $verify$;
+SELECT public.strat_meet_append_operation_v2(
+  current_setting('test.selected_session_id')::uuid,
+  '30000000-0000-0000-0000-000000000030'::uuid,
+  '40000000-0000-0000-0000-000000000030'::uuid,
+  1, 1, 0, 'create', 'image-object',
+  jsonb_build_object('id','image-object','kind','image','x',0.5,'y',0.5,'label','Image','imageData','data:image/webp;base64,'||repeat('A',40000),'imageAlt','Test image')
+);
 DO $verify$
 DECLARE n bigint; image_length integer;
 BEGIN
