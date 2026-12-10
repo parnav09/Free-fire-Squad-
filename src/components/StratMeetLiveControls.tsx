@@ -61,7 +61,7 @@ export default function StratMeetLiveControls(props: Props) {
   const boardGenerationRef=useRef(1);
   const checkpointSequenceRef=useRef(0);
   const operationStorageKey=useMemo(()=>`squad-os:strat-meet:operations:v1:${teamId}:${userId}:${mapId}`,[teamId,userId,mapId]);
-  const drainPendingRef=useRef<()=>void>(()=>{});
+  const drainPendingRef=useRef<()=>void>(()=>{});\n  const connectionRef=useRef(connection);\n  useEffect(()=>{connectionRef.current=connection;},[connection]);
 
   const isPresenter=session?.current_presenter_id===userId;
   const isController=isOwner||userId===assignedIglId;
@@ -164,7 +164,7 @@ export default function StratMeetLiveControls(props: Props) {
             if(!confirmed||confirmed.lastSequence<ack.operation_sequence||pendingOperationsRef.current.some(row=>row.operation.op_id===op.op_id))
               throw new Error("operation_ack_not_replayed");
             const eventOperation:StratMeetOperation={session_id:sessionId,operation_sequence:ack.operation_sequence,op_id:ack.op_id,actor_id:userId,client_id:op.client_id,client_sequence:op.client_sequence,board_generation:ack.board_generation,schema_version:1,operation_type:op.operation_type,object_id:op.object_id,object_revision:ack.object_revision,payload:op.payload,accepted_at:new Date().toISOString()};
-            if(channelRef.current&&connection==="online")await broadcastStratMeetOperation(channelRef.current,{session_id:sessionId,event_id:crypto.randomUUID(),actor_id:userId,event_type:"operation",operation:eventOperation,sent_at:new Date().toISOString()});
+            if(channelRef.current&&connectionRef.current==="online")await broadcastStratMeetOperation(channelRef.current,{session_id:sessionId,event_id:crypto.randomUUID(),actor_id:userId,event_type:"operation",operation:eventOperation,sent_at:new Date().toISOString()});
           }catch(error){
             const message=error instanceof Error?error.message:"Operation sync failed.";
             if(message.includes("object_revision_conflict")||message.includes("board_generation_conflict")||message.includes("operation_ack"))setNotice("An edit needs conflict recovery. Your local operation remains queued.");
