@@ -249,6 +249,24 @@ begin
  where session_id=p_session_id and status='pending';
 end $$;
 
+create or replace function public.strat_meet_can_broadcast(p_session_id uuid)
+returns boolean language sql stable security definer set search_path='' as $$
+  select exists(
+    select 1 from public.strat_meet_sessions s
+    where s.id=p_session_id and s.status='active' and s.expires_at>now()
+      and s.current_presenter_id=auth.uid() and s.presenter_lease_expires_at>now()
+      and (
+        exists(select 1 from public.teams t where t.id=s.team_id and t.owner_id=auth.uid())
+        or exists(
+          select 1 from public.team_settings ts join public.team_members tm on tm.team_id=ts.team_id
+          where ts.team_id=s.team_id and ts.setting_key='igl_user_id'
+            and ts.setting_value #>> '{}'=auth.uid()::text
+            and tm.user_id=auth.uid() and tm.status='active'
+        )
+      )
+  );
+$$;
+
 revoke all on function public.strat_meet_create_session(uuid,text) from public,anon;
 revoke all on function public.strat_meet_heartbeat(uuid) from public,anon;
 revoke all on function public.strat_meet_commit_board(uuid,jsonb,bigint) from public,anon;
@@ -256,6 +274,7 @@ revoke all on function public.strat_meet_takeover(uuid) from public,anon;
 revoke all on function public.strat_meet_request_handover(uuid) from public,anon;
 revoke all on function public.strat_meet_respond_handover(uuid,boolean) from public,anon;
 revoke all on function public.strat_meet_end_session(uuid) from public,anon;
+revoke all on function public.strat_meet_can_broadcast(uuid) from public,anon;
 grant execute on function public.strat_meet_create_session(uuid,text) to authenticated;
 grant execute on function public.strat_meet_heartbeat(uuid) to authenticated;
 grant execute on function public.strat_meet_commit_board(uuid,jsonb,bigint) to authenticated;
@@ -263,6 +282,7 @@ grant execute on function public.strat_meet_takeover(uuid) to authenticated;
 grant execute on function public.strat_meet_request_handover(uuid) to authenticated;
 grant execute on function public.strat_meet_respond_handover(uuid,boolean) to authenticated;
 grant execute on function public.strat_meet_end_session(uuid) to authenticated;
+grant execute on function public.strat_meet_can_broadcast(uuid) to authenticated;
 
 -- Realtime topic format: strat-meet:<session UUID>. Realtime authorization
 -- requires private channels and extension-specific read/write policies.
@@ -283,13 +303,7 @@ create policy strat_meet_private_presenter_send on realtime.messages for insert 
 with check (
   realtime.messages.extension='broadcast'
   and case when realtime.topic() ~ '^strat-meet:[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$'
-    then exists(select 1 from public.strat_meet_sessions s
-      where s.id=split_part(realtime.topic(),':',2)::uuid and s.status='active' and s.expires_at>now()
-      and s.current_presenter_id=auth.uid() and s.presenter_lease_expires_at>now()
-      and (exists(select 1 from public.teams t where t.id=s.team_id and t.owner_id=auth.uid()) or exists(
-        select 1 from public.team_settings ts join public.team_members tm on tm.team_id=ts.team_id
-        where ts.team_id=s.team_id and ts.setting_key='igl_user_id'
-          and ts.setting_value #>> '{}'=auth.uid()::text and tm.user_id=auth.uid() and tm.status='active')))
+    then public.strat_meet_can_broadcast(split_part(realtime.topic(),':',2)::uuid)
     else false end
 );
 drop policy if exists strat_meet_private_member_presence on realtime.messages;

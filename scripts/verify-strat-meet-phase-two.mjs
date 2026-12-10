@@ -18,7 +18,7 @@ test("Phase 2 migration creates isolated, RLS-protected live collaboration recor
 
 test("Presenter authority is server-enforced and all mutations use restricted RPCs", async () => {
   const sql = await read("../supabase/migrations/20261210120000_strat_meet_phase_two_live_collaboration.sql");
-  for (const rpc of ["strat_meet_create_session", "strat_meet_heartbeat", "strat_meet_commit_board", "strat_meet_takeover", "strat_meet_request_handover", "strat_meet_respond_handover", "strat_meet_end_session"]) {
+  for (const rpc of ["strat_meet_create_session", "strat_meet_heartbeat", "strat_meet_commit_board", "strat_meet_takeover", "strat_meet_request_handover", "strat_meet_respond_handover", "strat_meet_end_session", "strat_meet_can_broadcast"]) {
     assert.ok(sql.includes("create or replace function public." + rpc));
     assert.ok(sql.includes("revoke all on function public." + rpc));
     assert.ok(sql.includes("grant execute on function public." + rpc));
@@ -27,6 +27,7 @@ test("Presenter authority is server-enforced and all mutations use restricted RP
   assert.ok(sql.includes("presenter_lease_not_owned"));
   assert.ok(sql.includes("handover_request_not_available"));
   assert.ok(sql.includes("realtime.messages.extension='broadcast'"));
+  assert.ok(sql.includes("returns boolean language sql stable security definer set search_path=''"));
   assert.ok(sql.includes("realtime.messages.extension='presence'"));
 });
 
