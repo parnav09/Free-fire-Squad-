@@ -14,6 +14,7 @@ type Annotation = {
   playerId?: string;
   pinType?: "PLAN" | "HOLD" | "DANGER";
   size?: number;
+  fontSize?: number;
 };
 type Member = {
   user_id: string;
@@ -48,6 +49,9 @@ export default function StratMeet({ teamId, userId, members, canEdit, isOwner, a
   const [maxZoom, setMaxZoom] = useState(1.5);
   const [offset, setOffset] = useState({ x: 0, y: 0 });
   const [status, setStatus] = useState("");
+  const [clearConfirmOpen, setClearConfirmOpen] = useState(false);
+  const [mapImageReady, setMapImageReady] = useState(false);
+  const [playerLabelVisibleId, setPlayerLabelVisibleId] = useState<string | null>(null);
   const [liveMeetingActive, setLiveMeetingActive] = useState(false);
   const [isLivePresenter, setIsLivePresenter] = useState(false);
   const [liveMapMatches, setLiveMapMatches] = useState(true);
@@ -118,6 +122,7 @@ export default function StratMeet({ teamId, userId, members, canEdit, isOwner, a
   }, [calculateMaxZoom, map?.id, screen]);
 
   useEffect(() => {
+    setMapImageReady(false);
     if (!map || !teamId) return;
     try {
       const raw = window.localStorage.getItem(draftKey(teamId, userId, map.id));
@@ -175,13 +180,14 @@ export default function StratMeet({ teamId, userId, members, canEdit, isOwner, a
         setStatus("Enter a short label before placing it.");
         return;
       }
-      next = { id: makeId(), kind: "text", x, y, label: label.slice(0, 48) };
+      next = { id: makeId(), kind: "text", x, y, label: label.slice(0, 180), fontSize: 14 };
       setTextDraft("");
     } else {
       next = { id: makeId(), kind: "pin", x, y, label: pinType, pinType };
     }
     setAnnotations((current) => [...current, next]);
     setSelectedId(next.id);
+    if (next.kind === "player") setPlayerLabelVisibleId(next.id);
     setStatus("Draft saved on this device.");
     setTool("select");
   }, [canEditCanvas, map, pinType, selectedPlayer, textDraft, tool]);
@@ -218,7 +224,7 @@ export default function StratMeet({ teamId, userId, members, canEdit, isOwner, a
       const x = item.x * canvas.width;
       const y = item.y * canvas.height;
       if (item.kind === "text") {
-        context.font = `700 ${Math.max(18, 20 * scale)}px Arial, sans-serif`;
+        context.font = `700 ${Math.max(18, (item.fontSize ?? 14) * scale)}px Arial, sans-serif`;
         const labelWidth = context.measureText(item.label).width;
         const labelX = clamp(x + 14 * scale, 8 * scale, canvas.width - labelWidth - 8 * scale);
         const labelY = clamp(y - 12 * scale, 20 * scale, canvas.height - 8 * scale);
@@ -261,6 +267,20 @@ export default function StratMeet({ teamId, userId, members, canEdit, isOwner, a
     URL.revokeObjectURL(url);
     setStatus("Full-map PNG exported with the complete original frame.");
   }, [annotations, map]);
+
+  useEffect(() => {
+    if (!playerLabelVisibleId) return;
+    const timer = window.setTimeout(() => setPlayerLabelVisibleId(null), 1500);
+    return () => window.clearTimeout(timer);
+  }, [playerLabelVisibleId]);
+
+  const clearCurrentMap = () => {
+    if (!canEditCanvas) return;
+    setAnnotations([]);
+    setSelectedId(null);
+    setClearConfirmOpen(false);
+    setStatus("This map is clear. The change will be saved automatically.");
+  };
 
   const updateSelected = (patch: Partial<Annotation>) => {
     if (!selected || !canEditCanvas) return;
@@ -308,8 +328,6 @@ export default function StratMeet({ teamId, userId, members, canEdit, isOwner, a
             <button className="strat-map-card" type="button" key={item.id} onClick={() => openMap(item)}>
               <span className="strat-map-image-wrap"><img src={item.src} alt={item.name + " full map"} loading="lazy" /></span>
               <span className="strat-map-card-name">{item.name}</span>
-              <span className="strat-map-card-meta">{item.width.toLocaleString()} × {item.height.toLocaleString()}</span>
-              <span className="strat-map-open" aria-hidden="true"><i /></span>
             </button>
           ))}
         </div>
@@ -327,7 +345,8 @@ export default function StratMeet({ teamId, userId, members, canEdit, isOwner, a
           <div><span className="strat-kicker">FULL MAP WORKSTATION</span><h2>{map.name}</h2></div>
         </div>
         <div className="strat-workstation-actions">
-          <span className="strat-save-state"><i/>{liveMeetingActive?"Live board":"Local draft"}</span>
+          <span className="strat-save-state"><i/>{liveMeetingActive?"Live board":"Device autosave"}</span>
+          {canEditCanvas && <button className="strat-clear-button" type="button" onClick={() => setClearConfirmOpen(true)}>Clear Map</button>}
           <button className="strat-export-button" type="button" onClick={() => void exportPng()}><span className="strat-icon-export" aria-hidden="true" />Export PNG</button>
         </div>
       </header>
@@ -448,8 +467,8 @@ export default function StratMeet({ teamId, userId, members, canEdit, isOwner, a
                 panRef.current = null;
               }}
             >
-              <img ref={imageRef} src={map.src} alt={map.name + " original full map"} draggable={false} onLoad={() => { setStatus(""); const nextLimit = calculateMaxZoom(); setMaxZoom(nextLimit); setZoom((current) => Math.min(current, nextLimit)); }} onError={() => setStatus("This map image could not be loaded.")}/>
-              <div className="strat-annotation-layer">
+              <img ref={imageRef} src={map.src} alt={map.name + " original full map"} draggable={false} onLoad={() => { setMapImageReady(true); setStatus(""); const nextLimit = calculateMaxZoom(); setMaxZoom(nextLimit); setZoom((current) => Math.min(current, nextLimit)); }} onError={() => { setMapImageReady(false); setStatus("This map image could not be loaded. Saved annotations are being kept safely."); }}/>
+              {mapImageReady && <div className="strat-annotation-layer">
                 {annotations.map((item) => (
                   <button
                     type="button"
@@ -470,14 +489,15 @@ export default function StratMeet({ teamId, userId, members, canEdit, isOwner, a
                     }}
                     onPointerUp={(event) => { if (drag?.id === item.id && drag.pointerId === event.pointerId) setDrag(null); }}
                     onPointerCancel={() => setDrag(null)}
-                    onClick={() => setSelectedId(item.id)}
+                    onClick={() => { setSelectedId(item.id); if (item.kind === "player") setPlayerLabelVisibleId(item.id); }}
                   >
-                    {item.kind === "text" ? <span className="strat-text-marker">{item.label}</span> : item.kind === "player" ? (() => { const member = members.find((candidate) => candidate.user_id === item.playerId); const playerTag = member?.player_number ? `P${member.player_number}` : item.label.slice(0, 1).toUpperCase(); return <><i className="strat-player-token">{playerTag}</i><span className="strat-player-name" title={item.label}>{item.label}</span></>; })() : <><i className={`strat-pin-symbol pin-symbol-${(item.pinType ?? "PLAN").toLowerCase()}`} aria-hidden="true">{item.pinType === "HOLD" ? "⬟" : item.pinType === "DANGER" ? "⚠" : "⚑"}</i><span className="strat-pin-caption">{item.pinType === "HOLD" ? "Hold" : item.pinType === "DANGER" ? "Danger" : "Plan"}</span></>}
+                    {item.kind === "text" ? <span className="strat-text-marker" style={{ fontSize: `${item.fontSize ?? 14}px` }}>{item.label}</span> : item.kind === "player" ? (() => { const member = members.find((candidate) => candidate.user_id === item.playerId); const playerTag = member?.player_number ? `P${member.player_number}` : item.label.slice(0, 1).toUpperCase(); return <><i className="strat-player-token">{playerTag}</i>{(playerLabelVisibleId === item.id || selectedId === item.id) && <span className="strat-player-name" title={item.label}>{item.label}</span>}</>; })() : <><i className={`strat-pin-symbol pin-symbol-${(item.pinType ?? "PLAN").toLowerCase()}`} aria-hidden="true">{item.pinType === "HOLD" ? "⬟" : item.pinType === "DANGER" ? "⚠" : "⚑"}</i><span className="strat-pin-caption">{item.pinType === "HOLD" ? "Hold" : item.pinType === "DANGER" ? "Danger" : "Plan"}</span></>}
                   </button>
                 ))}
-              </div>
+              </div>}
             </div>
           </div>
+          {!mapImageReady && <p className="strat-map-loading" role="status">Loading {map.name}…</p>}
           {status && <p className="strat-status" role="status">{status}</p>}
           {!canEditCanvas && <p className="strat-readonly-note">{liveMeetingActive ? "Viewer mode · Only the current Presenter can edit the live board." : "Only the Team Owner or assigned IGL can edit this workspace."}</p>}
         </div>
@@ -485,16 +505,17 @@ export default function StratMeet({ teamId, userId, members, canEdit, isOwner, a
           <div className="strat-panel-heading"><span className="strat-kicker">TOOL SETTINGS</span><strong>{selected ? "Selected item" : "Add to map"}</strong></div>
           {tool === "pin" && <div className="strat-control-group"><label htmlFor="strat-pin-type">Pin type</label><select id="strat-pin-type" value={pinType} onChange={(event) => setPinType(event.target.value as typeof pinType)}><option value="PLAN">Plan</option><option value="HOLD">Hold</option><option value="DANGER">Danger</option></select><small>Choose Pin, then tap the map.</small></div>}
           {tool === "player" && <div className="strat-control-group"><label htmlFor="strat-player">Team player</label><select id="strat-player" value={selectedPlayerId} onChange={(event) => setSelectedPlayerId(event.target.value)}><option value="">Choose player</option>{sortedMembers.map((member) => <option key={member.user_id} value={member.user_id}>{member.player_number ? `P${member.player_number} · ` : ""}{member.display_name}</option>)}</select><small>Choose Player, then tap their map position.</small></div>}
-          {tool === "text" && <div className="strat-control-group"><label htmlFor="strat-text">Text label</label><input id="strat-text" value={textDraft} maxLength={48} onChange={(event) => setTextDraft(event.target.value)} placeholder="e.g. Hold this side"/><small>Choose Text, then tap the map.</small></div>}
+          {tool === "text" && <div className="strat-control-group"><label htmlFor="strat-text">Text label</label><textarea id="strat-text" value={textDraft} maxLength={180} onChange={(event) => setTextDraft(event.target.value)} placeholder="Write a map note…" rows={3}/><small>{textDraft.length}/180 · Choose Text, then tap the map.</small></div>}
           {selected && <div className="strat-selected-editor">
             <span className="strat-selected-type">{selected.kind.toUpperCase()}</span>
-            {selected.kind === "text" ? <label>Label<input value={selected.label} maxLength={48} onChange={(event) => updateSelected({ label: event.target.value })}/></label> : selected.kind === "pin" ? <label>Pin type<select value={selected.pinType ?? "PLAN"} onChange={(event) => updateSelected({ pinType: event.target.value as Annotation["pinType"], label: event.target.value })}><option value="PLAN">Plan</option><option value="HOLD">Hold</option><option value="DANGER">Danger</option></select></label> : <><label>Player<select value={selected.playerId ?? ""} onChange={(event) => { const member = members.find((item) => item.user_id === event.target.value); updateSelected({ playerId: member?.user_id, label: member?.display_name ?? selected.label }); }}><option value="">Choose player</option>{sortedMembers.map((member) => <option key={member.user_id} value={member.user_id}>{member.display_name}</option>)}</select></label><label>Marker size<input aria-label="Player marker size" type="range" min="0.6" max="1.6" step="0.1" value={selected.size ?? 1} onChange={(event) => updateSelected({ size: Number(event.target.value) })}/><small>{Math.round((selected.size ?? 1) * 100)}%</small></label></>}
+            {selected.kind === "text" ? <><label>Label<textarea value={selected.label} maxLength={180} rows={3} onChange={(event) => updateSelected({ label: event.target.value })}/></label><label>Text size<input aria-label="Text size" type="range" min="10" max="28" step="1" value={selected.fontSize ?? 14} onChange={(event) => updateSelected({ fontSize: Number(event.target.value) })}/><small>{selected.fontSize ?? 14}px</small></label></> : selected.kind === "pin" ? <label>Pin type<select value={selected.pinType ?? "PLAN"} onChange={(event) => updateSelected({ pinType: event.target.value as Annotation["pinType"], label: event.target.value })}><option value="PLAN">Plan</option><option value="HOLD">Hold</option><option value="DANGER">Danger</option></select></label> : <><label>Player<select value={selected.playerId ?? ""} onChange={(event) => { const member = members.find((item) => item.user_id === event.target.value); updateSelected({ playerId: member?.user_id, label: member?.display_name ?? selected.label }); }}><option value="">Choose player</option>{sortedMembers.map((member) => <option key={member.user_id} value={member.user_id}>{member.display_name}</option>)}</select></label><label>Marker size<input aria-label="Player marker size" type="range" min="0.6" max="1.6" step="0.1" value={selected.size ?? 1} onChange={(event) => updateSelected({ size: Number(event.target.value) })}/><small>{Math.round((selected.size ?? 1) * 100)}%</small></label></>}
             <button type="button" className="strat-delete-button" onClick={removeSelected}>Remove item</button>
           </div>}
           {!selected && <div className="strat-empty-properties"><span>⌖</span><p>Select a tool, then tap the map to add a marker.</p></div>}
           <div className="strat-panel-foot"><span>{annotations.length} items</span><span>Saved on this device</span></div>
         </aside>
       </div>
+      {clearConfirmOpen && <div className="strat-confirm-backdrop" role="presentation" onMouseDown={(event) => { if (event.target === event.currentTarget) setClearConfirmOpen(false); }}><section className="strat-confirm-dialog" role="dialog" aria-modal="true" aria-labelledby="strat-clear-title"><span className="strat-confirm-kicker">MAP RESET</span><h3 id="strat-clear-title">Clear {map.name}?</h3><p>This removes the annotations on this map only. Your other maps and their saved discussions stay untouched.</p><div className="strat-confirm-actions"><button type="button" className="strat-confirm-cancel" onClick={() => setClearConfirmOpen(false)}>Cancel</button><button type="button" className="strat-confirm-danger" onClick={clearCurrentMap}>Clear Map</button></div></section></div>}
       <div className="strat-mobile-tools" aria-label="Map tools">
         {(["select", "pan", "pin", "player", "text"] as Tool[]).map((item) => <button type="button" key={item} className={tool === item ? "active" : ""} onClick={() => setTool(item)}>{item === "select" ? "↖" : item === "pan" ? "✥" : item === "pin" ? "⌖" : item === "player" ? "♙" : "T"}<small>{item}</small></button>)}
       </div>
