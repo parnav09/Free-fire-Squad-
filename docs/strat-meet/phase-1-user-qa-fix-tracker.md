@@ -36,12 +36,14 @@ This is a tracking-only draft PR. It records issues and requested UX improvement
 - [ ] Make the saved/recovered state reliable and clear to the user; do not imply an edit is saved until persistence has actually succeeded. Preserve map/team/user draft isolation.
 - [ ] Add a clearly labeled **Clear Map** action to remove all annotations/changes from the currently selected map in one operation, for starting a fresh discussion.
 - [ ] Protect against accidental clearing with a confirmation step, and ensure clearing one map does not erase drafts belonging to other maps or users.
+- [ ] The Clear Map confirmation must be a polished, premium confirmation dialog—not a browser-default or cheap-looking popup. Design and verify it separately for desktop and mobile, with responsive sizing, balanced spacing, clear hierarchy, precise alignment, comfortable hit targets, and correctly placed actions.
+- [ ] Use restrained color grading consistent with Squad OS. The Cancel/destructive-action colors must be subtle and controlled, not overly bright or visually aggressive. Check contrast, hover/focus/pressed/disabled states, button sizing, spacing, and alignment.
+- [ ] Make the actions unambiguous: Cancel safely dismisses without changing the draft; the clearly labeled destructive confirmation clears only the current map after confirmation. Prevent accidental activation and verify keyboard, mouse, and touch behavior.
 
 ### Player marker label behavior
 - [ ] Improve the P1/player marker label while positioning or moving a player marker: show the player identifier/name initially so the user can identify which player is being placed.
 - [ ] Then smoothly fade/hide the label after the brief requested display interval, leaving the marker less visually obstructive so placement can be more precise.
 - [ ] Apply the same label behavior to the corresponding press-and-hold/drag interaction where applicable; retain clear identification when a marker is first selected or moved.
-- [ ] Exact fade delay needs confirmation during implementation: the user described approximately 10–20 milliseconds. Validate the intended feel because that interval may be too short to be perceptible; do not silently choose a different duration.
 
 
 ### Premium responsive workspace and active-tool UX (desktop and mobile — equal priority)
@@ -77,6 +79,27 @@ This is a tracking-only draft PR. It records issues and requested UX improvement
 - [ ] Export should offer high-resolution output, with 1080p and up to 2K quality where supported. Preserve map aspect ratio, annotation positions, text sizing, and visual clarity; do not stretch/crop the map or silently export a low-resolution preview.
 - [ ] Export is an additional share/output path, not a replacement for autosave. Closing the app must not require users to export in order to preserve their work.
 - [ ] Keep the confirmed Clear Map action: clear only the currently selected map's annotations after an explicit confirmation; do not delete the underlying map image or drafts for other maps/users.
+
+
+### Desktop pointer, wheel, and scroll behavior
+- [ ] Audit all desktop mouse interactions across the Choose Map gallery and Full Map workspace: wheel scrolling, canvas zoom, gallery scrolling, pointer hover, click, drag, and tool interactions must not conflict.
+- [ ] Ensure mouse-wheel behavior is context-aware and predictable: scrolling the gallery should navigate the gallery smoothly; scrolling/zooming over the map should affect the canvas only when that interaction is intended. Avoid abrupt jumps, accidental map zoom while browsing cards, or page scroll traps.
+- [ ] Verify trackpad and standard mouse behavior where practical, including clear cursor feedback, sensible scroll/zoom sensitivity, and no unintended event capture by toolbars or dialogs.
+- [ ] Treat desktop mouse usability as a first-class acceptance requirement, not just a visual responsive check.
+
+### Strat Meet shared camera / zoom synchronization
+- [ ] Fix the reported live-meeting issue: when the Owner or IGL zooms or pans the map, other participants/players currently see pins but do not see the presenter's zoomed/panned map view and must zoom manually.
+- [ ] Determine and implement the intended shared-view behavior so participants receive the complete meeting canvas state, not only annotations/pins. This includes the presenter's map camera transform (zoom level and pan/viewport position) and any other shared visual state required to understand the discussion.
+- [ ] Keep shared camera updates synchronized with the correct active meeting, selected map, presenter/Owner/IGL authority, and existing presenter handover rules. Do not let an unauthorized viewer overwrite the presenter's shared camera state.
+- [ ] Ensure camera updates are delivered reliably to all participants, including late joiners and reconnecting participants; restore the latest authoritative shared view from a valid snapshot/state sequence rather than leaving participants on stale local zoom.
+- [ ] Avoid feedback loops where a participant applying a received camera update republishes it as a new presenter update. Preserve smooth local interaction and avoid jitter, oscillation, or excessive network traffic by using appropriate update throttling/coalescing and sequence protection.
+- [ ] Distinguish shared presenter view from a participant's optional personal navigation only if the product design supports both clearly. Do not silently make the shared presenter view appear local-only.
+- [ ] Test Owner-presenting, IGL-presenting, handover, multiple viewers, late join, reconnect, map switch, and desktop/mobile combinations. All participants should see the same intended map region and zoom when shared-view mode is active.
+
+### Clear Map behavior — user-confirmed workflow
+- [ ] Preserve the map's saved discussion automatically when switching away and returning; the user explicitly confirmed that the prior discussion/annotations should remain available by default.
+- [ ] Starting a fresh discussion is an intentional action: the user presses **Clear Map**, reviews the premium confirmation dialog, and confirms. Do not clear automatically on map re-entry or map switching.
+- [ ] Cancel must leave all existing annotations and the saved draft untouched. Confirm must clear only the currently selected map's annotations and then persist that cleared state reliably.
 
 ## User verification notes
 - [x] User reports that opening a selected map displays the map correctly: no reported crop, stretch, orientation, or blank/black-area issue.
