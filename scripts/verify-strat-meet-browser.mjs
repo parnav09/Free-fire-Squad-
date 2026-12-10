@@ -219,6 +219,8 @@ try {
   assert.ok(readOnlyStage);
   await readOnlyPage.mouse.click(readOnlyStage.x + readOnlyStage.width / 2, readOnlyStage.y + readOnlyStage.height / 2);
   assert.equal(await readOnlyPage.locator(".strat-annotation").count(), 0, "Read-only members must not add annotations.");
+  // Read-only members cannot create annotations, but can explicitly switch to Pan mode.
+  await readOnlyPage.locator('.strat-tool-rail button[title="Pan map"]').click();
   await readOnlyPage.locator('[aria-label="Zoom in"]').click();
   assert.match(await readOnlyPage.locator(".strat-map-stage").getAttribute("style"), /scale\(1\.2\)/, "Read-only members must be able to zoom before panning.");
   const panStage = await readOnlyPage.locator(".strat-map-stage").boundingBox();
