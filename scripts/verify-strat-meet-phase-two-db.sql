@@ -289,7 +289,7 @@ SELECT public.strat_meet_checkpoint_board(
   current_setting('test.selected_session_id')::uuid,
   '[{"id":"op-pin-1","kind":"pin","x":0.45,"y":0.65,"label":"PLAN"},{"id":"revision-pin","kind":"pin","x":0.1,"y":0.2,"label":"OWNER EDIT"},{"id":"owner-object","kind":"pin","label":"OWNER"},{"id":"igl-object","kind":"pin","label":"IGL"},{"id":"owner-pin","kind":"pin","x":0.2,"y":0.3,"label":"HOLD"}]'::jsonb,
   8, 1,
-  '{"op-pin-1":2,"revision-pin":3,"owner-object":1,"igl-object":1,"owner-pin":1}'::jsonb
+  '{"op-pin-1":1,"revision-pin":3,"owner-object":1,"igl-object":1,"owner-pin":1}'::jsonb
 );
 DO $verify$
 DECLARE v_checkpoint bigint; v_revisions jsonb; v_snapshot jsonb;
