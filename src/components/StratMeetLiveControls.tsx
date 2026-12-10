@@ -62,7 +62,7 @@ export default function StratMeetLiveControls(props: Props) {
     const {data,error}=await supabase.from("strat_meet_handover_requests")
       .select("id,session_id,requester_id,target_presenter_id,status,created_at,expires_at")
       .gt("expires_at",new Date().toISOString())
-      .eq("session_id",session.id).eq("target_presenter_id",userId).eq("status","pending")
+      .eq("session_id",session.id).eq("status","pending")
       .order("created_at",{ascending:false}).limit(1).maybeSingle();
     if(!error)setPending(data as StratMeetHandoverRequest|null);
   },[session,isController,userId,mapId]);
