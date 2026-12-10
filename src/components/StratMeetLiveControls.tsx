@@ -221,8 +221,8 @@ export default function StratMeetLiveControls(props: Props) {
       if(!hydratedOnce&&event.sequence_number>sequenceRef.current)lastRemoteRef.current=JSON.stringify(event.snapshot);
     },setPresence,status=>{
       setConnection(status);
-      if(status==="online")void sync().then(()=>void drain()).catch(error=>setNotice(error instanceof Error?error.message:"Operation recovery failed."));
-    },()=>{void sync().then(()=>void drain()).catch(error=>setNotice(error instanceof Error?error.message:"Operation event recovery failed."));});
+      if(status==="online")void sync().then(()=>void drain()).catch(error=>{setOperationConflict(true);setNotice(error instanceof Error?error.message:"Operation recovery failed; editing paused until recovery.");});
+    },()=>{void sync().then(()=>void drain()).catch(error=>{setOperationConflict(true);setNotice(error instanceof Error?error.message:"Operation event recovery failed; editing paused until recovery.");});});
     channelRef.current=channel;
     try{
       const clientKey=`squad-os:strat-meet:client:v1:${teamId}:${userId}`;
