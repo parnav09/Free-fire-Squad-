@@ -28,12 +28,15 @@ export function pointInTriangle(p:TacticalPoint,a:TacticalPoint,b:TacticalPoint,
  return !(hasNegative&&hasPositive);
 }
 export function pointOnObject(p:TacticalPoint,o:TacticalObject,t=.025):boolean {
+ const angle=-(Number(o.rotation??0)*Math.PI/180),dx=p.x-o.x,dy=p.y-o.y;
+ const hitPoint=angle?{x:o.x+dx*Math.cos(angle)-dy*Math.sin(angle),y:o.y+dx*Math.sin(angle)+dy*Math.cos(angle)}:p;
+ p=hitPoint;
  const pts=o.points?.length?o.points:[{x:o.x,y:o.y}];
  if(o.kind==="route"||o.kind==="draw")return pts.length===1?distance(p,pts[0])<=t:pts.slice(1).some((q,i)=>distanceToSegment(p,pts[i],q)<=t+(o.width??2)/2400);
  if(o.kind==="shape"||o.kind==="zone"){const a=pts[0],b=pts[1]??a,l=Math.min(a.x,b.x),r=Math.max(a.x,b.x),top=Math.min(a.y,b.y),bottom=Math.max(a.y,b.y);if(o.shape==="polygon"&&pts.length>=3)return pointInPolygon(p,pts);if(o.shape==="triangle"){const left=Math.min(...pts.map(q=>q.x)),right=Math.max(...pts.map(q=>q.x)),top=Math.min(...pts.map(q=>q.y)),bottom=Math.max(...pts.map(q=>q.y));return pointInTriangle(p,{x:(left+right)/2,y:top},{x:right,y:bottom},{x:left,y:bottom});}if(o.shape==="circle"||o.shape==="ellipse"){const rx=Math.max(t,(r-l)/2),ry=Math.max(t,(bottom-top)/2),nx=(p.x-(l+r)/2)/rx,ny=(p.y-(top+bottom)/2)/ry;return nx*nx+ny*ny<=1+t;}return p.x>=l-t&&p.x<=r+t&&p.y>=top-t&&p.y<=bottom+t;}
  return distance(p,{x:o.x,y:o.y})<=t*Math.max(.65,o.size??1);
 }
-export function findTopmostHit(objects:readonly TacticalObject[],p:TacticalPoint,t=.025):TacticalObject|null { for(let i=objects.length-1;i>=0;i--)if(!objects[i].locked&&pointOnObject(p,objects[i],t))return objects[i];return null; }
+export function findTopmostHit(objects:readonly TacticalObject[],p:TacticalPoint,t=.025,includeLocked=false):TacticalObject|null { for(let i=objects.length-1;i>=0;i--)if((includeLocked||!objects[i].locked)&&pointOnObject(p,objects[i],t))return objects[i];return null; }
 /** Erasing is deliberately limited to drawing strokes; every other object kind is protected. */
 export function findTopmostDrawingHit(objects:readonly TacticalObject[],p:TacticalPoint,t=.035):TacticalObject|null { for(let i=objects.length-1;i>=0;i--){const o=objects[i];if(o.kind==="draw"&&!o.locked&&pointOnObject(p,o,t))return o;}return null; }
 export function translateObject<T extends TacticalObject>(o:T,dx:number,dy:number):T { return {...o,x:clamp01(o.x+dx),y:clamp01(o.y+dy),points:o.points?.map(p=>({x:clamp01(p.x+dx),y:clamp01(p.y+dy)}))}; }
