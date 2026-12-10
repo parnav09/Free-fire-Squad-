@@ -264,6 +264,7 @@ export default function StratMeet({ teamId, userId, members, canEdit, isOwner, a
 
   const addAnnotation = useCallback((event: React.PointerEvent<HTMLDivElement>) => {
     if (!canEditCanvas || !map || tool === "select" || tool === "pan") return;
+    if (annotations.length >= 250) { setStatus("Map limit reached · remove a marker before adding another."); return; }
     const bounds = stageRef.current?.getBoundingClientRect();
     if (!bounds || bounds.width === 0 || bounds.height === 0) return;
     const x = clamp((event.clientX - bounds.left) / bounds.width, 0, 1);
@@ -291,7 +292,7 @@ export default function StratMeet({ teamId, userId, members, canEdit, isOwner, a
     if (next.kind === "player") setPlayerLabelVisibleId(next.id);
     setStatus("Saved locally · cloud sync queued.");
     setTool("select");
-  }, [canEditCanvas, map, pinType, selectedPlayer, textDraft, tool]);
+  }, [annotations.length, canEditCanvas, map, pinType, selectedPlayer, textDraft, tool]);
 
   const moveAnnotation = useCallback((id: string, event: React.PointerEvent<HTMLButtonElement>) => {
     if (!canEditCanvas || tool !== "select") return;
@@ -456,7 +457,7 @@ export default function StratMeet({ teamId, userId, members, canEdit, isOwner, a
           <div><span className="strat-kicker">FULL MAP WORKSTATION</span><h2>{map.name}</h2></div>
         </div>
         <div className="strat-workstation-actions">
-          <span className="strat-save-state"><i/>{liveMeetingActive?"Live board":"Device autosave"}</span>
+          <span className="strat-save-state"><i/>{liveMeetingActive?"Live board":"Cloud + offline autosave"}</span>
           {canEditCanvas && <button className="strat-clear-button" type="button" onClick={() => setClearConfirmOpen(true)}>Clear Map</button>}
           {!liveMeetingActive || isLivePresenter ? <button className="strat-export-button" type="button" onClick={() => void exportPng()}><span className="strat-icon-export" aria-hidden="true" />Export PNG</button> : null}
         </div>
