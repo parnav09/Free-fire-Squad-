@@ -116,3 +116,20 @@ test("Strat Meet responsive CSS has one canonical breakpoint layer and premium m
  assert.equal(css.split("\n").filter(line=>line.startsWith(".strat-map-image-wrap img {")).length,1,"Map image base styling should not be duplicated");
  assert.match(ui,/strat-icon-back"><StratBackGlyph \/><\/span>Maps/,"Workstation Back control must use the designed SVG glyph");
 });
+
+test("Priority 1 editor workflows wire layer selection, hit-testing, locked guards and conflict-safe collaborative undo/redo",async()=>{
+ const ui=await read("../src/components/StratMeet.tsx");
+ const engine=await read("../src/lib/strat-meet/advanced-engine.ts");
+ assert.match(ui,/Select all objects in /);
+ assert.match(ui,/findTopmostHit\(annotations\.filter/);
+ assert.match(ui,/duplicateTacticalObjects\(annotations,ids/);
+ assert.match(ui,/reconcileHistorySnapshot\(annotationsRef\.current/);
+ assert.match(ui,/if\(selected\.locked&&!unlocking\)/);
+ assert.match(ui,/item=>item\.locked/);
+ assert.match(ui,/activeDrag\.before,after:next/);
+ assert.match(ui,/setSelectedIds\(ids\)/);
+ assert.match(ui,/event\.shiftKey&&selectedIds\.includes\(id\)/);
+ assert.match(engine,/export function duplicateTacticalObjects/);
+ assert.match(engine,/export function reconcileHistorySnapshot/);
+ assert.match(engine,/includeLocked=false/);
+});
