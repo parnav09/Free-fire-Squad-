@@ -1,0 +1,43 @@
+CREATE ROLE anon NOLOGIN;
+CREATE ROLE authenticated NOLOGIN;
+
+CREATE SCHEMA auth;
+CREATE TABLE auth.users (id uuid PRIMARY KEY);
+CREATE FUNCTION auth.uid() RETURNS uuid
+LANGUAGE sql STABLE
+AS $$ SELECT nullif(current_setting('request.jwt.claim.sub', true), '')::uuid $$;
+
+CREATE SCHEMA realtime;
+CREATE TABLE realtime.messages (extension text NOT NULL, topic text NOT NULL);
+ALTER TABLE realtime.messages ENABLE ROW LEVEL SECURITY;
+CREATE FUNCTION realtime.topic() RETURNS text
+LANGUAGE sql STABLE
+AS $$ SELECT current_setting('realtime.topic', true) $$;
+
+CREATE TABLE public.teams (
+  id uuid PRIMARY KEY,
+  owner_id uuid NOT NULL REFERENCES auth.users(id)
+);
+CREATE TABLE public.team_members (
+  id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+  team_id uuid NOT NULL REFERENCES public.teams(id),
+  user_id uuid NOT NULL REFERENCES auth.users(id),
+  status text NOT NULL DEFAULT 'active',
+  membership_role text NOT NULL DEFAULT 'member',
+  display_name text,
+  assigned_role text,
+  player_number integer
+);
+CREATE TABLE public.team_settings (
+  id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+  team_id uuid NOT NULL REFERENCES public.teams(id),
+  setting_key text NOT NULL,
+  setting_value jsonb NOT NULL,
+  UNIQUE(team_id, setting_key)
+);
+
+GRANT USAGE ON SCHEMA public, auth, realtime TO authenticated, anon;
+GRANT EXECUTE ON FUNCTION auth.uid() TO authenticated, anon;
+GRANT EXECUTE ON FUNCTION realtime.topic() TO authenticated, anon;
+GRANT SELECT ON public.teams, public.team_members TO authenticated;
+GRANT SELECT, INSERT ON realtime.messages TO authenticated;

@@ -1,0 +1,29 @@
+.strat-live-controls{display:flex;flex-wrap:wrap;align-items:center;gap:10px;padding:10px 12px;border:1px solid rgba(112,216,237,.18);border-radius:13px;background:linear-gradient(110deg,rgba(11,22,38,.96),rgba(17,20,39,.94));box-shadow:inset 0 1px 0 rgba(255,255,255,.035);min-width:0}
+.strat-live-main{display:flex;align-items:center;gap:12px;flex:1 1 280px;min-width:0;flex-wrap:wrap}
+.strat-live-indicator{display:inline-flex;align-items:center;gap:7px;min-height:28px;padding:0 10px;border:1px solid rgba(130,150,180,.2);border-radius:999px;color:#aebbd0;background:rgba(130,150,180,.06);font-size:9px;font-weight:900;letter-spacing:.09em}
+.strat-live-indicator i{width:7px;height:7px;border-radius:50%;background:#8998ae}
+.strat-live-indicator.online{border-color:rgba(121,217,178,.25);color:#a1e8c8;background:rgba(121,217,178,.07)}
+.strat-live-indicator.online i{background:#79d9b2;box-shadow:0 0 9px rgba(121,217,178,.55)}
+.strat-live-indicator.reconnecting{border-color:rgba(242,190,104,.25);color:#f1d29c;background:rgba(242,190,104,.07)}
+.strat-live-indicator.reconnecting i{background:#efbd68}
+.strat-live-indicator.offline{border-color:rgba(255,137,153,.22);color:#ffabb7;background:rgba(255,137,153,.06)}
+.strat-live-indicator.offline i{background:#ff8999}
+.strat-live-presenter,.strat-live-presence{color:#9cabc2;font-size:11px}
+.strat-live-presenter strong{color:#eef5ff;font-weight:800}
+.strat-live-actions{display:flex;align-items:center;gap:7px;flex-wrap:wrap}
+.strat-live-actions button,.strat-handover-prompt button{min-height:36px;padding:0 12px;border:1px solid rgba(112,216,237,.25);border-radius:9px;color:#c9f5fb;background:rgba(112,216,237,.09);font-size:10px;font-weight:850;cursor:pointer}
+.strat-live-actions button:hover,.strat-handover-prompt button:hover{border-color:rgba(112,216,237,.55);background:rgba(112,216,237,.15)}
+.strat-live-actions button:disabled,.strat-handover-prompt button:disabled{opacity:.55;cursor:not-allowed}
+.strat-live-actions button:last-child{border-color:rgba(255,137,153,.25);color:#ffb4bf;background:rgba(255,137,153,.07)}
+.strat-live-roster{display:flex;align-items:center;gap:4px;margin-left:auto}
+.strat-live-avatar{display:grid;width:27px;height:27px;place-items:center;border:1px solid rgba(112,216,237,.3);border-radius:50%;color:#c8f5fb;background:linear-gradient(145deg,#1b3c51,#292847);font-size:10px;font-weight:900}
+.strat-handover-prompt{display:flex;align-items:center;gap:8px;flex-wrap:wrap;width:100%;padding:9px 10px;border:1px solid rgba(155,134,244,.25);border-radius:10px;background:rgba(155,134,244,.07);color:#c4cbe0;font-size:11px}
+.strat-handover-prompt span{flex:1 1 180px}
+.strat-handover-prompt strong{color:#f2efff}
+.strat-handover-prompt button{min-height:32px;border-color:rgba(155,134,244,.35);color:#ddd5ff;background:rgba(155,134,244,.12)}
+.strat-live-notice{flex:1 0 100%;margin:0;color:#f0c78d;font-size:10px;line-height:1.45}
+@media(max-width:700px){.strat-live-controls{gap:8px;padding:9px}.strat-live-main{gap:8px}.strat-live-roster{margin-left:0}.strat-live-actions{width:100%}.strat-live-actions button{flex:1;min-height:40px}.strat-handover-prompt button{flex:1;min-height:38px}}
+
+.strat-live-retry{min-height:34px;padding:0 12px;border:1px solid rgba(242,190,104,.28);border-radius:9px;color:#f3d39c;background:rgba(242,190,104,.08);font-size:10px;font-weight:850;cursor:pointer}
+.strat-live-retry:hover{border-color:rgba(242,190,104,.5);background:rgba(242,190,104,.13)}
+.strat-live-retry:disabled{opacity:.55;cursor:not-allowed}
