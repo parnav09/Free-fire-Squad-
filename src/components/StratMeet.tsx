@@ -333,7 +333,7 @@ export default function StratMeet({ teamId, userId, members, canEdit, isOwner, a
         isOwner={isOwner}
         assignedIglId={assignedIglId}
         canPresent={canEdit}
-        onPresenterStateChange={(active, presenter) => { setLiveMeetingActive(active); setIsLivePresenter(presenter); }}
+        onPresenterStateChange={handleStratMeetPresenterState}
         mapId={map.id}
         members={members}
         annotations={annotations}
