@@ -158,9 +158,9 @@ begin
          jsonb_typeof(p_payload->'points') <> 'array'
          or jsonb_array_length(p_payload->'points') > 100
        ))
-       or (p_payload->>'kind'='image' and not (p_payload ? 'imageData'))
-       or (p_payload ? 'imageData' and (jsonb_typeof(p_payload->'imageData') <> 'string' or length(p_payload->>'imageData') > 480000))
-       or (p_payload ? 'imageAlt' and (jsonb_typeof(p_payload->'imageAlt') <> 'string' or length(p_payload->>'imageAlt') > 100))
+       or (p_payload->>'kind'='image' and (not (p_payload ? 'imageData') or jsonb_typeof(p_payload->'imageData') <> 'string'))
+       or (p_payload ? 'imageData' and (jsonb_typeof(p_payload->'imageData') not in ('string','null') or (jsonb_typeof(p_payload->'imageData')='string' and length(p_payload->>'imageData') > 480000)))
+       or (p_payload ? 'imageAlt' and (jsonb_typeof(p_payload->'imageAlt') not in ('string','null') or (jsonb_typeof(p_payload->'imageAlt')='string' and length(p_payload->>'imageAlt') > 100)))
  then
       raise exception 'board_operation_payload_invalid' using errcode='22023';
     end if;
@@ -172,8 +172,8 @@ begin
     end if;
     if (p_payload ? 'x' and (jsonb_typeof(p_payload->'x') <> 'number' or (p_payload->>'x')::numeric not between 0 and 1))
        or (p_payload ? 'y' and (jsonb_typeof(p_payload->'y') <> 'number' or (p_payload->>'y')::numeric not between 0 and 1))
-       or (p_payload ? 'points' and (jsonb_typeof(p_payload->'points') <> 'array' or jsonb_array_length(p_payload->'points') > 100))
-       or (p_payload ? 'label' and (jsonb_typeof(p_payload->'label') <> 'string' or length(p_payload->>'label') > 180))
+       or (p_payload ? 'points' and (jsonb_typeof(p_payload->'points') not in ('array','null') or (jsonb_typeof(p_payload->'points')='array' and jsonb_array_length(p_payload->'points') > 100)))
+       or (p_payload ? 'label' and (jsonb_typeof(p_payload->'label') not in ('string','null') or (jsonb_typeof(p_payload->'label')='string' and length(p_payload->>'label') > 180)))
        or (p_payload ? 'imageData' and (jsonb_typeof(p_payload->'imageData') <> 'string' or length(p_payload->>'imageData') > 480000))
        or (p_payload ? 'imageAlt' and (jsonb_typeof(p_payload->'imageAlt') <> 'string' or length(p_payload->>'imageAlt') > 100))
        or (p_operation_type='reorder' and (not (p_payload ? 'index') or jsonb_typeof(p_payload->'index') <> 'number' or (p_payload->>'index')::numeric <> trunc((p_payload->>'index')::numeric) or (p_payload->>'index')::numeric not between 0 and 249))
