@@ -117,16 +117,47 @@ try{
   },recoveredQueue[0].operation);
   assert.equal(afterAck,0,"Queue item is removed only after the accepted operation is visible in the journal.");
 
+  // Simulate a server commit whose acknowledgement is lost before the client clears its durable queue.
+  const lostAckOperation=await pageA.evaluate(()=>{
+    const operation={session_id:"s",op_id:crypto.randomUUID(),actor_id:"user-a",client_id:"client-a",client_sequence:4,board_generation:1,schema_version:1,operation_type:"update",object_id:"pin-b",base_revision:2,payload:{label:"Committed · acknowledgement lost"}};
+    window.__ops.writePendingOperationQueue(window.localStorage,"operation-queue",[{created_at:Date.now(),operation}]);
+    return operation;
+  });
+  const committedWithoutAck=await pageA.evaluate(op=>window.appendOperation(op),lostAckOperation);
+  await pageA.reload();
+  await pageA.goto(baseUrl);
+  const lostAckQueue=await pageA.evaluate(async()=>{
+    const ops=await import("/src/lib/strat-meet/operations.ts");
+    return ops.readPendingOperationQueue(window.localStorage,"operation-queue");
+  });
+  assert.equal(lostAckQueue.length,1,"A committed operation must remain queued when its acknowledgement is lost.");
+  const idempotentRetry=await pageA.evaluate(op=>window.appendOperation(op),lostAckQueue[0].operation);
+  assert.equal(idempotentRetry.operation_sequence,committedWithoutAck.operation_sequence);
+  assert.equal(journal.filter(row=>row.op_id===lostAckOperation.op_id).length,1,"Lost-ack retry must not append a duplicate operation.");
+  const clearedAfterRetry=await pageA.evaluate(async()=>{
+    const ops=await import("/src/lib/strat-meet/operations.ts");
+    const rows=await window.loadOperations(0);
+    const remaining=ops.removeAcceptedPendingOperations(ops.readPendingOperationQueue(window.localStorage,"operation-queue"),new Set(rows.map(row=>row.op_id)));
+    ops.writePendingOperationQueue(window.localStorage,"operation-queue",remaining);
+    return remaining.length;
+  });
+  assert.equal(clearedAfterRetry,0,"The durable queue clears only after idempotent acknowledgement recovery.");
+
   const checkpoint=await pageA.evaluate(async()=>{
     const ops=await import("/src/lib/strat-meet/operations.ts");
     const rows=await window.loadOperations(0);
-    const latest=ops.replayBoardOperations(ops.projectionFromSnapshot([{id:"pin-a",kind:"pin",label:"A from user A"},{id:"pin-b",kind:"pin",label:"B from user B"}],0,1,{"pin-a":0,"pin-b":0}),rows.slice(0,2));
+    const latest=ops.replayBoardOperations(ops.projectionFromSnapshot([{id:"pin-a",kind:"pin",label:"A"},{id:"pin-b",kind:"pin",label:"B"}],0,1,{"pin-a":0,"pin-b":0}),rows);
+    if(latest.status!=="complete")throw new Error("checkpoint_source_replay_"+latest.status);
     const snap=ops.projectionFromSnapshot(latest.projection.objects,latest.projection.lastSequence,1,latest.projection.revisions);
-    const resumed=ops.replayBoardOperations(snap,rows.slice(0,2));
-    return {last:snap.lastSequence,ignored:resumed.ignored,status:resumed.status};
+    const resumed=ops.replayBoardOperations(snap,rows);
+    const next={session_id:"s",operation_sequence:snap.lastSequence+1,op_id:"after-checkpoint",actor_id:"user-a",client_id:"client-a",client_sequence:5,board_generation:1,schema_version:1,operation_type:"update",object_id:"pin-a",object_revision:3,payload:{label:"After checkpoint"},accepted_at:new Date().toISOString()};
+    const continued=ops.replayBoardOperations(snap,[next]);
+    return {last:snap.lastSequence,ignored:resumed.ignored,status:resumed.status,continued:continued.status,label:continued.projection.objects.find(item=>item.id==="pin-a")?.label};
   });
-  assert.equal(checkpoint.last,2);
+  assert.equal(checkpoint.last,4);
   assert.equal(checkpoint.status,"complete");
+  assert.equal(checkpoint.continued,"complete");
+  assert.equal(checkpoint.label,"After checkpoint");
 
   const generation=await pageA.evaluate(async()=>{
     const ops=await import("/src/lib/strat-meet/operations.ts");
@@ -135,6 +166,6 @@ try{
     return ops.replayBoardOperations(stale,[op]).status;
   });
   assert.equal(generation,"generation_mismatch");
-  console.log("Strat Meet two-context browser operation checks passed: independent edits, broadcast replay, duplicate idempotency, reordered/gap recovery, same-object conflict, offline queue reload, post-ack cleanup and checkpoint/generation guards.");
+  console.log("Strat Meet two-context browser operation checks passed: independent edits, broadcast replay, duplicate idempotency, reordered/gap recovery, same-object conflict, offline queue reload, lost-ack idempotent retry, post-ack cleanup and checkpoint/generation guards.");
   await contextA.close();await contextB.close();
 }finally{await browser.close();}
