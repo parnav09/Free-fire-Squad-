@@ -113,8 +113,11 @@ try {
 
   const draftKey = "squad-os:strat-meet:draft:v1:strat-meet-smoke-team:smoke-user:solara";
   await desktop.waitForFunction((key) => {
-    const saved = JSON.parse(localStorage.getItem(key) || "[]");
-    return saved.length === 3;
+    const raw = localStorage.getItem(key);
+    if (!raw) return false;
+    const saved = JSON.parse(raw);
+    const annotations = Array.isArray(saved) ? saved : saved?.annotations;
+    return Array.isArray(annotations) && annotations.length === 3;
   }, draftKey);
 
   const [download] = await Promise.all([
