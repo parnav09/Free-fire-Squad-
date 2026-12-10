@@ -46,6 +46,8 @@ export type StratMeetBoardEvent = {
   event_type: "snapshot";
   snapshot: unknown[];
   sent_at: string;
+  camera?: { zoom: number; x: number; y: number };
+  camera_sequence_number?: number;
 };
 
 const unwrap = <T,>(result: { data: T | null; error: { message: string } | null }): T => {
