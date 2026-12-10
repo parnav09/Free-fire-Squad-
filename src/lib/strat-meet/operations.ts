@@ -15,9 +15,9 @@ export type ReplayResult = { projection: Projection; applied: number; ignored: n
 const clone = <T,>(value:T):T => JSON.parse(JSON.stringify(value)) as T;
 const isRecord = (value:unknown):value is Record<string,unknown> => !!value && typeof value==="object" && !Array.isArray(value);
 
-export function projectionFromSnapshot(snapshot: unknown, checkpointSequence=0, generation=1): Projection {
+export function projectionFromSnapshot(snapshot: unknown, checkpointSequence=0, generation=1, revisions:Record<string,number>={}): Projection {
   const objects = Array.isArray(snapshot) ? snapshot.filter((item):item is BoardObject => isRecord(item) && typeof item.id==="string").map(item=>clone(item)) : [];
-  return { objects, lastSequence:Math.max(0,Math.floor(checkpointSequence)), generation:Math.max(1,Math.floor(generation)), revisions:Object.fromEntries(objects.map(item=>[item.id,0])), tombstones:{} };
+  return { objects, lastSequence:Math.max(0,Math.floor(checkpointSequence)), generation:Math.max(1,Math.floor(generation)), revisions:Object.fromEntries(objects.map(item=>[item.id,Math.max(0,Math.floor(revisions[item.id]??0))])), tombstones:{} };
 }
 
 function applyOne(projection:Projection, op:BoardOperation):Projection {
@@ -76,8 +76,8 @@ export function reconcilePendingOperations(queue:PendingOperation[], acceptedIds
   for(const item of queue) (item.operation.board_generation===generation && !acceptedIds.has(item.operation.op_id)?ready:stale).push(item);
   return {ready,stale};
 }
-export function replaceProjectionFromCheckpoint(snapshot:unknown, checkpointSequence:number, generation:number):Projection {
-  return projectionFromSnapshot(snapshot,checkpointSequence,generation);
+export function replaceProjectionFromCheckpoint(snapshot:unknown, checkpointSequence:number, generation:number, revisions:Record<string,number>={}):Projection {
+  return projectionFromSnapshot(snapshot,checkpointSequence,generation,revisions);
 }
 
 export interface KeyValueStorage { getItem(key:string):string|null; setItem(key:string,value:string):void; removeItem(key:string):void }
