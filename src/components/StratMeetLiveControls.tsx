@@ -133,7 +133,7 @@ export default function StratMeetLiveControls(props: Props) {
       return current;
     };
     const sync=async()=>{
-      if(syncing||disposed)return null;syncing=true;
+      if(disposed)return null;\n      while(syncing&&!disposed)await new Promise(resolve=>window.setTimeout(resolve,20));\n      if(disposed)return null;\n      syncing=true;
       try{
         const state=await loadStratMeetState(client,sessionId);
         const generation=Number(state.board_generation)||1,checkpoint=Number(state.checkpoint_operation_sequence)||0;
