@@ -55,7 +55,7 @@ test("Live workspace covers meeting lifecycle, presenter handover, recovery and 
   assert.match(ui, /heartbeatStratMeet/);
   assert.match(ui, /queuedSnapshotRef/);
   assert.match(ui, /sequenceRef/);
-  assert.match(ui, /onPresenterStateChange/);
+  assert.match(ui, /onBoardAccessStateChange/);
 });
 
 test("Phase 1 map workstation remains additive and viewer mode is enforced", async () => {
@@ -64,7 +64,7 @@ test("Phase 1 map workstation remains additive and viewer mode is enforced", asy
   const maps = await read("../src/data/stratMeetMaps.ts");
   assert.match(component, /STRAT_MEET_MAPS/);
   assert.match(component, /exportPng/);
-  assert.match(component, /canEditCanvas = \(canEdit \|\| \(liveMeetingActive && isLivePresenter\)\) && \(!liveMeetingActive \|\| \(isLivePresenter && liveMapMatches\)\)/);
+  assert.match(component, /canEditCanvas = \(canEdit \|\| \(liveMeetingActive && canEditLiveBoard\)\) && \(!liveMeetingActive \|\| \(canEditLiveBoard && liveMapMatches\)\)/);
   assert.match(component, /<StratMeetLiveControls/);
   assert.ok(app.includes('team.membership_role === "owner" || iglUserId === sessionUserId'));
   assert.ok(app.includes("assignedIglId={iglUserId || null}"));
