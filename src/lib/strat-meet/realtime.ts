@@ -91,6 +91,7 @@ export type StratMeetOperationAck = {
 };
 
 export type StratMeetToolAccessGrant = { user_id:string; granted_by:string; granted_at:string };
+export type StratMeetAccessEvent={session_id:string;actor_id:string;user_id:string;granted:boolean;sent_at:string};
 export type StratMeetEphemeralEvent = {
   session_id:string;event_id:string;actor_id:string;user_id:string;display_name:string;
   player_number:number|null;event_type:"cursor"|"focus"|"preview";x:number;y:number;
@@ -259,6 +260,10 @@ export async function findAcceptedStratMeetOperations(
   return found;
 }
 
+export async function canEditStratMeetBoard(client:SupabaseClient,sessionId:string):Promise<boolean>{
+  const {data,error}=await client.rpc("strat_meet_can_edit_board",{p_session_id:sessionId});
+  return unwrap({data:data as boolean|null,error});
+}
 export async function listStratMeetToolAccess(client:SupabaseClient,sessionId:string):Promise<StratMeetToolAccessGrant[]>{
   const {data,error}=await client.rpc("strat_meet_list_tool_access",{p_session_id:sessionId});
   return unwrap({data:data as StratMeetToolAccessGrant[]|null,error});
@@ -332,6 +337,7 @@ export function createStratMeetChannel(
   onStatusChange: (status: "online" | "offline" | "reconnecting") => void,
   onOperationEvent?: (event: StratMeetOperationEvent) => void,
   onEphemeralEvent?: (event:StratMeetEphemeralEvent)=>void,
+  onAccessChange?: (event:StratMeetAccessEvent)=>void,
 ): RealtimeChannel {
   const channel = client.channel(`strat-meet:${sessionId}`, {
     config: { private: true, presence: { key: presenceKey } },
@@ -346,6 +352,10 @@ export function createStratMeetChannel(
     if (event?.session_id === sessionId && event.event_type === "operation" &&
       op?.session_id === sessionId && Number.isSafeInteger(op.operation_sequence) &&
       typeof op.op_id === "string" && typeof op.object_id === "string") onOperationEvent(event);
+  });
+  if(onAccessChange)channel.on("broadcast",{event:"board_access"},({payload})=>{
+    const event=payload as StratMeetAccessEvent;
+    if(event?.session_id===sessionId&&typeof event.user_id==="string"&&typeof event.granted==="boolean")onAccessChange(event);
   });
   if(onEphemeralEvent){
     for(const channelEvent of ["board_cursor","board_focus","board_preview"] as const){
@@ -400,6 +410,10 @@ export async function broadcastStratMeetOperation(
   if (status !== "ok") throw new Error("Live operation could not be sent.");
 }
 
+export async function broadcastStratMeetAccessChange(channel:RealtimeChannel,event:StratMeetAccessEvent){
+  const status=await channel.send({type:"broadcast",event:"board_access",payload:event});
+  if(status!=="ok")throw new Error("Tool Access change notification could not be sent.");
+}
 export async function broadcastStratMeetEphemeral(channel:RealtimeChannel,event:StratMeetEphemeralEvent){
   const channelEvent=event.event_type==="cursor"?"board_cursor":event.event_type==="focus"?"board_focus":"board_preview";
   const status=await channel.send({type:"broadcast",event:channelEvent,payload:event});
