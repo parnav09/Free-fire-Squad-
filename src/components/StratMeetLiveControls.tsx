@@ -155,9 +155,23 @@ export default function StratMeetLiveControls(props: Props) {
       try{
         const state=await loadStratMeetState(client,sessionId);
         const generation=Number(state.board_generation)||1,checkpoint=Number(state.checkpoint_operation_sequence)||0;
+        const checkpointSnapshotSequence=Number(state.checkpoint_snapshot_sequence_number)||0;
+        const operationSequence=Number(state.operation_sequence_number)||checkpoint;
+        const legacySnapshotAhead=Number(state.sequence_number)>checkpointSnapshotSequence;
+        if(legacySnapshotAhead){
+          if(pendingOperationsRef.current.length===0&&operationSequence===checkpoint){
+            const legacy=projectionFromSnapshot(state.snapshot,checkpoint,generation,state.object_revisions??{});
+            confirmedProjectionRef.current=legacy;boardGenerationRef.current=generation;checkpointSequenceRef.current=checkpoint;
+            visibleProjectionRef.current=legacy;suppressAnnotationEffectRef.current=true;onAnnotationsChangeRef.current(legacy.objects);
+            hydratedOnce=true;setHydrated(true);setReadySessionId(sessionId);setOperationReady(false);setOperationConflict(false);
+            setNotice("A legacy snapshot writer was detected. This meeting is using snapshot compatibility mode; operation sync is paused safely.");
+            return legacy;
+          }
+          throw new Error("legacy_snapshot_operation_conflict");
+        }
         let base=confirmedProjectionRef.current;
         if(!base||base.generation!==generation||checkpoint>base.lastSequence)
-          base=projectionFromSnapshot(state.snapshot,checkpoint,generation,state.object_revisions??{});
+          base=projectionFromSnapshot(state.operation_checkpoint_snapshot??state.snapshot,checkpoint,generation,state.object_revisions??{});
         const confirmed=await loadThrough(base,Number(state.operation_sequence_number)||checkpoint);
         const acceptedRows=await findAcceptedStratMeetOperations(client,sessionId,pendingOperationsRef.current.map(item=>item.operation.op_id));
         const accepted=new Set(acceptedRows.map(row=>row.op_id));
