@@ -231,6 +231,9 @@ The user's requested "centralize" behavior is a **shared map-space focus**, not 
 - If the user is actively panning/zooming locally, pause auto-follow immediately and preserve their personal camera. Show a compact Follow Focus control; resume only after an explicit user action or a clearly defined meeting-follow preference.
 - The sender's own camera must not jump just because they placed an object. Local editing remains immediate; other participants independently frame the focus.
 - If a focus region cannot fit at the device's minimum zoom, center the region and show the largest useful portion without violating map bounds.
+- When an Owner/IGL or granted editor is deliberately using the map camera to explain an area, publish the settled **visible map-space rectangle** once after the pan/zoom gesture ends (debounced; initial target around 250–350 ms after gesture settle). Do not stream every animation frame or persist camera frames. This lets a desktop user zoom out to show a whole tactical area and lets a phone independently fit that same area.
+- A sender's deliberate camera movement while in Share/Present Focus mode is a focus intent; a receiver's manual camera movement is local navigation and pauses Follow Focus. Keep these two directions distinct so a receiver never triggers viewport ping-pong.
+- If the sender zooms out to show a larger region, send that larger normalized map-space rectangle, not a point and not the sender's zoom percentage. If the sender zooms in to explain a smaller area, send the smaller region. Each recipient computes its own fit and padding.
 - On initial join, fit the full map first; then apply the latest valid shared focus if Follow Focus is enabled.
 
 ### 5.3 Avoid viewport ping-pong and multi-user conflicts
