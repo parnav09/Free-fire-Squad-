@@ -3,7 +3,7 @@ import { supabase } from "../lib/supabase/client";
 import {
   broadcastStratMeetBoard, commitStratMeetBoard, commitStratMeetCamera, createStratMeet, createStratMeetChannel,
   endStratMeet, failoverStratMeetToSelf, heartbeatStratMeet, loadActiveStratMeet, loadStratMeetState,
-  requestStratMeetHandover, respondStratMeetHandover, takeoverStratMeet, assignStratMeetPresenter, requestStratMeetPresenterAccess, resolveStratMeetPresenterRequest,
+  takeoverStratMeet, assignStratMeetPresenter, requestStratMeetPresenterAccess, resolveStratMeetPresenterRequest,
   trackStratMeetPresence, type StratMeetBoardEvent, type StratMeetHandoverRequest,
   type StratMeetPresence, type StratMeetSession,
 } from "../lib/strat-meet/realtime";
