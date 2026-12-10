@@ -95,3 +95,24 @@ test("Premium Strat Meet controls use custom vector iconography on desktop and A
  assert.match(liveCss,/\.strat-live-actions button:focus-visible/);
 });
 
+test("Strat Meet responsive CSS has one canonical breakpoint layer and premium map-card focus",async()=>{
+ const css=await read("../src/components/StratMeet.css");
+ const ui=await read("../src/components/StratMeet.tsx");
+ for(const query of [
+  "@media (min-width:1201px)",
+  "@media (min-width:761px) and (max-width:1200px)",
+  "@media (min-width:701px) and (max-width:760px)",
+  "@media (max-width:700px)",
+  "@media (max-width:380px)",
+  "@media (min-width:1101px)"
+ ]){
+  assert.equal(css.split(query).length-1,1,"Expected exactly one canonical rule for "+query);
+ }
+ assert.equal(css.split("@media (prefers-reduced-motion: reduce)").length-1,1,"Reduced-motion policy must be declared once");
+ assert.doesNotMatch(css,/\.strat-icon-back::before/,"Legacy CSS back-arrow pseudo-element must be removed");
+ assert.match(css,/\.strat-map-card:hover\s*\{[^}]*translateY\(-3px\) scale\(1\.006\)/s);
+ assert.match(css,/\.strat-map-card:focus-visible/);
+ assert.match(css,/\.strat-map-card:active/);
+ assert.equal(css.split(".strat-map-image-wrap img {").length-1,1,"Map image base styling should not be duplicated");
+ assert.match(ui,/strat-icon-back"><StratBackGlyph \/><\/span>Maps/,"Workstation Back control must use the designed SVG glyph");
+});
