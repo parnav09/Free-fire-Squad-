@@ -17,7 +17,11 @@ const isRecord = (value:unknown):value is Record<string,unknown> => !!value && t
 
 export function projectionFromSnapshot(snapshot: unknown, checkpointSequence=0, generation=1, revisions:Record<string,number>={}): Projection {
   const objects = Array.isArray(snapshot) ? snapshot.filter((item):item is BoardObject => isRecord(item) && typeof item.id==="string").map(item=>clone(item)) : [];
-  return { objects, lastSequence:Math.max(0,Math.floor(checkpointSequence)), generation:Math.max(1,Math.floor(generation)), revisions:Object.fromEntries(objects.map(item=>[item.id,Math.max(0,Math.floor(revisions[item.id]??0))])), tombstones:{} };
+  const normalizedRevisions:Record<string,number>=Object.fromEntries(Object.entries(revisions).map(([id,value])=>[id,Number.isSafeInteger(value)?Math.max(0,Math.floor(value)):0]));
+  for(const item of objects) if(!(item.id in normalizedRevisions)) normalizedRevisions[item.id]=0;
+  const liveIds=new Set(objects.map(item=>item.id));
+  const tombstones:Record<string,number>=Object.fromEntries(Object.entries(normalizedRevisions).filter(([id])=>!liveIds.has(id)));
+  return { objects, lastSequence:Math.max(0,Math.floor(checkpointSequence)), generation:Math.max(1,Math.floor(generation)), revisions:normalizedRevisions, tombstones };
 }
 
 function applyOne(projection:Projection, op:BoardOperation):Projection {
@@ -158,5 +162,5 @@ export function applyOptimisticOperations(base:Projection,operations:PendingOper
 export function retryDelayMs(attempt:number,random=Math.random):number {
   const exponent=Math.min(8,Math.max(0,attempt));
   const base=Math.min(30000,500*2**exponent);
-  return Math.round(base*(0.75+random()*0.5));
+  return Math.min(30000,Math.round(base*(0.75+random()*0.5)));
 }
