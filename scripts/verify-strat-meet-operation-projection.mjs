@@ -87,3 +87,13 @@ test("removed optional object fields become valid null patches",()=>{
  assert.equal(pending[0].operation.payload.groupId,null);
  assert.equal("__unset" in pending[0].operation.payload,false);
 });
+
+test("newly created objects inserted at the front receive reorder operations",()=>{
+ const before=[{id:"a",label:"A"},{id:"b",label:"B"}];
+ const after=[{id:"c",label:"C"},{id:"a",label:"A"},{id:"b",label:"B"}];
+ const base=projectionFromSnapshot(before,0,1,{a:0,b:0});
+ const pending=diffBoardObjects(before,after,base.revisions,{sessionId:"s",actorId:"u",clientId:"c",firstClientSequence:1,boardGeneration:1,createdAt:1});
+ const optimistic=applyOptimisticOperations(base,pending);
+ assert.deepEqual(optimistic.objects.map(item=>item.id),["c","a","b"]);
+ assert.ok(pending.some(item=>item.operation.operation_type==="reorder"&&item.operation.object_id==="c"));
+});
