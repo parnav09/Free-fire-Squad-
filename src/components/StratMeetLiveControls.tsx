@@ -29,7 +29,9 @@ type Props = {
 };
 
 export default function StratMeetLiveControls(props: Props) {
-  const { teamId,userId,displayName,isOwner,assignedIglId,canPresent,onPresenterStateChange,onOpenMap,mapId,members,annotations,onAnnotationsChange,camera,onCameraChange }=props;\n  const onAnnotationsChangeRef=useRef(onAnnotationsChange);\n  useEffect(()=>{onAnnotationsChangeRef.current=onAnnotationsChange;},[onAnnotationsChange]);
+  const { teamId,userId,displayName,isOwner,assignedIglId,canPresent,onPresenterStateChange,onOpenMap,mapId,members,annotations,onAnnotationsChange,camera,onCameraChange }=props;
+  const onAnnotationsChangeRef=useRef(onAnnotationsChange);
+  useEffect(()=>{onAnnotationsChangeRef.current=onAnnotationsChange;},[onAnnotationsChange]);
   const [session,setSession]=useState<StratMeetSession|null>(null);
   const [presence,setPresence]=useState<StratMeetPresence[]>([]);
   const [connection,setConnection]=useState<"online"|"offline"|"reconnecting">("offline");
