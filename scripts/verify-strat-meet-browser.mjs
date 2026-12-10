@@ -66,6 +66,39 @@ try {
   await desktop.locator(".strat-canvas-toolbar button").filter({ hasText: "Fit" }).click();
 
   const stage = desktop.locator(".strat-map-stage");
+  const viewport = desktop.locator(".strat-map-viewport");
+  const fitStyle = await stage.getAttribute("style");
+  const gestureBox = await stage.boundingBox();
+  assert.ok(gestureBox);
+
+  // Right-click must not be interpreted as a pan gesture.
+  await desktop.mouse.move(gestureBox.x + gestureBox.width / 2, gestureBox.y + gestureBox.height / 2);
+  await desktop.mouse.down({ button: "right" });
+  await desktop.mouse.move(gestureBox.x + gestureBox.width / 2 + 42, gestureBox.y + gestureBox.height / 2 + 26, { steps: 3 });
+  await desktop.mouse.up({ button: "right" });
+  assert.equal(await stage.getAttribute("style"), fitStyle, "Right-click must never translate the map.");
+
+  // Middle-button drag is a dedicated map-pan gesture regardless of selected tool.
+  await desktop.mouse.move(gestureBox.x + gestureBox.width / 2, gestureBox.y + gestureBox.height / 2);
+  await desktop.mouse.down({ button: "middle" });
+  await desktop.mouse.move(gestureBox.x + gestureBox.width / 2 + 34, gestureBox.y + gestureBox.height / 2 + 18, { steps: 3 });
+  await desktop.mouse.up({ button: "middle" });
+  assert.notEqual(await stage.getAttribute("style"), fitStyle, "Middle-button drag must pan the map.");
+
+  await desktop.locator(".strat-canvas-toolbar button").filter({ hasText: "Fit" }).click();
+  await viewport.focus();
+  const beforeSpacePan = await stage.getAttribute("style");
+  const spaceBox = await stage.boundingBox();
+  assert.ok(spaceBox);
+  await desktop.keyboard.down("Space");
+  await desktop.mouse.move(spaceBox.x + spaceBox.width / 2, spaceBox.y + spaceBox.height / 2);
+  await desktop.mouse.down();
+  await desktop.mouse.move(spaceBox.x + spaceBox.width / 2 + 31, spaceBox.y + spaceBox.height / 2 + 21, { steps: 3 });
+  await desktop.mouse.up();
+  await desktop.keyboard.up("Space");
+  assert.notEqual(await stage.getAttribute("style"), beforeSpacePan, "Space + primary drag must pan the map.");
+
+
   const pinTool = desktop.locator('.strat-tool-rail button[title="Add pin"]');
   const pinToolHitTest = await pinTool.evaluate((button) => {
     const rect = button.getBoundingClientRect();
