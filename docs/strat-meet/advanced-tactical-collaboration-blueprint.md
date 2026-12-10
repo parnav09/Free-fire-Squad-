@@ -1,0 +1,622 @@
+# Strat Meet — Advanced Tactical Collaboration & Board Engine Blueprint
+
+> **Status:** Planning / implementation handoff only. This document does not implement or authorize implementation by itself.
+>
+> **Repository:** `parnav09/Free-fire-Squad-`
+>
+> **Implementation PR (source of truth):** [PR #228](https://github.com/parnav09/Free-fire-Squad-/pull/228)
+>
+> **Implementation branch (must be reused):** `feat/strat-meet-advanced-tactical-workspace`
+>
+> **Branch head when this blueprint was prepared:** `7eb5a43cbea0c0b61841b60b11168fa8301918d1`
+>
+> **This blueprint PR:** documentation only, based on `main`. Do not implement the feature on this docs branch. When the user says “Continue”, all product/code implementation must resume on the existing PR #228 branch. Keep PR #228 open/draft until the user separately authorizes readiness, merge, or deployment.
+
+---
+
+## 0. Non-negotiable scope and product location
+
+Build the Advanced Tactical Tools Engine **inside the existing Squad OS → Strat Meet → Full Map workflow**.
+
+The product flow is:
+
+1. Open **Strat Meet**.
+2. Choose one of its two existing sections:
+   - **Full Map** — this is the scope of this work.
+   - **Drone** — separate existing section; do not replace, redesign, or fold it into this work.
+3. Open Full Map and select a supported map.
+4. Start a meeting for that selected map.
+5. Open the shared Tactical Board for that map.
+6. Owner / assigned IGL manage meeting controls and editor access; authorized editors work on the same board.
+7. All participants receive durable board edits and relevant focus/viewport cues in real time.
+8. Export the finished plan if desired; explicitly clear it when the Owner decides the planning is no longer needed.
+
+Do not create a separate meeting product, separate board, parallel canvas, or replacement navigation. Keep personal drafts separate from the shared meeting board. Do not change the existing Full Map / Drone information architecture.
+
+### Visual and product constraints
+
+- Preserve the current Squad OS visual source of truth: premium dark theme (including the existing `#05060b` direction), typography, colors, cards, controls, navigation, and visual density.
+- Do not introduce a new design system or unrelated restyle.
+- Desktop/laptop is a first-class workspace; Android phone is equally important and must be touch-first.
+- Keep the interface understandable with concise gaming-oriented labels. Do not add long instructional paragraphs to the board UI.
+- No clipped controls, accidental page zoom, overlapping labels, blank/black board, or hitboxes that differ from their visible controls.
+- Use the existing More tools area when the mobile tool dock is crowded.
+- All board coordinates must be map-relative and independent of device pixel dimensions.
+
+---
+
+## 1. Meeting roles, authority, and editing model
+
+A key requirement clarified by the user: **Owner and assigned IGL retain editing access at all times.** Granting a player access must not remove the IGL's ability to edit.
+
+### 1.1 Roles
+
+| Actor | Meeting administration | Shared board editing |
+|---|---|---|
+| Owner | Full meeting control, start/end, access grants/revokes, clear board | Always allowed |
+| Assigned IGL | Meeting control within existing controller rules, grant/revoke player access, guide planning | Always allowed |
+| Explicitly granted player | No meeting/roster administration | Allowed while grant is active |
+| Other player / Viewer | View board, see shared updates, request access if supported | No permanent shared edits |
+
+Do not infer the IGL from a fixed player slot. The IGL may be P1, P2, P3, P4, or another active member depending on the team. Resolve the assigned IGL by user ID and current team assignment, not player number or display name.
+
+### 1.2 Tool Access control
+
+- Only Owner and assigned IGL see the **Tool Access** control.
+- Tapping it opens a simple active-member picker showing display name and player number/role where available.
+- Exclude Owner and assigned IGL from the selectable list because they already have permanent edit access. If Owner and IGL resolve to the same user, show that identity only once and never offer it as a grant target.
+- Do not hardcode P1/P2/P3/P4 as IGL.
+- Selecting a player grants that active member shared-board editing immediately after the server confirms the grant.
+- Multiple selected players may edit concurrently if the Owner/IGL grants multiple players.
+- **No Access** means there are no additional player grants; Owner and assigned IGL still retain editing access.
+- Revoking a player's grant immediately blocks new durable operations from that player. Already committed work remains on the board.
+- A revoked player's unsent local operations must not silently reappear or overwrite the shared board. Show a clear permission-expired state and preserve a local recovery copy only where safe and consistent with the existing personal-draft boundary.
+- Owner/IGL can continue editing while one or more granted players edit. No exclusive editor lock should remove the IGL's access.
+- Server-side RPC/RLS validation is authoritative. Hiding or disabling a button in React is not security.
+
+### 1.3 Keep administration separate from edit access
+
+The existing PR #228 contains a single-current-Presenter lease/request/handover model. Do not blindly overload that one field to represent all editor grants. During implementation, audit and separate these concepts:
+
+- **Meeting controller:** Owner and assigned IGL.
+- **Board editor set:** Owner + assigned IGL + explicitly granted active team members.
+- **Presenter / focus leader:** only retain this concept if needed for existing meeting compatibility or a distinct presentation function. It must not revoke Owner/IGL editing or accidentally make other granted editors read-only.
+
+Preserve existing meeting start/end and legacy handover behavior unless a tested migration path is required. Document the final mapping before changing existing RPC semantics.
+
+---
+
+## 2. Low-latency collaboration and server-load budget
+
+The target is the lowest practical perceived delay without overwhelming Supabase, Realtime, Postgres, or mobile connections. Do not promise zero milliseconds. Measure end-to-end behavior and optimize against real results.
+
+### 2.1 Required architecture
+
+Use a hybrid model:
+
+1. **Local optimistic rendering:** the editor sees their own action immediately; UI must not wait for a database round trip.
+2. **Ephemeral Realtime Broadcast:** cursor positions, touch focus markers, temporary pointer, drag previews, and viewport-focus hints. Do not persist these high-frequency events as rows.
+3. **Durable granular operations:** create/update/delete/restore/reorder/group operations for board objects. Persist only actual committed edits, not every cursor pixel or intermediate render frame.
+4. **Server-authoritative sequencing:** server validates session, active team membership, current editor grant, object bounds, operation identity, sequence/version, and clear-generation.
+5. **Realtime fan-out:** after an accepted durable operation, notify other participants with the operation or compact state delta.
+6. **Periodic compact checkpoint/snapshot:** used for late join/reconnect/recovery, not as the normal payload for every edit.
+7. **Local pending queue:** retain unacknowledged operations during transient offline periods and replay safely after reconnect.
+
+### 2.2 Operation model
+
+Use a versioned operation envelope with, at minimum:
+
+- `op_id` (globally unique/idempotency key)
+- `session_id`
+- `actor_id`
+- `client_id` / device instance
+- `client_sequence`
+- server sequence / revision
+- object ID and operation type
+- minimal before/after patch or validated payload
+- schema version
+- clear-generation / board epoch
+- created/accepted timestamps
+
+Supported operation types must cover create, update/patch, move/transform, resize, rotate, delete, restore, reorder, group/ungroup, and any object-specific geometry edit. Validate payload size and geometry server-side.
+
+### 2.3 Avoid excessive server load
+
+- Never write a database row for every mousemove, touchmove, cursor frame, or temporary pointer animation.
+- Throttle ephemeral cursor/focus broadcast to a practical bounded rate (initial design target: roughly 10–20 updates/second per active pointer, adaptive downward on constrained mobile networks). This is a starting point to measure, not a hard product promise.
+- For object drags, broadcast lightweight transient previews while dragging; persist the final transform as one durable operation on pointer-up. Use a bounded recovery checkpoint only if required by tests to avoid losing long interactions.
+- Batch multiple durable operations in a small bounded window when that reduces round trips without making the UI feel delayed. Flush immediately for critical actions (delete, clear, permission revocation, completed gesture) and on safe lifecycle boundaries.
+- Compress/simplify freehand paths before persistence; avoid storing redundant points.
+- Deduplicate with `op_id`; reject duplicate replays without writing again.
+- Use bounded retry with backoff and jitter; do not create retry storms.
+- Subscribe once per active session and clean up channels/timers/listeners on map/session change.
+- Do not poll the entire board at high frequency. Use Realtime and bounded reconnect/state refresh.
+- Avoid full-board JSON snapshots for each edit. Snapshots are recovery checkpoints only.
+- Measure database writes per minute, broadcast messages per active user, payload sizes, reconnect replay sizes, and Postgres RPC duration.
+
+### 2.4 Latency and performance verification
+
+Instrument:
+- local input-to-paint latency;
+- sender action-to-server-ack latency;
+- server-accepted operation-to-remote-render latency;
+- p50/p95/p99 where sample sizes permit;
+- dropped/duplicate/out-of-order operation counts;
+- Realtime reconnect time;
+- database writes and payload bytes per active user;
+- CPU/frame time on lower/mid-range Android devices.
+
+Suggested initial acceptance targets on a stable network in the same deployment region: local optimistic feedback within one or two animation frames; remote operation visibility p50 around or below 100 ms and p95 around or below 250 ms. Treat these as test targets, not guaranteed internet SLAs. If real-device measurements miss them, profile and tune rather than hiding the result.
+
+Keep the Supabase data region and Vercel/server function placement aligned where possible. Do not change production region or infrastructure without inspecting current configuration and getting explicit authorization if a paid/irreversible change is involved.
+
+---
+
+## 3. Desktop cursor and crosshair
+
+Desktop/laptop gets the true live crosshair cursor:
+
+- Distinct stable color per participant; label with concise player name/number.
+- Map-relative coordinates so it remains correctly positioned at every zoom and viewport size.
+- Smooth interpolation for remote cursor display, but do not alter the local map camera when another user's cursor moves.
+- Temporary pointer / attention ping to identify a precise location.
+- Cursor/pointer is ephemeral and must disappear on disconnect, permission revoke, session end, or timeout.
+- Cursor traffic must use the low-cost ephemeral channel, not durable board operations.
+- Right-click context menus must work inside the board without accidentally triggering browser navigation/context behavior outside the board.
+
+## 4. Android touch focus marker and first-use micro-tutorial
+
+Do not show a fake mouse cursor on phones. Use a touch-native **Focus Marker** that maps to the same normalized map coordinate system as desktop crosshair.
+
+### 4.1 First-use tutorial
+
+When a player first receives Tool Access on a mobile device, show a short, premium, non-blocking visual coach mark:
+
+- Dim/softly blur the surrounding board area, while keeping the target interaction area and instruction visually clear.
+- Briefly highlight the map interaction surface and show a compact instruction such as **“Press and hold to place focus”**.
+- Use a subtle animated hold/ring indicator around the intended touch point or a small demonstration marker.
+- The hint must not block the board or steal the user's first real touch.
+- Auto-dismiss after the user successfully performs the long-press; also auto-dismiss after a short timeout (initial target 3–4 seconds) and provide an obvious dismiss/skip affordance.
+- Show only on first eligible mobile use per user/device or until successfully completed; do not repeatedly interrupt every meeting.
+- Do not show this mobile tutorial on desktop.
+- Respect reduced-motion settings and avoid flashing or excessive blur.
+
+### 4.2 Focus gesture
+
+- Long-press on an eligible empty/map area places a temporary Focus Marker with the user's identity/color.
+- Initial long-press threshold target: around 400–500 ms, tuned on physical Android.
+- The marker appears at the normalized map coordinate, with a brief touch ripple/halo and a small player label.
+- It is visible to desktop as a crosshair-style focus indicator and to other phones as a touch Focus Marker.
+- It expires or is cleared by the user; it is not a permanent board object.
+- Do not trigger long-press while drawing, placing a route point, dragging an object, resizing, or using a conflicting multi-touch gesture.
+- Use pointer capture and explicit gesture arbitration to prevent long-press from also starting a pan, selection, or browser context action.
+- Touch targets for controls should be sized for fingers (target 44–48 CSS px minimum where practical), with enough spacing to prevent adjacent tool activation.
+
+### 4.3 Viewer behavior
+
+A Viewer without edit permission may still use ephemeral focus/attention markers if allowed by the meeting policy. This does not grant permanent board-edit permission. If the meeting restricts attention markers to editors, enforce that policy in the channel/server authorization layer as well as UI.
+
+---
+
+## 5. Shared viewport, zoom, map framing, and cross-device synchronization
+
+A desktop and phone cannot share identical pixel zoom or pixel offsets. They must share **map-space intent**, not raw CSS pixels.
+
+### 5.1 Shared map coordinate model
+
+- Persist all objects, cursors, touch focus, and camera focus in normalized map coordinates (0..1) or a documented stable map-space coordinate system.
+- Represent a shared focus as a map-space point or rectangle/region plus source actor, sequence, timestamp, and intent type.
+- Each device calculates its own local camera transform to frame that same map-space region inside its own viewport dimensions and aspect ratio.
+- Desktop may show a larger physical area; mobile may need a closer crop. Both must keep the selected focus region visible and centered without assuming equal screen sizes.
+
+### 5.2 Focus-follow behavior
+
+- When Owner/IGL or a granted editor deliberately taps/places/edits an object or requests a focus area, broadcast a compact **shared focus intent**.
+- Other participants in Follow mode smoothly frame that map-space point/region in the center of their own viewport.
+- The focus region should include enough surrounding map context to understand the callout; do not blindly copy the sender's zoom factor.
+- When a participant manually pans/zooms their own board, pause auto-follow for that participant and show a compact **Follow Focus** affordance. Their personal navigation must not fight the shared focus stream.
+- Participants can resume following with one tap/click.
+- A deliberate new shared focus from the active editor updates followers.
+- On first meeting join, initialize each participant to a sensible full-map fit; then apply the current shared focus if one exists.
+
+### 5.3 Avoid viewport ping-pong and multi-user conflicts
+
+- Do not broadcast every local camera animation frame to the database.
+- Broadcast explicit focus intents and a throttled transient camera preview only when useful.
+- Give every focus intent a monotonic revision/sequence and actor identity.
+- Use deterministic arbitration so two simultaneous editors cannot create an infinite focus tug-of-war. A new explicit focus intent may supersede the previous one; while a participant is actively navigating locally, their follow mode is paused.
+- Keep independent local camera state separate from the shared focus state.
+- Owner/IGL remain able to edit even while another player has Tool Access. The player who is currently explaining an area can publish a focus intent without taking away the others' editing rights.
+- Do not center the map on every incidental tap (e.g. toolbar/property inspector taps). Only map-canvas interactions or explicit “show this area” actions should create focus intents.
+- For object edits, focus the object's map-space bounds, not merely the finger/cursor location, when this improves comprehension.
+
+### 5.4 Multi-tap and multi-touch
+
+- Distinguish single tap, long-press, double tap, pinch, two-finger pan, object drag, drawing, and route placement explicitly.
+- Pinch zoom must preserve the map point under the pinch centroid.
+- Two-finger pan must not create accidental object selections.
+- Multiple simultaneous pointers must be tracked by pointer ID; one pointer cannot overwrite another's state.
+- Only one active gesture may own a given local pointer sequence. Cancel/finish gestures deterministically on pointercancel, lost capture, blur, route/tool switch, permission revoke, or session change.
+- Concurrent users may edit different objects simultaneously. Same-object concurrent edits must use operation-level conflict resolution (see section 7), not last full snapshot wins.
+- Concurrent focus intents must not mutate board objects or overwrite each other's durable work.
+
+---
+
+## 6. Desktop pan/zoom/crosshair bug — mandatory root-cause audit
+
+The user reported an existing desktop issue: while explaining the map with a crosshair/cursor and trying to drag/pan the map, the map unexpectedly zoomed or jumped outside the visible area, left/right click behavior felt wrong, and panning did not behave reliably.
+
+Do not apply a superficial CSS patch. Reproduce and identify the actual root cause before fixing.
+
+### 6.1 Inspect
+
+Audit the existing `src/components/StratMeet.tsx`, `StratMeet.css`, and all pointer/wheel handlers:
+
+- `stageRef`, `viewportRef`, `panRef`, `pointersRef`, `pinchRef`, `dragRef`;
+- pointerdown/move/up/cancel and pointer capture;
+- mouse button mapping (left, middle, right);
+- Space+drag and middle-button pan;
+- wheel versus Ctrl/Meta+wheel trackpad zoom;
+- CSS `touch-action`, `overflow`, `transform-origin`, pointer-events, and nested scrolling;
+- whether map image dimensions/load timing change the transform;
+- whether crosshair movement is accidentally routed into pan/zoom;
+- whether coordinates are converted using stale bounding boxes or the wrong scale;
+- whether browser context menu or page-level zoom intercepts gestures;
+- whether pinch state leaks into the next pointer gesture;
+- whether map bounds/clamping are computed in screen pixels instead of map coordinates.
+
+### 6.2 Required interaction contract
+
+- Left click/tap in Select mode selects an object; drag moves the selected object.
+- Middle-button drag pans the map.
+- Space + left-drag pans the map.
+- Right-click opens an in-board contextual menu; it must not pan or zoom.
+- Wheel over the board zooms only according to a deliberate, documented behavior. Trackpad pinch/Ctrl+wheel zooms around the pointer/centroid; ordinary page scrolling should not unexpectedly zoom the map.
+- Pan deltas must be converted correctly under current zoom/device pixel ratio.
+- Zoom must be anchored around the cursor or pinch centroid and clamped to map bounds.
+- Cursor/crosshair movement must never change map zoom or offset.
+- Leaving/re-entering the board, pointercancel, pointer capture loss, window blur, and tool changes must reset stale gesture state.
+- The map must remain reachable; no pan should fling it permanently outside the usable viewport.
+
+### 6.3 Regression tests
+
+Cover mouse left/middle/right, Space+drag, wheel, trackpad pinch, touch pinch, two-finger pan, crosshair movement, rapid pointer down/up, pointercancel, map image load/resize, and repeated gesture sequences at multiple zoom levels. Test desktop browsers and physical Android, not only responsive emulation.
+
+---
+
+## 7. Offline queue and deterministic conflict reconciliation
+
+The offline path must protect user work without creating a reconnect storm or server write spike.
+
+- Keep unacknowledged durable operations in a bounded local queue scoped to user, team, session, and board epoch.
+- Use stable operation IDs and idempotent server acceptance.
+- Reconnect with jittered backoff and bounded batch sizes.
+- Consolidate redundant pending updates to the same object when safe (e.g. several position changes become the final transform), while preserving semantically meaningful operations and ordering.
+- Reconcile server sequence/revision before replay.
+- Different-object operations should merge independently.
+- Same-object conflicts require deterministic rules: reject stale revisions or apply explicit field-level merge where safe; never silently replace the entire board snapshot.
+- Delete versus update, group versus delete, lock versus edit, and permission revoke versus queued write must have explicit outcomes.
+- Server permission is rechecked at replay time. A revoked editor cannot replay stale writes after access is removed.
+- If the board was cleared while a device was offline, its old-epoch operations must be rejected and must not resurrect deleted planning.
+- Show concise states: Offline, Syncing, Synced, Conflict needs attention. Avoid false “saved” indicators before server acknowledgement.
+- Provide safe recovery for rejected local work without silently merging it into the new shared board.
+- Do not store cursor frames, temporary focus markers, or viewport animations in the durable offline queue.
+
+---
+
+## 8. Export, Clear Board, atomic deletion, and fresh planning
+
+The user wants finished planning exportable to the device Gallery, and wants the shared server board cleared when the planning is no longer needed so old data does not accumulate.
+
+### 8.1 Export is not the same as Clear
+
+**Do not automatically delete the shared board merely because an export image was generated or a download/share action was launched.** A browser cannot always prove that the user actually saved the image to the Android Gallery, and export success does not necessarily mean the Owner wants to discard the shared plan.
+
+Preferred safe workflow:
+
+1. User taps Export.
+2. Generate the image and verify the export-generation/download or share handoff succeeded.
+3. Show a clear success state.
+4. Offer **Clear Board** as a separate action, or an explicit combined **Export & Clear** action with an additional confirmation.
+5. Only after Owner confirmation, begin server-side clear.
+
+If the user later explicitly chooses an automatic “Export & Clear” preference, it must still require a deliberate confirmation for the current board and must not silently clear on a background export.
+
+### 8.2 Clear Board behavior
+
+- The visible **Clear Board** action clears the shared planning for the selected map/session.
+- Only Owner may execute the destructive clear unless the user explicitly changes this policy later. IGL may help plan and edit but should not silently erase the team's work.
+- Confirm the exact map/session and explain that all participants will see the empty board.
+- Server-side authorization is mandatory.
+- Use one atomic, idempotent server transaction/RPC to:
+  1. mark the board/session as clearing or advance its clear generation;
+  2. reject new operations against the old generation;
+  3. delete durable board objects and board snapshots;
+  4. delete operation/event history and undo/redo history for that shared board;
+  5. invalidate pending queued operations for the old generation;
+  6. remove shared-board-only temporary metadata.
+- Retain only minimal session metadata and a small clear-generation/tombstone marker needed to prevent stale clients from resurrecting old data. This is not retained planning content.
+- Broadcast one compact board-cleared event so every participant immediately renders an empty board and discards stale in-memory state.
+- Reconnect/reload must hydrate the empty board for the new generation.
+- A device that reconnects later must not replay old-epoch operations.
+- Personal drafts remain separate and must not be deleted by shared-board Clear unless a distinct explicit personal-draft delete is requested.
+- Map assets, character/pet reference data, team membership, and unrelated meeting configuration must never be deleted by this action.
+
+### 8.3 Storage and background cleanup
+
+Database row deletion and object-storage blob deletion are not one atomic transaction. If custom uploaded images exist:
+
+- Commit the board clear and enqueue storage-object cleanup in the same database transaction/outbox.
+- A bounded, idempotent cleanup worker deletes only the referenced board-owned files.
+- Retry failures without blocking the new empty board.
+- Do not use broad bucket wipes or delete shared map assets.
+- Record cleanup completion/failure in minimal operational metadata, not in retained board content.
+
+### 8.4 Fresh planning
+
+After Clear succeeds:
+- the selected map remains selected;
+- all participants see a fresh empty shared board;
+- the same meeting can continue or a new planning epoch can begin according to existing session lifecycle;
+- new edits start syncing under the new generation;
+- the old shared plan is not recoverable through normal board history;
+- the exported local image remains the user's independent copy.
+
+---
+
+## 9. Complete Advanced Tactical Tools scope
+
+All tools must use one canonical object model and behave consistently in Quick and Advanced modes. A feature is not complete just because a toolbar icon exists.
+
+### 9.1 Object and selection controls
+
+- select, move, duplicate, lock/unlock, delete, restore, copy/paste;
+- multi-select by modifier/selection box/lasso;
+- group/ungroup;
+- align and distribute;
+- resize handles and rotation handles;
+- snapping, bounds, z-order and hit testing;
+- right-click/context menu on desktop;
+- mobile contextual bottom sheet and finger-sized handles.
+
+### 9.2 Routes and arrows
+
+- multi-point route drawing;
+- straight, curved, right-angle, branching, parallel, return/retreat route patterns;
+- line style: solid, dashed, dotted, dash-dot;
+- arrowheads and directional variants;
+- editable waypoints and per-segment style where supported;
+- route label, color, width, opacity, duplicate, reverse, join/split;
+- robust hit testing and endpoint/waypoint handles.
+
+### 9.3 Drawing and erasing
+
+- pencil/freehand, brush, highlighter, straight arrow;
+- pressure/width where device support exists, without making it required;
+- partial stroke eraser and lasso erase;
+- eraser must not accidentally delete pins, players, routes, zones, or unrelated objects;
+- path simplification and bounded payload size.
+
+### 9.4 Shapes, zones, and geometry
+
+- rectangle, circle/ellipse, triangle, polygon and any agreed tactical geometry;
+- true polygon vertex editing, add/remove vertex, close polygon;
+- resize/rotate handles;
+- zone types and boundary styles;
+- overlap detection/visual warnings;
+- valid map-bound clamping and geometry-aware hit testing.
+
+### 9.5 Tactical markers and in-game library
+
+- verified in-game tactical icons, character/object markers, player/squad markers and custom labels;
+- use trusted/approved assets and keep the library data-driven;
+- do not invent game character artwork or use unverified fan assets as official art;
+- allow color, size, rotation, layer, label and visibility where relevant.
+
+### 9.6 Images and branding
+
+- upload with strict MIME/type/size limits;
+- crop, flip, rotate, replace, aspect-ratio lock, resize;
+- alt text/label and layer controls;
+- custom image markers only where useful;
+- upload storage lifecycle must integrate with Clear Board cleanup;
+- do not store huge base64 images inside every operation or snapshot.
+
+### 9.7 Layers, groups, legend, and styles
+
+- create/rename/reorder/duplicate/lock/hide/isolate/search layers;
+- group/ungroup and move groups;
+- semantic tactical legend with editable labels, colors, symbols, order, visibility, export inclusion;
+- color palettes, fill/stroke, opacity, line width and object style controls;
+- layer state must be consistent across participants and saved as durable operations.
+
+### 9.8 Canvas navigation and history
+
+- zoom, pan, fit map, reset view, focus-follow;
+- undo/redo based on accepted operations and actor/permission rules;
+- collaborative history must not allow one user to silently undo another user's later work;
+- snapshots/checkpoints support reload/reconnect but do not replace operation history;
+- keyboard shortcuts on desktop; touch-first equivalents on Android.
+
+---
+
+## 10. Cross-device UI and interaction quality
+
+### Desktop/laptop
+
+- Large map workspace, stable tool rail, contextual inspector, layers/history/participants panels.
+- Mouse wheel and trackpad behavior must be deliberate and consistent.
+- Space+drag and middle-button pan.
+- Crosshair cursor and contextual menu.
+- Keyboard shortcuts, multi-select, handles, precise snapping.
+- Keep cursor movement independent of camera movement.
+
+### Android phone
+
+- Touch-first dock with More tools.
+- Contextual bottom sheet; layers/participants can slide up without obscuring the board permanently.
+- 44–48 CSS px target size for primary touch controls where practical.
+- Pinch zoom, two-finger pan, single tap, long press, drag and draw gesture arbitration.
+- Mobile Focus Marker and first-use tutorial from section 4.
+- Never require hover, right-click, keyboard shortcut, or pixel-precise tiny handles.
+- Avoid tool switching that loses an in-progress gesture.
+- Do not reduce feature capability just because the viewport is small; use progressive disclosure and bottom sheets.
+
+---
+
+## 11. Security and data boundaries
+
+- Server checks active session, team membership, Owner/IGL identity, editor grants, session status, lease/grant expiry, board generation, operation size and schema.
+- RLS and security-definer RPCs must use a safe fixed search_path and least privilege.
+- Realtime channels must be scoped to the exact meeting session/team and authorize who can publish/receive each event class.
+- Ephemeral cursor/focus events must not become durable board content.
+- Viewer cannot smuggle durable operations through a direct RPC or Realtime payload.
+- Grant/revoke, clear, end meeting, and storage cleanup must be race-safe and idempotent.
+- Do not leak evaluator/private data from unrelated Squad OS modules.
+- Do not delete personal drafts or global map/character/pet assets during shared-board cleanup.
+
+---
+
+## 12. Test matrix — required before calling implementation complete
+
+### Functional object lifecycle
+For every object/tool: create, select, edit, move, resize, rotate, duplicate, group, ungroup, reorder, lock, unlock, delete, restore, undo, redo, save, reload, reconnect, export, clear.
+
+### Multi-user collaboration
+- Owner + IGL edit simultaneously.
+- Owner + IGL + one granted player edit simultaneously.
+- Multiple granted players edit different objects simultaneously.
+- Two editors edit the same object; deterministic conflict result.
+- Owner grants access; IGL still edits.
+- IGL grants access; Owner still edits.
+- Revoke one player while they are dragging or offline.
+- No Access removes extra player grants but keeps Owner/IGL access.
+- Duplicate Owner/IGL identity and player-name collisions.
+- Player leaves team or becomes inactive during a meeting.
+- Direct unauthorized RPC and Realtime publish attempts are rejected.
+
+### Cursor, focus, and viewport
+- Desktop crosshair to desktop and Android.
+- Android long-press marker to Android and desktop.
+- First-use hint appears once, auto-dismisses on successful hold or timeout, and never blocks first interaction.
+- Map focus region centers correctly on different aspect ratios.
+- Local manual pan pauses follow; Follow Focus resumes.
+- Two simultaneous focus intents do not create camera ping-pong.
+- Cursor movement never pans/zooms the map.
+- Focus marker expires on timeout/disconnect/revoke/session end.
+
+### Desktop gesture regression
+- left/middle/right click;
+- middle drag;
+- Space+left drag;
+- wheel zoom and trackpad pinch;
+- right-click context menu;
+- pointer capture/loss/cancel;
+- crosshair movement;
+- map image loading and resize;
+- repeated rapid gestures at multiple zoom levels.
+
+### Android physical-device QA
+- real Android phone, not just browser responsive emulation;
+- long-press threshold and tutorial;
+- finger target sizes;
+- pinch and two-finger pan;
+- drawing/route gesture conflicts;
+- bottom-sheet and dock collisions;
+- orientation and viewport changes;
+- low/unstable mobile data and background/foreground reconnect.
+
+### Offline and clear safety
+- offline edits queue and replay once;
+- duplicate/reordered events are idempotent;
+- same-object conflict;
+- clear while another participant is online;
+- clear while another participant is offline;
+- old-generation queued operations cannot resurrect data;
+- export generation failure never clears the board;
+- export success alone never silently clears;
+- Owner-confirmed clear deletes board data and image blobs through the bounded cleanup path;
+- personal drafts and shared map assets remain untouched.
+
+### Performance and server load
+- 2, 4, 5, and larger realistic participant counts;
+- cursor/focus message rate and payload caps;
+- sustained drawing and drag;
+- concurrent object operations;
+- reconnect storm simulation;
+- clear operation and cleanup queue;
+- p50/p95/p99 latency, database writes, RPC duration, Realtime messages, payload bytes, CPU and Android frame rate.
+
+### CI and verification gates
+- TypeScript check;
+- advanced engine unit tests;
+- UI/interaction regression tests;
+- disposable PostgreSQL migration/RLS/RPC tests;
+- Realtime authorization tests;
+- browser desktop and responsive tests;
+- production bundle;
+- manual physical Android QA evidence;
+- performance/load test report;
+- verify no unintended changes to Drone, other Strat Meet workflows, Personal Drafts, or unrelated Squad OS modules.
+
+---
+
+## 13. Known implementation state at blueprint creation
+
+This is a status snapshot, not a claim that the feature is complete.
+
+### PR #228 current state
+
+- PR #228 is open and Draft; branch: `feat/strat-meet-advanced-tactical-workspace`.
+- Current head recorded: `7eb5a43cbea0c0b61841b60b11168fa8301918d1`.
+- Existing implementation already has route/draw/shape/zone/marker object families, basic editing controls, selection/movement, duplicate/lock/delete, layer visibility, undo/redo, keyboard shortcuts, responsive mobile dock/property panel, meeting collaboration scaffolding, Presenter assignment/request/approval RPCs, and a camera commit path.
+- Current collaboration still uses snapshot-based board commits/events (`event_type: "snapshot"`) rather than full granular operation sync. This must be replaced/extended carefully, with backward-compatible migration and recovery.
+- Current presence type contains identity/player metadata but not live cursor/focus coordinates.
+- Camera state has a separate commit function, but it currently follows the existing Presenter lease model. It is not yet the complete cross-device shared-focus-region/follow system specified here.
+- The current board UI has local undo/redo stacks; operation-aware collaborative undo/redo remains to be completed.
+- The current PR description itself lists remaining tool gaps: freehand brush/pencil/highlighter and partial/lasso erasers; true polygon vertex editing/full geometry; verified in-game icon library; image crop/flip/replace; advanced layer ordering/grouping/isolation/search and editable legend; lasso/multi-select/group/align/distribute/rotate/resize; operation-level offline reconciliation and live cursors; full desktop/mobile QA and physical Android testing.
+- The reported desktop map pan/zoom/crosshair bug has not yet been root-caused and fixed.
+- The new mobile Focus Marker/tutorial, Tool Access multi-editor model, shared viewport framing, atomic clear workflow, and server-load/latency instrumentation are new requirements captured by this blueprint.
+
+### Latest known CI result for the recorded head
+
+Workflow run `48616523900` completed with **failure**. PostgreSQL migration/RLS checks, TypeScript, Phase 1 and Phase 2 checks passed. The advanced engine suite passed 10/10. The advanced UI suite failed one assertion: it expected `setTool("marker")`, but the UI did not contain that exact marker tool setter. The production bundle and browser checks were skipped after that failure. Fix the test or implementation based on the actual intended marker UX; do not weaken coverage by deleting the requirement. The separate P2 Combined Release workflow run `48616523951` succeeded. Vercel preview deployment was previously blocked by the Free daily deployment quota; this is not the same as a source-code CI failure.
+
+### Existing source areas already inspected
+
+- `src/components/StratMeet.tsx`
+- `src/components/StratMeetLiveControls.tsx`
+- `src/lib/strat-meet/realtime.ts`
+- `src/lib/strat-meet/advanced-engine.ts`
+- Presenter/meeting migrations, including `20261210180000_strat_meet_controller_presenter_assignment.sql` and `20261210210000_strat_meet_owner_igl_request_approval.sql`.
+
+Re-audit actual branch contents before implementation; the code may move after this snapshot.
+
+---
+
+## 14. Implementation sequencing on PR #228
+
+Implement in coherent phases on the **existing** `feat/strat-meet-advanced-tactical-workspace` branch. Do not create a replacement implementation branch.
+
+1. **Baseline and regression repair:** inspect current branch/head, reproduce pan/zoom bug, fix failing CI assertion correctly, add reliable gesture tests.
+2. **Authorization model:** separate Owner/IGL permanent edit rights from additional player Tool Access grants; server-side grant/revoke, No Access, concurrent editor tests.
+3. **Operation engine:** versioned operation schema, idempotency, server sequencing, durable op RPC/table, operation broadcast, checkpoint migration, compatibility/recovery from existing snapshots.
+4. **Low-latency collaboration:** optimistic local rendering, transient previews, batching, rate limits, metrics, payload/write budgets.
+5. **Viewport and pointer:** desktop crosshair, Android focus marker/tutorial, shared map-space focus region, per-device framing, follow/pause/resume, conflict arbitration.
+6. **Offline recovery:** local operation queue, safe replay, deterministic conflicts, old-generation rejection.
+7. **Advanced tools completion:** drawing/eraser, polygon geometry, icon library, image editor, layers/groups/legend, transforms and context menu.
+8. **Export/clear:** export validation, Owner-confirmed atomic board clear, epoch/tombstone, storage outbox cleanup, fresh planning.
+9. **QA and hardening:** complete functional matrix, physical Android QA, performance/load evidence, security tests, CI all green.
+
+The phases may overlap only when dependencies are understood and tests remain reliable. Do not claim complete based on a visual toolbar or mocked browser test.
+
+## 15. Explicit handoff and authorization rules
+
+- This PR is a **blueprint-only PR**.
+- Future implementation must continue in **PR #228**, branch `feat/strat-meet-advanced-tactical-workspace`.
+- Do not merge this blueprint PR or PR #228 unless the user explicitly asks.
+- Do not deploy production unless the user explicitly asks.
+- Do not apply migrations to the live Supabase project as part of blueprint creation.
+- Keep Drone section and unrelated app modules unchanged.
+- When the user says **“Continue”**, use this blueprint together with the existing PR #228 history and implement the full scope; do not ask the user to paste these requirements again.
+- If any implementation trade-off is necessary, preserve data safety, Owner/IGL control, low server load, low perceived latency, cross-device usability, and the existing Squad OS design first.
