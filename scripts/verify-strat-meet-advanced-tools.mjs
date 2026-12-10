@@ -63,7 +63,7 @@ test("Players can request Presenter access and only Owner/assigned IGL can resol
  assert.match(ui,/Grant Presenter access/);
  const controllerMigration=await read("../supabase/migrations/20261210210000_strat_meet_owner_igl_request_approval.sql");
  assert.match(controllerMigration,/strat_meet_handover_participant_read/);
- assert.match(controllerMigration,/team_settings ts join public\.team_members tm/);
+ assert.match(controllerMigration,/s\.assigned_igl_id=\(select auth\.uid\(\)\)/);
  assert.doesNotMatch(controllerMigration,/v_request\.target_presenter_id<>auth\.uid\(\)/);
  assert.match(controllerMigration,/meeting_controller_required/);
  assert.doesNotMatch(client,/eq\("target_presenter_id",userId\)/);
