@@ -84,6 +84,7 @@ This is a tracking-only draft PR. It records issues and requested UX improvement
 - [x] User reports desktop Select/Pan drag navigation works correctly.
 - [x] User reports mobile map interaction/controls work correctly overall.
 - [x] User reports pins can be moved/repositioned with finger interaction.
+- [x] User reports existing annotations/markers can be selected, moved, and deleted; the current selection-control presentation feels cheap and needs a premium UX redesign.
 - [ ] Autosave/recovery behavior after unexpected app/device closure needs verification; user requested stronger recovery and a Clear Map action.
 - [ ] Player marker label timing/fade behavior needs implementation and user verification.
 - [ ] Remaining Phase 1 and Phase 2 acceptance checks are still in progress; append new findings here as the user reports them.
