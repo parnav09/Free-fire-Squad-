@@ -95,6 +95,75 @@ export function replaceProjectionFromCheckpoint(snapshot:unknown, checkpointSequ
   return projectionFromSnapshot(snapshot,checkpointSequence,generation,revisions);
 }
 
+export type RebaseBoardResult = { objects:BoardObject[]; conflicts:string[] };
+
+/** Three-way merge local board edits onto the latest confirmed projection. */
+export function rebaseBoardObjects(baseObjects:BoardObject[],localObjects:BoardObject[],remoteObjects:BoardObject[]):RebaseBoardResult {
+  const equal=(a:unknown,b:unknown)=>JSON.stringify(a)===JSON.stringify(b);
+  const base=new Map(baseObjects.map(item=>[item.id,item]));
+  const local=new Map(localObjects.map(item=>[item.id,item]));
+  const remote=new Map(remoteObjects.map(item=>[item.id,item]));
+  const merged=new Map(remoteObjects.map(item=>[item.id,clone(item)]));
+  const conflicts:string[]=[];
+  for(const [id,original] of base){
+    const localItem=local.get(id),remoteItem=remote.get(id);
+    if(!localItem){
+      if(!remoteItem)continue;
+      if(!equal(original,remoteItem))conflicts.push(id+":delete-vs-update");
+      else merged.delete(id);
+      continue;
+    }
+    if(!remoteItem){
+      if(!equal(original,localItem))conflicts.push(id+":update-vs-delete");
+      continue;
+    }
+    const keys=new Set([...Object.keys(original),...Object.keys(localItem),...Object.keys(remoteItem)]);
+    keys.delete("id");
+    const next={...remoteItem};
+    for(const key of keys){
+      const localHas=Object.prototype.hasOwnProperty.call(localItem,key);
+      const baseHas=Object.prototype.hasOwnProperty.call(original,key);
+      const remoteHas=Object.prototype.hasOwnProperty.call(remoteItem,key);
+      const localValue=localHas?localItem[key]:undefined;
+      const baseValue=baseHas?original[key]:undefined;
+      const remoteValue=remoteHas?remoteItem[key]:undefined;
+      const localChanged=localHas!==baseHas||!equal(localValue,baseValue);
+      const remoteChanged=remoteHas!==baseHas||!equal(remoteValue,baseValue);
+      if(localChanged&&remoteChanged&&(localHas!==remoteHas||!equal(localValue,remoteValue))){
+        conflicts.push(id+":"+key);
+      }else if(localChanged){
+        if(localHas)next[key]=clone(localValue);
+        else delete next[key];
+      }
+    }
+    merged.set(id,next);
+  }
+  for(const [id,item] of local){
+    if(base.has(id))continue;
+    const remoteItem=remote.get(id);
+    if(remoteItem&&!equal(remoteItem,item))conflicts.push(id+":create-collision");
+    else if(!remoteItem)merged.set(id,clone(item));
+  }
+  const baseOrder=baseObjects.map(item=>item.id);
+  const localOrder=localObjects.map(item=>item.id);
+  const remoteOrder=remoteObjects.map(item=>item.id);
+  const localCommon=localOrder.filter(id=>base.has(id));
+  const remoteCommon=remoteOrder.filter(id=>base.has(id));
+  const baseLocal=baseOrder.filter(id=>local.has(id));
+  const baseRemote=baseOrder.filter(id=>remote.has(id));
+  const localOrderChanged=!equal(localCommon,baseLocal);
+  const remoteOrderChanged=!equal(remoteCommon,baseRemote);
+  if(localOrderChanged&&remoteOrderChanged){
+    const localShared=localOrder.filter(id=>remote.has(id));
+    const remoteShared=remoteOrder.filter(id=>local.has(id));
+    if(!equal(localShared,remoteShared))conflicts.push("board:order");
+  }
+  if(conflicts.length)return {objects:remoteObjects.map(item=>clone(item)),conflicts:[...new Set(conflicts)]};
+  const preferred=localOrderChanged&&!remoteOrderChanged?localOrder:remoteOrder;
+  const orderedIds=[...preferred.filter(id=>merged.has(id)),...remoteOrder.filter(id=>merged.has(id)&&!preferred.includes(id)),...localOrder.filter(id=>merged.has(id)&&!preferred.includes(id)&&!remoteOrder.includes(id))];
+  return {objects:orderedIds.map(id=>merged.get(id)!),conflicts:[]};
+}
+
 export interface KeyValueStorage { getItem(key:string):string|null; setItem(key:string,value:string):void; removeItem(key:string):void }
 export function readPendingOperationQueue(storage:KeyValueStorage,key:string):PendingOperation[] {
   try {
