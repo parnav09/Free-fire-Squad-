@@ -86,7 +86,7 @@ export default function StratMeetLiveControls(props: Props) {
     let bufferedEvent:StratMeetBoardEvent|null=null;
     setHydrated(false);setConnection("reconnecting");
     const channel=createStratMeetChannel(client,session.id,userId,(event:StratMeetBoardEvent)=>{
-      if(!hydratedOnce){if(!bufferedEvent||event.sequence_number>bufferedEvent.sequence_number)bufferedEvent=event;return;}
+      if(!hydratedOnce){if(!bufferedEvent||event.sequence_number>bufferedEvent.sequence_number||(event.camera_sequence_number??0)>(bufferedEvent.camera_sequence_number??0))bufferedEvent=event;return;}
       if(event.camera && Number.isSafeInteger(event.camera_sequence_number) && (event.camera_sequence_number as number)>cameraSequenceRef.current){
         cameraSequenceRef.current=event.camera_sequence_number as number;
         lastRemoteCameraRef.current=JSON.stringify(event.camera);
