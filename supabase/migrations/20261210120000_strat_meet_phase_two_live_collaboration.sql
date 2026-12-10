@@ -151,6 +151,7 @@ declare v_session public.strat_meet_sessions; v_target uuid; v_request public.st
 begin
  select * into v_session from public.strat_meet_sessions where id=p_session_id and status='active' for update;
  if v_session.id is null or v_session.current_presenter_id=auth.uid() then raise exception 'handover_not_available'; end if;
+ if auth.uid()=v_session.assigned_igl_id and not exists(select 1 from public.team_members tm join public.team_settings ts on ts.team_id=tm.team_id where tm.team_id=v_session.team_id and tm.user_id=auth.uid() and tm.status='active' and ts.setting_key='igl_user_id' and ts.setting_value #>> '{}'=auth.uid()::text) then raise exception 'igl_assignment_changed' using errcode='42501'; end if;
  if auth.uid()<>v_session.owner_id and auth.uid() is distinct from v_session.assigned_igl_id then
    raise exception 'handover_request_not_authorized' using errcode='42501';
  end if;
@@ -212,7 +213,21 @@ grant execute on function public.strat_meet_end_session(uuid) to authenticated;
 drop policy if exists strat_meet_private_member_receive on realtime.messages;
 create policy strat_meet_private_member_receive on realtime.messages for select to authenticated
 using (
-  realtime.topic() ~ '^strat-meet:[0-9a-fA-F-]{36}$'
+  realtime.messages.extension in ('broadcast','presence')
+  and realtime.topic() ~ '^strat-meet:[0-9a-fA-F-]{36}
+    where s.id=split_part(realtime.topic(),':',2)::uuid and s.status='active'
+    and (exists(select 1 from public.team_members tm where tm.team_id=s.team_id and tm.user_id=auth.uid() and tm.status='active')
+      or exists(select 1 from public.teams t where t.id=s.team_id and t.owner_id=auth.uid())))
+);
+drop policy if exists strat_meet_private_presenter_send on realtime.messages;
+create policy strat_meet_private_presenter_send on realtime.messages for insert to authenticated
+with check (
+  realtime.messages.extension='broadcast'
+  and realtime.topic() ~ '^strat-meet:[0-9a-fA-F-]{36}
+    where s.id=split_part(realtime.topic(),':',2)::uuid and s.status='active'
+    and s.current_presenter_id=auth.uid() and s.presenter_lease_expires_at>now())
+);
+
   and exists(select 1 from public.strat_meet_sessions s
     where s.id=split_part(realtime.topic(),':',2)::uuid and s.status='active'
     and (exists(select 1 from public.team_members tm where tm.team_id=s.team_id and tm.user_id=auth.uid() and tm.status='active')
@@ -225,4 +240,34 @@ with check (
   and exists(select 1 from public.strat_meet_sessions s
     where s.id=split_part(realtime.topic(),':',2)::uuid and s.status='active'
     and s.current_presenter_id=auth.uid() and s.presenter_lease_expires_at>now())
+);
+
+  and exists(select 1 from public.strat_meet_sessions s
+    where s.id=split_part(realtime.topic(),':',2)::uuid and s.status='active'
+    and s.current_presenter_id=auth.uid() and s.presenter_lease_expires_at>now())
+);
+
+  and exists(select 1 from public.strat_meet_sessions s
+    where s.id=split_part(realtime.topic(),':',2)::uuid and s.status='active'
+    and (exists(select 1 from public.team_members tm where tm.team_id=s.team_id and tm.user_id=auth.uid() and tm.status='active')
+      or exists(select 1 from public.teams t where t.id=s.team_id and t.owner_id=auth.uid())))
+);
+drop policy if exists strat_meet_private_presenter_send on realtime.messages;
+create policy strat_meet_private_presenter_send on realtime.messages for insert to authenticated
+with check (
+  realtime.topic() ~ '^strat-meet:[0-9a-fA-F-]{36}$'
+  and exists(select 1 from public.strat_meet_sessions s
+    where s.id=split_part(realtime.topic(),':',2)::uuid and s.status='active'
+    and s.current_presenter_id=auth.uid() and s.presenter_lease_expires_at>now())
+);
+
+drop policy if exists strat_meet_private_member_presence on realtime.messages;
+create policy strat_meet_private_member_presence on realtime.messages for insert to authenticated
+with check (
+  realtime.messages.extension='presence'
+  and realtime.topic() ~ '^strat-meet:[0-9a-fA-F-]{36}$'
+  and exists(select 1 from public.strat_meet_sessions s
+    where s.id=split_part(realtime.topic(),':',2)::uuid and s.status='active'
+    and (exists(select 1 from public.team_members tm where tm.team_id=s.team_id and tm.user_id=auth.uid() and tm.status='active')
+      or exists(select 1 from public.teams t where t.id=s.team_id and t.owner_id=auth.uid())))
 );
