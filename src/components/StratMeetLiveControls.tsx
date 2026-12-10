@@ -70,7 +70,7 @@ export default function StratMeetLiveControls(props: Props) {
     const client=supabase;
     const refresh=()=>void loadActiveStratMeet(client,teamId).then(active=>{
       if(cancelled)return;
-      if(active){setSession(current=>current?.id===active.id&&current.current_presenter_id===active.current_presenter_id?current:active);if(active.map_id!==mapId){setNotice("Opening the active meeting map…");onOpenMap(active.map_id);}else setNotice("");}
+      if(active){setSession(current=>current?.id===active.id&&current.current_presenter_id===active.current_presenter_id&&current.presenter_lease_expires_at===active.presenter_lease_expires_at?current:active);if(active.map_id!==mapId){setNotice("Opening the active meeting map…");onOpenMap(active.map_id);}else setNotice("");}
       else setSession(null);
     }).catch(e=>{if(!cancelled)setNotice(e instanceof Error?e.message:"Could not check active meeting.");});
     refresh();
