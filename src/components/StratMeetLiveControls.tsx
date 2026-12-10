@@ -120,7 +120,7 @@ export default function StratMeetLiveControls(props: Props) {
     const loadThrough=async(base:Projection,target:number)=>{
       let current=base;
       while(current.lastSequence<target){
-        const rows=await loadStratMeetOperations(client,sessionId,current.lastSequence,500);
+        const rows=await loadStratMeetOperations(client,sessionId,current.lastSequence,500,base.generation);
         if(!rows.length)break;
         const replay=replayBoardOperations(current,rows as BoardOperation[]);
         if(replay.status==="generation_mismatch"||replay.status==="revision_conflict")throw new Error(replay.status);
