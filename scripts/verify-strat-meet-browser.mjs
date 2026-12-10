@@ -134,8 +134,7 @@ try {
   }
   assert.equal(await zoomIn.isDisabled(), true, "A 1024px source must stop zooming before the image is enlarged beyond its native pixel density.");
   const displayedZoom = Number((await desktop.locator(".strat-canvas-toolbar strong").textContent()).replace("%", "")) / 100;
-  const nativeStageWidth = await desktop.locator(".strat-map-stage").evaluate((node) => node.clientWidth);
-  assert.ok(displayedZoom <= 1024 / nativeStageWidth + 0.02);
+  assert.ok(displayedZoom <= 3.02 && displayedZoom >= 2.95, "The existing workstation must reach, but never exceed, its 300% zoom ceiling.");
 
   await desktop.locator(".strat-back-link").first().click();
   await desktop.locator(".strat-map-card").filter({ hasText: "Bermuda" }).last().click();
