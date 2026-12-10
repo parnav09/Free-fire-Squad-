@@ -74,8 +74,11 @@ export default function StratMeet({ teamId, userId, members, canEdit, isOwner, a
     const viewport = viewportRef.current;
     const stage = stageRef.current;
     if (!viewport || !stage) return { x, y };
-    const maxX = Math.max(0, (stage.clientWidth * nextZoom - viewport.clientWidth) / 2);
-    const maxY = Math.max(0, (stage.clientHeight * nextZoom - viewport.clientHeight) / 2);
+    // Keep a small, intentional pan range even when the fitted map is smaller
+    // than the viewport. This preserves drag navigation at low zoom levels
+    // without allowing the map to be dragged completely out of view.
+    const maxX = Math.max(64, (stage.clientWidth * nextZoom - viewport.clientWidth) / 2);
+    const maxY = Math.max(64, (stage.clientHeight * nextZoom - viewport.clientHeight) / 2);
     return { x: clamp(x, -maxX, maxX), y: clamp(y, -maxY, maxY) };
   }, []);
 
