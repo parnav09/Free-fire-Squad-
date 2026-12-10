@@ -182,6 +182,7 @@ export async function appendStratMeetOperation(
     boardGeneration: number;
     operationType: StratMeetOperation["operation_type"];
     objectId: string;
+    baseRevision: number;
     payload: Record<string, unknown>;
   },
 ): Promise<StratMeetOperationAck> {
