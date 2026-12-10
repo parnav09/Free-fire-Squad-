@@ -71,3 +71,27 @@ test("Players can request Presenter access and only Owner/assigned IGL can resol
  assert.match(controllerMigration,/meeting_controller_required/);
  assert.doesNotMatch(client,/eq\("target_presenter_id",userId\)/);
 });
+
+test("Premium Strat Meet controls use custom vector iconography on desktop and Android",async()=>{
+ const ui=await read("../src/components/StratMeet.tsx");
+ const css=await read("../src/components/StratMeet.css");
+ const liveCss=await read("../src/components/StratMeetLiveControls.css");
+ for(const name of ["select","pan","pin","player","text","route","draw","shape","zone","highlighter","brush","arrow","marker","image","eraser"]){
+  assert.match(ui,new RegExp(name+": \\""),"Missing vector path for "+name);
+ }
+ assert.match(ui,/function StratToolIcon/);
+ assert.match(ui,/function StratBackGlyph/);
+ assert.match(ui,/function StratMoreGlyph/);
+ assert.match(ui,/StratBackGlyph \/>/);
+ assert.match(ui,/StratToolIcon tool=\{item\}/);
+ assert.doesNotMatch(ui,/item === "select" \? "↖"|item==="highlighter"\?"▰"/,"Placeholder Unicode tool glyphs must not remain in the controls");
+ assert.match(css,/--strat-motion-panel/);
+ assert.match(css,/@media \(prefers-reduced-motion: reduce\)/);
+ assert.match(css,/\.strat-map-stage\s*\{[^}]*transition:\s*none\s*!important/s);
+ assert.match(css,/\.strat-back-glyph/);
+ assert.match(css,/\.strat-mobile-tools button/);
+ assert.match(css,/\.strat-tool-rail button/);
+ assert.match(liveCss,/@media \(prefers-reduced-motion: reduce\)/);
+ assert.match(liveCss,/\.strat-live-actions button:focus-visible/);
+});
+
