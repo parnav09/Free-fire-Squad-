@@ -77,7 +77,7 @@ test("Premium Strat Meet controls use custom vector iconography on desktop and A
  const css=await read("../src/components/StratMeet.css");
  const liveCss=await read("../src/components/StratMeetLiveControls.css");
  for(const name of ["select","pan","pin","player","text","route","draw","shape","zone","highlighter","brush","arrow","marker","image","eraser"]){
-  assert.ok(ui.includes(name + ": \\\""),"Missing vector path for "+name);
+  assert.ok(ui.includes(name + ': "'),"Missing vector path for "+name);
  }
  assert.match(ui,/function StratToolIcon/);
  assert.match(ui,/function StratBackGlyph/);
