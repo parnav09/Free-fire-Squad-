@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { projectionFromSnapshot, replayBoardOperations, enqueuePendingOperation, reconcilePendingOperations, readPendingOperationQueue, writePendingOperationQueue, removeAcceptedPendingOperations, applyOptimisticOperation } from "../src/lib/strat-meet/operations.ts";
+import { projectionFromSnapshot, replayBoardOperations, enqueuePendingOperation, reconcilePendingOperations, readPendingOperationQueue, writePendingOperationQueue, removeAcceptedPendingOperations, applyOptimisticOperation, diffBoardObjects, applyOptimisticOperations, retryDelayMs } from "../src/lib/strat-meet/operations.ts";
 const op=(sequence,revision,type,payload,id="obj")=>({session_id:"s",operation_sequence:sequence,op_id:"op"+sequence,actor_id:"u",client_id:"c",client_sequence:sequence,board_generation:1,schema_version:1,operation_type:type,object_id:id,object_revision:revision,payload,accepted_at:"2026-01-01T00:00:00Z"});
 test("legacy snapshot hydrates as checkpoint base",()=>{const snapshot=[{id:"a",kind:"pin",x:.2,y:.3,label:"A"}];const p=projectionFromSnapshot(snapshot,4,1,{a:3});assert.deepEqual(p.objects,snapshot);assert.equal(p.lastSequence,4);assert.equal(p.revisions.a,3);});
 test("ordered replay applies contiguous operations deterministically",()=>{const r=replayBoardOperations(projectionFromSnapshot([],0,1),[op(2,2,"update",{label:"B"}),op(1,1,"create",{id:"obj",kind:"pin",x:.1,y:.1,label:"A"})]);assert.equal(r.status,"complete");assert.equal(r.projection.objects[0].label,"B");});
@@ -10,3 +10,39 @@ test("generation mismatch preserves base projection",()=>{const base=projectionF
 test("object revision mismatch fails closed",()=>{const base=projectionFromSnapshot([{id:"obj",label:"A"}],0,1);const r=replayBoardOperations(base,[op(1,2,"update",{label:"B"})]);assert.equal(r.status,"revision_conflict");assert.equal(r.projection.objects[0].label,"A");});
 test("optimistic application updates the local projection",()=>{const item={operation:{...op(1,1,"create",{id:"obj",label:"Local"}),operation_sequence:undefined,object_revision:undefined,accepted_at:undefined,base_revision:0},created_at:1};const next=applyOptimisticOperation(projectionFromSnapshot([],0,1),item);assert.equal(next.objects[0].label,"Local");});
 test("pending queue persists, deduplicates, and separates stale generations",()=>{const item={operation:{...op(1,1,"update",{label:"B"}),operation_sequence:undefined,object_revision:undefined,accepted_at:undefined,base_revision:0},created_at:1};let queue=enqueuePendingOperation([],item);queue=enqueuePendingOperation(queue,item);const memory={value:"",getItem(){return this.value||null;},setItem(_k,v){this.value=v;},removeItem(){this.value="";}};writePendingOperationQueue(memory,"k",queue);const loaded=readPendingOperationQueue(memory,"k");assert.equal(loaded.length,1);assert.equal(removeAcceptedPendingOperations(loaded,new Set(["op1"])).length,0);const r=reconcilePendingOperations(loaded,new Set(),2);assert.equal(r.stale.length,1);});
+
+test("editor diff creates, patches, deletes and reorders objects deterministically",()=>{
+ const before=[{id:"a",kind:"pin",label:"A",x:.1},{id:"b",kind:"pin",label:"B",x:.2}];
+ const after=[{id:"b",kind:"pin",label:"B2",x:.3},{id:"c",kind:"pin",label:"C",x:.4}];
+ const ops=diffBoardObjects(before,after,{a:1,b:2},{sessionId:"s",actorId:"u",clientId:"c",firstClientSequence:1,boardGeneration:1,createdAt:10});
+ assert.ok(ops.some(x=>x.operation.operation_type==="delete"&&x.operation.object_id==="a"));
+ assert.ok(ops.some(x=>x.operation.operation_type==="update"&&x.operation.object_id==="b"));
+ assert.ok(ops.some(x=>x.operation.operation_type==="create"&&x.operation.object_id==="c"));
+ assert.ok(ops.every((x,i)=>x.operation.client_sequence===i+1));
+});
+test("two users can edit separate objects and replay in server sequence order",()=>{
+ const base=projectionFromSnapshot([{id:"a",label:"A"},{id:"b",label:"B"}],0,1,{a:0,b:0});
+ const opA={...op(1,1,"update",{label:"A1"},"a"),actor_id:"user-a"};
+ const opB={...op(2,1,"update",{label:"B1"},"b"),actor_id:"user-b"};
+ const r=replayBoardOperations(base,[opB,opA]);
+ assert.equal(r.status,"complete");assert.equal(r.projection.objects.find(x=>x.id==="a").label,"A1");assert.equal(r.projection.objects.find(x=>x.id==="b").label,"B1");
+});
+test("same-object concurrent stale revision is rejected without mutating projection",()=>{
+ const base=projectionFromSnapshot([{id:"a",label:"A"}],0,1,{a:0});
+ const r=replayBoardOperations(base,[op(1,1,"update",{label:"A1"},"a"),op(2,1,"update",{label:"A2"},"a")]);
+ assert.equal(r.status,"revision_conflict");assert.equal(r.projection.objects[0].label,"A");
+});
+test("reordered delivery recovers when missing sequence arrives",()=>{
+ const base=projectionFromSnapshot([{id:"a",label:"A"}],0,1,{a:0});
+ const later=op(2,2,"update",{label:"A2"},"a"), first=op(1,1,"update",{label:"A1"},"a");
+ const gap=replayBoardOperations(base,[later]);assert.equal(gap.status,"gap");
+ const recovered=replayBoardOperations(base,[later,first]);assert.equal(recovered.status,"complete");assert.equal(recovered.projection.objects[0].label,"A2");
+});
+test("pending retry uses bounded exponential backoff with jitter",()=>{
+ assert.equal(retryDelayMs(0,()=>0),375);assert.equal(retryDelayMs(0,()=>1),625);assert.ok(retryDelayMs(20,()=>.5)<=30000);
+});
+test("checkpoint projection resumes strictly after checkpoint sequence",()=>{
+ const base=projectionFromSnapshot([{id:"a",label:"A1"}],7,1,{a:1});
+ const r=replayBoardOperations(base,[op(7,1,"update",{label:"A1"},"a"),op(8,2,"update",{label:"A2"},"a")]);
+ assert.equal(r.ignored,1);assert.equal(r.projection.lastSequence,8);assert.equal(r.projection.objects[0].label,"A2");
+});
