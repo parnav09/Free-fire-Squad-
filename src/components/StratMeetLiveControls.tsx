@@ -38,7 +38,8 @@ export default function StratMeetLiveControls(props: Props) {
   const [pending,setPending]=useState<StratMeetHandoverRequest|null>(null);
   const [hydrated,setHydrated]=useState(false);
   const [operationReady,setOperationReady]=useState(false);
-  const [pendingOperationCount,setPendingOperationCount]=useState(0);\n  const [operationConflict,setOperationConflict]=useState(false);
+  const [pendingOperationCount,setPendingOperationCount]=useState(0);
+  const [operationConflict,setOperationConflict]=useState(false);
   const [clockNow,setClockNow]=useState(Date.now());
   const [selectedPresenterId,setSelectedPresenterId]=useState(userId);
   const cameraSequenceRef=useRef(0);
@@ -60,7 +61,8 @@ export default function StratMeetLiveControls(props: Props) {
   const clientSequenceRef=useRef(0);
   const boardGenerationRef=useRef(1);
   const checkpointSequenceRef=useRef(0);
-  const operationStorageKey=useMemo(()=>`squad-os:strat-meet:operations:v1:${teamId}:${userId}:${mapId}`,[teamId,userId,mapId]);\n  const recoveryStorageKey=operationStorageKey+":recovery";
+  const operationStorageKey=useMemo(()=>`squad-os:strat-meet:operations:v1:${teamId}:${userId}:${mapId}`,[teamId,userId,mapId]);
+  const recoveryStorageKey=operationStorageKey+":recovery";
   const drainPendingRef=useRef<()=>void>(()=>{});
   const connectionRef=useRef(connection);
   useEffect(()=>{connectionRef.current=connection;},[connection]);
@@ -145,7 +147,8 @@ export default function StratMeetLiveControls(props: Props) {
         confirmedProjectionRef.current=confirmed;boardGenerationRef.current=generation;checkpointSequenceRef.current=checkpoint;
         sequenceRef.current=Number(state.sequence_number)||sequenceRef.current;lastRemoteRef.current=JSON.stringify(state.snapshot??[]);
         rebuild();setPendingOperationCount(pendingOperationsRef.current.length);
-        try{writePendingOperationQueue(window.localStorage,operationStorageKey,pendingOperationsRef.current);}catch{setNotice("Pending edits remain in memory; device storage is unavailable.");}\n        if(pendingOperationsRef.current.length===0){try{window.localStorage.removeItem(recoveryStorageKey);}catch{}}
+        try{writePendingOperationQueue(window.localStorage,operationStorageKey,pendingOperationsRef.current);}catch{setNotice("Pending edits remain in memory; device storage is unavailable.");}
+        if(pendingOperationsRef.current.length===0){try{window.localStorage.removeItem(recoveryStorageKey);}catch{}}
         if(state.camera&&(Number(state.camera_sequence_number)||0)>=cameraSequenceRef.current){
           cameraSequenceRef.current=Number(state.camera_sequence_number)||0;lastRemoteCameraRef.current=JSON.stringify(state.camera);onCameraChange(state.camera);
         }
@@ -169,9 +172,14 @@ export default function StratMeetLiveControls(props: Props) {
             if(channelRef.current&&connectionRef.current==="online")await broadcastStratMeetOperation(channelRef.current,{session_id:sessionId,event_id:crypto.randomUUID(),actor_id:userId,event_type:"operation",operation:eventOperation,sent_at:new Date().toISOString()});
           }catch(error){
             const message=error instanceof Error?error.message:"Operation sync failed.";
-            if(message.includes("object_revision_conflict")||message.includes("board_generation_conflict")||message.includes("operation_ack")){setOperationConflict(true);setNotice("An edit needs conflict recovery. Your local operation remains queued.");}
-            else setNotice("Operation sync retry scheduled. Local edits remain queued.");
-            operationRetryTimerRef.current=window.setTimeout(()=>void drain(),retryDelayMs(1));break;
+            if(message.includes("object_revision_conflict")||message.includes("board_generation_conflict")||message.includes("operation_ack")){
+              setOperationConflict(true);setNotice("An edit needs conflict recovery. Your local operation remains queued; editing is paused.");
+              break;
+            }
+            const attempts=((item as PendingOperation).attempts??0)+1;
+            pendingOperationsRef.current=pendingOperationsRef.current.map(row=>row.operation.op_id===op.op_id?{...row,attempts}:row);
+            setNotice("Operation sync retry scheduled. Local edits remain queued.");
+            operationRetryTimerRef.current=window.setTimeout(()=>void drain(),retryDelayMs(attempts));break;
           }
         }
       }finally{
@@ -200,7 +208,8 @@ export default function StratMeetLiveControls(props: Props) {
       const clientKey=`squad-os:strat-meet:client:v1:${teamId}:${userId}`;
       clientIdRef.current=window.localStorage.getItem(clientKey)??crypto.randomUUID();window.localStorage.setItem(clientKey,clientIdRef.current);
       pendingOperationsRef.current=readPendingOperationQueue(window.localStorage,operationStorageKey);
-      const sequenceKey=`squad-os:strat-meet:client-seq:v1:${sessionId}:${clientIdRef.current}`;\n      clientSequenceRef.current=Math.max(Number(window.localStorage.getItem(sequenceKey))||0,pendingOperationsRef.current.reduce((max,item)=>Math.max(max,item.operation.client_sequence),0));
+      const sequenceKey=`squad-os:strat-meet:client-seq:v1:${sessionId}:${clientIdRef.current}`;
+      clientSequenceRef.current=Math.max(Number(window.localStorage.getItem(sequenceKey))||0,pendingOperationsRef.current.reduce((max,item)=>Math.max(max,item.operation.client_sequence),0));
     }catch{clientIdRef.current=crypto.randomUUID();}
     setHydrated(false);setOperationReady(false);setConnection("reconnecting");
     void sync().then(()=>void drain()).catch(error=>{if(!disposed){setNotice(error instanceof Error?error.message:"Operation hydration failed; legacy snapshot recovery remains available.");setOperationReady(false);}});
@@ -246,7 +255,8 @@ export default function StratMeetLiveControls(props: Props) {
         firstClientSequence:clientSequenceRef.current+1,boardGeneration:boardGenerationRef.current,
       });
       if(!drafts.length)return;
-      clientSequenceRef.current+=drafts.length;\n      try{window.localStorage.setItem(`squad-os:strat-meet:client-seq:v1:${session.id}:${clientIdRef.current}`,String(clientSequenceRef.current));window.localStorage.setItem(recoveryStorageKey,JSON.stringify({generation:boardGenerationRef.current,annotations:target}));}catch{}
+      clientSequenceRef.current+=drafts.length;
+      try{window.localStorage.setItem(`squad-os:strat-meet:client-seq:v1:${session.id}:${clientIdRef.current}`,String(clientSequenceRef.current));window.localStorage.setItem(recoveryStorageKey,JSON.stringify({generation:boardGenerationRef.current,annotations:target}));}catch{}
       pendingOperationsRef.current=[...pendingOperationsRef.current,...drafts];
       try{writePendingOperationQueue(window.localStorage,operationStorageKey,pendingOperationsRef.current);}
       catch{setNotice("Device storage is unavailable. Keep this meeting open until pending edits sync.");}
