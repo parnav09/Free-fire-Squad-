@@ -345,14 +345,14 @@ export default function StratMeet({ teamId, userId, members, canEdit, isOwner, a
       setRouteDraft((current) => {
         if (current.length === 0) { setStatus("Line start set · tap its end point."); return [{x,y}]; }
         const first=current[0];const item:Annotation={id:makeId(),kind:"draw",x:first.x,y:first.y,points:[first,{x,y}],label:"Line",color:objectColor,width:strokeWidth,layer:"Drawings"};
-        setAnnotations((items)=>[...items,item]);setSelectedId(item.id);setTool("select");return [];
+        commitAnnotations((items)=>[...items,item]);setSelectedId(item.id);setTool("select");return [];
       });
       return;
     } else if (tool === "marker") {
       next = { id: makeId(), kind: "marker", x, y, label: markerType.toUpperCase(), variant: markerType, color: objectColor, layer: "Markers" };
     } else if (tool === "eraser") {
       const hit = annotations.find((item) => !item.locked && Math.hypot(item.x-x,item.y-y)<.035);
-      if (hit) setAnnotations((items)=>items.filter((item)=>item.id!==hit.id));
+      if (hit) commitAnnotations((items)=>items.filter((item)=>item.id!==hit.id));
       return;
     } else if (tool === "player") {
       if (!selectedPlayer) {
@@ -371,7 +371,7 @@ export default function StratMeet({ teamId, userId, members, canEdit, isOwner, a
     } else {
       next = { id: makeId(), kind: "pin", x, y, label: pinType, pinType };
     }
-    setAnnotations((current) => [...current, next]);
+    commitAnnotations((current) => [...current, next]);
     setSelectedId(next.id);
     if (next.kind === "player") setPlayerLabelVisibleId(next.id);
     // Pin-only focus behavior: keep the newly placed pin centered in the viewport.
@@ -398,7 +398,7 @@ export default function StratMeet({ teamId, userId, members, canEdit, isOwner, a
     if (!bounds || bounds.width === 0 || bounds.height === 0) return;
     const nextX=clamp((event.clientX-bounds.left)/bounds.width,0,1);
     const nextY=clamp((event.clientY-bounds.top)/bounds.height,0,1);
-    setAnnotations((current) => current.map((item) => {
+    commitAnnotations((current) => current.map((item) => {
       if(item.id!==id||item.locked)return item;
       const dx=nextX-item.x,dy=nextY-item.y;
       return {...item,x:nextX,y:nextY,points:item.points?.map((point)=>({x:clamp(point.x+dx,0,1),y:clamp(point.y+dy,0,1)}))};
@@ -506,7 +506,7 @@ export default function StratMeet({ teamId, userId, members, canEdit, isOwner, a
 
   const clearCurrentMap = () => {
     if (!canEditCanvas) return;
-    setAnnotations([]);
+    commitAnnotations(() => []);
     setSelectedId(null);
     setClearConfirmOpen(false);
     setStatus("This map is clear. The change will be saved automatically.");
