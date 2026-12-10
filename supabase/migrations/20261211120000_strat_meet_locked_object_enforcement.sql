@@ -67,8 +67,8 @@ begin
   select coalesce(
     (
       select case
-        when o.operation_type in ('create','restore') then coalesce((o.payload->>'locked')::boolean,false)
-        else coalesce((o.payload->>'locked')::boolean,false)
+        when jsonb_typeof(o.payload->'locked')='boolean' then (o.payload->>'locked')::boolean
+        else false
       end
       from public.strat_meet_operations o
       where o.session_id=p_session_id
