@@ -345,8 +345,6 @@ export default function StratMeet({ teamId, userId, members, canEdit, isOwner, a
       return;
     } else if (tool === "marker") {
       next = { id: makeId(), kind: "marker", x, y, label: markerType.toUpperCase(), variant: markerType, color: objectColor, layer: "Markers" };
-    } else if (tool === "draw") {
-      next = { id: makeId(), kind: "draw", x, y, points: [{x,y}], label: "Drawing", color: objectColor, width: strokeWidth, layer: "Drawings" };
     } else if (tool === "eraser") {
       const hit = annotations.find((item) => !item.locked && Math.hypot(item.x-x,item.y-y)<.035);
       if (hit) setAnnotations((items)=>items.filter((item)=>item.id!==hit.id));
