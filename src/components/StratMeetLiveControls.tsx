@@ -198,10 +198,11 @@ export default function StratMeetLiveControls(props: Props) {
     if(!session||session.map_id!==mapId||!isPresenter||!hydrated||!supabase)return;
     const serialized=JSON.stringify(camera);
     if(serialized===lastRemoteCameraRef.current)return;
+    const client=supabase;
     const nextSequence=cameraSequenceRef.current+1;
     const timer=window.setTimeout(async()=>{
       try{
-        const state=await commitStratMeetCamera(supabase,session.id,camera,nextSequence);
+        const state=await commitStratMeetCamera(client,session.id,camera,nextSequence);
         cameraSequenceRef.current=Number(state.camera_sequence_number)||nextSequence;
         lastRemoteCameraRef.current=JSON.stringify(camera);
         if(channelRef.current&&connection==="online"){
@@ -219,9 +220,10 @@ export default function StratMeetLiveControls(props: Props) {
 
   useEffect(()=>{
     if(!session||session.map_id!==mapId||isPresenter||!supabase)return;
+    const client=supabase;
     const timer=window.setInterval(()=>{
       if(new Date(session.presenter_lease_expires_at).getTime()>Date.now())return;
-      void failoverStratMeetToSelf(supabase,session.id).then(setSession).catch(()=>{});
+      void failoverStratMeetToSelf(client,session.id).then(setSession).catch(()=>{});
     },5000);
     return()=>window.clearInterval(timer);
   },[session?.id,session?.map_id,session?.presenter_lease_expires_at,mapId,isPresenter]);
