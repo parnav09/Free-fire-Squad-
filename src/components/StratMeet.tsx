@@ -55,6 +55,7 @@ export default function StratMeet({ teamId, userId, members, canEdit, isOwner, a
   const handleStratMeetPresenterState = useCallback((active: boolean, presenter: boolean, mapMatches: boolean) => { setLiveMeetingActive(active); setIsLivePresenter(presenter); setLiveMapMatches(mapMatches); }, []);
   const [drag, setDrag] = useState<{ id: string; pointerId: number } | null>(null);
   const [pan, setPan] = useState<{ pointerId: number; x: number; y: number; offsetX: number; offsetY: number } | null>(null);
+  const panRef = useRef<{ pointerId: number; x: number; y: number; offsetX: number; offsetY: number } | null>(null);
   const pointersRef = useRef(new Map<number, { x: number; y: number }>());
   const pinchRef = useRef<{ distance: number; zoom: number; offsetX: number; offsetY: number; centerX: number; centerY: number } | null>(null);
   const touchTapRef = useRef<{ pointerId: number; x: number; y: number } | null>(null);
@@ -373,11 +374,14 @@ export default function StratMeet({ teamId, userId, members, canEdit, isOwner, a
                     centerX: (points[0].x + points[1].x) / 2,
                     centerY: (points[0].y + points[1].y) / 2,
                   };
+                  panRef.current = null;
                   setPan(null);
                   return;
                 }
                 if (tool === "pan") {
-                  setPan({ pointerId: event.pointerId, x: event.clientX, y: event.clientY, offsetX: offset.x, offsetY: offset.y });
+                  const nextPan = { pointerId: event.pointerId, x: event.clientX, y: event.clientY, offsetX: offset.x, offsetY: offset.y };
+                  panRef.current = nextPan;
+                  setPan(nextPan);
                   return;
                 }
                 if (!canEditCanvas) return;
@@ -410,8 +414,9 @@ export default function StratMeet({ teamId, userId, members, canEdit, isOwner, a
                   }
                   return;
                 }
-                if (pan?.pointerId === event.pointerId) {
-                  const nextOffset = clampOffset(pan.offsetX + event.clientX - pan.x, pan.offsetY + event.clientY - pan.y, zoom);
+                const activePan = panRef.current;
+                if (activePan?.pointerId === event.pointerId) {
+                  const nextOffset = clampOffset(activePan.offsetX + event.clientX - activePan.x, activePan.offsetY + event.clientY - activePan.y, zoom);
                   setOffset(nextOffset);
                 }
               }}
@@ -428,12 +433,13 @@ export default function StratMeet({ teamId, userId, members, canEdit, isOwner, a
                 if (touchTap?.pointerId === event.pointerId) touchTapRef.current = null;
                 pointersRef.current.delete(event.pointerId);
                 if (pointersRef.current.size < 2) pinchRef.current = null;
-                if (pan?.pointerId === event.pointerId) setPan(null);
+                if (panRef.current?.pointerId === event.pointerId) { panRef.current = null; setPan(null); }
               }}
               onPointerCancel={(event) => {
                 pointersRef.current.delete(event.pointerId);
                 if (touchTapRef.current?.pointerId === event.pointerId) touchTapRef.current = null;
                 pinchRef.current = null;
+                panRef.current = null;
                 setPan(null);
               }}
             >
