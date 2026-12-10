@@ -61,7 +61,7 @@ export default function StratMeet({ teamId, userId, members, canEdit, isOwner, a
   const [pinType, setPinType] = useState<"PLAN" | "HOLD" | "DANGER">("PLAN");
   const [selectedPlayerId, setSelectedPlayerId] = useState("");
   const [textDraft, setTextDraft] = useState("");
-  const [routeDraft, setRouteDraft] = useState<{x:number;y:number}[]>([]);
+  const [routeDraft, setRouteDraft] = useState<{x:number;y:number}[]>([]);\n  const [shapeDraft, setShapeDraft] = useState<{x:number;y:number}[]>([]);
   const [objectColor, setObjectColor] = useState("#72d8ee");
   const [shapeType, setShapeType] = useState("circle");
   const [zoneType, setZoneType] = useState("hold");
@@ -308,7 +308,20 @@ export default function StratMeet({ teamId, userId, members, canEdit, isOwner, a
       });
       return;
     } else if (tool === "shape" || tool === "zone") {
-      next = { id: makeId(), kind: tool, x, y, points: [{x,y},{x,y}], shape: tool === "zone" ? zoneType : shapeType, label: tool === "zone" ? zoneType.toUpperCase() : shapeType, color: objectColor, fill: fillColor, opacity: .2, width: strokeWidth, layer: tool === "zone" ? "Zones" : "Shapes" };
+      setShapeDraft((current) => {
+        if (current.length === 0) { setStatus("Start point set · tap the opposite corner to size this object."); return [{x,y}]; }
+        const first=current[0];
+        const item:Annotation={id:makeId(),kind:tool,x:first.x,y:first.y,points:[first,{x,y}],shape:tool==="zone"?zoneType:shapeType,label:tool==="zone"?zoneType.toUpperCase():shapeType,color:objectColor,fill:fillColor,opacity:.2,width:strokeWidth,layer:tool==="zone"?"Zones":"Shapes"};
+        setAnnotations((items)=>[...items,item]);setSelectedId(item.id);setTool("select");return [];
+      });
+      return;
+    } else if (tool === "draw") {
+      setRouteDraft((current) => {
+        if (current.length === 0) { setStatus("Line start set · tap its end point."); return [{x,y}]; }
+        const first=current[0];const item:Annotation={id:makeId(),kind:"draw",x:first.x,y:first.y,points:[first,{x,y}],label:"Line",color:objectColor,width:strokeWidth,layer:"Drawings"};
+        setAnnotations((items)=>[...items,item]);setSelectedId(item.id);setTool("select");return [];
+      });
+      return;
     } else if (tool === "marker") {
       next = { id: makeId(), kind: "marker", x, y, label: markerType.toUpperCase(), variant: markerType, color: objectColor, layer: "Markers" };
     } else if (tool === "draw") {
@@ -548,8 +561,8 @@ export default function StratMeet({ teamId, userId, members, canEdit, isOwner, a
           <button type="button" className={tool === "text" ? "active" : ""} onClick={() => setTool("text")} title="Add text">T<small>Text</small></button>
           <button type="button" className={tool === "route" ? "active" : ""} onClick={() => { setRouteDraft([]); setTool("route"); }} title="Draw route">➜<small>Route</small></button>
           <button type="button" className={tool === "draw" ? "active" : ""} onClick={() => setTool("draw")} title="Draw">✎<small>Draw</small></button>
-          <button type="button" className={tool === "shape" ? "active" : ""} onClick={() => setTool("shape")} title="Shape">◇<small>Shape</small></button>
-          <button type="button" className={tool === "zone" ? "active" : ""} onClick={() => setTool("zone")} title="Tactical zone">⬡<small>Zone</small></button>
+          <button type="button" className={tool === "shape" ? "active" : ""} onClick={() => { setShapeDraft([]); setTool("shape"); }} title="Shape">◇<small>Shape</small></button>
+          <button type="button" className={tool === "zone" ? "active" : ""} onClick={() => { setShapeDraft([]); setTool("zone"); }} title="Tactical zone">⬡<small>Zone</small></button>
           <button type="button" className={tool === "marker" ? "active" : ""} onClick={() => setTool("marker")} title="Marker">⌖<small>Marker</small></button>
           <button type="button" className={tool === "eraser" ? "active" : ""} onClick={() => setTool("eraser")} title="Erase">⌫<small>Eraser</small></button>
         </aside>
