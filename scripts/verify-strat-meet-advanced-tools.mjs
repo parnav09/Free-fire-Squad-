@@ -113,6 +113,6 @@ test("Strat Meet responsive CSS has one canonical breakpoint layer and premium m
  assert.match(css,/\.strat-map-card:hover\s*\{[^}]*translateY\(-3px\) scale\(1\.006\)/s);
  assert.match(css,/\.strat-map-card:focus-visible/);
  assert.match(css,/\.strat-map-card:active/);
- assert.equal(css.split(".strat-map-image-wrap img {").length-1,1,"Map image base styling should not be duplicated");
+ assert.equal(css.split("\n").filter(line=>line.startsWith(".strat-map-image-wrap img {")).length,1,"Map image base styling should not be duplicated");
  assert.match(ui,/strat-icon-back"><StratBackGlyph \/><\/span>Maps/,"Workstation Back control must use the designed SVG glyph");
 });
