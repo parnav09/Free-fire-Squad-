@@ -30,8 +30,8 @@ for select to authenticated
 using (
   user_id=(select auth.uid())
   and (
-    exists(select 1 from public.teams t where t.id=team_id and t.owner_id=(select auth.uid()))
-    or exists(select 1 from public.team_members tm where tm.team_id=team_id and tm.user_id=(select auth.uid()) and tm.status='active')
+    exists(select 1 from public.teams t where t.id=strat_meet_drafts.team_id and t.owner_id=(select auth.uid()))
+    or exists(select 1 from public.team_members tm where tm.team_id=strat_meet_drafts.team_id and tm.user_id=(select auth.uid()) and tm.status='active')
   )
 );
 
@@ -41,8 +41,8 @@ for insert to authenticated
 with check (
   user_id=(select auth.uid())
   and (
-    exists(select 1 from public.teams t where t.id=team_id and t.owner_id=(select auth.uid()))
-    or exists(select 1 from public.team_members tm where tm.team_id=team_id and tm.user_id=(select auth.uid()) and tm.status='active')
+    exists(select 1 from public.teams t where t.id=strat_meet_drafts.team_id and t.owner_id=(select auth.uid()))
+    or exists(select 1 from public.team_members tm where tm.team_id=strat_meet_drafts.team_id and tm.user_id=(select auth.uid()) and tm.status='active')
   )
 );
 
@@ -52,15 +52,15 @@ for update to authenticated
 using (
   user_id=(select auth.uid())
   and (
-    exists(select 1 from public.teams t where t.id=team_id and t.owner_id=(select auth.uid()))
-    or exists(select 1 from public.team_members tm where tm.team_id=team_id and tm.user_id=(select auth.uid()) and tm.status='active')
+    exists(select 1 from public.teams t where t.id=strat_meet_drafts.team_id and t.owner_id=(select auth.uid()))
+    or exists(select 1 from public.team_members tm where tm.team_id=strat_meet_drafts.team_id and tm.user_id=(select auth.uid()) and tm.status='active')
   )
 )
 with check (
   user_id=(select auth.uid())
   and (
-    exists(select 1 from public.teams t where t.id=team_id and t.owner_id=(select auth.uid()))
-    or exists(select 1 from public.team_members tm where tm.team_id=team_id and tm.user_id=(select auth.uid()) and tm.status='active')
+    exists(select 1 from public.teams t where t.id=strat_meet_drafts.team_id and t.owner_id=(select auth.uid()))
+    or exists(select 1 from public.team_members tm where tm.team_id=strat_meet_drafts.team_id and tm.user_id=(select auth.uid()) and tm.status='active')
   )
 );
 
@@ -70,7 +70,7 @@ for delete to authenticated
 using (
   user_id=(select auth.uid())
   and (
-    exists(select 1 from public.teams t where t.id=team_id and t.owner_id=(select auth.uid()))
-    or exists(select 1 from public.team_members tm where tm.team_id=team_id and tm.user_id=(select auth.uid()) and tm.status='active')
+    exists(select 1 from public.teams t where t.id=strat_meet_drafts.team_id and t.owner_id=(select auth.uid()))
+    or exists(select 1 from public.team_members tm where tm.team_id=strat_meet_drafts.team_id and tm.user_id=(select auth.uid()) and tm.status='active')
   )
 );
