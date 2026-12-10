@@ -534,10 +534,10 @@ export default function StratMeet({ teamId, userId, members, canEdit, isOwner, a
   }, [shapeDraft, objectColor, fillColor, strokeWidth, tool, zoneType]);
 
   const groupSelected = () => { if (selectedIds.length < 2) return; const groupId=makeId(); commitAnnotations((items)=>items.map((item)=>selectedIds.includes(item.id)&&!item.locked?{...item,groupId}:item)); setStatus("Selected objects grouped."); };
-  const ungroupSelected = () => { const groups=new Set(annotations.filter((item)=>selectedIds.includes(item.id)&&item.groupId).map((item)=>item.groupId)); if(!groups.size)return; commitAnnotations((items)=>items.map((item)=>groups.has(item.groupId)?{...item,groupId:undefined}:item)); setStatus("Group released."); };
+  const ungroupSelected = () => { const groups=new Set(annotations.filter((item)=>selectedIds.includes(item.id)&&item.groupId&&!item.locked).map((item)=>item.groupId)); if(!groups.size)return; commitAnnotations((items)=>items.map((item)=>groups.has(item.groupId)&&!item.locked?{...item,groupId:undefined}:item)); setStatus("Unlocked group members released."); };
   const alignSelected = (axis:"x"|"y",edge:"start"|"center"|"end") => { const picked=annotations.filter((item)=>selectedIds.includes(item.id)&&!item.locked);if(picked.length<2)return;const values=picked.map((item)=>item[axis]);const target=edge==="start"?Math.min(...values):edge==="end"?Math.max(...values):(Math.min(...values)+Math.max(...values))/2;commitAnnotations((items)=>items.map((item)=>selectedIds.includes(item.id)&&!item.locked?{...item,[axis]:target}:item)); };
   const distributeSelected = (axis:"x"|"y") => { const picked=annotations.filter((item)=>selectedIds.includes(item.id)&&!item.locked).sort((a,b)=>a[axis]-b[axis]);if(picked.length<3)return;const start=picked[0][axis],step=(picked[picked.length-1][axis]-start)/(picked.length-1),positions=new Map(picked.map((item,index)=>[item.id,start+step*index]));commitAnnotations((items)=>items.map((item)=>positions.has(item.id)?{...item,[axis]:positions.get(item.id)!}:item)); };
-  const moveSelectedStack = (direction:-1|1) => { if(!selectedIds.length)return;commitAnnotations((items)=>{const next=[...items],picked=new Set(selectedIds);if(direction>0){for(let i=next.length-2;i>=0;i--)if(picked.has(next[i].id)&&!picked.has(next[i+1].id))[next[i],next[i+1]]=[next[i+1],next[i]];}else{for(let i=1;i<next.length;i++)if(picked.has(next[i].id)&&!picked.has(next[i-1].id))[next[i],next[i-1]]=[next[i-1],next[i]];}return next;}); };
+  const moveSelectedStack = (direction:-1|1) => { const movable=annotations.filter(item=>selectedIds.includes(item.id)&&!item.locked).map(item=>item.id);if(!movable.length)return;commitAnnotations((items)=>{const next=[...items],picked=new Set(movable);if(direction>0){for(let i=next.length-2;i>=0;i--)if(picked.has(next[i].id)&&!picked.has(next[i+1].id))[next[i],next[i+1]]=[next[i+1],next[i]];}else{for(let i=1;i<next.length;i++)if(picked.has(next[i].id)&&!picked.has(next[i-1].id))[next[i],next[i-1]]=[next[i-1],next[i]];}return next;}); };
   const rotateSelected = (degrees:number) => { if(!selectedIds.length)return;commitAnnotations((items)=>items.map((item)=>selectedIds.includes(item.id)&&!item.locked?{...item,rotation:((Number(item.rotation??0)+degrees)%360+360)%360}:item)); };
   const moveLayerStack = (layer:string,direction:-1|1) => { const names=Array.from(new Set(annotations.map((item)=>item.layer??"Objects")));const i=names.indexOf(layer),n=i+direction;if(i<0||n<0||n>=names.length)return;[names[i],names[n]]=[names[n],names[i]];const rank=new Map(names.map((name,index)=>[name,index]));commitAnnotations((items)=>items.map((item,index)=>({item,index})).sort((a,b)=>(rank.get(a.item.layer??"Objects")??0)-(rank.get(b.item.layer??"Objects")??0)||a.index-b.index).map((entry)=>entry.item)); };
 
@@ -938,7 +938,6 @@ export default function StratMeet({ teamId, userId, members, canEdit, isOwner, a
               ref={stageRef}
               style={{ transform: `translate(${offset.x}px, ${offset.y}px) scale(${zoom})` }}
               onPointerDown={(event) => {
-                if (liveMeetingActive && !isLivePresenter) return;
                 const isCanvasBackground = event.target === event.currentTarget || event.target === imageRef.current;
                 if (!isCanvasBackground) return;
                 // Right-click is reserved for the in-board context interaction; it must never start a pan.
@@ -961,6 +960,13 @@ export default function StratMeet({ teamId, userId, members, canEdit, isOwner, a
                 }
                 const forcePan = event.pointerType === "mouse" &&
                   (event.button === 1 || (event.button === 0 && spacePanRef.current));
+                if(tool==="select"&&isCanvasBackground&&!forcePan){
+                  const bounds=stageRef.current?.getBoundingClientRect();
+                  const point=bounds&&bounds.width>0&&bounds.height>0?{x:clamp((event.clientX-bounds.left)/bounds.width,0,1),y:clamp((event.clientY-bounds.top)/bounds.height,0,1)}:null;
+                  const hit=point?findTopmostHit(annotations.filter(item=>layerVisibility[item.layer??"Objects"]!==false),point,.035/zoom,true):null;
+                  if(hit){beginAnnotationDrag(hit.id,event);return;}
+                  if(!event.shiftKey&&!multiSelectMode){setSelectedId(null);setSelectedIds([]);}
+                }
                 if (forcePan || tool === "pan" || (tool === "select" && isCanvasBackground)) {
                   event.preventDefault();
                   const nextPan = { pointerId: event.pointerId, x: event.clientX, y: event.clientY, offsetX: offset.x, offsetY: offset.y };
@@ -1061,7 +1067,7 @@ export default function StratMeet({ teamId, userId, members, canEdit, isOwner, a
               <img ref={imageRef} src={map.src} alt={map.name + " original full map"} draggable={false} onLoad={() => { setMapImageReady(true); setStatus(""); const nextLimit = calculateMaxZoom(); setMaxZoom(nextLimit); setZoom((current) => Math.min(current, nextLimit)); }} onError={() => { setMapImageReady(false); setStatus("This map image could not be loaded. Saved annotations are being kept safely."); }}/>
               {mapImageReady && hydratedMapKey === draftKey(teamId, userId, map.id) && <div className="strat-annotation-layer">
                 <svg aria-label="Tactical routes and zones" viewBox="0 0 1000 1000" preserveAspectRatio="none" style={{position:"absolute",inset:0,width:"100%",height:"100%",overflow:"visible",pointerEvents:"none"}}><defs><marker id="strat-route-arrow" markerWidth="8" markerHeight="8" refX="6" refY="3" orient="auto"><path d="M0,0 L0,6 L7,3 z" fill="#72d8ee"/></marker></defs>
-                  {annotations.filter((item)=>layerVisibility[item.layer??"Objects"]!==false&&["route","draw","shape","zone"].includes(item.kind)).map((item)=><g key={item.id} transform={item.rotation ? "rotate(" + item.rotation + " " + item.x*1000 + " " + item.y*1000 + ")" : undefined} style={{pointerEvents:"auto",cursor:item.locked?"not-allowed":"move"}} onPointerDown={(event)=>{if(event.pointerType==="mouse"&&event.button!==0)return;event.stopPropagation();setSelectedId(item.id);if(event.shiftKey||multiSelectMode){setSelectedIds((current)=>current.includes(item.id)?current.filter((id)=>id!==item.id):[...current,item.id]);}else{setSelectedIds([item.id]);}if(canEditCanvas&&!item.locked&&tool==="select"){event.currentTarget.setPointerCapture(event.pointerId);beginAnnotationDrag(item.id,event);}}} onClick={()=>setSelectedId(item.id)}>
+                  {annotations.filter((item)=>layerVisibility[item.layer??"Objects"]!==false&&["route","draw","shape","zone"].includes(item.kind)).map((item)=><g key={item.id} transform={item.rotation ? "rotate(" + item.rotation + " " + item.x*1000 + " " + item.y*1000 + ")" : undefined} style={{pointerEvents:"auto",cursor:item.locked?"not-allowed":"move"}} onPointerDown={(event)=>{if(event.pointerType==="mouse"&&event.button!==0)return;event.stopPropagation();if(tool!=="select")return;if(canEditCanvas&&!item.locked)event.currentTarget.setPointerCapture(event.pointerId);beginAnnotationDrag(item.id,event);}} onClick={()=>{setSelectedId(item.id);setSelectedIds(current=>current.includes(item.id)?current:[item.id]);}}>
                     {item.kind==="route"||item.kind==="draw" ? <path d={(()=>{const pts=item.points??[];if(!pts.length)return "";const first=pts[0];let d="M "+(first.x*1000)+" "+(first.y*1000);for(let i=1;i<pts.length;i++){const a=pts[i-1],b=pts[i];if(item.variant==="orthogonal")d+=" L "+(b.x*1000)+" "+(a.y*1000)+" L "+(b.x*1000)+" "+(b.y*1000);else if(item.variant==="curved")d+=" Q "+((a.x+b.x)*500)+" "+((a.y+b.y)*500-22)+" "+(b.x*1000)+" "+(b.y*1000);else d+=" L "+(b.x*1000)+" "+(b.y*1000);}return d;})()} fill="none" stroke={item.color??"#72d8ee"} strokeWidth={item.width??3} strokeOpacity={item.opacity??1} strokeLinecap="round" strokeLinejoin="round" strokeDasharray={item.dash==="dashed"?"12 8":item.dash==="dotted"?"2 8":item.dash==="dash-dot"?"12 6 2 6":undefined} markerEnd={item.kind==="route"&&item.arrowhead!==false?"url(#strat-route-arrow)":undefined}/> :
                     item.shape==="rectangle"||item.shape==="rounded-rectangle" ? <rect x={Math.min(item.points?.[0]?.x??item.x,item.points?.[1]?.x??item.x)*1000} y={Math.min(item.points?.[0]?.y??item.y,item.points?.[1]?.y??item.y)*1000} width={Math.abs((item.points?.[1]?.x??item.x)-(item.points?.[0]?.x??item.x))*1000} height={Math.abs((item.points?.[1]?.y??item.y)-(item.points?.[0]?.y??item.y))*1000} rx={item.shape==="rounded-rectangle"?12:0} fill={item.fill??"#72d8ee"} fillOpacity={item.opacity??.2} stroke={item.color??"#72d8ee"} strokeWidth={item.width??3}/> :
                     item.shape==="polygon" ? <polygon points={(item.points??[]).map((point)=>String(point.x*1000)+","+String(point.y*1000)).join(" ")} fill={item.fill??"#72d8ee"} fillOpacity={item.opacity??.2} stroke={item.color??"#72d8ee"} strokeWidth={item.width??3}/> :
@@ -1073,18 +1079,15 @@ export default function StratMeet({ teamId, userId, members, canEdit, isOwner, a
                   <button
                     type="button"
                     key={item.id}
-                    className={`strat-annotation strat-annotation-${item.kind} ${item.kind === "pin" ? "pin-" + (item.pinType ?? "PLAN").toLowerCase() : ""} ${selectedId === item.id ? "is-selected" : ""}`}
+                    className={`strat-annotation strat-annotation-${item.kind} ${item.kind === "pin" ? "pin-" + (item.pinType ?? "PLAN").toLowerCase() : ""} ${selectedIds.includes(item.id) || selectedId === item.id ? "is-selected" : ""}`}
                     style={{ left: `${item.x * 100}%`, top: `${item.y * 100}%`, transform: `translate(-50%, -50%) rotate(${item.rotation ?? 0}deg) scale(${((item.kind === "player" || item.kind === "image") ? item.size ?? 1 : 1) / zoom})` }}
                     aria-label={item.kind === "player" ? "Player " + item.label : item.kind === "pin" ? (item.pinType ?? "PLAN") + " marker" : item.label}
                     title={item.kind === "player" ? item.label : item.kind === "pin" ? (item.pinType ?? "PLAN") + " marker" : item.label}
                     onPointerDown={(event) => {
                       if (event.pointerType === "mouse" && event.button !== 0) return;
                       event.stopPropagation();
-                      if (!canEditCanvas || tool !== "select") return;
-                      event.currentTarget.setPointerCapture(event.pointerId);
-                      setSelectedId(item.id);
-                      if (event.shiftKey || multiSelectMode) setSelectedIds((current)=>current.includes(item.id)?current.filter((id)=>id!==item.id):[...current,item.id]);
-                      else setSelectedIds([item.id]);
+                      if (tool !== "select") return;
+                      if (canEditCanvas&&!item.locked)event.currentTarget.setPointerCapture(event.pointerId);
                       if (item.kind === "player") setPlayerLabelVisibleId(item.id);
                       beginAnnotationDrag(item.id,event);
                     }}
@@ -1137,7 +1140,7 @@ export default function StratMeet({ teamId, userId, members, canEdit, isOwner, a
             <button type="button" className="strat-delete-button" onClick={removeSelected}>Remove item</button>
           </div>}
           {!selected && <div className="strat-empty-properties"><span>⌖</span><p>Select a tool, then tap the map to add a marker.</p></div>}
-          <div className="strat-layer-manager"><strong>LAYERS</strong>{Array.from(new Set(annotations.map((item)=>item.layer??"Objects"))).map((layer)=><div key={layer}><button type="button" aria-label={(layerVisibility[layer]===false?"Show ":"Hide ")+layer} onClick={()=>setLayerVisibility((current)=>({...current,[layer]:current[layer]===false?true:false}))}><StratActionGlyph name={layerVisibility[layer]===false?"layer-hidden":"layer-visible"} /></button><span>{layer}</span><small>{annotations.filter((item)=>(item.layer??"Objects")===layer).length}</small><button type="button" aria-label={"Move " + layer + " up"} onClick={()=>moveLayerStack(layer,-1)}><StratActionGlyph name="up" /></button><button type="button" aria-label={"Move " + layer + " down"} onClick={()=>moveLayerStack(layer,1)}><StratActionGlyph name="down" /></button></div>)}</div>
+          <div className="strat-layer-manager"><strong>LAYERS</strong>{Array.from(new Set(annotations.map((item)=>item.layer??"Objects"))).map((layer)=><div key={layer}><button type="button" aria-label={(layerVisibility[layer]===false?"Show ":"Hide ")+layer} onClick={()=>setLayerVisibility((current)=>({...current,[layer]:current[layer]===false?true:false}))}><StratActionGlyph name={layerVisibility[layer]===false?"layer-hidden":"layer-visible"} /></button><button type="button" className="strat-layer-select" aria-label={"Select all objects in "+layer} onClick={()=>{const ids=annotations.filter(item=>(item.layer??"Objects")===layer&&layerVisibility[layer]!==false).map(item=>item.id);setSelectedIds(ids);setSelectedId(ids.at(-1)??null);setStatus(ids.length?`${ids.length} objects selected from ${layer}.`:`No visible objects in ${layer}.`);}}>{layer}</button><small>{annotations.filter((item)=>(item.layer??"Objects")===layer).length}</small><button type="button" aria-label={"Move " + layer + " up"} onClick={()=>moveLayerStack(layer,-1)}><StratActionGlyph name="up" /></button><button type="button" aria-label={"Move " + layer + " down"} onClick={()=>moveLayerStack(layer,1)}><StratActionGlyph name="down" /></button></div>)}</div>
           <div className="strat-panel-foot"><span>{annotations.length} items</span><span>Saved on this device</span></div>
         </aside>
       </div>
