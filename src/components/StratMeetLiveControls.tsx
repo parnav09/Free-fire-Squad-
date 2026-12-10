@@ -216,7 +216,7 @@ export default function StratMeetLiveControls(props: Props) {
             if(channelRef.current&&connectionRef.current==="online")await broadcastStratMeetOperation(channelRef.current,{session_id:sessionId,event_id:crypto.randomUUID(),actor_id:userId,event_type:"operation",operation:eventOperation,sent_at:new Date().toISOString()});
           }catch(error){
             const message=error instanceof Error?error.message:"Operation sync failed.";
-            if(message.includes("object_revision_conflict")||message.includes("board_generation_conflict")||message.includes("operation_ack")){
+            if(["object_revision_conflict","board_generation_conflict","operation_ack","board_operation_invalid","board_operation_patch_invalid","board_edit_not_authorized","client_sequence_reuse","operation_id_reuse","meeting_not_active"].some(code=>message.includes(code))){
               setOperationConflict(true);setNotice("An edit needs conflict recovery. Your local operation remains queued; editing is paused.");
               break;
             }
