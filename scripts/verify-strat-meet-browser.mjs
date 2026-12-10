@@ -175,13 +175,17 @@ try {
   assert.ok(lockedAfter && Math.abs(lockedAfter.x - lockedBefore.x) < 2 && Math.abs(lockedAfter.y - lockedBefore.y) < 2, "Locked objects must not move from pointer drag.");
   await desktop.locator(".strat-map-viewport").focus();
   await desktop.keyboard.press("Control+z");
-  await desktop.getByRole("button", { name: "Lock selected" }).waitFor();
+  await desktop.getByRole("button", { name: "Lock" }).waitFor();
   await desktop.keyboard.press("Control+z");
   assert.equal(await desktop.locator(".strat-annotation").count(), 3, "Undo must remove the duplicate set without affecting original objects.");
   await desktop.keyboard.press("Control+y");
   assert.equal(await desktop.locator(".strat-annotation").count(), 6, "Redo must restore the duplicate set.");
   await desktop.keyboard.press("Control+y");
-  await desktop.getByRole("button", { name: "Unlock all" }).waitFor();
+  await desktop.waitForFunction((key) => {
+    const saved=JSON.parse(localStorage.getItem(key)||"{}");
+    const rows=Array.isArray(saved)?saved:saved.annotations;
+    return Array.isArray(rows)&&rows.filter(item=>item.label.endsWith(" copy")&&item.locked).length===3;
+  },draftKey);
   await desktop.keyboard.press("Control+z");
   await desktop.keyboard.press("Control+z");
   assert.equal(await desktop.locator(".strat-annotation").count(), 3, "Undo after redo must return to the original object set.");
