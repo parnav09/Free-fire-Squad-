@@ -936,7 +936,7 @@ export default function StratMeet({ teamId, userId, members, canEdit, isOwner, a
           {(["highlighter","brush","arrow","marker","image","eraser"] as Tool[]).map((item)=><button type="button" key={item} className={tool===item?"active":""} onClick={()=>{setTool(item);setMoreToolsOpen(false);if(item==="arrow")setRouteDraft([]);}}><StratToolIcon tool={item} /><small>{item}</small></button>)}
         </div>}
         <div className="strat-canvas-column">
-          <div className="strat-canvas-toolbar" onWheel={(event) => { if (liveMeetingActive && !canEditLiveBoard) return; event.preventDefault(); const factor = Math.exp(-event.deltaY * 0.0015); zoomAt(clamp(zoom * factor, 1, maxZoom), event.clientX, event.clientY); }}>
+          <div className="strat-canvas-toolbar" onWheel={(event) => { event.preventDefault(); const factor = Math.exp(-event.deltaY * 0.0015); zoomAt(clamp(zoom * factor, 1, maxZoom), event.clientX, event.clientY); }}>
             <span>{liveMeetingActive && !canEditLiveBoard ? "Following the active Presenter’s shared map view" : tool === "pan" ? "Drag to move the map" : tool === "select" ? "Select a marker to move or edit" : "Tap the map to place your item"}</span>
             <div><button type="button" aria-label="Zoom out" disabled={zoom <= 1} onClick={() => zoomAt(clamp(Number((zoom - 0.2).toFixed(2)), 1, maxZoom))}><StratZoomGlyph mode="out" /></button><strong>{Math.round(zoom * 100)}%</strong><button type="button" aria-label="Zoom in" disabled={zoom >= maxZoom - 0.01} onClick={() => zoomAt(clamp(Number((zoom + 0.2).toFixed(2)), 1, maxZoom))}><StratZoomGlyph mode="in" /></button><button type="button" onClick={() => { setZoom(1); setOffset({ x: 0, y: 0 }); pinchRef.current = null; }}>Fit</button></div>
           </div>
@@ -946,7 +946,6 @@ export default function StratMeet({ teamId, userId, members, canEdit, isOwner, a
             tabIndex={0}
             onWheel={(event) => {
               event.preventDefault();
-              if (liveMeetingActive && !canEditLiveBoard) return;
               // Exponential scaling keeps mouse-wheel and trackpad zoom smooth
               // and anchored to the pointer instead of jumping in fixed steps.
               const factor = Math.exp(-event.deltaY * 0.0015);
