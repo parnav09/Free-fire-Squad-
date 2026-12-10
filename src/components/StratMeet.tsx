@@ -157,6 +157,7 @@ export default function StratMeet({ teamId, userId, members, canEdit, isOwner, a
   }, [annotations, hydratedMapKey, map?.id, teamId, userId]);
 
   const openMap = useCallback((nextMap: StratMeetMap) => {
+    setMapImageReady(false);
     setMap(nextMap);
     setScreen("workstation");
     setTool("select");
@@ -473,7 +474,7 @@ export default function StratMeet({ teamId, userId, members, canEdit, isOwner, a
               }}
             >
               <img ref={imageRef} src={map.src} alt={map.name + " original full map"} draggable={false} onLoad={() => { setMapImageReady(true); setStatus(""); const nextLimit = calculateMaxZoom(); setMaxZoom(nextLimit); setZoom((current) => Math.min(current, nextLimit)); }} onError={() => { setMapImageReady(false); setStatus("This map image could not be loaded. Saved annotations are being kept safely."); }}/>
-              {mapImageReady && <div className="strat-annotation-layer">
+              {mapImageReady && hydratedMapKey === draftKey(teamId, userId, map.id) && <div className="strat-annotation-layer">
                 {annotations.map((item) => (
                   <button
                     type="button"
@@ -503,7 +504,7 @@ export default function StratMeet({ teamId, userId, members, canEdit, isOwner, a
               </div>}
             </div>
           </div>
-          {!mapImageReady && <p className="strat-map-loading" role="status">Loading {map.name}…</p>}
+          {(!mapImageReady || hydratedMapKey !== draftKey(teamId, userId, map.id)) && <p className="strat-map-loading" role="status">Loading {map.name} and its saved discussion…</p>}
           {status && <p className="strat-status" role="status">{status}</p>}
           {!canEditCanvas && <p className="strat-readonly-note">{liveMeetingActive ? "LIVE · VIEW ONLY — Following the active Presenter." : "Only the Team Owner or assigned IGL can edit this workspace."}</p>}
         </div>
