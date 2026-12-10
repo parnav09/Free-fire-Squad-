@@ -75,6 +75,7 @@ jobs:
         run: |
           npm run test:strat-meet-advanced-engine
           npm run test:strat-meet-advanced
+          npm run test:strat-meet-operations
       - name: Production bundle
         run: npx vite build
       - name: Install Chromium for Phase 1 browser regression
