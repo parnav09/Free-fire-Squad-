@@ -985,7 +985,7 @@ export default function App() {
   const mobileNavLabel: Record<string,string> = {Players:"Players",Tournament:"Matches",StratForge:"Forge","Tactical Lab":"Lab","Strat Meet":"Strat",Assignments:"Tasks",Sessions:"Sessions", "Weekly Review":"Review","Player Trends":"Trends",Analytics:"Stats","My Evolution":"My Evo","Rubric Studio":"Rubric",Profile:"Profile",Settings:"Settings","Training Legacy":"Legacy"};
   const navIcon: Record<string,string> = {Players:"♙",Tournament:"◷",StratForge:"◈","Tactical Lab":"⌘","Strat Meet":"⌖",Assignments:"✓",Sessions:"◫","Weekly Review":"▤","Player Trends":"⌁",Analytics:"▥",Evolution:"⌁","My Evolution":"⌖","Rubric Studio":"◈",Profile:"♙",Settings:"⚙","Training Legacy":"◫"};
   const onboarding=!signedIn||!team;
-  const canPresentStratMeet = !!team && (team.membership_role === "owner" || iglUserId === sessionUserId || teamMembers.some((member) => member.user_id === sessionUserId && /igl/i.test(member.assigned_role || "")));
+  const canPresentStratMeet = !!team && (team.membership_role === "owner" || iglUserId === sessionUserId);
   if (combatNexusView && !onboarding) {
     const isCharacters = combatNexusView === "characters";
     const isPets = combatNexusView === "pets";
