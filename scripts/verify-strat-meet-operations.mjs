@@ -91,7 +91,8 @@ test("live board is wired to operation replay, optimistic mutation, durable queu
  assert.match(live,/writePendingOperationQueue/);
  assert.match(live,/retryDelayMs/);
  assert.match(live,/checkpointStratMeetBoard/);
- assert.match(live,/operationReady/);\n assert.match(live,/recoveryStorageKey/);
+ assert.match(live,/operationReady/);
+ assert.match(live,/recoveryStorageKey/);
  assert.match(live,/!operationReady/);
  assert.match(editor,/StratMeetLiveControls/);
 });
