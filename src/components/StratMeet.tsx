@@ -162,6 +162,11 @@ export default function StratMeet({ teamId, userId, members, canEdit, isOwner, a
   const selected = annotations.find((item) => item.id === selectedId) ?? null;
   const annotationsRef = useRef<Annotation[]>(annotations);
   useEffect(()=>{annotationsRef.current=annotations;},[annotations]);
+  useEffect(()=>{
+    const ids=new Set(annotations.map(item=>item.id));
+    setSelectedIds(current=>{const next=current.filter(id=>ids.has(id));return next.length===current.length?current:next;});
+    setSelectedId(current=>current&&ids.has(current)?current:null);
+  },[annotations]);
   const undoStackRef = useRef<AnnotationHistoryEntry[]>([]);
   const redoStackRef = useRef<AnnotationHistoryEntry[]>([]);
   const commitAnnotations = (updater: (current: Annotation[]) => Annotation[]) => {
