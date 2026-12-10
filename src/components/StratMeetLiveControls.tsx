@@ -36,6 +36,7 @@ export default function StratMeetLiveControls(props: Props) {
   const [busy,setBusy]=useState(false);
   const [pending,setPending]=useState<StratMeetHandoverRequest|null>(null);
   const [hydrated,setHydrated]=useState(false);
+  const [clockNow,setClockNow]=useState(Date.now());
   const [selectedPresenterId,setSelectedPresenterId]=useState(userId);
   const cameraSequenceRef=useRef(0);
   const lastRemoteCameraRef=useRef("");
@@ -47,6 +48,8 @@ export default function StratMeetLiveControls(props: Props) {
   const queuedSnapshotRef=useRef<unknown[]|null>(null);
 
   const isPresenter=session?.current_presenter_id===userId;
+  const presenterLeaseExpired=!!session&&new Date(session.presenter_lease_expires_at).getTime()<=clockNow;
+  useEffect(()=>{const timer=window.setInterval(()=>setClockNow(Date.now()),1000);return()=>window.clearInterval(timer);},[]);
   useEffect(()=>{if(session&&!isPresenter){queuedSnapshotRef.current=null;if(commitTimerRef.current)window.clearTimeout(commitTimerRef.current);}},[session?.id,session?.current_presenter_id,isPresenter]);
   useEffect(()=>{onPresenterStateChange(!!session,!!session&&isPresenter,!!session&&session.map_id===mapId);},[session?.id,session?.current_presenter_id,session?.map_id,mapId,isPresenter,onPresenterStateChange]);
   const canRequestHandover=!!session && session.map_id===mapId && canPresent && !isPresenter &&
@@ -265,7 +268,7 @@ export default function StratMeetLiveControls(props: Props) {
 
   return <section className="strat-live-controls" aria-label="Live meeting controls">
     <div className="strat-live-main">
-      <span className={`strat-live-indicator ${connection}`}><i/>{session?(connection==="online"?"LIVE":connection==="reconnecting"?"RECONNECTING":"OFFLINE"):"NO MEETING"}</span>
+      <span className={`strat-live-indicator ${connection}`}><i/>{session?(presenterLeaseExpired?"PAUSED · WAITING FOR PRESENTER":connection==="online"?"LIVE":connection==="reconnecting"?"RECONNECTING":"OFFLINE"):"NO MEETING"}</span>
       {session&&<span className="strat-live-presenter">Presenter · <strong>{presenterName}</strong></span>}
       {session&&<span className="strat-live-presence">{presence.length} online</span>}{!session&&isOwner&&!assignedIglId&&<span className="strat-live-presence">No IGL assigned · Owner can host</span>}
     </div>
