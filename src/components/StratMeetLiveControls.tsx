@@ -268,7 +268,7 @@ export default function StratMeetLiveControls(props: Props) {
 
   return <section className="strat-live-controls" aria-label="Live meeting controls">
     <div className="strat-live-main">
-      <span className={`strat-live-indicator ${connection}`}><i/>{session?(presenterLeaseExpired?"PAUSED · WAITING FOR PRESENTER":connection==="online"?"LIVE":connection==="reconnecting"?"RECONNECTING":"OFFLINE"):"NO MEETING"}</span>
+      <span className={`strat-live-indicator ${connection} ${presenterLeaseExpired?"paused":""}`}><i/>{session?(presenterLeaseExpired?"PAUSED · WAITING FOR PRESENTER":connection==="online"?"LIVE":connection==="reconnecting"?"RECONNECTING":"OFFLINE"):"NO MEETING"}</span>
       {session&&<span className="strat-live-presenter">Presenter · <strong>{presenterName}</strong></span>}
       {session&&<span className="strat-live-presence">{presence.length} online</span>}{!session&&isOwner&&!assignedIglId&&<span className="strat-live-presence">No IGL assigned · Owner can host</span>}
     </div>
