@@ -97,3 +97,11 @@ test("live board is wired to operation replay, optimistic mutation, durable queu
  assert.match(editor,/StratMeetLiveControls/);
  assert.match(editor,/liveMeetingActive\) \{ liveMeetingTouchedRef\.current = true; return; \}/);
 });
+
+test("operation RPC accepts bounded compressed image data and validates image metadata",async()=>{
+ const migration=await read("../supabase/migrations/20261211010000_strat_meet_durable_operations.sql");
+ assert.match(migration,/pg_column_size\(payload\) <= 500000/);
+ assert.match(migration,/imageData/);
+ assert.match(migration,/imageAlt/);
+ assert.match(migration,/length\(p_payload->>'imageData'\) > 480000/);
+});
