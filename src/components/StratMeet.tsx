@@ -61,13 +61,15 @@ export default function StratMeet({ teamId, userId, members, canEdit, isOwner, a
   const [pinType, setPinType] = useState<"PLAN" | "HOLD" | "DANGER">("PLAN");
   const [selectedPlayerId, setSelectedPlayerId] = useState("");
   const [textDraft, setTextDraft] = useState("");
-  const [routeDraft, setRouteDraft] = useState<{x:number;y:number}[]>([]);\n  const [shapeDraft, setShapeDraft] = useState<{x:number;y:number}[]>([]);
+  const [routeDraft, setRouteDraft] = useState<{x:number;y:number}[]>([]);
+  const [shapeDraft, setShapeDraft] = useState<{x:number;y:number}[]>([]);
   const [objectColor, setObjectColor] = useState("#72d8ee");
   const [shapeType, setShapeType] = useState("circle");
   const [zoneType, setZoneType] = useState("hold");
   const [markerType, setMarkerType] = useState("checkpoint");
   const [strokeWidth, setStrokeWidth] = useState(3);
-  const [fillColor, setFillColor] = useState("#72d8ee");\n  const [layerVisibility, setLayerVisibility] = useState<Record<string,boolean>>({});
+  const [fillColor, setFillColor] = useState("#72d8ee");
+  const [layerVisibility, setLayerVisibility] = useState<Record<string,boolean>>({});
   const [annotations, setAnnotations] = useState<Annotation[]>([]);
   const [syncRetryToken, setSyncRetryToken] = useState(0);
   const [hydratedMapKey, setHydratedMapKey] = useState("");
