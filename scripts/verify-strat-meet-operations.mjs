@@ -105,3 +105,8 @@ test("operation RPC accepts bounded compressed image data and validates image me
  assert.match(migration,/imageAlt/);
  assert.match(migration,/length\(p_payload->>'imageData'\) > 480000/);
 });
+
+test("two-context browser harness covers live replay, conflicts, offline reload and checkpoints",async()=>{
+ const browser=await read("../scripts/verify-strat-meet-operation-multiclient.mjs");
+ for(const requirement of ["board_operation","Duplicate delivery","object_revision_conflict","pageA.reload","checkpoint","generation_mismatch"])assert.ok(browser.includes(requirement),requirement);
+});
