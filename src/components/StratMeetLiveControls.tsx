@@ -7,7 +7,7 @@ import {
   loadStratMeetOperations, trackStratMeetPresence, type StratMeetBoardEvent, type StratMeetHandoverRequest, type StratMeetOperation,
   type StratMeetPresence, type StratMeetSession,
 } from "../lib/strat-meet/realtime";
-import { applyOptimisticOperations, diffBoardObjects, projectionFromSnapshot, readPendingOperationQueue, removeAcceptedPendingOperations, replayBoardOperations, retryDelayMs, writePendingOperationQueue, type BoardOperation, type PendingOperation, type Projection } from "../lib/strat-meet/operations";
+import { applyOptimisticOperations, diffBoardObjects, projectionFromSnapshot, readPendingOperationQueue, removeAcceptedPendingOperations, replayBoardOperations, retryDelayMs, writePendingOperationQueue, type BoardObject, type BoardOperation, type PendingOperation, type Projection } from "../lib/strat-meet/operations";
 import "./StratMeetLiveControls.css";
 
 type Member = { user_id: string; display_name: string; player_number: number | null };
