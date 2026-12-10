@@ -164,12 +164,12 @@ test("Tool Access grants are controller-managed, active-member-only and independ
  assert.match(migration,/strat_meet_can_edit_board/);
  assert.match(migration,/strat_meet_set_tool_access/);
  assert.match(migration,/strat_meet_list_tool_access/);
- assert.match(migration,/board_access/);
+ assert.match(migration,/board_access/);assert.match(migration,/board_cursor/);assert.match(migration,/board_focus/);
  assert.match(client,/canEditStratMeetBoard/);
  assert.match(client,/listStratMeetToolAccess/);
- assert.match(client,/setStratMeetToolAccess/);
+ assert.match(client,/setStratMeetToolAccess/);assert.match(client,/broadcastStratMeetEphemeral/);assert.match(client,/onEphemeralEvent/);
  assert.match(ui,/Tool Access/);
- assert.match(ui,/toggleToolAccess/);
+ assert.match(ui,/toggleToolAccess/);assert.match(ui,/publishEphemeral/);assert.match(ui,/expires_at/);
  assert.match(ui,/member\.user_id!==session\.owner_id&&member\.user_id!==session\.assigned_igl_id/);
  assert.match(editor,/onBoardAccessStateChange/);
  assert.match(db,/Explicitly granted active member did not receive board edit access/);
