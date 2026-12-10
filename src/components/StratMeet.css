@@ -679,4 +679,34 @@ button.strat-mode-card:hover { border-color: rgba(112,216,237,.62); transform: t
   }
   .strat-map-stage { transition: none !important; }
 }
+.strat-action-glyph {
+  display: inline-block;
+  width: 16px;
+  height: 16px;
+  vertical-align: middle;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.8;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  pointer-events: none;
+}
+.strat-layer-manager > div button {
+  display: inline-grid;
+  min-width: 30px;
+  min-height: 30px;
+  place-items: center;
+  border: 1px solid rgba(135,160,200,.13);
+  border-radius: 8px;
+  background: rgba(255,255,255,.025);
+  transition: color 160ms ease, border-color 160ms ease, background-color 160ms ease, transform 140ms ease;
+}
+.strat-layer-manager > div button:hover {
+  border-color: rgba(112,216,237,.35);
+  color: #d9faff;
+  background: rgba(112,216,237,.08);
+}
+.strat-layer-manager > div button:active { transform: scale(.96); }
+.strat-object-actions button { display: inline-flex; align-items: center; justify-content: center; gap: 6px; }
+.strat-waypoint-row button { display: inline-grid; place-items: center; }
 
