@@ -67,7 +67,7 @@ export default function StratMeet({ teamId, userId, members, canEdit, isOwner, a
   const [zoneType, setZoneType] = useState("hold");
   const [markerType, setMarkerType] = useState("checkpoint");
   const [strokeWidth, setStrokeWidth] = useState(3);
-  const [fillColor, setFillColor] = useState("#72d8ee");
+  const [fillColor, setFillColor] = useState("#72d8ee");\n  const [layerVisibility, setLayerVisibility] = useState<Record<string,boolean>>({});
   const [annotations, setAnnotations] = useState<Annotation[]>([]);
   const [syncRetryToken, setSyncRetryToken] = useState(0);
   const [hydratedMapKey, setHydratedMapKey] = useState("");
@@ -713,13 +713,13 @@ export default function StratMeet({ teamId, userId, members, canEdit, isOwner, a
               <img ref={imageRef} src={map.src} alt={map.name + " original full map"} draggable={false} onLoad={() => { setMapImageReady(true); setStatus(""); const nextLimit = calculateMaxZoom(); setMaxZoom(nextLimit); setZoom((current) => Math.min(current, nextLimit)); }} onError={() => { setMapImageReady(false); setStatus("This map image could not be loaded. Saved annotations are being kept safely."); }}/>
               {mapImageReady && hydratedMapKey === draftKey(teamId, userId, map.id) && <div className="strat-annotation-layer">
                 <svg aria-label="Tactical routes and zones" viewBox="0 0 1000 1000" preserveAspectRatio="none" style={{position:"absolute",inset:0,width:"100%",height:"100%",overflow:"visible",pointerEvents:"none"}}>
-                  {annotations.filter((item)=>["route","draw","shape","zone"].includes(item.kind)).map((item)=><g key={item.id} style={{pointerEvents:"auto",cursor:item.locked?"not-allowed":"move"}} onPointerDown={(event)=>{event.stopPropagation();setSelectedId(item.id);if(canEditCanvas&&!item.locked&&tool==="select"){event.currentTarget.ownerSVGElement?.setPointerCapture(event.pointerId);setDrag({id:item.id,pointerId:event.pointerId});}}} onClick={()=>setSelectedId(item.id)}>
+                  {annotations.filter((item)=>layerVisibility[item.layer??"Objects"]!==false&&["route","draw","shape","zone"].includes(item.kind)).map((item)=><g key={item.id} style={{pointerEvents:"auto",cursor:item.locked?"not-allowed":"move"}} onPointerDown={(event)=>{event.stopPropagation();setSelectedId(item.id);if(canEditCanvas&&!item.locked&&tool==="select"){event.currentTarget.ownerSVGElement?.setPointerCapture(event.pointerId);setDrag({id:item.id,pointerId:event.pointerId});}}} onClick={()=>setSelectedId(item.id)}>
                     {item.kind==="route"||item.kind==="draw" ? <path d={(item.points??[]).map((point,index)=>`${index?"L":"M"} ${point.x*1000} ${point.y*1000}`).join(" ")} fill="none" stroke={item.color??"#72d8ee"} strokeWidth={item.width??3} strokeLinecap="round" strokeLinejoin="round" strokeDasharray={item.dash==="dashed"?"12 8":undefined}/> :
                     item.shape==="rectangle" ? <rect x={Math.min(item.points?.[0]?.x??item.x,item.points?.[1]?.x??item.x)*1000} y={Math.min(item.points?.[0]?.y??item.y,item.points?.[1]?.y??item.y)*1000} width={Math.abs((item.points?.[1]?.x??item.x)-(item.points?.[0]?.x??item.x))*1000} height={Math.abs((item.points?.[1]?.y??item.y)-(item.points?.[0]?.y??item.y))*1000} fill={item.fill??"#72d8ee"} fillOpacity={item.opacity??.2} stroke={item.color??"#72d8ee"} strokeWidth={item.width??3}/> :
                     <ellipse cx={((item.points?.[0]?.x??item.x)+(item.points?.[1]?.x??item.x))*500} cy={((item.points?.[0]?.y??item.y)+(item.points?.[1]?.y??item.y))*500} rx={Math.max(5,Math.abs((item.points?.[1]?.x??item.x)-(item.points?.[0]?.x??item.x))*500)} ry={Math.max(5,Math.abs((item.points?.[1]?.y??item.y)-(item.points?.[0]?.y??item.y))*500)} fill={item.fill??"#72d8ee"} fillOpacity={item.opacity??.2} stroke={item.color??"#72d8ee"} strokeWidth={item.width??3}/>}
                   </g>)}
                 </svg>
-                {annotations.filter((item)=>item.kind!=="route"&&item.kind!=="draw"&&item.kind!=="shape"&&item.kind!=="zone").map((item) => (
+                {annotations.filter((item)=>layerVisibility[item.layer??"Objects"]!==false&&item.kind!=="route"&&item.kind!=="draw"&&item.kind!=="shape"&&item.kind!=="zone").map((item) => (
                   <button
                     type="button"
                     key={item.id}
@@ -775,6 +775,7 @@ export default function StratMeet({ teamId, userId, members, canEdit, isOwner, a
             <button type="button" className="strat-delete-button" onClick={removeSelected}>Remove item</button>
           </div>}
           {!selected && <div className="strat-empty-properties"><span>⌖</span><p>Select a tool, then tap the map to add a marker.</p></div>}
+          <div className="strat-layer-manager"><strong>LAYERS</strong>{Array.from(new Set(annotations.map((item)=>item.layer??"Objects"))).map((layer)=><div key={layer}><button type="button" aria-label={(layerVisibility[layer]===false?"Show ":"Hide ")+layer} onClick={()=>setLayerVisibility((current)=>({...current,[layer]:current[layer]===false?true:false}))}>{layerVisibility[layer]===false?"◌":"◉"}</button><span>{layer}</span><small>{annotations.filter((item)=>(item.layer??"Objects")===layer).length}</small></div>)}</div>
           <div className="strat-panel-foot"><span>{annotations.length} items</span><span>Saved on this device</span></div>
         </aside>
       </div>
