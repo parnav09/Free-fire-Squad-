@@ -185,10 +185,10 @@ SET ROLE authenticated;
 SELECT set_config('request.jwt.claim.sub','10000000-0000-0000-0000-000000000001',false);
 SELECT (public.strat_meet_create_session_selected(
   '20000000-0000-0000-0000-000000000001','bermuda','10000000-0000-0000-0000-000000000002'
-)).id AS request_session_id \\gset
+)).id AS request_session_id \gset
 SELECT set_config('test.request_session_id', :'request_session_id', false);
 SELECT set_config('request.jwt.claim.sub','10000000-0000-0000-0000-000000000003',false);
-SELECT (public.strat_meet_request_presenter_access(current_setting('test.request_session_id')::uuid)).id AS presenter_request_id \\gset
+SELECT (public.strat_meet_request_presenter_access(current_setting('test.request_session_id')::uuid)).id AS presenter_request_id \gset
 SELECT set_config('test.presenter_request_id', :'presenter_request_id', false);
 
 SELECT set_config('request.jwt.claim.sub','10000000-0000-0000-0000-000000000001',false);
