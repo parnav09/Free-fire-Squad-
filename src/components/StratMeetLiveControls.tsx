@@ -4,7 +4,7 @@ import {
   appendStratMeetOperation, broadcastStratMeetBoard, broadcastStratMeetOperation, checkpointStratMeetBoard, commitStratMeetBoard, commitStratMeetCamera, createStratMeet, createStratMeetChannel,
   endStratMeet, failoverStratMeetToSelf, heartbeatStratMeet, loadActiveStratMeet, loadStratMeetState,
   takeoverStratMeet, assignStratMeetPresenter, requestStratMeetPresenterAccess, resolveStratMeetPresenterRequest,
-  loadStratMeetOperations, trackStratMeetPresence, type StratMeetBoardEvent, type StratMeetHandoverRequest, type StratMeetOperation,
+  findAcceptedStratMeetOperations, loadStratMeetOperations, trackStratMeetPresence, type StratMeetBoardEvent, type StratMeetHandoverRequest, type StratMeetOperation,
   type StratMeetPresence, type StratMeetSession,
 } from "../lib/strat-meet/realtime";
 import { applyOptimisticOperations, diffBoardObjects, projectionFromSnapshot, readPendingOperationQueue, removeAcceptedPendingOperations, replayBoardOperations, retryDelayMs, writePendingOperationQueue, type BoardObject, type BoardOperation, type PendingOperation, type Projection } from "../lib/strat-meet/operations";
@@ -159,15 +159,8 @@ export default function StratMeetLiveControls(props: Props) {
         if(!base||base.generation!==generation||checkpoint>base.lastSequence)
           base=projectionFromSnapshot(state.snapshot,checkpoint,generation,state.object_revisions??{});
         const confirmed=await loadThrough(base,Number(state.operation_sequence_number)||checkpoint);
-        const accepted=new Set<string>();
-        let acceptedCursor=checkpoint;
-        while(true){
-          const page=await loadStratMeetOperations(client,sessionId,acceptedCursor,500,generation);
-          if(!page.length)break;
-          page.forEach(row=>accepted.add(row.op_id));
-          acceptedCursor=page[page.length-1].operation_sequence;
-          if(page.length<500)break;
-        }
+        const acceptedRows=await findAcceptedStratMeetOperations(client,sessionId,pendingOperationsRef.current.map(item=>item.operation.op_id));
+        const accepted=new Set(acceptedRows.map(row=>row.op_id));
         pendingOperationsRef.current=removeAcceptedPendingOperations(pendingOperationsRef.current,accepted);
         if(pendingOperationsRef.current.some(item=>item.operation.board_generation!==generation))
           setNotice("Board generation changed. Old-generation edits remain in local recovery and were not applied.");
@@ -234,7 +227,7 @@ export default function StratMeetLiveControls(props: Props) {
     try{
       const clientKey=`squad-os:strat-meet:client:v1:${teamId}:${userId}`;
       clientIdRef.current=window.localStorage.getItem(clientKey)??crypto.randomUUID();window.localStorage.setItem(clientKey,clientIdRef.current);
-      pendingOperationsRef.current=readPendingOperationQueue(window.localStorage,operationStorageKey);
+      pendingOperationsRef.current=readPendingOperationQueue(window.localStorage,operationStorageKey);\n      setPendingOperationCount(pendingOperationsRef.current.length);
       const sequenceKey=`squad-os:strat-meet:client-seq:v1:${sessionId}:${clientIdRef.current}`;
       clientSequenceRef.current=Math.max(Number(window.localStorage.getItem(sequenceKey))||0,pendingOperationsRef.current.reduce((max,item)=>Math.max(max,item.operation.client_sequence),0));
     }catch{clientIdRef.current=crypto.randomUUID();}
