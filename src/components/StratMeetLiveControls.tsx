@@ -276,9 +276,11 @@ export default function StratMeetLiveControls(props: Props) {
     </div>
     <div className="strat-live-actions">
       {!session&&canPresent&&<>{isOwner&&assignedIglId&&assignedIglId!==userId&&<label className="strat-presenter-select">Presenter<select value={selectedPresenterId} onChange={event=>setSelectedPresenterId(event.target.value)}><option value={userId}>Owner · You</option><option value={assignedIglId}>Assigned IGL</option></select></label>}<button type="button" disabled={busy} onClick={start}>Create Meeting</button></>}
-      {session&&!isPresenter&&canRequestHandover&&<button type="button" disabled={busy} onClick={request}>Request Handover</button>}
+      {session&&isController&&<label className="strat-presenter-select">Give Presenter access<select value={selectedPresenterId} onChange={event=>setSelectedPresenterId(event.target.value)}><option value={userId}>You · {displayName}</option>{members.filter(m=>m.user_id!==userId).map(m=><option key={m.user_id} value={m.user_id}>{m.player_number ? "P"+m.player_number+" · " : ""}{m.display_name}</option>)}</select></label>}
+      {session&&isController&&selectedPresenterId!==session.current_presenter_id&&<button type="button" disabled={busy} onClick={assign}>Grant Presenter access</button>}
+      {session&&!isPresenter&&canRequestHandover&&!isController&&<button type="button" disabled={busy} onClick={request}>Request Handover</button>}
       {session&&isOwner&&!isPresenter&&<button type="button" disabled={busy} onClick={takeover}>Take Over</button>}
-      {session&&(isOwner||isPresenter||canPresent)&&<button type="button" disabled={busy} onClick={end}>End Meeting</button>}
+      {session&&isController&&<button type="button" disabled={busy} onClick={end}>End Meeting</button>}
       {session&&session.map_id!==mapId&&<button type="button" disabled={busy} onClick={()=>onOpenMap(session.map_id)}>Open Active Map</button>}
     </div>
     {pending&&isPresenter&&<div className="strat-handover-prompt">
