@@ -206,7 +206,7 @@ try {
       await page.locator("#strat-player").selectOption("member-1");
       const playerCanvas = await page.locator(".strat-map-stage").boundingBox();
       assert.ok(playerCanvas);
-      await page.touchscreen.tap(playerCanvas.x + playerCanvas.width * 0.58, playerCanvas.y + playerCanvas.height * 0.62);
+      await page.touchscreen.tap(playerCanvas.x + playerCanvas.width * 0.42, playerCanvas.y + playerCanvas.height * 0.42);
       await page.locator(".strat-annotation-player").waitFor();
       assert.equal(await page.locator(".strat-annotation-player").count(), 1, "Mobile player selection and placement must work after choosing a roster member.");
     }
