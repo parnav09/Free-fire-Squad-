@@ -1,8 +1,8 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { supabase } from "../lib/supabase/client";
 import {
-  broadcastStratMeetBoard, commitStratMeetBoard, createStratMeet, createStratMeetChannel,
-  endStratMeet, heartbeatStratMeet, loadActiveStratMeet, loadStratMeetState,
+  broadcastStratMeetBoard, commitStratMeetBoard, commitStratMeetCamera, createStratMeet, createStratMeetChannel,
+  endStratMeet, failoverStratMeetToSelf, heartbeatStratMeet, loadActiveStratMeet, loadStratMeetState,
   requestStratMeetHandover, respondStratMeetHandover, takeoverStratMeet,
   trackStratMeetPresence, type StratMeetBoardEvent, type StratMeetHandoverRequest,
   type StratMeetPresence, type StratMeetSession,
@@ -23,10 +23,12 @@ type Props = {
   members: Member[];
   annotations: unknown[];
   onAnnotationsChange: (items: unknown[]) => void;
+  camera: { zoom: number; x: number; y: number };
+  onCameraChange: (camera: { zoom: number; x: number; y: number }) => void;
 };
 
 export default function StratMeetLiveControls(props: Props) {
-  const { teamId,userId,displayName,isOwner,assignedIglId,canPresent,onPresenterStateChange,onOpenMap,mapId,members,annotations,onAnnotationsChange }=props;
+  const { teamId,userId,displayName,isOwner,assignedIglId,canPresent,onPresenterStateChange,onOpenMap,mapId,members,annotations,onAnnotationsChange,camera,onCameraChange }=props;
   const [session,setSession]=useState<StratMeetSession|null>(null);
   const [presence,setPresence]=useState<StratMeetPresence[]>([]);
   const [connection,setConnection]=useState<"online"|"offline"|"reconnecting">("offline");
@@ -34,6 +36,9 @@ export default function StratMeetLiveControls(props: Props) {
   const [busy,setBusy]=useState(false);
   const [pending,setPending]=useState<StratMeetHandoverRequest|null>(null);
   const [hydrated,setHydrated]=useState(false);
+  const [selectedPresenterId,setSelectedPresenterId]=useState(userId);
+  const cameraSequenceRef=useRef(0);
+  const lastRemoteCameraRef=useRef("");
   const channelRef=useRef<ReturnType<typeof createStratMeetChannel>|null>(null);
   const sequenceRef=useRef(0);
   const lastRemoteRef=useRef("");
@@ -65,13 +70,13 @@ export default function StratMeetLiveControls(props: Props) {
     const client=supabase;
     const refresh=()=>void loadActiveStratMeet(client,teamId).then(active=>{
       if(cancelled)return;
-      if(active){setSession(current=>current?.id===active.id&&current.current_presenter_id===active.current_presenter_id?current:active);if(active.map_id!==mapId)setNotice("A live meeting is active on another map. Open that map to join it.");else setNotice("");}
+      if(active){setSession(current=>current?.id===active.id&&current.current_presenter_id===active.current_presenter_id?current:active);if(active.map_id!==mapId){setNotice("Opening the active meeting map…");onOpenMap(active.map_id);}else setNotice("");}
       else setSession(null);
     }).catch(e=>{if(!cancelled)setNotice(e instanceof Error?e.message:"Could not check active meeting.");});
     refresh();
     const timer=window.setInterval(refresh,4000);
     return()=>{cancelled=true;window.clearInterval(timer);};
-  },[teamId,mapId]);
+  },[teamId,mapId,onOpenMap]);
 
   useEffect(()=>{
     if(!supabase||!session||session.map_id!==mapId){setHydrated(false);setPresence([]);setConnection("offline");return;}
@@ -111,6 +116,7 @@ export default function StratMeetLiveControls(props: Props) {
       sequenceRef.current=sequence;
       lastRemoteRef.current=JSON.stringify(snapshot);
       onAnnotationsChange(snapshot);
+      if(state.camera){cameraSequenceRef.current=Number(state.camera_sequence_number)||0;lastRemoteCameraRef.current=JSON.stringify(state.camera);onCameraChange(state.camera);}
       hydratedOnce=true;
       setHydrated(true);
     }).catch(e=>{if(!disposed)setNotice(e instanceof Error?e.message:"Could not load the live board.");});
@@ -120,7 +126,7 @@ export default function StratMeetLiveControls(props: Props) {
       channelRef.current=null;
       void client.removeChannel(channel);
     };
-  },[session?.id,session?.current_presenter_id,session?.map_id,mapId]);
+  },[session?.id,session?.current_presenter_id,session?.map_id,mapId,onCameraChange]);
 
   useEffect(()=>{
     if(!session||session.map_id!==mapId||connection!=="online"||!channelRef.current)return;
@@ -179,6 +185,38 @@ export default function StratMeetLiveControls(props: Props) {
   },[session?.id,session?.map_id,mapId,isPresenter,hydrated,userId,connection,onAnnotationsChange]);
 
   useEffect(()=>{
+    if(!session||session.map_id!==mapId||!isPresenter||!hydrated||!supabase)return;
+    const serialized=JSON.stringify(camera);
+    if(serialized===lastRemoteCameraRef.current)return;
+    const nextSequence=cameraSequenceRef.current+1;
+    const timer=window.setTimeout(async()=>{
+      try{
+        const state=await commitStratMeetCamera(supabase,session.id,camera,nextSequence);
+        cameraSequenceRef.current=Number(state.camera_sequence_number)||nextSequence;
+        lastRemoteCameraRef.current=JSON.stringify(camera);
+        if(channelRef.current&&connection==="online"){
+          await broadcastStratMeetBoard(channelRef.current,{
+            session_id:session.id,event_id:crypto.randomUUID(),actor_id:userId,
+            sequence_number:sequenceRef.current,event_type:"snapshot",
+            snapshot:annotations,sent_at:new Date().toISOString(),
+            camera,camera_sequence_number:cameraSequenceRef.current,
+          });
+        }
+      }catch(e){setNotice(e instanceof Error?e.message:"Shared map view could not be synchronized.");}
+    },90);
+    return()=>window.clearTimeout(timer);
+  },[camera.zoom,camera.x,camera.y,session?.id,session?.map_id,mapId,isPresenter,hydrated,connection,userId,annotations]);
+
+  useEffect(()=>{
+    if(!session||session.map_id!==mapId||isPresenter||!supabase)return;
+    const timer=window.setInterval(()=>{
+      if(new Date(session.presenter_lease_expires_at).getTime()>Date.now())return;
+      void failoverStratMeetToSelf(supabase,session.id).then(setSession).catch(()=>{});
+    },5000);
+    return()=>window.clearInterval(timer);
+  },[session?.id,session?.map_id,session?.presenter_lease_expires_at,mapId,isPresenter]);
+
+  useEffect(()=>{
     if(!session||session.map_id!==mapId||!isPresenter||!hydrated)return;
     const serialized=JSON.stringify(annotations);
     if(serialized===lastRemoteRef.current)return;
@@ -205,7 +243,8 @@ export default function StratMeetLiveControls(props: Props) {
 
   const start=()=>run(async()=>{
     if(!supabase)throw new Error("Supabase is not configured.");
-    const created=await createStratMeet(supabase,teamId,mapId);setSession(created);
+    const presenterId=isOwner?selectedPresenterId:userId;
+    const created=await createStratMeet(supabase,teamId,mapId,presenterId);setSession(created);
   },"Meeting created. Team members can now join.");
   const takeover=()=>run(async()=>{if(!supabase||!session)throw new Error("Meeting is unavailable.");setSession(await takeoverStratMeet(supabase,session.id));},"Owner control transferred.");
   const request=()=>run(async()=>{if(!supabase||!session)throw new Error("Meeting is unavailable.");await requestStratMeetHandover(supabase,session.id);},"Handover request sent to the current Presenter.");
@@ -219,7 +258,7 @@ export default function StratMeetLiveControls(props: Props) {
       {session&&<span className="strat-live-presence">{presence.length} online</span>}{!session&&isOwner&&!assignedIglId&&<span className="strat-live-presence">No IGL assigned · Owner can host</span>}
     </div>
     <div className="strat-live-actions">
-      {!session&&canPresent&&<button type="button" disabled={busy} onClick={start}>Create Meeting</button>}
+      {!session&&canPresent&&<>{isOwner&&assignedIglId&&assignedIglId!==userId&&<label className="strat-presenter-select">Presenter<select value={selectedPresenterId} onChange={event=>setSelectedPresenterId(event.target.value)}><option value={userId}>Owner · You</option><option value={assignedIglId}>Assigned IGL</option></select></label>}<button type="button" disabled={busy} onClick={start}>Create Meeting</button></>}
       {session&&!isPresenter&&canRequestHandover&&<button type="button" disabled={busy} onClick={request}>Request Handover</button>}
       {session&&isOwner&&!isPresenter&&<button type="button" disabled={busy} onClick={takeover}>Take Over</button>}
       {session&&(isOwner||isPresenter||canPresent)&&<button type="button" disabled={busy} onClick={end}>End Meeting</button>}
