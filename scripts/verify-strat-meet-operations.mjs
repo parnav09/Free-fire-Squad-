@@ -48,6 +48,8 @@ test("Realtime client exposes versioned append, replay query and optional operat
 
 test("database regression harness covers duplicate replay, separate sequence domains and permissions", async () => {
   const sql = await read("../scripts/verify-strat-meet-phase-two-db.sql");
+  const fixture = await read("../scripts/strat-meet-phase-two-db-fixtures.sql");
+  assert.match(fixture, /payload jsonb NOT NULL DEFAULT/);
   assert.match(sql, /Replaying the same operation ID and client sequence is idempotent/);
   assert.match(sql, /operation append unexpectedly overwrote the legacy snapshot/);
   assert.match(sql, /Owner permanent edit permission failed/);
