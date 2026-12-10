@@ -15,7 +15,7 @@ update public.strat_meet_operations o
   where o.session_id=ranked.session_id and o.operation_sequence=ranked.operation_sequence;
 
 create index if not exists strat_meet_operations_object_revision_idx
-  on public.strat_meet_operations(session_id, object_id, object_revision desc);
+  on public.strat_meet_operations(session_id, board_generation, object_id, object_revision desc);
 
 create or replace function public.strat_meet_append_operation_v2(
   p_session_id uuid,
