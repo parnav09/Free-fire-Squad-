@@ -31,10 +31,21 @@ function applyOne(projection:Projection, op:BoardOperation):Projection {
   } else if (op.operation_type==="delete") {
     if (index<0) throw new Error("object_revision_conflict");
     objects=objects.filter(item=>item.id!==op.object_id);
+  } else if (op.operation_type==="reorder") {
+    if(index<0 || !Number.isSafeInteger(op.payload.index)) throw new Error("object_revision_conflict");
+    const next=[...objects];
+    const [item]=next.splice(index,1);
+    next.splice(Math.max(0,Math.min(next.length,Number(op.payload.index))),0,item);
+    objects=next;
   } else {
     if (index<0 || !isRecord(op.payload)) throw new Error("object_revision_conflict");
     const next=[...objects];
-    next[index]={...next[index],...clone(op.payload),id:op.object_id};
+    const patch={...clone(op.payload)};
+    const unset=Array.isArray(patch.__unset)?patch.__unset.filter((key):key is string=>typeof key==="string"):[];
+    delete patch.__unset;
+    const updated={...next[index],...patch,id:op.object_id};
+    for(const key of unset) delete updated[key];
+    next[index]=updated;
     objects=next;
   }
   const revisions={...projection.revisions,[op.object_id]:op.object_revision};
@@ -101,4 +112,49 @@ export function applyOptimisticOperation(base:Projection,operation:PendingOperat
   const op={...operation.operation,operation_sequence:base.lastSequence+1,
     object_revision:operation.operation.base_revision+1,accepted_at:new Date(operation.created_at).toISOString()} as BoardOperation;
   return applyOne(base,op);
+}
+
+export type DiffContext = {sessionId:string; actorId:string; clientId:string; firstClientSequence:number; boardGeneration:number; createdAt?:number};
+export function diffBoardObjects(before:BoardObject[],after:BoardObject[],revisions:Record<string,number>,context:DiffContext):PendingOperation[] {
+  const oldById=new Map(before.map(item=>[item.id,item]));
+  const newById=new Map(after.map(item=>[item.id,item]));
+  const result:PendingOperation[]=[];
+  let clientSequence=context.firstClientSequence;
+  const make=(type:OperationType,id:string,baseRevision:number,payload:Record<string,unknown>):void=>{
+    result.push({created_at:context.createdAt??Date.now(),operation:{
+      session_id:context.sessionId,op_id:crypto.randomUUID(),actor_id:context.actorId,client_id:context.clientId,
+      client_sequence:clientSequence++,board_generation:context.boardGeneration,schema_version:1,
+      operation_type:type,object_id:id,base_revision:baseRevision,payload,
+    }});
+  };
+  for(const old of before) if(!newById.has(old.id)) make("delete",old.id,revisions[old.id]??0,{});
+  for(let index=0;index<after.length;index++){
+    const next=after[index], old=oldById.get(next.id);
+    if(!old){make("create",next.id,revisions[next.id]??0,next);continue;}
+    const patch:Record<string,unknown>={}, unset:string[]=[];
+    const keys=new Set([...Object.keys(old),...Object.keys(next)]);
+    keys.delete("id");
+    for(const key of keys){
+      if(!(key in next)){unset.push(key);continue;}
+      if(JSON.stringify(old[key])!==JSON.stringify(next[key])) patch[key]=next[key];
+    }
+    if(unset.length) patch.__unset=unset;
+    if(Object.keys(patch).length) make("update",next.id,revisions[next.id]??0,patch);
+  }
+  const oldOrder=before.map(item=>item.id).join("|"), newOrder=after.map(item=>item.id).join("|");
+  if(oldOrder!==newOrder){
+    for(let index=0;index<after.length;index++){
+      const id=after[index].id;
+      if(before[index]?.id!==id && oldById.has(id)) make("reorder",id,(revisions[id]??0)+result.filter(item=>item.operation.object_id===id).length,{index});
+    }
+  }
+  return result;
+}
+export function applyOptimisticOperations(base:Projection,operations:PendingOperation[]):Projection {
+  return operations.reduce((projection,item)=>applyOptimisticOperation(projection,item),clone(base));
+}
+export function retryDelayMs(attempt:number,random=Math.random):number {
+  const exponent=Math.min(8,Math.max(0,attempt));
+  const base=Math.min(30000,500*2**exponent);
+  return Math.round(base*(0.75+random()*0.5));
 }
