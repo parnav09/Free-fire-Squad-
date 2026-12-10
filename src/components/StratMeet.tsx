@@ -409,7 +409,7 @@ export default function StratMeet({ teamId, userId, members, canEdit, isOwner, a
           <button type="button" className={tool === "text" ? "active" : ""} onClick={() => setTool("text")} title="Add text">T<small>Text</small></button>
         </aside>
         <div className="strat-canvas-column">
-          <div className="strat-canvas-toolbar">
+          <div className="strat-canvas-toolbar" onWheel={(event) => { if (liveMeetingActive && !isLivePresenter) return; event.preventDefault(); const factor = Math.exp(-event.deltaY * 0.0015); zoomAt(clamp(zoom * factor, 1, maxZoom), event.clientX, event.clientY); }}>
             <span>{tool === "pan" ? "Drag to move the map" : tool === "select" ? "Select a marker to move or edit" : "Tap the map to place your item"}</span>
             <div><button type="button" aria-label="Zoom out" disabled={zoom <= 1} onClick={() => zoomAt(clamp(Number((zoom - 0.2).toFixed(2)), 1, maxZoom))}>−</button><strong>{Math.round(zoom * 100)}%</strong><button type="button" aria-label="Zoom in" disabled={zoom >= maxZoom - 0.01} onClick={() => zoomAt(clamp(Number((zoom + 0.2).toFixed(2)), 1, maxZoom))}>+</button><button type="button" onClick={() => { setZoom(1); setOffset({ x: 0, y: 0 }); pinchRef.current = null; }}>Fit</button></div>
           </div>
