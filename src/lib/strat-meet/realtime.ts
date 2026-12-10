@@ -19,6 +19,8 @@ export type StratMeetLiveState = {
   updated_at: string;
   camera?: { zoom: number; x: number; y: number };
   camera_sequence_number?: number;
+  focus_state?: StratMeetFocusState;
+  focus_sequence_number?: number;
   operation_sequence_number?: number;
   checkpoint_operation_sequence?: number;
   board_generation?: number;
@@ -95,9 +97,10 @@ export type StratMeetEphemeralDraft=Pick<StratMeetEphemeralEvent,"event_type"|"x
 export type StratMeetAccessEvent={session_id:string;actor_id:string;user_id:string;granted:boolean;sent_at:string};
 export type StratMeetEphemeralEvent = {
   session_id:string;event_id:string;actor_id:string;user_id:string;display_name:string;
-  player_number:number|null;event_type:"cursor"|"focus"|"preview";x:number;y:number;
-  region?:{x:number;y:number;width:number;height:number};sent_at:string;expires_at:string;
+  player_number:number|null;event_type:"cursor"|"focus"|"preview";intent?:"gesture"|"settled-camera";
+  x:number;y:number;region?:{x:number;y:number;width:number;height:number};sent_at:string;expires_at:string;
 };
+export type StratMeetFocusState={actor_id:string;intent:"settled-camera";region:{x:number;y:number;width:number;height:number};sent_at:string};
 
 const unwrap = <T,>(result: { data: T | null; error: { message: string } | null }): T => {
   if (result.error) throw new Error(result.error.message);
@@ -150,6 +153,16 @@ export async function createStratMeet(
 export async function failoverStratMeetToSelf(client: SupabaseClient, sessionId: string): Promise<StratMeetSession> {
   const { data, error } = await client.rpc("strat_meet_failover_to_self", { p_session_id: sessionId });
   return unwrap({ data: data as StratMeetSession | null, error });
+}
+
+export async function commitStratMeetFocus(
+  client:SupabaseClient,
+  sessionId:string,
+  focus:StratMeetFocusState,
+  sequence:number,
+):Promise<StratMeetLiveState>{
+  const {data,error}=await client.rpc("strat_meet_commit_focus",{p_session_id:sessionId,p_focus:focus,p_sequence:sequence});
+  return unwrap({data:data as StratMeetLiveState|null,error});
 }
 
 export async function commitStratMeetCamera(
