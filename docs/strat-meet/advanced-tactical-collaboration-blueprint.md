@@ -673,3 +673,80 @@ The phases may overlap only when dependencies are understood and tests remain re
 - Keep Drone section and unrelated app modules unchanged.
 - When the user says **“Continue”**, use this blueprint together with the existing PR #228 history and implement the full scope; do not ask the user to paste these requirements again.
 - If any implementation trade-off is necessary, preserve data safety, Owner/IGL control, low server load, low perceived latency, cross-device usability, and the existing Squad OS design first.
+
+---
+
+## 16. Premium visual system, motion design, and interaction finish
+
+This section is a required quality gate for every UI element added or modified in PR #228. It extends the existing Squad OS visual source of truth; it is not permission to replace the app's established theme or redesign unrelated modules.
+
+### 16.1 Quality bar and platform parity
+
+- The interface must feel like a finished premium tactical workspace, not a prototype assembled from browser-default controls, emoji, arbitrary Unicode symbols, or generic text arrows.
+- Desktop/laptop and Android phone have **equal product priority**. Neither platform may receive a reduced-quality visual system or unfinished fallback. Desktop receives precision-focused hover, focus, keyboard, pointer, and panel motion; Android receives equally deliberate touch feedback, press states, sheet transitions, gesture feedback, and safe-area handling.
+- Desktop's larger viewport makes abrupt transitions, inconsistent spacing, weak iconography, and frame drops more visible. Audit and tune desktop at realistic wide and standard laptop sizes, not only a narrow responsive emulation.
+- Mobile must preserve the same visual finish and functional capability through responsive layout and progressive disclosure, not by shrinking desktop controls or hiding important actions.
+- Preserve Squad OS dark palette, established typography, cyan/violet accents, border language, density, and component identity. Do not add unrelated gradients, glass effects, glow, or animation merely to make the screen look busy.
+
+### 16.2 Motion tokens and timing
+
+Create one documented motion token layer and use it consistently instead of scattered one-off transition durations.
+
+- Define purposeful tokens for micro feedback, control transitions, panel/sheet movement, modal entrance/exit, and map/object selection feedback.
+- Use transform and opacity for most motion. Avoid animating layout dimensions, large shadows, filters, or expensive blur on every frame.
+- Use a restrained easing family: responsive ease-out for entrances, ease-in for exits, and a smooth standard curve for state changes. Spring-like motion is reserved for small bounded interactions where it improves clarity; it must not feel bouncy or toy-like.
+- Motion should communicate hierarchy and state: active tool, selected object, opening/closing panels, confirmation, save/sync feedback, focus-follow, and navigation.
+- Avoid over-animation, looping decoration, flashing, exaggerated bounce, long delays, and motion that blocks the next action.
+- Never animate every map object or rerender the whole canvas just to decorate a state change. Keep canvas pan/zoom/draw input immediate and isolate decorative transitions from pointer processing.
+- Respect the prefers-reduced-motion media preference and an equivalent app-level reduced-motion policy. Reduced motion must preserve state clarity and feedback without unnecessary travel/scale effects.
+- Ensure transitions do not leave hidden controls focusable, intercept pointer input after exit, or create layout jumps.
+
+### 16.3 Desktop-specific finish
+
+- Use deliberate hover, focus-visible, pressed, selected, disabled, and loading states for every actionable control. Hover is an enhancement, never the only indication of state.
+- Tool rail icons must be a coherent, crisp vector icon family with consistent optical size, stroke weight, alignment, and internal padding. No emoji or arbitrary text glyphs for primary navigation or tool controls.
+- Use purposeful tooltips for icon-only controls, with consistent delay/placement and keyboard accessibility.
+- Back navigation must use a designed branded back control/icon treatment—not a bare arrow character. Its hit area, label, icon alignment, focus ring, hover and pressed feedback must be consistent with the app's premium controls.
+- Context menus, inspectors, floating panels, dialogs, and More tools must enter/exit with restrained opacity/position transitions and correct stacking/focus behavior.
+- Hover states must not cause card/tool rail layout shifts. Prefer border, background, and subtle elevation changes; any lift must be restrained and consistent.
+- Canvas zoom, pan, selection, drag handles, and object manipulation must remain frame-stable and immediate at desktop refresh rates. Avoid state churn or expensive effects on pointermove.
+
+### 16.4 Android-specific finish
+
+- Android controls must have comfortable finger targets (at least 44–48 CSS px where practical), adequate spacing, clear active/pressed states, and safe-area-aware placement.
+- Use touch feedback that begins immediately on press; do not depend on hover. Press states should feel deliberate and premium without scaling so far that adjacent controls move or the hit target changes.
+- Bottom sheets, More tools, dialogs, and inspectors must use consistent, short, interruptible transitions. They must not cover the map unnecessarily or jump when the keyboard opens.
+- Preserve gesture arbitration: animation must never delay pointer capture, long-press recognition, pinch zoom, panning, drawing, route placement, or selection.
+- Ensure the mobile tool dock remains legible and does not collapse to tiny glyphs. Use the same vector icon family and visual language as desktop.
+- Respect Android reduced-motion preferences and orientation/safe-area changes. Verify on an actual Android device in addition to browser responsive tests.
+
+### 16.5 Buttons, navigation, and component consistency
+
+- Audit every visible button, icon button, select, input, toggle, tab, menu item, chip, card, and confirmation action in the Strat Meet scope.
+- Each control must have coherent default, hover (where available), focus-visible, pressed, active/selected, disabled, and busy states as appropriate.
+- Remove browser-default-looking or placeholder controls only when they are actually present; replace them with app-native styling without changing their behavior or removing the action.
+- All icon-only actions require an accessible name. Decorative SVGs must be hidden from assistive technology; interactive controls retain semantic button/link elements.
+- Back, close, zoom, fit, export, clear, More, layer visibility/order, undo/redo, and object actions must use a consistent icon/label system. Do not use plain arrow characters as the final icon treatment.
+- Keep destructive actions visually distinct but restrained. Confirmation dialogs must have clear hierarchy, readable copy, and keyboard/touch-safe actions.
+- Maintain visible focus indication and sufficient contrast. Do not remove native keyboard accessibility while styling controls.
+
+### 16.6 Performance and animation verification
+
+- Target smooth 60 fps interaction on supported desktop and Android devices; test 90/120 Hz displays without assuming every device can sustain those rates.
+- Profile long tasks, React rerenders, layout/paint, SVG complexity, image decoding, shadows/blur, and event-handler work during continuous pan, zoom, drawing, drag, selection, and panel transitions.
+- Keep pointer/touch input on the shortest path to visual feedback. Avoid waiting for server acknowledgements before showing local press/selection/drag feedback.
+- Use animation-frame scheduling only where it actually coalesces visual work; cancel scheduled frames/listeners on unmount and avoid duplicate animation loops.
+- Do not use CSS transitions on the map stage transform while direct manipulation is active. If a programmatic focus transition is needed, make it interruptible and cancel it as soon as the user manually navigates.
+- Add tests for reduced motion, keyboard focus, hover/pressed/disabled states, panel transitions, navigation/back control, and no layout shift. Add performance checks for long pointer sessions and multi-user updates.
+- CI/browser screenshots are not proof of real-device smoothness. Record physical Android QA and desktop browser/device QA separately, including any known limitations.
+- A UI item may be marked complete only after functional regression passes and the animation does not degrade input responsiveness, collaboration latency, or server-load budgets.
+
+### 16.7 Audit-first implementation rule
+
+Before changing visuals in PR #228:
+1. Inventory the current UI and map each existing component/action to its current behavior.
+2. Identify genuinely cheap/inconsistent treatments (placeholder glyphs, bare arrows, browser-default controls, inconsistent states, abrupt or conflicting transitions, duplicate/conflicting CSS overrides).
+3. Preserve components that already meet the quality bar; do not remove features, actions, or established layouts just to make the screen look different.
+4. Replace only the weak treatment, retain the same semantic action and event flow, and add regression coverage.
+5. Report every removed/replaced visual treatment with its exact component/control and reason. If a change risks altering workflow, behavior, data, or the established Squad OS design, stop and ask the Owner before proceeding.
+
