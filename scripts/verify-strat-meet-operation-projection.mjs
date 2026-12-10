@@ -71,3 +71,12 @@ test("malformed pending queue entries are quarantined for recovery",()=>{
  assert.deepEqual(readPendingOperationQueue(memory,"k"),[]);
  assert.equal(JSON.parse(memory.quarantine).length,1);
 });
+
+test("checkpoint hydration retains deleted-object tombstone revisions",()=>{
+ const base=projectionFromSnapshot([],12,1,{deleted:4});
+ assert.equal(base.revisions.deleted,4);
+ assert.equal(base.tombstones.deleted,4);
+});
+test("retry jitter never exceeds the configured hard cap",()=>{
+ assert.equal(retryDelayMs(99,()=>1),30000);
+});
