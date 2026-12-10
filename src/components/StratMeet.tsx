@@ -141,10 +141,10 @@ export default function StratMeet({ teamId, userId, members, canEdit, isOwner, a
   const liveMeetingTouchedRef = useRef(false);
   const liveMeetingActiveRef = useRef(liveMeetingActive);
   liveMeetingActiveRef.current = liveMeetingActive;
-  const [isLivePresenter, setIsLivePresenter] = useState(false);
+  const [canEditLiveBoard, setCanEditLiveBoard] = useState(false);
   const [liveMapMatches, setLiveMapMatches] = useState(true);
-  const canEditCanvas = (canEdit || (liveMeetingActive && isLivePresenter)) && (!liveMeetingActive || (isLivePresenter && liveMapMatches));
-  const handleStratMeetPresenterState = useCallback((active: boolean, presenter: boolean, mapMatches: boolean) => { setLiveMeetingActive(active); setIsLivePresenter(presenter); setLiveMapMatches(mapMatches); }, []);
+  const canEditCanvas = (canEdit || (liveMeetingActive && canEditLiveBoard)) && (!liveMeetingActive || (canEditLiveBoard && liveMapMatches));
+  const handleStratMeetBoardAccessState = useCallback((active: boolean, editor: boolean, mapMatches: boolean) => { setLiveMeetingActive(active); setCanEditLiveBoard(editor); setLiveMapMatches(mapMatches); }, []);
   const [drag, setDrag] = useState<{ id: string; pointerId: number } | null>(null);
   const dragRef = useRef<{ pointerId:number; startClientX:number; startClientY:number; ids:string[]; before:Annotation[]; startItems:Annotation[]; moved:boolean } | null>(null);
   const clipboardRef = useRef<Annotation[]>([]);
@@ -891,16 +891,16 @@ export default function StratMeet({ teamId, userId, members, canEdit, isOwner, a
   if (!map) return null;
 
   return (
-    <section className={`strat-meet strat-workstation${liveMeetingActive && !isLivePresenter ? " is-live-viewer" : ""}`}>
+    <section className={`strat-meet strat-workstation${liveMeetingActive && !canEditLiveBoard ? " is-live-viewer" : ""}`}>
       <header className="strat-workstation-header">
         <div className="strat-workstation-title">
-          <button className="strat-back-link" type="button" disabled={liveMeetingActive && !isLivePresenter} onClick={() => { setScreen("gallery"); setSelectedId(null); }}><span className="strat-icon-back"><StratBackGlyph /></span>Maps</button>
+          <button className="strat-back-link" type="button" disabled={liveMeetingActive && !canEditLiveBoard} onClick={() => { setScreen("gallery"); setSelectedId(null); }}><span className="strat-icon-back"><StratBackGlyph /></span>Maps</button>
           <div><span className="strat-kicker">FULL MAP WORKSTATION</span><h2>{map.name}</h2></div>
         </div>
         <div className="strat-workstation-actions">
           <span className="strat-save-state"><i/>{liveMeetingActive?"Live board":"Cloud + offline autosave"}</span>
           {canEditCanvas && <button className="strat-clear-button" type="button" onClick={() => setClearConfirmOpen(true)}>Clear Map</button>}
-          {!liveMeetingActive || isLivePresenter ? <button className="strat-export-button" type="button" onClick={() => void exportPng()}><span className="strat-icon-export" aria-hidden="true" />Export PNG</button> : null}
+          {!liveMeetingActive || canEditLiveBoard ? <button className="strat-export-button" type="button" onClick={() => void exportPng()}><span className="strat-icon-export" aria-hidden="true" />Export PNG</button> : null}
         </div>
       </header>
       <StratMeetLiveControls
@@ -910,7 +910,7 @@ export default function StratMeet({ teamId, userId, members, canEdit, isOwner, a
         isOwner={isOwner}
         assignedIglId={assignedIglId}
         canPresent={canEdit}
-        onPresenterStateChange={handleStratMeetPresenterState}
+        onBoardAccessStateChange={handleStratMeetBoardAccessState}
         onOpenMap={(mapId)=>{const target=STRAT_MEET_MAPS.find((item)=>item.id===mapId);if(target)openMap(target);}}
         mapId={map.id}
         members={members}
@@ -936,8 +936,8 @@ export default function StratMeet({ teamId, userId, members, canEdit, isOwner, a
           {(["highlighter","brush","arrow","marker","image","eraser"] as Tool[]).map((item)=><button type="button" key={item} className={tool===item?"active":""} onClick={()=>{setTool(item);setMoreToolsOpen(false);if(item==="arrow")setRouteDraft([]);}}><StratToolIcon tool={item} /><small>{item}</small></button>)}
         </div>}
         <div className="strat-canvas-column">
-          <div className="strat-canvas-toolbar" onWheel={(event) => { if (liveMeetingActive && !isLivePresenter) return; event.preventDefault(); const factor = Math.exp(-event.deltaY * 0.0015); zoomAt(clamp(zoom * factor, 1, maxZoom), event.clientX, event.clientY); }}>
-            <span>{liveMeetingActive && !isLivePresenter ? "Following the active Presenter’s shared map view" : tool === "pan" ? "Drag to move the map" : tool === "select" ? "Select a marker to move or edit" : "Tap the map to place your item"}</span>
+          <div className="strat-canvas-toolbar" onWheel={(event) => { if (liveMeetingActive && !canEditLiveBoard) return; event.preventDefault(); const factor = Math.exp(-event.deltaY * 0.0015); zoomAt(clamp(zoom * factor, 1, maxZoom), event.clientX, event.clientY); }}>
+            <span>{liveMeetingActive && !canEditLiveBoard ? "Following the active Presenter’s shared map view" : tool === "pan" ? "Drag to move the map" : tool === "select" ? "Select a marker to move or edit" : "Tap the map to place your item"}</span>
             <div><button type="button" aria-label="Zoom out" disabled={zoom <= 1} onClick={() => zoomAt(clamp(Number((zoom - 0.2).toFixed(2)), 1, maxZoom))}><StratZoomGlyph mode="out" /></button><strong>{Math.round(zoom * 100)}%</strong><button type="button" aria-label="Zoom in" disabled={zoom >= maxZoom - 0.01} onClick={() => zoomAt(clamp(Number((zoom + 0.2).toFixed(2)), 1, maxZoom))}><StratZoomGlyph mode="in" /></button><button type="button" onClick={() => { setZoom(1); setOffset({ x: 0, y: 0 }); pinchRef.current = null; }}>Fit</button></div>
           </div>
           <div
@@ -946,7 +946,7 @@ export default function StratMeet({ teamId, userId, members, canEdit, isOwner, a
             tabIndex={0}
             onWheel={(event) => {
               event.preventDefault();
-              if (liveMeetingActive && !isLivePresenter) return;
+              if (liveMeetingActive && !canEditLiveBoard) return;
               // Exponential scaling keeps mouse-wheel and trackpad zoom smooth
               // and anchored to the pointer instead of jumping in fixed steps.
               const factor = Math.exp(-event.deltaY * 0.0015);
@@ -1126,7 +1126,7 @@ export default function StratMeet({ teamId, userId, members, canEdit, isOwner, a
           </div>
           {(!mapImageReady || hydratedMapKey !== draftKey(teamId, userId, map.id)) && <p className="strat-map-loading" role="status">Loading {map.name} and its saved discussion…</p>}
           {status && <p className="strat-status" role="status">{status}</p>}
-          {!canEditCanvas && <p className="strat-readonly-note">{liveMeetingActive ? "LIVE · VIEW ONLY — Following the active Presenter." : "Only the Team Owner or assigned IGL can edit this workspace."}</p>}
+          {!canEditCanvas && <p className="strat-readonly-note">{liveMeetingActive ? "LIVE · VIEW ONLY — Ask the Owner or assigned IGL for Tool Access." : "Only the Team Owner or assigned IGL can edit this workspace."}</p>}
         </div>
         <aside className="strat-properties">
           <div className="strat-panel-heading"><span className="strat-kicker">TOOL SETTINGS</span><strong>{selected ? (selectedIds.length>1?selectedIds.length+" selected":"Selected item") : "Add to map"}</strong></div>
