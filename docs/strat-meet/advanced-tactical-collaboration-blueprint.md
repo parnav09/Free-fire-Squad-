@@ -750,3 +750,100 @@ Before changing visuals in PR #228:
 4. Replace only the weak treatment, retain the same semantic action and event flow, and add regression coverage.
 5. Report every removed/replaced visual treatment with its exact component/control and reason. If a change risks altering workflow, behavior, data, or the established Squad OS design, stop and ask the Owner before proceeding.
 
+### 16.8 Shared live camera choreography — smooth Follow Focus
+
+This subsection makes the Owner's live zoom/pan explanation a first-class presentation behavior. It extends the existing map-space focus requirements; it does not create a second viewport-sync system.
+
+**Expected user experience**
+- When the authorized meeting presenter (normally the Owner or assigned IGL) zooms in, zooms out, pans, or deliberately frames a tactical area to explain it, connected participants automatically follow that view. No per-gesture approval, confirmation dialog, or "accept camera" prompt is required.
+- A presenter can explain a close-up and then zoom back out to show a wider area. Followers should understand the same tactical context continuously rather than seeing a sudden jump, a rubber-band effect, a camera snap, or a delayed catch-up.
+- The presenter's own camera remains fully local and immediate; it must never chase its own broadcast.
+- The default for a newly joined live participant is Follow Focus enabled. A participant may manually pan/zoom at any time; that action pauses follow on that device and reveals a clear, compact Resume Follow control. Resuming applies the latest shared view smoothly.
+- If the presenter changes map, the existing map/session transition rules apply; do not animate a camera across unrelated map coordinates.
+
+**Coordinate model**
+- Publish a normalized map-space viewport rectangle (left, top, right, bottom) and a focal point, with optional selected-object bounds. Never copy CSS pixels, device offsets, window dimensions, or raw zoom percentages between devices.
+- Each follower computes a fit for its own viewport, aspect ratio, safe areas, and supported zoom limits. A wide laptop may reveal extra surrounding context; a portrait phone may use a closer crop while preserving the same focal region and tactical meaning.
+- For point-only focus, use a stable context radius. For an object/selection, fit its bounds with responsive breathing room. For a presenter zoom-out, publish the larger visible map-space rectangle so followers also widen their context instead of remaining stuck on the old close-up.
+- Clamp only to valid map bounds and device zoom limits. Avoid arbitrary minimum zoom jumps or offset corrections that make the map appear to snap.
+
+**Motion model**
+- Local presenter input is direct-manipulation: wheel, trackpad, drag, pinch, and toolbar zoom update immediately and remain anchored to the pointer/pinch focal point.
+- Followers use an interruptible camera interpolator for remote focus changes. Use a short, restrained ease (initial target 180–280 ms for a settled transition); for a continuing presenter gesture, consume coalesced focus previews with a shorter adaptive interpolation window so the follower feels connected rather than repeatedly restarting a long animation.
+- Interpolate focal position and visible-region scale in map space, not independent raw x/y offsets. Preserve the focal point during zoom. Avoid overshoot, bounce, elastic edges, and long easing tails.
+- Schedule visual updates with one requestAnimationFrame loop per active remote transition; cancel/replace it on newer focus data, manual navigation, map changes, unmount, or reduced-motion preference. Do not run multiple competing camera loops.
+- When reduced motion is enabled, switch to immediate or very short non-spatial updates while retaining clear focus-state feedback.
+- Never put a CSS transition on the map-stage transform during direct manipulation. Remote-follow interpolation is a dedicated, interruptible camera controller, not a blanket CSS transform transition.
+
+**Realtime and server-load model**
+- Do not persist a database camera row on every wheel/pinch frame. The current camera RPC path must be audited so transient zoom motion does not become repeated durable writes.
+- Send transient camera/focus previews through the existing authorized private Realtime channel, throttled/coalesced to a bounded rate (initial target 15–20 updates per second; tune from measurements). Local rendering remains smooth at the device refresh rate; network previews are interpolated by followers.
+- At the end of a deliberate gesture, publish one final settled viewport rectangle after a short debounce (initial target 250–350 ms after the gesture settles). Persist only that final camera checkpoint when required for reconnect/session recovery, using sequence checks and idempotency.
+- Do not broadcast every animation frame, cursor pixel, or intermediate CSS transform. Batch/coalesce updates, drop superseded previews, and keep payloads small.
+- Camera/focus events are authorized by the active Presenter/Owner-IGL control model. Ordinary viewers cannot overwrite shared focus. A granted editor's local navigation remains local unless they explicitly use a permitted Share Focus action.
+- Separate camera sequence/version from board-operation sequence. Camera previews must not increment board snapshots, trigger board persistence, or compete with annotation synchronization.
+- On reconnect, load the latest durable settled camera checkpoint, then accept only newer authorized Realtime focus sequence values. Reject stale events and old-session/map focus.
+- Instrument local input-to-frame latency, presenter-to-follower perceived latency, preview rate, durable camera commits, dropped/coalesced events, and reconnect recovery. Keep focus traffic inside explicit Realtime payload and rate budgets.
+
+**Gesture classification and conflict rules**
+- Only completed, deliberate viewport gestures publish shared focus: wheel/trackpad zoom, pinch zoom, map pan used to explain a region, Fit, or an explicit focus/share action.
+- Toolbar clicks, object selection, inspector edits, annotation drags, drawing, cursor movement, and incidental taps must not accidentally change the shared camera.
+- The gesture classifier must know whether pointer input is manipulating the map camera, an annotation, a tool control, or a panel. Do not infer "presenter is explaining" from every pointer movement.
+- A receiver's manual pan/pinch immediately cancels the current follow animation and pauses follow; no tug-of-war or camera ping-pong.
+- If two authorized presenters/editors can publish focus, serialize focus ownership through the existing Presenter/controller permission. Do not allow simultaneous cameras to fight. A deliberate handoff changes the source cleanly.
+
+**Acceptance tests**
+- Owner zooms in on a named tactical region on a laptop: phone and other laptop follow the same map-space region smoothly without a prompt.
+- Owner zooms out to show the whole rotation: all followers widen to the corresponding region, not just retain the previous close-up.
+- Presenter pans to another part of the map: followers settle on that region with no snap, bounce, or oscillation.
+- Portrait phone, landscape phone, tablet and wide desktop each compute a valid independent framing of the same normalized region.
+- Trackpad high-frequency wheel events are coalesced; no per-frame database writes occur.
+- Viewer manually navigates during follow: animation cancels immediately, follow pauses, and resume returns to the latest presenter region.
+- Newer camera events supersede older ones; reconnect restores the last durable settled camera and ignores stale previews.
+- Reduced-motion mode, 60 Hz and high-refresh displays retain correct behavior.
+- Camera updates never delay local pan/zoom, annotation drawing, collaboration, or board persistence.
+
+### 16.9 Premium Full Map selection-card interaction
+
+The map-selection gallery must communicate focus with a restrained depth hierarchy: the card under the pointer is slightly elevated while neighboring cards remain visually grounded. This is a subtle optical lift, not a large floating tile or a carousel bounce.
+
+- On a desktop mouse/trackpad hover, raise only the hovered card by approximately 2–3 CSS px and use a tiny scale increase (around 1.005–1.01 maximum), a cleaner border highlight, and a restrained shadow. The hovered card becomes the clear foreground item; all other cards stay at their normal position and must not shift layout.
+- Use a consistent 180–230 ms ease-out transition for hover-in and a slightly faster, controlled return for hover-out. Avoid delayed movement, exaggerated lift, large scale, or glow that obscures map artwork.
+- Keep the image clipped to its frame. A very small image emphasis is allowed only if it does not crop important map details or create expensive repaint work.
+- Keyboard focus receives the same clear elevation/border hierarchy without requiring a mouse. The selected/pressed state gives immediate tactile feedback without changing card dimensions or moving neighboring cards.
+- On touch devices, do not emulate sticky hover. Use a clear immediate pressed state and a short, interruptible selection transition; opening the chosen map must not wait for a decorative animation to finish.
+- Respect reduced motion: remove spatial lift/scale and keep a fast border/background state change.
+- Test the gallery at narrow phone, large phone, tablet, laptop and wide desktop sizes, including keyboard-only navigation and horizontal gallery scrolling.
+
+### 16.10 Premium motion is functional, not decoration
+
+- Apply the same interaction quality bar to Full Map entry, map gallery, Start Meeting, live state changes, presenter controls, tool selection, More panels, inspector changes, object selection, export/clear confirmations, and Back navigation.
+- Use a short transition only where it clarifies cause and effect. Do not add animation to every element indiscriminately.
+- Any transition that delays a tactical action, changes map geometry, steals pointer capture, hides state, or adds measurable input latency is a defect.
+- The product must feel coherent across the whole journey, not merely have a polished toolbar. Audit the complete Full Map path from section entry to map choice, meeting start, live camera-follow, board editing and exit.
+- Do not remove a useful existing control or feature to simplify the visuals. If a behavior change is necessary, ask the Owner before implementation.
+
+## 17. CSS override consolidation and responsive source-of-truth
+
+The existing Strat Meet stylesheet has accumulated multiple historical responsive and post-QA override blocks. Consolidation is required, but it must be behavior-preserving and evidence-led.
+
+1. Inventory all selectors and media-query blocks in `StratMeet.css`; record the effective desktop, tablet, phone and narrow-phone values before editing.
+2. Establish one canonical base rule per component, followed by a small, ordered responsive layer. Use explicit breakpoint groups for wide desktop, standard desktop/laptop, tablet, phone and narrow phone. Avoid overlapping max-width rules that silently undo each other.
+3. Merge duplicate declarations for workspace grid, canvas column, tool rail, mobile dock, properties panel, map viewport/stage, map cards, live-viewer layout and More panels. Keep component-specific styles (dialogs, waypoint rows, image markers, layers, text markers) intact unless an actual duplicate is proven.
+4. Remove only superseded declarations after their effective value and behavior have been carried into the canonical rule. Do not blanket-delete old CSS, change the established layout, hide controls, shrink hit targets, or alter the Full Map flow.
+5. Preserve desktop's dedicated tool rail / expansive canvas / inspector layout; tablet's accessible horizontal tools and usable canvas; phone's touch-first dock, safe-area padding and readable inspector; narrow phone's overflow protection.
+6. Keep interaction/motion tokens in one place. Avoid stacking multiple transitions for the same property, repeated reduced-motion blocks, contradictory display rules, and unnecessary `!important`. Keep the map-stage direct-manipulation transform transition-free.
+7. Add a source-level check against known duplicate/conflicting responsive selectors and run the full Strat Meet CI. Compare before/after screenshots and interaction behavior at 360×800, 390×844, 768×1024, 1280×800, 1440×900 and 1920×1080 (or nearest supported devices).
+8. Verify keyboard focus, hover, press, tool visibility, panel placement, scroll behavior, canvas dimensions, touch targets and no horizontal overflow. Real desktop and Android device QA remains mandatory.
+9. If computed styles or existing behavior cannot be established safely, stop and ask rather than guessing. Consolidation is not a redesign mandate.
+
+### 17.1 Current audit findings to resolve
+
+- The current stylesheet has multiple responsive blocks that restate `.strat-workspace-layout`, `.strat-tool-rail`, `.strat-mobile-tools`, `.strat-properties`, and map sizing at overlapping breakpoints. The effective layout changes several times through the cascade.
+- Desktop has a dedicated three-column layout in the later wide-desktop block, while earlier base/QA declarations describe a different two-column or map-first layout. Consolidation must preserve the later intended desktop layout.
+- Mobile dock visibility is toggled in several separate blocks, including contradictory `display:none`, `display:grid`, and `!important` rules. Reduce this to one authoritative phone rule plus the desktop/tablet hide rule.
+- Map gallery card hover currently lifts by 2 px, but its transition is relatively abrupt and it lacks a unified keyboard/pressed state. Refine it to the restrained premium elevation described in section 16.9.
+- A legacy pseudo-element still exists for the Back icon even though the custom SVG now supplies the glyph; remove the obsolete pseudo-element rule after verifying all Back buttons render the SVG consistently.
+- Keep the QA-specific live-viewer restrictions, desktop More panel, mobile More panel, image marker sizing, waypoint-row layout and confirmation dialog behavior while consolidating surrounding breakpoints.
+- The live camera currently uses a durable camera RPC after a short debounce and broadcasts a camera-bearing board event. Audit this path against section 16.8: transient camera previews must use bounded Realtime traffic, while durable persistence happens only after a settled gesture. Do not silently change authorization or recovery semantics.
+
