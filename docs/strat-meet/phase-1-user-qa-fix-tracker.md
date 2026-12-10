@@ -43,6 +43,41 @@ This is a tracking-only draft PR. It records issues and requested UX improvement
 - [ ] Apply the same label behavior to the corresponding press-and-hold/drag interaction where applicable; retain clear identification when a marker is first selected or moved.
 - [ ] Exact fade delay needs confirmation during implementation: the user described approximately 10–20 milliseconds. Validate the intended feel because that interval may be too short to be perceptible; do not silently choose a different duration.
 
+
+### Premium responsive workspace and active-tool UX (desktop and mobile — equal priority)
+- [ ] Before changing the layout, inspect the current implementation and the user's described workflow, compare relevant interaction/layout references, and evaluate more than one practical arrangement. Choose based on clarity and ease of use, not novelty. Record the reasoning in the implementation PR.
+- [ ] Treat desktop and mobile as equally important acceptance targets. Implement and verify the desktop experience first, then implement and verify the mobile adaptation; do not downgrade mobile quality or defer its design decisions.
+- [ ] Design the tool bar and active-tool indicator deliberately for each form factor. Evaluate where the active tool icon/state belongs, how it is visually distinguished, and how its settings remain clearly connected to it. Desktop may use a side-by-side map/tools or map/settings arrangement where space supports it; mobile should use a touch-friendly, compact arrangement. Do not force identical positioning when it harms usability.
+- [ ] Replace the current cheap-looking Select/selection control treatment with a cohesive premium interaction style consistent with Squad OS. Apply the same quality bar to desktop and mobile while preserving clear affordances, visible selected state, and accessible hit targets.
+- [ ] Keep Select, Pan, Pin, Player, and Text easy to identify and switch between. Keep active-tool settings/details close to the active tool, with no detached panel, ambiguous association, overlap, clipping, or unnecessary scrolling.
+- [ ] Preserve the existing map-first workflow and current functional behavior unless a change is explicitly required by these UX fixes. Avoid decorative complexity that makes tools harder to understand.
+
+### Player label visibility timing
+- [ ] For the player identifier/name shown while placing or moving a player marker, use a brief but genuinely perceivable display window. The user's revised preference is approximately 1–2 seconds before a smooth fade/hide (rather than the earlier 10–20 ms note).
+- [ ] Validate the final timing in real interaction on both desktop and mobile; ensure the label is visible long enough to identify the player, but does not obstruct precise placement. Keep the label available again when the marker is selected or moved.
+
+### Text tool — sizing, fit, and readability
+- [ ] Upgrade Text tool controls so users can enter text and adjust its size, using an interaction quality consistent with the Player tool's controls.
+- [ ] Support long text without letting it overflow the map, cover unrelated controls, or become unusably large. Provide intuitive resizing/font-size adjustment so users can fit the annotation to the intended map area.
+- [ ] Define a sensible minimum readable size and ensure text remains legible against map details; do not shrink text so far that important map features (including house/building details) become impossible to see.
+- [ ] Verify text creation, editing, resizing, moving, and selection on desktop and touch devices, including short and long text cases.
+
+### Map image and annotation loading synchronization
+- [ ] Fix the reported race where saved pins/annotations reappear before the selected map image has finished loading, leaving annotations visible over a temporarily blank/missing map.
+- [ ] Coordinate map-image readiness with draft/annotation presentation. Keep the workspace in a clear loading state until the correct map image and its corresponding saved annotations are ready, or otherwise prevent overlays from appearing on an absent/wrong map background.
+- [ ] Ensure the map image and its annotations become visible as one coherent workspace state, without losing, resetting, or delaying persistence of the saved draft. Test slow network, cached reload, switching maps, and reopening a previously edited map.
+- [ ] Preserve strict team/user/map isolation so an image or annotation from another map/session is never briefly displayed.
+
+### Reliable autosave, recovery, and high-resolution export
+- [ ] Treat autosave as currently intermittent per user report; investigate and fix the underlying persistence/retry/state-confirmation behavior rather than only changing the indicator.
+- [ ] Persist edits automatically and reliably while the user works. On app/browser close, navigation away, or unexpected device shutdown, reopening the same team and map (for example, Bermuda) must restore the latest successfully saved annotations and discussion layout.
+- [ ] Handle pending writes, network interruption, reconnect/retry, and app backgrounding safely. Show accurate saving/saved/offline/error state; never show “saved” before the server/local durable write has succeeded. Avoid silent loss or duplicate/stale writes.
+- [ ] Keep autosaved working drafts independent per team, user, and map. Switching maps must restore that map's own draft; reopening one map must not show another map's annotations.
+- [ ] Add an explicit Export action so users can export the current map with its discussion annotations to the device's gallery/photos or a clearly accessible device storage destination.
+- [ ] Export should offer high-resolution output, with 1080p and up to 2K quality where supported. Preserve map aspect ratio, annotation positions, text sizing, and visual clarity; do not stretch/crop the map or silently export a low-resolution preview.
+- [ ] Export is an additional share/output path, not a replacement for autosave. Closing the app must not require users to export in order to preserve their work.
+- [ ] Keep the confirmed Clear Map action: clear only the currently selected map's annotations after an explicit confirmation; do not delete the underlying map image or drafts for other maps/users.
+
 ## User verification notes
 - [x] User reports that opening a selected map displays the map correctly: no reported crop, stretch, orientation, or blank/black-area issue.
 - [x] User reports desktop zoom controls (+/−), mouse-wheel canvas zoom, and zoom up to 400% work correctly.
