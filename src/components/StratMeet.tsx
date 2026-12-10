@@ -307,6 +307,22 @@ export default function StratMeet({ teamId, userId, members, canEdit, isOwner, a
     setAnnotations((current) => [...current, next]);
     setSelectedId(next.id);
     if (next.kind === "player") setPlayerLabelVisibleId(next.id);
+    // Pin-only focus behavior: keep the newly placed pin centered in the viewport.
+    // Other object types deliberately do not change the shared camera.
+    if (next.kind === "pin") {
+      const stage = stageRef.current;
+      const viewport = viewportRef.current;
+      if (stage && viewport) {
+        const centerX = viewport.clientWidth / 2;
+        const centerY = viewport.clientHeight / 2;
+        const nextOffset = clampOffset(
+          centerX - (x - 0.5) * stage.clientWidth * zoom,
+          centerY - (y - 0.5) * stage.clientHeight * zoom,
+          zoom,
+        );
+        setOffset(nextOffset);
+      }
+    }
     setStatus("Saved locally · cloud sync queued.");
     setTool("select");
   }, [annotations.length, canEditCanvas, map, pinType, selectedPlayer, textDraft, tool]);
