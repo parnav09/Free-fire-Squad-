@@ -174,8 +174,14 @@ try {
     assert.equal(await page.locator(".strat-map-viewport").evaluate((node) => getComputedStyle(node).overflow), "hidden");
     assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth), `${viewport.name}: workstation must not overflow horizontally.`);
     if (viewport.width < 600) {
-      assert.equal(await page.locator(".strat-mobile-tools").evaluate((node) => getComputedStyle(node).display), "none", "The legacy duplicate mobile toolbar must stay hidden.");
-      assert.notEqual(await page.locator(".strat-tool-rail").evaluate((node) => getComputedStyle(node).display), "none", "The unified map-first tool rail must remain visible on mobile.");
+      assert.notEqual(await page.locator(".strat-mobile-tools").evaluate((node) => getComputedStyle(node).display), "none", "The dedicated touch-first mobile tool dock must remain visible.");
+      assert.equal(await page.locator(".strat-tool-rail").evaluate((node) => getComputedStyle(node).display), "none", "The desktop tool rail must not duplicate the mobile dock.");
+      const moreButton = page.locator(".strat-mobile-tools button").filter({ hasText: "More" });
+      await moreButton.click();
+      await page.locator(".strat-mobile-more-panel").waitFor({ state: "visible" });
+      assert.equal(await page.locator(".strat-mobile-more-panel button").count(), 9, "The More panel must expose every advanced secondary tool.");
+      await page.locator(".strat-mobile-more-panel button").filter({ hasText: "highlighter" }).click();
+      await page.locator(".strat-mobile-more-panel").waitFor({ state: "hidden" });
       assert.equal(await page.locator('[aria-label="Zoom in"]').isDisabled(), false, "The 4096px Solara original must retain useful zoom on a high-density phone viewport.");
       await page.locator('[aria-label="Zoom in"]').click();
       const beforePinch = Number((await page.locator(".strat-canvas-toolbar strong").textContent()).replace("%", ""));
@@ -190,13 +196,13 @@ try {
       await cdp.detach();
       const afterPinch = Number((await page.locator(".strat-canvas-toolbar strong").textContent()).replace("%", ""));
       assert.ok(afterPinch > beforePinch, "Two-finger pinch must zoom the map in on Android-sized touch viewports.");
-      await page.locator(".strat-tool-rail button[title=\"Add pin\"]").click();
+      await page.locator(".strat-mobile-tools button").filter({ hasText: "pin" }).click();
       const mobileStage = await page.locator(".strat-map-stage").boundingBox();
       assert.ok(mobileStage);
       await page.touchscreen.tap(mobileStage.x + mobileStage.width * 0.4, mobileStage.y + mobileStage.height * 0.4);
       await page.locator(".strat-annotation-pin").waitFor();
       assert.equal(await page.locator(".strat-annotation-pin").count(), 1, "Touch input must place a marker on the mobile canvas.");
-      await page.locator(".strat-tool-rail button[title=\"Assign player\"]").click();
+      await page.locator(".strat-mobile-tools button").filter({ hasText: "player" }).click();
       await page.locator("#strat-player").selectOption("member-1");
       const playerCanvas = await page.locator(".strat-map-stage").boundingBox();
       assert.ok(playerCanvas);
