@@ -294,6 +294,7 @@ export default function StratMeet({ teamId, userId, members, canEdit, isOwner, a
     setZoom(1);
     setOffset({ x: 0, y: 0 });
     setStatus("Loading saved map…");
+    if (liveMeetingActive) { setStatus("Live meeting active · personal draft remains separate."); return () => { cancelled = true; }; }
     void (async () => {
       let remote: { snapshot: unknown; client_updated_at: string; deleted_at: string | null } | null = null;
       const cloud = supabase as unknown as CloudDraftClient | null;
@@ -302,7 +303,7 @@ export default function StratMeet({ teamId, userId, members, canEdit, isOwner, a
           .select("snapshot,client_updated_at,deleted_at")
           .eq("team_id", teamId).eq("user_id", userId).eq("map_id", map.id).maybeSingle();
         if (error) {
-          if (cancelled) return;
+          if (cancelled || liveMeetingActiveRef.current) return;
           setAnnotations(valid(local?.annotations ?? []));
           setHydratedMapKey(key);
           setStatus(local ? "Offline · local draft restored; cloud sync will retry." : "Cloud draft unavailable. You can still work offline.");
@@ -310,7 +311,7 @@ export default function StratMeet({ teamId, userId, members, canEdit, isOwner, a
         }
         remote = data;
       }
-      if (cancelled) return;
+      if (cancelled || liveMeetingActiveRef.current) return;
       const remoteTime = remote ? new Date(remote.client_updated_at).getTime() : -1;
       if (local && local.updatedAt > remoteTime && !remote?.deleted_at) {
         setAnnotations(valid(local.annotations));
