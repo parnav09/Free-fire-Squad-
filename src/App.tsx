@@ -986,7 +986,6 @@ export default function App() {
   const navIcon: Record<string,string> = {Players:"♙",Tournament:"◷",StratForge:"◈","Tactical Lab":"⌘","Strat Meet":"⌖",Assignments:"✓",Sessions:"◫","Weekly Review":"▤","Player Trends":"⌁",Analytics:"▥",Evolution:"⌁","My Evolution":"⌖","Rubric Studio":"◈",Profile:"♙",Settings:"⚙","Training Legacy":"◫"};
   const onboarding=!signedIn||!team;
   const canPresentStratMeet = !!team && (team.membership_role === "owner" || iglUserId === sessionUserId);
-  const handleStratMeetPresenterState = useCallback((active: boolean, presenter: boolean) => { setLiveMeetingActive(active); setIsLivePresenter(presenter); }, []);
   if (combatNexusView && !onboarding) {
     const isCharacters = combatNexusView === "characters";
     const isPets = combatNexusView === "pets";
