@@ -985,7 +985,7 @@ export default function App() {
   const mobileNavLabel: Record<string,string> = {Players:"Players",Tournament:"Matches",StratForge:"Forge","Tactical Lab":"Lab","Strat Meet":"Strat",Assignments:"Tasks",Sessions:"Sessions", "Weekly Review":"Review","Player Trends":"Trends",Analytics:"Stats","My Evolution":"My Evo","Rubric Studio":"Rubric",Profile:"Profile",Settings:"Settings","Training Legacy":"Legacy"};
   const navIcon: Record<string,string> = {Players:"♙",Tournament:"◷",StratForge:"◈","Tactical Lab":"⌘","Strat Meet":"⌖",Assignments:"✓",Sessions:"◫","Weekly Review":"▤","Player Trends":"⌁",Analytics:"▥",Evolution:"⌁","My Evolution":"⌖","Rubric Studio":"◈",Profile:"♙",Settings:"⚙","Training Legacy":"◫"};
   const onboarding=!signedIn||!team;
-  const canPresentStratMeet = !!team && (team.membership_role === "owner" || iglUserId === sessionUserId);
+  const canPresentStratMeet = !!team && (team.membership_role === "owner" || iglUserId === sessionUserId || teamMembers.some((member) => member.user_id === sessionUserId && /igl/i.test(member.assigned_role || "")));
   if (combatNexusView && !onboarding) {
     const isCharacters = combatNexusView === "characters";
     const isPets = combatNexusView === "pets";
@@ -1102,7 +1102,7 @@ export default function App() {
             <p className="intro">A focused workspace for tournament results, player development and team performance.</p>
           </>}
           {section === "Tactical Lab" && <TacticalLab teamId={team?.id ?? null} />}
-          {section === "Strat Meet" && <StratMeet teamId={team?.id ?? ""} userId={sessionUserId} members={teamMembers} canEdit={canPresentStratMeet} isOwner={team?.membership_role === "owner"} assignedIglId={iglUserId || null} />}
+          {section === "Strat Meet" && <StratMeet teamId={team?.id ?? ""} userId={sessionUserId} members={teamMembers} canEdit={canPresentStratMeet} />}
 
           {(section==="StratForge") && <Suspense fallback={<div className="pt-loading">Opening StratForge workspace…</div>}><PlanningTrainingCenter teamId={team?.id||""} members={teamMembers} userId={sessionUserId} canManage={!!team&&teamUiCapabilities.canManageAssignments} canAssignTasks={!!team&&teamUiCapabilities.canManageAssignments||teamMembers.some(m=>m.user_id===sessionUserId&&/igl/i.test(m.assigned_role||""))} language={drillLanguage} onLanguageChange={changeDrillLanguage}/></Suspense>}
           {(section==="Evolution"||section==="Rubric Studio")&&<><div className="evolution-studio-tabs" role="tablist" aria-label="Evolution sections"><button type="button" role="tab" aria-selected={section==="Evolution"} className={section==="Evolution"?"active":""} onClick={()=>setSection("Evolution")}>Daily Evolution</button><button type="button" role="tab" aria-selected={section==="Rubric Studio"} className={section==="Rubric Studio"?"active":""} onClick={()=>setSection("Rubric Studio")}>Rubric Studio</button></div>{section==="Evolution"?<DailyEvolutionErrorBoundary key={team?.id||"no-team"}><PeerDailyEvaluationWorkspace client={supabase} teamId={team?.id||""} userId={sessionUserId} autoOpenPending={openPendingRatingOnEvolution} onPendingRatingOpened={()=>setOpenPendingRatingOnEvolution(false)}/></DailyEvolutionErrorBoundary>:team?.id&&supabase?<RubricRoleWeightEditor client={supabase} teamId={team.id} membershipRole={team.membership_role}/>:<p className="intro">Select a team to open Rubric Studio.</p>}</> }
