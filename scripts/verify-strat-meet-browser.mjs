@@ -45,7 +45,13 @@ try {
   await desktop.locator('[aria-label="Zoom in"]').click();
   assert.match(await desktop.locator(".strat-map-stage").getAttribute("style"), /scale\(1\.2\)/);
 
+  // Wheel zoom is delegated by the viewport, not the transformed stage.
+  // Target the viewport center so the event is guaranteed to hit the actual listener.
+  const wheelViewport = await desktop.locator(".strat-map-viewport").boundingBox();
+  assert.ok(wheelViewport);
+  await desktop.mouse.move(wheelViewport.x + wheelViewport.width / 2, wheelViewport.y + wheelViewport.height / 2);
   await desktop.mouse.wheel(0, -360);
+  await desktop.waitForFunction(() => Number(document.querySelector(".strat-canvas-toolbar strong")?.textContent?.replace("%", "")) > 120, { timeout: 3000 });
   const wheelZoom = Number((await desktop.locator(".strat-canvas-toolbar strong").textContent()).replace("%", "")) / 100;
   assert.ok(wheelZoom > 1.2, "Mouse wheel must zoom smoothly beyond the button's first step.");
   await desktop.locator(".strat-canvas-toolbar button").filter({ hasText: "Fit" }).click();
@@ -60,7 +66,14 @@ try {
   await desktop.locator(".strat-canvas-toolbar button").filter({ hasText: "Fit" }).click();
 
   const stage = desktop.locator(".strat-map-stage");
-  await desktop.locator('.strat-tool-rail button[title="Add pin"]').click();
+  const pinTool = desktop.locator('.strat-tool-rail button[title="Add pin"]');
+  const pinToolHitTest = await pinTool.evaluate((button) => {
+    const rect = button.getBoundingClientRect();
+    const hit = document.elementFromPoint(rect.left + rect.width / 2, rect.top + rect.height / 2);
+    return { toolZIndex: getComputedStyle(button.parentElement).zIndex, hitIsTool: hit === button || button.contains(hit) };
+  });
+  assert.equal(pinToolHitTest.hitIsTool, true, "The transformed canvas must never intercept map-tool clicks.");
+  await pinTool.click();
   let box = await stage.boundingBox();
   await desktop.mouse.click(box.x + box.width * 0.32, box.y + box.height * 0.34);
   assert.equal(await desktop.locator(".strat-annotation-pin").count(), 1);
@@ -100,8 +113,11 @@ try {
 
   const draftKey = "squad-os:strat-meet:draft:v1:strat-meet-smoke-team:smoke-user:solara";
   await desktop.waitForFunction((key) => {
-    const saved = JSON.parse(localStorage.getItem(key) || "[]");
-    return saved.length === 3;
+    const raw = localStorage.getItem(key);
+    if (!raw) return false;
+    const saved = JSON.parse(raw);
+    const annotations = Array.isArray(saved) ? saved : saved?.annotations;
+    return Array.isArray(annotations) && annotations.length === 3;
   }, draftKey);
 
   const [download] = await Promise.all([
@@ -158,8 +174,8 @@ try {
     assert.equal(await page.locator(".strat-map-viewport").evaluate((node) => getComputedStyle(node).overflow), "hidden");
     assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth), `${viewport.name}: workstation must not overflow horizontally.`);
     if (viewport.width < 600) {
-      assert.notEqual(await page.locator(".strat-mobile-tools").evaluate((node) => getComputedStyle(node).display), "none");
-      assert.equal(await page.locator(".strat-tool-rail").evaluate((node) => getComputedStyle(node).display), "none");
+      assert.equal(await page.locator(".strat-mobile-tools").evaluate((node) => getComputedStyle(node).display), "none", "The legacy duplicate mobile toolbar must stay hidden.");
+      assert.notEqual(await page.locator(".strat-tool-rail").evaluate((node) => getComputedStyle(node).display), "none", "The unified map-first tool rail must remain visible on mobile.");
       assert.equal(await page.locator('[aria-label="Zoom in"]').isDisabled(), false, "The 4096px Solara original must retain useful zoom on a high-density phone viewport.");
       await page.locator('[aria-label="Zoom in"]').click();
       const beforePinch = Number((await page.locator(".strat-canvas-toolbar strong").textContent()).replace("%", ""));
@@ -174,13 +190,13 @@ try {
       await cdp.detach();
       const afterPinch = Number((await page.locator(".strat-canvas-toolbar strong").textContent()).replace("%", ""));
       assert.ok(afterPinch > beforePinch, "Two-finger pinch must zoom the map in on Android-sized touch viewports.");
-      await page.locator(".strat-mobile-tools button").filter({ hasText: "pin" }).click();
+      await page.locator(".strat-tool-rail button[title=\"Add pin\"]").click();
       const mobileStage = await page.locator(".strat-map-stage").boundingBox();
       assert.ok(mobileStage);
       await page.touchscreen.tap(mobileStage.x + mobileStage.width * 0.4, mobileStage.y + mobileStage.height * 0.4);
       await page.locator(".strat-annotation-pin").waitFor();
       assert.equal(await page.locator(".strat-annotation-pin").count(), 1, "Touch input must place a marker on the mobile canvas.");
-      await page.locator(".strat-mobile-tools button").filter({ hasText: "player" }).click();
+      await page.locator(".strat-tool-rail button[title=\"Assign player\"]").click();
       await page.locator("#strat-player").selectOption("member-1");
       const playerCanvas = await page.locator(".strat-map-stage").boundingBox();
       assert.ok(playerCanvas);
@@ -203,6 +219,8 @@ try {
   assert.ok(readOnlyStage);
   await readOnlyPage.mouse.click(readOnlyStage.x + readOnlyStage.width / 2, readOnlyStage.y + readOnlyStage.height / 2);
   assert.equal(await readOnlyPage.locator(".strat-annotation").count(), 0, "Read-only members must not add annotations.");
+  // Read-only members cannot create annotations, but can explicitly switch to Pan mode.
+  await readOnlyPage.locator('.strat-tool-rail button[title="Pan map"]').click();
   await readOnlyPage.locator('[aria-label="Zoom in"]').click();
   assert.match(await readOnlyPage.locator(".strat-map-stage").getAttribute("style"), /scale\(1\.2\)/, "Read-only members must be able to zoom before panning.");
   const panStage = await readOnlyPage.locator(".strat-map-stage").boundingBox();

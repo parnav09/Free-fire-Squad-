@@ -17,6 +17,8 @@ export type StratMeetLiveState = {
   snapshot: unknown[];
   sequence_number: number;
   updated_at: string;
+  camera?: { zoom: number; x: number; y: number };
+  camera_sequence_number?: number;
 };
 
 export type StratMeetHandoverRequest = {
@@ -44,6 +46,8 @@ export type StratMeetBoardEvent = {
   event_type: "snapshot";
   snapshot: unknown[];
   sent_at: string;
+  camera?: { zoom: number; x: number; y: number };
+  camera_sequence_number?: number;
 };
 
 const unwrap = <T,>(result: { data: T | null; error: { message: string } | null }): T => {
@@ -61,7 +65,6 @@ export async function loadActiveStratMeet(
     .select("id,team_id,map_id,owner_id,assigned_igl_id,current_presenter_id,status,presenter_lease_expires_at,expires_at")
     .eq("team_id", teamId)
     .eq("status", "active")
-    .gt("expires_at", new Date().toISOString())
     .order("created_at", { ascending: false })
     .limit(1)
     .maybeSingle();
@@ -75,7 +78,7 @@ export async function loadStratMeetState(
 ): Promise<StratMeetLiveState> {
   const { data, error } = await client
     .from("strat_meet_live_state")
-    .select("session_id,snapshot,sequence_number,updated_at")
+    .select("session_id,snapshot,sequence_number,updated_at,camera,camera_sequence_number")
     .eq("session_id", sessionId)
     .single();
   return unwrap({ data: data as StratMeetLiveState | null, error });
@@ -85,12 +88,33 @@ export async function createStratMeet(
   client: SupabaseClient,
   teamId: string,
   mapId: string,
+  presenterId?: string,
 ): Promise<StratMeetSession> {
-  const { data, error } = await client.rpc("strat_meet_create_session", {
+  const { data, error } = await client.rpc("strat_meet_create_session_selected", {
     p_team_id: teamId,
     p_map_id: mapId,
+    p_presenter_id: presenterId ?? null,
   });
   return unwrap({ data: data as StratMeetSession | null, error });
+}
+
+export async function failoverStratMeetToSelf(client: SupabaseClient, sessionId: string): Promise<StratMeetSession> {
+  const { data, error } = await client.rpc("strat_meet_failover_to_self", { p_session_id: sessionId });
+  return unwrap({ data: data as StratMeetSession | null, error });
+}
+
+export async function commitStratMeetCamera(
+  client: SupabaseClient,
+  sessionId: string,
+  camera: { zoom: number; x: number; y: number },
+  sequence: number,
+): Promise<StratMeetLiveState> {
+  const { data, error } = await client.rpc("strat_meet_commit_camera", {
+    p_session_id: sessionId,
+    p_camera: camera,
+    p_sequence: sequence,
+  });
+  return unwrap({ data: data as StratMeetLiveState | null, error });
 }
 
 export async function heartbeatStratMeet(client: SupabaseClient, sessionId: string) {

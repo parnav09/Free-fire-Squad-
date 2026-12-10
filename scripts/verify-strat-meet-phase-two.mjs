@@ -82,3 +82,38 @@ test("Disposable PostgreSQL harness exercises the real migration and authorizati
   assert.match(db, /viewer broadcast unexpectedly accepted/);
   assert.match(db, /non-member can read team meeting/);
 });
+
+
+test("QA follow-up migration provides selected presenter, single-writer failover and authoritative camera persistence", async () => {
+  const sql = await read("../supabase/migrations/20261210143000_strat_meet_presenter_camera_recovery.sql");
+  for (const rpc of ["strat_meet_create_session_selected", "strat_meet_failover_to_self", "strat_meet_commit_camera"]) {
+    assert.ok(sql.includes("create or replace function public." + rpc));
+    assert.ok(sql.includes("revoke all on function public." + rpc));
+    assert.ok(sql.includes("grant execute on function public." + rpc));
+  }
+  assert.match(sql, /camera_sequence_number/);
+  assert.match(sql, /presenter_lease_expires_at>now\(\)/);
+  assert.match(sql, /selected_presenter_not_eligible/);
+  assert.match(sql, /failover_not_authorized/);
+  assert.match(sql, /camera_state_out_of_range/);
+});
+
+test("Presenter selection, live-viewer locking, camera following and QA map workflow are wired into the UI", async () => {
+  const controls = await read("../src/components/StratMeetLiveControls.tsx");
+  const component = await read("../src/components/StratMeet.tsx");
+  const maps = await read("../src/data/stratMeetMaps.ts");
+  assert.match(controls, /selectedPresenterId/);
+  assert.match(controls, /strat_meet_create_session_selected|createStratMeet\(supabase,teamId,mapId,presenterId\)/);
+  assert.match(controls, /failoverStratMeetToSelf/);
+  assert.match(controls, /commitStratMeetCamera/);
+  assert.match(controls, /onCameraChange/);
+  assert.match(component, /is-live-viewer/);
+  assert.match(component, /LIVE · VIEW ONLY/);
+  assert.match(component, /mapImageReady/);
+  assert.match(component, /Clear Map/);
+  assert.match(component, /fontSize/);
+  const ids = [...maps.matchAll(/id: "([^"]+)"/g)].map((m) => m[1]);
+  assert.deepEqual(ids, ["bermuda", "purgatory", "kalahari", "nexterra", "solara", "alpine", "bermuda-remastered"]);
+});
+
+// Trigger the Strat Meet-only CI after updating the legacy Phase 1 regression assertion.
