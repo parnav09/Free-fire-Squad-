@@ -157,7 +157,10 @@ begin
        or (p_payload ? 'points' and (
          jsonb_typeof(p_payload->'points') <> 'array'
          or jsonb_array_length(p_payload->'points') > 100
-       )) then
+       ))
+       or (p_payload->>'kind'='image' and not (p_payload ? 'imageData'))
+       or (p_payload ? 'imageData' and (jsonb_typeof(p_payload->'imageData') <> 'string' or length(p_payload->>'imageData') > 480000))
+       or (p_payload ? 'imageAlt' and (jsonb_typeof(p_payload->'imageAlt') <> 'string' or length(p_payload->>'imageAlt') > 100)) then
       raise exception 'board_operation_payload_invalid' using errcode='22023';
     end if;
   elsif p_operation_type in ('update','move','resize','rotate','reorder','group','ungroup','lock','unlock') then
@@ -169,7 +172,9 @@ begin
     if (p_payload ? 'x' and (jsonb_typeof(p_payload->'x') <> 'number' or (p_payload->>'x')::numeric not between 0 and 1))
        or (p_payload ? 'y' and (jsonb_typeof(p_payload->'y') <> 'number' or (p_payload->>'y')::numeric not between 0 and 1))
        or (p_payload ? 'points' and (jsonb_typeof(p_payload->'points') <> 'array' or jsonb_array_length(p_payload->'points') > 100))
-       or (p_payload ? 'label' and (jsonb_typeof(p_payload->'label') <> 'string' or length(p_payload->>'label') > 180))\n       or (p_payload ? 'imageData' and (jsonb_typeof(p_payload->'imageData') <> 'string' or length(p_payload->>'imageData') > 480000))\n       or (p_payload ? 'imageAlt' and (jsonb_typeof(p_payload->'imageAlt') <> 'string' or length(p_payload->>'imageAlt') > 100)) then
+       or (p_payload ? 'label' and (jsonb_typeof(p_payload->'label') <> 'string' or length(p_payload->>'label') > 180))
+       or (p_payload ? 'imageData' and (jsonb_typeof(p_payload->'imageData') <> 'string' or length(p_payload->>'imageData') > 480000))
+       or (p_payload ? 'imageAlt' and (jsonb_typeof(p_payload->'imageAlt') <> 'string' or length(p_payload->>'imageAlt') > 100)) then
       raise exception 'board_operation_patch_invalid' using errcode='22023';
     end if;
   elsif p_operation_type = 'delete' then
