@@ -29,7 +29,7 @@ type Props = {
 };
 
 export default function StratMeetLiveControls(props: Props) {
-  const { teamId,userId,displayName,isOwner,assignedIglId,canPresent,onPresenterStateChange,onOpenMap,mapId,members,annotations,onAnnotationsChange,camera,onCameraChange }=props;
+  const { teamId,userId,displayName,isOwner,assignedIglId,canPresent,onPresenterStateChange,onOpenMap,mapId,members,annotations,onAnnotationsChange,camera,onCameraChange }=props;\n  const onAnnotationsChangeRef=useRef(onAnnotationsChange);\n  useEffect(()=>{onAnnotationsChangeRef.current=onAnnotationsChange;},[onAnnotationsChange]);
   const [session,setSession]=useState<StratMeetSession|null>(null);
   const [presence,setPresence]=useState<StratMeetPresence[]>([]);
   const [connection,setConnection]=useState<"online"|"offline"|"reconnecting">("offline");
@@ -109,7 +109,7 @@ export default function StratMeetLiveControls(props: Props) {
     const client=supabase,sessionId=session.id;
     let disposed=false,hydratedOnce=false,syncing=false;
     const publish=(projection:Projection)=>{
-      visibleProjectionRef.current=projection;suppressAnnotationEffectRef.current=true;onAnnotationsChange(projection.objects);
+      visibleProjectionRef.current=projection;suppressAnnotationEffectRef.current=true;onAnnotationsChangeRef.current(projection.objects);
     };
     const rebuild=()=>{
       const confirmed=confirmedProjectionRef.current;if(!confirmed)return;
@@ -212,14 +212,14 @@ export default function StratMeetLiveControls(props: Props) {
       clientSequenceRef.current=Math.max(Number(window.localStorage.getItem(sequenceKey))||0,pendingOperationsRef.current.reduce((max,item)=>Math.max(max,item.operation.client_sequence),0));
     }catch{clientIdRef.current=crypto.randomUUID();}
     setHydrated(false);setOperationReady(false);setConnection("reconnecting");
-    void sync().then(()=>void drain()).catch(async error=>{if(!disposed){setNotice(error instanceof Error?error.message:"Operation hydration failed; local recovery is preserved.");setOperationConflict(true);setOperationReady(false);try{const state=await loadStratMeetState(client,sessionId);const raw=window.localStorage.getItem(recoveryStorageKey);const saved=raw?JSON.parse(raw):null;if(saved?.generation===Number(state.board_generation||1)&&Array.isArray(saved.annotations)){suppressAnnotationEffectRef.current=true;onAnnotationsChange(saved.annotations);}}catch{}}});
+    void sync().then(()=>void drain()).catch(async error=>{if(!disposed){setNotice(error instanceof Error?error.message:"Operation hydration failed; local recovery is preserved.");setOperationConflict(true);setOperationReady(false);try{const state=await loadStratMeetState(client,sessionId);const raw=window.localStorage.getItem(recoveryStorageKey);const saved=raw?JSON.parse(raw):null;if(saved?.generation===Number(state.board_generation||1)&&Array.isArray(saved.annotations)){suppressAnnotationEffectRef.current=true;onAnnotationsChangeRef.current(saved.annotations);}}catch{}}});
     return()=>{
       disposed=true;if(commitTimerRef.current)window.clearTimeout(commitTimerRef.current);
       if(operationRetryTimerRef.current)window.clearTimeout(operationRetryTimerRef.current);
       if(operationDebounceTimerRef.current)window.clearTimeout(operationDebounceTimerRef.current);
       channelRef.current=null;void client.removeChannel(channel);
     };
-  },[session?.id,session?.current_presenter_id,session?.map_id,mapId,operationStorageKey,recoveryStorageKey,onCameraChange,onAnnotationsChange]);
+  },[session?.id,session?.current_presenter_id,session?.map_id,mapId,operationStorageKey,recoveryStorageKey,onCameraChange]);
   useEffect(()=>{
     if(!session||session.map_id!==mapId||connection!=="online"||!channelRef.current)return;
     void trackStratMeetPresence(channelRef.current,{
@@ -265,7 +265,7 @@ export default function StratMeetLiveControls(props: Props) {
         visibleProjectionRef.current=optimistic;
       }catch{
         setNotice("This edit could not be safely queued. The previous board state is preserved.");
-        suppressAnnotationEffectRef.current=true;onAnnotationsChange(current.objects);return;
+        suppressAnnotationEffectRef.current=true;onAnnotationsChangeRef.current(current.objects);return;
       }
       setPendingOperationCount(pendingOperationsRef.current.length);
       drainPendingRef.current();
@@ -286,7 +286,7 @@ export default function StratMeetLiveControls(props: Props) {
       const canonical=Array.isArray(state.snapshot)?state.snapshot:[];
       lastRemoteRef.current=JSON.stringify(canonical);
       if(JSON.stringify(canonical)!==JSON.stringify(next)){
-        onAnnotationsChange(canonical);
+        onAnnotationsChangeRef.current(canonical);
       }else{
         const event:StratMeetBoardEvent={
           session_id:session.id,event_id:crypto.randomUUID(),actor_id:userId,
@@ -298,7 +298,7 @@ export default function StratMeetLiveControls(props: Props) {
     }catch(e){
       const message=e instanceof Error?e.message:"Live update failed. Reconnect to sync.";
       if(message.includes("sequence_conflict")){
-        try{const latest=await loadStratMeetState(supabase,session.id);sequenceRef.current=Number(latest.sequence_number)||0;const snapshot=Array.isArray(latest.snapshot)?latest.snapshot:[];lastRemoteRef.current=JSON.stringify(snapshot);onAnnotationsChange(snapshot);queuedSnapshotRef.current=null;}
+        try{const latest=await loadStratMeetState(supabase,session.id);sequenceRef.current=Number(latest.sequence_number)||0;const snapshot=Array.isArray(latest.snapshot)?latest.snapshot:[];lastRemoteRef.current=JSON.stringify(snapshot);onAnnotationsChangeRef.current(snapshot);queuedSnapshotRef.current=null;}
         catch{queuedSnapshotRef.current=next;}
       }else{queuedSnapshotRef.current=next;}
       setNotice(message);setConnection("reconnecting");
