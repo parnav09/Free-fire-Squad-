@@ -10,9 +10,10 @@ create table if not exists public.strat_meet_drafts (
   updated_at timestamptz not null default now(),
   deleted_at timestamptz,
   constraint strat_meet_drafts_snapshot_shape check (
-    jsonb_typeof(snapshot)='array'
-    and jsonb_array_length(snapshot)<=250
-    and pg_column_size(snapshot)<=500000
+    case when jsonb_typeof(snapshot)='array'
+      then jsonb_array_length(snapshot)<=250 and pg_column_size(snapshot)<=500000
+      else false
+    end
   )
 );
 create unique index if not exists strat_meet_drafts_owner_map_uidx
