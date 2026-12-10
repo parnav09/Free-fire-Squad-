@@ -6,7 +6,7 @@ alter table public.strat_meet_operations
 
 with ranked as (
   select session_id, operation_sequence,
-    row_number() over (partition by session_id, object_id order by operation_sequence) as revision
+    row_number() over (partition by session_id, board_generation, object_id order by operation_sequence) as revision
   from public.strat_meet_operations
 )
 update public.strat_meet_operations o
@@ -71,7 +71,7 @@ begin
 
   select coalesce(max(object_revision),0) into v_current_revision
     from public.strat_meet_operations
-    where session_id=p_session_id and object_id=p_object_id;
+    where session_id=p_session_id and board_generation=p_board_generation and object_id=p_object_id;
   if v_current_revision <> p_base_revision then
     raise exception 'object_revision_conflict' using errcode='40001',
       detail=jsonb_build_object('expected',p_base_revision,'current',v_current_revision)::text;
