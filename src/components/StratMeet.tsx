@@ -57,6 +57,7 @@ export default function StratMeet({ teamId, userId, members, canEdit, isOwner, a
   const [liveMapMatches, setLiveMapMatches] = useState(true);
   const canEditCanvas = canEdit && (!liveMeetingActive || (isLivePresenter && liveMapMatches));
   const handleStratMeetPresenterState = useCallback((active: boolean, presenter: boolean, mapMatches: boolean) => { setLiveMeetingActive(active); setIsLivePresenter(presenter); setLiveMapMatches(mapMatches); }, []);
+  const handleStratMeetCameraChange = useCallback((nextCamera: { zoom: number; x: number; y: number }) => { setZoom(clamp(nextCamera.zoom, 1, maxZoom)); setOffset(clampOffset(nextCamera.x, nextCamera.y, nextCamera.zoom)); }, [maxZoom, clampOffset]);
   const [drag, setDrag] = useState<{ id: string; pointerId: number } | null>(null);
   const panRef = useRef<{ pointerId: number; x: number; y: number; offsetX: number; offsetY: number } | null>(null);
   const pointersRef = useRef(new Map<number, { x: number; y: number }>());
@@ -364,7 +365,7 @@ export default function StratMeet({ teamId, userId, members, canEdit, isOwner, a
         annotations={annotations}
         onAnnotationsChange={(items) => setAnnotations(items as Annotation[])}
         camera={{ zoom, x: offset.x, y: offset.y }}
-        onCameraChange={(nextCamera) => { setZoom(clamp(nextCamera.zoom, 1, maxZoom)); setOffset(clampOffset(nextCamera.x, nextCamera.y, nextCamera.zoom)); }}
+        onCameraChange={handleStratMeetCameraChange}
       />
       <div className="strat-workspace-layout">
         <aside className="strat-tool-rail" aria-label="Map tools">
