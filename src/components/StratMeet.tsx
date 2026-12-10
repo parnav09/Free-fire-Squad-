@@ -211,8 +211,9 @@ export default function StratMeet({ teamId, userId, members, canEdit, isOwner, a
       return;
     }
     const canvas = document.createElement("canvas");
-    canvas.width = source.naturalWidth;
-    canvas.height = source.naturalHeight;
+    const exportScale = Math.max(1, 2048 / Math.max(source.naturalWidth, source.naturalHeight));
+    canvas.width = Math.round(source.naturalWidth * exportScale);
+    canvas.height = Math.round(source.naturalHeight * exportScale);
     const context = canvas.getContext("2d");
     if (!context) {
       setStatus("PNG export is not available in this browser.");
@@ -338,7 +339,7 @@ export default function StratMeet({ teamId, userId, members, canEdit, isOwner, a
   if (!map) return null;
 
   return (
-    <section className="strat-meet strat-workstation">
+    <section className={`strat-meet strat-workstation${liveMeetingActive && !isLivePresenter ? " is-live-viewer" : ""}`}>
       <header className="strat-workstation-header">
         <div className="strat-workstation-title">
           <button className="strat-back-link" type="button" onClick={() => { setScreen("gallery"); setSelectedId(null); }}><span className="strat-icon-back" aria-hidden="true" />Maps</button>
@@ -347,7 +348,7 @@ export default function StratMeet({ teamId, userId, members, canEdit, isOwner, a
         <div className="strat-workstation-actions">
           <span className="strat-save-state"><i/>{liveMeetingActive?"Live board":"Device autosave"}</span>
           {canEditCanvas && <button className="strat-clear-button" type="button" onClick={() => setClearConfirmOpen(true)}>Clear Map</button>}
-          <button className="strat-export-button" type="button" onClick={() => void exportPng()}><span className="strat-icon-export" aria-hidden="true" />Export PNG</button>
+          {!liveMeetingActive || isLivePresenter ? <button className="strat-export-button" type="button" onClick={() => void exportPng()}><span className="strat-icon-export" aria-hidden="true" />Export PNG</button> : null}
         </div>
       </header>
       <StratMeetLiveControls
@@ -382,6 +383,7 @@ export default function StratMeet({ teamId, userId, members, canEdit, isOwner, a
             ref={viewportRef}
             onWheel={(event) => {
               event.preventDefault();
+              if (liveMeetingActive && !isLivePresenter) return;
               // Exponential scaling keeps mouse-wheel and trackpad zoom smooth
               // and anchored to the pointer instead of jumping in fixed steps.
               const factor = Math.exp(-event.deltaY * 0.0015);
@@ -393,6 +395,7 @@ export default function StratMeet({ teamId, userId, members, canEdit, isOwner, a
               ref={stageRef}
               style={{ transform: `translate(${offset.x}px, ${offset.y}px) scale(${zoom})` }}
               onPointerDown={(event) => {
+                if (liveMeetingActive && !isLivePresenter) return;
                 pointersRef.current.set(event.pointerId, { x: event.clientX, y: event.clientY });
                 try { event.currentTarget.setPointerCapture(event.pointerId); } catch { /* Browser may already own the pointer. */ }
                 if (pointersRef.current.size >= 2) {
@@ -491,7 +494,7 @@ export default function StratMeet({ teamId, userId, members, canEdit, isOwner, a
                     onPointerCancel={() => setDrag(null)}
                     onClick={() => { setSelectedId(item.id); if (item.kind === "player") setPlayerLabelVisibleId(item.id); }}
                   >
-                    {item.kind === "text" ? <span className="strat-text-marker" style={{ fontSize: `${item.fontSize ?? 14}px` }}>{item.label}</span> : item.kind === "player" ? (() => { const member = members.find((candidate) => candidate.user_id === item.playerId); const playerTag = member?.player_number ? `P${member.player_number}` : item.label.slice(0, 1).toUpperCase(); return <><i className="strat-player-token">{playerTag}</i>{(playerLabelVisibleId === item.id || selectedId === item.id) && <span className="strat-player-name" title={item.label}>{item.label}</span>}</>; })() : <><i className={`strat-pin-symbol pin-symbol-${(item.pinType ?? "PLAN").toLowerCase()}`} aria-hidden="true">{item.pinType === "HOLD" ? "⬟" : item.pinType === "DANGER" ? "⚠" : "⚑"}</i><span className="strat-pin-caption">{item.pinType === "HOLD" ? "Hold" : item.pinType === "DANGER" ? "Danger" : "Plan"}</span></>}
+                    {item.kind === "text" ? <span className="strat-text-marker" style={{ fontSize: `${item.fontSize ?? 14}px` }}>{item.label}</span> : item.kind === "player" ? (() => { const member = members.find((candidate) => candidate.user_id === item.playerId); const playerTag = member?.player_number ? `P${member.player_number}` : item.label.slice(0, 1).toUpperCase(); return <><i className="strat-player-token">{playerTag}</i>{playerLabelVisibleId === item.id && <span className="strat-player-name" title={item.label}>{item.label}</span>}</>; })() : <><i className={`strat-pin-symbol pin-symbol-${(item.pinType ?? "PLAN").toLowerCase()}`} aria-hidden="true">{item.pinType === "HOLD" ? "⬟" : item.pinType === "DANGER" ? "⚠" : "⚑"}</i><span className="strat-pin-caption">{item.pinType === "HOLD" ? "Hold" : item.pinType === "DANGER" ? "Danger" : "Plan"}</span></>}
                   </button>
                 ))}
               </div>}
@@ -499,7 +502,7 @@ export default function StratMeet({ teamId, userId, members, canEdit, isOwner, a
           </div>
           {!mapImageReady && <p className="strat-map-loading" role="status">Loading {map.name}…</p>}
           {status && <p className="strat-status" role="status">{status}</p>}
-          {!canEditCanvas && <p className="strat-readonly-note">{liveMeetingActive ? "Viewer mode · Only the current Presenter can edit the live board." : "Only the Team Owner or assigned IGL can edit this workspace."}</p>}
+          {!canEditCanvas && <p className="strat-readonly-note">{liveMeetingActive ? "LIVE · VIEW ONLY — Following the active Presenter." : "Only the Team Owner or assigned IGL can edit this workspace."}</p>}
         </div>
         <aside className="strat-properties">
           <div className="strat-panel-heading"><span className="strat-kicker">TOOL SETTINGS</span><strong>{selected ? "Selected item" : "Add to map"}</strong></div>
