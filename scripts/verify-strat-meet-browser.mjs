@@ -64,7 +64,14 @@ try {
   await desktop.locator(".strat-canvas-toolbar button").filter({ hasText: "Fit" }).click();
 
   const stage = desktop.locator(".strat-map-stage");
-  await desktop.locator('.strat-tool-rail button[title="Add pin"]').click();
+  const pinTool = desktop.locator('.strat-tool-rail button[title="Add pin"]');
+  const pinToolHitTest = await pinTool.evaluate((button) => {
+    const rect = button.getBoundingClientRect();
+    const hit = document.elementFromPoint(rect.left + rect.width / 2, rect.top + rect.height / 2);
+    return { toolZIndex: getComputedStyle(button.parentElement).zIndex, hitIsTool: hit === button || button.contains(hit) };
+  });
+  assert.equal(pinToolHitTest.hitIsTool, true, "The transformed canvas must never intercept map-tool clicks.");
+  await pinTool.click();
   let box = await stage.boundingBox();
   await desktop.mouse.click(box.x + box.width * 0.32, box.y + box.height * 0.34);
   assert.equal(await desktop.locator(".strat-annotation-pin").count(), 1);
