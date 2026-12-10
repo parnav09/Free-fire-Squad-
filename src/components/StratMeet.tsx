@@ -63,7 +63,7 @@ export default function StratMeet({ teamId, userId, members, canEdit, isOwner, a
   const [textDraft, setTextDraft] = useState("");
   const [textVariant, setTextVariant] = useState("plain");
   const [routeDraft, setRouteDraft] = useState<{x:number;y:number}[]>([]);
-  const [shapeDraft, setShapeDraft] = useState<{x:number;y:number}[]>([]);
+  const [, setShapeDraft] = useState<{x:number;y:number}[]>([]);
   const [objectColor, setObjectColor] = useState("#72d8ee");
   const [shapeType, setShapeType] = useState("circle");
   const [zoneType, setZoneType] = useState("hold");
