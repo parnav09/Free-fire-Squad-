@@ -46,3 +46,21 @@ test("checkpoint projection resumes strictly after checkpoint sequence",()=>{
  const r=replayBoardOperations(base,[op(7,1,"update",{label:"A1"},"a"),op(8,2,"update",{label:"A2"},"a")]);
  assert.equal(r.ignored,1);assert.equal(r.projection.lastSequence,8);assert.equal(r.projection.objects[0].label,"A2");
 });
+
+test("optimistic editor diff projects create/update/delete/reorder changes",()=>{
+ const before=[{id:"a",label:"A"},{id:"b",label:"B"}];
+ const after=[{id:"b",label:"B2"},{id:"c",label:"C"}];
+ const base=projectionFromSnapshot(before,0,1,{a:1,b:2});
+ const pending=diffBoardObjects(before,after,base.revisions,{sessionId:"s",actorId:"u",clientId:"c",firstClientSequence:1,boardGeneration:1,createdAt:10});
+ const optimistic=applyOptimisticOperations(base,pending);
+ assert.deepEqual(optimistic.objects.map(x=>x.id),["b","c"]);
+ assert.equal(optimistic.objects[0].label,"B2");
+ assert.equal(optimistic.objects[1].label,"C");
+});
+test("pending queue retains retry attempt count after reload",()=>{
+ const item={operation:{...op(1,1,"update",{label:"B"}),operation_sequence:undefined,object_revision:undefined,accepted_at:undefined,base_revision:0},created_at:1,attempts:4};
+ const memory={value:"",getItem(){return this.value||null;},setItem(_k,v){this.value=v;},removeItem(){this.value="";}};
+ writePendingOperationQueue(memory,"k",[item]);
+ const loaded=readPendingOperationQueue(memory,"k");
+ assert.equal(loaded[0].attempts,4);
+});
