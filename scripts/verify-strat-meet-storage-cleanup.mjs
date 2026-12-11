@@ -33,23 +33,6 @@ test("private image storage is scoped to active meetings and cleanup uses exact 
  assert.match(clear,/payload->>'asset_path'/);
 });
 
-test("ended shared boards expire after 24 hours and enqueue only session-owned assets",async()=>{
- const migration=await read("../supabase/migrations/20261212012000_strat_meet_expired_board_cleanup.sql");
- const worker=await read("../supabase/functions/strat-meet-storage-cleanup/index.ts");
- assert.match(migration,/status='ended'[\s\S]*ended_at<=now\(\)-interval '24 hours'[\s\S]*board_expired_at is null/);
- assert.match(migration,/for update skip locked/);
- assert.match(migration,/strat-meet-assets/);
- assert.ok(migration.includes("like 'strat-meet/'||v_session.id::text||'/%'"));
- assert.match(migration,/delete from public\.strat_meet_operation_history/);
- assert.match(migration,/delete from public\.strat_meet_operations/);
- assert.match(migration,/delete from public\.strat_meet_tool_access/);
- assert.match(migration,/delete from public\.strat_meet_handover_requests/);
- assert.match(migration,/board_expired_at=now\(\)/);
- assert.match(migration,/revoke all on function public\.strat_meet_expire_ended_boards\(integer\) from public,anon,authenticated/);
- assert.match(worker,/strat_meet_expire_ended_boards/);
- assert.match(worker,/expiryError/);
-});
-
 test("scheduled cleanup workflow calls the secret-gated worker every 15 minutes and validates its response",async()=>{
  const workflow=await read("../.github/workflows/strat-meet-storage-cleanup.yml");
  const docs=await read("../docs/strat-meet/storage-cleanup-scheduler.md");
@@ -60,5 +43,7 @@ test("scheduled cleanup workflow calls the secret-gated worker every 15 minutes 
  assert.match(workflow,/x-strat-meet-cleanup-secret/);
  assert.match(workflow,/functions\/v1\/strat-meet-storage-cleanup/);
  assert.match(workflow,/\.ok == true/);
+ assert.doesNotMatch(workflow,/expiry/);
  assert.match(docs,/Scheduled runs begin only after the workflow is present on the repository's default branch/);
+ assert.match(docs,/does \*\*not\*\* expire ended meetings/);
 });
