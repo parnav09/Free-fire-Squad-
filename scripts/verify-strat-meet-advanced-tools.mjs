@@ -320,6 +320,7 @@ test("authorized editor focus previews drive follower framing without self-follo
  assert.match(ui,/focusCameraOffset\(next,activeDimensions\)/);
  assert.match(ui,/followMapCenterRef\.current=next\.center/);
  assert.match(ui,/setFollowPaused\(false\);setSharedFocus\(null\)/,"A new map must not inherit a paused or stale focus state.");
+ assert.match(ui,/new ResizeObserver\(\(\)=>\{[\s\S]{0,240}applySharedFocusRef\.current\(region,"settled-camera",true\)/,"An orientation or viewport resize must refit the latest shared focus unless the user paused following.");
  assert.match(ui,/window\.matchMedia\("\(prefers-reduced-motion: reduce\)"\)/);
  assert.match(ui,/followMapCenterRef\.current=target\.center/);
 });
