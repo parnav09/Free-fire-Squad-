@@ -840,6 +840,7 @@ export default function StratMeet({ teamId, userId, members, canEdit, isOwner, a
     }catch{return TACTICAL_LEGEND_DEFAULTS.map(item=>({...item}));}
   },[legendMeta?.label]);
   const updateLegendItems=(update:(items:TacticalLegendItem[])=>TacticalLegendItem[])=>{
+    if(!canEditCanvas){setStatus("Legend editing is read-only for this participant.");return;}
     const next=update(legendItems).slice(0,8).map((item,index)=>({...item,order:index}));
     const label=JSON.stringify(next);
     commitAnnotations(items=>{
@@ -1832,17 +1833,17 @@ export default function StratMeet({ teamId, userId, members, canEdit, isOwner, a
             <strong>TACTICAL LEGEND</strong>
             <p>Shared symbols shown on the board and included in PNG exports when enabled.</p>
             {legendItems.map((item,index)=><div className="strat-legend-row" key={item.id}>
-              <label>Label<input aria-label={"Legend label "+item.label} value={item.label} maxLength={40} onChange={event=>updateLegendItems(items=>items.map(row=>row.id===item.id?{...row,label:event.target.value}:row))}/></label>
-              <label>Color<input aria-label={"Legend color "+item.label} type="color" value={item.color} onChange={event=>updateLegendItems(items=>items.map(row=>row.id===item.id?{...row,color:event.target.value}:row))}/></label>
-              <label>Symbol<select aria-label={"Legend symbol "+item.label} value={item.symbol} onChange={event=>updateLegendItems(items=>items.map(row=>row.id===item.id?{...row,symbol:event.target.value}:row))}><option value="arrow">Arrow</option><option value="dashed-arrow">Dashed arrow</option><option value="zone">Zone</option><option value="circle">Circle</option><option value="square">Square</option><option value="triangle">Triangle</option></select></label>
+              <label>Label<input aria-label={"Legend label "+item.label} disabled={!canEditCanvas} value={item.label} maxLength={40} onChange={event=>updateLegendItems(items=>items.map(row=>row.id===item.id?{...row,label:event.target.value}:row))}/></label>
+              <label>Color<input aria-label={"Legend color "+item.label} disabled={!canEditCanvas} type="color" value={item.color} onChange={event=>updateLegendItems(items=>items.map(row=>row.id===item.id?{...row,color:event.target.value}:row))}/></label>
+              <label>Symbol<select aria-label={"Legend symbol "+item.label} disabled={!canEditCanvas} value={item.symbol} onChange={event=>updateLegendItems(items=>items.map(row=>row.id===item.id?{...row,symbol:event.target.value}:row))}><option value="arrow">Arrow</option><option value="dashed-arrow">Dashed arrow</option><option value="zone">Zone</option><option value="circle">Circle</option><option value="square">Square</option><option value="triangle">Triangle</option></select></label>
               <label className="strat-legend-check"><input type="checkbox" checked={item.visible} onChange={event=>updateLegendItems(items=>items.map(row=>row.id===item.id?{...row,visible:event.target.checked}:row))}/> Show</label>
               <label className="strat-legend-check"><input type="checkbox" checked={item.includeInExport} onChange={event=>updateLegendItems(items=>items.map(row=>row.id===item.id?{...row,includeInExport:event.target.checked}:row))}/> Export</label>
-              <button type="button" aria-label={"Move legend item "+item.label+" up"} disabled={index===0} onClick={()=>updateLegendItems(items=>{const next=[...items];[next[index-1],next[index]]=[next[index],next[index-1]];return next;})}>↑</button>
-              <button type="button" aria-label={"Move legend item "+item.label+" down"} disabled={index===legendItems.length-1} onClick={()=>updateLegendItems(items=>{const next=[...items];[next[index+1],next[index]]=[next[index],next[index+1]];return next;})}>↓</button>
-              <button type="button" aria-label={"Remove legend item "+item.label} onClick={()=>updateLegendItems(items=>items.filter(row=>row.id!==item.id))}>Remove</button>
+              <button type="button" disabled={!canEditCanvas||index===0} aria-label={"Move legend item "+item.label+" up"} disabled={index===0} onClick={()=>updateLegendItems(items=>{const next=[...items];[next[index-1],next[index]]=[next[index],next[index-1]];return next;})}>↑</button>
+              <button type="button" disabled={!canEditCanvas||index===legendItems.length-1} aria-label={"Move legend item "+item.label+" down"} disabled={index===legendItems.length-1} onClick={()=>updateLegendItems(items=>{const next=[...items];[next[index+1],next[index]]=[next[index],next[index+1]];return next;})}>↓</button>
+              <button type="button" disabled={!canEditCanvas} aria-label={"Remove legend item "+item.label} onClick={()=>updateLegendItems(items=>items.filter(row=>row.id!==item.id))}>Remove</button>
             </div>)}
-            <button type="button" className="strat-legend-add" disabled={legendItems.length>=8} onClick={()=>updateLegendItems(items=>[...items,{id:makeId(),label:"New tactical marker",color:"#72d8ee",symbol:"circle",visible:true,includeInExport:true,order:items.length}])}>Add legend item</button>
-            <button type="button" className="strat-legend-reset" onClick={()=>updateLegendItems(()=>TACTICAL_LEGEND_DEFAULTS.map(item=>({...item})))}>Reset default legend</button>
+            <button type="button" className="strat-legend-add" disabled={!canEditCanvas||legendItems.length>=8} onClick={()=>updateLegendItems(items=>[...items,{id:makeId(),label:"New tactical marker",color:"#72d8ee",symbol:"circle",visible:true,includeInExport:true,order:items.length}])}>Add legend item</button>
+            <button type="button" className="strat-legend-reset" disabled={!canEditCanvas} onClick={()=>updateLegendItems(()=>TACTICAL_LEGEND_DEFAULTS.map(item=>({...item})))}>Reset default legend</button>
           </div>
           <div className="strat-layer-manager">
             <strong>LAYERS</strong>
