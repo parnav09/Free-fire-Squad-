@@ -518,7 +518,7 @@ test("semantic tactical legend is collaborative, editable, visible on-board and 
  const ui=await read("../src/components/StratMeet.tsx");
  const engine=await read("../src/lib/strat-meet/advanced-engine.ts");
  const css=await read("../src/components/StratMeet.css");
- assert.match(engine,/export type TacticalLegendItem\s*=\s*\{[^}]*includeInExport:\\s*boolean[^}]*order:\\s*number/s);
+ assert.match(engine,/export type TacticalLegendItem\s*=\s*\{[^}]*includeInExport:\s*boolean[^}]*order:\s*number/s);
  assert.match(engine,/TACTICAL_LEGEND_DEFAULTS:TacticalLegendItem\[\]/);
  assert.match(ui,/STRAT_MEET_LEGEND_META_ID/);
  assert.match(ui,/updateLegendItems/);
