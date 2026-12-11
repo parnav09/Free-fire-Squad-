@@ -612,3 +612,15 @@ test("Owner can reopen an ended board read-only for export during the 24-hour gr
  assert.match(ui,/endedBoardDismissedId=\{endedBoardDismissedId\}/);
  assert.match(ui,/onEndedBoardAvailable=\{handleEndedBoardAvailable\}/);
 });
+
+test("live history and recovery actions are grouped into compact accessible controls",async()=>{
+ const live=await read("../src/components/StratMeetLiveControls.tsx");
+ const css=await read("../src/components/StratMeetLiveControls.css");
+ assert.match(live,/className="strat-live-utility-actions" aria-label="Board recovery and history controls"/);
+ assert.match(live,/className="strat-live-history-button"/);
+ assert.match(live,/className="strat-live-pending" role="status"/);
+ assert.match(live,/onClick=\{\(\)=>void rebaseLocalEdits\(\)\}/);
+ assert.match(css,/\.strat-live-utility-actions\{/);
+ assert.match(css,/@media\(max-width:700px\)\{\.strat-live-utility-actions/);
+ assert.match(css,/@media\(prefers-reduced-motion:reduce\)\{\.strat-live-utility-actions/);
+});
