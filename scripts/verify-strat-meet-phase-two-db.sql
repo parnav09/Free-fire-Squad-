@@ -673,6 +673,18 @@ BEGIN
  IF v_status->>'can_redo'<>'true' OR v_count<>2 OR v_revision<>2 THEN RAISE EXCEPTION 'successful undo did not persist compensation and enable redo'; END IF;
 END $verify$;
 SELECT public.strat_meet_history_action(current_setting('test.history_session_id')::uuid,'redo','30000000-0000-0000-0000-000000000051'::uuid,'30000000-0000-0000-0000-000000000053'::uuid,'40000000-0000-0000-0000-000000000051'::uuid,3,1);
+-- A forged client before-state must be rejected; the server reconstructs the board from checkpoint + journal.
+DO $verify$
+BEGIN
+ PERFORM public.strat_meet_append_operation_with_history(
+  current_setting('test.history_session_id')::uuid,
+  '30000000-0000-0000-0000-000000000058'::uuid,
+  '40000000-0000-0000-0000-000000000051'::uuid,
+  4,1,0,'update','history-pin','{"label":"Forged"}'::jsonb,'{"label":"NOT THE SERVER STATE"}'::jsonb,null
+ );
+ RAISE EXCEPTION 'forged before-state was unexpectedly accepted';
+EXCEPTION WHEN invalid_parameter_value THEN NULL;
+END $verify$;
 -- Update: verify exact before/after patch compensation.
 SELECT public.strat_meet_append_operation_with_history(current_setting('test.history_session_id')::uuid,'30000000-0000-0000-0000-000000000060'::uuid,'40000000-0000-0000-0000-000000000051'::uuid,4,1,0,'create','history-update-pin','{"id":"history-update-pin","kind":"pin","label":"Before"}'::jsonb,null,null);
 SELECT public.strat_meet_append_operation_with_history(current_setting('test.history_session_id')::uuid,'30000000-0000-0000-0000-000000000061'::uuid,'40000000-0000-0000-0000-000000000051'::uuid,5,1,1,'update','history-update-pin','{"label":"After"}'::jsonb,'{"label":"Before"}'::jsonb,null);
@@ -709,13 +721,13 @@ END $verify$;
 -- Reorder: restore and reapply the previous/current index through durable operations.
 SELECT public.strat_meet_append_operation_with_history(current_setting('test.history_session_id')::uuid,'30000000-0000-0000-0000-000000000067'::uuid,'40000000-0000-0000-0000-000000000051'::uuid,11,1,0,'create','history-order-a','{"id":"history-order-a","kind":"pin"}'::jsonb,null,null);
 SELECT public.strat_meet_append_operation_with_history(current_setting('test.history_session_id')::uuid,'30000000-0000-0000-0000-000000000068'::uuid,'40000000-0000-0000-0000-000000000051'::uuid,12,1,0,'create','history-order-b','{"id":"history-order-b","kind":"pin"}'::jsonb,null,null);
-SELECT public.strat_meet_append_operation_with_history(current_setting('test.history_session_id')::uuid,'30000000-0000-0000-0000-000000000069'::uuid,'40000000-0000-0000-0000-000000000051'::uuid,13,1,1,'reorder','history-order-b','{"index":0}'::jsonb,null,1);
+SELECT public.strat_meet_append_operation_with_history(current_setting('test.history_session_id')::uuid,'30000000-0000-0000-0000-000000000069'::uuid,'40000000-0000-0000-0000-000000000051'::uuid,13,1,1,'reorder','history-order-b','{"index":0}'::jsonb,null,2);
 SELECT public.strat_meet_history_action(current_setting('test.history_session_id')::uuid,'undo','30000000-0000-0000-0000-000000000069'::uuid,'30000000-0000-0000-0000-000000000070'::uuid,'40000000-0000-0000-0000-000000000051'::uuid,14,1);
 DO $verify$
 DECLARE v_payload jsonb;
 BEGIN
  SELECT payload INTO v_payload FROM public.strat_meet_operations WHERE session_id=current_setting('test.history_session_id')::uuid ORDER BY operation_sequence DESC LIMIT 1;
- IF (v_payload->>'index')::integer<>1 THEN RAISE EXCEPTION 'undo reorder did not restore previous index'; END IF;
+ IF (v_payload->>'index')::integer<>2 THEN RAISE EXCEPTION 'undo reorder did not restore authoritative previous index'; END IF;
 END $verify$;
 SELECT public.strat_meet_history_action(current_setting('test.history_session_id')::uuid,'redo','30000000-0000-0000-0000-000000000069'::uuid,'30000000-0000-0000-0000-000000000071'::uuid,'40000000-0000-0000-0000-000000000051'::uuid,15,1);
 DO $verify$
