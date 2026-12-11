@@ -84,6 +84,37 @@ const pointInPolygon=(point:{x:number;y:number},polygon:{x:number;y:number}[])=>
   }
   return inside;
 };
+const selectionSegmentsIntersect=(a:{x:number;y:number},b:{x:number;y:number},c:{x:number;y:number},d:{x:number;y:number})=>{
+  const orient=(p:{x:number;y:number},q:{x:number;y:number},r:{x:number;y:number})=>(q.x-p.x)*(r.y-p.y)-(q.y-p.y)*(r.x-p.x);
+  const onSegment=(p:{x:number;y:number},q:{x:number;y:number},r:{x:number;y:number})=>q.x>=Math.min(p.x,r.x)-1e-8&&q.x<=Math.max(p.x,r.x)+1e-8&&q.y>=Math.min(p.y,r.y)-1e-8&&q.y<=Math.max(p.y,r.y)+1e-8;
+  const o1=orient(a,b,c),o2=orient(a,b,d),o3=orient(c,d,a),o4=orient(c,d,b);
+  if(((o1>0&&o2<0)||(o1<0&&o2>0))&&((o3>0&&o4<0)||(o3<0&&o4>0)))return true;
+  return(Math.abs(o1)<1e-8&&onSegment(a,c,b))||(Math.abs(o2)<1e-8&&onSegment(a,d,b))||(Math.abs(o3)<1e-8&&onSegment(c,a,d))||(Math.abs(o4)<1e-8&&onSegment(c,b,d));
+};
+const annotationSelectionOutline=(item:Annotation)=>{
+  let points=item.points?.length?[...item.points]:[{x:item.x,y:item.y}];
+  if(["rectangle","rounded-rectangle","ellipse","triangle"].includes(item.shape??"")&&points.length>=2){
+    const a=points[0],b=points[1],left=Math.min(a.x,b.x),right=Math.max(a.x,b.x),top=Math.min(a.y,b.y),bottom=Math.max(a.y,b.y);
+    if(item.shape==="triangle")points=[{x:(left+right)/2,y:top},{x:right,y:bottom},{x:left,y:bottom}];
+    else if(item.shape==="ellipse")points=Array.from({length:24},(_,index)=>{const angle=index*Math.PI/12;return{x:(left+right)/2+Math.cos(angle)*(right-left)/2,y:(top+bottom)/2+Math.sin(angle)*(bottom-top)/2};});
+    else points=[{x:left,y:top},{x:right,y:top},{x:right,y:bottom},{x:left,y:bottom}];
+  }
+  const radians=Number(item.rotation??0)*Math.PI/180;
+  if(!radians)return points;
+  return points.map(point=>{const dx=point.x-item.x,dy=point.y-item.y;return{x:item.x+dx*Math.cos(radians)-dy*Math.sin(radians),y:item.y+dx*Math.sin(radians)+dy*Math.cos(radians)};});
+};
+const annotationIntersectsSelection=(item:Annotation,selection:{x:number;y:number}[])=>{
+  if(selection.length<3)return false;
+  const outline=annotationSelectionOutline(item);
+  if(outline.some(point=>pointInPolygon(point,selection)))return true;
+  if((item.shape==="polygon"||item.kind==="zone")&&selection.some(point=>pointInPolygon(point,outline)))return true;
+  const objectClosed=item.shape==="polygon"||item.kind==="zone"||["rectangle","rounded-rectangle","ellipse","triangle"].includes(item.shape??"");
+  const objectEdges=outline.slice(1).map((point,index)=>[outline[index],point] as const);
+  if(objectClosed&&outline.length>2)objectEdges.push([outline[outline.length-1],outline[0]]);
+  const selectionEdges=selection.slice(1).map((point,index)=>[selection[index],point] as const);
+  selectionEdges.push([selection[selection.length-1],selection[0]]);
+  return objectEdges.some(([a,b])=>selectionEdges.some(([c,d])=>selectionSegmentsIntersect(a,b,c,d)));
+};
 type AnnotationHistoryEntry = { before: Annotation[]; after: Annotation[] };
 
 type TacticalMarkerDefinition={id:string;label:string;symbol:string;description:string;fill:string;stroke:string};
@@ -1445,9 +1476,13 @@ export default function StratMeet({ teamId, userId, members, canEdit, isOwner, a
               onPointerUp={(event) => {
                 const box=selectionBoxRef.current;
                 if(box?.pointerId===event.pointerId){
-                  const picked=box.mode==="lasso"
-                    ?(box.points.length>=3?annotationsRef.current.filter(item=>item.visible!==false&&pointInPolygon({x:item.x,y:item.y},box.points)).map(item=>item.id):[])
-                    :annotationsRef.current.filter(item=>item.visible!==false&&item.x>=Math.min(box.startX,box.x)&&item.x<=Math.max(box.startX,box.x)&&item.y>=Math.min(box.startY,box.y)&&item.y<=Math.max(box.startY,box.y)).map(item=>item.id);
+                  const selectionPolygon=box.mode==="lasso"?box.points:[
+                    {x:Math.min(box.startX,box.x),y:Math.min(box.startY,box.y)},
+                    {x:Math.max(box.startX,box.x),y:Math.min(box.startY,box.y)},
+                    {x:Math.max(box.startX,box.x),y:Math.max(box.startY,box.y)},
+                    {x:Math.min(box.startX,box.x),y:Math.max(box.startY,box.y)}
+                  ];
+                  const picked=selectionPolygon.length>=3?annotationsRef.current.filter(item=>item.visible!==false&&annotationIntersectsSelection(item,selectionPolygon)).map(item=>item.id):[];
                   const ids=[...new Set([...box.baseIds,...picked])];selectionBoxRef.current=null;setSelectionBox(null);setSelectionLasso([]);setSelectedIds(ids);setSelectedId(ids.at(-1)??null);
                   if(focusPressStartRef.current?.pointerId===event.pointerId){focusPressStartRef.current=null;if(focusPressTimerRef.current)window.clearTimeout(focusPressTimerRef.current);focusPressTimerRef.current=undefined;}
                   pointersRef.current.delete(event.pointerId);touchTapRef.current=null;pinchRef.current=null;panRef.current=null;return;

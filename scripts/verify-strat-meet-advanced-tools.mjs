@@ -304,6 +304,16 @@ test("routes expose draggable waypoint handles, midpoint insertion, split and jo
  assert.match(css,/\.strat-route-waypoint\{[^}]*pointer-events:all/);
 });
 
+test("rectangle and lasso selection intersect full rotated object geometry, not only object anchors",async()=>{
+ const ui=await read("../src/components/StratMeet.tsx");
+ assert.match(ui,/const annotationSelectionOutline=\(item:Annotation\)/);
+ assert.match(ui,/const annotationIntersectsSelection=\(item:Annotation,selection/);
+ assert.match(ui,/selectionSegmentsIntersect/);
+ assert.match(ui,/item\.rotation\?\?0/);
+ assert.match(ui,/const selectionPolygon=box\.mode==="lasso"\?box\.points/);
+ assert.match(ui,/annotationIntersectsSelection\(item,selectionPolygon\)/);
+});
+
 test("selected SVG routes expose pointer-enabled draggable waypoint handles",async()=>{
  const ui=await read("../src/components/StratMeet.tsx");
  const css=await read("../src/components/StratMeet.css");
