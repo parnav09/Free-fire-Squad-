@@ -152,9 +152,9 @@ try {
     return null;
   },{left:visibleLeft,top:visibleTop,right:visibleRight,bottom:visibleBottom});
   assert.ok(playerCanvasPoint,"The browser test must choose an unobstructed canvas point away from existing objects.");
+  const playerSelection=await desktop.locator("#strat-player").inputValue();
   await desktop.mouse.click(playerCanvasPoint.x,playerCanvasPoint.y);
   const playerMarkerCount=await desktop.locator(".strat-annotation-player").count();
-  const playerSelection=await desktop.locator("#strat-player").inputValue();
   const playerStatus=await desktop.locator(".strat-status").textContent().catch(()=> "");
   assert.equal(playerMarkerCount,1,`Player marker was not placed; selected player=${playerSelection}; status=${playerStatus}`);
   const playerMarker = desktop.locator(".strat-annotation-player").first();
