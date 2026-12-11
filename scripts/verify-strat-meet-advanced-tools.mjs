@@ -304,7 +304,7 @@ test("SVG route waypoint handles are selectable-only and retain pointer-capture 
  assert.match(ui,/item\.kind==="route"&&tool==="select"&&selectedId===item\.id/);
  assert.match(ui,/item\.shape==="polygon"&&tool==="select"&&selectedId===item\.id/);
  assert.match(ui,/className="strat-polygon-vertex"[^>]*pointerEvents="all"/);
- assert.match(ui,/if\(\(event\.pointerType==="mouse"&&event\.button!==0\)\|\|tool!=="select"\|\|!canEditCanvas\|\|item\.locked\)return/);
+ assert.match(ui,/if\(\(event\.pointerType==="mouse"&&\(event\.button!==0\|\|spacePanRef\.current\)\)\|\|tool!=="select"\|\|!canEditCanvas\|\|item\.locked\)return/);
  assert.match(ui,/event\.currentTarget\.setPointerCapture\(event\.pointerId\)/);
  assert.match(ui,/vertexDragRef\.current\?\.pointerId===event\.pointerId\)vertexDragRef\.current=null/);
  assert.match(ui,/if\(vertexDragRef\.current\?\.pointerId===event\.pointerId\)\{vertexDragRef\.current=null;return;\}/);
