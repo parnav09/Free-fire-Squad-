@@ -231,6 +231,13 @@ test("PNG export validates dimensions, MIME and non-zero bytes before handoff an
  assert.match(ui,/error\.name === "AbortError"/);
  assert.match(ui,/Share cancelled/);
  assert.match(ui,/download handoff started/);
+ const exportBlock=ui.slice(ui.indexOf("const exportPng"),ui.indexOf("const clearBoard"));
+ assert.match(exportBlock,/item\.asset_path\?imageAssetUrls/,"Shared images must resolve from their private asset path, not only imageData.");
+ assert.match(exportBlock,/createSignedUrl\(item\.asset_path,86400\)/);
+ assert.match(exportBlock,/await image\.decode\(\)/,"Export must wait for signed image decoding before drawing.");
+ assert.match(exportBlock,/An image on this board has no usable source/);
+ assert.match(exportBlock,/A board image could not be decoded for export/);
+ assert.match(exportBlock,/context\.drawImage\(image/);
 });
 
 test("shared Clear is Owner-only, generation-checked and queues exact scoped asset cleanup",async()=>{
