@@ -942,3 +942,14 @@ BEGIN
   RAISE EXCEPTION 'atomic clear retained old operation journal or history rows';
  END IF;
 END $asset_clear$;
+DO $asset_clear_retry$
+DECLARE v_result jsonb;
+BEGIN
+ v_result:=public.strat_meet_clear_board(
+  current_setting('test.session_id')::uuid,'bermuda',
+  (SELECT board_generation-1 FROM public.strat_meet_live_state WHERE session_id=current_setting('test.session_id')::uuid)
+ );
+ IF coalesce((v_result->>'duplicate')::boolean,false) IS NOT TRUE THEN
+  RAISE EXCEPTION 'repeated clear request was not idempotent';
+ END IF;
+END $asset_clear_retry$;

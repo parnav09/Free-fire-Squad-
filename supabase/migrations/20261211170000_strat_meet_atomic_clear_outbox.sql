@@ -43,6 +43,14 @@ begin
  if v_owner is null or auth.uid()<>v_owner then raise exception 'board_owner_required' using errcode='42501'; end if;
  select * into v_state from public.strat_meet_live_state where session_id=p_session_id for update;
  if v_state.session_id is null then raise exception 'board_state_missing' using errcode='P0002'; end if;
+ if v_state.board_generation=p_expected_generation+1
+   and v_state.operation_sequence_number=0
+   and coalesce(v_state.snapshot,'[]'::jsonb)='[]'::jsonb
+   and coalesce(v_state.operation_checkpoint_snapshot,'[]'::jsonb)='[]'::jsonb then
+  return jsonb_build_object('session_id',p_session_id,'map_id',p_map_id,
+   'board_generation',v_state.board_generation,'sequence_number',v_state.sequence_number,
+   'cleared',true,'duplicate',true,'cleanup_items_queued',0);
+ end if;
  if v_state.board_generation<>p_expected_generation then
   raise exception 'board_generation_conflict' using errcode='40001',
    detail=jsonb_build_object('expected',p_expected_generation,'current',v_state.board_generation)::text;
@@ -80,7 +88,7 @@ begin
  where session_id=p_session_id;
  return jsonb_build_object('session_id',p_session_id,'map_id',p_map_id,
   'previous_generation',v_state.board_generation,'board_generation',v_new_generation,
-  'sequence_number',v_new_sequence,'cleared',true,'cleanup_items_queued',v_cleanup_count);
+  'sequence_number',v_new_sequence,'cleared',true,'duplicate',false,'cleanup_items_queued',v_cleanup_count);
 end;
 $$;
 revoke all on function public.strat_meet_clear_board(uuid,text,bigint) from public,anon;
