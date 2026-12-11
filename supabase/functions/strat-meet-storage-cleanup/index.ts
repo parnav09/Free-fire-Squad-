@@ -21,8 +21,6 @@ Deno.serve(async(req)=>{
   if(!expected||!constantTimeEquals(expected,supplied))return json(401,{error:"invalid_scheduler_credential"});
   try{
     const admin=adminClient();
-    const {data:expiry,error:expiryError}=await admin.rpc("strat_meet_expire_ended_boards",{p_limit:20});
-    if(expiryError)return json(500,{error:"expired_board_cleanup_claim_failed"});
     const {data:items,error:claimError}=await admin.rpc("strat_meet_claim_storage_cleanup",{p_limit:20});
     if(claimError)return json(500,{error:"cleanup_claim_failed"});
     let completed=0,retried=0,failed=0;
@@ -42,6 +40,6 @@ Deno.serve(async(req)=>{
       const status=(result as {status?:string}|null)?.status;
       if(status==="completed")completed++;else if(status==="pending")retried++;else failed++;
     }
-    return json(200,{ok:true,expiry,claimed:Array.isArray(items)?items.length:0,completed,retried,failed});
+    return json(200,{ok:true,claimed:Array.isArray(items)?items.length:0,completed,retried,failed});
   }catch(error){return json(500,{error:error instanceof Error?error.message:"cleanup_worker_failed"});}
 });
