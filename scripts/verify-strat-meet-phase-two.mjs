@@ -122,3 +122,16 @@ test("Presenter selection, live-viewer locking, camera following and QA map work
 });
 
 // Trigger the Strat Meet-only CI after updating the legacy Phase 1 regression assertion.
+
+test("object drags use transient previews and persist only after gesture completion", async () => {
+  const board = await read("../src/components/StratMeet.tsx");
+  const live = await read("../src/components/StratMeetLiveControls.tsx");
+  const realtime = await read("../src/lib/strat-meet/realtime.ts");
+  assert.ok(board.includes('event_type:"object-preview"'));
+  assert.ok(board.includes("boardGestureActive={boardGestureActive}"));
+  assert.ok(board.includes("setBoardGestureActive(false)"));
+  assert.ok(live.includes("if(boardGestureActive||!operationReady"));
+  assert.ok(live.includes('event_type==="object-preview"'));
+  assert.ok(realtime.includes('"board_object_preview"'));
+  assert.ok(realtime.includes("expectedEvent!==channelEvent"));
+});
