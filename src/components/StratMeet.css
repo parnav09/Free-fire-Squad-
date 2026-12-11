@@ -235,7 +235,7 @@ button.strat-mode-card:hover { border-color: rgba(112,216,237,.62); transform: t
 .strat-control-group textarea,.strat-selected-editor textarea { width:100%; min-width:0; min-height:76px; resize:vertical; padding:9px 11px; border:1px solid rgba(135,160,200,.24); border-radius:9px; color:#edf4ff; background:#0c1526; font:inherit; font-size:12px; line-height:1.5; }
 .strat-clear-button { min-height:40px; padding:0 13px; border:1px solid rgba(190,151,116,.25); border-radius:10px; color:#d9c3a9; background:rgba(190,151,116,.07); font-size:10px; font-weight:850; cursor:pointer; }
 .strat-clear-button:hover { border-color:rgba(190,151,116,.42); background:rgba(190,151,116,.12); }
-.strat-confirm-backdrop { position:fixed; z-index:1000; inset:0; display:grid; place-items:center; padding:20px; background:rgba(2,5,11,.76); backdrop-filter:blur(12px); }
+.strat-confirm-backdrop { position:fixed; z-index:2147483647; inset:0; display:grid; place-items:center; padding:20px; background:rgba(2,5,11,.76); backdrop-filter:blur(12px); }
 .strat-confirm-dialog { width:min(100%,430px); padding:25px; border:1px solid rgba(139,169,205,.24); border-radius:19px; color:#edf4ff; background:linear-gradient(155deg,rgba(20,31,49,.99),rgba(8,13,24,.99)); box-shadow:0 28px 90px rgba(0,0,0,.52),inset 0 1px 0 rgba(255,255,255,.055); }
 .strat-confirm-kicker { color:#9bcbd8; font-size:9px; font-weight:900; letter-spacing:.18em; }
 .strat-confirm-dialog h3 { margin:10px 0 8px; font-size:21px; letter-spacing:-.025em; }
@@ -747,7 +747,7 @@ button.strat-mode-card:hover { border-color: rgba(112,216,237,.62); transform: t
 /* Touch dock is viewport-fixed so a long property editor can never cover its hit targets. */
 @media(max-width:700px){
  .strat-workstation{padding-bottom:calc(76px + env(safe-area-inset-bottom));}
- .strat-mobile-tools{position:fixed!important;left:max(8px,env(safe-area-inset-left));right:max(8px,env(safe-area-inset-right));bottom:max(8px,env(safe-area-inset-bottom));z-index:950!important;}
- .strat-mobile-more-panel{position:fixed;left:8px;right:8px;bottom:calc(80px + env(safe-area-inset-bottom));z-index:949;max-height:min(42dvh,320px);overflow:auto;}
+ .strat-mobile-tools{position:fixed!important;left:max(8px,env(safe-area-inset-left));right:max(8px,env(safe-area-inset-right));bottom:max(8px,env(safe-area-inset-bottom));z-index:2147483000!important;}
+ .strat-mobile-more-panel{position:fixed;left:8px;right:8px;bottom:calc(80px + env(safe-area-inset-bottom));z-index:2147482999;max-height:min(42dvh,320px);overflow:auto;}
 }
 
