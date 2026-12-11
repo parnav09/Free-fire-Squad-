@@ -273,7 +273,8 @@ test("live image objects use private session-scoped asset paths and remain compa
  assert.match(migration,/strat_meet_asset_insert/);
  assert.match(migration,/strat_meet_asset_select/);
  assert.match(migration,/strat_meet_asset_delete/);
- assert.match(base,/'asset_path','index'/);
+ assert.match(base,/'asset_path'/,"The durable operation schema must allow private asset-path patches.");
+ assert.match(base,/'index'/,"Reorder patches must retain their independent index field.");
  assert.match(base,/asset_path.*p_session_id::text.*auth\.uid\(\)::text/s);
  assert.match(base,/p_payload \? 'asset_path'.*auth\.uid\(\)::text/s,"Image replacement patches must validate the meeting and uploading actor path.");
  assert.match(history,/'asset_path','visible'/);
