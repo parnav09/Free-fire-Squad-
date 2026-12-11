@@ -340,8 +340,9 @@ export default function StratMeetLiveControls(props: Props) {
       operationSyncBusyRef.current=true;
       try{
         while(pendingOperationsRef.current.length&&!disposed){
+          const firstClientId=pendingOperationsRef.current.find(row=>row.operation.board_generation===boardGenerationRef.current)?.operation.client_id;
           const batchItems=pendingOperationsRef.current
-            .filter(row=>row.operation.board_generation===boardGenerationRef.current)
+            .filter(row=>row.operation.board_generation===boardGenerationRef.current&&row.operation.client_id===firstClientId)
             .sort((a,b)=>a.operation.client_sequence-b.operation.client_sequence)
             .slice(0,10);
           if(!batchItems.length)break;
@@ -383,7 +384,7 @@ export default function StratMeetLiveControls(props: Props) {
             }
           }catch(error){
             const message=error instanceof Error?error.message:"Operation sync failed.";
-            if(["object_revision_conflict","board_generation_conflict","operation_ack","board_operation_invalid","board_operation_patch_invalid","board_edit_not_authorized","client_sequence_reuse","operation_id_reuse","meeting_not_active","operation_batch_invalid","operation_batch_limit_exceeded","operation_batch_order_invalid","operation_history_payload_invalid"].some(code=>message.includes(code))){
+            if(["object_revision_conflict","board_generation_conflict","operation_ack","board_operation_invalid","board_operation_patch_invalid","board_edit_not_authorized","client_sequence_reuse","operation_id_reuse","meeting_not_active","operation_batch_invalid","operation_batch_limit_exceeded","operation_batch_order_invalid","operation_batch_client_mismatch","operation_history_payload_invalid"].some(code=>message.includes(code))){
               incrementStratMeetCounter("operation_conflicts");
               try{await sync();}catch{}
               operationConflictRef.current=true;setOperationConflict(true);setOperationReady(false);
