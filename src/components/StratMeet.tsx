@@ -344,6 +344,7 @@ export default function StratMeet({ teamId, userId, members, canEdit, isOwner, a
   const viewportRef = useRef<HTMLDivElement>(null);
   const [followPaused,setFollowPaused]=useState(false);
   const [sharedFocus,setSharedFocus]=useState<{x:number;y:number;width:number;height:number}|null>(null);
+  const maxZoomRef=useRef(maxZoom);maxZoomRef.current=maxZoom;
   const followAnimationRef=useRef<number|undefined>(undefined);
   const followCameraRef=useRef({zoom,offset});
   const followMapCenterRef=useRef<TacticalPoint>({x:.5,y:.5});
@@ -368,7 +369,7 @@ export default function StratMeet({ teamId, userId, members, canEdit, isOwner, a
     if(!stage||!viewport)return;
     const dimensions={mapWidth:stage.offsetWidth,mapHeight:stage.offsetHeight,viewWidth:viewport.clientWidth,viewHeight:viewport.clientHeight};
     if(!dimensions.mapWidth||!dimensions.mapHeight||!dimensions.viewWidth||!dimensions.viewHeight)return;
-    const target=focusCameraForRegion(region,dimensions,maxZoom);
+    const target=focusCameraForRegion(region,dimensions,maxZoomRef.current);
     const visible=getNormalizedViewport();
     if(followAnimationRef.current===undefined&&visible){
       followMapCenterRef.current={x:visible.x+visible.width/2,y:visible.y+visible.height/2};
@@ -392,7 +393,7 @@ export default function StratMeet({ teamId, userId, members, canEdit, isOwner, a
       if(!activeStage||!activeViewport){followAnimationRef.current=undefined;followFrameTimeRef.current=undefined;return;}
       const activeDimensions={mapWidth:activeStage.offsetWidth,mapHeight:activeStage.offsetHeight,viewWidth:activeViewport.clientWidth,viewHeight:activeViewport.clientHeight};
       if(!activeDimensions.mapWidth||!activeDimensions.mapHeight||!activeDimensions.viewWidth||!activeDimensions.viewHeight){followAnimationRef.current=undefined;followFrameTimeRef.current=undefined;return;}
-      const targetCamera=focusCameraForRegion(nextTarget.region,activeDimensions,maxZoom);
+      const targetCamera=focusCameraForRegion(nextTarget.region,activeDimensions,maxZoomRef.current);
       const previous=followFrameTimeRef.current??now;
       const delta=Math.min(48,Math.max(0,now-previous));
       followFrameTimeRef.current=now;
@@ -416,7 +417,7 @@ export default function StratMeet({ teamId, userId, members, canEdit, isOwner, a
       followAnimationRef.current=requestAnimationFrame(animate);
     };
     followAnimationRef.current=requestAnimationFrame(animate);
-  },[followPaused,maxZoom,getNormalizedViewport]);
+  },[followPaused,getNormalizedViewport]);
   const pauseSharedFollow=useCallback(()=>{
     const visible=getNormalizedViewport();
     if(visible)followMapCenterRef.current={x:visible.x+visible.width/2,y:visible.y+visible.height/2};
