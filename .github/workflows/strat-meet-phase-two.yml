@@ -79,6 +79,8 @@ jobs:
           psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f supabase/migrations/20261211180000_strat_meet_private_assets.sql
       - name: Verify database RPC, RLS, Presenter handover and Realtime policies
         run: psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f scripts/verify-strat-meet-phase-two-db.sql
+      - name: Server-backed multi-editor concurrency and idempotency
+        run: bash scripts/verify-strat-meet-operation-concurrency.sh
       - name: TypeScript check
         run: npm run typecheck
       - name: Phase 1 regression checks
