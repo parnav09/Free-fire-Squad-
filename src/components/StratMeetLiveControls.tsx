@@ -315,7 +315,7 @@ export default function StratMeetLiveControls(props: Props) {
           cameraSequenceRef.current=Number(state.camera_sequence_number)||0;lastRemoteCameraRef.current=JSON.stringify(state.camera);onCameraChange(state.camera);
         }
         focusSequenceRef.current=Number(state.focus_sequence_number)||0;
-        if(!isPresenter&&state.focus_state?.region)onFollowFocus(state.focus_state.region,"settled-camera");
+        if(state.focus_state?.region&&state.focus_state.actor_id!==userId)onFollowFocus(state.focus_state.region,"settled-camera");
         hydratedOnce=true;setHydrated(true);setReadySessionId(sessionId);
         void loadStratMeetHistoryStatus(client,sessionId).then(setHistoryStatus).catch(()=>setHistoryStatus({can_undo:false,undo_op_id:null,can_redo:false,redo_op_id:null}));
         if(hasStalePending||operationConflictRef.current)setOperationReady(false);else setOperationReady(true);
@@ -404,7 +404,8 @@ export default function StratMeetLiveControls(props: Props) {
       if(status==="online")void sync().then(()=>void drain()).catch(error=>{setOperationConflict(true);setNotice(error instanceof Error?error.message:"Operation recovery failed; editing paused until recovery.");});
     },()=>{void sync().then(()=>void drain()).catch(error=>{setOperationConflict(true);setNotice(error instanceof Error?error.message:"Operation event recovery failed; editing paused until recovery.");});},(event:StratMeetEphemeralEvent)=>{
       if(event.actor_id===userId)return;
-      if(event.event_type==="preview"&&event.region&&event.actor_id===session?.current_presenter_id){
+      // The private session channel's Realtime INSERT policy already enforces Owner/IGL/Tool Access authorization; focus is not presenter-exclusive.
+       if(event.event_type==="preview"&&event.region&&event.actor_id!==userId&&event.session_id===session?.id){
         const sentAt=Date.parse(event.sent_at);
         const region=event.region;
         const valid=Number.isFinite(sentAt)&&sentAt>lastRemoteFocusAtRef.current

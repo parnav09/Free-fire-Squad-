@@ -251,17 +251,22 @@ test("shared Clear is Owner-only, generation-checked and queues exact scoped ass
  assert.match(worker,/storage\.from\(item\.bucket_id\)\.remove\(\[item\.object_path\]\)/);
 });
 
-test("authorized presenter transient focus previews drive follower framing without self-follow or stale replay",async()=>{
+test("authorized editor focus previews drive follower framing without self-follow or stale replay",async()=>{
  const live=await read("../src/components/StratMeetLiveControls.tsx");
  const ui=await read("../src/components/StratMeet.tsx");
- assert.match(live,/event\.event_type==="preview"&&event\.region&&event\.actor_id===session\?\.current_presenter_id/);
+ const policy=await read("../supabase/migrations/20261211130000_strat_meet_multi_editor_tool_access.sql");
+ assert.match(live,/event\.actor_id!==userId&&event\.session_id===session\?\.id/);
+ assert.doesNotMatch(live,/event\.actor_id===session\?\.current_presenter_id/);
+ assert.match(live,/event\.actor_id===userId\)return/);
  assert.match(live,/sentAt>lastRemoteFocusAtRef\.current/);
  assert.match(live,/onFollowFocus\(region,event\.intent==="settled-camera"\?"settled-camera":"gesture"\)/);
+ assert.match(live,/state\.focus_state\?\.actor_id!==userId/);
+ assert.match(policy,/board_preview/);
+ assert.match(policy,/public\.strat_meet_can_edit_board/);
  assert.match(ui,/const applySharedFocus=useCallback/);
  assert.match(ui,/if\(followPaused&&!force\)return/);
  assert.match(ui,/cancelAnimationFrame\(followAnimationRef\.current\)/);
 });
-
 test("selected polygons expose draggable vertex handles and add/remove vertex controls",async()=>{
  const ui=await read("../src/components/StratMeet.tsx");
  const css=await read("../src/components/StratMeet.css");
