@@ -598,6 +598,8 @@ test("Owner can reopen an ended board read-only for export during the 24-hour gr
  const css=await read("../src/components/StratMeet.css");
  assert.match(css,/\.strat-ended-board-banner/);
  assert.match(migration,/strat_meet_live_state_owner_recent_ended_read/);
+ assert.match(migration,/strat_meet_asset_owner_recent_ended_select/);
+ assert.match(migration,/s\.status='ended'[\s\S]*s\.ended_at>now\(\)-interval '24 hours'[\s\S]*t\.owner_id=\(select auth\.uid\(\)\)/);
  assert.match(migration,/s\.status='ended'[\s\S]*s\.ended_at>now\(\)-interval '24 hours'[\s\S]*t\.owner_id=\(select auth\.uid\(\)\)/);
  assert.match(client,/export async function loadRecentEndedStratMeet/);
  assert.match(client,/\.eq\("status","ended"\)\.is\("board_expired_at",null\)/);
