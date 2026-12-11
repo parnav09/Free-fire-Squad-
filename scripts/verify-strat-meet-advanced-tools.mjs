@@ -112,8 +112,8 @@ test("Strat Meet responsive CSS has one canonical breakpoint layer and premium m
   assert.equal(css.split(query).length-1,1,"Expected exactly one canonical rule for "+query);
  }
  assert.equal(css.split("@media (prefers-reduced-motion: reduce)").length-1,1,"Reduced-motion policy must be declared once");
- assert.match(css,/@media \\(prefers-reduced-motion: reduce\\) \\{[\\s\\S]*?transition-duration: \\.01ms !important;\\s*\\}\\s*\\.strat-map-card:hover/,"Reduced-motion selectors must be siblings, not nested inside the global motion rule.");
- assert.match(css,/\\.strat-map-stage \\{ transition: none !important; \\}/);
+ assert.match(css,/@media \(prefers-reduced-motion: reduce\) \{[\s\S]*?transition-duration: \.01ms !important;\s*\}\s*\.strat-map-card:hover/,"Reduced-motion selectors must be siblings, not nested inside the global motion rule.");
+ assert.match(css,/\.strat-map-stage \{ transition: none !important; \}/);
  assert.doesNotMatch(css,/\.strat-icon-back::before/,"Legacy CSS back-arrow pseudo-element must be removed");
  assert.match(css,/\.strat-map-card:hover\s*\{[^}]*translateY\(-3px\) scale\(1\.006\)/s);
  assert.match(css,/\.strat-map-card:focus-visible/);
