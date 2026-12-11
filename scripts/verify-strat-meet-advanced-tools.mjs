@@ -289,7 +289,7 @@ test("deleting a layer safely reassigns its objects through the durable annotati
  assert.match(ui,/layer==="Objects"/);
  assert.match(ui,/layer:"Objects"/);
  assert.match(ui,/commitAnnotations\(items=>items\.map/);
- assert.match(ui,/Delete \+layer\+" and reassign its objects"/);
+ assert.match(ui,/"Delete "\\+layer\\+" and reassign its objects"/);
 });
 
 test("routes expose draggable waypoint handles, midpoint insertion, split and join actions",async()=>{
@@ -301,6 +301,18 @@ test("routes expose draggable waypoint handles, midpoint insertion, split and jo
  assert.match(ui,/Split route/);
  assert.match(ui,/Join routes/);
  assert.match(ui,/Move the first route end and second route start closer before joining/);
+ assert.match(css,/\.strat-route-waypoint\{[^}]*pointer-events:all/);
+});
+
+test("selected SVG routes expose pointer-enabled draggable waypoint handles",async()=>{
+ const ui=await read("../src/components/StratMeet.tsx");
+ const css=await read("../src/components/StratMeet.css");
+ assert.match(ui,/<><path d=/);
+ assert.match(ui,/item.kind==="route"&&selectedId===item.id&&!item.locked&&canEditCanvas/);
+ assert.match(ui,/className="strat-route-waypoint"/);
+ assert.match(ui,/pointerEvents="auto"/);
+ assert.match(ui,/vertexDragRef\.current=\{pointerId:event\.pointerId,objectId:item\.id,vertexIndex:index/);
+ assert.match(ui,/if\(vertexDragRef\.current\?\.pointerId===event\.pointerId\)\{vertexDragRef\.current=null;return;\}/);
  assert.match(css,/\.strat-route-waypoint\{[^}]*pointer-events:all/);
 });
 
