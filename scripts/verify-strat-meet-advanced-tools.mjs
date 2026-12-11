@@ -260,7 +260,7 @@ test("authorized editor focus previews drive follower framing without self-follo
  assert.match(live,/event\.actor_id===userId\)return/);
  assert.match(live,/sentAt>lastRemoteFocusAtRef\.current/);
  assert.match(live,/onFollowFocus\(region,event\.intent==="settled-camera"\?"settled-camera":"gesture"\)/);
- assert.match(live,/state\.focus_state\?\.actor_id!==userId/);
+ assert.match(live,/state\.focus_state\.actor_id!==userId/);
  assert.match(policy,/board_preview/);
  assert.match(policy,/public\.strat_meet_can_edit_board/);
  assert.match(ui,/const applySharedFocus=useCallback/);
