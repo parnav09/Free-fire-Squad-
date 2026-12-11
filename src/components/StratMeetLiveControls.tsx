@@ -757,6 +757,7 @@ export default function StratMeetLiveControls(props: Props) {
 
   useEffect(()=>{
     if(!session||session.map_id!==mapId||!isPresenter||!hydrated||!supabase)return;
+    if(connection!=="online"){lastCameraForFocusRef.current="";return;}
     const client=supabase,sessionId=session.id;
     const serialized=JSON.stringify(camera);
     if(serialized===lastCameraForFocusRef.current)return;
@@ -786,7 +787,7 @@ export default function StratMeetLiveControls(props: Props) {
       if(!latest||latest.sessionId!==sessionId)return;
       queueFocusCommit(client,sessionId,userId,latest.region);
     },300);
-  },[camera.zoom,camera.x,camera.y,session?.id,session?.map_id,mapId,isPresenter,hydrated,userId,getNormalizedViewport,queueFocusCommit]);
+  },[camera.zoom,camera.x,camera.y,session?.id,session?.map_id,mapId,isPresenter,hydrated,connection,userId,getNormalizedViewport,queueFocusCommit]);
 
   useEffect(()=>()=> {
     if(focusPreviewTimerRef.current)window.clearTimeout(focusPreviewTimerRef.current);
