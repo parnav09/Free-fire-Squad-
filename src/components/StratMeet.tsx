@@ -774,28 +774,56 @@ export default function StratMeet({ teamId, userId, members, canEdit, isOwner, a
       context.strokeText(label,labelX,labelY);
       context.fillText(label,labelX,labelY);
     }
-    const blob = await new Promise<Blob | null>((resolve) => canvas.toBlob(resolve, "image/png"));
-    if (!blob) {
-      setStatus("PNG export failed. Your local draft is still saved.");
+    const encodePng = (target:HTMLCanvasElement) => new Promise<Blob|null>((resolve,reject)=>{
+      try{target.toBlob(resolve,"image/png");}catch(error){reject(error);}
+    });
+    const validatePng = async(candidate:Blob|null,width:number,height:number) => {
+      if(!candidate||candidate.size<=0||candidate.type!=="image/png")return false;
+      try{
+        const decoded=await createImageBitmap(candidate);
+        const valid=decoded.width===width&&decoded.height===height;
+        decoded.close();
+        return valid;
+      }catch{return false;}
+    };
+    let outputCanvas=canvas;
+    let blob:Blob|null=await encodePng(outputCanvas).catch(()=>null);
+    if(!await validatePng(blob,outputCanvas.width,outputCanvas.height)){
+      const retryScale=Math.min(1,1024/Math.max(canvas.width,canvas.height));
+      const retryCanvas=document.createElement("canvas");
+      retryCanvas.width=Math.max(1,Math.round(canvas.width*retryScale));
+      retryCanvas.height=Math.max(1,Math.round(canvas.height*retryScale));
+      const retryContext=retryCanvas.getContext("2d");
+      if(retryContext)retryContext.drawImage(canvas,0,0,retryCanvas.width,retryCanvas.height);
+      outputCanvas=retryCanvas;
+      blob=retryContext?await encodePng(retryCanvas).catch(()=>null):null;
+    }
+    if(!await validatePng(blob,outputCanvas.width,outputCanvas.height)){
+      setStatus("PNG export could not be validated. Your board is unchanged. Retry Export PNG; the next attempt will render again.");
       return;
     }
-    const file = new File([blob], `strat-meet-${map.id}.png`, { type: "image/png" });
+    const file = new File([blob!], `strat-meet-${map.id}.png`, { type: "image/png" });
     if (navigator.share && navigator.canShare?.({ files: [file] })) {
       try {
         await navigator.share({ files: [file], title: `Strat Meet · ${map.name}` });
-        setStatus("High-resolution map is ready to save or share.");
+        setStatus("Share handoff completed. The app cannot confirm a Gallery save.");
         return;
       } catch (error) {
-        if (error instanceof Error && error.name === "AbortError") return;
+        if (error instanceof Error && error.name === "AbortError") {
+          setStatus("Share cancelled. The board is unchanged; export again when ready.");
+          return;
+        }
       }
     }
-    const url = URL.createObjectURL(blob);
+    const url = URL.createObjectURL(blob!);
     const link = document.createElement("a");
     link.href = url;
     link.download = `strat-meet-${map.id}.png`;
     link.click();
     window.setTimeout(() => URL.revokeObjectURL(url), 1000);
-    setStatus("High-resolution PNG exported. On mobile, use the share sheet or Downloads to save it to your gallery.");
+    setStatus(outputCanvas===canvas
+      ? "PNG download handoff started. Check Downloads; Gallery saving is not confirmed."
+      : "Compressed PNG download handoff started after a full-size export check. Check Downloads; Gallery saving is not confirmed.");
   }, [annotations, map]);
 
   useEffect(() => {
