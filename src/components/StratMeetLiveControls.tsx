@@ -8,6 +8,7 @@ import {
   type StratMeetPresence, type StratMeetSession, type StratMeetHistoryStatus, type StratMeetFocusState,
 } from "../lib/strat-meet/realtime";
 import { applyOptimisticOperations, diffBoardObjects, partitionPendingOperationsBySession, projectionFromSnapshot, readPendingOperationQueue, rebaseBoardObjects, removeAcceptedPendingOperations, replayBoardOperations, retryDelayMs, writePendingOperationQueue, type BoardObject, type BoardOperation, type PendingOperation, type Projection } from "../lib/strat-meet/operations";
+import { incrementStratMeetCounter, recordStratMeetMetric } from "../lib/strat-meet/performance";
 import "./StratMeetLiveControls.css";
 
 type Member = { user_id: string; display_name: string; player_number: number | null };
@@ -98,6 +99,8 @@ export default function StratMeetLiveControls(props: Props) {
   const recoveryStorageKey=operationStorageKey+":recovery";
   const drainPendingRef=useRef<()=>void>(()=>{});
   const connectionRef=useRef(connection);
+  const reconnectStartedAtRef=useRef<number|null>(null);
+  const hasConnectedOnceRef=useRef(false);
   useEffect(()=>{connectionRef.current=connection;},[connection]);
 
   const isPresenter=session?.current_presenter_id===userId;
@@ -161,6 +164,8 @@ export default function StratMeetLiveControls(props: Props) {
       event_type:draft.event_type,intent:draft.intent,x:draft.x,y:draft.y,region:draft.region,
       sent_at:new Date(now).toISOString(),expires_at:new Date(now+(draft.event_type==="focus"?4500:2200)).toISOString()
     };
+    incrementStratMeetCounter("ephemeral_broadcasts");
+    incrementStratMeetCounter("ephemeral_payload_bytes",new TextEncoder().encode(JSON.stringify(event)).length);
     void broadcastStratMeetEphemeral(channel,event).catch(()=>{});
   },[session?.id,canEditBoard,connection,userId,displayName,members]);
   useEffect(()=>{onRegisterEphemeralPublisher(publishEphemeral);return()=>onRegisterEphemeralPublisher(()=>{});},[publishEphemeral,onRegisterEphemeralPublisher]);
@@ -249,16 +254,19 @@ export default function StratMeetLiveControls(props: Props) {
       }
     };
     const loadThrough=async(base:Projection,target:number)=>{
+      const replayStartedAt=performance.now();
       let current=base;
       while(current.lastSequence<target){
         const rows=await loadStratMeetOperations(client,sessionId,current.lastSequence,500,base.generation);
         if(!rows.length)break;
+        incrementStratMeetCounter("operation_replay_rows",rows.length);
         const replay=replayBoardOperations(current,rows as BoardOperation[]);
         if(replay.status==="generation_mismatch"||replay.status==="revision_conflict")throw new Error(replay.status);
         if(!replay.applied)throw new Error("operation_sequence_gap");
         current=replay.projection;
       }
       if(current.lastSequence<target)throw new Error("operation_sequence_gap");
+      recordStratMeetMetric("replay_duration_ms",performance.now()-replayStartedAt);
       return current;
     };
     const sync=async()=>{
@@ -331,9 +339,14 @@ export default function StratMeetLiveControls(props: Props) {
           if(!item)break;
           const op=item.operation;
           try{
+            const rpcStartedAt=performance.now();
             const ack=Object.prototype.hasOwnProperty.call(op,"history_before_payload")
               ?await appendStratMeetOperationWithHistory(client,{sessionId,opId:op.op_id,clientId:op.client_id,clientSequence:op.client_sequence,boardGeneration:op.board_generation,operationType:op.operation_type,objectId:op.object_id,baseRevision:op.base_revision,payload:op.payload,beforePayload:op.history_before_payload??null,beforeIndex:op.history_before_index})
               :await appendStratMeetOperation(client,{sessionId,opId:op.op_id,clientId:op.client_id,clientSequence:op.client_sequence,boardGeneration:op.board_generation,operationType:op.operation_type,objectId:op.object_id,baseRevision:op.base_revision,payload:op.payload});
+            recordStratMeetMetric("operation_rpc_ms",performance.now()-rpcStartedAt);
+            recordStratMeetMetric("sender_action_to_server_ack_ms",Math.max(0,Date.now()-item.created_at));
+            incrementStratMeetCounter("durable_operation_writes");
+            incrementStratMeetCounter("durable_operation_payload_bytes",new TextEncoder().encode(JSON.stringify(op.payload)).length);
             const confirmed=await sync();
             void loadStratMeetHistoryStatus(client,sessionId).then(setHistoryStatus).catch(()=>{});
             if(!confirmed||confirmed.lastSequence<ack.operation_sequence||pendingOperationsRef.current.some(row=>row.operation.op_id===op.op_id))
@@ -346,6 +359,7 @@ export default function StratMeetLiveControls(props: Props) {
           }catch(error){
             const message=error instanceof Error?error.message:"Operation sync failed.";
             if(["object_revision_conflict","board_generation_conflict","operation_ack","board_operation_invalid","board_operation_patch_invalid","board_edit_not_authorized","client_sequence_reuse","operation_id_reuse","meeting_not_active"].some(code=>message.includes(code))){
+              incrementStratMeetCounter("operation_conflicts");
               try{await sync();}catch{}
               operationConflictRef.current=true;setOperationConflict(true);setOperationReady(false);
               setNotice("An edit needs conflict recovery. Your local operation remains queued; editing is paused. You can safely rebase non-conflicting changes.");
@@ -400,9 +414,22 @@ export default function StratMeetLiveControls(props: Props) {
       if(!hydratedOnce&&event.sequence_number>sequenceRef.current)lastRemoteRef.current=JSON.stringify(event.snapshot);
       else if(hydratedOnce&&event.sequence_number>sequenceRef.current){sequenceRef.current=event.sequence_number;void sync().then(()=>void drain()).catch(error=>{setOperationConflict(true);setNotice(error instanceof Error?error.message:"Legacy snapshot conflict; board editing paused.");});}
     },setPresence,status=>{
+      if(status==="online"){
+        if(hasConnectedOnceRef.current&&reconnectStartedAtRef.current!==null){
+          recordStratMeetMetric("realtime_reconnect_ms",performance.now()-reconnectStartedAtRef.current);
+          incrementStratMeetCounter("realtime_reconnects");
+        }
+        hasConnectedOnceRef.current=true;reconnectStartedAtRef.current=null;
+      }else if(hasConnectedOnceRef.current&&reconnectStartedAtRef.current===null){
+        reconnectStartedAtRef.current=performance.now();
+      }
       setConnection(status);
       if(status==="online")void sync().then(()=>void drain()).catch(error=>{setOperationConflict(true);setNotice(error instanceof Error?error.message:"Operation recovery failed; editing paused until recovery.");});
-    },()=>{void sync().then(()=>void drain()).catch(error=>{setOperationConflict(true);setNotice(error instanceof Error?error.message:"Operation event recovery failed; editing paused until recovery.");});},(event:StratMeetEphemeralEvent)=>{
+    },(event)=>{
+      const receivedAt=performance.now();
+      incrementStratMeetCounter("durable_operation_payload_bytes",new TextEncoder().encode(JSON.stringify(event.operation)).length);
+      void sync().then(()=>{recordStratMeetMetric("remote_event_to_projection_ms",performance.now()-receivedAt);void drain();}).catch(error=>{setOperationConflict(true);setNotice(error instanceof Error?error.message:"Operation event recovery failed; editing paused until recovery.");});
+    },(event:StratMeetEphemeralEvent)=>{
       if(event.actor_id===userId)return;
       // The private session channel's Realtime INSERT policy already enforces Owner/IGL/Tool Access authorization; focus is not presenter-exclusive.
        if(event.event_type==="preview"&&event.region&&event.actor_id!==userId&&event.session_id===session?.id){
@@ -512,6 +539,7 @@ export default function StratMeetLiveControls(props: Props) {
         suppressAnnotationEffectRef.current=true;onAnnotationsChangeRef.current(current.objects);return;
       }
       setPendingOperationCount(pendingOperationsRef.current.length);
+      recordStratMeetMetric("pending_queue_depth",pendingOperationsRef.current.length);
       drainPendingRef.current();
     },120);
     return()=>{if(operationDebounceTimerRef.current)window.clearTimeout(operationDebounceTimerRef.current);};
