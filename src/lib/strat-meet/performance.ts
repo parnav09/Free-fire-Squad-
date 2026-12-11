@@ -4,6 +4,7 @@ export type StratMeetMetricName =
   | "operation_rpc_ms"
   | "checkpoint_rpc_ms"
   | "remote_event_to_projection_ms"
+  | "server_accepted_to_remote_projection_ms"
   | "realtime_reconnect_ms"
   | "replay_duration_ms"
   | "pending_queue_depth"
@@ -20,7 +21,9 @@ export type StratMeetCounterName =
   | "duplicate_or_gap_events"
   | "realtime_reconnects"
   | "checkpoint_writes"
-  | "operation_batches";
+  | "operation_batches"
+  | "durable_operation_broadcasts"
+  | "durable_operation_broadcast_payload_bytes";
 
 const SAMPLE_LIMIT = 512;
 const samples = new Map<StratMeetMetricName, number[]>();
