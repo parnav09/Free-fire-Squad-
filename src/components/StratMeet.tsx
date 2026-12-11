@@ -347,7 +347,7 @@ export default function StratMeet({ teamId, userId, members, canEdit, isOwner, a
   const followAnimationRef=useRef<number|undefined>(undefined);
   const followCameraRef=useRef({zoom,offset});
   const followMapCenterRef=useRef<TacticalPoint>({x:.5,y:.5});
-  const followTargetRef=useRef<{center:TacticalPoint;zoom:number;intent:"gesture"|"settled-camera"}|null>(null);
+  const followTargetRef=useRef<{region:{x:number;y:number;width:number;height:number};intent:"gesture"|"settled-camera"}|null>(null);
   const followFrameTimeRef=useRef<number|undefined>(undefined);
   useEffect(()=>{followCameraRef.current={zoom,offset};},[zoom,offset]);
   const getNormalizedViewport=useCallback(()=>{
@@ -373,7 +373,7 @@ export default function StratMeet({ teamId, userId, members, canEdit, isOwner, a
     if(followAnimationRef.current===undefined&&visible){
       followMapCenterRef.current={x:visible.x+visible.width/2,y:visible.y+visible.height/2};
     }
-    followTargetRef.current={...target,intent:intent??"settled-camera"};
+    followTargetRef.current={region,intent:intent??"settled-camera"};
     if(window.matchMedia("(prefers-reduced-motion: reduce)").matches){
       if(followAnimationRef.current!==undefined)cancelAnimationFrame(followAnimationRef.current);
       const targetOffset=focusCameraOffset(target,dimensions);
@@ -388,21 +388,26 @@ export default function StratMeet({ teamId, userId, members, canEdit, isOwner, a
     const animate=(now:number)=>{
       const nextTarget=followTargetRef.current;
       if(!nextTarget){followAnimationRef.current=undefined;followFrameTimeRef.current=undefined;return;}
+      const activeStage=stageRef.current,activeViewport=viewportRef.current;
+      if(!activeStage||!activeViewport){followAnimationRef.current=undefined;followFrameTimeRef.current=undefined;return;}
+      const activeDimensions={mapWidth:activeStage.offsetWidth,mapHeight:activeStage.offsetHeight,viewWidth:activeViewport.clientWidth,viewHeight:activeViewport.clientHeight};
+      if(!activeDimensions.mapWidth||!activeDimensions.mapHeight||!activeDimensions.viewWidth||!activeDimensions.viewHeight){followAnimationRef.current=undefined;followFrameTimeRef.current=undefined;return;}
+      const targetCamera=focusCameraForRegion(nextTarget.region,activeDimensions,maxZoom);
       const previous=followFrameTimeRef.current??now;
       const delta=Math.min(48,Math.max(0,now-previous));
       followFrameTimeRef.current=now;
       const smoothingMs=nextTarget.intent==="gesture"?34:72;
       const current={center:followMapCenterRef.current,zoom:followCameraRef.current.zoom};
-      const next=interpolateFocusCamera(current,nextTarget,delta,smoothingMs);
-      const nextOffset=focusCameraOffset(next,dimensions);
-      const settled=Math.abs(nextTarget.center.x-next.center.x)<0.0005
-        &&Math.abs(nextTarget.center.y-next.center.y)<0.0005
-        &&Math.abs(nextTarget.zoom-next.zoom)<0.001;
+      const next=interpolateFocusCamera(current,targetCamera,delta,smoothingMs);
+      const nextOffset=focusCameraOffset(next,activeDimensions);
+      const settled=Math.abs(targetCamera.center.x-next.center.x)<0.0005
+        &&Math.abs(targetCamera.center.y-next.center.y)<0.0005
+        &&Math.abs(targetCamera.zoom-next.zoom)<0.001;
       if(settled){
-        const finalOffset=focusCameraOffset(nextTarget,dimensions);
-        followMapCenterRef.current=nextTarget.center;
-        followCameraRef.current={zoom:nextTarget.zoom,offset:finalOffset};
-        setZoom(nextTarget.zoom);setOffset(finalOffset);
+        const finalOffset=focusCameraOffset(targetCamera,activeDimensions);
+        followMapCenterRef.current=targetCamera.center;
+        followCameraRef.current={zoom:targetCamera.zoom,offset:finalOffset};
+        setZoom(targetCamera.zoom);setOffset(finalOffset);
         followTargetRef.current=null;followAnimationRef.current=undefined;followFrameTimeRef.current=undefined;return;
       }
       followMapCenterRef.current=next.center;
