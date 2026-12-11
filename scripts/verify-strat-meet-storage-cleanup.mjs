@@ -49,3 +49,16 @@ test("ended shared boards expire after 24 hours and enqueue only session-owned a
  assert.match(worker,/strat_meet_expire_ended_boards/);
  assert.match(worker,/expiryError/);
 });
+
+test("scheduled cleanup workflow calls the secret-gated worker every 15 minutes and validates its response",async()=>{
+ const workflow=await read("../.github/workflows/strat-meet-storage-cleanup.yml");
+ const docs=await read("../docs/strat-meet/storage-cleanup-scheduler.md");
+ assert.match(workflow,/cron: ["']\*\/15 \* \* \* \*["']/);
+ assert.match(workflow,/workflow_dispatch/);
+ assert.match(workflow,/secrets\.SUPABASE_URL/);
+ assert.match(workflow,/secrets\.STRAT_MEET_STORAGE_CLEANUP_SECRET/);
+ assert.match(workflow,/x-strat-meet-cleanup-secret/);
+ assert.match(workflow,/functions\/v1\/strat-meet-storage-cleanup/);
+ assert.match(workflow,/\.ok == true/);
+ assert.match(docs,/Scheduled runs begin only after the workflow is present on the repository's default branch/);
+});
