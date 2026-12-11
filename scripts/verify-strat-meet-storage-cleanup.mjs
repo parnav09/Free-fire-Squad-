@@ -25,7 +25,7 @@ test("private image storage is scoped to active meetings and cleanup uses exact 
  assert.match(sql,/viewer unexpectedly deleted a shared asset/);
  assert.match(sql,/strat_meet_append_operation_v2/);
  assert.match(sql,/missed replaced\/deleted image assets held only in collaborative history/);
- assert.match(migration,/select h\.before_payload from public\.strat_meet_operation_history/);
- assert.match(migration,/select h\.after_payload from public\.strat_meet_operation_history/);
+ assert.match(clear,/select h\.before_payload from public\.strat_meet_operation_history/);
+ assert.match(clear,/select h\.after_payload from public\.strat_meet_operation_history/);
  assert.match(clear,/payload->>'asset_path'/);
 });
