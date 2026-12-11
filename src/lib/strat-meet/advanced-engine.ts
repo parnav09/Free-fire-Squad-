@@ -17,6 +17,51 @@ export type TacticalOperation =
   | { opId: string; actorId: string; sequence: number; at: number; type: "reorder"; objectId: string; before: number; after: number };
 export type ApplyResult = { objects: TacticalObject[]; applied: boolean; conflict?: "stale-sequence" | "object-missing" | "object-exists" | "object-locked" | "invalid-object" };
 export const clamp01 = (n: number) => Math.max(0, Math.min(1, Number.isFinite(n) ? n : 0));
+
+export type FocusCamera = { center: TacticalPoint; zoom: number };
+export type FocusViewport = { mapWidth: number; mapHeight: number; viewWidth: number; viewHeight: number };
+
+/** Fit a normalized shared map-space region to this device's own viewport. */
+export function focusCameraForRegion(
+  region: { x: number; y: number; width: number; height: number },
+  viewport: FocusViewport,
+  maxZoom: number
+): FocusCamera {
+  const {mapWidth,mapHeight,viewWidth,viewHeight}=viewport;
+  if (![region.x,region.y,region.width,region.height,mapWidth,mapHeight,viewWidth,viewHeight,maxZoom].every(Number.isFinite)
+    || mapWidth<=0||mapHeight<=0||viewWidth<=0||viewHeight<=0||region.width<=0||region.height<=0) {
+    return {center:{x:.5,y:.5},zoom:1};
+  }
+  const x=clamp01(region.x),y=clamp01(region.y);
+  const right=clamp01(region.x+region.width),bottom=clamp01(region.y+region.height);
+  const width=Math.max(.001,right-x),height=Math.max(.001,bottom-y);
+  return {
+    center:{x:clamp01(x+width/2),y:clamp01(y+height/2)},
+    zoom:Math.max(1,Math.min(Math.max(1,maxZoom),viewWidth/(width*mapWidth),viewHeight/(height*mapHeight)))
+  };
+}
+
+/** Interpolate focal position and logarithmic visible scale without overshoot. */
+export function interpolateFocusCamera(current: FocusCamera,target: FocusCamera,deltaMs:number,smoothingMs:number): FocusCamera {
+  const alpha=1-Math.exp(-Math.max(0,Math.min(48,Number.isFinite(deltaMs)?deltaMs:0))/Math.max(1,smoothingMs));
+  return {
+    center:{
+      x:clamp01(current.center.x+(target.center.x-current.center.x)*alpha),
+      y:clamp01(current.center.y+(target.center.y-current.center.y)*alpha)
+    },
+    zoom:Math.exp(Math.log(Math.max(1,current.zoom))+(Math.log(Math.max(1,target.zoom))-Math.log(Math.max(1,current.zoom)))*alpha)
+  };
+}
+
+/** Convert a normalized focal point back into a device-local, edge-clamped camera offset. */
+export function focusCameraOffset(camera:FocusCamera,viewport:FocusViewport):TacticalPoint {
+  const maxX=Math.max(0,(viewport.mapWidth*camera.zoom-viewport.viewWidth)/2);
+  const maxY=Math.max(0,(viewport.mapHeight*camera.zoom-viewport.viewHeight)/2);
+  return {
+    x:Math.max(-maxX,Math.min(maxX,(.5-camera.center.x)*viewport.mapWidth*camera.zoom)),
+    y:Math.max(-maxY,Math.min(maxY,(.5-camera.center.y)*viewport.mapHeight*camera.zoom))
+  };
+}
 export const snapCoordinate = (p: TacticalPoint, grid = .025): TacticalPoint => { const s = Math.max(.001, Math.min(.25, grid)); return {x:clamp01(Math.round(p.x/s)*s),y:clamp01(Math.round(p.y/s)*s)}; };
 export const distance = (a:TacticalPoint,b:TacticalPoint) => Math.hypot(a.x-b.x,a.y-b.y);
 export function distanceToSegment(p:TacticalPoint,a:TacticalPoint,b:TacticalPoint):number { const dx=b.x-a.x,dy=b.y-a.y,l=dx*dx+dy*dy;if(!l)return distance(p,a);const t=Math.max(0,Math.min(1,((p.x-a.x)*dx+(p.y-a.y)*dy)/l));return distance(p,{x:a.x+t*dx,y:a.y+t*dy}); }
