@@ -200,6 +200,7 @@ test("shared viewport focus uses normalized map coordinates, bounded ephemeral p
  assert.match(client,/board_preview/);
  assert.match(sql,/focus_region_out_of_range/);
  assert.match(sql,/focus_publish_not_authorized/);
+ assert.match(sql,/not public\.strat_meet_can_edit_board\(p_session_id\)/,"Shared focus authorization must use the same Owner/IGL/Tool Access grant as board edits.");
 });
 
 test("PNG export validates dimensions, MIME and non-zero bytes before handoff and offers compressed fallback",async()=>{
