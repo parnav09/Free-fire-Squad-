@@ -194,6 +194,8 @@ test("shared viewport focus uses normalized map coordinates, bounded ephemeral p
  assert.match(live,/onRegisterSharedFocusPublisher/);
  assert.match(live,/queueFocusCommit/);
  assert.match(live,/focus_sequence_conflict/);
+ assert.match(live,/for\(let attempt=0;attempt<4&&!acceptedState;attempt\+\+\)/);
+ assert.match(live,/samePayload/);
  assert.match(live,/commitStratMeetFocus/);
  assert.match(live,/intent:"gesture"/);
  assert.match(live,/intent:"settled-camera"/);
@@ -209,6 +211,11 @@ test("shared viewport focus uses normalized map coordinates, bounded ephemeral p
  assert.match(sql,/focus_region_out_of_range/);
  assert.match(sql,/focus_publish_not_authorized/);
  assert.match(sql,/not public\.strat_meet_can_edit_board\(p_session_id\)/,"Shared focus authorization must use the same Owner/IGL/Tool Access grant as board edits.");
+ assert.match(sql,/v_state\.focus_state=p_focus/,"Only exact same-payload focus retries may be idempotent.");
+ const db=await read("../scripts/verify-strat-meet-phase-two-db.sql");
+ assert.match(db,/granted editor could not publish the authoritative shared focus state/);
+ assert.match(db,/exact shared-focus retry was not idempotent/);
+ assert.match(db,/stale shared focus with a different payload was accepted/);
  const db=await read("../scripts/verify-strat-meet-phase-two-db.sql");
  assert.match(db,/granted editor could not publish the authoritative shared focus state/);
 });
