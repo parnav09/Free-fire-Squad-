@@ -10,6 +10,8 @@ export type StratMeetSession = {
   status: "active" | "ended";
   presenter_lease_expires_at: string;
   expires_at: string;
+  ended_at?: string | null;
+  board_expired_at?: string | null;
 };
 
 export type StratMeetLiveState = {
@@ -124,6 +126,19 @@ export async function loadActiveStratMeet(
     .maybeSingle();
   if (error) throw new Error(error.message);
   return data as StratMeetSession | null;
+}
+
+export async function loadRecentEndedStratMeet(
+  client:SupabaseClient,
+  teamId:string,
+):Promise<StratMeetSession|null>{
+  const cutoff=new Date(Date.now()-24*60*60*1000).toISOString();
+  const {data,error}=await client.from("strat_meet_sessions")
+    .select("id,team_id,map_id,owner_id,assigned_igl_id,current_presenter_id,status,presenter_lease_expires_at,expires_at,ended_at,board_expired_at")
+    .eq("team_id",teamId).eq("status","ended").is("board_expired_at",null)
+    .gte("ended_at",cutoff).order("ended_at",{ascending:false}).limit(1).maybeSingle();
+  if(error)throw new Error(error.message);
+  return data as StratMeetSession|null;
 }
 
 export async function loadStratMeetOperationCursor(
