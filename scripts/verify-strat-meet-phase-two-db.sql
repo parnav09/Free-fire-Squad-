@@ -956,9 +956,9 @@ RESET ROLE;
 -- Use a fresh active meeting: the earlier session fixture has deliberately ended.
 SET ROLE authenticated;
 SELECT set_config('request.jwt.claim.sub','10000000-0000-0000-0000-000000000001',false);
-SELECT (public.strat_meet_create_session('20000000-0000-0000-0000-000000000001','bermuda')).id AS asset_session_id \\gset
+SELECT (public.strat_meet_create_session('20000000-0000-0000-0000-000000000001','bermuda')).id AS asset_session_id \gset
 SELECT set_config('test.asset_session_id', :'asset_session_id', false);
-SELECT 'strat-meet/'||current_setting('test.asset_session_id')||'/'||auth.uid()::text||'/clear-test.webp' AS clear_asset_path \\gset
+SELECT 'strat-meet/'||current_setting('test.asset_session_id')||'/'||auth.uid()::text||'/clear-test.webp' AS clear_asset_path \gset
 SELECT set_config('test.clear_asset_path', :'clear_asset_path', false);
 INSERT INTO storage.objects(bucket_id,name,owner_id)
 VALUES('strat-meet-assets',current_setting('test.clear_asset_path'),auth.uid());
