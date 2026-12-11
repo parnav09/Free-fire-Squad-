@@ -292,6 +292,13 @@ test("deleting a layer safely reassigns its objects through the durable annotati
  assert.ok(ui.includes('aria-label={"Delete "+layer+" and reassign its objects"}'));
 });
 
+test("forced mouse pan is allowed to bubble from SVG and HTML board objects to the stage",async()=>{
+ const ui=await read("../src/components/StratMeet.tsx");
+ assert.match(ui,/if \(!isCanvasBackground && !forcePan\) return/);
+ assert.match(ui,/event\.button!==0\|\|spacePanRef\.current\)\)return;event\.stopPropagation\(\)/);
+ assert.match(ui,/event\.button !== 0 \|\| spacePanRef\.current\)\) return/);
+});
+
 test("SVG route waypoint handles are selectable-only and retain pointer-capture cleanup",async()=>{
  const ui=await read("../src/components/StratMeet.tsx");
  assert.match(ui,/item\.kind==="route"&&tool==="select"&&selectedId===item\.id/);
