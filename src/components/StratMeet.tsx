@@ -204,7 +204,7 @@ export default function StratMeet({ teamId, userId, members, canEdit, isOwner, a
     const width=clamp(view.width/map.width,.001,1-x),height=clamp(view.height/map.height,.001,1-y);
     return {x,y,width,height};
   },[]);
-  const applySharedFocus=useCallback((region:{x:number;y:number;width:number;height:number}|null,force=false)=>{
+  const applySharedFocus=useCallback((region:{x:number;y:number;width:number;height:number}|null,intent?:"gesture"|"settled-camera",force=false)=>{
     if(!region)return;
     setSharedFocus(region);
     if(followPaused&&!force)return;
@@ -216,7 +216,7 @@ export default function StratMeet({ teamId, userId, members, canEdit, isOwner, a
     const targetOffset={x:viewWidth/2-(region.x+region.width/2)*mapWidth*targetZoom,y:viewHeight/2-(region.y+region.height/2)*mapHeight*targetZoom};
     if(followAnimationRef.current)cancelAnimationFrame(followAnimationRef.current);
     if(window.matchMedia("(prefers-reduced-motion: reduce)").matches){setZoom(targetZoom);setOffset(targetOffset);return;}
-    const startZoom=zoom,startOffset=offset,start=performance.now(),duration=240;
+    const startZoom=zoom,startOffset=offset,start=performance.now(),duration=intent==="gesture"?110:240;
     const animate=(now:number)=>{
       const progress=clamp((now-start)/duration,0,1),eased=1-Math.pow(1-progress,3);
       setZoom(startZoom+(targetZoom-startZoom)*eased);
@@ -1054,7 +1054,7 @@ export default function StratMeet({ teamId, userId, members, canEdit, isOwner, a
         <div className="strat-canvas-column">
           <div className="strat-canvas-toolbar">
             <span>{liveMeetingActive && !canEditLiveBoard ? "Following the active Presenter’s shared map view" : tool === "pan" ? "Drag to move the map" : tool === "select" ? "Select a marker to move or edit" : "Tap the map to place your item"}</span>
-            <div><button type="button" aria-label="Zoom out" disabled={zoom <= 1} onClick={() => zoomAt(clamp(Number((zoom - 0.2).toFixed(2)), 1, maxZoom))}><StratZoomGlyph mode="out" /></button><strong>{Math.round(zoom * 100)}%</strong><button type="button" aria-label="Zoom in" disabled={zoom >= maxZoom - 0.01} onClick={() => zoomAt(clamp(Number((zoom + 0.2).toFixed(2)), 1, maxZoom))}><StratZoomGlyph mode="in" /></button><button type="button" onClick={() => { setZoom(1); setOffset({ x: 0, y: 0 }); pinchRef.current = null; }}>Fit</button>{followPaused&&sharedFocus&&<button type="button" onClick={()=>{setFollowPaused(false);applySharedFocus(sharedFocus,true);}}>Resume Follow</button>}</div>
+            <div><button type="button" aria-label="Zoom out" disabled={zoom <= 1} onClick={() => zoomAt(clamp(Number((zoom - 0.2).toFixed(2)), 1, maxZoom))}><StratZoomGlyph mode="out" /></button><strong>{Math.round(zoom * 100)}%</strong><button type="button" aria-label="Zoom in" disabled={zoom >= maxZoom - 0.01} onClick={() => zoomAt(clamp(Number((zoom + 0.2).toFixed(2)), 1, maxZoom))}><StratZoomGlyph mode="in" /></button><button type="button" onClick={() => { pauseSharedFollow();setZoom(1); setOffset({ x: 0, y: 0 }); pinchRef.current = null; }}>Fit</button>{followPaused&&sharedFocus&&<button type="button" onClick={()=>{setFollowPaused(false);applySharedFocus(sharedFocus,"settled-camera",true);}}>Resume Follow</button>}</div>
           </div>
           <div
             className="strat-map-viewport"

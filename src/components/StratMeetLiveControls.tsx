@@ -24,7 +24,7 @@ type Props = {
   onRegisterHistoryActions: (actions:{undo:()=>void;redo:()=>void}|null)=>void;
   onRegisterClearBoard: (clear:(()=>Promise<void>)|null)=>void;
   getNormalizedViewport:()=>{x:number;y:number;width:number;height:number}|null;
-  onFollowFocus:(region:{x:number;y:number;width:number;height:number}|null)=>void;
+  onFollowFocus:(region:{x:number;y:number;width:number;height:number}|null,intent?:"gesture"|"settled-camera")=>void;
   onOpenMap: (mapId: string) => void;
   mapId: string;
   members: Member[];
@@ -288,7 +288,7 @@ export default function StratMeetLiveControls(props: Props) {
           cameraSequenceRef.current=Number(state.camera_sequence_number)||0;lastRemoteCameraRef.current=JSON.stringify(state.camera);onCameraChange(state.camera);
         }
         focusSequenceRef.current=Number(state.focus_sequence_number)||0;
-        if(!isPresenter&&state.focus_state?.region)onFollowFocus(state.focus_state.region);
+        if(!isPresenter&&state.focus_state?.region)onFollowFocus(state.focus_state.region,"settled-camera");
         hydratedOnce=true;setHydrated(true);setReadySessionId(sessionId);
         void loadStratMeetHistoryStatus(client,sessionId).then(setHistoryStatus).catch(()=>setHistoryStatus({can_undo:false,undo_op_id:null,can_redo:false,redo_op_id:null}));
         if(hasStalePending||operationConflictRef.current)setOperationReady(false);else setOperationReady(true);
