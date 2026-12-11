@@ -589,3 +589,22 @@ test("mobile first-use focus coach has a non-blocking animated marker and reduce
  assert.match(css,/\.strat-focus-coach-demo::before/);
  assert.match(css,/@media\(prefers-reduced-motion:reduce\)/);
 });
+
+test("Owner can reopen an ended board read-only for export during the 24-hour grace period",async()=>{
+ const ui=await read("../src/components/StratMeet.tsx");
+ const live=await read("../src/components/StratMeetLiveControls.tsx");
+ const client=await read("../src/lib/strat-meet/realtime.ts");
+ const migration=await read("../supabase/migrations/20261212012000_strat_meet_expired_board_cleanup.sql");
+ assert.match(migration,/strat_meet_live_state_owner_recent_ended_read/);
+ assert.match(migration,/s\.status='ended'[\s\S]*s\.ended_at>now\(\)-interval '24 hours'[\s\S]*t\.owner_id=\(select auth\.uid\(\)\)/);
+ assert.match(client,/export async function loadRecentEndedStratMeet/);
+ assert.match(client,/\.eq\("status","ended"\)\.is\("board_expired_at",null\)/);
+ assert.match(live,/loadRecentEndedStratMeet\(client,teamId\)/);
+ assert.match(live,/onEndedBoardAvailable\(ended,snapshot\)/);
+ assert.match(ui,/ENDED MEETING PLAN/);
+ assert.match(ui,/isArchivedPreview/);
+ assert.match(ui,/if \(isArchivedPreview\) return/,"Archived board contents must never be autosaved into a personal draft.");
+ assert.match(ui,/\["pin", "player", "text", "route", "draw", "shape", "zone", "marker", "image"\]/,"Archived image annotations must remain exportable.");
+ assert.match(ui,/endedBoardDismissedId=\{endedBoardDismissedId\}/);
+ assert.match(ui,/onEndedBoardAvailable=\{handleEndedBoardAvailable\}/);
+});
