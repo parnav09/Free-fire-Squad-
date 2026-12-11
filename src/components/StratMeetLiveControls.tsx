@@ -52,7 +52,6 @@ export default function StratMeetLiveControls(props: Props) {
   const [operationConflict,setOperationConflict]=useState(false);
   const operationConflictRef=useRef(false);
   useEffect(()=>{operationConflictRef.current=operationConflict;},[operationConflict]);
-  useEffect(()=>{onRegisterClearBoard(clearSharedBoard);return()=>onRegisterClearBoard(null);},[onRegisterClearBoard,clearSharedBoard]);
   const [clockNow,setClockNow]=useState(Date.now());
   const [selectedPresenterId,setSelectedPresenterId]=useState(userId);
   const [toolAccessGrants,setToolAccessGrants]=useState<StratMeetToolAccessGrant[]>([]);
@@ -115,6 +114,7 @@ export default function StratMeetLiveControls(props: Props) {
     }
     setNotice("Shared board cleared by Owner. Old-generation operations can no longer replay.");
   },[session?.id,session?.map_id,isOwner,userId,operationStorageKey,recoveryStorageKey]);
+  useEffect(()=>{onRegisterClearBoard(clearSharedBoard);return()=>onRegisterClearBoard(null);},[onRegisterClearBoard,clearSharedBoard]);
   const canEditBoard=!!session&&session.map_id===mapId&&boardEditAllowed;
   const presenterLeaseExpired=!!session&&new Date(session.presenter_lease_expires_at).getTime()<=clockNow;
   useEffect(()=>{

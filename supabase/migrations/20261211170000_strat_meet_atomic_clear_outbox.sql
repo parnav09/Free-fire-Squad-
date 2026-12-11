@@ -1,7 +1,7 @@
 -- Owner-confirmed, generation-checked shared board clear with scoped cleanup outbox.
 create table if not exists public.strat_meet_storage_cleanup_outbox(
  id uuid primary key default gen_random_uuid(),
- session_id uuid not null references public.strat_meet_sessions(id) on delete cascade,
+ session_id uuid not null,
  board_generation bigint not null,
  bucket_id text not null,
  object_path text not null,
