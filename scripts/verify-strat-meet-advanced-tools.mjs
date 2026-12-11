@@ -555,3 +555,11 @@ test("lasso eraser removes intersecting drawing strokes only and cancels safely"
  assert.match(ui,/eraserPointsRef\.current=\[\];setSelectionLasso\(\)/);
  assert.match(css,/\.strat-eraser-mode/);
 });
+
+test("brush pressure is captured when supported and safely defaults for ordinary pointers",async()=>{
+ const ui=await read("../src/components/StratMeet.tsx");
+ assert.match(ui,/pressure: event\.pressure>0\?clamp\(event\.pressure,0\.1,1\):0\.5/);
+ assert.match(ui,/const averagePressure=points\.reduce/);
+ assert.match(ui,/strokeWidth\*1\.8\*\(\.5\+averagePressure\)/);
+ assert.match(ui,/tool==="brush"\?pressureWidth/);
+});
