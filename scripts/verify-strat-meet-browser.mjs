@@ -168,11 +168,16 @@ try {
   const playerAfterSize = await playerMarker.boundingBox();
   assert.ok(playerBeforeSize && playerAfterSize && playerAfterSize.width > playerBeforeSize.width, "Player marker size must be adjustable without changing its map position.");
 
-  await desktop.locator('.strat-tool-rail button[title="Add text"]').click();
-  await desktop.locator("#strat-text").fill("North Hold\nFallback Route");
+  const addTextTool=desktop.locator('.strat-tool-rail button[title="Add text"]');
+  await addTextTool.click();
+  await desktop.waitForFunction(()=>document.querySelector('.strat-tool-rail button[title="Add text"]')?.classList.contains("active"));
+  const textInput=desktop.locator("#strat-text");
+  await textInput.fill("North Hold\nFallback Route");
+  await desktop.waitForFunction(()=>document.querySelector("#strat-text")?.value==="North Hold\nFallback Route");
   box = await stage.boundingBox();
   await desktop.mouse.click(box.x + box.width * 0.62, box.y + box.height * 0.58);
-  assert.equal(await desktop.locator(".strat-text-marker").count(), 1);
+  await desktop.waitForFunction(()=>document.querySelectorAll(".strat-text-marker").length===1);
+  assert.equal(await desktop.locator(".strat-text-marker").count(), 1, await desktop.locator(".strat-status").textContent());
   const multilineMarker = desktop.locator(".strat-text-marker").first();
   assert.equal(await multilineMarker.evaluate((node) => getComputedStyle(node).whiteSpace), "pre-wrap", "Tactical labels must preserve user-entered line breaks.");
   assert.equal(await multilineMarker.innerText(), "North Hold\nFallback Route", "Multiline tactical labels must retain each line in the rendered object.");
