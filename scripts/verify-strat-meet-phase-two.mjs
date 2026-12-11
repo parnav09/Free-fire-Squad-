@@ -1,6 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
+import { normalizeStratMeetPointer } from "../src/lib/strat-meet/realtime.ts";
 const read = (path) => readFile(new URL(path, import.meta.url), "utf8");
 
 test("Phase 2 migration creates isolated, RLS-protected live collaboration records", async () => {
@@ -214,4 +215,12 @@ test("remote desktop crosshairs interpolate smoothly without changing local came
   assert.match(css, /strat-cursor-attention-ping/);
   assert.match(css, /prefers-reduced-motion:reduce\).*strat-live-pointer-cursor/);
   assert.match(board, /ephemeralEvents\.filter\(event=>event\.event_type==="cursor"\|\|event\.event_type==="focus"\)/);
+});
+
+test("normalized desktop cursor coordinates are accurate, bounded and reject invalid viewport geometry", () => {
+  assert.deepEqual(normalizeStratMeetPointer(200, 100, { left: 100, top: 50, width: 200, height: 100 }), { x: 0.5, y: 0.5 });
+  assert.deepEqual(normalizeStratMeetPointer(50, 25, { left: 100, top: 50, width: 200, height: 100 }), { x: 0, y: 0 });
+  assert.deepEqual(normalizeStratMeetPointer(400, 200, { left: 100, top: 50, width: 200, height: 100 }), { x: 1, y: 1 });
+  assert.equal(normalizeStratMeetPointer(100, 50, { left: 100, top: 50, width: 0, height: 100 }), null);
+  assert.equal(normalizeStratMeetPointer(Number.NaN, 50, { left: 100, top: 50, width: 200, height: 100 }), null);
 });
