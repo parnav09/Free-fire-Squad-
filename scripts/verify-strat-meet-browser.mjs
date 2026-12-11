@@ -216,7 +216,7 @@ try {
   await desktop.mouse.up();
   const afterMultiMove=await desktop.locator(".strat-annotation.is-selected").evaluateAll(nodes=>nodes.map(node=>{const r=node.getBoundingClientRect();return{x:r.x,y:r.y};}));
   assert.equal(afterMultiMove.length,3);
-  assert.ok(afterMultiMove.every((point,index)=>Math.abs((point.x-beforeMultiMove[index].x)-24)<3&&Math.abs((point.y-beforeMultiMove[index].y)-16)<3),"Multi-select drag must move every selected object by the same map-space delta.");
+  assert.ok(afterMultiMove.every((point,index)=>Math.abs((point.x-beforeMultiMove[index].x)-24)<3&&Math.abs((point.y-beforeMultiMove[index].y)-16)<3),"Multi-select drag must move every selected object by the same map-space delta. "+JSON.stringify({before:beforeMultiMove,after:afterMultiMove,delta:afterMultiMove.map((point,index)=>({x:point.x-beforeMultiMove[index].x,y:point.y-beforeMultiMove[index].y}))}));
   await desktop.getByRole("button", { name: "Duplicate", exact: true }).click();
   assert.equal(await desktop.locator(".strat-annotation").count(), 6, "Multi-object duplicate must preserve all selected objects.");
   assert.equal(await desktop.locator(".strat-annotation.is-selected").count(), 3, "Only the duplicated set should remain selected.");
