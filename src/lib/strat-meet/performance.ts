@@ -31,6 +31,7 @@ export type StratMeetCounterName =
   | "durable_operation_broadcasts"
   | "durable_operation_broadcast_payload_bytes"
   | "shared_focus_preview_broadcasts"
+  | "shared_focus_preview_received"
   | "shared_focus_preview_coalesced"
   | "shared_focus_preview_rate_drops"
   | "shared_focus_preview_stale_drops"
