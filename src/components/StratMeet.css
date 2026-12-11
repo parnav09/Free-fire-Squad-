@@ -649,9 +649,11 @@ button.strat-mode-card:hover { border-color: rgba(112,216,237,.62); transform: t
 .strat-layer-manager .strat-layer-select:focus-visible{outline:2px solid rgba(112,216,237,.8);outline-offset:2px}
 .strat-annotation-layer svg g.is-selected path,.strat-annotation-layer svg g.is-selected polygon,.strat-annotation-layer svg g.is-selected rect,.strat-annotation-layer svg g.is-selected ellipse{filter:drop-shadow(0 0 5px rgba(112,216,237,.9));}
 
-.strat-live-pointer{position:absolute;z-index:90;transform:translate(-50%,-50%);display:flex;align-items:center;gap:5px;pointer-events:none;white-space:nowrap;text-shadow:0 1px 4px #05070c}
-.strat-live-pointer-cursor{border:0}
-.strat-live-cursor-glyph{display:block;width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;filter:drop-shadow(0 0 4px currentColor)}
+.strat-live-pointer{position:absolute;z-index:90;transform:translate3d(-50%,-50%,0);display:flex;align-items:center;gap:5px;pointer-events:none;white-space:nowrap;text-shadow:0 1px 4px #05070c}
+.strat-live-pointer-cursor{border:0;transition:left 70ms linear,top 70ms linear}
+.strat-live-pointer-cursor::before{content:"";position:absolute;left:12px;top:12px;width:22px;height:22px;border:1px solid currentColor;border-radius:50%;transform:translate(-50%,-50%) scale(.45);opacity:0;animation:strat-cursor-attention-ping 1.8s ease-out infinite;pointer-events:none}
+@keyframes strat-cursor-attention-ping{0%{opacity:.5;transform:translate(-50%,-50%) scale(.45)}72%{opacity:0;transform:translate(-50%,-50%) scale(1.7)}100%{opacity:0;transform:translate(-50%,-50%) scale(1.7)}}
+.strat-live-cursor-glyph{position:relative;z-index:1;display:block;width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;filter:drop-shadow(0 0 4px currentColor)}
 .strat-live-pointer-name{padding:3px 6px;border:1px solid currentColor;border-radius:6px;background:rgba(5,8,15,.88);font-size:9px;font-weight:800;letter-spacing:.02em;color:inherit}
 .strat-live-focus-ring{width:24px;height:24px;border:2px solid currentColor;border-radius:50%;box-shadow:0 0 0 5px color-mix(in srgb,currentColor 22%,transparent),0 0 16px currentColor}
 .strat-focus-coach{position:absolute;z-index:110;top:10px;left:50%;transform:translateX(-50%);display:flex;align-items:center;gap:10px;max-width:min(420px,calc(100% - 20px));padding:9px 11px;border:1px solid rgba(112,216,237,.34);border-radius:10px;background:rgba(7,13,23,.96);box-shadow:0 8px 24px rgba(0,0,0,.42);color:#dbeaf8;font-size:10px;pointer-events:none}
@@ -758,3 +760,5 @@ button.strat-mode-card:hover { border-color: rgba(112,216,237,.62); transform: t
 .strat-ended-board-banner button:focus-visible{outline:2px solid #72d8ee;outline-offset:3px}
 
 
+
+@media(prefers-reduced-motion:reduce){.strat-live-pointer-cursor{transition:none}.strat-live-pointer-cursor::before{animation:none;display:none}}
