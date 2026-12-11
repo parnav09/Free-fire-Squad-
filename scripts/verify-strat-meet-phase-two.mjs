@@ -211,6 +211,7 @@ test("remote desktop crosshairs interpolate smoothly without changing local came
   assert.match(board, /className=\{"strat-live-pointer strat-live-pointer-"+event\.event_type\}/);
   assert.match(board, /left:String\(event\.x\*100\)\+"%"/);
   assert.match(board, /top:String\(event\.y\*100\)\+"%"/);
+  assert.match(board, /1\/Math\.max\(1,zoom\)/);
   assert.match(css, /transition:left 70ms linear,top 70ms linear/);
   assert.match(css, /strat-cursor-attention-ping/);
   assert.match(css, /prefers-reduced-motion:reduce\).*strat-live-pointer-cursor/);
