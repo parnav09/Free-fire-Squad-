@@ -349,7 +349,7 @@ export default function StratMeetLiveControls(props: Props) {
           cameraSequenceRef.current=Number(metadata.camera_sequence_number)||0;lastRemoteCameraRef.current=JSON.stringify(metadata.camera);onCameraChange(metadata.camera);
         }
         focusSequenceRef.current=Number(metadata.focus_sequence_number)||0;
-        if(metadata.focus_state?.region&&metadata.focus_state.actor_id!==userId)onFollowFocus(metadata.focus_state.region,"settled-camera");
+        if(metadata.focus_state?.region&&metadata.focus_state?.actor_id!==userId)onFollowFocus(metadata.focus_state.region,"settled-camera");
         hydratedOnce=true;setHydrated(true);setReadySessionId(sessionId);
         void loadStratMeetHistoryStatus(client,sessionId).then(setHistoryStatus).catch(()=>setHistoryStatus({can_undo:false,undo_op_id:null,can_redo:false,redo_op_id:null}));
         if(hasStalePending||operationConflictRef.current)setOperationReady(false);else setOperationReady(true);
