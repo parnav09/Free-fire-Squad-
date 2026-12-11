@@ -103,6 +103,16 @@ const annotationSelectionOutline=(item:Annotation)=>{
   if(!radians)return points;
   return points.map(point=>{const dx=point.x-item.x,dy=point.y-item.y;return{x:item.x+dx*Math.cos(radians)-dy*Math.sin(radians),y:item.y+dx*Math.sin(radians)+dy*Math.cos(radians)};});
 };
+const annotationTransformHandlePoints=(item:Annotation)=>{
+  const pivot={x:item.x,y:item.y},outline=annotationSelectionOutline(item);
+  let farthest=outline[0]??pivot,maxDistance=0;
+  for(const point of outline){const distance=Math.hypot(point.x-pivot.x,point.y-pivot.y);if(distance>maxDistance){maxDistance=distance;farthest=point;}}
+  const radius=Math.max(maxDistance,.035*(item.size??1));
+  const resizePoint=maxDistance>.004?farthest:{x:clamp(pivot.x+radius*.72,0,1),y:clamp(pivot.y+radius*.72,0,1)};
+  const direction=Math.atan2(resizePoint.y-pivot.y,resizePoint.x-pivot.x)-Math.PI/2;
+  const rotatePoint={x:clamp(pivot.x+(radius+.045)*Math.cos(direction),0,1),y:clamp(pivot.y+(radius+.045)*Math.sin(direction),0,1)};
+  return{pivot,resizePoint,rotatePoint};
+};
 const annotationIntersectsSelection=(item:Annotation,selection:{x:number;y:number}[])=>{
   if(selection.length<3)return false;
   const outline=annotationSelectionOutline(item);
@@ -275,7 +285,9 @@ export default function StratMeet({ teamId, userId, members, canEdit, isOwner, a
 
   const [drag, setDrag] = useState<{ id: string; pointerId: number } | null>(null);
 
-  const vertexDragRef=useRef<{pointerId:number;objectId:string;vertexIndex:number;before:Annotation[];moved:boolean}|null>(null);  const dragRef = useRef<{ pointerId:number; startClientX:number; startClientY:number; ids:string[]; before:Annotation[]; startItems:Annotation[]; moved:boolean } | null>(null);
+  const vertexDragRef=useRef<{pointerId:number;objectId:string;vertexIndex:number;before:Annotation[];moved:boolean}|null>(null);
+  const transformDragRef=useRef<{pointerId:number;objectId:string;mode:"resize"|"rotate";before:Annotation[];startItem:Annotation;startDistance:number;startAngle:number;moved:boolean}|null>(null);
+  const dragRef = useRef<{ pointerId:number; startClientX:number; startClientY:number; ids:string[]; before:Annotation[]; startItems:Annotation[]; moved:boolean } | null>(null);
   const clipboardRef = useRef<Annotation[]>([]);
   const panRef = useRef<{ pointerId: number; x: number; y: number; offsetX: number; offsetY: number } | null>(null);
   const pointersRef = useRef(new Map<number, { x: number; y: number }>());
@@ -298,7 +310,7 @@ export default function StratMeet({ teamId, userId, members, canEdit, isOwner, a
     selectionBoxRef.current=null;setSelectionBox(null);setSelectionLasso([]);
     drawPointerRef.current=null;drawPointsRef.current=[];
     eraserPointerRef.current=null;eraserPointsRef.current=[];
-    vertexDragRef.current=null;dragRef.current=null;setDrag(null);
+    vertexDragRef.current=null;transformDragRef.current=null;dragRef.current=null;setDrag(null);
   },[]);
   const stageRef = useRef<HTMLDivElement>(null);
   const imageRef = useRef<HTMLImageElement>(null);
@@ -347,6 +359,17 @@ export default function StratMeet({ teamId, userId, members, canEdit, isOwner, a
 
 
   const selected = annotations.find((item) => item.id === selectedId) ?? null;
+  const selectedTransformHandles=selected&&selectedIds.length<=1&&tool==="select"&&canEditCanvas&&!selected.locked&&selected.visible!==false&&selected.kind!=="route"&&selected.kind!=="draw"
+    ?{...annotationTransformHandlePoints(selected),canResize:selected.shape!=="polygon"}:null;
+  const beginTransformGesture=(mode:"resize"|"rotate",event:React.PointerEvent<SVGCircleElement>)=>{
+    if((event.pointerType==="mouse"&&(event.button!==0||spacePanRef.current))||tool!=="select"||!canEditCanvas||!selected||selected.locked)return;
+    const bounds=stageRef.current?.getBoundingClientRect();if(!bounds||bounds.width<=0||bounds.height<=0)return;
+    const point={x:clamp((event.clientX-bounds.left)/bounds.width,0,1),y:clamp((event.clientY-bounds.top)/bounds.height,0,1)};
+    const startDistance=Math.max(.001,Math.hypot(point.x-selected.x,point.y-selected.y));
+    transformDragRef.current={pointerId:event.pointerId,objectId:selected.id,mode,before:annotationsRef.current,startItem:selected,startDistance,startAngle:Math.atan2(point.y-selected.y,point.x-selected.x),moved:false};
+    event.stopPropagation();event.preventDefault();
+    try{event.currentTarget.setPointerCapture(event.pointerId);}catch{}
+  };
   const livePointerHueByActor=useMemo(()=>{
     const participants=[...new Map(ephemeralEvents.map(event=>[event.actor_id,event])).values()].sort((a,b)=>a.actor_id.localeCompare(b.actor_id));
     const used=new Set<number>(),colors=new Map<string,number>();
@@ -1413,6 +1436,31 @@ export default function StratMeet({ teamId, userId, members, canEdit, isOwner, a
                   }
                   return;
                 }
+                const transformDrag=transformDragRef.current;
+                if(transformDrag?.pointerId===event.pointerId){
+                  const bounds=stageRef.current?.getBoundingClientRect();
+                  if(bounds&&bounds.width>0&&bounds.height>0){
+                    const point={x:clamp((event.clientX-bounds.left)/bounds.width,0,1),y:clamp((event.clientY-bounds.top)/bounds.height,0,1)};
+                    const start=transformDrag.startItem;
+                    let patch:Partial<Annotation>;
+                    if(transformDrag.mode==="rotate"){
+                      const angle=Math.atan2(point.y-start.y,point.x-start.x),delta=(angle-transformDrag.startAngle)*180/Math.PI;
+                      patch={rotation:((Number(start.rotation??0)+delta)%360+360)%360};
+                    }else{
+                      const factor=clamp(Math.hypot(point.x-start.x,point.y-start.y)/transformDrag.startDistance,.2,4);
+                      if(start.points?.length)patch={points:start.points.map(vertex=>({x:clamp(start.x+(vertex.x-start.x)*factor,0,1),y:clamp(start.y+(vertex.y-start.y)*factor,0,1)}))};
+                      else if(typeof start.fontSize==="number")patch={fontSize:clamp(start.fontSize*factor,8,72)};
+                      else patch={size:clamp((start.size??1)*factor,.25,4)};
+                    }
+                    setAnnotations(current=>{
+                      const next=current.map(row=>row.id===transformDrag.objectId?{...row,...patch}:row);
+                      if(!transformDrag.moved){undoStackRef.current=[...undoStackRef.current.slice(-39),{before:transformDrag.before,after:next}];redoStackRef.current=[];transformDrag.moved=true;}
+                      else{const previous=undoStackRef.current.at(-1);if(previous)undoStackRef.current[undoStackRef.current.length-1]={...previous,after:next};}
+                      annotationsRef.current=next;return next;
+                    });
+                  }
+                  return;
+                }
                 const vertexDrag=vertexDragRef.current;
                 if(vertexDrag?.pointerId===event.pointerId){
                   const bounds=stageRef.current?.getBoundingClientRect();
@@ -1501,6 +1549,11 @@ export default function StratMeet({ teamId, userId, members, canEdit, isOwner, a
                   if(focusPressStartRef.current?.pointerId===event.pointerId){focusPressStartRef.current=null;if(focusPressTimerRef.current)window.clearTimeout(focusPressTimerRef.current);focusPressTimerRef.current=undefined;}
                   pointersRef.current.delete(event.pointerId);touchTapRef.current=null;pinchRef.current=null;panRef.current=null;return;
                 }
+                if(transformDragRef.current?.pointerId===event.pointerId){
+                  const active=transformDragRef.current;transformDragRef.current=null;
+                  if(active.moved&&liveMeetingActive){const region=focusRegionForAnnotations(annotationsRef.current.filter(item=>item.id===active.objectId));if(region)sharedFocusPublisherRef.current?.(region);}
+                  return;
+                }
                 if(vertexDragRef.current?.pointerId===event.pointerId){vertexDragRef.current=null;return;}
                 if(focusPressStartRef.current?.pointerId===event.pointerId){focusPressStartRef.current=null;if(focusPressTimerRef.current)window.clearTimeout(focusPressTimerRef.current);focusPressTimerRef.current=undefined;}
                 if(eraserPointerRef.current===event.pointerId){
@@ -1545,6 +1598,7 @@ export default function StratMeet({ teamId, userId, members, canEdit, isOwner, a
               }}
               onPointerCancel={(event) => {
                 gestureEpochByPointerRef.current.delete(event.pointerId);
+                if(transformDragRef.current?.pointerId===event.pointerId)transformDragRef.current=null;
                 if(selectionBoxRef.current?.pointerId===event.pointerId){selectionBoxRef.current=null;setSelectionBox(null);setSelectionLasso([]);}
                 if(vertexDragRef.current?.pointerId===event.pointerId)vertexDragRef.current=null;
                 if(eraserPointerRef.current===event.pointerId){eraserPointerRef.current=null;eraserPointsRef.current=[];}
@@ -1558,6 +1612,7 @@ export default function StratMeet({ teamId, userId, members, canEdit, isOwner, a
               }}
               onLostPointerCapture={(event) => {
                 gestureEpochByPointerRef.current.delete(event.pointerId);
+                if(transformDragRef.current?.pointerId===event.pointerId)transformDragRef.current=null;
                 if(selectionBoxRef.current?.pointerId===event.pointerId){selectionBoxRef.current=null;setSelectionBox(null);setSelectionLasso([]);}
                 if(vertexDragRef.current?.pointerId===event.pointerId)vertexDragRef.current=null;
                 if(eraserPointerRef.current===event.pointerId){eraserPointerRef.current=null;eraserPointsRef.current=[];}
@@ -1588,7 +1643,7 @@ export default function StratMeet({ teamId, userId, members, canEdit, isOwner, a
                     type="button"
                     key={item.id}
                     className={`strat-annotation strat-annotation-${item.kind} ${item.kind === "pin" ? "pin-" + (item.pinType ?? "PLAN").toLowerCase() : ""} ${selectedIds.includes(item.id) || selectedId === item.id ? "is-selected" : ""}`}
-                    style={{ left: `${item.x * 100}%`, top: `${item.y * 100}%`, transform: `translate(-50%, -50%) rotate(${item.rotation ?? 0}deg) scale(${((item.kind === "player" || item.kind === "image") ? item.size ?? 1 : 1) / zoom})` }}
+                    style={{ left: `${item.x * 100}%`, top: `${item.y * 100}%`, transform: `translate(-50%, -50%) rotate(${item.rotation ?? 0}deg) scale(${(item.size??1) / zoom})` }}
                     aria-label={item.kind === "player" ? "Player " + item.label : item.kind === "pin" ? (item.pinType ?? "PLAN") + " marker" : item.label}
                     title={item.kind === "player" ? item.label : item.kind === "pin" ? (item.pinType ?? "PLAN") + " marker" : item.label}
                     onPointerDown={(event) => {
@@ -1620,6 +1675,11 @@ export default function StratMeet({ teamId, userId, members, canEdit, isOwner, a
                 {selectionBox&&<div className="strat-selection-box" style={{left:selectionBox.left*100+"%",top:selectionBox.top*100+"%",width:(selectionBox.right-selectionBox.left)*100+"%",height:(selectionBox.bottom-selectionBox.top)*100+"%"}} aria-hidden="true"/>}
                 {selectionLasso.length>1&&<svg className="strat-selection-lasso" viewBox="0 0 1000 1000" preserveAspectRatio="none" aria-hidden="true"><polyline points={selectionLasso.map(point=>(point.x*1000)+","+(point.y*1000)).join(" ")} fill="none" stroke="rgba(114,216,238,.95)" strokeWidth="2.5" strokeDasharray="7 5" vectorEffect="non-scaling-stroke"/></svg>}
                 {focusCoachMarkVisible&&<div className="strat-focus-coach"><strong>Quick focus</strong><span>Press and hold the map to share a focus point with your team.</span><button type="button" onClick={()=>dismissFocusCoachMark("dismissed")}>Skip</button></div>}
+                {selectedTransformHandles&&<svg className="strat-transform-handle-layer" viewBox="0 0 1000 1000" preserveAspectRatio="none" aria-label="Selected object transform handles">
+                  <line className="strat-transform-handle-stem" x1={selectedTransformHandles.pivot.x*1000} y1={selectedTransformHandles.pivot.y*1000} x2={selectedTransformHandles.rotatePoint.x*1000} y2={selectedTransformHandles.rotatePoint.y*1000}/>
+                  {selectedTransformHandles.canResize&&<circle className="strat-transform-handle strat-transform-resize-handle" role="button" tabIndex={0} aria-label="Resize selected object" cx={selectedTransformHandles.resizePoint.x*1000} cy={selectedTransformHandles.resizePoint.y*1000} r={10} pointerEvents="all" onPointerDown={event=>beginTransformGesture("resize",event)}/>}
+                  <circle className="strat-transform-handle strat-transform-rotate-handle" role="button" tabIndex={0} aria-label="Rotate selected object" cx={selectedTransformHandles.rotatePoint.x*1000} cy={selectedTransformHandles.rotatePoint.y*1000} r={10} pointerEvents="all" onPointerDown={event=>beginTransformGesture("rotate",event)}/>
+                </svg>}
               </div>}
             </div>
             {contextMenu&&<div className="strat-board-context-menu" role="menu" aria-label="Map context actions" style={{left:contextMenu.left,top:contextMenu.top}} onPointerDown={event=>event.stopPropagation()} onContextMenu={event=>event.preventDefault()}>

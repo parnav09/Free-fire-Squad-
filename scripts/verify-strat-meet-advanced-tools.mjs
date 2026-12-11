@@ -294,6 +294,25 @@ test("deleting a layer safely reassigns its objects through the durable annotati
  assert.ok(ui.includes('aria-label={"Delete "+layer+" and reassign its objects"}'));
 });
 
+test("selected objects expose pointer-captured resize and rotation handles backed by annotation geometry",async()=>{
+ const ui=await read("../src/components/StratMeet.tsx");
+ const css=await read("../src/components/StratMeet.css");
+ assert.match(ui,/annotationTransformHandlePoints/);
+ assert.match(ui,/selectedTransformHandles&&/);
+ assert.match(ui,/strat-transform-resize-handle/);
+ assert.match(ui,/strat-transform-rotate-handle/);
+ assert.match(ui,/beginTransformGesture\("resize",event\)/);
+ assert.match(ui,/beginTransformGesture\("rotate",event\)/);
+ assert.match(ui,/transformDragRef\.current=\{pointerId:event\.pointerId,objectId:selected\.id,mode/);
+ assert.match(ui,/transformDrag\.mode==="rotate"/);
+ assert.match(ui,/start\.points\.map\(vertex=>\(\{x:clamp\(start\.x\+\(vertex\.x-start\.x\)\*factor/);
+ assert.match(ui,/patch=\{size:clamp\(\(start\.size\?\?1\)\*factor/);
+ assert.match(ui,/if\(transformDragRef\.current\?\.pointerId===event\.pointerId\)/);
+ assert.match(css,/\.strat-transform-handle-layer/);
+ assert.match(css,/\.strat-transform-resize-handle/);
+ assert.match(css,/\.strat-transform-rotate-handle/);
+});
+
 test("map resize and image load share the same stale-pointer cancellation path",async()=>{
  const ui=await read("../src/components/StratMeet.tsx");
  assert.match(ui,/const cancelPointerGestures=useCallback\(\(\)=>/);

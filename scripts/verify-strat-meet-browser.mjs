@@ -409,6 +409,42 @@ try {
   assert.equal(await desktop.getByRole("button",{name:"Finish route"}).count(),0,"A pointer-down that began in Pin mode must not create a route point after switching tools.");
   assert.doesNotMatch(await desktop.locator(".strat-status").textContent(),/Route start set/,"Tool changes must cancel, not reinterpret, an in-flight canvas gesture.");
 
+  // A selected pin exposes a real resize and rotate handle; both gestures
+  // update the canonical annotation model and its rendered transform.
+  await desktop.locator('.strat-tool-rail button[title="Add pin"]').click();
+  const transformStage=await svgStage.boundingBox();
+  assert.ok(transformStage);
+  await desktop.mouse.click(transformStage.x+transformStage.width*.34,transformStage.y+transformStage.height*.34);
+  const transformPin=desktop.locator(".strat-annotation-pin").first();
+  await transformPin.waitFor();
+  await transformPin.click();
+  const resizeHandle=desktop.locator(".strat-transform-resize-handle");
+  await resizeHandle.waitFor();
+  const beforeResizeStyle=await transformPin.getAttribute("style");
+  const resizeBox=await resizeHandle.boundingBox();
+  assert.ok(resizeBox);
+  await desktop.mouse.move(resizeBox.x+resizeBox.width/2,resizeBox.y+resizeBox.height/2);
+  await desktop.mouse.down();
+  await desktop.mouse.move(resizeBox.x+resizeBox.width/2+26,resizeBox.y+resizeBox.height/2+22,{steps:4});
+  await desktop.mouse.up();
+  const afterResizeStyle=await transformPin.getAttribute("style");
+  assert.notEqual(afterResizeStyle,beforeResizeStyle,"Dragging the resize handle must change the annotation scale.");
+  const rotateHandle=desktop.locator(".strat-transform-rotate-handle");
+  await rotateHandle.waitFor();
+  const rotateBox=await rotateHandle.boundingBox(),pinBox=await transformPin.boundingBox();
+  assert.ok(rotateBox&&pinBox);
+  const pivot={x:pinBox.x+pinBox.width/2,y:pinBox.y+pinBox.height/2};
+  const startRotate={x:rotateBox.x+rotateBox.width/2,y:rotateBox.y+rotateBox.height/2};
+  const radius=Math.hypot(startRotate.x-pivot.x,startRotate.y-pivot.y);
+  const angle=Math.atan2(startRotate.y-pivot.y,startRotate.x-pivot.x)+Math.PI/3;
+  const rotateTarget={x:pivot.x+radius*Math.cos(angle),y:pivot.y+radius*Math.sin(angle)};
+  await desktop.mouse.move(startRotate.x,startRotate.y);
+  await desktop.mouse.down();
+  await desktop.mouse.move(rotateTarget.x,rotateTarget.y,{steps:5});
+  await desktop.mouse.up();
+  const afterRotateStyle=await transformPin.getAttribute("style");
+  assert.notEqual(afterRotateStyle,afterResizeStyle,"Dragging the rotation handle must change the annotation rotation.");
+
   for (const viewport of [
     { name: "tablet", width: 820, height: 1180 },
     { name: "android-sized phone", width: 390, height: 844 },
