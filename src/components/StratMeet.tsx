@@ -344,6 +344,10 @@ export default function StratMeet({ teamId, userId, members, canEdit, isOwner, a
   const [followPaused,setFollowPaused]=useState(false);
   const [sharedFocus,setSharedFocus]=useState<{x:number;y:number;width:number;height:number}|null>(null);
   const followAnimationRef=useRef<number|undefined>(undefined);
+  const followCameraRef=useRef({zoom,offset});
+  const followTargetRef=useRef<{zoom:number;offset:{x:number;y:number};intent:"gesture"|"settled-camera"}|null>(null);
+  const followFrameTimeRef=useRef<number|undefined>(undefined);
+  useEffect(()=>{followCameraRef.current={zoom,offset};},[zoom,offset]);
   const getNormalizedViewport=useCallback(()=>{
     const stage=stageRef.current,viewport=viewportRef.current;
     if(!stage||!viewport)return null;
@@ -365,23 +369,53 @@ export default function StratMeet({ teamId, userId, members, canEdit, isOwner, a
     const centerX=region.x+region.width/2,centerY=region.y+region.height/2;
     const maxOffsetX=Math.max(0,(mapWidth*targetZoom-viewWidth)/2),maxOffsetY=Math.max(0,(mapHeight*targetZoom-viewHeight)/2);
     const targetOffset={x:clamp((.5-centerX)*mapWidth*targetZoom,-maxOffsetX,maxOffsetX),y:clamp((.5-centerY)*mapHeight*targetZoom,-maxOffsetY,maxOffsetY)};
-    if(followAnimationRef.current)cancelAnimationFrame(followAnimationRef.current);
-    if(window.matchMedia("(prefers-reduced-motion: reduce)").matches){setZoom(targetZoom);setOffset(targetOffset);return;}
-    const startZoom=zoom,startOffset=offset,start=performance.now(),duration=intent==="gesture"?110:240;
+    followTargetRef.current={zoom:targetZoom,offset:targetOffset,intent:intent??"settled-camera"};
+    if(window.matchMedia("(prefers-reduced-motion: reduce)").matches){
+      if(followAnimationRef.current!==undefined)cancelAnimationFrame(followAnimationRef.current);
+      followAnimationRef.current=undefined;followFrameTimeRef.current=undefined;followTargetRef.current=null;
+      followCameraRef.current={zoom:targetZoom,offset:targetOffset};setZoom(targetZoom);setOffset(targetOffset);return;
+    }
+    // Keep one interruptible RAF loop alive. New previews replace its target instead of
+    // restarting a long animation from a stale React render on every 60 ms broadcast.
+    if(followAnimationRef.current!==undefined)return;
     const animate=(now:number)=>{
-      const progress=clamp((now-start)/duration,0,1),eased=1-Math.pow(1-progress,3);
-      setZoom(startZoom+(targetZoom-startZoom)*eased);
-      setOffset({x:startOffset.x+(targetOffset.x-startOffset.x)*eased,y:startOffset.y+(targetOffset.y-startOffset.y)*eased});
-      if(progress<1)followAnimationRef.current=requestAnimationFrame(animate);else followAnimationRef.current=undefined;
+      const target=followTargetRef.current;
+      if(!target){followAnimationRef.current=undefined;followFrameTimeRef.current=undefined;return;}
+      const previous=followFrameTimeRef.current??now;
+      const delta=Math.min(48,Math.max(0,now-previous));
+      followFrameTimeRef.current=now;
+      const smoothingMs=target.intent==="gesture"?34:72;
+      const alpha=1-Math.exp(-delta/smoothingMs);
+      const current=followCameraRef.current;
+      const nextZoom=current.zoom+(target.zoom-current.zoom)*alpha;
+      const nextOffset={
+        x:current.offset.x+(target.offset.x-current.offset.x)*alpha,
+        y:current.offset.y+(target.offset.y-current.offset.y)*alpha,
+      };
+      const settled=Math.abs(target.zoom-nextZoom)<0.001
+        &&Math.abs(target.offset.x-nextOffset.x)<0.25
+        &&Math.abs(target.offset.y-nextOffset.y)<0.25;
+      if(settled){
+        followCameraRef.current={zoom:target.zoom,offset:target.offset};
+        setZoom(target.zoom);setOffset(target.offset);
+        followTargetRef.current=null;followAnimationRef.current=undefined;followFrameTimeRef.current=undefined;return;
+      }
+      followCameraRef.current={zoom:nextZoom,offset:nextOffset};
+      setZoom(nextZoom);setOffset(nextOffset);
+      followAnimationRef.current=requestAnimationFrame(animate);
     };
     followAnimationRef.current=requestAnimationFrame(animate);
-  },[followPaused,maxZoom,zoom,offset.x,offset.y]);
+  },[followPaused,maxZoom]);
   const pauseSharedFollow=useCallback(()=>{
-    setFollowPaused(true);
-    if(followAnimationRef.current)cancelAnimationFrame(followAnimationRef.current);
-    followAnimationRef.current=undefined;
-  },[]);
-  useEffect(()=>()=>{if(followAnimationRef.current)cancelAnimationFrame(followAnimationRef.current);},[map?.id]);
+    setFollowPaused(true);followTargetRef.current=null;
+    if(followAnimationRef.current!==undefined)cancelAnimationFrame(followAnimationRef.current);
+    followAnimationRef.current=undefined;followFrameTimeRef.current=undefined;
+    followCameraRef.current={zoom,offset};
+  },[zoom,offset]);
+  useEffect(()=>()=> {
+    if(followAnimationRef.current!==undefined)cancelAnimationFrame(followAnimationRef.current);
+    followAnimationRef.current=undefined;followTargetRef.current=null;followFrameTimeRef.current=undefined;
+  },[map?.id]);
 
 
   const selected = annotations.find((item) => item.id === selectedId) ?? null;
