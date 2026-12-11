@@ -1375,7 +1375,7 @@ export default function StratMeet({ teamId, userId, members, canEdit, isOwner, a
         endedBoardDismissedId={endedBoardDismissedId}
         onEndedBoardAvailable={handleEndedBoardAvailable}
       />
-      {isArchivedPreview&&endedBoard&&<div className="strat-ended-board-banner" role="status"><div><strong>ENDED MEETING PLAN</strong><span>Read-only · export before {new Date(new Date(endedBoard.session.ended_at??new Date().toISOString()).getTime()+24*60*60*1000).toLocaleString()}.</span></div><button type="button" onClick={()=>{setEndedBoardDismissedId(endedBoard.session.id);setEndedBoard(null);setSelectedId(null);setSelectedIds([]);setStatus("Returned to your personal map draft.");}}>Close archive</button></div>}
+      {isArchivedPreview&&endedBoard&&<div className="strat-ended-board-banner" role="status"><div><strong>ENDED MEETING PLAN</strong><span>Read-only · export before {new Date(new Date(endedBoard.session.ended_at??new Date().toISOString()).getTime()+24*60*60*1000).toLocaleString()}.</span></div><button type="button" onClick={()=>{setEndedBoardDismissedId(endedBoard.session.id);liveMeetingTouchedRef.current=false;setHydratedMapKey("");setEndedBoard(null);setSelectedId(null);setSelectedIds([]);setStatus("Returning to your personal map draft…");}}>Close archive</button></div>}
       <div className="strat-workspace-layout">
         <aside className="strat-tool-rail" aria-label="Map tools">
           <button type="button" className={tool === "select" ? "active" : ""} onClick={() => setTool("select")} title="Select and move"><StratToolIcon tool="select" /><small>Select</small></button>
