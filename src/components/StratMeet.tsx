@@ -1344,6 +1344,7 @@ export default function StratMeet({ teamId, userId, members, canEdit, isOwner, a
   if (!map) return null;
 
   return (
+    <>
     <section className={`strat-meet strat-workstation${liveMeetingActive && !canEditLiveBoard ? " is-live-viewer" : ""}`}>
       <header className="strat-workstation-header">
         <div className="strat-workstation-title">
@@ -1917,5 +1918,6 @@ export default function StratMeet({ teamId, userId, members, canEdit, isOwner, a
       </>,
       document.body
     )}
+    </>
   );
 }
