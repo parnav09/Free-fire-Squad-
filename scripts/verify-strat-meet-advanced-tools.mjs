@@ -381,7 +381,7 @@ test("selected SVG routes expose pointer-enabled draggable waypoint handles",asy
  assert.match(ui,/className="strat-route-waypoint"/);
  assert.match(ui,/pointerEvents="auto"/);
  assert.match(ui,/vertexDragRef\.current=\{pointerId:event\.pointerId,objectId:item\.id,vertexIndex:index/);
- assert.match(ui,/if\(vertexDragRef\.current\?\.pointerId===event\.pointerId\)\{vertexDragRef\.current=null;return;\}/);
+ assert.match(ui,/if\(vertexDragRef\.current\?\.pointerId===event\.pointerId\)\{vertexDragRef\.current=null;setBoardGestureActive\(false\);return;\}/);
  assert.match(css,/\.strat-route-waypoint\{[^}]*pointer-events:all/);
 });
 
