@@ -905,7 +905,7 @@ export default function StratMeet({ teamId, userId, members, canEdit, isOwner, a
         context.restore();
         continue;
       }
-      const radius=Math.max(12,17*scale*((item.kind==="player"||item.kind==="image")?item.size??1:1));
+      const radius=Math.max(12,17*scale*(item.kind==="player"?item.size??1:1));
       context.beginPath();
       context.arc(x,y,radius,0,Math.PI*2);
       context.fillStyle=item.kind==="player"?"#70d8ed":item.kind==="marker"?(item.color??"#72d8ee"):item.pinType==="DANGER"?"#ff8999":item.pinType==="HOLD"?"#9b86f4":"#79d9b2";
