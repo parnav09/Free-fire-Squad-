@@ -508,9 +508,9 @@ button.strat-mode-card:hover { border-color: rgba(112,216,237,.62); transform: t
     animation-duration: .01ms !important;
     animation-iteration-count: 1 !important;
     transition-duration: .01ms !important;
-  .strat-map-card:hover,.strat-map-card:focus-visible,.strat-map-card:active{transform:none!important;}
-  .strat-focus-coach-demo::before,.strat-focus-coach-demo::after{animation:none;opacity:.35;transform:scale(1.2);}
   }
+  .strat-map-card:hover,.strat-map-card:focus-visible,.strat-map-card:active { transform:none!important; }
+  .strat-focus-coach-demo::before,.strat-focus-coach-demo::after { animation:none;opacity:.35;transform:scale(1.2); }
   .strat-map-stage { transition: none !important; }
 }
 
