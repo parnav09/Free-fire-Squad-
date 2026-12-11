@@ -242,6 +242,23 @@ export default function StratMeet({ teamId, userId, members, canEdit, isOwner, a
   liveMeetingActiveRef.current = liveMeetingActive;
   const [canEditLiveBoard, setCanEditLiveBoard] = useState(false);
   const [liveMapMatches, setLiveMapMatches] = useState(true);
+  useEffect(()=>{
+    let frameId=0;
+    let previousFrame:number|null=null;
+    const sampleFrame=(timestamp:number)=>{
+      if(previousFrame!==null)recordStratMeetMetric("canvas_frame_interval_ms",timestamp-previousFrame);
+      previousFrame=timestamp;
+      frameId=window.requestAnimationFrame(sampleFrame);
+    };
+    const updateVisibility=()=>{
+      window.cancelAnimationFrame(frameId);
+      previousFrame=null;
+      if(document.visibilityState==="visible")frameId=window.requestAnimationFrame(sampleFrame);
+    };
+    if(document.visibilityState==="visible")frameId=window.requestAnimationFrame(sampleFrame);
+    document.addEventListener("visibilitychange",updateVisibility);
+    return()=>{window.cancelAnimationFrame(frameId);document.removeEventListener("visibilitychange",updateVisibility);};
+  },[]);
   const [ephemeralEvents,setEphemeralEvents]=useState<StratMeetEphemeralEvent[]>([]);
   useEffect(()=>{const timer=window.setInterval(()=>setEphemeralEvents(current=>current.filter(event=>Date.parse(event.expires_at)>Date.now())),250);return()=>window.clearInterval(timer);},[]);
   const ephemeralPublisherRef=useRef<(event:StratMeetEphemeralDraft)=>void>(()=>{});
