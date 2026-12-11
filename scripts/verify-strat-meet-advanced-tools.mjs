@@ -120,7 +120,7 @@ test("Strat Meet responsive CSS has one canonical breakpoint layer and premium m
  assert.match(ui,/strat-icon-back"><StratBackGlyph \/><\/span>Maps/,"Workstation Back control must use the designed SVG glyph");
  assert.match(ui,/createPortal\([\s\S]*document\.body/,"Mobile tools must render in a body portal so workspace panels cannot intercept their hit targets.");
  assert.match(ui,/!\(liveMeetingActive && !canEditLiveBoard\)/,"Live viewers must not receive editor-only mobile tools.");
- assert.ok(css.includes("z-index:2147483000!important;"),"The fixed mobile dock must remain above app overlays.");
+ assert.ok(css.includes("z-index:950!important;"),"The fixed mobile dock must clear the workspace while remaining below modal dialogs.");
  assert.match(ui,/<svg className="strat-live-cursor-glyph"/,"Desktop live cursor must use the vector crosshair, not a font glyph.");
 
 });
