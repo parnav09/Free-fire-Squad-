@@ -568,6 +568,7 @@ export default function StratMeetLiveControls(props: Props) {
           pendingFocusCommitRef.current=null;
           const focus:StratMeetFocusState={actor_id:pending.actorId,intent:"settled-camera",region:pending.region,sent_at:new Date().toISOString()};
           let acceptedState:Awaited<ReturnType<typeof commitStratMeetFocus>>|null=null;
+          let failedMessage="";
           let nextSequence=focusSequenceRef.current+1;
           for(let attempt=0;attempt<4&&!acceptedState;attempt++){
             try{
@@ -585,7 +586,7 @@ export default function StratMeetLiveControls(props: Props) {
               }
             }catch(error){
               const message=error instanceof Error?error.message:"Shared map focus could not be synchronized.";
-              if(!message.includes("focus_sequence_conflict"))throw error;
+              if(!message.includes("focus_sequence_conflict")){failedMessage=message;break;}
               const latestState=await loadStratMeetState(pending.client,pending.sessionId);
               if(activeFocusSessionRef.current!==pending.sessionId)break;
               focusSequenceRef.current=Number(latestState.focus_sequence_number)||0;
@@ -593,7 +594,7 @@ export default function StratMeetLiveControls(props: Props) {
             }
           }
           if(!acceptedState){
-            if(activeFocusSessionRef.current===pending.sessionId)setNotice("Another editor changed shared focus repeatedly. Retry Share Focus.");
+            if(activeFocusSessionRef.current===pending.sessionId)setNotice(failedMessage||"Another editor changed shared focus repeatedly. Retry Share Focus.");
             continue;
           }
           if(activeFocusSessionRef.current===pending.sessionId){
