@@ -135,3 +135,20 @@ test("object drags use transient previews and persist only after gesture complet
   assert.ok(realtime.includes('"board_object_preview"'));
   assert.ok(realtime.includes("expectedEvent!==channelEvent"));
 });
+
+test("durable operations are bounded, ordered, atomic batches", async () => {
+  const migration = await read("../supabase/migrations/20261212010000_strat_meet_bounded_operation_batches.sql");
+  const realtime = await read("../src/lib/strat-meet/realtime.ts");
+  const live = await read("../src/components/StratMeetLiveControls.tsx");
+  const serverTest = await read("../scripts/verify-strat-meet-operation-concurrency.sh");
+  assert.ok(migration.includes("v_count > 10"));
+  assert.ok(migration.includes("operation_batch_order_invalid"));
+  assert.ok(migration.includes("strat_meet_append_operation_with_history"));
+  assert.ok(migration.includes("revoke all on function public.strat_meet_append_operations_batch"));
+  assert.ok(realtime.includes('client.rpc("strat_meet_append_operations_batch"'));
+  assert.ok(live.includes("appendStratMeetOperationsBatch"));
+  assert.ok(live.includes(".slice(0,10)"));
+  assert.ok(live.includes('recordStratMeetMetric("operations_per_batch"'));
+  assert.ok(serverTest.includes("atomic-batch"));
+  assert.ok(serverTest.includes("DUPLICATE_BATCH"));
+});
