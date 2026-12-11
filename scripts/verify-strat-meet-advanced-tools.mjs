@@ -140,6 +140,7 @@ test("Priority 1 editor workflows wire layer selection, hit-testing, locked guar
 
 test("mobile focus coach mark records first-use presentation separately from completion or dismissal",async()=>{
  const ui=await read("../src/components/StratMeet.tsx");
+ const css=await read("../src/components/StratMeet.css");
  assert.match(ui,/dismissFocusCoachMark\("completed"\)/);
  assert.match(ui,/dismissFocusCoachMark\("dismissed"\)/);
  assert.match(ui,/focusCoachTimerRef\.current=window\.setTimeout/);
@@ -149,7 +150,9 @@ test("mobile focus coach mark records first-use presentation separately from com
  assert.match(ui,/matchMedia\("\(pointer: coarse\)"\)/);
  assert.match(ui,/if\(!liveMeetingActive\|\|!canEditLiveBoard\)/);
  assert.doesNotMatch(ui,/localStorage\.setItem\(key,"1"\)/);
- assert.match(ui,/\},450\);/);
+ assert.match(ui,/\},450\););
+ assert.match(css,/\.strat-focus-coach\{[^}]*pointer-events:none/);
+ assert.match(css,/\.strat-focus-coach button\{[^}]*pointer-events:auto/);
 });
 
 
