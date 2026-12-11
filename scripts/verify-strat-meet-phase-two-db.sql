@@ -231,7 +231,16 @@ SELECT (public.strat_meet_request_handover(current_setting('test.session_id')::u
 SELECT set_config('test.handover_id', :'handover_id', false);
 
 SELECT set_config('request.jwt.claim.sub','10000000-0000-0000-0000-000000000001',false);
+UPDATE public.strat_meet_sessions SET expires_at=now()+interval '1 minute'
+WHERE id=current_setting('test.session_id')::uuid;
 SELECT public.strat_meet_respond_handover(current_setting('test.handover_id')::uuid,true);
+DO $handover_refresh$
+BEGIN
+ IF (SELECT expires_at<=now()+interval '1 hour' FROM public.strat_meet_sessions
+     WHERE id=current_setting('test.session_id')::uuid) THEN
+  RAISE EXCEPTION 'accepted Presenter handover did not refresh the meeting expiry';
+ END IF;
+END $handover_refresh$;
 
 SELECT set_config('request.jwt.claim.sub','10000000-0000-0000-0000-000000000002',false);
 SELECT public.strat_meet_heartbeat(current_setting('test.session_id')::uuid);
@@ -284,9 +293,18 @@ BEGIN
   IF n <> 0 THEN RAISE EXCEPTION 'non-member can read team meeting'; END IF;
 END $$;
 
--- Owner takeover remains available, and Owner can end the meeting.
+-- Owner takeover must refresh the meeting lifetime as well as the Presenter lease.
+UPDATE public.strat_meet_sessions SET expires_at=now()+interval '1 minute'
+WHERE id=current_setting('test.session_id')::uuid;
 SELECT set_config('request.jwt.claim.sub','10000000-0000-0000-0000-000000000001',false);
 SELECT public.strat_meet_takeover(current_setting('test.session_id')::uuid);
+DO $takeover_refresh$
+BEGIN
+ IF (SELECT expires_at<=now()+interval '1 hour' FROM public.strat_meet_sessions
+     WHERE id=current_setting('test.session_id')::uuid) THEN
+  RAISE EXCEPTION 'Owner takeover did not refresh the meeting expiry';
+ END IF;
+END $takeover_refresh$;
 SELECT public.strat_meet_end_session(current_setting('test.session_id')::uuid);
 DO $$
 DECLARE current_status text;
