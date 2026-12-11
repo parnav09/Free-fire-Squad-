@@ -552,7 +552,7 @@ test("lasso eraser removes intersecting drawing strokes only and cancels safely"
  assert.match(ui,/if\(eraserMode==="lasso"\)\{if\(path\.length>=3\)/);
  assert.match(ui,/item=>item\.kind!=="draw"\|\|item\.locked\|\|!annotationIntersectsSelection\(item,path\)/);
  assert.match(ui,/tactical objects were protected/);
- assert.match(ui,/eraserPointsRef\.current=\[\];setSelectionLasso\(\)/);
+ assert.match(ui,/eraserPointsRef\.current=\[\];setSelectionLasso\(\[\]\)/);
  assert.match(css,/\.strat-eraser-mode/);
 });
 
