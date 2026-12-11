@@ -1238,9 +1238,10 @@ export default function StratMeet({ teamId, userId, members, canEdit, isOwner, a
                     const radius=Math.max(.004,14/Math.max(bounds.width,bounds.height));
                     let changed=false;
                     const next=annotations.flatMap(item=>{
-                      if(item.kind!=="draw"||item.locked||!item.points?.length)return [item];
-                      const fragments=eraseStrokeAlongPath(item.points,path,radius);
-                      if(fragments.length===1&&fragments[0].length===item.points.length&&fragments[0].every((p,i)=>p.x===item.points[i].x&&p.y===item.points[i].y))return [item];
+                      const strokePoints=item.points;
+                      if(item.kind!=="draw"||item.locked||!strokePoints?.length)return [item];
+                      const fragments=eraseStrokeAlongPath(strokePoints,path,radius);
+                      if(fragments.length===1&&fragments[0].length===strokePoints.length&&fragments[0].every((p,i)=>p.x===strokePoints[i].x&&p.y===strokePoints[i].y))return [item];
                       changed=true;
                       return fragments.map((points,index)=>({...item,id:index===0?item.id:makeId(),x:points[0].x,y:points[0].y,points}));
                     });

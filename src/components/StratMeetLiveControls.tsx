@@ -517,6 +517,7 @@ export default function StratMeetLiveControls(props: Props) {
 
   useEffect(()=>{
     if(!session||session.map_id!==mapId||!isPresenter||!hydrated||!supabase)return;
+    const client=supabase;
     const serialized=JSON.stringify(camera);
     if(serialized===lastCameraForFocusRef.current)return;
     lastCameraForFocusRef.current=serialized;
@@ -532,13 +533,13 @@ export default function StratMeetLiveControls(props: Props) {
       const nextSequence=focusSequenceRef.current+1;
       const focus:StratMeetFocusState={actor_id:userId,intent:"settled-camera",region,sent_at:new Date().toISOString()};
       try{
-        const state=await commitStratMeetFocus(supabase,session.id,focus,nextSequence);
+        const state=await commitStratMeetFocus(client,session.id,focus,nextSequence);
         focusSequenceRef.current=Number(state.focus_sequence_number)||nextSequence;
         publishEphemeral({event_type:"preview",intent:"settled-camera",x:centerX,y:centerY,region});
       }catch(error){
         const message=error instanceof Error?error.message:"Shared map focus could not be synchronized.";
         if(message.includes("focus_sequence_conflict")){
-          try{const latest=await loadStratMeetState(supabase,session.id);focusSequenceRef.current=Number(latest.focus_sequence_number)||0;}
+          try{const latest=await loadStratMeetState(client,session.id);focusSequenceRef.current=Number(latest.focus_sequence_number)||0;}
           catch{}
         }
         setNotice(message);
