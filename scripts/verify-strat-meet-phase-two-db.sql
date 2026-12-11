@@ -66,12 +66,13 @@ END $asset_cleanup$;
 -- The active assigned IGL also has permanent edit authority and may upload/clean up its own asset.
 SELECT set_config('request.jwt.claim.sub','10000000-0000-0000-0000-000000000002',false);
 SELECT 'strat-meet/'||current_setting('test.session_id')||'/'||auth.uid()::text||'/igl-scope-test.webp' AS editor_asset_path \\gset
+SELECT set_config('test.editor_asset_path', :'editor_asset_path', false);
 INSERT INTO storage.objects(bucket_id,name,owner_id)
 VALUES('strat-meet-assets',:'editor_asset_path',auth.uid());
 DELETE FROM storage.objects WHERE bucket_id='strat-meet-assets' AND name=:'editor_asset_path';
 DO $asset_cleanup$
 BEGIN
- IF EXISTS(SELECT 1 FROM storage.objects WHERE bucket_id='strat-meet-assets' AND name=:'editor_asset_path') THEN
+ IF EXISTS(SELECT 1 FROM storage.objects WHERE bucket_id='strat-meet-assets' AND name=current_setting('test.editor_asset_path')) THEN
   RAISE EXCEPTION 'authorized IGL cleanup did not remove its scoped asset';
  END IF;
 END $asset_cleanup$;
