@@ -118,6 +118,11 @@ test("Strat Meet responsive CSS has one canonical breakpoint layer and premium m
  assert.match(css,/\.strat-map-card:active/);
  assert.equal(css.split("\n").filter(line=>line.startsWith(".strat-map-image-wrap img {")).length,1,"Map image base styling should not be duplicated");
  assert.match(ui,/strat-icon-back"><StratBackGlyph \/><\/span>Maps/,"Workstation Back control must use the designed SVG glyph");
+ assert.ok(css.includes(".strat-workspace-layout { position: relative; z-index: 0; }"),"Mobile workspace must sit below the fixed touch dock.");
+ assert.ok(css.includes(".strat-properties { position: relative; z-index: 1; }"),"Inspector stacking must remain scoped below the touch dock.");
+ assert.ok(css.includes(".strat-mobile-tools { z-index: 2147483000 !important; }"),"Mobile tool dock must win hit testing over the inspector.");
+ assert.match(ui,/<svg className="strat-live-cursor-glyph"/,"Desktop live cursor must use the vector crosshair, not a font glyph.");
+
 });
 
 test("Priority 1 editor workflows wire layer selection, hit-testing, locked guards and conflict-safe collaborative undo/redo",async()=>{
