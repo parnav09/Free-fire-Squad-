@@ -308,6 +308,8 @@ test("tactical markers come from a named data-driven vector library with labels 
  const css=await read("../src/components/StratMeet.css");
  assert.match(ui,/const TACTICAL_MARKERS:TacticalMarkerDefinition\[\]/);
  assert.match(ui,/description:"Primary tactical objective"/);
+ assert.match(ui,/<label>Custom tactical marker<\/label>/);
+ assert.match(ui,/Generic team markers · not verified in-game icons/);
  assert.match(ui,/function TacticalMarkerGlyph/);
  assert.match(ui,/TACTICAL_MARKERS\.map\(marker/);
  assert.match(ui,/TacticalMarkerGlyph type=\{item\.variant/);
