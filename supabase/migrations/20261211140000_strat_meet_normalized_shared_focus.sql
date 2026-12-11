@@ -37,10 +37,16 @@ begin
   select * into v_session from public.strat_meet_sessions
     where id=p_session_id and status='active' for update;
   if v_session.id is null then raise exception 'meeting_not_active' using errcode='55000'; end if;
-  if auth.uid()<>v_session.current_presenter_id
-    and auth.uid()<>v_session.owner_id
+  if auth.uid() is distinct from v_session.current_presenter_id
+    and auth.uid() is distinct from v_session.owner_id
     and auth.uid() is distinct from v_session.assigned_igl_id then
     raise exception 'focus_publish_not_authorized' using errcode='42501';
+  end if;
+  if auth.uid() is distinct from v_session.owner_id and not exists(
+    select 1 from public.team_members tm
+    where tm.team_id=v_session.team_id and tm.user_id=auth.uid() and tm.status='active'
+  ) then
+    raise exception 'focus_active_membership_required' using errcode='42501';
   end if;
   select * into v_state from public.strat_meet_live_state where session_id=p_session_id for update;
   if p_sequence<=v_state.focus_sequence_number then return v_state; end if;
