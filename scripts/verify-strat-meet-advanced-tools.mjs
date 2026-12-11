@@ -334,7 +334,7 @@ test("route pattern builder creates grouped branching and parallel lanes plus re
  assert.match(ui,/Parallel A/);
  assert.match(ui,/Parallel B/);
  assert.match(ui,/routePattern==="retreat"\?\[\.\.\.routeDraft\]\.reverse\(\)/);
- assert.match(ui,/groupId\}\)\);/);
+ assert.match(ui,/groupId\} as Annotation\)/);
  assert.match(ui,/Route pattern/);
 });
 
