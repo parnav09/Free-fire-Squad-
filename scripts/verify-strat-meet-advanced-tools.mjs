@@ -572,3 +572,9 @@ test("mobile context actions use a safe-area-aware touch bottom sheet",async()=>
  assert.match(css,/\.strat-board-context-menu\{left:8px!important;right:8px;top:auto!important;bottom:calc\(8px \+ env\(safe-area-inset-bottom\)\)/);
  assert.match(css,/\.strat-board-context-menu button\{min-height:46px/);
 });
+
+test("tactical legend metadata edits are denied to viewers",async()=>{
+ const ui=await read("../src/components/StratMeet.tsx");
+ assert.match(ui,/if\(!canEditCanvas\)\{setStatus\("Legend editing is read-only for this participant."\);return;\}/);
+ assert.match(ui,/disabled=\{!canEditCanvas/);
+});
