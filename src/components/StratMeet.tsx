@@ -55,6 +55,11 @@ type Props = {
 
 const draftKey = (teamId: string, userId: string, mapId: string) => `squad-os:strat-meet:draft:v1:${teamId}:${userId}:${mapId}`;
 const clamp = (value: number, min: number, max: number) => Math.min(max, Math.max(min, value));
+const stableParticipantHue = (identity: string): number => {
+  let hash = 2166136261;
+  for (let index = 0; index < identity.length; index++) hash = Math.imul(hash ^ identity.charCodeAt(index), 16777619);
+  return (hash >>> 0) % 360;
+};
 const makeId = () => `mark-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`;
 type AnnotationHistoryEntry = { before: Annotation[]; after: Annotation[] };
 
@@ -178,6 +183,7 @@ export default function StratMeet({ teamId, userId, members, canEdit, isOwner, a
   const registerHistoryActions=useCallback((actions:{undo:()=>void;redo:()=>void}|null)=>{historyActionsRef.current=actions;},[]);
   const [focusCoachMarkVisible,setFocusCoachMarkVisible]=useState(false);
   const focusCoachKeyRef=useRef("");
+  const focusCoachTimerRef=useRef<number|undefined>(undefined);
   const focusPressTimerRef=useRef<number|undefined>(undefined);
   const focusPressStartRef=useRef<{pointerId:number;x:number;y:number;mapX:number;mapY:number}|null>(null);
   const lastCursorPublishRef=useRef(0);
@@ -185,6 +191,8 @@ export default function StratMeet({ teamId, userId, members, canEdit, isOwner, a
   const handleStratMeetBoardAccessState = useCallback((active: boolean, editor: boolean, mapMatches: boolean) => { setLiveMeetingActive(active); setCanEditLiveBoard(editor); setLiveMapMatches(mapMatches); }, []);
   const dismissFocusCoachMark=useCallback((result:"completed"|"dismissed"="dismissed")=>{
     const key=focusCoachKeyRef.current;
+    if(focusCoachTimerRef.current)window.clearTimeout(focusCoachTimerRef.current);
+    focusCoachTimerRef.current=undefined;
     if(key){try{window.localStorage.setItem(key,result);}catch{}}
     focusCoachKeyRef.current="";
     setFocusCoachMarkVisible(false);
@@ -196,8 +204,13 @@ export default function StratMeet({ teamId, userId, members, canEdit, isOwner, a
     try{if(window.localStorage.getItem(key))return;}catch{}
     focusCoachKeyRef.current=key;
     setFocusCoachMarkVisible(true);
-    const timer=window.setTimeout(()=>setFocusCoachMarkVisible(false),3500);
-    return()=>window.clearTimeout(timer);
+    focusCoachTimerRef.current=window.setTimeout(()=>{
+      try{window.localStorage.setItem(key,"presented");}catch{}
+      if(focusCoachKeyRef.current===key)focusCoachKeyRef.current="";
+      focusCoachTimerRef.current=undefined;
+      setFocusCoachMarkVisible(false);
+    },3500);
+    return()=>{if(focusCoachTimerRef.current)window.clearTimeout(focusCoachTimerRef.current);focusCoachTimerRef.current=undefined;};
   },[liveMeetingActive,canEditLiveBoard,userId,dismissFocusCoachMark]);
   useEffect(()=>()=>{if(focusPressTimerRef.current)window.clearTimeout(focusPressTimerRef.current);},[]);
 
@@ -259,6 +272,16 @@ export default function StratMeet({ teamId, userId, members, canEdit, isOwner, a
 
 
   const selected = annotations.find((item) => item.id === selectedId) ?? null;
+  const livePointerHueByActor=useMemo(()=>{
+    const participants=[...new Map(ephemeralEvents.map(event=>[event.actor_id,event])).values()].sort((a,b)=>a.actor_id.localeCompare(b.actor_id));
+    const used=new Set<number>(),colors=new Map<string,number>();
+    for(const participant of participants){
+      let hue=participant.player_number?((participant.player_number*67)%360):stableParticipantHue(participant.actor_id||participant.user_id);
+      while(used.has(hue))hue=(hue+47)%360;
+      used.add(hue);colors.set(participant.actor_id,hue);
+    }
+    return colors;
+  },[ephemeralEvents]);
   const contextMenuObject=contextMenu?.targetId?annotations.find(item=>item.id===contextMenu.targetId)??null:null;
   const annotationsRef = useRef<Annotation[]>(annotations);
   useEffect(()=>{annotationsRef.current=annotations;},[annotations]);
@@ -1450,7 +1473,7 @@ export default function StratMeet({ teamId, userId, members, canEdit, isOwner, a
                   </button>
                 ))}
                 {ephemeralEvents.filter(event=>event.event_type==="cursor"||event.event_type==="focus").map(event=>{
-                  const hue=event.player_number?((event.player_number*67)%360):190;
+                  const hue=livePointerHueByActor.get(event.actor_id)??stableParticipantHue(event.actor_id||event.user_id);
                   return <div key={event.event_id} className={"strat-live-pointer strat-live-pointer-"+event.event_type} style={{left:String(event.x*100)+"%",top:String(event.y*100)+"%",borderColor:"hsl("+hue+" 86% 68%)",color:"hsl("+hue+" 86% 74%)"}} aria-label={event.display_name+" shared "+event.event_type}>
                     {event.event_type==="cursor"?<span className="strat-live-cursor-glyph">✛</span>:<span className="strat-live-focus-ring"/>}
                     <span className="strat-live-pointer-name">{event.player_number?"P"+event.player_number+" · ":""}{event.display_name}</span>
