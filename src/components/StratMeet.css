@@ -607,6 +607,12 @@ button.strat-mode-card:hover { border-color: rgba(112,216,237,.62); transform: t
  .strat-waypoint-row{display:grid;grid-template-columns:42px 1fr 1fr 28px;align-items:end;gap:5px;}
  .strat-waypoint-row label{min-width:0;}
  .strat-workstation.is-live-viewer .strat-workspace-layout{grid-template-rows:minmax(300px,54dvh);}
+
+  .strat-workstation { position: relative; isolation: isolate; }
+  .strat-workspace-layout { position: relative; z-index: 0; }
+  .strat-properties { position: relative; z-index: 1; }
+  .strat-mobile-tools { z-index: 2147483000 !important; }
+  .strat-mobile-more-panel { z-index: 2147482999 !important; }
 }
 @media (max-width:380px) {
  .strat-meet-heading{align-items:flex-start;}
@@ -750,25 +756,3 @@ button.strat-mode-card:hover { border-color: rgba(112,216,237,.62); transform: t
  .strat-mobile-more-panel{position:fixed;left:8px;right:8px;bottom:calc(80px + env(safe-area-inset-bottom));z-index:949;max-height:min(42dvh,320px);overflow:auto;}
 }
 
-
-/* Keep the fixed touch dock above the scrollable inspector in every mobile stacking context. */
-@media (max-width:700px) {
-  .strat-workstation {
-    position: relative;
-    isolation: isolate;
-  }
-  .strat-workspace-layout {
-    position: relative;
-    z-index: 0;
-  }
-  .strat-properties {
-    position: relative;
-    z-index: 1;
-  }
-  .strat-mobile-tools {
-    z-index: 2147483000 !important;
-  }
-  .strat-mobile-more-panel {
-    z-index: 2147482999 !important;
-  }
-}
