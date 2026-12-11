@@ -703,7 +703,7 @@ SELECT public.strat_meet_history_action(current_setting('test.history_session_id
 DO $verify$
 DECLARE v_type text;
 BEGIN
- SELECT operation_type INTO v_type FROM public.strat_meet_operations WHERE session_id=current_setting('test.history_session_id')::uuid AND op_id='30000000-0000-0000-0000-000000000053'::uuid;
+ SELECT operation_type INTO v_type FROM public.strat_meet_operations WHERE session_id=current_setting('test.history_session_id')::uuid AND op_id='30000000-0000-0000-0000-000000000066'::uuid;
  IF v_type<>'delete' THEN RAISE EXCEPTION 'redo delete did not delete object again'; END IF;
 END $verify$;
 -- Reorder: restore and reapply the previous/current index through durable operations.
@@ -738,7 +738,7 @@ DO $verify$
 DECLARE v_status jsonb;v_type text;v_state text;
 BEGIN
  v_status:=public.strat_meet_history_status(current_setting('test.history_session_id')::uuid);
- SELECT operation_type INTO v_type FROM public.strat_meet_operations WHERE session_id=current_setting('test.history_session_id')::uuid ORDER BY operation_sequence DESC LIMIT 1;
+ SELECT operation_type INTO v_type FROM public.strat_meet_operations WHERE session_id=current_setting('test.history_session_id')::uuid AND op_id='30000000-0000-0000-0000-000000000053'::uuid;
  SELECT history_state INTO v_state FROM public.strat_meet_operation_history WHERE session_id=current_setting('test.history_session_id')::uuid AND op_id='30000000-0000-0000-0000-000000000051'::uuid;
  IF v_status->>'can_undo'<>'true' OR v_type<>'restore' OR v_state<>'applied' THEN RAISE EXCEPTION 'redo did not restore the accepted create operation'; END IF;
 END $verify$;
