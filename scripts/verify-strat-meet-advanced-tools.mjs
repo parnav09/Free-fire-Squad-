@@ -278,7 +278,7 @@ test("authorized editor focus previews drive follower framing without self-follo
  assert.match(live,/event\.actor_id===userId\)return/);
  assert.match(live,/sentAt>lastRemoteFocusAtRef\.current/);
  assert.match(live,/onFollowFocus\(region,event\.intent==="settled-camera"\?"settled-camera":"gesture"\)/);
- assert.match(live,/state\.focus_state\.actor_id!==userId/);
+ assert.match(live,/metadata\.focus_state\?\.actor_id!==userId/);
  assert.match(policy,/board_preview/);
  assert.match(policy,/public\.strat_meet_can_edit_board/);
  assert.match(ui,/const applySharedFocus=useCallback/);
@@ -346,8 +346,8 @@ test("SVG route waypoint handles are selectable-only and retain pointer-capture 
  assert.match(ui,/className="strat-polygon-vertex"[^>]*pointerEvents="all"/);
  assert.match(ui,/if\(\(event\.pointerType==="mouse"&&\(event\.button!==0\|\|spacePanRef\.current\)\)\|\|tool!=="select"\|\|!canEditCanvas\|\|item\.locked\)return/);
  assert.match(ui,/event\.currentTarget\.setPointerCapture\(event\.pointerId\)/);
- assert.match(ui,/vertexDragRef\.current\?\.pointerId===event\.pointerId\)vertexDragRef\.current=null/);
- assert.match(ui,/if\(vertexDragRef\.current\?\.pointerId===event\.pointerId\)\{vertexDragRef\.current=null;return;\}/);
+ assert.match(ui,/vertexDragRef\.current\?\.pointerId===event\.pointerId\)\{vertexDragRef\.current=null;setBoardGestureActive\(false\);/);
+ assert.match(ui,/if\(vertexDragRef\.current\?\.pointerId===event\.pointerId\)\{vertexDragRef\.current=null;setBoardGestureActive\(false\);return;\}/);
 });
 
 test("routes expose draggable waypoint handles, midpoint insertion, split and join actions",async()=>{
