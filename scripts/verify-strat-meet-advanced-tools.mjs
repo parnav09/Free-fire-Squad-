@@ -634,6 +634,26 @@ test("overlapping tactical zones produce a visible warning and highlighted geome
  assert.match(css,/\.strat-annotation-layer g\.is-overlapping/);
 });
 
+
+test("drawing and eraser input are bounded, previews are visible, and polygon edits reject invalid geometry",async()=>{
+ const ui=await read("../src/components/StratMeet.tsx");
+ const css=await read("../src/components/StratMeet.css");
+ const engine=await read("../src/lib/strat-meet/advanced-engine.ts");
+ assert.match(ui,/drawPointsRef\.current\.length<2048/);
+ assert.match(ui,/simplifyStrokePoints\(drawPointsRef\.current,.0012,512\)/);
+ assert.match(ui,/eraserPointsRef\.current\.length<512/);
+ assert.match(ui,/simplifyStrokePoints\(eraserPointsRef\.current,.001,128\)/);
+ assert.match(ui,/validatePolygonGeometry\(candidatePoints\)/);
+ assert.match(ui,/validatePolygonGeometry\(shapeDraft\)/);
+ assert.match(ui,/insertPolygonVertex\(points,best\)/);
+ assert.match(ui,/removePolygonVertex\(selected\.points\?\?\[\]/);
+ assert.match(ui,/clearPointerTracking\(event\.pointerId\)/);
+ assert.match(ui,/strat-eraser-preview/);
+ assert.match(css,/\.strat-eraser-preview polyline/);
+ assert.match(engine,/export function validatePolygonGeometry/);
+ assert.match(engine,/export function simplifyStrokePoints/);
+});
+
 test("lasso eraser removes intersecting drawing strokes only and cancels safely",async()=>{
  const ui=await read("../src/components/StratMeet.tsx");
  const css=await read("../src/components/StratMeet.css");

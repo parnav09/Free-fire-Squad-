@@ -65,6 +65,86 @@ export function focusCameraOffset(camera:FocusCamera,viewport:FocusViewport):Tac
 export const snapCoordinate = (p: TacticalPoint, grid = .025): TacticalPoint => { const s = Math.max(.001, Math.min(.25, grid)); return {x:clamp01(Math.round(p.x/s)*s),y:clamp01(Math.round(p.y/s)*s)}; };
 export const distance = (a:TacticalPoint,b:TacticalPoint) => Math.hypot(a.x-b.x,a.y-b.y);
 export function distanceToSegment(p:TacticalPoint,a:TacticalPoint,b:TacticalPoint):number { const dx=b.x-a.x,dy=b.y-a.y,l=dx*dx+dy*dy;if(!l)return distance(p,a);const t=Math.max(0,Math.min(1,((p.x-a.x)*dx+(p.y-a.y)*dy)/l));return distance(p,{x:a.x+t*dx,y:a.y+t*dy}); }
+
+export type PolygonValidationReason = "too-few-vertices"|"too-many-vertices"|"non-finite"|"out-of-bounds"|"duplicate-vertices"|"zero-area"|"self-intersection";
+export type PolygonValidation = {valid:true;area:number}|{valid:false;reason:PolygonValidationReason};
+
+/** Reject malformed map polygons before they can be committed or edited. */
+export function validatePolygonGeometry(points:readonly TacticalPoint[],maxVertices=100):PolygonValidation {
+ if(points.length<3)return{valid:false,reason:"too-few-vertices"};
+ if(points.length>Math.max(3,Math.min(100,maxVertices)))return{valid:false,reason:"too-many-vertices"};
+ if(points.some(point=>!Number.isFinite(point.x)||!Number.isFinite(point.y)))return{valid:false,reason:"non-finite"};
+ if(points.some(point=>point.x<0||point.x>1||point.y<0||point.y>1))return{valid:false,reason:"out-of-bounds"};
+ const epsilon=1e-7;
+ for(let i=0;i<points.length;i++){
+  const next=points[(i+1)%points.length];
+  if(Math.hypot(points[i].x-next.x,points[i].y-next.y)<.0005)return{valid:false,reason:"duplicate-vertices"};
+ }
+ let twiceArea=0;
+ for(let i=0;i<points.length;i++){const a=points[i],b=points[(i+1)%points.length];twiceArea+=a.x*b.y-b.x*a.y;}
+ const area=Math.abs(twiceArea)/2;
+ if(area<.00001)return{valid:false,reason:"zero-area"};
+ const orient=(a:TacticalPoint,b:TacticalPoint,c:TacticalPoint)=>(b.x-a.x)*(c.y-a.y)-(b.y-a.y)*(c.x-a.x);
+ const onSegment=(a:TacticalPoint,b:TacticalPoint,p:TacticalPoint)=>p.x>=Math.min(a.x,b.x)-epsilon&&p.x<=Math.max(a.x,b.x)+epsilon&&p.y>=Math.min(a.y,b.y)-epsilon&&p.y<=Math.max(a.y,b.y)+epsilon;
+ const intersects=(a:TacticalPoint,b:TacticalPoint,c:TacticalPoint,d:TacticalPoint)=>{
+  const o1=orient(a,b,c),o2=orient(a,b,d),o3=orient(c,d,a),o4=orient(c,d,b);
+  if(((o1>epsilon&&o2< -epsilon)||(o1< -epsilon&&o2>epsilon))&&((o3>epsilon&&o4< -epsilon)||(o3< -epsilon&&o4>epsilon)))return true;
+  return (Math.abs(o1)<=epsilon&&onSegment(a,b,c))||(Math.abs(o2)<=epsilon&&onSegment(a,b,d))||(Math.abs(o3)<=epsilon&&onSegment(c,d,a))||(Math.abs(o4)<=epsilon&&onSegment(c,d,b));
+ };
+ for(let i=0;i<points.length;i++)for(let j=i+1;j<points.length;j++){
+  if(j===i||j===(i+1)%points.length||i===(j+1)%points.length)continue;
+  if(intersects(points[i],points[(i+1)%points.length],points[j],points[(j+1)%points.length]))return{valid:false,reason:"self-intersection"};
+ }
+ return{valid:true,area};
+}
+
+/** Insert a midpoint on a polygon edge only when the resulting geometry remains valid. */
+export function insertPolygonVertex(points:readonly TacticalPoint[],segmentIndex:number,maxVertices=100):TacticalPoint[]|null {
+ if(!validatePolygonGeometry(points,maxVertices).valid||points.length>=maxVertices||!Number.isInteger(segmentIndex)||segmentIndex<0||segmentIndex>=points.length)return null;
+ const next=(segmentIndex+1)%points.length,a=points[segmentIndex],b=points[next];
+ const updated=[...points.slice(0,segmentIndex+1),{x:(a.x+b.x)/2,y:(a.y+b.y)/2},...points.slice(segmentIndex+1)];
+ return validatePolygonGeometry(updated,maxVertices).valid?updated:null;
+}
+
+/** Remove a polygon vertex without allowing fewer than three valid corners. */
+export function removePolygonVertex(points:readonly TacticalPoint[],vertexIndex:number):TacticalPoint[]|null {
+ if(!validatePolygonGeometry(points).valid||points.length<=3||!Number.isInteger(vertexIndex)||vertexIndex<0||vertexIndex>=points.length)return null;
+ const updated=points.filter((_,index)=>index!==vertexIndex);
+ return validatePolygonGeometry(updated).valid?updated:null;
+}
+
+function simplifyStrokeAtTolerance<T extends TacticalPoint>(points:readonly T[],tolerance:number):T[] {
+ if(points.length<=2)return [...points];
+ const squaredTolerance=tolerance*tolerance,keep=new Uint8Array(points.length);keep[0]=1;keep[points.length-1]=1;
+ const stack:Array<[number,number]>=[[0,points.length-1]];
+ while(stack.length){
+  const [first,last]=stack.pop()!;let best=squaredTolerance,bestIndex=-1;
+  const a=points[first],b=points[last],dx=b.x-a.x,dy=b.y-a.y,length=dx*dx+dy*dy;
+  for(let index=first+1;index<last;index++){
+   const point=points[index];const t=length?Math.max(0,Math.min(1,((point.x-a.x)*dx+(point.y-a.y)*dy)/length)):0;
+   const px=a.x+t*dx,py=a.y+t*dy,dist=(point.x-px)**2+(point.y-py)**2;
+   if(dist>best){best=dist;bestIndex=index;}
+  }
+  if(bestIndex>=0){keep[bestIndex]=1;stack.push([first,bestIndex],[bestIndex,last]);}
+ }
+ return points.filter((_,index)=>keep[index]===1);
+}
+
+/** Simplify pressure-aware freehand samples and enforce a bounded operation payload. */
+export function simplifyStrokePoints<T extends TacticalPoint>(points:readonly T[],tolerance=.0012,maxPoints=512):T[] {
+ if(points.length<=2)return [...points];
+ const limit=Math.max(2,Math.min(2048,Math.floor(maxPoints)||512));
+ let result=simplifyStrokeAtTolerance(points,Math.max(0,Number.isFinite(tolerance)?tolerance:.0012));
+ if(result.length<=limit)return result;
+ let low=Math.max(0,Number.isFinite(tolerance)?tolerance:.0012),high=1,best=simplifyStrokeAtTolerance(points,high);
+ for(let iteration=0;iteration<22;iteration++){
+  const middle=(low+high)/2,candidate=simplifyStrokeAtTolerance(points,middle);
+  if(candidate.length>limit)low=middle;else{high=middle;best=candidate;}
+ }
+ if(best.length<=limit)return best;
+ return Array.from({length:limit},(_,index)=>points[Math.round(index*(points.length-1)/(limit-1))]);
+}
+
 export function pointInPolygon(p:TacticalPoint,v:TacticalPoint[]):boolean { let inside=false;for(let i=0,j=v.length-1;i<v.length;j=i++){const a=v[i],b=v[j];if((a.y>p.y)!==(b.y>p.y)&&p.x<((b.x-a.x)*(p.y-a.y))/((b.y-a.y)||Number.EPSILON)+a.x)inside=!inside;}return inside; }
 export function pointInTriangle(p:TacticalPoint,a:TacticalPoint,b:TacticalPoint,c:TacticalPoint):boolean {
  const cross=(u:TacticalPoint,v:TacticalPoint,w:TacticalPoint)=>(v.x-u.x)*(w.y-u.y)-(v.y-u.y)*(w.x-u.x);

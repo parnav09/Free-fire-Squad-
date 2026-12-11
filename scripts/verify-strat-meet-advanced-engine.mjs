@@ -1,5 +1,5 @@
 import test from "node:test"; import assert from "node:assert/strict";
-import {eraseStrokeAlongPath,findTopmostDrawingHit,findTopmostHit,pointInPolygon,pointInTriangle,pointOnObject,snapCoordinate,applyOperation,OperationHistory,groupObjects,ungroupObjects,alignObjects,distributeObjects,reorderLayer,validateImageUpload,detectZoneOverlaps,duplicateTacticalObjects,reconcileHistorySnapshot,TEAM_PALETTES,TACTICAL_LEGEND_DEFAULTS,focusCameraForRegion,interpolateFocusCamera,focusCameraOffset} from "../src/lib/strat-meet/advanced-engine.ts";
+import {eraseStrokeAlongPath,findTopmostDrawingHit,findTopmostHit,pointInPolygon,pointInTriangle,pointOnObject,snapCoordinate,applyOperation,OperationHistory,groupObjects,ungroupObjects,alignObjects,distributeObjects,reorderLayer,validateImageUpload,detectZoneOverlaps,duplicateTacticalObjects,reconcileHistorySnapshot,TEAM_PALETTES,TACTICAL_LEGEND_DEFAULTS,focusCameraForRegion,interpolateFocusCamera,focusCameraOffset,validatePolygonGeometry,insertPolygonVertex,removePolygonVertex,simplifyStrokePoints} from "../src/lib/strat-meet/advanced-engine.ts";
 const base=(id,kind="draw",extra={})=>({id,kind,x:.2,y:.2,label:id,points:[{x:.1,y:.1},{x:.3,y:.3}],...extra});
 test("eraser only selects unlocked drawing strokes",()=>{const a=[base("pin","pin"),base("player","player"),base("route","route"),base("zone","zone"),base("stroke","draw")];assert.equal(findTopmostDrawingHit(a,{x:.2,y:.2})?.id,"stroke");assert.equal(findTopmostDrawingHit(a.slice(0,4),{x:.2,y:.2}),null);assert.equal(findTopmostDrawingHit([base("locked","draw",{locked:true})],{x:.2,y:.2}),null);});
 test("polygon hit testing uses real vertices",()=>{const v=[{x:.1,y:.1},{x:.8,y:.1},{x:.45,y:.8}];assert.equal(pointInPolygon({x:.45,y:.3},v),true);assert.equal(pointInPolygon({x:.9,y:.9},v),false);assert.equal(pointOnObject({x:.45,y:.3},base("poly","shape",{shape:"polygon",points:v})),true);});
@@ -82,6 +82,32 @@ test("partial eraser splits a stroke and preserves geometry outside the eraser p
  assert.equal(swept.length,2,"A fast eraser movement must remove the continuous swept path, not leave gaps.");
  assert.ok(swept[0].at(-1).x<.2);
  assert.ok(swept[1][0].x>.8);
+});
+
+
+test("polygon validation accepts concave geometry and rejects crossings, duplicates, degenerate area and bounds violations",()=>{
+ const concave=[{x:.1,y:.1},{x:.8,y:.1},{x:.8,y:.35},{x:.4,y:.35},{x:.4,y:.8},{x:.1,y:.8}];
+ assert.equal(validatePolygonGeometry(concave).valid,true);
+ assert.equal(validatePolygonGeometry([{x:.1,y:.1},{x:.8,y:.8},{x:.1,y:.8},{x:.8,y:.1}]).reason,"self-intersection");
+ assert.equal(validatePolygonGeometry([{x:.1,y:.1},{x:.8,y:.1},{x:.8,y:.1},{x:.1,y:.8}]).reason,"duplicate-vertices");
+ assert.equal(validatePolygonGeometry([{x:.1,y:.1},{x:.5,y:.5},{x:.9,y:.9}]).reason,"zero-area");
+ assert.equal(validatePolygonGeometry([{x:-.1,y:.1},{x:.8,y:.1},{x:.5,y:.8}]).reason,"out-of-bounds");
+});
+
+test("polygon vertex insertion and removal preserve valid boundaries and enforce minimum/maximum vertices",()=>{
+ const polygon=[{x:.1,y:.1},{x:.8,y:.1},{x:.8,y:.8},{x:.1,y:.8}];
+ const inserted=insertPolygonVertex(polygon,0);assert.equal(inserted?.length,5);assert.equal(validatePolygonGeometry(inserted??[]).valid,true);
+ const removed=removePolygonVertex(inserted??[],1);assert.equal(removed?.length,4);assert.equal(validatePolygonGeometry(removed??[]).valid,true);
+ assert.equal(removePolygonVertex(polygon,0)?.length,3);
+ assert.equal(removePolygonVertex([{x:.1,y:.1},{x:.8,y:.1},{x:.5,y:.8}],0),null);
+ assert.equal(insertPolygonVertex(polygon,0,4),null);
+});
+
+test("freehand simplification preserves endpoints and pressure while bounding operation payloads",()=>{
+ const samples=Array.from({length:5000},(_,index)=>({x:index/4999,y:.5+Math.sin(index/35)*.02,pressure:.2+(index%8)/10}));
+ const simplified=simplifyStrokePoints(samples,.0001,512);
+ assert.ok(simplified.length<=512);assert.deepEqual(simplified[0],samples[0]);assert.deepEqual(simplified.at(-1),samples.at(-1));
+ assert.ok(simplified.every(point=>Number.isFinite(point.pressure)));
 });
 
 test("shared focus fits the same normalized region independently on portrait and landscape viewports",()=>{

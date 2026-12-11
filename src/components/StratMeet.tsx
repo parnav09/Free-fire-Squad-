@@ -5,7 +5,7 @@ import { supabase } from "../lib/supabase/client";
 import "./StratMeet.css";
 import StratMeetLiveControls from "./StratMeetLiveControls";
 import { normalizeStratMeetPointer, type StratMeetEphemeralDraft, type StratMeetEphemeralEvent, type StratMeetSession } from "../lib/strat-meet/realtime";
-import { TACTICAL_LEGEND_DEFAULTS, detectZoneOverlaps, duplicateTacticalObjects, eraseStrokeAlongPath, findTopmostHit, reconcileHistorySnapshot, focusCameraForRegion, interpolateFocusCamera, focusCameraOffset, type TacticalLegendItem, type TacticalObject, type TacticalPoint } from "../lib/strat-meet/advanced-engine";
+import { TACTICAL_LEGEND_DEFAULTS, detectZoneOverlaps, duplicateTacticalObjects, eraseStrokeAlongPath, findTopmostHit, reconcileHistorySnapshot, focusCameraForRegion, interpolateFocusCamera, focusCameraOffset, insertPolygonVertex, removePolygonVertex, simplifyStrokePoints, validatePolygonGeometry, type TacticalLegendItem, type TacticalObject, type TacticalPoint } from "../lib/strat-meet/advanced-engine";
 import { recordStratMeetMetric } from "../lib/strat-meet/performance";
 import { canStartStratMeetFocusMarker, getStratMeetFocusCoachStorageKey, hasStratMeetFocusLongPressElapsed, normalizeStratMeetFocusPoint, shouldCancelStratMeetFocusPress, shouldShowStratMeetFocusCoach, STRAT_MEET_FOCUS_COACH_AUTO_DISMISS_MS, STRAT_MEET_FOCUS_LONG_PRESS_MS, type FocusMarkerPress } from "../lib/strat-meet/focus-marker";
 
@@ -352,6 +352,7 @@ export default function StratMeet({ teamId, userId, members, canEdit, isOwner, a
   const pinchRef = useRef<{ distance: number; zoom: number; offsetX: number; offsetY: number; centerX: number; centerY: number } | null>(null);
   const touchTapRef = useRef<{ pointerId: number; x: number; y: number } | null>(null);
   const spacePanRef = useRef(false);
+  const clearPointerTracking=(pointerId:number)=>{pointersRef.current.delete(pointerId);if(touchTapRef.current?.pointerId===pointerId)touchTapRef.current=null;if(pointersRef.current.size<2)pinchRef.current=null;if(panRef.current?.pointerId===pointerId)panRef.current=null;};
   const cancelPointerGestures=useCallback(()=>{
     gestureEpochRef.current+=1;
     spacePanRef.current=false;
@@ -860,7 +861,7 @@ export default function StratMeet({ teamId, userId, members, canEdit, isOwner, a
       if(liveMeetingActive){const region=focusRegionForAnnotations([item]);if(region)sharedFocusPublisherRef.current?.(region);}
       return;
     } else if ((tool === "shape" && shapeType === "polygon") || (tool === "zone" && zoneBoundary === "polygon")) {
-      setShapeDraft((current) => { const updated = [...current, { x, y }]; setStatus(String(updated.length) + " polygon vertices · add at least 3, then finish."); return updated; });
+      setShapeDraft((current) => { if(current.length>=100){setStatus("Polygon limit reached · use at most 100 vertices.");return current;}const last=current.at(-1),first=current[0];if(last&&Math.hypot(last.x-x,last.y-y)<.003){setStatus("Move farther from the previous vertex.");return current;}if(current.length>=3&&first&&Math.hypot(first.x-x,first.y-y)<.003){setStatus("Polygon closes automatically · use Finish instead of repeating the first point.");return current;}const updated=[...current,{x,y}];setStatus(String(updated.length)+" polygon vertices · add at least 3, then finish.");return updated; });
       return;
     } else if (tool === "shape" || tool === "zone") {
       if(shapeDraft.length===0){setShapeDraft([{x,y}]);setStatus("Start point set · tap the opposite corner to size this object.");return;}
@@ -954,7 +955,8 @@ export default function StratMeet({ teamId, userId, members, canEdit, isOwner, a
   },[routeDraft,routePattern,objectColor,strokeWidth,routeStyle,routeDash,routeArrow,liveMeetingActive]);
 
   const finishPolygon = useCallback(() => {
-    if (shapeDraft.length < 3) { setStatus("A polygon needs at least three vertices."); return; }
+    const validation=validatePolygonGeometry(shapeDraft);
+    if(!validation.valid){const messages:Record<string,string>={"too-few-vertices":"A polygon needs at least three vertices.","too-many-vertices":"A polygon can contain at most 100 vertices.","non-finite":"Polygon coordinates are invalid.","out-of-bounds":"Every polygon vertex must stay inside the map.","duplicate-vertices":"Polygon vertices must be distinct and separated.","zero-area":"Polygon needs a visible, non-zero area.","self-intersection":"Polygon edges cannot cross or overlap."};setStatus(messages[validation.reason]);return;}
     const isZone = tool === "zone";
     const polygon: Annotation = { id: makeId(), kind: isZone ? "zone" : "shape", x: shapeDraft[0].x, y: shapeDraft[0].y, points: shapeDraft, shape: "polygon", variant: isZone ? zoneType : undefined, label: isZone ? zoneType.toUpperCase() : "Polygon", color: objectColor, fill: fillColor, opacity: .2, width: strokeWidth, layer: isZone ? "Zones" : "Shapes" };
     commitAnnotations((items) => [...items, polygon]); setSelectedId(polygon.id); setSelectedIds([polygon.id]); setShapeDraft([]); setTool("select"); setStatus(isZone ? "Tactical zone added." : "Polygon added.");
@@ -1608,7 +1610,7 @@ export default function StratMeet({ teamId, userId, members, canEdit, isOwner, a
                   if(bounds&&bounds.width>0&&bounds.height>0){
                     eraserPointerRef.current=event.pointerId;
                     eraserPointsRef.current=[{x:clamp((event.clientX-bounds.left)/bounds.width,0,1),y:clamp((event.clientY-bounds.top)/bounds.height,0,1)}];
-                    if(eraserMode==="lasso")setSelectionLasso([...eraserPointsRef.current]);
+                    setSelectionLasso([...eraserPointsRef.current]);
                     try{event.currentTarget.setPointerCapture(event.pointerId);}catch{}
                   }
                   return;
@@ -1699,6 +1701,8 @@ export default function StratMeet({ teamId, userId, members, canEdit, isOwner, a
                     const screenX=clamp((event.clientX-bounds.left)/bounds.width,0,1),screenY=clamp((event.clientY-bounds.top)/bounds.height,0,1);
                     const radians=-(Number(item.rotation??0)*Math.PI/180),dx=screenX-item.x,dy=screenY-item.y;
                     const point={x:clamp(item.x+dx*Math.cos(radians)-dy*Math.sin(radians),0,1),y:clamp(item.y+dx*Math.sin(radians)+dy*Math.cos(radians),0,1)};
+                    const candidatePoints=(item.points??[]).map((p,index)=>index===vertexDrag.vertexIndex?point:p);
+                    if(item.shape==="polygon"&&!validatePolygonGeometry(candidatePoints).valid){setStatus("Vertex move blocked · keep polygon edges from crossing and preserve a valid boundary.");return;}
                     setAnnotations(current=>{const next=current.map(row=>row.id===vertexDrag.objectId?{...row,...(vertexDrag.vertexIndex===0?{x:point.x,y:point.y}:{}),points:(row.points??[]).map((p,index)=>index===vertexDrag.vertexIndex?point:p)}:row);if(!vertexDrag.moved){undoStackRef.current=[...undoStackRef.current.slice(-39),{before:vertexDrag.before,after:next}];redoStackRef.current=[];vertexDrag.moved=true;}else{const previous=undoStackRef.current.at(-1);if(previous)undoStackRef.current[undoStackRef.current.length-1]={...previous,after:next};}annotationsRef.current=next;return next;});
                   }
                   return;
@@ -1708,7 +1712,7 @@ export default function StratMeet({ teamId, userId, members, canEdit, isOwner, a
                   if(bounds&&bounds.width>0&&bounds.height>0){
                     const point={x:clamp((event.clientX-bounds.left)/bounds.width,0,1),y:clamp((event.clientY-bounds.top)/bounds.height,0,1)};
                     const last=eraserPointsRef.current.at(-1);
-                    if(!last||Math.hypot(point.x-last.x,point.y-last.y)>.006){eraserPointsRef.current.push(point);if(eraserMode==="lasso")setSelectionLasso([...eraserPointsRef.current]);}
+                    if((!last||Math.hypot(point.x-last.x,point.y-last.y)>.006)&&eraserPointsRef.current.length<512){eraserPointsRef.current.push(point);setSelectionLasso([...eraserPointsRef.current]);}
                   }
                   return;
                 }
@@ -1749,7 +1753,7 @@ export default function StratMeet({ teamId, userId, members, canEdit, isOwner, a
                   if (bounds && bounds.width > 0 && bounds.height > 0) {
                     const point = { x: clamp((event.clientX - bounds.left) / bounds.width, 0, 1), y: clamp((event.clientY - bounds.top) / bounds.height, 0, 1), pressure: event.pressure>0?clamp(event.pressure,0.1,1):0.5 };
                     const last = drawPointsRef.current[drawPointsRef.current.length - 1];
-                    if (!last || Math.hypot(point.x - last.x, point.y - last.y) > .0025) drawPointsRef.current.push(point);
+                    if ((!last || Math.hypot(point.x - last.x, point.y - last.y) > .0025) && drawPointsRef.current.length<2048) drawPointsRef.current.push(point);
                   }
                   return;
                 }
@@ -1780,10 +1784,10 @@ export default function StratMeet({ teamId, userId, members, canEdit, isOwner, a
                 if(transformDragRef.current?.pointerId===event.pointerId){
                   const active=transformDragRef.current;transformDragRef.current=null;
                   if(active.moved&&liveMeetingActive){const region=focusRegionForAnnotations(annotationsRef.current.filter(item=>item.id===active.objectId));if(region)sharedFocusPublisherRef.current?.(region);}
-                  setBoardGestureActive(false);
+                  setBoardGestureActive(false);clearPointerTracking(event.pointerId);
                   return;
                 }
-                if(vertexDragRef.current?.pointerId===event.pointerId){vertexDragRef.current=null;setBoardGestureActive(false);return;}
+                if(vertexDragRef.current?.pointerId===event.pointerId){vertexDragRef.current=null;setBoardGestureActive(false);clearPointerTracking(event.pointerId);return;}
                 if(focusPressStartRef.current?.pointerId===event.pointerId){
                   const pending=focusPressStartRef.current;
                   const elapsed=hasStratMeetFocusLongPressElapsed(pending.startedAt,performance.now());
@@ -1791,23 +1795,23 @@ export default function StratMeet({ teamId, userId, members, canEdit, isOwner, a
                   if(elapsed&&pointersRef.current.size===1)publishFocusMarker(pending);
                 }
                 if(eraserPointerRef.current===event.pointerId){
-                  const path=[...eraserPointsRef.current];
+                  const path=simplifyStrokePoints(eraserPointsRef.current,.001,128);
                   const bounds=stageRef.current?.getBoundingClientRect();
                   if(bounds&&bounds.width>0&&bounds.height>0){
                     const point={x:clamp((event.clientX-bounds.left)/bounds.width,0,1),y:clamp((event.clientY-bounds.top)/bounds.height,0,1)};
                     const last=path.at(-1);if(!last||Math.hypot(point.x-last.x,point.y-last.y)>.002)path.push(point);
-                    if(eraserMode==="lasso"){if(path.length>=3){
+                    if(eraserMode==="lasso"){const validation=validatePolygonGeometry(path,512);if(validation.valid){
                       const next=annotations.filter(item=>item.kind!=="draw"||item.locked||!annotationIntersectsSelection(item,path));
                       const removed=annotations.length-next.length;
                       if(removed){commitAnnotations(()=>next);setSelectedId(null);setSelectedIds([]);setStatus(removed+" drawing stroke"+(removed===1?"":"s")+" erased · tactical objects were protected.");}
-                    }else{setStatus("Complete a lasso loop with at least three points.");}}
+                    }else{setStatus("Lasso must be a closed, non-crossing loop with at least three distinct points.");}}
                     else{
                     const radius=Math.max(.004,14/Math.max(bounds.width,bounds.height));
                     let changed=false;
                     const next=annotations.flatMap(item=>{
                       const strokePoints=item.points;
                       if(item.kind!=="draw"||item.locked||!strokePoints?.length)return [item];
-                      const fragments=eraseStrokeAlongPath(strokePoints,path,radius);
+                      const fragments=eraseStrokeAlongPath(strokePoints,path,radius).map(fragment=>simplifyStrokePoints(fragment,.0008,512)).filter(fragment=>fragment.length>=2);
                       if(fragments.length===1&&fragments[0].length===strokePoints.length&&fragments[0].every((p,i)=>p.x===strokePoints[i].x&&p.y===strokePoints[i].y))return [item];
                       changed=true;
                       return fragments.map((points,index)=>({...item,id:index===0?item.id:makeId(),x:points[0].x,y:points[0].y,points}));
@@ -1815,12 +1819,12 @@ export default function StratMeet({ teamId, userId, members, canEdit, isOwner, a
                     if(changed){commitAnnotations(()=>next);setSelectedId(null);setSelectedIds([]);setStatus("Stroke segments erased · tactical objects were protected.");}
                     }
                   }
-                  eraserPointerRef.current=null;eraserPointsRef.current=[];setSelectionLasso([]);
+                  eraserPointerRef.current=null;eraserPointsRef.current=[];setSelectionLasso([]);clearPointerTracking(event.pointerId);
                   return;
                 }
                 if(dragRef.current?.pointerId===event.pointerId)endAnnotationDrag(event.pointerId);
                 if (drawPointerRef.current === event.pointerId) {
-                  const points = drawPointsRef.current;
+                  const points = simplifyStrokePoints(drawPointsRef.current,.0012,512);
                   if (points.length >= 2) {
                     const variant = tool === "highlighter" ? "highlighter" : tool === "brush" ? "brush" : "pen";
                     const averagePressure=points.reduce((sum,point)=>sum+(point.pressure??0.5),0)/points.length;
@@ -1871,7 +1875,7 @@ export default function StratMeet({ teamId, userId, members, canEdit, isOwner, a
               <img ref={imageRef} src={map.src} alt={map.name + " original full map"} draggable={false} onLoad={() => { cancelPointerGestures();setMapImageReady(true); setStatus(""); const nextLimit = calculateMaxZoom(); setMaxZoom(nextLimit); setZoom((current) => Math.min(current, nextLimit)); }} onError={() => { setMapImageReady(false); setStatus("This map image could not be loaded. Saved annotations are being kept safely."); }}/>
               {mapImageReady && hydratedMapKey === draftKey(teamId, userId, map.id) && <div className="strat-annotation-layer">
                 <svg aria-label="Tactical routes and zones" viewBox="0 0 1000 1000" preserveAspectRatio="none" style={{position:"absolute",inset:0,width:"100%",height:"100%",overflow:"visible",pointerEvents:"none"}}><defs><marker id="strat-route-arrow" markerWidth="8" markerHeight="8" refX="6" refY="3" orient="auto"><path d="M0,0 L0,6 L7,3 z" fill="#72d8ee"/></marker></defs>
-                  {annotations.filter((item)=>item.visible!==false&&["route","draw","shape","zone"].includes(item.kind)).map((item)=><g key={item.id} className={[selectedIds.includes(item.id)||selectedId===item.id?"is-selected":"",item.kind==="zone"&&overlappingZoneIds.has(item.id)?"is-overlapping":""] .filter(Boolean).join(" ")} transform={item.rotation ? "rotate(" + item.rotation + " " + item.x*1000 + " " + item.y*1000 + ")" : undefined} style={{pointerEvents:"auto",cursor:item.locked?"not-allowed":"move"}} onPointerDown={(event)=>{if(event.pointerType==="mouse"&&(event.button!==0||spacePanRef.current))return;event.stopPropagation();if(tool==="eraser"){if(item.kind==="draw"&&!item.locked&&canEditCanvas){const bounds=stageRef.current?.getBoundingClientRect();if(bounds&&bounds.width>0&&bounds.height>0){eraserPointerRef.current=event.pointerId;eraserPointsRef.current=[{x:clamp((event.clientX-bounds.left)/bounds.width,0,1),y:clamp((event.clientY-bounds.top)/bounds.height,0,1)}];try{stageRef.current?.setPointerCapture(event.pointerId);}catch{}}}return;}if(tool!=="select")return;if(canEditCanvas&&!item.locked)event.currentTarget.setPointerCapture(event.pointerId);beginAnnotationDrag(item.id,event);}} onClick={(event)=>{if(event.detail===0){setSelectedId(item.id);setSelectedIds([item.id]);}}}>
+                  {annotations.filter((item)=>item.visible!==false&&["route","draw","shape","zone"].includes(item.kind)).map((item)=><g key={item.id} className={[selectedIds.includes(item.id)||selectedId===item.id?"is-selected":"",item.kind==="zone"&&overlappingZoneIds.has(item.id)?"is-overlapping":""] .filter(Boolean).join(" ")} transform={item.rotation ? "rotate(" + item.rotation + " " + item.x*1000 + " " + item.y*1000 + ")" : undefined} style={{pointerEvents:"auto",cursor:item.locked?"not-allowed":"move"}} onPointerDown={(event)=>{if(event.pointerType==="mouse"&&(event.button!==0||spacePanRef.current))return;event.stopPropagation();if(tool==="eraser"){if(item.kind==="draw"&&!item.locked&&canEditCanvas){const bounds=stageRef.current?.getBoundingClientRect();if(bounds&&bounds.width>0&&bounds.height>0){eraserPointerRef.current=event.pointerId;eraserPointsRef.current=[{x:clamp((event.clientX-bounds.left)/bounds.width,0,1),y:clamp((event.clientY-bounds.top)/bounds.height,0,1)}];setSelectionLasso([...eraserPointsRef.current]);try{stageRef.current?.setPointerCapture(event.pointerId);}catch{}}}return;}if(tool!=="select")return;if(canEditCanvas&&!item.locked)event.currentTarget.setPointerCapture(event.pointerId);beginAnnotationDrag(item.id,event);}} onClick={(event)=>{if(event.detail===0){setSelectedId(item.id);setSelectedIds([item.id]);}}}>
                     {item.kind==="route"||item.kind==="draw" ? <><path d={(()=>{const pts=item.points??[];if(!pts.length)return "";const first=pts[0];let d="M "+(first.x*1000)+" "+(first.y*1000);for(let i=1;i<pts.length;i++){const a=pts[i-1],b=pts[i];if(item.variant==="orthogonal")d+=" L "+(b.x*1000)+" "+(a.y*1000)+" L "+(b.x*1000)+" "+(b.y*1000);else if(item.variant==="curved")d+=" Q "+((a.x+b.x)*500)+" "+((a.y+b.y)*500-22)+" "+(b.x*1000)+" "+(b.y*1000);else d+=" L "+(b.x*1000)+" "+(b.y*1000);}return d;})()} fill="none" stroke={item.color??"#72d8ee"} strokeWidth={item.width??3} strokeOpacity={item.opacity??1} strokeLinecap="round" strokeLinejoin="round" strokeDasharray={item.dash==="dashed"?"12 8":item.dash==="dotted"?"2 8":item.dash==="dash-dot"?"12 6 2 6":undefined} markerEnd={item.kind==="route"&&item.arrowhead!==false?"url(#strat-route-arrow)":undefined}/>
                     {item.kind==="route"&&tool==="select"&&selectedId===item.id&&!item.locked&&canEditCanvas&&(item.points??[]).map((point,index)=><circle key={"route-wp-"+index} className="strat-route-waypoint" cx={point.x*1000} cy={point.y*1000} r={9} pointerEvents="auto" onPointerDown={event=>{if((event.pointerType==="mouse"&&(event.button!==0||spacePanRef.current))||tool!=="select"||!canEditCanvas||item.locked)return;event.stopPropagation();event.preventDefault();setBoardGestureActive(true);vertexDragRef.current={pointerId:event.pointerId,objectId:item.id,vertexIndex:index,before:annotationsRef.current,moved:false};try{event.currentTarget.setPointerCapture(event.pointerId);}catch{}}}/>)}</> :
                     item.shape==="rectangle"||item.shape==="rounded-rectangle" ? <rect x={Math.min(item.points?.[0]?.x??item.x,item.points?.[1]?.x??item.x)*1000} y={Math.min(item.points?.[0]?.y??item.y,item.points?.[1]?.y??item.y)*1000} width={Math.abs((item.points?.[1]?.x??item.x)-(item.points?.[0]?.x??item.x))*1000} height={Math.abs((item.points?.[1]?.y??item.y)-(item.points?.[0]?.y??item.y))*1000} rx={item.shape==="rounded-rectangle"?12:0} fill={item.fill??"#72d8ee"} fillOpacity={item.opacity??.2} stroke={item.color??"#72d8ee"} strokeWidth={item.width??3}/> :
@@ -1923,7 +1927,7 @@ export default function StratMeet({ teamId, userId, members, canEdit, isOwner, a
                   </div>;
                 })}
                 {selectionBox&&<div className="strat-selection-box" style={{left:selectionBox.left*100+"%",top:selectionBox.top*100+"%",width:(selectionBox.right-selectionBox.left)*100+"%",height:(selectionBox.bottom-selectionBox.top)*100+"%"}} aria-hidden="true"/>}
-                {selectionLasso.length>1&&<svg className="strat-selection-lasso" viewBox="0 0 1000 1000" preserveAspectRatio="none" aria-hidden="true"><polyline points={selectionLasso.map(point=>(point.x*1000)+","+(point.y*1000)).join(" ")} fill="none" stroke="rgba(114,216,238,.95)" strokeWidth="2.5" strokeDasharray="7 5" vectorEffect="non-scaling-stroke"/></svg>}
+                {selectionLasso.length>1&&<svg className={tool==="eraser"?"strat-selection-lasso strat-eraser-preview":"strat-selection-lasso"} viewBox="0 0 1000 1000" preserveAspectRatio="none" aria-hidden="true"><polyline points={selectionLasso.map(point=>(point.x*1000)+","+(point.y*1000)).join(" ")} fill="none" stroke="rgba(114,216,238,.95)" strokeWidth="2.5" strokeDasharray="7 5" vectorEffect="non-scaling-stroke"/></svg>}
                 {legendItems.some(item=>item.visible)&&<div className="strat-map-legend" aria-label="Tactical legend">{legendItems.filter(item=>item.visible).sort((a,b)=>a.order-b.order).map(item=><div className="strat-map-legend-item" key={item.id}><span className={"strat-map-legend-symbol strat-map-legend-"+item.symbol} style={{color:item.color,borderColor:item.color,backgroundColor:item.symbol==="zone"?item.color+"33":"transparent"}}/><span>{item.label}</span></div>)}</div>}
                 {focusCoachMarkVisible&&<><div className="strat-focus-coach-scrim" aria-hidden="true"><span className="strat-focus-coach-demo"><i/></span></div><div className="strat-focus-coach"><strong>Quick focus</strong><span>Press and hold the map to share a focus point with your team.</span><button type="button" onClick={()=>dismissFocusCoachMark("dismissed")}>Skip</button></div></>}
                 {selectedTransformHandles&&<svg className="strat-transform-handle-layer" viewBox="0 0 1000 1000" preserveAspectRatio="none" aria-label="Selected object transform handles">
@@ -1972,7 +1976,7 @@ export default function StratMeet({ teamId, userId, members, canEdit, isOwner, a
               {(selected.kind==="shape"||selected.kind==="zone")&&<><label>Fill color<input type="color" value={selected.fill??"#72d8ee"} onChange={(event)=>updateSelected({fill:event.target.value})}/></label><label>Fill opacity<input type="range" min=".05" max=".8" step=".05" value={selected.opacity??.2} onChange={(event)=>updateSelected({opacity:Number(event.target.value)})}/></label>{selected.kind==="zone"&&<label>Zone type<select value={selected.variant??"hold"} onChange={(event)=>updateSelected({variant:event.target.value,label:event.target.value.toUpperCase()})}>{["safe","danger","contested","hold","loot","regroup","observation","custom"].map((value)=><option key={value} value={value}>{value}</option>)}</select></label>}</>}
               <label>Line width<input type="range" min="1" max="10" value={selected.width??3} onChange={(event)=>updateSelected({width:Number(event.target.value)})}/></label>
               <label>Line style<select value={selected.dash??"solid"} onChange={(event)=>updateSelected({dash:event.target.value})}><option value="solid">Solid</option><option value="dashed">Dashed</option><option value="dotted">Dotted</option><option value="dash-dot">Dash-dot</option></select></label>
-              {selected.kind!=="route"&&selected.shape==="polygon"&&<div className="strat-object-actions"><button type="button" disabled={(selected.points??[]).length<=3} onClick={()=>{const points=[...(selected.points??[])];if(points.length>3){points.pop();updateSelected({points});}}}>Remove vertex</button><button type="button" disabled={(selected.points??[]).length>=100} onClick={()=>{const points=[...(selected.points??[])];if(points.length<3)return;let best=0,length=-1;for(let i=0;i<points.length;i++){const next=(i+1)%points.length,d=Math.hypot(points[next].x-points[i].x,points[next].y-points[i].y);if(d>length){length=d;best=i;}}const next=(best+1)%points.length;points.splice(best+1,0,{x:(points[best].x+points[next].x)/2,y:(points[best].y+points[next].y)/2});updateSelected({points});}}>Add vertex</button><small>Drag a vertex handle on the map to reshape this polygon.</small></div>}{selected.kind==="route"&&<>
+              {selected.shape==="polygon"&&(selected.kind==="shape"||selected.kind==="zone")&&<div className="strat-object-actions"><button type="button" disabled={(selected.points??[]).length<=3} onClick={()=>{const points=removePolygonVertex(selected.points??[],(selected.points??[]).length-1);if(points)updateSelected({points,x:points[0].x,y:points[0].y});else setStatus("At least three valid polygon vertices must remain.");}}>Remove vertex</button><button type="button" disabled={(selected.points??[]).length>=100} onClick={()=>{const points=selected.points??[];let best=0,length=-1;for(let i=0;i<points.length;i++){const next=(i+1)%points.length,d=Math.hypot(points[next].x-points[i].x,points[next].y-points[i].y);if(d>length){length=d;best=i;}}const updated=insertPolygonVertex(points,best);if(updated)updateSelected({points});else setStatus("Vertex could not be added without creating an invalid polygon.");}}>Add vertex</button><small>Drag a vertex handle on the map. Invalid crossings are blocked.</small></div>}{selected.kind==="route"&&<>
                 <label>Path variant<select value={selected.variant??"straight"} onChange={(event)=>updateSelected({variant:event.target.value})}><option value="straight">Straight</option><option value="curved">Curved</option><option value="orthogonal">Right-angle</option></select></label>
                 <label><input type="checkbox" checked={selected.arrowhead!==false} onChange={(event)=>updateSelected({arrowhead:event.target.checked})}/> Arrowhead</label>
                 <div className="strat-object-actions"><button type="button" onClick={()=>{const points=[...(selected.points??[])];if(points.length>=100)return;let best=0,length=-1;for(let i=0;i<points.length-1;i++){const distance=Math.hypot(points[i+1].x-points[i].x,points[i+1].y-points[i].y);if(distance>length){length=distance;best=i;}}const next=points[best+1];points.splice(best+1,0,{x:(points[best].x+next.x)/2,y:(points[best].y+next.y)/2});updateSelected({points});}}>Add waypoint</button><button type="button" onClick={()=>{const points=[...(selected.points??[])].reverse();updateSelected({points,x:points[0]?.x??selected.x,y:points[0]?.y??selected.y});}}>Reverse</button><button type="button" disabled={(selected.points??[]).length<3} onClick={()=>{const points=selected.points??[],middle=Math.floor((points.length-1)/2);const first:Annotation={...selected,id:makeId(),x:points[0].x,y:points[0].y,points:points.slice(0,middle+1),label:selected.label+" A"};const second:Annotation={...selected,id:makeId(),x:points[middle].x,y:points[middle].y,points:points.slice(middle),label:selected.label+" B"};commitAnnotations(items=>items.flatMap(item=>item.id===selected.id?[first,second]:[item]));setSelectedId(first.id);setSelectedIds([first.id,second.id]);}}>Split route</button></div>
