@@ -261,7 +261,7 @@ test("focus gesture lifecycle cancels pending presses on tool changes, orientati
   const board=await read("../src/components/StratMeet.tsx");
   assert.match(board,/window\.addEventListener\("orientationchange",cancelForViewportChange\)/);
   assert.match(board,/document\.addEventListener\("visibilitychange",cancelWhenHidden\)/);
-  assert.match(board,/tool!=="select"&&tool!=="pan"\)cancelFocusPress\(\)/);
+  assert.match(board,/tool!=="select"&&tool!=="pan"\)\)cancelFocusPress\(\)/);
   assert.match(board,/onPointerCancel=\{\(event\)\s*=>\s*\{/);
   assert.match(board,/onLostPointerCapture=\{\(event\)\s*=>\s*\{/);
   assert.match(board,/pointersRef\.current\.size!==1/);
