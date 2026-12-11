@@ -197,6 +197,28 @@ test("desktop wheel zoom is opt-in and right-click opens an in-board context men
   assert.match(ui,/if\(dragRef\.current\?\.pointerId===event\.pointerId\)endAnnotationDrag\(event\.pointerId\)/,"Pointer cancellation must use the live drag ref.");
 });
 
+test("shared viewport focus reports the visible map intersection and keeps manual navigation paused",async()=>{
+ const ui=await read("../src/components/StratMeet.tsx");
+ const live=await read("../src/components/StratMeetLiveControls.tsx");
+ const viewport=ui.slice(ui.indexOf("const getNormalizedViewport"),ui.indexOf("const applySharedFocus"));
+ assert.match(viewport,/Math\.max\(map\.left,view\.left\)/);
+ assert.match(viewport,/Math\.min\(map\.right,view\.right\)/);
+ assert.match(viewport,/Math\.max\(map\.top,view\.top\)/);
+ assert.match(viewport,/Math\.min\(map\.bottom,view\.bottom\)/);
+ assert.match(viewport,/if\(right<=left\|\|bottom<=top\)return null/);
+ assert.match(viewport,/\(right-left\)\/map\.width/);
+ assert.match(viewport,/\(bottom-top\)\/map\.height/);
+ const follow=ui.slice(ui.indexOf("const applySharedFocus"),ui.indexOf("const selected = annotations"));
+ assert.match(follow,/setSharedFocus\(region\);[\s\S]*if\(followPaused&&!force\)return/);
+ assert.match(follow,/setFollowPaused\(true\);followTargetRef\.current=null/);
+ assert.match(ui,/applySharedFocus\(sharedFocus,"settled-camera",true\)/);
+ assert.match(ui,/if\(region&&!followPausedRef\.current\)applySharedFocusRef\.current\(region,"settled-camera",true\)/);
+ assert.match(ui,/pauseSharedFollow\(\);[\s\S]{0,180}const factor = Math\.exp/);
+ assert.match(ui,/if\(forcePan\|\|\(tool==="pan"&&event\.pointerType==="mouse"\)\)pauseSharedFollow\(\)/);
+ assert.match(ui,/if\(Math\.hypot\(event\.clientX-activePan\.x,event\.clientY-activePan\.y\)>3\)pauseSharedFollow\(\)/);
+ assert.match(live,/if\(event\.event_type==="preview"&&event\.region/);
+ assert.match(live,/lastRemoteFocusSequenceRef\.current/);
+});
 test("shared viewport focus uses normalized map coordinates, bounded ephemeral previews and settled persistence",async()=>{
  const ui=await read("../src/components/StratMeet.tsx");
  const live=await read("../src/components/StratMeetLiveControls.tsx");

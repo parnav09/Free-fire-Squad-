@@ -118,3 +118,15 @@ test("Follow Focus offsets preserve the focal point and clamp to true map bounds
 test("invalid or empty shared focus regions fall back to a safe centered camera",()=>{
  assert.deepEqual(focusCameraForRegion({x:2,y:0,width:0,height:.2},{mapWidth:1000,mapHeight:1000,viewWidth:400,viewHeight:800},4),{center:{x:.5,y:.5},zoom:1});
 });
+
+test("shared focus framing clamps edge regions and respects device zoom ceilings",()=>{
+ const portrait={mapWidth:1200,mapHeight:800,viewWidth:360,viewHeight:740};
+ const landscape={mapWidth:1200,mapHeight:800,viewWidth:1280,viewHeight:720};
+ const edge=focusCameraForRegion({x:.82,y:.72,width:.18,height:.28},portrait,4);
+ const wide=focusCameraForRegion({x:0,y:0,width:1,height:1},landscape,4);
+ assert.deepEqual(edge.center,{x:.91,y:.86});
+ assert.ok(edge.zoom>=1&&edge.zoom<=4);
+ assert.equal(wide.zoom,1);
+ const capped=focusCameraForRegion({x:.49,y:.49,width:.02,height:.02},portrait,2);
+ assert.equal(capped.zoom,2);
+});

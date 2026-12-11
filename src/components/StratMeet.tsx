@@ -382,8 +382,14 @@ export default function StratMeet({ teamId, userId, members, canEdit, isOwner, a
     if(!stage||!viewport)return null;
     const map=stage.getBoundingClientRect(),view=viewport.getBoundingClientRect();
     if(map.width<=0||map.height<=0)return null;
-    const x=clamp((view.left-map.left)/map.width,0,1),y=clamp((view.top-map.top)/map.height,0,1);
-    const width=clamp(view.width/map.width,.001,1-x),height=clamp(view.height/map.height,.001,1-y);
+    // Share only the map area that is actually visible inside this device's viewport.
+    // Using the full viewport size overstates the region when the map is edge-clipped
+    // or smaller than the viewport, which makes followers frame the wrong tactical area.
+    const left=Math.max(map.left,view.left),right=Math.min(map.right,view.right);
+    const top=Math.max(map.top,view.top),bottom=Math.min(map.bottom,view.bottom);
+    if(right<=left||bottom<=top)return null;
+    const x=clamp((left-map.left)/map.width,0,1),y=clamp((top-map.top)/map.height,0,1);
+    const width=clamp((right-left)/map.width,.001,1-x),height=clamp((bottom-top)/map.height,.001,1-y);
     return {x,y,width,height};
   },[]);
   const applySharedFocus=useCallback((region:{x:number;y:number;width:number;height:number}|null,intent?:"gesture"|"settled-camera",force=false)=>{
