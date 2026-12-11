@@ -143,3 +143,13 @@ test("mobile focus coach mark records completion only after completion or dismis
  assert.doesNotMatch(ui,/localStorage\.setItem\(key,"1"\)/);
  assert.match(ui,/\},450\);/);
 });
+
+
+test("desktop wheel zoom is opt-in and right-click opens an in-board context menu",async()=>{
+ const ui=await read("../src/components/StratMeet.tsx");
+ assert.match(ui,/if\(!\(event\.ctrlKey\|\|event\.metaKey\)\)return/);
+ assert.match(ui,/onContextMenu=\{\(event\)=>\{/);
+ assert.match(ui,/strat-board-context-menu/);
+ assert.match(ui,/Add PLAN pin here/);
+ assert.match(ui,/event\.button === 2\) \{ setContextMenu\(null\); return; \}/);
+});

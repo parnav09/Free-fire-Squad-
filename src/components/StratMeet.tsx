@@ -136,6 +136,7 @@ export default function StratMeet({ teamId, userId, members, canEdit, isOwner, a
   const [offset, setOffset] = useState({ x: 0, y: 0 });
   const [status, setStatus] = useState("");
   const [clearConfirmOpen, setClearConfirmOpen] = useState(false);
+  const [contextMenu,setContextMenu]=useState<{left:number;top:number;mapX:number;mapY:number;targetId:string|null}|null>(null);
   const [mapImageReady, setMapImageReady] = useState(false);
   const [playerLabelVisibleId, setPlayerLabelVisibleId] = useState<string | null>(null);
   const [liveMeetingActive, setLiveMeetingActive] = useState(false);
@@ -189,6 +190,7 @@ export default function StratMeet({ teamId, userId, members, canEdit, isOwner, a
   const viewportRef = useRef<HTMLDivElement>(null);
 
   const selected = annotations.find((item) => item.id === selectedId) ?? null;
+  const contextMenuObject=contextMenu?.targetId?annotations.find(item=>item.id===contextMenu.targetId)??null:null;
   const annotationsRef = useRef<Annotation[]>(annotations);
   useEffect(()=>{annotationsRef.current=annotations;},[annotations]);
   useEffect(()=>{
@@ -970,7 +972,7 @@ export default function StratMeet({ teamId, userId, members, canEdit, isOwner, a
           {(["highlighter","brush","arrow","marker","image","eraser"] as Tool[]).map((item)=><button type="button" key={item} className={tool===item?"active":""} onClick={()=>{setTool(item);setMoreToolsOpen(false);if(item==="arrow")setRouteDraft([]);}}><StratToolIcon tool={item} /><small>{item}</small></button>)}
         </div>}
         <div className="strat-canvas-column">
-          <div className="strat-canvas-toolbar" onWheel={(event) => { event.preventDefault(); const factor = Math.exp(-event.deltaY * 0.0015); zoomAt(clamp(zoom * factor, 1, maxZoom), event.clientX, event.clientY); }}>
+          <div className="strat-canvas-toolbar">
             <span>{liveMeetingActive && !canEditLiveBoard ? "Following the active Presenter’s shared map view" : tool === "pan" ? "Drag to move the map" : tool === "select" ? "Select a marker to move or edit" : "Tap the map to place your item"}</span>
             <div><button type="button" aria-label="Zoom out" disabled={zoom <= 1} onClick={() => zoomAt(clamp(Number((zoom - 0.2).toFixed(2)), 1, maxZoom))}><StratZoomGlyph mode="out" /></button><strong>{Math.round(zoom * 100)}%</strong><button type="button" aria-label="Zoom in" disabled={zoom >= maxZoom - 0.01} onClick={() => zoomAt(clamp(Number((zoom + 0.2).toFixed(2)), 1, maxZoom))}><StratZoomGlyph mode="in" /></button><button type="button" onClick={() => { setZoom(1); setOffset({ x: 0, y: 0 }); pinchRef.current = null; }}>Fit</button></div>
           </div>
@@ -979,9 +981,10 @@ export default function StratMeet({ teamId, userId, members, canEdit, isOwner, a
             ref={viewportRef}
             tabIndex={0}
             onWheel={(event) => {
+              // Ordinary wheel input remains page scrolling. Browser/trackpad pinch
+              // is represented by Ctrl/Meta+wheel and zooms around its centroid.
+              if(!(event.ctrlKey||event.metaKey))return;
               event.preventDefault();
-              // Exponential scaling keeps mouse-wheel and trackpad zoom smooth
-              // and anchored to the pointer instead of jumping in fixed steps.
               const factor = Math.exp(-event.deltaY * 0.0015);
               zoomAt(clamp(zoom * factor, 1, maxZoom), event.clientX, event.clientY);
             }}
@@ -990,11 +993,24 @@ export default function StratMeet({ teamId, userId, members, canEdit, isOwner, a
               className={"strat-map-stage" + (tool === "pan" || tool === "select" ? " is-panning" : "")}
               ref={stageRef}
               style={{ transform: `translate(${offset.x}px, ${offset.y}px) scale(${zoom})` }}
+              onContextMenu={(event)=>{
+                if(!canEditCanvas)return;
+                event.preventDefault();
+                const stage=stageRef.current,viewport=viewportRef.current;
+                if(!stage||!viewport)return;
+                const stageBounds=stage.getBoundingClientRect(),viewBounds=viewport.getBoundingClientRect();
+                if(!stageBounds.width||!stageBounds.height)return;
+                const mapX=clamp((event.clientX-stageBounds.left)/stageBounds.width,0,1);
+                const mapY=clamp((event.clientY-stageBounds.top)/stageBounds.height,0,1);
+                const hit=findTopmostHit(annotations.filter(item=>layerVisibility[item.layer??"Objects"]!==false),{x:mapX,y:mapY},.035/zoom,true);
+                if(hit){setSelectedId(hit.id);setSelectedIds([hit.id]);}
+                setContextMenu({left:clamp(event.clientX-viewBounds.left,8,Math.max(8,viewBounds.width-184)),top:clamp(event.clientY-viewBounds.top,8,Math.max(8,viewBounds.height-190)),mapX,mapY,targetId:hit?.id??null});
+              }}
               onPointerDown={(event) => {
                 const isCanvasBackground = event.target === event.currentTarget || event.target === imageRef.current;
                 if (!isCanvasBackground) return;
                 // Right-click is reserved for the in-board context interaction; it must never start a pan.
-                if (event.pointerType === "mouse" && event.button === 2) return;
+                if (event.pointerType === "mouse" && event.button === 2) { setContextMenu(null); return; }
                 if (event.pointerType === "mouse" && event.button !== 0 && event.button !== 1) return;
                 pointersRef.current.set(event.pointerId, { x: event.clientX, y: event.clientY });
                 try { event.currentTarget.setPointerCapture(event.pointerId); } catch { /* Browser may already own the pointer. */ }
@@ -1198,6 +1214,17 @@ export default function StratMeet({ teamId, userId, members, canEdit, isOwner, a
                 {focusCoachMarkVisible&&<div className="strat-focus-coach"><strong>Quick focus</strong><span>Press and hold the map to share a focus point with your team.</span><button type="button" onClick={()=>dismissFocusCoachMark("dismissed")}>Skip</button></div>}
               </div>}
             </div>
+            {contextMenu&&<div className="strat-board-context-menu" role="menu" aria-label="Map context actions" style={{left:contextMenu.left,top:contextMenu.top}} onPointerDown={event=>event.stopPropagation()} onContextMenu={event=>event.preventDefault()}>
+              {contextMenuObject?<>
+                <button type="button" role="menuitem" disabled={!!contextMenuObject.locked} onClick={()=>{const copy=duplicateTacticalObjects(annotations,[contextMenuObject.id],makeId)[0];if(copy){commitAnnotations(items=>[...items,copy]);setSelectedId(copy.id);setSelectedIds([copy.id]);}setContextMenu(null);}}>Duplicate</button>
+                <button type="button" role="menuitem" onClick={()=>{commitAnnotations(items=>items.map(item=>item.id===contextMenuObject.id?{...item,locked:!item.locked}:item));setContextMenu(null);}}>{contextMenuObject.locked?"Unlock":"Lock"}</button>
+                <button type="button" role="menuitem" disabled={!!contextMenuObject.locked} onClick={()=>{commitAnnotations(items=>items.filter(item=>item.id!==contextMenuObject.id));setSelectedId(null);setSelectedIds([]);setContextMenu(null);}}>Delete</button>
+              </>:<>
+                <button type="button" role="menuitem" onClick={()=>{const pin:Annotation={id:makeId(),kind:"pin",x:contextMenu.mapX,y:contextMenu.mapY,label:"PLAN",pinType:"PLAN"};commitAnnotations(items=>[...items,pin]);setSelectedId(pin.id);setSelectedIds([pin.id]);setContextMenu(null);}}>Add PLAN pin here</button>
+                {liveMeetingActive&&<button type="button" role="menuitem" onClick={()=>{ephemeralPublisherRef.current({event_type:"focus",x:contextMenu.mapX,y:contextMenu.mapY});setContextMenu(null);}}>Share focus here</button>}
+              </>}
+              <button type="button" role="menuitem" onClick={()=>setContextMenu(null)}>Cancel</button>
+            </div>}
           </div>
           {(!mapImageReady || hydratedMapKey !== draftKey(teamId, userId, map.id)) && <p className="strat-map-loading" role="status">Loading {map.name} and its saved discussion…</p>}
           {status && <p className="strat-status" role="status">{status}</p>}

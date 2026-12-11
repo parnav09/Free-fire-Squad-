@@ -638,3 +638,11 @@ button.strat-mode-card:hover { border-color: rgba(112,216,237,.62); transform: t
 .strat-focus-coach strong{color:#86e3f5;white-space:nowrap}
 .strat-focus-coach span{line-height:1.4}
 .strat-focus-coach button{flex:0 0 auto;padding:5px 8px;border:1px solid rgba(112,216,237,.28);border-radius:6px;background:rgba(112,216,237,.1);color:#a9eafa;font-size:10px}
+
+
+/* In-board right-click menu: viewport-relative, independent of map zoom. */
+.strat-map-viewport{position:relative}
+.strat-board-context-menu{position:absolute;z-index:145;display:grid;gap:4px;min-width:176px;padding:7px;border:1px solid rgba(114,216,238,.28);border-radius:10px;background:rgba(7,12,21,.97);box-shadow:0 12px 30px rgba(0,0,0,.48);backdrop-filter:blur(12px)}
+.strat-board-context-menu button{min-height:34px;padding:7px 10px;border:1px solid transparent;border-radius:6px;background:transparent;color:#dceaf6;text-align:left;font-size:11px;font-weight:650}
+.strat-board-context-menu button:hover,.strat-board-context-menu button:focus-visible{border-color:rgba(114,216,238,.3);background:rgba(114,216,238,.1);outline:none}
+.strat-board-context-menu button:disabled{opacity:.42;cursor:not-allowed}
