@@ -411,13 +411,16 @@ try {
 
   // A selected pin exposes a real resize and rotate handle; both gestures
   // update the canonical annotation model and its rendered transform.
+  await desktop.getByLabel("Multi-select").uncheck();
   await desktop.locator('.strat-tool-rail button[title="Add pin"]').click();
   const transformStage=await svgStage.boundingBox();
   assert.ok(transformStage);
   await desktop.mouse.click(transformStage.x+transformStage.width*.34,transformStage.y+transformStage.height*.34);
   const transformPin=desktop.locator(".strat-annotation-pin").first();
   await transformPin.waitFor();
+  await desktop.locator('.strat-tool-rail button[title="Select and move"]').click();
   await transformPin.click();
+  await desktop.waitForFunction(()=>document.querySelector(".strat-annotation-pin.is-selected")!==null);
   const resizeHandle=desktop.locator(".strat-transform-resize-handle");
   await resizeHandle.waitFor();
   const beforeResizeStyle=await transformPin.getAttribute("style");
