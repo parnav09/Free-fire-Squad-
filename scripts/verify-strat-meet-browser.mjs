@@ -470,6 +470,7 @@ try {
       assert.notEqual(await page.locator(".strat-mobile-tools").evaluate((node) => getComputedStyle(node).display), "none", "The dedicated touch-first mobile tool dock must remain visible.");
       assert.equal(await page.locator(".strat-tool-rail").evaluate((node) => getComputedStyle(node).display), "none", "The desktop tool rail must not duplicate the mobile dock.");
       const moreButton = page.locator(".strat-mobile-tools button").filter({ hasText: "More" });
+      console.log("Mobile dock:", await moreButton.evaluate(node => { const dock=node.closest(".strat-mobile-tools"); const style=dock ? getComputedStyle(dock) : null; return {parent:dock?.parentElement?.tagName,position:style?.position,zIndex:style?.zIndex}; }));
       await moreButton.click();
       await page.locator(".strat-mobile-more-panel").waitFor({ state: "visible" });
       assert.equal(await page.locator(".strat-mobile-more-panel button").count(), 9, "The More panel must expose every advanced secondary tool.");
