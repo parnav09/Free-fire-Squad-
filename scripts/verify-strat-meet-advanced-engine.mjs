@@ -124,7 +124,7 @@ test("shared focus framing clamps edge regions and respects device zoom ceilings
  const landscape={mapWidth:1200,mapHeight:800,viewWidth:1280,viewHeight:720};
  const edge=focusCameraForRegion({x:.82,y:.72,width:.18,height:.28},portrait,4);
  const wide=focusCameraForRegion({x:0,y:0,width:1,height:1},landscape,4);
- assert.deepEqual(edge.center,{x:.91,y:.86});
+ assert.ok(Math.abs(edge.center.x-.91)<1e-9&&Math.abs(edge.center.y-.86)<1e-9);
  assert.ok(edge.zoom>=1&&edge.zoom<=4);
  assert.equal(wide.zoom,1);
  const capped=focusCameraForRegion({x:.49,y:.49,width:.02,height:.02},portrait,2);
