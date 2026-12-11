@@ -112,6 +112,8 @@ test("Strat Meet responsive CSS has one canonical breakpoint layer and premium m
   assert.equal(css.split(query).length-1,1,"Expected exactly one canonical rule for "+query);
  }
  assert.equal(css.split("@media (prefers-reduced-motion: reduce)").length-1,1,"Reduced-motion policy must be declared once");
+ assert.match(css,/@media \\(prefers-reduced-motion: reduce\\) \\{[\\s\\S]*?transition-duration: \\.01ms !important;\\s*\\}\\s*\\.strat-map-card:hover/,"Reduced-motion selectors must be siblings, not nested inside the global motion rule.");
+ assert.match(css,/\\.strat-map-stage \\{ transition: none !important; \\}/);
  assert.doesNotMatch(css,/\.strat-icon-back::before/,"Legacy CSS back-arrow pseudo-element must be removed");
  assert.match(css,/\.strat-map-card:hover\s*\{[^}]*translateY\(-3px\) scale\(1\.006\)/s);
  assert.match(css,/\.strat-map-card:focus-visible/);
@@ -290,11 +292,12 @@ test("authorized editor focus previews drive follower framing without self-follo
  assert.match(ui,/if\(followPaused&&!force\)return/);
  assert.match(ui,/cancelAnimationFrame\(followAnimationRef\.current\)/);
  assert.match(ui,/focusCameraForRegion\(region,dimensions,maxZoom\)/,"Every follower must fit the normalized map-space region to its own viewport.");
- assert.match(ui,/followTargetRef\.current=\{\.\.\.target,intent:intent\?\?"settled-camera"\}/);
+ assert.match(ui,/followTargetRef\.current=\{region,intent:intent\?\?"settled-camera"\}/);
  assert.match(ui,/if\(followAnimationRef\.current!==undefined\)return/,"New preview targets must reuse the active camera animation loop.");
  assert.match(ui,/const smoothingMs=nextTarget\.intent==="gesture"\?34:72/);
- assert.match(ui,/interpolateFocusCamera\(current,nextTarget,delta,smoothingMs\)/,"Follower motion must interpolate map-space focal position and logarithmic zoom.");
- assert.match(ui,/focusCameraOffset\(next,dimensions\)/);
+ assert.match(ui,/focusCameraForRegion\(nextTarget\.region,activeDimensions,maxZoom\)/,"Viewport resize must recompute the target fit on the current device.");
+ assert.match(ui,/interpolateFocusCamera\(current,targetCamera,delta,smoothingMs\)/,"Follower motion must interpolate map-space focal position and logarithmic zoom.");
+ assert.match(ui,/focusCameraOffset\(next,activeDimensions\)/);
  assert.match(ui,/followMapCenterRef\.current=next\.center/);
  assert.match(ui,/setFollowPaused\(false\);setSharedFocus\(null\)/,"A new map must not inherit a paused or stale focus state.");
  assert.match(ui,/window\.matchMedia\("\(prefers-reduced-motion: reduce\)"\)/);
