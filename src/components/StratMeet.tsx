@@ -138,7 +138,7 @@ export default function StratMeet({ teamId, userId, members, canEdit, isOwner, a
   const [clearConfirmOpen, setClearConfirmOpen] = useState(false);
   const clearSharedBoardRef=useRef<(()=>Promise<void>)|null>(null);
   const registerClearSharedBoard=useCallback((clear:(()=>Promise<void>)|null)=>{clearSharedBoardRef.current=clear;},[]);
-  const [contextMenu,setContextMenu=useState<{left:number;top:number;mapX:number;mapY:number;targetId:string|null}|null>(null);
+  const [contextMenu,setContextMenu]=useState<{left:number;top:number;mapX:number;mapY:number;targetId:string|null}|null>(null);
   const [mapImageReady, setMapImageReady] = useState(false);
   const [playerLabelVisibleId, setPlayerLabelVisibleId] = useState<string | null>(null);
   const [liveMeetingActive, setLiveMeetingActive] = useState(false);
