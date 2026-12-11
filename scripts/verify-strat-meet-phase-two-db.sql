@@ -5,7 +5,8 @@ INSERT INTO auth.users(id) VALUES
  ('10000000-0000-0000-0000-000000000002'),
  ('10000000-0000-0000-0000-000000000003'),
  ('10000000-0000-0000-0000-000000000004'),
- ('10000000-0000-0000-0000-000000000005');
+ ('10000000-0000-0000-0000-000000000005'),
+ ('10000000-0000-0000-0000-000000000006');
 INSERT INTO public.teams(id,owner_id)
 VALUES ('20000000-0000-0000-0000-000000000001','10000000-0000-0000-0000-000000000001');
 INSERT INTO public.team_members(team_id,user_id,status,display_name,player_number)
@@ -245,8 +246,8 @@ BEGIN
 EXCEPTION WHEN insufficient_privilege THEN NULL;
 END $$;
 
--- A user outside the team cannot read the meeting.
-SELECT set_config('request.jwt.claim.sub','10000000-0000-0000-0000-000000000004',false);
+-- Player Four and Player Five are active team members; use a dedicated sixth identity for the non-member RLS check.
+SELECT set_config('request.jwt.claim.sub','10000000-0000-0000-0000-000000000006',false);
 DO $$
 DECLARE n integer;
 BEGIN
