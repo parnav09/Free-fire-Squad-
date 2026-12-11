@@ -1,0 +1,67 @@
+export type StratMeetMetricName =
+  | "local_input_to_paint_ms"
+  | "sender_action_to_server_ack_ms"
+  | "operation_rpc_ms"
+  | "remote_event_to_projection_ms"
+  | "realtime_reconnect_ms"
+  | "replay_duration_ms"
+  | "pending_queue_depth";
+
+export type StratMeetCounterName =
+  | "durable_operation_writes"
+  | "durable_operation_payload_bytes"
+  | "ephemeral_broadcasts"
+  | "ephemeral_payload_bytes"
+  | "operation_replay_rows"
+  | "operation_conflicts"
+  | "duplicate_or_gap_events"
+  | "realtime_reconnects"
+  | "checkpoint_writes";
+
+const SAMPLE_LIMIT = 512;
+const samples = new Map<StratMeetMetricName, number[]>();
+const counters = new Map<StratMeetCounterName, number>();
+
+export function recordStratMeetMetric(name: StratMeetMetricName, value: number): void {
+  if (!Number.isFinite(value) || value < 0) return;
+  const bucket = samples.get(name) ?? [];
+  bucket.push(value);
+  if (bucket.length > SAMPLE_LIMIT) bucket.splice(0, bucket.length - SAMPLE_LIMIT);
+  samples.set(name, bucket);
+}
+
+export function incrementStratMeetCounter(name: StratMeetCounterName, amount = 1): void {
+  if (!Number.isFinite(amount) || amount <= 0) return;
+  counters.set(name, (counters.get(name) ?? 0) + amount);
+}
+
+function percentile(sorted: number[], fraction: number): number | null {
+  if (!sorted.length) return null;
+  return sorted[Math.min(sorted.length - 1, Math.ceil(sorted.length * fraction) - 1)];
+}
+
+export function getStratMeetPerformanceSnapshot(): {
+  generated_at: string;
+  metrics: Partial<Record<StratMeetMetricName, { count: number; p50: number; p95: number; p99: number; max: number }>>;
+  counters: Partial<Record<StratMeetCounterName, number>>;
+} {
+  const metrics: Partial<Record<StratMeetMetricName, { count: number; p50: number; p95: number; p99: number; max: number }>> = {};
+  for (const [name, values] of samples) {
+    const sorted = [...values].sort((a, b) => a - b);
+    metrics[name] = {
+      count: sorted.length,
+      p50: percentile(sorted, 0.5)!,
+      p95: percentile(sorted, 0.95)!,
+      p99: percentile(sorted, 0.99)!,
+      max: sorted[sorted.length - 1],
+    };
+  }
+  const counterSnapshot: Partial<Record<StratMeetCounterName, number>> = {};
+  for (const [name, value] of counters) counterSnapshot[name] = value;
+  return { generated_at: new Date().toISOString(), metrics, counters: counterSnapshot };
+}
+
+export function resetStratMeetPerformanceMetrics(): void {
+  samples.clear();
+  counters.clear();
+}
