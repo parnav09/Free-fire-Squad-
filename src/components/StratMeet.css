@@ -710,4 +710,5 @@ button.strat-mode-card:hover { border-color: rgba(112,216,237,.62); transform: t
 .strat-legend-reset{border-color:rgba(155,134,244,.22);background:rgba(155,134,244,.07);color:#d2c9ff}
 .strat-legend-manager button:focus-visible,.strat-legend-manager input:focus-visible,.strat-legend-manager select:focus-visible{outline:2px solid rgba(114,216,238,.8);outline-offset:2px}
 @media(max-width:700px){.strat-map-legend{left:7px;bottom:7px;max-width:min(210px,58%);padding:7px 8px}.strat-map-legend-item{font-size:9px}.strat-legend-row>button{min-height:40px}}
-
+.strat-annotation-layer g.is-overlapping polygon,.strat-annotation-layer g.is-overlapping rect,.strat-annotation-layer g.is-overlapping ellipse{stroke:#ff8999!important;stroke-dasharray:7 4;filter:drop-shadow(0 0 5px rgba(255,137,153,.75))}
+.strat-zone-overlap-warning{margin:0;padding:8px 10px;border:1px solid rgba(255,137,153,.3);border-radius:8px;background:rgba(255,137,153,.08);color:#ffc0c8;font-size:10px;line-height:1.45}
