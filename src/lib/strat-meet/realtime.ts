@@ -90,6 +90,7 @@ export type StratMeetOperationAck = {
   board_generation: number;
   object_revision: number;
   op_id: string;
+  accepted_at?:string;
 };
 
 export type StratMeetToolAccessGrant = { user_id:string; granted_by:string; granted_at:string };
