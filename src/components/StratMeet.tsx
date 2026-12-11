@@ -20,7 +20,7 @@ type Annotation = {
   fontSize?: number;
   points?: { x: number; y: number }[];
   color?: string; fill?: string; opacity?: number; width?: number;
-  variant?: string; shape?: string; dash?: string; arrowhead?: boolean; locked?: boolean; layer?: string; groupId?: string; rotation?: number;
+  variant?: string; shape?: string; dash?: string; arrowhead?: boolean; locked?: boolean; layer?: string; groupId?: string; rotation?: number; visible?: boolean;
   imageData?: string; imageAlt?: string;
 };
 type CloudDraftRow = { snapshot: unknown; client_updated_at: string; deleted_at: string | null };
@@ -124,7 +124,10 @@ export default function StratMeet({ teamId, userId, members, canEdit, isOwner, a
   const [routeArrow, setRouteArrow] = useState(true);
   const [strokeWidth, setStrokeWidth] = useState(3);
   const [fillColor, setFillColor] = useState("#72d8ee");
-  const [layerVisibility, setLayerVisibility] = useState<Record<string,boolean>>({});
+  const [layerSearch,setLayerSearch]=useState("");
+  const [editingLayer,setEditingLayer]=useState<string|null>(null);
+  const [layerNameDraft,setLayerNameDraft]=useState("");
+  const [newLayerName,setNewLayerName]=useState("");
   const [annotations, setAnnotations] = useState<Annotation[]>([]);
   const [syncRetryToken, setSyncRetryToken] = useState(0);
   const [hydratedMapKey, setHydratedMapKey] = useState("");
@@ -623,6 +626,15 @@ export default function StratMeet({ teamId, userId, members, canEdit, isOwner, a
   const distributeSelected = (axis:"x"|"y") => { const picked=annotations.filter((item)=>selectedIds.includes(item.id)&&!item.locked).sort((a,b)=>a[axis]-b[axis]);if(picked.length<3)return;const start=picked[0][axis],step=(picked[picked.length-1][axis]-start)/(picked.length-1),positions=new Map(picked.map((item,index)=>[item.id,start+step*index]));commitAnnotations((items)=>items.map((item)=>positions.has(item.id)?{...item,[axis]:positions.get(item.id)!}:item)); };
   const moveSelectedStack = (direction:-1|1) => { const movable=annotations.filter(item=>selectedIds.includes(item.id)&&!item.locked).map(item=>item.id);if(!movable.length)return;commitAnnotations((items)=>{const next=[...items],picked=new Set(movable);if(direction>0){for(let i=next.length-2;i>=0;i--)if(picked.has(next[i].id)&&!picked.has(next[i+1].id))[next[i],next[i+1]]=[next[i+1],next[i]];}else{for(let i=1;i<next.length;i++)if(picked.has(next[i].id)&&!picked.has(next[i-1].id))[next[i],next[i-1]]=[next[i-1],next[i]];}return next;}); };
   const rotateSelected = (degrees:number) => { if(!selectedIds.length)return;commitAnnotations((items)=>items.map((item)=>selectedIds.includes(item.id)&&!item.locked?{...item,rotation:((Number(item.rotation??0)+degrees)%360+360)%360}:item)); };
+  const layerNames=Array.from(new Set(annotations.map(item=>item.layer??"Objects")));
+  const layerObjects=(layer:string)=>annotations.filter(item=>(item.layer??"Objects")===layer);
+  const layerIsVisible=(layer:string)=>layerObjects(layer).every(item=>item.visible!==false);
+  const toggleLayerVisibility=(layer:string)=>{const visible=!layerIsVisible(layer);commitAnnotations(items=>items.map(item=>(item.layer??"Objects")===layer?{...item,visible}:item));};
+  const isolateLayer=(layer:string)=>commitAnnotations(items=>items.map(item=>({...item,visible:(item.layer??"Objects")===layer})));
+  const renameLayer=(layer:string)=>{const name=layerNameDraft.trim().slice(0,32);if(!name||name===layer){setEditingLayer(null);return;}if(layerNames.some(item=>item.toLowerCase()===name.toLowerCase()&&item!==layer)){setStatus("A layer with that name already exists.");return;}commitAnnotations(items=>items.map(item=>(item.layer??"Objects")===layer?{...item,layer:name}:item));setEditingLayer(null);setLayerNameDraft("");};
+  const duplicateLayer=(layer:string)=>{const source=layerObjects(layer);const name=(layer+" copy").slice(0,32);if(!source.length||annotations.length+source.length>250||layerNames.includes(name)){setStatus("This layer cannot be duplicated.");return;}const copies=duplicateTacticalObjects(source,source.map(item=>item.id),makeId,.02) as Annotation[];const duplicated=copies.map(item=>({...item,layer:name,visible:true}));commitAnnotations(items=>[...items,...duplicated]);setSelectedIds(duplicated.map(item=>item.id));setSelectedId(duplicated.at(-1)?.id??null);};
+  const toggleLayerLock=(layer:string)=>{const objects=layerObjects(layer);const lock=objects.some(item=>!item.locked);commitAnnotations(items=>items.map(item=>(item.layer??"Objects")===layer?{...item,locked:lock}:item));};
+  const moveSelectionToNewLayer=()=>{const name=newLayerName.trim().slice(0,32);if(!name||!selectedIds.length)return;if(layerNames.some(item=>item.toLowerCase()===name.toLowerCase())){setStatus("A layer with that name already exists.");return;}commitAnnotations(items=>items.map(item=>selectedIds.includes(item.id)&&!item.locked?{...item,layer:name}:item));setNewLayerName("");};
   const moveLayerStack = (layer:string,direction:-1|1) => { const names=Array.from(new Set(annotations.map((item)=>item.layer??"Objects")));const i=names.indexOf(layer),n=i+direction;if(i<0||n<0||n>=names.length)return;[names[i],names[n]]=[names[n],names[i]];const rank=new Map(names.map((name,index)=>[name,index]));commitAnnotations((items)=>items.map((item,index)=>({item,index})).sort((a,b)=>(rank.get(a.item.layer??"Objects")??0)-(rank.get(b.item.layer??"Objects")??0)||a.index-b.index).map((entry)=>entry.item)); };
 
   const beginAnnotationDrag = (id:string,event:React.PointerEvent<Element>) => {
@@ -1083,7 +1095,7 @@ export default function StratMeet({ teamId, userId, members, canEdit, isOwner, a
                 if(!stageBounds.width||!stageBounds.height)return;
                 const mapX=clamp((event.clientX-stageBounds.left)/stageBounds.width,0,1);
                 const mapY=clamp((event.clientY-stageBounds.top)/stageBounds.height,0,1);
-                const hit=findTopmostHit(annotations.filter(item=>layerVisibility[item.layer??"Objects"]!==false),{x:mapX,y:mapY},.035/zoom,true);
+                const hit=findTopmostHit(annotations.filter(item=>item.visible!==false),{x:mapX,y:mapY},.035/zoom,true);
                 if(hit){setSelectedId(hit.id);setSelectedIds([hit.id]);}
                 setContextMenu({left:clamp(event.clientX-viewBounds.left,8,Math.max(8,viewBounds.width-184)),top:clamp(event.clientY-viewBounds.top,8,Math.max(8,viewBounds.height-190)),mapX,mapY,targetId:hit?.id??null});
               }}
@@ -1143,7 +1155,7 @@ export default function StratMeet({ teamId, userId, members, canEdit, isOwner, a
                 if(tool==="select"&&isCanvasBackground&&!forcePan){
                   const bounds=stageRef.current?.getBoundingClientRect();
                   const point=bounds&&bounds.width>0&&bounds.height>0?{x:clamp((event.clientX-bounds.left)/bounds.width,0,1),y:clamp((event.clientY-bounds.top)/bounds.height,0,1)}:null;
-                  const hit=point?findTopmostHit(annotations.filter(item=>layerVisibility[item.layer??"Objects"]!==false),point,.035/zoom,true):null;
+                  const hit=point?findTopmostHit(annotations.filter(item=>item.visible!==false),point,.035/zoom,true):null;
                   if(hit){beginAnnotationDrag(hit.id,event);return;}
                   if(!event.shiftKey&&!multiSelectMode){setSelectedId(null);setSelectedIds([]);}
                 }
@@ -1308,7 +1320,7 @@ export default function StratMeet({ teamId, userId, members, canEdit, isOwner, a
               <img ref={imageRef} src={map.src} alt={map.name + " original full map"} draggable={false} onLoad={() => { setMapImageReady(true); setStatus(""); const nextLimit = calculateMaxZoom(); setMaxZoom(nextLimit); setZoom((current) => Math.min(current, nextLimit)); }} onError={() => { setMapImageReady(false); setStatus("This map image could not be loaded. Saved annotations are being kept safely."); }}/>
               {mapImageReady && hydratedMapKey === draftKey(teamId, userId, map.id) && <div className="strat-annotation-layer">
                 <svg aria-label="Tactical routes and zones" viewBox="0 0 1000 1000" preserveAspectRatio="none" style={{position:"absolute",inset:0,width:"100%",height:"100%",overflow:"visible",pointerEvents:"none"}}><defs><marker id="strat-route-arrow" markerWidth="8" markerHeight="8" refX="6" refY="3" orient="auto"><path d="M0,0 L0,6 L7,3 z" fill="#72d8ee"/></marker></defs>
-                  {annotations.filter((item)=>layerVisibility[item.layer??"Objects"]!==false&&["route","draw","shape","zone"].includes(item.kind)).map((item)=><g key={item.id} className={selectedIds.includes(item.id)||selectedId===item.id?"is-selected":""} transform={item.rotation ? "rotate(" + item.rotation + " " + item.x*1000 + " " + item.y*1000 + ")" : undefined} style={{pointerEvents:"auto",cursor:item.locked?"not-allowed":"move"}} onPointerDown={(event)=>{if(event.pointerType==="mouse"&&event.button!==0)return;event.stopPropagation();if(tool==="eraser"){if(item.kind==="draw"&&!item.locked&&canEditCanvas){const bounds=stageRef.current?.getBoundingClientRect();if(bounds&&bounds.width>0&&bounds.height>0){eraserPointerRef.current=event.pointerId;eraserPointsRef.current=[{x:clamp((event.clientX-bounds.left)/bounds.width,0,1),y:clamp((event.clientY-bounds.top)/bounds.height,0,1)}];try{stageRef.current?.setPointerCapture(event.pointerId);}catch{}}}return;}if(tool!=="select")return;if(canEditCanvas&&!item.locked)event.currentTarget.setPointerCapture(event.pointerId);beginAnnotationDrag(item.id,event);}} onClick={(event)=>{if(event.detail===0){setSelectedId(item.id);setSelectedIds([item.id]);}}}>
+                  {annotations.filter((item)=>item.visible!==false&&["route","draw","shape","zone"].includes(item.kind)).map((item)=><g key={item.id} className={selectedIds.includes(item.id)||selectedId===item.id?"is-selected":""} transform={item.rotation ? "rotate(" + item.rotation + " " + item.x*1000 + " " + item.y*1000 + ")" : undefined} style={{pointerEvents:"auto",cursor:item.locked?"not-allowed":"move"}} onPointerDown={(event)=>{if(event.pointerType==="mouse"&&event.button!==0)return;event.stopPropagation();if(tool==="eraser"){if(item.kind==="draw"&&!item.locked&&canEditCanvas){const bounds=stageRef.current?.getBoundingClientRect();if(bounds&&bounds.width>0&&bounds.height>0){eraserPointerRef.current=event.pointerId;eraserPointsRef.current=[{x:clamp((event.clientX-bounds.left)/bounds.width,0,1),y:clamp((event.clientY-bounds.top)/bounds.height,0,1)}];try{stageRef.current?.setPointerCapture(event.pointerId);}catch{}}}return;}if(tool!=="select")return;if(canEditCanvas&&!item.locked)event.currentTarget.setPointerCapture(event.pointerId);beginAnnotationDrag(item.id,event);}} onClick={(event)=>{if(event.detail===0){setSelectedId(item.id);setSelectedIds([item.id]);}}}>
                     {item.kind==="route"||item.kind==="draw" ? <path d={(()=>{const pts=item.points??[];if(!pts.length)return "";const first=pts[0];let d="M "+(first.x*1000)+" "+(first.y*1000);for(let i=1;i<pts.length;i++){const a=pts[i-1],b=pts[i];if(item.variant==="orthogonal")d+=" L "+(b.x*1000)+" "+(a.y*1000)+" L "+(b.x*1000)+" "+(b.y*1000);else if(item.variant==="curved")d+=" Q "+((a.x+b.x)*500)+" "+((a.y+b.y)*500-22)+" "+(b.x*1000)+" "+(b.y*1000);else d+=" L "+(b.x*1000)+" "+(b.y*1000);}return d;})()} fill="none" stroke={item.color??"#72d8ee"} strokeWidth={item.width??3} strokeOpacity={item.opacity??1} strokeLinecap="round" strokeLinejoin="round" strokeDasharray={item.dash==="dashed"?"12 8":item.dash==="dotted"?"2 8":item.dash==="dash-dot"?"12 6 2 6":undefined} markerEnd={item.kind==="route"&&item.arrowhead!==false?"url(#strat-route-arrow)":undefined}/> :
                     item.shape==="rectangle"||item.shape==="rounded-rectangle" ? <rect x={Math.min(item.points?.[0]?.x??item.x,item.points?.[1]?.x??item.x)*1000} y={Math.min(item.points?.[0]?.y??item.y,item.points?.[1]?.y??item.y)*1000} width={Math.abs((item.points?.[1]?.x??item.x)-(item.points?.[0]?.x??item.x))*1000} height={Math.abs((item.points?.[1]?.y??item.y)-(item.points?.[0]?.y??item.y))*1000} rx={item.shape==="rounded-rectangle"?12:0} fill={item.fill??"#72d8ee"} fillOpacity={item.opacity??.2} stroke={item.color??"#72d8ee"} strokeWidth={item.width??3}/> :
                     item.shape==="polygon" ? <polygon points={(item.points??[]).map((point)=>String(point.x*1000)+","+String(point.y*1000)).join(" ")} fill={item.fill??"#72d8ee"} fillOpacity={item.opacity??.2} stroke={item.color??"#72d8ee"} strokeWidth={item.width??3}/> :
@@ -1317,7 +1329,7 @@ export default function StratMeet({ teamId, userId, members, canEdit, isOwner, a
                     {item.shape==="polygon"&&selectedId===item.id&&!item.locked&&canEditCanvas&&(item.points??[]).map((point,index)=><circle key={index} className="strat-polygon-vertex" cx={point.x*1000} cy={point.y*1000} r={8} onPointerDown={event=>{event.stopPropagation();event.preventDefault();vertexDragRef.current={pointerId:event.pointerId,objectId:item.id,vertexIndex:index,before:annotationsRef.current,moved:false};try{event.currentTarget.setPointerCapture(event.pointerId);}catch{}}}/>)}
                   </g>)}
                 </svg>
-                {annotations.filter((item)=>layerVisibility[item.layer??"Objects"]!==false&&item.kind!=="route"&&item.kind!=="draw"&&item.kind!=="shape"&&item.kind!=="zone").map((item) => (
+                {annotations.filter((item)=>item.visible!==false&&item.kind!=="route"&&item.kind!=="draw"&&item.kind!=="shape"&&item.kind!=="zone").map((item) => (
                   <button
                     type="button"
                     key={item.id}
@@ -1402,7 +1414,22 @@ export default function StratMeet({ teamId, userId, members, canEdit, isOwner, a
             <button type="button" className="strat-delete-button" onClick={removeSelected}>Remove item</button>
           </div>}
           {!selected && <div className="strat-empty-properties"><span>⌖</span><p>Select a tool, then tap the map to add a marker.</p></div>}
-          <div className="strat-layer-manager"><strong>LAYERS</strong>{Array.from(new Set(annotations.map((item)=>item.layer??"Objects"))).map((layer)=><div key={layer}><button type="button" aria-label={(layerVisibility[layer]===false?"Show ":"Hide ")+layer} onClick={()=>setLayerVisibility((current)=>({...current,[layer]:current[layer]===false?true:false}))}><StratActionGlyph name={layerVisibility[layer]===false?"layer-hidden":"layer-visible"} /></button><button type="button" className="strat-layer-select" aria-label={"Select all objects in "+layer} onClick={()=>{const ids=annotations.filter(item=>(item.layer??"Objects")===layer&&layerVisibility[layer]!==false).map(item=>item.id);setSelectedIds(ids);setSelectedId(ids.at(-1)??null);setStatus(ids.length?`${ids.length} objects selected from ${layer}.`:`No visible objects in ${layer}.`);}}>{layer}</button><small>{annotations.filter((item)=>(item.layer??"Objects")===layer).length}</small><button type="button" aria-label={"Move " + layer + " up"} onClick={()=>moveLayerStack(layer,-1)}><StratActionGlyph name="up" /></button><button type="button" aria-label={"Move " + layer + " down"} onClick={()=>moveLayerStack(layer,1)}><StratActionGlyph name="down" /></button></div>)}</div>
+          <div className="strat-layer-manager">
+            <strong>LAYERS</strong>
+            <input aria-label="Search layers" placeholder="Search layers…" value={layerSearch} onChange={event=>setLayerSearch(event.target.value)}/>
+            {layerNames.filter(layer=>layer.toLowerCase().includes(layerSearch.toLowerCase())).map(layer=><div className="strat-layer-row" key={layer}>
+              <button type="button" aria-label={(layerIsVisible(layer)?"Hide ":"Show ")+layer} onClick={()=>toggleLayerVisibility(layer)}><StratActionGlyph name={layerIsVisible(layer)?"layer-visible":"layer-hidden"}/></button>
+              {editingLayer===layer?<><input aria-label="Layer name" value={layerNameDraft} maxLength={32} onChange={event=>setLayerNameDraft(event.target.value)}/><button type="button" onClick={()=>renameLayer(layer)}>Save</button><button type="button" onClick={()=>setEditingLayer(null)}>Cancel</button></>:<button type="button" className="strat-layer-select" aria-label={"Select all objects in "+layer} onClick={()=>{const ids=layerObjects(layer).filter(item=>item.visible!==false).map(item=>item.id);setSelectedIds(ids);setSelectedId(ids.at(-1)??null);}}>{layer}</button>}
+              <small>{layerObjects(layer).length}</small>
+              <button type="button" aria-label={(layerObjects(layer).some(item=>!item.locked)?"Lock ":"Unlock ")+layer} onClick={()=>toggleLayerLock(layer)}>{layerObjects(layer).every(item=>item.locked)?"Unlock":"Lock"}</button>
+              <button type="button" aria-label={"Isolate "+layer} onClick={()=>isolateLayer(layer)}>Isolate</button>
+              <button type="button" aria-label={"Rename "+layer} onClick={()=>{setEditingLayer(layer);setLayerNameDraft(layer);}}>Rename</button>
+              <button type="button" aria-label={"Duplicate "+layer} onClick={()=>duplicateLayer(layer)}>Duplicate</button>
+              <button type="button" aria-label={"Move "+layer+" up"} onClick={()=>moveLayerStack(layer,-1)}><StratActionGlyph name="up"/></button>
+              <button type="button" aria-label={"Move "+layer+" down"} onClick={()=>moveLayerStack(layer,1)}><StratActionGlyph name="down"/></button>
+            </div>)}
+            <div className="strat-layer-create"><input aria-label="New layer name" placeholder="New layer for selection" value={newLayerName} maxLength={32} onChange={event=>setNewLayerName(event.target.value)}/><button type="button" disabled={!selectedIds.length||!newLayerName.trim()} onClick={moveSelectionToNewLayer}>Move selected</button></div>
+          </div>
           <div className="strat-panel-foot"><span>{annotations.length} items</span><span>Saved on this device</span></div>
         </aside>
       </div>
