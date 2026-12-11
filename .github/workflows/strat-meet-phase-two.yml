@@ -19,6 +19,7 @@ on:
       - 'scripts/verify-strat-meet-phase-two-db.sql'
       - 'package.json'
       - '.github/workflows/strat-meet-phase-two.yml'
+      - '.github/workflows/strat-meet-storage-cleanup.yml'
 permissions:
   contents: read
 jobs:
