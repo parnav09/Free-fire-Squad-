@@ -194,6 +194,7 @@ test("shared viewport focus uses normalized map coordinates, bounded ephemeral p
  const live=await read("../src/components/StratMeetLiveControls.tsx");
  const client=await read("../src/lib/strat-meet/realtime.ts");
  const sql=await read("../supabase/migrations/20261211140000_strat_meet_normalized_shared_focus.sql");
+ const metrics=await read("../src/lib/strat-meet/performance.ts");
  assert.match(ui,/getNormalizedViewport=useCallback/);
  assert.match(ui,/applySharedFocus=useCallback/);
  assert.match(ui,/focusCameraForRegion\(region,dimensions,maxZoomRef\.current\)/);
@@ -227,6 +228,19 @@ test("shared viewport focus uses normalized map coordinates, bounded ephemeral p
  assert.match(live,/},60\);/);
  assert.match(live,/},300\);/);
  assert.match(live,/lastPreviewPublishRef\.current<50/);
+ assert.match(live,/shared_focus_preview_broadcasts/);
+ assert.match(live,/shared_focus_preview_rate_drops/);
+ assert.match(live,/shared_focus_preview_coalesced/);
+ assert.match(live,/shared_focus_preview_stale_drops/);
+ assert.match(live,/shared_focus_durable_commits/);
+ assert.match(live,/shared_focus_sequence_conflicts/);
+ assert.match(live,/shared_focus_checkpoint_restores/);
+ assert.match(live,/shared_focus_input_to_preview_ms/);
+ assert.match(live,/shared_focus_presenter_to_follower_ms/);
+ assert.match(live,/shared_focus_receive_to_frame_ms/);
+ assert.match(live,/shared_focus_commit_rpc_ms/);
+ assert.match(metrics,/shared_focus_preview_received/);
+ assert.match(metrics,/shared_focus_durable_commits/);
  assert.doesNotMatch(live,/commitStratMeetCamera\(/);
  assert.match(client,/focus_state,focus_sequence_number/);
  assert.match(client,/board_preview/);
