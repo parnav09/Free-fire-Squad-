@@ -543,3 +543,15 @@ test("overlapping tactical zones produce a visible warning and highlighted geome
  assert.match(ui,/className="strat-zone-overlap-warning"/);
  assert.match(css,/\.strat-annotation-layer g\.is-overlapping/);
 });
+
+test("lasso eraser removes intersecting drawing strokes only and cancels safely",async()=>{
+ const ui=await read("../src/components/StratMeet.tsx");
+ const css=await read("../src/components/StratMeet.css");
+ assert.match(ui,/const \[eraserMode,setEraserMode\]=useState<"stroke"\|"lasso">\("stroke"\)/);
+ assert.match(ui,/value=\{eraserMode\} onChange=\{event=>setEraserMode/);
+ assert.match(ui,/eraserMode==="lasso"&&path\.length>=3/);
+ assert.match(ui,/item=>item\.kind!=="draw"\|\|item\.locked\|\|!annotationIntersectsSelection\(item,path\)/);
+ assert.match(ui,/tactical objects were protected/);
+ assert.match(ui,/eraserPointsRef\.current=\[\];setSelectionLasso\(\)/);
+ assert.match(css,/\.strat-eraser-mode/);
+});
