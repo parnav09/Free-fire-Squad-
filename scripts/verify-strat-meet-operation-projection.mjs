@@ -82,11 +82,13 @@ test("retry jitter never exceeds the configured hard cap",()=>{
  assert.equal(retryDelayMs(99,()=>1),30000);
 });
 
-test("removed optional object fields become valid null patches",()=>{
+test("removed optional object fields are explicitly unset in reversible patches",()=>{
  const before=[{id:"a",label:"A",groupId:"g"}],after=[{id:"a",label:"A"}];
- const pending=diffBoardObjects(before,after,{a:1},{sessionId:"s",actorId:"u",clientId:"c",firstClientSequence:1,boardGeneration:1,createdAt:1});
- assert.equal(pending[0].operation.payload.groupId,null);
- assert.equal("__unset" in pending[0].operation.payload,false);
+ const base=projectionFromSnapshot(before,0,1,{a:1});
+ const pending=diffBoardObjects(before,after,base.revisions,{sessionId:"s",actorId:"u",clientId:"c",firstClientSequence:1,boardGeneration:1,createdAt:1});
+ assert.deepEqual(pending[0].operation.payload.__unset,["groupId"]);
+ assert.deepEqual(pending[0].operation.history_before_payload,{groupId:"g"});
+ assert.equal("groupId" in applyOptimisticOperations(base,pending).objects[0],false);
 });
 
 test("newly created objects inserted at the front receive reorder operations",()=>{
