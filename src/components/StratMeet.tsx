@@ -1338,9 +1338,9 @@ export default function StratMeet({ teamId, userId, members, canEdit, isOwner, a
               onPointerUp={(event) => {
                 const box=selectionBoxRef.current;
                 if(box?.pointerId===event.pointerId){
-                  const rect=selectionBox;
                   const picked=annotationsRef.current.filter(item=>item.visible!==false&&item.x>=Math.min(box.startX,box.x)&&item.x<=Math.max(box.startX,box.x)&&item.y>=Math.min(box.startY,box.y)&&item.y<=Math.max(box.startY,box.y)).map(item=>item.id);
                   const ids=[...new Set([...box.baseIds,...picked])];selectionBoxRef.current=null;setSelectionBox(null);setSelectedIds(ids);setSelectedId(ids.at(-1)??null);
+                  if(focusPressStartRef.current?.pointerId===event.pointerId){focusPressStartRef.current=null;if(focusPressTimerRef.current)window.clearTimeout(focusPressTimerRef.current);focusPressTimerRef.current=undefined;}
                   pointersRef.current.delete(event.pointerId);touchTapRef.current=null;pinchRef.current=null;panRef.current=null;return;
                 }
                 if(vertexDragRef.current?.pointerId===event.pointerId){vertexDragRef.current=null;return;}
