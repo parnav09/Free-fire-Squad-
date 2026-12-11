@@ -782,10 +782,27 @@ export default function StratMeet({ teamId, userId, members, canEdit, isOwner, a
     for (const item of annotations) {
       const x = item.x * canvas.width;
       const y = item.y * canvas.height;
-      if (item.kind === "image" && item.imageData) {
+      if (item.kind === "image") {
+        let imageSource=item.imageData??(item.asset_path?imageAssetUrls[item.asset_path]??"": "");
+        if(!imageSource&&item.asset_path){
+          if(!supabase){setStatus("Supabase is unavailable, so the shared image cannot be loaded for export. Your board is unchanged.");return;}
+          const client=supabase;
+          const {data,error}=await client.storage.from("strat-meet-assets").createSignedUrl(item.asset_path,86400);
+          if(error||!data?.signedUrl){setStatus("A shared image could not be loaded for export. Your board is unchanged; reconnect and retry.");return;}
+          imageSource=data.signedUrl;
+          setImageAssetUrls(current=>({...current,[item.asset_path!]:imageSource}));
+        }
+        if(!imageSource){setStatus("An image on this board has no usable source. Export was stopped; your board is unchanged.");return;}
         const image = new Image();
-        image.src = item.imageData??(item.asset_path?imageAssetUrls[item.asset_path]??"": "");
-        if (!image.complete) await new Promise<void>((resolve,reject)=>{ image.onload=()=>resolve(); image.onerror=()=>reject(new Error("An image could not be exported.")); });
+        image.crossOrigin="anonymous";
+        image.src=imageSource;
+        try{
+          await image.decode();
+        }catch{
+          setStatus("A board image could not be decoded for export. No image was silently omitted; your board is unchanged.");
+          return;
+        }
+        if(!image.naturalWidth||!image.naturalHeight){setStatus("A board image is unavailable for export. Your board is unchanged; retry after reconnecting.");return;}
         const width = canvas.width * .12 * (item.size ?? 1);
         const height = width * image.naturalHeight / Math.max(1,image.naturalWidth);
         context.save();
@@ -957,7 +974,7 @@ export default function StratMeet({ teamId, userId, members, canEdit, isOwner, a
     setStatus(outputCanvas===canvas
       ? "PNG download handoff started. Check Downloads; Gallery saving is not confirmed."
       : "Compressed PNG download handoff started after a full-size export check. Check Downloads; Gallery saving is not confirmed.");
-  }, [annotations, map]);
+  }, [annotations, map, imageAssetUrls]);
 
   useEffect(() => {
     if (!playerLabelVisibleId) return;
