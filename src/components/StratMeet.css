@@ -736,3 +736,10 @@ button.strat-mode-card:hover { border-color: rgba(112,216,237,.62); transform: t
 .strat-focus-coach{z-index:111}
 @keyframes strat-focus-coach-pulse{0%{transform:scale(.7);opacity:.8}100%{transform:scale(1.75);opacity:0}}
 @media(prefers-reduced-motion:reduce){.strat-focus-coach-demo::before,.strat-focus-coach-demo::after{animation:none;opacity:.35;transform:scale(1.2)}}
+.strat-ended-board-banner{display:flex;align-items:center;justify-content:space-between;gap:12px;margin:10px 0;padding:12px 14px;border:1px solid rgba(114,216,238,.28);border-radius:12px;background:linear-gradient(110deg,rgba(114,216,238,.11),rgba(9,16,29,.94) 62%);box-shadow:0 8px 24px rgba(0,0,0,.2)}
+.strat-ended-board-banner>div{display:grid;gap:4px;min-width:0}
+.strat-ended-board-banner strong{color:#a9edfb;font-size:10px;font-weight:900;letter-spacing:.12em}
+.strat-ended-board-banner span{color:#b6c5d8;font-size:11px;line-height:1.45}
+.strat-ended-board-banner button{flex:0 0 auto;min-height:40px;padding:8px 12px;border:1px solid rgba(114,216,238,.32);border-radius:8px;background:rgba(114,216,238,.08);color:#c5f3fb;font-size:10px;font-weight:800}
+.strat-ended-board-banner button:focus-visible{outline:2px solid #72d8ee;outline-offset:3px}
+@media(max-width:520px){.strat-ended-board-banner{align-items:flex-start;flex-direction:column}.strat-ended-board-banner button{width:100%;min-height:44px}}
