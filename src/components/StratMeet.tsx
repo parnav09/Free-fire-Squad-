@@ -1869,7 +1869,7 @@ export default function StratMeet({ teamId, userId, members, canEdit, isOwner, a
                 ))}
                 {ephemeralEvents.filter(event=>event.event_type==="cursor"||event.event_type==="focus").map(event=>{
                   const hue=livePointerHueByActor.get(event.actor_id)??stableParticipantHue(event.actor_id||event.user_id);
-                  return <div key={event.event_id} className={"strat-live-pointer strat-live-pointer-"+event.event_type} style={{left:String(event.x*100)+"%",top:String(event.y*100)+"%",borderColor:"hsl("+hue+" 86% 68%)",color:"hsl("+hue+" 86% 74%)"}} aria-label={event.display_name+" shared "+event.event_type}>
+                  return <div key={event.event_id} className={"strat-live-pointer strat-live-pointer-"+event.event_type} style={{left:String(event.x*100)+"%",top:String(event.y*100)+"%",transform:"translate3d(-50%,-50%,0) scale("+String(event.event_type==="cursor"?1/Math.max(1,zoom):1)+")",borderColor:"hsl("+hue+" 86% 68%)",color:"hsl("+hue+" 86% 74%)"}} aria-label={event.display_name+" shared "+event.event_type}>
                     {event.event_type==="cursor"?<svg className="strat-live-cursor-glyph" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 1v6M12 17v6M1 12h6M17 12h6"/></svg>:<span className="strat-live-focus-ring"/>}
                     <span className="strat-live-pointer-name">{event.player_number?"P"+event.player_number+" · ":""}{event.display_name}</span>
                     {event.event_type==="focus"&&<button type="button" className="strat-live-pointer-dismiss" aria-label={"Dismiss "+event.display_name+" focus marker"} onClick={()=>setEphemeralEvents(current=>current.filter(row=>row.event_id!==event.event_id))}>×</button>}
