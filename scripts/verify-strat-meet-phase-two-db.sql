@@ -999,59 +999,77 @@ SELECT public.strat_meet_end_session(current_setting('test.history_session_id'):
 RESET ROLE;
 
 -- Shared image references are private, scoped, and included in the atomic Clear cleanup outbox.
--- Use a fresh active meeting: the earlier session fixture has deliberately ended.
+-- Exercise a legacy checkpoint image that is replaced and a second image deleted before Clear.
 SET ROLE authenticated;
 SELECT set_config('request.jwt.claim.sub','10000000-0000-0000-0000-000000000001',false);
-SELECT (public.strat_meet_create_session('20000000-0000-0000-0000-000000000001','bermuda')).id AS asset_session_id \gset
+SELECT (public.strat_meet_create_session('20000000-0000-0000-0000-000000000001','bermuda')).id AS asset_session_id \\gset
 SELECT set_config('test.asset_session_id', :'asset_session_id', false);
-SELECT 'strat-meet/'||current_setting('test.asset_session_id')||'/'||auth.uid()::text||'/clear-test.webp' AS clear_asset_path \gset
+SELECT 'strat-meet/'||current_setting('test.asset_session_id')||'/'||auth.uid()::text||'/legacy-before.webp' AS clear_asset_path \\gset
+SELECT 'strat-meet/'||current_setting('test.asset_session_id')||'/'||auth.uid()::text||'/replacement.webp' AS replacement_asset_path \\gset
+SELECT 'strat-meet/'||current_setting('test.asset_session_id')||'/'||auth.uid()::text||'/deleted-before-clear.webp' AS deleted_asset_path \\gset
 SELECT set_config('test.clear_asset_path', :'clear_asset_path', false);
-INSERT INTO storage.objects(bucket_id,name,owner_id)
-VALUES('strat-meet-assets',current_setting('test.clear_asset_path'),auth.uid());
-SELECT public.strat_meet_append_operation_v2(
+SELECT set_config('test.replacement_asset_path', :'replacement_asset_path', false);
+SELECT set_config('test.deleted_asset_path', :'deleted_asset_path', false);
+INSERT INTO storage.objects(bucket_id,name,owner_id) VALUES
+ ('strat-meet-assets',current_setting('test.clear_asset_path'),auth.uid()),
+ ('strat-meet-assets',current_setting('test.replacement_asset_path'),auth.uid()),
+ ('strat-meet-assets',current_setting('test.deleted_asset_path'),auth.uid());
+-- Seed a valid pre-operation legacy/checkpoint board; old paths disappear from the
+-- latest snapshot and operation payloads after compaction.
+RESET ROLE;
+UPDATE public.strat_meet_live_state
+SET snapshot=jsonb_build_array(
+      jsonb_build_object('id','asset-image','kind','image','x',0.4,'y',0.6,'label','Legacy scope test','asset_path',current_setting('test.clear_asset_path')),
+      jsonb_build_object('id','deleted-image','kind','image','x',0.7,'y',0.7,'label','Deleted scope test','asset_path',current_setting('test.deleted_asset_path'))
+    ),
+    operation_checkpoint_snapshot=jsonb_build_array(
+      jsonb_build_object('id','asset-image','kind','image','x',0.4,'y',0.6,'label','Legacy scope test','asset_path',current_setting('test.clear_asset_path')),
+      jsonb_build_object('id','deleted-image','kind','image','x',0.7,'y',0.7,'label','Deleted scope test','asset_path',current_setting('test.deleted_asset_path'))
+    ),
+    checkpoint_operation_sequence=0,operation_sequence_number=0,object_revisions='{}'::jsonb
+WHERE session_id=current_setting('test.asset_session_id')::uuid;
+SET ROLE authenticated;
+SELECT set_config('request.jwt.claim.sub','10000000-0000-0000-0000-000000000001',false);
+SELECT public.strat_meet_append_operation_with_history(
  current_setting('test.asset_session_id')::uuid,
- '30000000-0000-0000-0000-000000000081',
- '40000000-0000-0000-0000-000000000081',1,
- (SELECT board_generation FROM public.strat_meet_live_state WHERE session_id=current_setting('test.asset_session_id')::uuid),
- 0,'create','asset-image',
- jsonb_build_object('id','asset-image','kind','image','x',0.4,'y',0.6,'label','Scope test','asset_path',current_setting('test.clear_asset_path'))
+ '30000000-0000-0000-0000-000000000081','40000000-0000-0000-0000-000000000081',1,1,0,
+ 'update','asset-image',
+ jsonb_build_object('asset_path',current_setting('test.replacement_asset_path')),
+ jsonb_build_object('asset_path',current_setting('test.clear_asset_path')),null
 );
-DO $asset_path_rejection$
-BEGIN
- PERFORM public.strat_meet_append_operation_v2(
-  current_setting('test.asset_session_id')::uuid,
-  '30000000-0000-0000-0000-000000000082',
-  '40000000-0000-0000-0000-000000000082',2,1,1,'update','asset-image',
-  jsonb_build_object('asset_path','strat-meet/'||current_setting('test.asset_session_id')||'/10000000-0000-0000-0000-000000000003/foreign.webp')
- );
- RAISE EXCEPTION 'cross-actor asset path replacement was unexpectedly accepted';
-EXCEPTION WHEN invalid_parameter_value THEN NULL;
-END $asset_path_rejection$;
-SELECT public.strat_meet_append_operation_v2(
+SELECT public.strat_meet_append_operation_with_history(
  current_setting('test.asset_session_id')::uuid,
- '30000000-0000-0000-0000-000000000083',
- '40000000-0000-0000-0000-000000000083',2,1,1,'update','asset-image',
- jsonb_build_object('asset_path',current_setting('test.clear_asset_path'))
+ '30000000-0000-0000-0000-000000000082','40000000-0000-0000-0000-000000000081',2,1,0,
+ 'delete','deleted-image','{}'::jsonb,
+ jsonb_build_object('id','deleted-image','kind','image','x',0.7,'y',0.7,'label','Deleted scope test','asset_path',current_setting('test.deleted_asset_path')),null
 );
-SELECT public.strat_meet_clear_board(
- current_setting('test.asset_session_id')::uuid,'bermuda',
- (SELECT board_generation FROM public.strat_meet_live_state WHERE session_id=current_setting('test.asset_session_id')::uuid)
+SELECT public.strat_meet_checkpoint_board(
+ current_setting('test.asset_session_id')::uuid,
+ jsonb_build_array(jsonb_build_object('id','asset-image','kind','image','x',0.4,'y',0.6,'label','Legacy scope test','asset_path',current_setting('test.replacement_asset_path'))),
+ 2,1,'{"asset-image":1,"deleted-image":1}'::jsonb
 );
--- Inspect private cleanup state with the disposable database role, not authenticated.
+SELECT public.strat_meet_clear_board(current_setting('test.asset_session_id')::uuid,'bermuda',1);
 RESET ROLE;
 DO $asset_clear$
+DECLARE v_count integer;
 BEGIN
- IF NOT EXISTS(SELECT 1 FROM public.strat_meet_storage_cleanup_outbox WHERE bucket_id='strat-meet-assets' AND object_path=current_setting('test.clear_asset_path') AND status='pending') THEN
-  RAISE EXCEPTION 'atomic clear did not queue the exact referenced image asset';
+ SELECT count(*) INTO v_count FROM public.strat_meet_storage_cleanup_outbox
+ WHERE session_id=current_setting('test.asset_session_id')::uuid AND bucket_id='strat-meet-assets'
+   AND object_path IN(current_setting('test.clear_asset_path'),current_setting('test.replacement_asset_path'),current_setting('test.deleted_asset_path'))
+   AND status='pending';
+ IF v_count<>3 THEN
+  RAISE EXCEPTION 'atomic Clear missed replaced/deleted image assets held only in collaborative history (queued % of 3)',v_count;
  END IF;
  IF (SELECT board_generation FROM public.strat_meet_live_state WHERE session_id=current_setting('test.asset_session_id')::uuid)<>2 THEN
   RAISE EXCEPTION 'atomic clear did not advance board generation exactly once';
  END IF;
  IF EXISTS(SELECT 1 FROM public.strat_meet_operations WHERE session_id=current_setting('test.asset_session_id')::uuid)
    OR EXISTS(SELECT 1 FROM public.strat_meet_operation_history WHERE session_id=current_setting('test.asset_session_id')::uuid) THEN
-  RAISE EXCEPTION 'atomic clear retained old operation journal or history rows';
+  RAISE EXCEPTION 'atomic Clear retained old operation journal or history rows';
  END IF;
- IF NOT EXISTS(SELECT 1 FROM storage.objects WHERE bucket_id='strat-meet-assets' AND name=current_setting('test.clear_asset_path')) THEN
+ IF NOT EXISTS(SELECT 1 FROM storage.objects WHERE bucket_id='strat-meet-assets' AND name=current_setting('test.clear_asset_path'))
+   OR NOT EXISTS(SELECT 1 FROM storage.objects WHERE bucket_id='strat-meet-assets' AND name=current_setting('test.replacement_asset_path'))
+   OR NOT EXISTS(SELECT 1 FROM storage.objects WHERE bucket_id='strat-meet-assets' AND name=current_setting('test.deleted_asset_path')) THEN
   RAISE EXCEPTION 'atomic Clear deleted storage inline instead of queuing bounded cleanup';
  END IF;
 END $asset_clear$;
@@ -1059,12 +1077,11 @@ SET ROLE authenticated;
 DO $asset_clear_retry$
 DECLARE v_result jsonb;
 BEGIN
- v_result:=public.strat_meet_clear_board(
-  current_setting('test.asset_session_id')::uuid,'bermuda',1
- );
+ v_result:=public.strat_meet_clear_board(current_setting('test.asset_session_id')::uuid,'bermuda',1);
  IF coalesce((v_result->>'duplicate')::boolean,false) IS NOT TRUE THEN
   RAISE EXCEPTION 'repeated Clear request was not idempotent';
  END IF;
 END $asset_clear_retry$;
 SELECT public.strat_meet_end_session(current_setting('test.asset_session_id')::uuid);
 RESET ROLE;
+

@@ -67,6 +67,16 @@ begin
    union all
    select o.payload from public.strat_meet_operations o
     where o.session_id=p_session_id and o.board_generation=v_state.board_generation
+   union all
+   -- Preserve assets referenced only by authoritative before/after history patches.
+   -- This covers images replaced or deleted after the last checkpoint.
+   select h.before_payload from public.strat_meet_operation_history h
+    where h.session_id=p_session_id and h.board_generation=v_state.board_generation
+      and h.before_payload is not null
+   union all
+   select h.after_payload from public.strat_meet_operation_history h
+    where h.session_id=p_session_id and h.board_generation=v_state.board_generation
+      and h.after_payload is not null
   ) board_objects
   where coalesce(payload->>'asset_path',payload->>'storage_path') like 'strat-meet/'||p_session_id::text||'/%'
  ) paths
