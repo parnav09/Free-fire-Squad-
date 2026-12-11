@@ -701,13 +701,19 @@ export default function StratMeet({ teamId, userId, members, canEdit, isOwner, a
   }, [annotations, hydratedMapKey, map?.id, teamId, userId]);
 
   const openMap = useCallback((nextMap: StratMeetMap) => {
+    if(endedBoard&&endedBoard.session.map_id!==nextMap.id){
+      setEndedBoardDismissedId(endedBoard.session.id);
+      setEndedBoard(null);
+      liveMeetingTouchedRef.current=false;
+      setHydratedMapKey("");
+    }
     setMapImageReady(false);
     setMap(nextMap);
     setScreen("workstation");
     setTool("select");
     setSelectedId(null);setSelectedIds([]);
     undoStackRef.current=[];redoStackRef.current=[];
-  }, []);
+  }, [endedBoard?.session.id,endedBoard?.session.map_id]);
 
   const handleEndedBoardAvailable=useCallback((session:StratMeetSession,snapshot:unknown[])=>{
     const safeSnapshot=Array.isArray(snapshot)?snapshot.filter((item):item is Annotation=>!!item&&typeof item==="object"
