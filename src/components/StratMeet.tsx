@@ -687,14 +687,16 @@ export default function StratMeet({ teamId, userId, members, canEdit, isOwner, a
     if (routeDraft.length < 2) { setStatus("Add at least two route points."); return; }
     const route: Annotation = { id: makeId(), kind: "route", x: routeDraft[0].x, y: routeDraft[0].y, points: routeDraft, label: "Rotation", color: objectColor, width: strokeWidth, variant: routeStyle, dash: routeDash, arrowhead: routeArrow, layer: "Routes" };
     commitAnnotations((items) => [...items, route]); setSelectedId(route.id); setSelectedIds([route.id]); setRouteDraft([]); setTool("select"); setStatus("Route added.");
-  }, [routeDraft, objectColor, strokeWidth, routeStyle, routeDash, routeArrow]);
+    if(liveMeetingActive){const region=focusRegionForAnnotations([route]);if(region)sharedFocusPublisherRef.current?.(region);}
+  }, [routeDraft, objectColor, strokeWidth, routeStyle, routeDash, routeArrow, liveMeetingActive]);
 
   const finishPolygon = useCallback(() => {
     if (shapeDraft.length < 3) { setStatus("A polygon needs at least three vertices."); return; }
     const isZone = tool === "zone";
     const polygon: Annotation = { id: makeId(), kind: isZone ? "zone" : "shape", x: shapeDraft[0].x, y: shapeDraft[0].y, points: shapeDraft, shape: "polygon", variant: isZone ? zoneType : undefined, label: isZone ? zoneType.toUpperCase() : "Polygon", color: objectColor, fill: fillColor, opacity: .2, width: strokeWidth, layer: isZone ? "Zones" : "Shapes" };
     commitAnnotations((items) => [...items, polygon]); setSelectedId(polygon.id); setSelectedIds([polygon.id]); setShapeDraft([]); setTool("select"); setStatus(isZone ? "Tactical zone added." : "Polygon added.");
-  }, [shapeDraft, objectColor, fillColor, strokeWidth, tool, zoneType]);
+    if(liveMeetingActive){const region=focusRegionForAnnotations([polygon]);if(region)sharedFocusPublisherRef.current?.(region);}
+  }, [shapeDraft, objectColor, fillColor, strokeWidth, tool, zoneType, liveMeetingActive]);
 
   const groupSelected = () => { if (selectedIds.length < 2) return; const groupId=makeId(); commitAnnotations((items)=>items.map((item)=>selectedIds.includes(item.id)&&!item.locked?{...item,groupId}:item)); setStatus("Selected objects grouped."); };
   const ungroupSelected = () => { const groups=new Set(annotations.filter((item)=>selectedIds.includes(item.id)&&item.groupId&&!item.locked).map((item)=>item.groupId)); if(!groups.size)return; commitAnnotations((items)=>items.map((item)=>groups.has(item.groupId)&&!item.locked?{...item,groupId:undefined}:item)); setStatus("Unlocked group members released."); };
