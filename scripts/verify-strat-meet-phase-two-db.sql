@@ -49,7 +49,7 @@ BEGIN
  EXCEPTION WHEN insufficient_privilege THEN NULL;
  END;
  BEGIN
-  DELETE FROM storage.objects WHERE bucket_id='strat-meet-assets' AND name=:'asset_path';
+  DELETE FROM storage.objects WHERE bucket_id='strat-meet-assets' AND name=current_setting('test.asset_path');
   RAISE EXCEPTION 'viewer unexpectedly deleted a shared asset';
  EXCEPTION WHEN insufficient_privilege THEN NULL;
  END;
