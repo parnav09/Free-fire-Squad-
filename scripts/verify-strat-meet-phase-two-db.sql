@@ -606,6 +606,34 @@ BEGIN
     RAISE EXCEPTION 'presenter failover did not transfer control to the eligible Owner';
   END IF;
 END $verify$;
+-- Atomic Owner-only shared Clear: generation, snapshot, journal and history transition together.
+SELECT set_config('request.jwt.claim.sub','10000000-0000-0000-0000-000000000002',false);
+DO $verify$
+BEGIN
+  PERFORM public.strat_meet_clear_board(current_setting('test.selected_session_id')::uuid,'bermuda',2);
+  RAISE EXCEPTION 'assigned IGL unexpectedly cleared the shared board';
+EXCEPTION WHEN insufficient_privilege THEN NULL;
+END $verify$;
+SELECT set_config('request.jwt.claim.sub','10000000-0000-0000-0000-000000000001',false);
+SELECT public.strat_meet_clear_board(current_setting('test.selected_session_id')::uuid,'bermuda',2);
+DO $verify$
+DECLARE v_generation bigint;v_sequence bigint;v_snapshot jsonb;v_ops integer;v_history integer;
+BEGIN
+ SELECT board_generation,sequence_number,snapshot INTO v_generation,v_sequence,v_snapshot
+ FROM public.strat_meet_live_state WHERE session_id=current_setting('test.selected_session_id')::uuid;
+ SELECT count(*) INTO v_ops FROM public.strat_meet_operations WHERE session_id=current_setting('test.selected_session_id')::uuid;
+ SELECT count(*) INTO v_history FROM public.strat_meet_operation_history WHERE session_id=current_setting('test.selected_session_id')::uuid;
+ IF v_generation<>3 OR v_snapshot<>'[]'::jsonb OR v_ops<>0 OR v_history<>0 THEN
+  RAISE EXCEPTION 'Atomic Clear did not advance generation and remove shared state';
+ END IF;
+ IF v_sequence<1 THEN RAISE EXCEPTION 'Atomic Clear did not return a server sequence checkpoint'; END IF;
+END $verify$;
+DO $verify$
+BEGIN
+ PERFORM public.strat_meet_clear_board(current_setting('test.selected_session_id')::uuid,'bermuda',2);
+ RAISE EXCEPTION 'stale-generation Clear unexpectedly succeeded';
+EXCEPTION WHEN serialization_failure THEN NULL;
+END $verify$;
 SELECT public.strat_meet_end_session(current_setting('test.selected_session_id')::uuid);
 
 

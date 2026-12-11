@@ -136,7 +136,9 @@ export default function StratMeet({ teamId, userId, members, canEdit, isOwner, a
   const [offset, setOffset] = useState({ x: 0, y: 0 });
   const [status, setStatus] = useState("");
   const [clearConfirmOpen, setClearConfirmOpen] = useState(false);
-  const [contextMenu,setContextMenu]=useState<{left:number;top:number;mapX:number;mapY:number;targetId:string|null}|null>(null);
+  const clearSharedBoardRef=useRef<(()=>Promise<void>)|null>(null);
+  const registerClearSharedBoard=useCallback((clear:(()=>Promise<void>)|null)=>{clearSharedBoardRef.current=clear;},[]);
+  const [contextMenu,setContextMenu=useState<{left:number;top:number;mapX:number;mapY:number;targetId:string|null}|null>(null);
   const [mapImageReady, setMapImageReady] = useState(false);
   const [playerLabelVisibleId, setPlayerLabelVisibleId] = useState<string | null>(null);
   const [liveMeetingActive, setLiveMeetingActive] = useState(false);
@@ -843,10 +845,16 @@ export default function StratMeet({ teamId, userId, members, canEdit, isOwner, a
     };
   },[annotations,selected,selectedIds,canEditCanvas]);
 
-  const clearCurrentMap = () => {
+  const clearCurrentMap = async() => {
     if (!canEditCanvas) return;
+    if(liveMeetingActive){
+      if(!isOwner||!clearSharedBoardRef.current){setStatus("Only the Team Owner can clear the shared board.");return;}
+      try{await clearSharedBoardRef.current();setSelectedId(null);setSelectedIds([]);setClearConfirmOpen(false);}
+      catch(error){setStatus(error instanceof Error?error.message:"The shared board could not be cleared.");}
+      return;
+    }
     const lockedCount=annotations.filter(item=>item.locked).length;
-    commitAnnotations((current) => current.filter(item=>item.locked));
+    commitAnnotations((current) => current.filter((item) => item.locked));
     setSelectedId(null);setSelectedIds([]);
     setClearConfirmOpen(false);
     setStatus(lockedCount? `Unlocked objects cleared. ${lockedCount} locked objects were preserved.` : "This map is clear. The change will be saved automatically.");
@@ -932,7 +940,7 @@ export default function StratMeet({ teamId, userId, members, canEdit, isOwner, a
         </div>
         <div className="strat-workstation-actions">
           <span className="strat-save-state"><i/>{liveMeetingActive?"Live board":"Cloud + offline autosave"}</span>
-          {canEditCanvas && <button className="strat-clear-button" type="button" onClick={() => setClearConfirmOpen(true)}>Clear Map</button>}
+          {canEditCanvas && (!liveMeetingActive||isOwner) && <button className="strat-clear-button" type="button" onClick={() => setClearConfirmOpen(true)}>{liveMeetingActive?"Clear Board":"Clear Map"}</button>}
           {!liveMeetingActive || canEditLiveBoard ? <button className="strat-export-button" type="button" onClick={() => void exportPng()}><span className="strat-icon-export" aria-hidden="true" />Export PNG</button> : null}
         </div>
       </header>
@@ -947,6 +955,7 @@ export default function StratMeet({ teamId, userId, members, canEdit, isOwner, a
         onEphemeralEventsChange={setEphemeralEvents}
         onRegisterEphemeralPublisher={registerEphemeralPublisher}
         onRegisterHistoryActions={registerHistoryActions}
+        onRegisterClearBoard={registerClearSharedBoard}
         onOpenMap={(mapId)=>{const target=STRAT_MEET_MAPS.find((item)=>item.id===mapId);if(target)openMap(target);}}
         mapId={map.id}
         members={members}
@@ -1306,7 +1315,7 @@ export default function StratMeet({ teamId, userId, members, canEdit, isOwner, a
           <div className="strat-panel-foot"><span>{annotations.length} items</span><span>Saved on this device</span></div>
         </aside>
       </div>
-      {clearConfirmOpen && <div className="strat-confirm-backdrop" role="presentation" onMouseDown={(event) => { if (event.target === event.currentTarget) setClearConfirmOpen(false); }}><section className="strat-confirm-dialog" role="dialog" aria-modal="true" aria-labelledby="strat-clear-title"><span className="strat-confirm-kicker">MAP RESET</span><h3 id="strat-clear-title">Clear {map.name}?</h3><p>This removes the annotations on this map only. Your other maps and their saved discussions stay untouched.</p><div className="strat-confirm-actions"><button type="button" className="strat-confirm-cancel" onClick={() => setClearConfirmOpen(false)}>Cancel</button><button type="button" className="strat-confirm-danger" onClick={clearCurrentMap}>Clear Map</button></div></section></div>}
+      {clearConfirmOpen && <div className="strat-confirm-backdrop" role="presentation" onMouseDown={(event) => { if (event.target === event.currentTarget) setClearConfirmOpen(false); }}><section className="strat-confirm-dialog" role="dialog" aria-modal="true" aria-labelledby="strat-clear-title"><span className="strat-confirm-kicker">MAP RESET</span><h3 id="strat-clear-title">{liveMeetingActive?"Clear shared board?":"Clear "+map.name+"?"}</h3><p>{liveMeetingActive?"This advances the shared board generation for every participant. Old offline edits will not replay. Your personal drafts and reference data remain untouched.":"This removes the annotations on this map only. Your other maps and their saved discussions stay untouched."}</p><div className="strat-confirm-actions"><button type="button" className="strat-confirm-cancel" onClick={() => setClearConfirmOpen(false)}>Cancel</button><button type="button" className="strat-confirm-danger" onClick={() => void clearCurrentMap()}>{liveMeetingActive?"Clear Board":"Clear Map"}</button></div></section></div>}
       <div className="strat-mobile-tools" aria-label="Primary map tools">
         {(["select", "pan", "pin", "player", "route", "text"] as Tool[]).map((item) => <button type="button" key={item} className={tool === item ? "active" : ""} onClick={() => { setTool(item); setMoreToolsOpen(false); }}><StratToolIcon tool={item} /><small>{item}</small></button>)}
         <button type="button" className={moreToolsOpen ? "active" : ""} aria-expanded={moreToolsOpen} onClick={() => setMoreToolsOpen((open) => !open)}><StratMoreGlyph /><small>More</small></button>

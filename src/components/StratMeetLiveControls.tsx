@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { supabase } from "../lib/supabase/client";
 import {
-  appendStratMeetOperation, appendStratMeetOperationWithHistory, loadStratMeetHistoryStatus, performStratMeetHistoryAction, broadcastStratMeetBoard, broadcastStratMeetOperation, broadcastStratMeetAccessChange, broadcastStratMeetEphemeral, canEditStratMeetBoard, listStratMeetToolAccess, setStratMeetToolAccess, checkpointStratMeetBoard, commitStratMeetBoard, commitStratMeetCamera, createStratMeet, createStratMeetChannel,
+  appendStratMeetOperation, appendStratMeetOperationWithHistory, clearStratMeetBoard, loadStratMeetHistoryStatus, performStratMeetHistoryAction, broadcastStratMeetBoard, broadcastStratMeetOperation, broadcastStratMeetAccessChange, broadcastStratMeetEphemeral, canEditStratMeetBoard, listStratMeetToolAccess, setStratMeetToolAccess, checkpointStratMeetBoard, commitStratMeetBoard, commitStratMeetCamera, createStratMeet, createStratMeetChannel,
   endStratMeet, failoverStratMeetToSelf, heartbeatStratMeet, loadActiveStratMeet, loadStratMeetState,
   takeoverStratMeet, assignStratMeetPresenter, requestStratMeetPresenterAccess, resolveStratMeetPresenterRequest,
   findAcceptedStratMeetOperations, loadStratMeetOperations, trackStratMeetPresence, type StratMeetAccessEvent, type StratMeetBoardEvent, type StratMeetEphemeralDraft, type StratMeetEphemeralEvent, type StratMeetHandoverRequest, type StratMeetOperation, type StratMeetToolAccessGrant,
@@ -22,6 +22,7 @@ type Props = {
   onEphemeralEventsChange: (events:StratMeetEphemeralEvent[])=>void;
   onRegisterEphemeralPublisher: (publish:(event:StratMeetEphemeralDraft)=>void)=>void;
   onRegisterHistoryActions: (actions:{undo:()=>void;redo:()=>void}|null)=>void;
+  onRegisterClearBoard: (clear:(()=>Promise<void>)|null)=>void;
   onOpenMap: (mapId: string) => void;
   mapId: string;
   members: Member[];
@@ -32,7 +33,7 @@ type Props = {
 };
 
 export default function StratMeetLiveControls(props: Props) {
-  const { teamId,userId,displayName,isOwner,assignedIglId,canPresent,onBoardAccessStateChange,onEphemeralEventsChange,onRegisterEphemeralPublisher,onRegisterHistoryActions,onOpenMap,mapId,members,annotations,onAnnotationsChange,camera,onCameraChange }=props;
+  const { teamId,userId,displayName,isOwner,assignedIglId,canPresent,onBoardAccessStateChange,onEphemeralEventsChange,onRegisterEphemeralPublisher,onRegisterHistoryActions,onRegisterClearBoard,onOpenMap,mapId,members,annotations,onAnnotationsChange,camera,onCameraChange }=props;
   const onAnnotationsChangeRef=useRef(onAnnotationsChange);
   useEffect(()=>{onAnnotationsChangeRef.current=onAnnotationsChange;},[onAnnotationsChange]);
   const [session,setSession]=useState<StratMeetSession|null>(null);
@@ -51,6 +52,7 @@ export default function StratMeetLiveControls(props: Props) {
   const [operationConflict,setOperationConflict]=useState(false);
   const operationConflictRef=useRef(false);
   useEffect(()=>{operationConflictRef.current=operationConflict;},[operationConflict]);
+  useEffect(()=>{onRegisterClearBoard(clearSharedBoard);return()=>onRegisterClearBoard(null);},[onRegisterClearBoard,clearSharedBoard]);
   const [clockNow,setClockNow]=useState(Date.now());
   const [selectedPresenterId,setSelectedPresenterId]=useState(userId);
   const [toolAccessGrants,setToolAccessGrants]=useState<StratMeetToolAccessGrant[]>([]);
@@ -87,6 +89,32 @@ export default function StratMeetLiveControls(props: Props) {
 
   const isPresenter=session?.current_presenter_id===userId;
   const isController=isOwner||userId===assignedIglId;
+  const clearSharedBoard=useCallback(async()=>{
+    if(!supabase||!session||!isOwner)throw new Error("Only the Team Owner can clear the shared board.");
+    if(connectionRef.current!=="online")throw new Error("Reconnect before clearing the shared board.");
+    if(pendingOperationsRef.current.length||operationSyncBusyRef.current)throw new Error("Wait for pending edits to sync before clearing the board.");
+    const expectedGeneration=boardGenerationRef.current;
+    await clearStratMeetBoard(supabase,session.id,session.map_id,expectedGeneration);
+    const state=await loadStratMeetState(supabase,session.id);
+    const generation=Number(state.board_generation)||expectedGeneration+1;
+    const checkpoint=Number(state.checkpoint_operation_sequence)||0;
+    const projection=projectionFromSnapshot(state.operation_checkpoint_snapshot??state.snapshot,checkpoint,generation,state.object_revisions??{});
+    boardGenerationRef.current=generation;checkpointSequenceRef.current=checkpoint;
+    checkpointSnapshotSequenceRef.current=Number(state.checkpoint_snapshot_sequence_number)||Number(state.sequence_number)||0;
+    sequenceRef.current=Number(state.sequence_number)||sequenceRef.current;
+    confirmedProjectionRef.current=projection;visibleProjectionRef.current=projection;
+    pendingOperationsRef.current=[];setPendingOperationCount(0);
+    operationConflictRef.current=false;setOperationConflict(false);setOperationReady(true);setReadySessionId(session.id);
+    lastRemoteRef.current="[]";
+    try{window.localStorage.removeItem(operationStorageKey);window.localStorage.removeItem(recoveryStorageKey);}catch{}
+    onAnnotationsChangeRef.current([]);
+    setHistoryStatus({can_undo:false,undo_op_id:null,can_redo:false,redo_op_id:null});
+    if(channelRef.current&&connectionRef.current==="online"){
+      try{await broadcastStratMeetBoard(channelRef.current,{session_id:session.id,event_id:crypto.randomUUID(),actor_id:userId,sequence_number:sequenceRef.current,event_type:"snapshot",snapshot:[],sent_at:new Date().toISOString()});}
+      catch{setNotice("Board cleared on the server. Other participants will receive the new generation when they reconnect.");}
+    }
+    setNotice("Shared board cleared by Owner. Old-generation operations can no longer replay.");
+  },[session?.id,session?.map_id,isOwner,userId,operationStorageKey,recoveryStorageKey]);
   const canEditBoard=!!session&&session.map_id===mapId&&boardEditAllowed;
   const presenterLeaseExpired=!!session&&new Date(session.presenter_lease_expires_at).getTime()<=clockNow;
   useEffect(()=>{

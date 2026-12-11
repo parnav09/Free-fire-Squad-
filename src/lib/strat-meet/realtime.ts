@@ -165,6 +165,24 @@ export async function commitStratMeetFocus(
   return unwrap({data:data as StratMeetLiveState|null,error});
 }
 
+export async function clearStratMeetBoard(
+  client: SupabaseClient,
+  sessionId: string,
+  mapId: string,
+  expectedGeneration: number,
+): Promise<{board_generation:number;sequence_number:number;cleanup_items_queued:number}> {
+  const { data, error } = await client.rpc("strat_meet_clear_board", {
+    p_session_id: sessionId,
+    p_map_id: mapId,
+    p_expected_generation: expectedGeneration,
+  });
+  if (error) throw new Error(error.message);
+  if (!data || typeof data !== "object" || !("board_generation" in data) || !("sequence_number" in data)) {
+    throw new Error("Board clear returned an invalid server acknowledgement.");
+  }
+  return data as {board_generation:number;sequence_number:number;cleanup_items_queued:number};
+}
+
 export async function commitStratMeetCamera(
   client: SupabaseClient,
   sessionId: string,
