@@ -75,7 +75,7 @@ export default function StratMeetLiveControls(props: Props) {
   const focusSequenceRef=useRef(0);
   const focusPreviewTimerRef=useRef<number|undefined>(undefined);
   const focusCommitTimerRef=useRef<number|undefined>(undefined);
-  const latestFocusPreviewRef=useRef<{sessionId:string;region:{x:number;y:number;width:number;height:number}}|null>(null);
+  const latestFocusPreviewRef=useRef<{sessionId:string;region:{x:number;y:number;width:number;height:number};requestedAt:number}|null>(null);
   const pendingFocusCommitRef=useRef<{sessionId:string;region:{x:number;y:number;width:number;height:number};client:NonNullable<typeof supabase>;actorId:string}|null>(null);
   const focusCommitBusyRef=useRef(false);
   const activeFocusSessionRef=useRef(session?.id??"");
@@ -160,7 +160,7 @@ export default function StratMeetLiveControls(props: Props) {
     if(!session||!canEditBoard||connection!=="online"||!channel)return;
     const now=Date.now();
     if(draft.event_type==="cursor"&&now-lastEphemeralPublishRef.current<90)return;
-    if(draft.event_type==="preview"&&now-lastPreviewPublishRef.current<50)return;
+    if(draft.event_type==="preview"&&now-lastPreviewPublishRef.current<50){incrementStratMeetCounter("shared_focus_preview_rate_drops");return;}
     if(draft.event_type==="object-preview"&&now-lastObjectPreviewPublishRef.current<50)return;
     if(draft.event_type==="cursor")lastEphemeralPublishRef.current=now;
     if(draft.event_type==="preview")lastPreviewPublishRef.current=now;
@@ -172,6 +172,7 @@ export default function StratMeetLiveControls(props: Props) {
       event_type:draft.event_type,intent:draft.intent,x:draft.x,y:draft.y,region:draft.region,object_id:draft.object_id?.slice(0,128),label:draft.label?.slice(0,80),
       sent_at:new Date(now).toISOString(),expires_at:new Date(now+(draft.event_type==="focus"?4500:draft.event_type==="object-preview"?700:2200)).toISOString()
     };
+    if(draft.event_type==="preview")incrementStratMeetCounter("shared_focus_preview_broadcasts");
     incrementStratMeetCounter("ephemeral_broadcasts");
     incrementStratMeetCounter("ephemeral_payload_bytes",new TextEncoder().encode(JSON.stringify(event)).length);
     void broadcastStratMeetEphemeral(channel,event).catch(()=>{});
@@ -374,7 +375,7 @@ export default function StratMeetLiveControls(props: Props) {
           cameraSequenceRef.current=Number(metadata.camera_sequence_number)||0;lastRemoteCameraRef.current=JSON.stringify(metadata.camera);onCameraChange(metadata.camera);
         }
         focusSequenceRef.current=Number(metadata.focus_sequence_number)||0;
-        if(metadata.focus_state?.region&&metadata.focus_state?.actor_id!==userId)onFollowFocus(metadata.focus_state.region,"settled-camera");
+        if(metadata.focus_state?.region&&metadata.focus_state?.actor_id!==userId){incrementStratMeetCounter("shared_focus_checkpoint_restores");onFollowFocus(metadata.focus_state.region,"settled-camera");}
         hydratedOnce=true;setHydrated(true);setReadySessionId(sessionId);
         void loadStratMeetHistoryStatus(client,sessionId).then(setHistoryStatus).catch(()=>setHistoryStatus({can_undo:false,undo_op_id:null,can_redo:false,redo_op_id:null}));
         if(hasStalePending||operationConflictRef.current)setOperationReady(false);else setOperationReady(true);
@@ -528,7 +529,14 @@ export default function StratMeetLiveControls(props: Props) {
           &&[region.x,region.y,region.width,region.height].every(Number.isFinite)
           &&region.x>=0&&region.y>=0&&region.width>0&&region.height>0
           &&region.x+region.width<=1.000001&&region.y+region.height<=1.000001;
-        if(valid){lastRemoteFocusAtRef.current=sentAt;onFollowFocus(region,event.intent==="settled-camera"?"settled-camera":"gesture");}
+        if(valid){
+          lastRemoteFocusAtRef.current=sentAt;
+          incrementStratMeetCounter("shared_focus_preview_received");
+          recordStratMeetMetric("shared_focus_presenter_to_follower_ms",Math.max(0,Date.now()-sentAt));
+          const receivedAt=performance.now();
+          onFollowFocus(region,event.intent==="settled-camera"?"settled-camera":"gesture");
+          requestAnimationFrame(()=>requestAnimationFrame(()=>recordStratMeetMetric("shared_focus_receive_to_frame_ms",performance.now()-receivedAt)));
+        }else incrementStratMeetCounter("shared_focus_preview_stale_drops");
       }
       setEphemeralEvents(current=>[...current.filter(row=>row.actor_id!==event.actor_id),event].slice(-12));
     },(event:StratMeetAccessEvent)=>{
@@ -678,6 +686,7 @@ export default function StratMeetLiveControls(props: Props) {
   activeFocusSessionRef.current=session?.id??"";
 
   const queueFocusCommit=useCallback((client:NonNullable<typeof supabase>,sessionId:string,actorId:string,region:{x:number;y:number;width:number;height:number})=>{
+    if(pendingFocusCommitRef.current||focusCommitBusyRef.current)incrementStratMeetCounter("shared_focus_commit_coalesced");
     pendingFocusCommitRef.current={sessionId,region,client,actorId};
     if(focusCommitBusyRef.current)return;
     focusCommitBusyRef.current=true;
@@ -692,7 +701,9 @@ export default function StratMeetLiveControls(props: Props) {
           let nextSequence=focusSequenceRef.current+1;
           for(let attempt=0;attempt<4&&!acceptedState;attempt++){
             try{
+              const commitStartedAt=performance.now();
               const state=await commitStratMeetFocus(pending.client,pending.sessionId,focus,nextSequence);
+              recordStratMeetMetric("shared_focus_commit_rpc_ms",performance.now()-commitStartedAt);
               const stateFocus=state.focus_state;
               const samePayload=!!stateFocus&&stateFocus.actor_id===pending.actorId&&stateFocus.sent_at===focus.sent_at
                 &&stateFocus.region.x===pending.region.x&&stateFocus.region.y===pending.region.y
@@ -707,6 +718,7 @@ export default function StratMeetLiveControls(props: Props) {
             }catch(error){
               const message=error instanceof Error?error.message:"Shared map focus could not be synchronized.";
               if(!message.includes("focus_sequence_conflict")){failedMessage=message;break;}
+              incrementStratMeetCounter("shared_focus_sequence_conflicts");
               let latestState;
               try{latestState=await loadStratMeetState(pending.client,pending.sessionId);}
               catch(loadError){failedMessage=loadError instanceof Error?loadError.message:"Shared focus sequence could not be refreshed.";break;}
@@ -721,6 +733,7 @@ export default function StratMeetLiveControls(props: Props) {
           }
           if(activeFocusSessionRef.current===pending.sessionId){
             focusSequenceRef.current=Number(acceptedState.focus_sequence_number)||nextSequence;
+            incrementStratMeetCounter("shared_focus_durable_commits");
             const centerX=pending.region.x+pending.region.width/2,centerY=pending.region.y+pending.region.height/2;
             publishEphemeralRef.current({event_type:"preview",intent:"settled-camera",x:centerX,y:centerY,region:pending.region});
           }
@@ -750,7 +763,7 @@ export default function StratMeetLiveControls(props: Props) {
     const region=getNormalizedViewport();
     if(!region||region.width<=0||region.height<=0)return;
     lastCameraForFocusRef.current=serialized;
-    latestFocusPreviewRef.current={sessionId,region};
+    latestFocusPreviewRef.current={sessionId,region,requestedAt:performance.now()};
 
     // Coalesce camera changes into a bounded ~16 Hz ephemeral preview stream.
     // Keep the timer alive across React camera renders; it always reads the latest region.
@@ -759,10 +772,11 @@ export default function StratMeetLiveControls(props: Props) {
         focusPreviewTimerRef.current=undefined;
         const latest=latestFocusPreviewRef.current;
         if(!latest||latest.sessionId!==sessionId)return;
+        recordStratMeetMetric("shared_focus_input_to_preview_ms",Math.max(0,performance.now()-latest.requestedAt));
         const centerX=latest.region.x+latest.region.width/2,centerY=latest.region.y+latest.region.height/2;
         publishEphemeralRef.current({event_type:"preview",intent:"gesture",x:centerX,y:centerY,region:latest.region});
       },60);
-    }
+    }else incrementStratMeetCounter("shared_focus_preview_coalesced");
 
     // Persist only the final settled viewport; previews never write to Postgres.
     if(focusCommitTimerRef.current)window.clearTimeout(focusCommitTimerRef.current);
