@@ -35,6 +35,7 @@ test("sample retention is bounded to the most recent 512 measurements", () => {
 test("live board records input, server, remote, reconnect, replay and load metrics", async () => {
   const live = await readFile(new URL("../src/components/StratMeetLiveControls.tsx", import.meta.url), "utf8");
   const board = await readFile(new URL("../src/components/StratMeet.tsx", import.meta.url), "utf8");
+  const realtime = await readFile(new URL("../src/lib/strat-meet/realtime.ts", import.meta.url), "utf8");
   for (const metric of ["operation_rpc_ms", "sender_action_to_server_ack_ms", "remote_event_to_projection_ms", "server_accepted_to_remote_projection_ms", "realtime_reconnect_ms", "replay_duration_ms", "pending_queue_depth", "checkpoint_rpc_ms", "operations_per_batch"]) {
     assert.ok(live.includes(metric), "missing live collaboration metric: " + metric);
   }
