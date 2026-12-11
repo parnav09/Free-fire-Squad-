@@ -14,7 +14,9 @@ export type StratMeetMetricName =
   | "shared_focus_input_to_preview_ms"
   | "shared_focus_presenter_to_follower_ms"
   | "shared_focus_receive_to_frame_ms"
-  | "shared_focus_commit_rpc_ms";
+  | "shared_focus_commit_rpc_ms"
+  | "cursor_receive_to_paint_ms"
+  | "cursor_sender_to_remote_ms";
 
 export type StratMeetCounterName =
   | "durable_operation_writes"
@@ -38,7 +40,11 @@ export type StratMeetCounterName =
   | "shared_focus_durable_commits"
   | "shared_focus_commit_coalesced"
   | "shared_focus_sequence_conflicts"
-  | "shared_focus_checkpoint_restores";
+  | "shared_focus_checkpoint_restores"
+  | "cursor_broadcasts_sent"
+  | "cursor_broadcasts_coalesced"
+  | "cursor_broadcast_payload_bytes"
+  | "cursor_stale_events_dropped";
 
 const SAMPLE_LIMIT = 512;
 const samples = new Map<StratMeetMetricName, number[]>();
