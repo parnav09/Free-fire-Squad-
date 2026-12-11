@@ -703,7 +703,7 @@ SELECT public.strat_meet_history_action(current_setting('test.history_session_id
 DO $verify$
 DECLARE v_type text;
 BEGIN
- SELECT operation_type INTO v_type FROM public.strat_meet_operations WHERE session_id=current_setting('test.history_session_id')::uuid ORDER BY operation_sequence DESC LIMIT 1;
+ SELECT operation_type INTO v_type FROM public.strat_meet_operations WHERE session_id=current_setting('test.history_session_id')::uuid AND op_id='30000000-0000-0000-0000-000000000053'::uuid;
  IF v_type<>'delete' THEN RAISE EXCEPTION 'redo delete did not delete object again'; END IF;
 END $verify$;
 -- Reorder: restore and reapply the previous/current index through durable operations.
