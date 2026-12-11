@@ -289,7 +289,7 @@ test("deleting a layer safely reassigns its objects through the durable annotati
  assert.match(ui,/layer==="Objects"/);
  assert.match(ui,/layer:"Objects"/);
  assert.match(ui,/commitAnnotations\(items=>items\.map/);
- assert.match(ui,/"Delete "\\+layer\\+" and reassign its objects"/);
+ assert.ok(ui.includes('aria-label={"Delete "+layer+" and reassign its objects"}'));
 });
 
 test("routes expose draggable waypoint handles, midpoint insertion, split and join actions",async()=>{
