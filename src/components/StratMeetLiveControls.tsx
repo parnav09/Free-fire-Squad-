@@ -165,8 +165,8 @@ export default function StratMeetLiveControls(props: Props) {
     const event:StratMeetEphemeralEvent={
       session_id:session.id,event_id:crypto.randomUUID(),actor_id:userId,user_id:userId,
       display_name:displayName,player_number:member?.player_number??null,
-      event_type:draft.event_type,intent:draft.intent,x:draft.x,y:draft.y,region:draft.region,object_id:draft.object_id,label:draft.label,
-      sent_at:new Date(now).toISOString(),expires_at:new Date(now+(draft.event_type==="focus"?4500:2200)).toISOString()
+      event_type:draft.event_type,intent:draft.intent,x:draft.x,y:draft.y,region:draft.region,object_id:draft.object_id?.slice(0,128),label:draft.label?.slice(0,80),
+      sent_at:new Date(now).toISOString(),expires_at:new Date(now+(draft.event_type==="focus"?4500:draft.event_type==="object-preview"?700:2200)).toISOString()
     };
     incrementStratMeetCounter("ephemeral_broadcasts");
     incrementStratMeetCounter("ephemeral_payload_bytes",new TextEncoder().encode(JSON.stringify(event)).length);
