@@ -1030,6 +1030,17 @@ SET snapshot=jsonb_build_array(
 WHERE session_id=current_setting('test.asset_session_id')::uuid;
 SET ROLE authenticated;
 SELECT set_config('request.jwt.claim.sub','10000000-0000-0000-0000-000000000001',false);
+DO $asset_path_rejection$
+BEGIN
+ PERFORM public.strat_meet_append_operation_v2(
+  current_setting('test.asset_session_id')::uuid,
+  '30000000-0000-0000-0000-000000000080',
+  '40000000-0000-0000-0000-000000000080',1,1,0,'update','asset-image',
+  jsonb_build_object('asset_path','strat-meet/'||current_setting('test.asset_session_id')||'/10000000-0000-0000-0000-000000000003/foreign.webp')
+ );
+ RAISE EXCEPTION 'cross-actor asset path replacement was unexpectedly accepted';
+EXCEPTION WHEN invalid_parameter_value THEN NULL;
+END $asset_path_rejection$;
 SELECT public.strat_meet_append_operation_with_history(
  current_setting('test.asset_session_id')::uuid,
  '30000000-0000-0000-0000-000000000081','40000000-0000-0000-0000-000000000081',1,1,0,

@@ -331,6 +331,12 @@ test("live image objects use private session-scoped asset paths and remain compa
  assert.match(base,/p_payload \? 'asset_path'.*auth\.uid\(\)::text/s,"Image replacement patches must validate the meeting and uploading actor path.");
  assert.match(history,/'asset_path','visible'/);
  assert.match(clear,/payload->>'asset_path'/);
+ assert.match(clear,/select h\.before_payload from public\.strat_meet_operation_history/);
+ assert.match(clear,/select h\.after_payload from public\.strat_meet_operation_history/);
+ assert.match(clear,/h\.board_generation=v_state\.board_generation/);
+ const db=await read("../scripts/verify-strat-meet-phase-two-db.sql");
+ assert.match(db,/missed replaced\/deleted image assets held only in collaborative history/);
+ assert.match(db,/cross-actor asset path replacement was unexpectedly accepted/);
 });
 
 test("image objects support private asset replacement, crop framing, flips and ratio-preserving resize",async()=>{
