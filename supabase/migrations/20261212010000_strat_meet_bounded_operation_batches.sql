@@ -64,6 +64,9 @@ begin
 
     v_client_id := (v_operation->>'client_id')::uuid;
     v_client_sequence := (v_operation->>'client_sequence')::bigint;
+    if v_previous_client_id is not null and v_previous_client_id <> v_client_id then
+      raise exception 'operation_batch_client_mismatch' using errcode='22023';
+    end if;
     if v_previous_client_id = v_client_id and v_client_sequence <= v_previous_client_sequence then
       raise exception 'operation_batch_order_invalid' using errcode='22023';
     end if;
