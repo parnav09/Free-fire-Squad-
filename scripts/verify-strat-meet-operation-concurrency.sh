@@ -143,7 +143,6 @@ EXCEPTION WHEN serialization_failure THEN NULL;
 END
 \$verify\$;
 SQL
-"
 ATOMIC_ROWS="$(psql "$DATABASE_URL" -XqAt -v ON_ERROR_STOP=1 -c "SELECT count(*) FROM public.strat_meet_operations WHERE session_id='$SESSION' AND object_id='atomic-batch';")"
 if [[ "$ATOMIC_ROWS" != "0" ]]; then
   echo "Atomic batch failure left a partial journal write: $ATOMIC_ROWS" >&2
