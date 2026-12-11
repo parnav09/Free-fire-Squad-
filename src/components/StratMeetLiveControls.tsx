@@ -70,6 +70,9 @@ export default function StratMeetLiveControls(props: Props) {
   const lastEphemeralPublishRef=useRef(0);
   const lastPreviewPublishRef=useRef(0);
   const lastObjectPreviewPublishRef=useRef(0);
+  const lastCursorPublishAtRef=useRef(0);
+  const cursorPublishTimerRef=useRef<number|undefined>(undefined);
+  const pendingCursorDraftRef=useRef<StratMeetEphemeralDraft|null>(null);
   const boardGestureActiveRef=useRef(boardGestureActive);
   const cameraSequenceRef=useRef(0);
   const focusSequenceRef=useRef(0);
@@ -156,14 +159,12 @@ export default function StratMeetLiveControls(props: Props) {
   useEffect(()=>{if(session&&!isPresenter){queuedSnapshotRef.current=null;if(commitTimerRef.current)window.clearTimeout(commitTimerRef.current);}},[session?.id,session?.current_presenter_id,isPresenter]);
   useEffect(()=>{onBoardAccessStateChange(!!session,canEditBoard,!!session&&session.map_id===mapId);},[session?.id,session?.map_id,mapId,canEditBoard,onBoardAccessStateChange]);
   const canRequestPresenter=!!session && session.map_id===mapId && !isPresenter && !isController && members.some(member=>member.user_id===userId);
-  const publishEphemeral=useCallback((draft:StratMeetEphemeralDraft)=>{
+  const sendEphemeral=useCallback((draft:StratMeetEphemeralDraft)=>{
     const channel=channelRef.current;
     if(!session||!canEditBoard||connection!=="online"||!channel)return;
     const now=Date.now();
-    if(draft.event_type==="cursor"&&now-lastEphemeralPublishRef.current<90)return;
     if(draft.event_type==="preview"&&draft.intent!=="settled-camera"&&now-lastPreviewPublishRef.current<50){incrementStratMeetCounter("shared_focus_preview_rate_drops");return;}
     if(draft.event_type==="object-preview"&&now-lastObjectPreviewPublishRef.current<50)return;
-    if(draft.event_type==="cursor")lastEphemeralPublishRef.current=now;
     if(draft.event_type==="preview")lastPreviewPublishRef.current=now;
     if(draft.event_type==="object-preview")lastObjectPreviewPublishRef.current=now;
     const member=members.find(row=>row.user_id===userId);
@@ -171,13 +172,41 @@ export default function StratMeetLiveControls(props: Props) {
       session_id:session.id,event_id:crypto.randomUUID(),actor_id:userId,user_id:userId,
       display_name:displayName,player_number:member?.player_number??null,
       event_type:draft.event_type,intent:draft.intent,focus_sequence_number:draft.focus_sequence_number,x:draft.x,y:draft.y,region:draft.region,object_id:draft.object_id?.slice(0,128),label:draft.label?.slice(0,80),
-      sent_at:new Date(now).toISOString(),expires_at:new Date(now+(draft.event_type==="focus"?4500:draft.event_type==="object-preview"?700:2200)).toISOString()
+      sent_at:new Date(now).toISOString(),expires_at:new Date(now+(draft.event_type==="focus"?4500:draft.event_type==="object-preview"?700:draft.event_type==="cursor"?1600:2200)).toISOString()
     };
     if(draft.event_type==="preview")incrementStratMeetCounter("shared_focus_preview_broadcasts");
+    if(draft.event_type==="cursor")incrementStratMeetCounter("cursor_broadcasts_sent");
     incrementStratMeetCounter("ephemeral_broadcasts");
-    incrementStratMeetCounter("ephemeral_payload_bytes",new TextEncoder().encode(JSON.stringify(event)).length);
+    const payloadBytes=new TextEncoder().encode(JSON.stringify(event)).length;
+    incrementStratMeetCounter("ephemeral_payload_bytes",payloadBytes);
+    if(draft.event_type==="cursor")incrementStratMeetCounter("cursor_broadcast_payload_bytes",payloadBytes);
     void broadcastStratMeetEphemeral(channel,event).catch(()=>{});
   },[session?.id,canEditBoard,connection,userId,displayName,members]);
+  const sendEphemeralRef=useRef(sendEphemeral);sendEphemeralRef.current=sendEphemeral;
+  const publishEphemeral=useCallback((draft:StratMeetEphemeralDraft)=>{
+    if(draft.event_type!=="cursor"){sendEphemeralRef.current(draft);return;}
+    pendingCursorDraftRef.current=draft;
+    const now=performance.now(),elapsed=now-lastCursorPublishAtRef.current;
+    if(elapsed>=50&&cursorPublishTimerRef.current===undefined){
+      const latest=pendingCursorDraftRef.current;pendingCursorDraftRef.current=null;
+      if(latest){lastCursorPublishAtRef.current=now;sendEphemeralRef.current(latest);}
+      return;
+    }
+    incrementStratMeetCounter("cursor_broadcasts_coalesced");
+    if(cursorPublishTimerRef.current===undefined){
+      cursorPublishTimerRef.current=window.setTimeout(()=>{
+        cursorPublishTimerRef.current=undefined;
+        const latest=pendingCursorDraftRef.current;pendingCursorDraftRef.current=null;
+        if(latest){lastCursorPublishAtRef.current=performance.now();sendEphemeralRef.current(latest);}
+      },Math.max(0,50-elapsed));
+    }
+  },[]);
+  useEffect(()=>{
+    if(session&&canEditBoard&&connection==="online")return;
+    if(cursorPublishTimerRef.current!==undefined)window.clearTimeout(cursorPublishTimerRef.current);
+    cursorPublishTimerRef.current=undefined;pendingCursorDraftRef.current=null;
+  },[session?.id,canEditBoard,connection]);
+  useEffect(()=>()=>{if(cursorPublishTimerRef.current!==undefined)window.clearTimeout(cursorPublishTimerRef.current);pendingCursorDraftRef.current=null;},[]);
   useEffect(()=>{onRegisterEphemeralPublisher(publishEphemeral);return()=>onRegisterEphemeralPublisher(()=>{});},[publishEphemeral,onRegisterEphemeralPublisher]);
   const uploadBoardAsset=useCallback(async(file:File)=>{
     if(!supabase)throw new Error("Supabase is not configured. Shared image upload is unavailable.");
@@ -501,7 +530,12 @@ export default function StratMeetLiveControls(props: Props) {
       }
       if(!hydratedOnce&&event.sequence_number>sequenceRef.current)lastRemoteRef.current=JSON.stringify(event.snapshot);
       else if(hydratedOnce&&event.sequence_number>sequenceRef.current){sequenceRef.current=event.sequence_number;void sync().then(()=>void drain()).catch(error=>{setOperationConflict(true);setNotice(error instanceof Error?error.message:"Legacy snapshot conflict; board editing paused.");});}
-    },setPresence,status=>{
+    },(rows)=>{
+      setPresence(rows);
+      const activeIds=new Set(rows.map(row=>row.user_id));
+      setEphemeralEvents(current=>current.filter(event=>event.event_type!=="cursor"||activeIds.has(event.actor_id)));
+    },status=>{
+      if(status!=="online")setEphemeralEvents(current=>current.filter(event=>event.event_type!=="cursor"));
       if(status==="online"){
         if(hasConnectedOnceRef.current&&reconnectStartedAtRef.current!==null){
           recordStratMeetMetric("realtime_reconnect_ms",performance.now()-reconnectStartedAtRef.current);
@@ -526,7 +560,16 @@ export default function StratMeetLiveControls(props: Props) {
       }).catch(error=>{setOperationConflict(true);setNotice(error instanceof Error?error.message:"Operation event recovery failed; editing paused until recovery.");});
     },(event:StratMeetEphemeralEvent)=>{
       if(event.actor_id===userId)return;
-      // The private session channel's Realtime INSERT policy already enforces Owner/IGL/Tool Access authorization; focus is not presenter-exclusive.
+      if(event.event_type==="cursor"){
+        const sentAt=Date.parse(event.sent_at),age=Date.now()-sentAt;
+        if(!Number.isFinite(sentAt)||age>1600||age< -500){incrementStratMeetCounter("cursor_stale_events_dropped");return;}
+        const receivedAt=performance.now();
+        requestAnimationFrame(()=>{
+          recordStratMeetMetric("cursor_receive_to_paint_ms",performance.now()-receivedAt);
+          if(Number.isFinite(sentAt))recordStratMeetMetric("cursor_sender_to_remote_ms",Math.max(0,Date.now()-sentAt));
+        });
+      }
+      // The private session channel's Realtime INSERT policy enforces the live editor grant.
        if(event.event_type==="preview"&&event.region&&event.actor_id!==userId&&event.session_id===session?.id){
         const sentAt=Date.parse(event.sent_at);
         const region=event.region;
@@ -547,8 +590,15 @@ export default function StratMeetLiveControls(props: Props) {
           requestAnimationFrame(()=>requestAnimationFrame(()=>recordStratMeetMetric("shared_focus_receive_to_frame_ms",performance.now()-receivedAt)));
         }else incrementStratMeetCounter("shared_focus_preview_stale_drops");
       }
-      setEphemeralEvents(current=>[...current.filter(row=>row.actor_id!==event.actor_id),event].slice(-12));
+      setEphemeralEvents(current=>{
+        const previous=current.find(row=>row.actor_id===event.actor_id&&row.event_type==="cursor");
+        if(event.event_type==="cursor"&&previous&&Date.parse(previous.sent_at)>Date.parse(event.sent_at)){
+          incrementStratMeetCounter("cursor_stale_events_dropped");return current;
+        }
+        return [...current.filter(row=>row.actor_id!==event.actor_id),event].slice(-12);
+      });
     },(event:StratMeetAccessEvent)=>{
+      if(!event.granted)setEphemeralEvents(current=>current.filter(row=>row.actor_id!==event.user_id||row.event_type!=="cursor"));
       if(event.user_id!==userId)return;
       void canEditStratMeetBoard(client,sessionId).then(allowed=>{
         setBoardEditAllowed(allowed);
