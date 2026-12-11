@@ -130,7 +130,7 @@ export async function loadStratMeetState(
 ): Promise<StratMeetLiveState> {
   const { data, error } = await client
     .from("strat_meet_live_state")
-    .select("session_id,snapshot,sequence_number,updated_at,camera,camera_sequence_number,operation_sequence_number,checkpoint_operation_sequence,board_generation,object_revisions,operation_checkpoint_snapshot,checkpoint_snapshot_sequence_number")
+    .select("session_id,snapshot,sequence_number,updated_at,camera,camera_sequence_number,focus_state,focus_sequence_number,operation_sequence_number,checkpoint_operation_sequence,board_generation,object_revisions,operation_checkpoint_snapshot,checkpoint_snapshot_sequence_number")
     .eq("session_id", sessionId)
     .single();
   return unwrap({ data: data as StratMeetLiveState | null, error });

@@ -1,11 +1,11 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { supabase } from "../lib/supabase/client";
 import {
-  appendStratMeetOperation, appendStratMeetOperationWithHistory, clearStratMeetBoard, loadStratMeetHistoryStatus, performStratMeetHistoryAction, broadcastStratMeetBoard, broadcastStratMeetOperation, broadcastStratMeetAccessChange, broadcastStratMeetEphemeral, canEditStratMeetBoard, listStratMeetToolAccess, setStratMeetToolAccess, checkpointStratMeetBoard, commitStratMeetBoard, commitStratMeetCamera, createStratMeet, createStratMeetChannel,
+  appendStratMeetOperation, appendStratMeetOperationWithHistory, clearStratMeetBoard, loadStratMeetHistoryStatus, performStratMeetHistoryAction, broadcastStratMeetBoard, broadcastStratMeetOperation, broadcastStratMeetAccessChange, broadcastStratMeetEphemeral, canEditStratMeetBoard, listStratMeetToolAccess, setStratMeetToolAccess, checkpointStratMeetBoard, commitStratMeetBoard, commitStratMeetFocus, createStratMeet, createStratMeetChannel,
   endStratMeet, failoverStratMeetToSelf, heartbeatStratMeet, loadActiveStratMeet, loadStratMeetState,
   takeoverStratMeet, assignStratMeetPresenter, requestStratMeetPresenterAccess, resolveStratMeetPresenterRequest,
   findAcceptedStratMeetOperations, loadStratMeetOperations, trackStratMeetPresence, type StratMeetAccessEvent, type StratMeetBoardEvent, type StratMeetEphemeralDraft, type StratMeetEphemeralEvent, type StratMeetHandoverRequest, type StratMeetOperation, type StratMeetToolAccessGrant,
-  type StratMeetPresence, type StratMeetSession, type StratMeetHistoryStatus,
+  type StratMeetPresence, type StratMeetSession, type StratMeetHistoryStatus, type StratMeetFocusState,
 } from "../lib/strat-meet/realtime";
 import { applyOptimisticOperations, diffBoardObjects, partitionPendingOperationsBySession, projectionFromSnapshot, readPendingOperationQueue, rebaseBoardObjects, removeAcceptedPendingOperations, replayBoardOperations, retryDelayMs, writePendingOperationQueue, type BoardObject, type BoardOperation, type PendingOperation, type Projection } from "../lib/strat-meet/operations";
 import "./StratMeetLiveControls.css";
@@ -23,6 +23,8 @@ type Props = {
   onRegisterEphemeralPublisher: (publish:(event:StratMeetEphemeralDraft)=>void)=>void;
   onRegisterHistoryActions: (actions:{undo:()=>void;redo:()=>void}|null)=>void;
   onRegisterClearBoard: (clear:(()=>Promise<void>)|null)=>void;
+  getNormalizedViewport:()=>{x:number;y:number;width:number;height:number}|null;
+  onFollowFocus:(region:{x:number;y:number;width:number;height:number}|null)=>void;
   onOpenMap: (mapId: string) => void;
   mapId: string;
   members: Member[];
@@ -33,7 +35,7 @@ type Props = {
 };
 
 export default function StratMeetLiveControls(props: Props) {
-  const { teamId,userId,displayName,isOwner,assignedIglId,canPresent,onBoardAccessStateChange,onEphemeralEventsChange,onRegisterEphemeralPublisher,onRegisterHistoryActions,onRegisterClearBoard,onOpenMap,mapId,members,annotations,onAnnotationsChange,camera,onCameraChange }=props;
+  const { teamId,userId,displayName,isOwner,assignedIglId,canPresent,onBoardAccessStateChange,onEphemeralEventsChange,onRegisterEphemeralPublisher,onRegisterHistoryActions,onRegisterClearBoard,getNormalizedViewport,onFollowFocus,onOpenMap,mapId,members,annotations,onAnnotationsChange,camera,onCameraChange }=props;
   const onAnnotationsChangeRef=useRef(onAnnotationsChange);
   useEffect(()=>{onAnnotationsChangeRef.current=onAnnotationsChange;},[onAnnotationsChange]);
   const [session,setSession]=useState<StratMeetSession|null>(null);
@@ -60,6 +62,10 @@ export default function StratMeetLiveControls(props: Props) {
   const [ephemeralEvents,setEphemeralEvents]=useState<StratMeetEphemeralEvent[]>([]);
   const lastEphemeralPublishRef=useRef(0);
   const cameraSequenceRef=useRef(0);
+  const focusSequenceRef=useRef(0);
+  const focusPreviewTimerRef=useRef<number|undefined>(undefined);
+  const focusCommitTimerRef=useRef<number|undefined>(undefined);
+  const lastCameraForFocusRef=useRef(JSON.stringify(camera));
   const lastRemoteCameraRef=useRef("");
   const channelRef=useRef<ReturnType<typeof createStratMeetChannel>|null>(null);
   const sequenceRef=useRef(0);
@@ -142,7 +148,7 @@ export default function StratMeetLiveControls(props: Props) {
     const event:StratMeetEphemeralEvent={
       session_id:session.id,event_id:crypto.randomUUID(),actor_id:userId,user_id:userId,
       display_name:displayName,player_number:member?.player_number??null,
-      event_type:draft.event_type,x:draft.x,y:draft.y,region:draft.region,
+      event_type:draft.event_type,intent:draft.intent,x:draft.x,y:draft.y,region:draft.region,
       sent_at:new Date(now).toISOString(),expires_at:new Date(now+(draft.event_type==="focus"?4500:2200)).toISOString()
     };
     void broadcastStratMeetEphemeral(channel,event).catch(()=>{});
@@ -281,6 +287,8 @@ export default function StratMeetLiveControls(props: Props) {
         if(state.camera&&(Number(state.camera_sequence_number)||0)>=cameraSequenceRef.current){
           cameraSequenceRef.current=Number(state.camera_sequence_number)||0;lastRemoteCameraRef.current=JSON.stringify(state.camera);onCameraChange(state.camera);
         }
+        focusSequenceRef.current=Number(state.focus_sequence_number)||0;
+        if(!isPresenter&&state.focus_state?.region)onFollowFocus(state.focus_state.region);
         hydratedOnce=true;setHydrated(true);setReadySessionId(sessionId);
         void loadStratMeetHistoryStatus(client,sessionId).then(setHistoryStatus).catch(()=>setHistoryStatus({can_undo:false,undo_op_id:null,can_redo:false,redo_op_id:null}));
         if(hasStalePending||operationConflictRef.current)setOperationReady(false);else setOperationReady(true);
@@ -510,26 +518,37 @@ export default function StratMeetLiveControls(props: Props) {
   useEffect(()=>{
     if(!session||session.map_id!==mapId||!isPresenter||!hydrated||!supabase)return;
     const serialized=JSON.stringify(camera);
-    if(serialized===lastRemoteCameraRef.current)return;
-    const client=supabase;
-    const nextSequence=cameraSequenceRef.current+1;
-    const timer=window.setTimeout(async()=>{
+    if(serialized===lastCameraForFocusRef.current)return;
+    lastCameraForFocusRef.current=serialized;
+    const region=getNormalizedViewport();
+    if(!region||region.width<=0||region.height<=0)return;
+    const centerX=region.x+region.width/2,centerY=region.y+region.height/2;
+    if(focusPreviewTimerRef.current)window.clearTimeout(focusPreviewTimerRef.current);
+    if(focusCommitTimerRef.current)window.clearTimeout(focusCommitTimerRef.current);
+    focusPreviewTimerRef.current=window.setTimeout(()=>{
+      publishEphemeral({event_type:"preview",intent:"gesture",x:centerX,y:centerY,region});
+    },75);
+    focusCommitTimerRef.current=window.setTimeout(async()=>{
+      const nextSequence=focusSequenceRef.current+1;
+      const focus:StratMeetFocusState={actor_id:userId,intent:"settled-camera",region,sent_at:new Date().toISOString()};
       try{
-        const state=await commitStratMeetCamera(client,session.id,camera,nextSequence);
-        cameraSequenceRef.current=Number(state.camera_sequence_number)||nextSequence;
-        lastRemoteCameraRef.current=JSON.stringify(camera);
-        if(channelRef.current&&connection==="online"){
-          await broadcastStratMeetBoard(channelRef.current,{
-            session_id:session.id,event_id:crypto.randomUUID(),actor_id:userId,
-            sequence_number:sequenceRef.current,event_type:"snapshot",
-            snapshot:annotations,sent_at:new Date().toISOString(),
-            camera,camera_sequence_number:cameraSequenceRef.current,
-          });
+        const state=await commitStratMeetFocus(supabase,session.id,focus,nextSequence);
+        focusSequenceRef.current=Number(state.focus_sequence_number)||nextSequence;
+        publishEphemeral({event_type:"preview",intent:"settled-camera",x:centerX,y:centerY,region});
+      }catch(error){
+        const message=error instanceof Error?error.message:"Shared map focus could not be synchronized.";
+        if(message.includes("focus_sequence_conflict")){
+          try{const latest=await loadStratMeetState(supabase,session.id);focusSequenceRef.current=Number(latest.focus_sequence_number)||0;}
+          catch{}
         }
-      }catch(e){setNotice(e instanceof Error?e.message:"Shared map view could not be synchronized.");}
-    },90);
-    return()=>window.clearTimeout(timer);
-  },[camera.zoom,camera.x,camera.y,session?.id,session?.map_id,mapId,isPresenter,hydrated,connection,userId,annotations]);
+        setNotice(message);
+      }
+    },300);
+    return()=>{
+      if(focusPreviewTimerRef.current)window.clearTimeout(focusPreviewTimerRef.current);
+      if(focusCommitTimerRef.current)window.clearTimeout(focusCommitTimerRef.current);
+    };
+  },[camera.zoom,camera.x,camera.y,session?.id,session?.map_id,mapId,isPresenter,hydrated,userId,getNormalizedViewport,publishEphemeral]);
 
   useEffect(()=>{
     if(!session||session.map_id!==mapId||isPresenter||!supabase)return;

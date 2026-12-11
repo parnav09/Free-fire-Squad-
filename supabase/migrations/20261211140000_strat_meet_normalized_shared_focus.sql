@@ -37,8 +37,10 @@ begin
   select * into v_session from public.strat_meet_sessions
     where id=p_session_id and status='active' for update;
   if v_session.id is null then raise exception 'meeting_not_active' using errcode='55000'; end if;
-  if not public.strat_meet_can_edit_board(p_session_id) then
-    raise exception 'board_edit_not_authorized' using errcode='42501';
+  if auth.uid()<>v_session.current_presenter_id
+    and auth.uid()<>v_session.owner_id
+    and auth.uid() is distinct from v_session.assigned_igl_id then
+    raise exception 'focus_publish_not_authorized' using errcode='42501';
   end if;
   select * into v_state from public.strat_meet_live_state where session_id=p_session_id for update;
   if p_sequence<=v_state.focus_sequence_number then return v_state; end if;
