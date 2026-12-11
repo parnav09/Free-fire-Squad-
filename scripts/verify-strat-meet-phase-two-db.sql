@@ -671,6 +671,7 @@ BEGIN
  IF v_status->>'can_redo'<>'true' OR v_count<>2 OR v_revision<>2 THEN RAISE EXCEPTION 'successful undo did not persist compensation and enable redo'; END IF;
 END $verify$;
 SELECT public.strat_meet_history_action(current_setting('test.history_session_id')::uuid,'redo','30000000-0000-0000-0000-000000000051'::uuid,'30000000-0000-0000-0000-000000000053'::uuid,'40000000-0000-0000-0000-000000000051'::uuid,3,1);
+RESET ROLE;
 DO $verify$
 DECLARE v_status jsonb;v_type text;v_state text;
 BEGIN
@@ -679,6 +680,7 @@ BEGIN
  SELECT history_state INTO v_state FROM public.strat_meet_operation_history WHERE session_id=current_setting('test.history_session_id')::uuid AND op_id='30000000-0000-0000-0000-000000000051'::uuid;
  IF v_status->>'can_undo'<>'true' OR v_type<>'restore' OR v_state<>'applied' THEN RAISE EXCEPTION 'redo did not restore the accepted create operation'; END IF;
 END $verify$;
+SET ROLE authenticated;
 SELECT set_config('request.jwt.claim.sub','10000000-0000-0000-0000-000000000002',false);
 DO $verify$
 BEGIN
