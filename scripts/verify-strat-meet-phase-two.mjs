@@ -271,5 +271,5 @@ test("focus gesture lifecycle cancels pending presses on tool changes, orientati
   const css=await read("../src/components/StratMeet.css");
   assert.match(css,/safe-area-inset-top/);
   assert.match(css,/strat-focus-coach\{pointer-events:none/);
-  assert.match(css,/strat-focus-coach\{pointer-events:none/);
+  assert.match(css,/strat-focus-coach button\{pointer-events:auto/);
 });
