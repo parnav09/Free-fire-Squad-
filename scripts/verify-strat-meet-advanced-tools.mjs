@@ -307,7 +307,7 @@ test("tool, map and permission transitions invalidate captured pointer sequences
  assert.match(ui,/gestureEpochByPointerRef\.current\.set\(event\.pointerId,gestureEpochRef\.current\)/);
  assert.match(ui,/gestureEpoch!==undefined&&gestureEpoch!==gestureEpochRef\.current/);
  assert.match(ui,/gestureEpochRef\.current\+=1/);
- assert.match(ui,/\},\[tool,map\?\.id,screen,canEditCanvas\]\)/);
+ assert.match(ui,/\},\[tool,map\?\.id,screen,canEditCanvas,cancelPointerGestures\]\)/);
  assert.match(ui,/gestureEpochByPointerRef\.current\.delete\(event\.pointerId\)/);
 });
 
