@@ -283,6 +283,15 @@ test("authorized editor focus previews drive follower framing without self-follo
  assert.match(ui,/if\(followPaused&&!force\)return/);
  assert.match(ui,/cancelAnimationFrame\(followAnimationRef\.current\)/);
 });
+test("deleting a layer safely reassigns its objects through the durable annotation operation path",async()=>{
+ const ui=await read("../src/components/StratMeet.tsx");
+ assert.match(ui,/const deleteLayer=\(layer:string\)/);
+ assert.match(ui,/layer==="Objects"/);
+ assert.match(ui,/layer:"Objects"/);
+ assert.match(ui,/commitAnnotations\(items=>items\.map/);
+ assert.match(ui,/Delete \+layer\+" and reassign its objects"/);
+});
+
 test("routes expose draggable waypoint handles, midpoint insertion, split and join actions",async()=>{
  const ui=await read("../src/components/StratMeet.tsx");
  const css=await read("../src/components/StratMeet.css");
