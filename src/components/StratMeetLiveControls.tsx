@@ -4,7 +4,7 @@ import {
   appendStratMeetOperationsBatch, clearStratMeetBoard, loadStratMeetHistoryStatus, performStratMeetHistoryAction, broadcastStratMeetBoard, broadcastStratMeetOperation, broadcastStratMeetAccessChange, broadcastStratMeetEphemeral, canEditStratMeetBoard, listStratMeetToolAccess, setStratMeetToolAccess, checkpointStratMeetBoard, commitStratMeetBoard, commitStratMeetFocus, createStratMeet, createStratMeetChannel,
   endStratMeet, failoverStratMeetToSelf, heartbeatStratMeet, loadActiveStratMeet, loadStratMeetState,
   takeoverStratMeet, assignStratMeetPresenter, requestStratMeetPresenterAccess, resolveStratMeetPresenterRequest,
-  findAcceptedStratMeetOperations, loadStratMeetOperations, trackStratMeetPresence, type StratMeetAccessEvent, type StratMeetBoardEvent, type StratMeetEphemeralDraft, type StratMeetEphemeralEvent, type StratMeetHandoverRequest, type StratMeetOperation, type StratMeetToolAccessGrant,
+  findAcceptedStratMeetOperations, loadStratMeetOperations, loadStratMeetOperationCursor, trackStratMeetPresence, type StratMeetAccessEvent, type StratMeetBoardEvent, type StratMeetEphemeralDraft, type StratMeetEphemeralEvent, type StratMeetHandoverRequest, type StratMeetOperation, type StratMeetToolAccessGrant,
   type StratMeetPresence, type StratMeetSession, type StratMeetHistoryStatus, type StratMeetFocusState,
 } from "../lib/strat-meet/realtime";
 import { applyOptimisticOperations, diffBoardObjects, partitionPendingOperationsBySession, projectionFromSnapshot, readPendingOperationQueue, rebaseBoardObjects, removeAcceptedPendingOperations, replayBoardOperations, retryDelayMs, writePendingOperationQueue, type BoardObject, type BoardOperation, type PendingOperation, type Projection } from "../lib/strat-meet/operations";
@@ -281,13 +281,29 @@ export default function StratMeetLiveControls(props: Props) {
       if(disposed)return null;
       syncing=true;
       try{
-        const state=await loadStratMeetState(client,sessionId);
+        // Read only the sequence/camera/focus cursor on ordinary edits. The full
+        // board snapshot is fetched only for first hydration, a new generation,
+        // legacy snapshot adoption, or when a checkpoint advances past our base.
+        const cursor=await loadStratMeetOperationCursor(client,sessionId);
         if(disposed)return null;
-        const generation=Number(state.board_generation)||1,checkpoint=Number(state.checkpoint_operation_sequence)||0;
-        const checkpointSnapshotSequence=Number(state.checkpoint_snapshot_sequence_number)||0;
-        const operationSequence=Number(state.operation_sequence_number)||checkpoint;
-        const legacySnapshotAhead=Number(state.sequence_number)>checkpointSnapshotSequence;
+        let state:Awaited<ReturnType<typeof loadStratMeetState>>|null=null;
+        const cursorGeneration=Number(cursor.board_generation)||1;
+        const cursorCheckpoint=Number(cursor.checkpoint_operation_sequence)||0;
+        const cursorSnapshotSequence=Number(cursor.checkpoint_snapshot_sequence_number)||0;
+        const cursorLegacySnapshotAhead=Number(cursor.sequence_number)>cursorSnapshotSequence;
+        let base=confirmedProjectionRef.current;
+        if(!base||base.generation!==cursorGeneration||cursorCheckpoint>base.lastSequence||cursorLegacySnapshotAhead){
+          state=await loadStratMeetState(client,sessionId);
+          if(disposed)return null;
+        }
+        const metadata=state??cursor;
+        const generation=Number(metadata.board_generation)||1;
+        const checkpoint=Number(metadata.checkpoint_operation_sequence)||0;
+        const checkpointSnapshotSequence=Number(metadata.checkpoint_snapshot_sequence_number)||0;
+        const operationSequence=Number(metadata.operation_sequence_number)||checkpoint;
+        const legacySnapshotAhead=Number(metadata.sequence_number)>checkpointSnapshotSequence;
         if(legacySnapshotAhead){
+          if(!state)state=await loadStratMeetState(client,sessionId);
           if(pendingOperationsRef.current.length===0&&operationSequence===checkpoint){
             const legacy=projectionFromSnapshot(state.snapshot,checkpoint,generation,state.object_revisions??{});
             let snapshotVersion=Number(state.checkpoint_snapshot_sequence_number)||0;
@@ -307,10 +323,11 @@ export default function StratMeetLiveControls(props: Props) {
           }
           throw new Error("legacy_snapshot_operation_conflict");
         }
-        let base=confirmedProjectionRef.current;
-        if(!base||base.generation!==generation||checkpoint>base.lastSequence)
+        if(!base||base.generation!==generation||checkpoint>base.lastSequence){
+          if(!state)state=await loadStratMeetState(client,sessionId);
           base=projectionFromSnapshot(state.operation_checkpoint_snapshot??state.snapshot,checkpoint,generation,state.object_revisions??{});
-        const confirmed=await loadThrough(base,Number(state.operation_sequence_number)||checkpoint);
+        }
+        const confirmed=await loadThrough(base,operationSequence);
         if(disposed)return null;
         const acceptedRows=await findAcceptedStratMeetOperations(client,sessionId,pendingOperationsRef.current.map(item=>item.operation.op_id));
         const accepted=new Set(acceptedRows.map(row=>row.op_id));
@@ -321,15 +338,16 @@ export default function StratMeetLiveControls(props: Props) {
           setNotice("Board generation changed. Old-generation edits remain in local recovery and were not applied. Manual recovery is required before editing.");
         }
         confirmedProjectionRef.current=confirmed;boardGenerationRef.current=generation;checkpointSequenceRef.current=checkpoint;
-        sequenceRef.current=Number(state.sequence_number)||sequenceRef.current;checkpointSnapshotSequenceRef.current=checkpointSnapshotSequence;lastRemoteRef.current=JSON.stringify(state.snapshot??[]);
+        sequenceRef.current=Number(metadata.sequence_number)||sequenceRef.current;checkpointSnapshotSequenceRef.current=checkpointSnapshotSequence;
+        if(state)lastRemoteRef.current=JSON.stringify(state.snapshot??[]);
         rebuild();setPendingOperationCount(pendingOperationsRef.current.length);
         try{writePendingOperationQueue(window.localStorage,operationStorageKey,pendingOperationsRef.current);}catch{setNotice("Pending edits remain in memory; device storage is unavailable.");}
         if(pendingOperationsRef.current.length===0){try{window.localStorage.removeItem(recoveryStorageKey);}catch{}}
-        if(state.camera&&(Number(state.camera_sequence_number)||0)>=cameraSequenceRef.current){
-          cameraSequenceRef.current=Number(state.camera_sequence_number)||0;lastRemoteCameraRef.current=JSON.stringify(state.camera);onCameraChange(state.camera);
+        if(metadata.camera&&(Number(metadata.camera_sequence_number)||0)>=cameraSequenceRef.current){
+          cameraSequenceRef.current=Number(metadata.camera_sequence_number)||0;lastRemoteCameraRef.current=JSON.stringify(metadata.camera);onCameraChange(metadata.camera);
         }
-        focusSequenceRef.current=Number(state.focus_sequence_number)||0;
-        if(state.focus_state?.region&&state.focus_state.actor_id!==userId)onFollowFocus(state.focus_state.region,"settled-camera");
+        focusSequenceRef.current=Number(metadata.focus_sequence_number)||0;
+        if(metadata.focus_state?.region&&metadata.focus_state.actor_id!==userId)onFollowFocus(metadata.focus_state.region,"settled-camera");
         hydratedOnce=true;setHydrated(true);setReadySessionId(sessionId);
         void loadStratMeetHistoryStatus(client,sessionId).then(setHistoryStatus).catch(()=>setHistoryStatus({can_undo:false,undo_op_id:null,can_redo:false,redo_op_id:null}));
         if(hasStalePending||operationConflictRef.current)setOperationReady(false);else setOperationReady(true);
