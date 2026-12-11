@@ -1,5 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
+import { readFile } from "node:fs/promises";
 import { getStratMeetPerformanceSnapshot, incrementStratMeetCounter, recordStratMeetMetric, resetStratMeetPerformanceMetrics } from "../src/lib/strat-meet/performance.ts";
 
 test("performance metrics expose bounded p50/p95/p99 summaries and counters", () => {
@@ -29,4 +30,16 @@ test("sample retention is bounded to the most recent 512 measurements", () => {
   assert.equal(metric?.count, 512);
   assert.equal(metric?.p50, 344);
   assert.equal(metric?.max, 600);
+});
+
+test("live board records input, server, remote, reconnect, replay and load metrics", async () => {
+  const live = await readFile(new URL("../src/components/StratMeetLiveControls.tsx", import.meta.url), "utf8");
+  const board = await readFile(new URL("../src/components/StratMeet.tsx", import.meta.url), "utf8");
+  for (const metric of ["operation_rpc_ms", "sender_action_to_server_ack_ms", "remote_event_to_projection_ms", "realtime_reconnect_ms", "replay_duration_ms", "pending_queue_depth", "checkpoint_rpc_ms"]) {
+    assert.ok(live.includes(metric), "missing live collaboration metric: " + metric);
+  }
+  assert.ok(board.includes("local_input_to_paint_ms"), "local canvas input frame latency is not instrumented");
+  for (const counter of ["durable_operation_writes", "durable_operation_payload_bytes", "realtime_operation_payload_bytes", "ephemeral_broadcasts", "ephemeral_payload_bytes", "operation_replay_rows", "operation_conflicts", "duplicate_or_gap_events", "realtime_reconnects", "checkpoint_writes"]) {
+    assert.ok(live.includes(counter), "missing collaboration load counter: " + counter);
+  }
 });
