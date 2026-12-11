@@ -1,4 +1,21 @@
 -- Expire ended Strat Meet boards after the documented 24-hour export grace window.
+
+-- Only the Team Owner may reopen an ended board for export during its grace window.
+drop policy if exists strat_meet_live_state_owner_recent_ended_read on public.strat_meet_live_state;
+create policy strat_meet_live_state_owner_recent_ended_read on public.strat_meet_live_state
+for select to authenticated
+using (
+  exists(
+    select 1
+    from public.strat_meet_sessions s
+    join public.teams t on t.id=s.team_id
+    where s.id=strat_meet_live_state.session_id
+      and s.status='ended'
+      and s.ended_at>now()-interval '24 hours'
+      and s.board_expired_at is null
+      and t.owner_id=(select auth.uid())
+  )
+);
 -- This is a service-role-only worker RPC; it never deletes team, map, character,
 -- pet, or personal-draft data. Uploaded files are handed to the existing scoped
 -- storage-cleanup outbox.
