@@ -1438,7 +1438,7 @@ export default function StratMeet({ teamId, userId, members, canEdit, isOwner, a
                 if(vertexDragRef.current?.pointerId===event.pointerId)vertexDragRef.current=null;
                 if(eraserPointerRef.current===event.pointerId){eraserPointerRef.current=null;eraserPointsRef.current=[];}
                 if(focusPressStartRef.current?.pointerId===event.pointerId){focusPressStartRef.current=null;if(focusPressTimerRef.current)window.clearTimeout(focusPressTimerRef.current);focusPressTimerRef.current=undefined;}
-                if(drag?.pointerId===event.pointerId)endAnnotationDrag(event.pointerId);
+                if(dragRef.current?.pointerId===event.pointerId)endAnnotationDrag(event.pointerId);
                 if (drawPointerRef.current === event.pointerId) { drawPointerRef.current = null; drawPointsRef.current = []; }
                 pointersRef.current.delete(event.pointerId);
                 if (touchTapRef.current?.pointerId === event.pointerId) touchTapRef.current = null;
