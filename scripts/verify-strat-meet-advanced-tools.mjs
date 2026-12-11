@@ -248,3 +248,14 @@ test("layer management is persisted through board object operations, not compone
  assert.match(base,/p_payload \? 'visible'.*boolean/);
  assert.match(history,/'playerId','visible'/);
 });
+
+test("tactical markers come from a named data-driven vector library with labels and descriptions",async()=>{
+ const ui=await read("../src/components/StratMeet.tsx");
+ const css=await read("../src/components/StratMeet.css");
+ assert.match(ui,/const TACTICAL_MARKERS:TacticalMarkerDefinition\[\]/);
+ assert.match(ui,/description:"Primary tactical objective"/);
+ assert.match(ui,/function TacticalMarkerGlyph/);
+ assert.match(ui,/TACTICAL_MARKERS\.map\(marker/);
+ assert.match(ui,/TacticalMarkerGlyph type=\{item\.variant/);
+ assert.match(css,/\.strat-tactical-marker-glyph/);
+});

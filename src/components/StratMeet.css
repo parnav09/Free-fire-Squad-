@@ -661,3 +661,5 @@ button.strat-mode-card:hover { border-color: rgba(112,216,237,.62); transform: t
 .strat-layer-manager .strat-layer-create input,.strat-layer-manager .strat-layer-row input{min-width:0;flex:1 1 90px;width:100%;border:1px solid rgba(135,160,200,.2);border-radius:7px;padding:6px;background:#080d16;color:#dce8f6;font:inherit;font-size:10px;}
 .strat-layer-manager .strat-layer-create button{border:1px solid rgba(114,216,238,.24);border-radius:7px;background:rgba(114,216,238,.08);white-space:nowrap;}
 .strat-layer-manager button:disabled{opacity:.4;cursor:not-allowed;}
+
+.strat-tactical-marker-glyph{display:block;width:30px;height:30px;overflow:visible;filter:drop-shadow(0 2px 5px rgba(0,0,0,.45));}
