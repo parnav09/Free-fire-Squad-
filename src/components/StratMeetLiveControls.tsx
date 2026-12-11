@@ -35,10 +35,11 @@ type Props = {
   onAnnotationsChange: (items: unknown[]) => void;
   camera: { zoom: number; x: number; y: number };
   onCameraChange: (camera: { zoom: number; x: number; y: number }) => void;
+  boardGestureActive: boolean;
 };
 
 export default function StratMeetLiveControls(props: Props) {
-  const { teamId,userId,displayName,isOwner,assignedIglId,canPresent,onBoardAccessStateChange,onEphemeralEventsChange,onRegisterEphemeralPublisher,onRegisterSharedFocusPublisher,onRegisterAssetUploader,onRegisterHistoryActions,onRegisterClearBoard,getNormalizedViewport,onFollowFocus,onOpenMap,mapId,members,annotations,onAnnotationsChange,camera,onCameraChange }=props;
+  const { teamId,userId,displayName,isOwner,assignedIglId,canPresent,onBoardAccessStateChange,onEphemeralEventsChange,onRegisterEphemeralPublisher,onRegisterSharedFocusPublisher,onRegisterAssetUploader,onRegisterHistoryActions,onRegisterClearBoard,getNormalizedViewport,onFollowFocus,onOpenMap,mapId,members,annotations,onAnnotationsChange,camera,onCameraChange,boardGestureActive }=props;
   const onAnnotationsChangeRef=useRef(onAnnotationsChange);
   useEffect(()=>{onAnnotationsChangeRef.current=onAnnotationsChange;},[onAnnotationsChange]);
   const [session,setSession]=useState<StratMeetSession|null>(null);
@@ -65,6 +66,7 @@ export default function StratMeetLiveControls(props: Props) {
   const [ephemeralEvents,setEphemeralEvents]=useState<StratMeetEphemeralEvent[]>([]);
   const lastEphemeralPublishRef=useRef(0);
   const lastPreviewPublishRef=useRef(0);
+  const lastObjectPreviewPublishRef=useRef(0);
   const cameraSequenceRef=useRef(0);
   const focusSequenceRef=useRef(0);
   const focusPreviewTimerRef=useRef<number|undefined>(undefined);
@@ -155,13 +157,15 @@ export default function StratMeetLiveControls(props: Props) {
     const now=Date.now();
     if(draft.event_type==="cursor"&&now-lastEphemeralPublishRef.current<90)return;
     if(draft.event_type==="preview"&&now-lastPreviewPublishRef.current<50)return;
+    if(draft.event_type==="object-preview"&&now-lastObjectPreviewPublishRef.current<50)return;
     if(draft.event_type==="cursor")lastEphemeralPublishRef.current=now;
     if(draft.event_type==="preview")lastPreviewPublishRef.current=now;
+    if(draft.event_type==="object-preview")lastObjectPreviewPublishRef.current=now;
     const member=members.find(row=>row.user_id===userId);
     const event:StratMeetEphemeralEvent={
       session_id:session.id,event_id:crypto.randomUUID(),actor_id:userId,user_id:userId,
       display_name:displayName,player_number:member?.player_number??null,
-      event_type:draft.event_type,intent:draft.intent,x:draft.x,y:draft.y,region:draft.region,
+      event_type:draft.event_type,intent:draft.intent,x:draft.x,y:draft.y,region:draft.region,object_id:draft.object_id,label:draft.label,
       sent_at:new Date(now).toISOString(),expires_at:new Date(now+(draft.event_type==="focus"?4500:2200)).toISOString()
     };
     incrementStratMeetCounter("ephemeral_broadcasts");
@@ -516,7 +520,7 @@ export default function StratMeetLiveControls(props: Props) {
   },[session?.id,session?.map_id,mapId,isPresenter]);
 
   useEffect(()=>{
-    if(!operationReady||readySessionId!==session?.id||operationConflict||!session||session.map_id!==mapId||!canEditBoard||!visibleProjectionRef.current)return;
+    if(boardGestureActive||!operationReady||readySessionId!==session?.id||operationConflict||!session||session.map_id!==mapId||!canEditBoard||!visibleProjectionRef.current)return;
     if(suppressAnnotationEffectRef.current){suppressAnnotationEffectRef.current=false;return;}
     const base=visibleProjectionRef.current;
     if(JSON.stringify(base.objects)===JSON.stringify(annotations))return;
@@ -548,7 +552,7 @@ export default function StratMeetLiveControls(props: Props) {
       drainPendingRef.current();
     },120);
     return()=>{if(operationDebounceTimerRef.current)window.clearTimeout(operationDebounceTimerRef.current);};
-  },[annotations,operationReady,readySessionId,operationConflict,session?.id,session?.map_id,mapId,canEditBoard,userId,operationStorageKey,recoveryStorageKey]);
+  },[annotations,boardGestureActive,operationReady,readySessionId,operationConflict,session?.id,session?.map_id,mapId,canEditBoard,userId,operationStorageKey,recoveryStorageKey]);
 
   const flushSnapshot=useCallback(async()=>{
     if(!supabase||!session||session.map_id!==mapId||!isPresenter||!hydrated||operationReady||operationConflict||commitBusyRef.current)return;
