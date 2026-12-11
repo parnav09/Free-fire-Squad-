@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { supabase } from "../lib/supabase/client";
 import {
-  appendStratMeetOperation, appendStratMeetOperationWithHistory, clearStratMeetBoard, loadStratMeetHistoryStatus, performStratMeetHistoryAction, broadcastStratMeetBoard, broadcastStratMeetOperation, broadcastStratMeetAccessChange, broadcastStratMeetEphemeral, canEditStratMeetBoard, listStratMeetToolAccess, setStratMeetToolAccess, checkpointStratMeetBoard, commitStratMeetBoard, commitStratMeetFocus, createStratMeet, createStratMeetChannel,
+  appendStratMeetOperationsBatch, clearStratMeetBoard, loadStratMeetHistoryStatus, performStratMeetHistoryAction, broadcastStratMeetBoard, broadcastStratMeetOperation, broadcastStratMeetAccessChange, broadcastStratMeetEphemeral, canEditStratMeetBoard, listStratMeetToolAccess, setStratMeetToolAccess, checkpointStratMeetBoard, commitStratMeetBoard, commitStratMeetFocus, createStratMeet, createStratMeetChannel,
   endStratMeet, failoverStratMeetToSelf, heartbeatStratMeet, loadActiveStratMeet, loadStratMeetState,
   takeoverStratMeet, assignStratMeetPresenter, requestStratMeetPresenterAccess, resolveStratMeetPresenterRequest,
   findAcceptedStratMeetOperations, loadStratMeetOperations, trackStratMeetPresence, type StratMeetAccessEvent, type StratMeetBoardEvent, type StratMeetEphemeralDraft, type StratMeetEphemeralEvent, type StratMeetHandoverRequest, type StratMeetOperation, type StratMeetToolAccessGrant,
@@ -340,42 +340,59 @@ export default function StratMeetLiveControls(props: Props) {
       operationSyncBusyRef.current=true;
       try{
         while(pendingOperationsRef.current.length&&!disposed){
-          const item=pendingOperationsRef.current.find(row=>row.operation.board_generation===boardGenerationRef.current);
-          if(!item)break;
-          const op=item.operation;
+          const batchItems=pendingOperationsRef.current
+            .filter(row=>row.operation.board_generation===boardGenerationRef.current)
+            .sort((a,b)=>a.operation.client_sequence-b.operation.client_sequence)
+            .slice(0,10);
+          if(!batchItems.length)break;
+          const batchIds=new Set(batchItems.map(item=>item.operation.op_id));
           try{
             const rpcStartedAt=performance.now();
-            const ack=Object.prototype.hasOwnProperty.call(op,"history_before_payload")
-              ?await appendStratMeetOperationWithHistory(client,{sessionId,opId:op.op_id,clientId:op.client_id,clientSequence:op.client_sequence,boardGeneration:op.board_generation,operationType:op.operation_type,objectId:op.object_id,baseRevision:op.base_revision,payload:op.payload,beforePayload:op.history_before_payload??null,beforeIndex:op.history_before_index})
-              :await appendStratMeetOperation(client,{sessionId,opId:op.op_id,clientId:op.client_id,clientSequence:op.client_sequence,boardGeneration:op.board_generation,operationType:op.operation_type,objectId:op.object_id,baseRevision:op.base_revision,payload:op.payload});
+            const acknowledgements=await appendStratMeetOperationsBatch(client,sessionId,batchItems.map(({operation:op})=>({
+              sessionId,opId:op.op_id,clientId:op.client_id,clientSequence:op.client_sequence,
+              boardGeneration:op.board_generation,operationType:op.operation_type,objectId:op.object_id,
+              baseRevision:op.base_revision,payload:op.payload,
+              hasHistory:Object.prototype.hasOwnProperty.call(op,"history_before_payload"),
+              beforePayload:op.history_before_payload??null,beforeIndex:op.history_before_index,
+            })));
             recordStratMeetMetric("operation_rpc_ms",performance.now()-rpcStartedAt);
-            recordStratMeetMetric("sender_action_to_server_ack_ms",Math.max(0,Date.now()-item.created_at));
-            if(ack.duplicate)incrementStratMeetCounter("duplicate_or_gap_events");
-            if(!ack.duplicate){
-              incrementStratMeetCounter("durable_operation_writes");
-              incrementStratMeetCounter("durable_operation_payload_bytes",new TextEncoder().encode(JSON.stringify(op.payload)).length);
+            recordStratMeetMetric("operations_per_batch",batchItems.length);
+            incrementStratMeetCounter("operation_batches");
+            for(let index=0;index<batchItems.length;index++){
+              const item=batchItems[index],op=item.operation,ack=acknowledgements[index];
+              recordStratMeetMetric("sender_action_to_server_ack_ms",Math.max(0,Date.now()-item.created_at));
+              if(ack.duplicate)incrementStratMeetCounter("duplicate_or_gap_events");
+              else{
+                incrementStratMeetCounter("durable_operation_writes");
+                incrementStratMeetCounter("durable_operation_payload_bytes",new TextEncoder().encode(JSON.stringify(op.payload)).length);
+              }
             }
             const confirmed=await sync();
             void loadStratMeetHistoryStatus(client,sessionId).then(setHistoryStatus).catch(()=>{});
-            if(!confirmed||confirmed.lastSequence<ack.operation_sequence||pendingOperationsRef.current.some(row=>row.operation.op_id===op.op_id))
+            const lastAcceptedSequence=Math.max(...acknowledgements.map(ack=>ack.operation_sequence));
+            if(!confirmed||confirmed.lastSequence<lastAcceptedSequence||pendingOperationsRef.current.some(row=>batchIds.has(row.operation.op_id)))
               throw new Error("operation_ack_not_replayed");
-            const eventOperation:StratMeetOperation={session_id:sessionId,operation_sequence:ack.operation_sequence,op_id:ack.op_id,actor_id:userId,client_id:op.client_id,client_sequence:op.client_sequence,board_generation:ack.board_generation,schema_version:1,operation_type:op.operation_type,object_id:op.object_id,object_revision:ack.object_revision,payload:op.payload,accepted_at:new Date().toISOString()};
             if(channelRef.current&&connectionRef.current==="online"){
-              try{await broadcastStratMeetOperation(channelRef.current,{session_id:sessionId,event_id:crypto.randomUUID(),actor_id:userId,event_type:"operation",operation:eventOperation,sent_at:new Date().toISOString()});}
-              catch{setNotice("Edit saved to the operation journal. A live notice was delayed; connected clients will recover it on refresh.");}
+              for(let index=0;index<batchItems.length;index++){
+                const op=batchItems[index].operation,ack=acknowledgements[index];
+                if(ack.duplicate)continue;
+                const eventOperation:StratMeetOperation={session_id:sessionId,operation_sequence:ack.operation_sequence,op_id:ack.op_id,actor_id:userId,client_id:op.client_id,client_sequence:op.client_sequence,board_generation:ack.board_generation,schema_version:1,operation_type:op.operation_type,object_id:op.object_id,object_revision:ack.object_revision,payload:op.payload,accepted_at:new Date().toISOString()};
+                try{await broadcastStratMeetOperation(channelRef.current,{session_id:sessionId,event_id:crypto.randomUUID(),actor_id:userId,event_type:"operation",operation:eventOperation,sent_at:new Date().toISOString()});}
+                catch{setNotice("Edits saved to the operation journal. A live notice was delayed; connected clients will recover on refresh.");}
+              }
             }
           }catch(error){
             const message=error instanceof Error?error.message:"Operation sync failed.";
-            if(["object_revision_conflict","board_generation_conflict","operation_ack","board_operation_invalid","board_operation_patch_invalid","board_edit_not_authorized","client_sequence_reuse","operation_id_reuse","meeting_not_active"].some(code=>message.includes(code))){
+            if(["object_revision_conflict","board_generation_conflict","operation_ack","board_operation_invalid","board_operation_patch_invalid","board_edit_not_authorized","client_sequence_reuse","operation_id_reuse","meeting_not_active","operation_batch_invalid","operation_batch_limit_exceeded","operation_batch_order_invalid","operation_history_payload_invalid"].some(code=>message.includes(code))){
               incrementStratMeetCounter("operation_conflicts");
               try{await sync();}catch{}
               operationConflictRef.current=true;setOperationConflict(true);setOperationReady(false);
-              setNotice("An edit needs conflict recovery. Your local operation remains queued; editing is paused. You can safely rebase non-conflicting changes.");
+              setNotice("An edit needs conflict recovery. Your local operations remain queued; editing is paused. You can safely rebase non-conflicting changes.");
               break;
             }
-            const attempts=((item as PendingOperation).attempts??0)+1;
-            pendingOperationsRef.current=pendingOperationsRef.current.map(row=>row.operation.op_id===op.op_id?{...row,attempts}:row);
-            setNotice("Operation sync retry scheduled. Local edits remain queued.");
+            const attempts=Math.max(...batchItems.map(item=>item.attempts??0))+1;
+            pendingOperationsRef.current=pendingOperationsRef.current.map(row=>batchIds.has(row.operation.op_id)?{...row,attempts}:row);
+            setNotice("Operation batch retry scheduled. Local edits remain queued.");
             operationRetryTimerRef.current=window.setTimeout(()=>void drain(),retryDelayMs(attempts));break;
           }
         }
