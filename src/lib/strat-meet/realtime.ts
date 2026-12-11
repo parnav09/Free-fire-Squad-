@@ -269,6 +269,27 @@ export async function appendStratMeetOperationWithHistory(client:SupabaseClient,
  });
  return unwrap({data:data as StratMeetOperationAck|null,error});
 }
+export type StratMeetBatchOperationInput={
+ sessionId:string;opId:string;clientId:string;clientSequence:number;boardGeneration:number;
+ operationType:StratMeetOperation["operation_type"];objectId:string;baseRevision:number;
+ payload:Record<string,unknown>;hasHistory:boolean;beforePayload?:Record<string,unknown>|null;beforeIndex?:number;
+};
+export async function appendStratMeetOperationsBatch(
+ client:SupabaseClient,sessionId:string,operations:StratMeetBatchOperationInput[]
+):Promise<StratMeetOperationAck[]>{
+ if(!operations.length||operations.length>10)throw new Error("operation_batch_limit_exceeded");
+ const p_operations=operations.map(input=>({
+  session_id:sessionId,op_id:input.opId,client_id:input.clientId,client_sequence:input.clientSequence,
+  board_generation:input.boardGeneration,base_revision:input.baseRevision,operation_type:input.operationType,
+  object_id:input.objectId,payload:input.payload,
+  ...(input.hasHistory?{history_before_payload:input.beforePayload??null,history_before_index:input.beforeIndex??null}:{})
+ }));
+ const {data,error}=await client.rpc("strat_meet_append_operations_batch",{p_session_id:sessionId,p_operations});
+ const acknowledgements=unwrap({data:data as StratMeetOperationAck[]|null,error});
+ if(!Array.isArray(acknowledgements)||acknowledgements.length!==operations.length)throw new Error("operation_batch_ack_invalid");
+ return acknowledgements;
+}
+
 export async function loadStratMeetHistoryStatus(client:SupabaseClient,sessionId:string):Promise<StratMeetHistoryStatus>{
  const {data,error}=await client.rpc("strat_meet_history_status",{p_session_id:sessionId});
  return unwrap({data:data as StratMeetHistoryStatus|null,error});
