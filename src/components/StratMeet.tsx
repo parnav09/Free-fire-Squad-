@@ -609,29 +609,26 @@ export default function StratMeet({ teamId, userId, members, canEdit, isOwner, a
       });
       return;
     } else if (tool === "arrow") {
-      setRouteDraft((current) => {
-        if (current.length === 0) { setStatus("Arrow start set · tap its end point."); return [{x,y}]; }
-        const item: Annotation = { id: makeId(), kind: "route", x: current[0].x, y: current[0].y, points: [current[0], {x,y}], label: "Direction", color: objectColor, width: strokeWidth, variant: "straight", arrowhead: true, layer: "Routes" };
-        commitAnnotations((items) => [...items, item]); setSelectedId(item.id); setSelectedIds([item.id]); setTool("select"); setStatus("Arrow added."); return [];
-      });
+      if(routeDraft.length===0){setRouteDraft([{x,y}]);setStatus("Arrow start set · tap its end point.");return;}
+      const item:Annotation={id:makeId(),kind:"route",x:routeDraft[0].x,y:routeDraft[0].y,points:[routeDraft[0],{x,y}],label:"Direction",color:objectColor,width:strokeWidth,variant:"straight",arrowhead:true,layer:"Routes"};
+      commitAnnotations(items=>[...items,item]);setSelectedId(item.id);setSelectedIds([item.id]);setRouteDraft([]);setTool("select");setStatus("Arrow added.");
+      if(liveMeetingActive){const region=focusRegionForAnnotations([item]);if(region)sharedFocusPublisherRef.current?.(region);}
       return;
     } else if ((tool === "shape" && shapeType === "polygon") || (tool === "zone" && zoneBoundary === "polygon")) {
       setShapeDraft((current) => { const updated = [...current, { x, y }]; setStatus(String(updated.length) + " polygon vertices · add at least 3, then finish."); return updated; });
       return;
     } else if (tool === "shape" || tool === "zone") {
-      setShapeDraft((current) => {
-        if (current.length === 0) { setStatus("Start point set · tap the opposite corner to size this object."); return [{x,y}]; }
-        const first=current[0];
-        const item:Annotation={id:makeId(),kind:tool,x:first.x,y:first.y,points:[first,{x,y}],shape:tool==="zone"?zoneBoundary:shapeType,variant:tool==="zone"?zoneType:undefined,label:tool==="zone"?zoneType.toUpperCase():shapeType,color:objectColor,fill:fillColor,opacity:.2,width:strokeWidth,layer:tool==="zone"?"Zones":"Shapes"};
-        commitAnnotations((items)=>[...items,item]);setSelectedId(item.id);setTool("select");return [];
-      });
+      if(shapeDraft.length===0){setShapeDraft([{x,y}]);setStatus("Start point set · tap the opposite corner to size this object.");return;}
+      const first=shapeDraft[0];
+      const item:Annotation={id:makeId(),kind:tool,x:first.x,y:first.y,points:[first,{x,y}],shape:tool==="zone"?zoneBoundary:shapeType,variant:tool==="zone"?zoneType:undefined,label:tool==="zone"?zoneType.toUpperCase():shapeType,color:objectColor,fill:fillColor,opacity:.2,width:strokeWidth,layer:tool==="zone"?"Zones":"Shapes"};
+      commitAnnotations(items=>[...items,item]);setSelectedId(item.id);setSelectedIds([item.id]);setShapeDraft([]);setTool("select");setStatus(tool==="zone"?"Tactical zone added.":"Shape added.");
+      if(liveMeetingActive){const region=focusRegionForAnnotations([item]);if(region)sharedFocusPublisherRef.current?.(region);}
       return;
     } else if (tool === "draw") {
-      setRouteDraft((current) => {
-        if (current.length === 0) { setStatus("Line start set · tap its end point."); return [{x,y}]; }
-        const first=current[0];const item:Annotation={id:makeId(),kind:"draw",x:first.x,y:first.y,points:[first,{x,y}],label:"Line",color:objectColor,width:strokeWidth,layer:"Drawings"};
-        commitAnnotations((items)=>[...items,item]);setSelectedId(item.id);setTool("select");return [];
-      });
+      if(routeDraft.length===0){setRouteDraft([{x,y}]);setStatus("Line start set · tap its end point.");return;}
+      const first=routeDraft[0],item:Annotation={id:makeId(),kind:"draw",x:first.x,y:first.y,points:[first,{x,y}],label:"Line",color:objectColor,width:strokeWidth,layer:"Drawings"};
+      commitAnnotations(items=>[...items,item]);setSelectedId(item.id);setSelectedIds([item.id]);setRouteDraft([]);setTool("select");
+      if(liveMeetingActive){const region=focusRegionForAnnotations([item]);if(region)sharedFocusPublisherRef.current?.(region);}
       return;
     } else if (tool === "marker") {
       next = { id: makeId(), kind: "marker", x, y, label: markerType.toUpperCase(), variant: markerType, color: objectColor, layer: "Markers" };
@@ -653,6 +650,7 @@ export default function StratMeet({ teamId, userId, members, canEdit, isOwner, a
             setImageAssetUrls(current=>({...current,[uploaded.asset_path]:uploaded.signed_url}));
             const item:Annotation={id:makeId(),kind:"image",x,y,label,imageAlt:label,asset_path:uploaded.asset_path,size:1,rotation:0,layer:"Images"};
             commitAnnotations(items=>[...items,item]);setSelectedId(item.id);setSelectedIds([item.id]);setImageDraft(null);setStatus("Private team image uploaded and added to the shared board.");
+            const region=focusRegionForAnnotations([item]);if(region)sharedFocusPublisherRef.current?.(region);
           }catch(error){setStatus(error instanceof Error?error.message:"The team image could not be uploaded.");}
         })();
         return;
@@ -679,23 +677,11 @@ export default function StratMeet({ teamId, userId, members, canEdit, isOwner, a
     commitAnnotations((current) => [...current, next]);
     setSelectedId(next.id); setSelectedIds([next.id]);
     if (next.kind === "player") setPlayerLabelVisibleId(next.id);
-    // Pin-only focus behavior: keep the newly placed pin centered in the viewport.
-    // Other object types deliberately do not change the shared camera.
-    if (next.kind === "pin") {
-      const stage = stageRef.current;
-      const viewport = viewportRef.current;
-      if (stage && viewport) {
-        const nextOffset = clampOffset(
-          -(x - 0.5) * stage.clientWidth * zoom,
-          -(y - 0.5) * stage.clientHeight * zoom,
-          zoom,
-        );
-        setOffset(nextOffset);
-      }
-    }
+    // Placement publishes shared map-space intent; the sender's own camera stays put.
+    if(liveMeetingActive){const region=focusRegionForAnnotations([next]);if(region)sharedFocusPublisherRef.current?.(region);}
     setStatus("Saved locally · cloud sync queued.");
     setTool("select");
-  }, [annotations, annotations.length, canEditCanvas, fillColor, map, markerType, objectColor, pinType, textVariant, routeArrow, routeDash, routeStyle, selectedPlayer, shapeType, strokeWidth, textDraft, tool, zoneType]);
+  }, [annotations, annotations.length, canEditCanvas, fillColor, liveMeetingActive, map, markerType, objectColor, pinType, routeDraft, routeArrow, routeDash, routeStyle, selectedPlayer, shapeDraft, shapeType, strokeWidth, textDraft, tool, zoneBoundary, zoneType]);
 
   const finishRoute = useCallback(() => {
     if (routeDraft.length < 2) { setStatus("Add at least two route points."); return; }
