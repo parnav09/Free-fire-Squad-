@@ -67,6 +67,7 @@ export default function StratMeetLiveControls(props: Props) {
   const lastEphemeralPublishRef=useRef(0);
   const lastPreviewPublishRef=useRef(0);
   const lastObjectPreviewPublishRef=useRef(0);
+  const boardGestureActiveRef=useRef(boardGestureActive);
   const cameraSequenceRef=useRef(0);
   const focusSequenceRef=useRef(0);
   const focusPreviewTimerRef=useRef<number|undefined>(undefined);
@@ -554,6 +555,8 @@ export default function StratMeetLiveControls(props: Props) {
   },[session?.id,session?.map_id,mapId,isPresenter]);
 
   useEffect(()=>{
+    const gestureJustEnded=boardGestureActiveRef.current&&!boardGestureActive;
+    boardGestureActiveRef.current=boardGestureActive;
     if(boardGestureActive||!operationReady||readySessionId!==session?.id||operationConflict||!session||session.map_id!==mapId||!canEditBoard||!visibleProjectionRef.current)return;
     if(suppressAnnotationEffectRef.current){suppressAnnotationEffectRef.current=false;return;}
     const base=visibleProjectionRef.current;
@@ -584,7 +587,7 @@ export default function StratMeetLiveControls(props: Props) {
       setPendingOperationCount(pendingOperationsRef.current.length);
       recordStratMeetMetric("pending_queue_depth",pendingOperationsRef.current.length);
       drainPendingRef.current();
-    },120);
+    },gestureJustEnded?0:120);
     return()=>{if(operationDebounceTimerRef.current)window.clearTimeout(operationDebounceTimerRef.current);};
   },[annotations,boardGestureActive,operationReady,readySessionId,operationConflict,session?.id,session?.map_id,mapId,canEditBoard,userId,operationStorageKey,recoveryStorageKey]);
 
