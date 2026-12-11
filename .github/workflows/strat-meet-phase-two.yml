@@ -46,7 +46,12 @@ jobs:
       - name: Install dependencies (repository has no lockfile)
         run: npm install --no-package-lock --no-audit --no-fund
       - name: Install PostgreSQL client for isolated migration verification
-        run: sudo apt-get update && sudo apt-get install -y postgresql-client
+        run: |
+          # The hosted runner's optional Microsoft feed can return 403 and abort apt-get update.
+          # This job only needs Ubuntu's PostgreSQL client packages.
+          sudo find /etc/apt/sources.list.d -maxdepth 1 -type f -iname '*microsoft*' -delete
+          sudo apt-get update
+          sudo apt-get install -y postgresql-client
       - name: Create disposable Supabase-compatible test fixtures
         run: psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f scripts/strat-meet-phase-two-db-fixtures.sql
       - name: Apply Phase 2 migration to disposable PostgreSQL only
