@@ -329,7 +329,7 @@ test("selected SVG routes expose pointer-enabled draggable waypoint handles",asy
  const ui=await read("../src/components/StratMeet.tsx");
  const css=await read("../src/components/StratMeet.css");
  assert.match(ui,/<><path d=/);
- assert.match(ui,/item.kind==="route"&&selectedId===item.id&&!item.locked&&canEditCanvas/);
+ assert.match(ui,/item.kind==="route"&&tool==="select"&&selectedId===item.id&&!item.locked&&canEditCanvas/);
  assert.match(ui,/className="strat-route-waypoint"/);
  assert.match(ui,/pointerEvents="auto"/);
  assert.match(ui,/vertexDragRef\.current=\{pointerId:event\.pointerId,objectId:item\.id,vertexIndex:index/);
