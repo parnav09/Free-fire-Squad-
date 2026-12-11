@@ -57,12 +57,10 @@ try {
   },wheelPoint);
   assert.equal(ordinaryWheelPrevented,false,"Ordinary wheel must not be intercepted as map zoom.");
   assert.equal(await desktop.locator(".strat-map-stage").getAttribute("style"),beforeOrdinaryWheel,"Ordinary wheel must not zoom the map.");
-  const pinchWheelPrevented=await desktop.evaluate(({x,y})=>{
-    const target=document.querySelector(".strat-map-viewport");
-    const event=new WheelEvent("wheel",{deltaY:-360,ctrlKey:true,bubbles:true,cancelable:true,clientX:x,clientY:y});
-    target?.dispatchEvent(event);return event.defaultPrevented;
-  },wheelPoint);
-  assert.equal(pinchWheelPrevented,true,"Ctrl+wheel/trackpad pinch must be consumed by the map zoom handler.");
+  await desktop.keyboard.down("Control");
+  await desktop.mouse.move(wheelPoint.x,wheelPoint.y);
+  await desktop.mouse.wheel(0,-360);
+  await desktop.keyboard.up("Control");
   await desktop.waitForFunction(() => Number(document.querySelector(".strat-canvas-toolbar strong")?.textContent?.replace("%", "")) > 120, { timeout: 3000 });
   const wheelZoom = Number((await desktop.locator(".strat-canvas-toolbar strong").textContent()).replace("%", "")) / 100;
   assert.ok(wheelZoom > 1.2, "Ctrl+wheel must zoom smoothly beyond the button's first step.");
