@@ -136,7 +136,10 @@ try {
   await desktop.locator("#strat-player").selectOption("member-1");
   box = await stage.boundingBox();
   await desktop.mouse.click(box.x + box.width * 0.48, box.y + box.height * 0.46);
-  assert.equal(await desktop.locator(".strat-annotation-player").count(), 1);
+  const playerMarkerCount=await desktop.locator(".strat-annotation-player").count();
+  const playerSelection=await desktop.locator("#strat-player").inputValue();
+  const playerStatus=await desktop.locator(".strat-status").textContent().catch(()=> "");
+  assert.equal(playerMarkerCount,1,`Player marker was not placed; selected player=${playerSelection}; status=${playerStatus}`);
   const playerMarker = desktop.locator(".strat-annotation-player").first();
   await playerMarker.click();
   const playerSize = desktop.getByLabel("Player marker size");
