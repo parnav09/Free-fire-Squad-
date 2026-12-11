@@ -230,3 +230,21 @@ test("selected polygons expose draggable vertex handles and add/remove vertex co
  assert.match(ui,/vertexDragRef\.current\?\.pointerId===event\.pointerId/);
  assert.match(css,/\.strat-polygon-vertex/);
 });
+
+test("layer management is persisted through board object operations, not component-only visibility state",async()=>{
+ const ui=await read("../src/components/StratMeet.tsx");
+ const base=await read("../supabase/migrations/20261211010000_strat_meet_durable_operations.sql");
+ const history=await read("../supabase/migrations/20261211160000_strat_meet_history_authoritative_state.sql");
+ assert.match(ui,/visible\?: boolean/);
+ assert.match(ui,/const toggleLayerVisibility=/);
+ assert.match(ui,/const isolateLayer=/);
+ assert.match(ui,/const renameLayer=/);
+ assert.match(ui,/const duplicateLayer=/);
+ assert.match(ui,/const toggleLayerLock=/);
+ assert.match(ui,/aria-label="Search layers"/);
+ assert.match(ui,/New layer for selection/);
+ assert.doesNotMatch(ui,/layerVisibility/);
+ assert.match(base,/'visible','index'/);
+ assert.match(base,/p_payload \? 'visible'.*boolean/);
+ assert.match(history,/'playerId','visible'/);
+});

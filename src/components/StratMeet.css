@@ -652,3 +652,12 @@ button.strat-mode-card:hover { border-color: rgba(112,216,237,.62); transform: t
 .strat-focus-coach button{pointer-events:auto;}
 
 .strat-polygon-vertex{fill:#f4fbff;stroke:#72d8ee;stroke-width:3;vector-effect:non-scaling-stroke;cursor:grab;pointer-events:all;touch-action:none;}.strat-polygon-vertex:active{cursor:grabbing;}
+
+.strat-layer-manager>input{width:100%;min-width:0;border:1px solid rgba(135,160,200,.2);border-radius:8px;padding:7px 9px;background:#080d16;color:#dce8f6;font:inherit;font-size:11px;}
+.strat-layer-manager .strat-layer-row{display:flex;flex-wrap:wrap;align-items:center;gap:5px;padding:5px 0;border-bottom:1px solid rgba(135,160,200,.08);}
+.strat-layer-manager .strat-layer-row .strat-layer-select{flex:1 1 74px;min-width:60px;}
+.strat-layer-manager .strat-layer-row>button:not(.strat-layer-select){flex:0 0 auto;min-width:26px;min-height:28px;padding:3px 6px;border-radius:7px;background:rgba(255,255,255,.04);color:#a9bed5;font-size:10px;}
+.strat-layer-manager .strat-layer-create{display:flex;gap:6px;align-items:center;}
+.strat-layer-manager .strat-layer-create input,.strat-layer-manager .strat-layer-row input{min-width:0;flex:1 1 90px;width:100%;border:1px solid rgba(135,160,200,.2);border-radius:7px;padding:6px;background:#080d16;color:#dce8f6;font:inherit;font-size:10px;}
+.strat-layer-manager .strat-layer-create button{border:1px solid rgba(114,216,238,.24);border-radius:7px;background:rgba(114,216,238,.08);white-space:nowrap;}
+.strat-layer-manager button:disabled{opacity:.4;cursor:not-allowed;}
