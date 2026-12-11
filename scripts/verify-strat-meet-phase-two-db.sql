@@ -652,6 +652,8 @@ SELECT public.strat_meet_append_operation_v2(
 SELECT set_config('realtime.topic','strat-meet:' || current_setting('test.selected_session_id')::uuid,false);
 INSERT INTO realtime.messages(extension,topic,payload)
 VALUES('broadcast',current_setting('realtime.topic'),'{"event":"board_cursor"}'::jsonb);
+INSERT INTO realtime.messages(extension,topic,payload)
+VALUES('broadcast',current_setting('realtime.topic'),'{"event":"board_object_preview"}'::jsonb);
 SELECT set_config('request.jwt.claim.sub','10000000-0000-0000-0000-000000000001',false);
 SELECT public.strat_meet_set_tool_access(current_setting('test.selected_session_id')::uuid,'10000000-0000-0000-0000-000000000003'::uuid,false);
 SELECT set_config('request.jwt.claim.sub','10000000-0000-0000-0000-000000000003',false);
@@ -660,6 +662,13 @@ BEGIN
   INSERT INTO realtime.messages(extension,topic,payload)
   VALUES('broadcast','strat-meet:' || current_setting('test.selected_session_id')::uuid,'{"event":"board_focus"}'::jsonb);
   RAISE EXCEPTION 'revoked editor focus broadcast was unexpectedly accepted';
+EXCEPTION WHEN insufficient_privilege THEN NULL;
+END $verify$;
+DO $verify$
+BEGIN
+  INSERT INTO realtime.messages(extension,topic,payload)
+  VALUES('broadcast','strat-meet:' || current_setting('test.selected_session_id')::uuid,'{"event":"board_object_preview"}'::jsonb);
+  RAISE EXCEPTION 'revoked editor object preview broadcast was unexpectedly accepted';
 EXCEPTION WHEN insufficient_privilege THEN NULL;
 END $verify$;
 DO $verify$
