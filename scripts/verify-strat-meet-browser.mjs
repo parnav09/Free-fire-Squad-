@@ -449,8 +449,13 @@ try {
   assert.notEqual(afterRotateStyle,afterResizeStyle,"Dragging the rotation handle must change the annotation rotation.");
 
   for (const viewport of [
-    { name: "tablet", width: 820, height: 1180 },
+    { name: "compact Android phone", width: 360, height: 800 },
     { name: "android-sized phone", width: 390, height: 844 },
+    { name: "small tablet", width: 768, height: 1024 },
+    { name: "tablet", width: 820, height: 1180 },
+    { name: "standard laptop", width: 1280, height: 800 },
+    { name: "desktop", width: 1440, height: 900 },
+    { name: "wide desktop", width: 1920, height: 1080 },
   ]) {
     const context = await browser.newContext({ viewport: { width: viewport.width, height: viewport.height }, deviceScaleFactor: viewport.width < 600 ? 3 : 2, isMobile: viewport.width < 600, hasTouch: viewport.width < 600 });
     const page = await context.newPage();
