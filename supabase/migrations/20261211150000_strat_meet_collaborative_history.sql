@@ -120,3 +120,20 @@ revoke all on function public.strat_meet_history_action(uuid,text,uuid,uuid,uuid
 grant execute on function public.strat_meet_append_operation_with_history(uuid,uuid,uuid,bigint,bigint,bigint,text,text,jsonb,jsonb,integer) to authenticated;
 grant execute on function public.strat_meet_history_status(uuid) to authenticated;
 grant execute on function public.strat_meet_history_action(uuid,text,uuid,uuid,uuid,bigint,bigint) to authenticated;
+
+-- A clear-generation transition deletes the old journal and its cascading undo history.
+create or replace function public.strat_meet_clear_operation_history_on_generation_change()
+returns trigger language plpgsql security definer set search_path=''
+as $$
+begin
+ if new.board_generation is distinct from old.board_generation then
+  delete from public.strat_meet_operations where session_id=new.session_id;
+ end if;
+ return new;
+end;
+$$;
+drop trigger if exists strat_meet_clear_operation_history_on_generation_change on public.strat_meet_live_state;
+create trigger strat_meet_clear_operation_history_on_generation_change
+after update of board_generation on public.strat_meet_live_state
+for each row execute function public.strat_meet_clear_operation_history_on_generation_change();
+revoke all on function public.strat_meet_clear_operation_history_on_generation_change() from public,anon,authenticated;

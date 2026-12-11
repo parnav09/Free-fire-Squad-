@@ -687,5 +687,33 @@ BEGIN
 EXCEPTION WHEN insufficient_privilege THEN NULL;
 END $verify$;
 SELECT set_config('request.jwt.claim.sub','10000000-0000-0000-0000-000000000001',false);
+-- A later authorized IGL edit must invalidate the Owner's stale undo for that object.
+SELECT public.strat_meet_append_operation_v2(current_setting('test.history_session_id')::uuid,'30000000-0000-0000-0000-000000000055'::uuid,'40000000-0000-0000-0000-000000000002'::uuid,1,1,3,'update','history-pin','{"label":"IGL later edit"}'::jsonb);
+DO $verify$
+DECLARE v_status jsonb;v_label text;
+BEGIN
+ v_status:=public.strat_meet_history_status(current_setting('test.history_session_id')::uuid);
+ SELECT payload->>'label' INTO v_label FROM public.strat_meet_operations WHERE session_id=current_setting('test.history_session_id')::uuid AND op_id='30000000-0000-0000-0000-000000000055'::uuid;
+ IF v_status->>'can_undo'<>'false' OR v_label<>'IGL later edit' THEN RAISE EXCEPTION 'stale undo overwrote another editor later edit'; END IF;
+ BEGIN
+  PERFORM public.strat_meet_history_action(current_setting('test.history_session_id')::uuid,'undo','30000000-0000-0000-0000-000000000051'::uuid,'30000000-0000-0000-0000-000000000056'::uuid,'40000000-0000-0000-0000-000000000051'::uuid,4,1);
+  RAISE EXCEPTION 'stale collaborative undo was unexpectedly accepted';
+ EXCEPTION WHEN serialization_failure THEN NULL;
+ END;
+END $verify$;
+-- The clear generation transition purges journal and undo history atomically.
+RESET ROLE;
+UPDATE public.strat_meet_live_state SET board_generation=2,checkpoint_operation_sequence=operation_sequence_number,
+ operation_checkpoint_snapshot='[]'::jsonb,snapshot='[]'::jsonb,object_revisions='{}'::jsonb
+ WHERE session_id=current_setting('test.history_session_id')::uuid;
+DO $verify$
+DECLARE v_ops integer;v_history integer;
+BEGIN
+ SELECT count(*) INTO v_ops FROM public.strat_meet_operations WHERE session_id=current_setting('test.history_session_id')::uuid;
+ SELECT count(*) INTO v_history FROM public.strat_meet_operation_history WHERE session_id=current_setting('test.history_session_id')::uuid;
+ IF v_ops<>0 OR v_history<>0 THEN RAISE EXCEPTION 'clear generation retained old operation or undo history'; END IF;
+END $verify$;
+SET ROLE authenticated;
+SELECT set_config('request.jwt.claim.sub','10000000-0000-0000-0000-000000000001',false);
 SELECT public.strat_meet_end_session(current_setting('test.history_session_id')::uuid);
 RESET ROLE;
