@@ -108,7 +108,9 @@ test("Presenter selection, live-viewer locking, camera following and QA map work
   assert.match(controls, /selectedPresenterId/);
   assert.match(controls, /strat_meet_create_session_selected|createStratMeet\(supabase,teamId,mapId,presenterId\)/);
   assert.match(controls, /failoverStratMeetToSelf/);
-  assert.match(controls, /commitStratMeetCamera/);
+  assert.match(controls, /commitStratMeetFocus/);
+  assert.match(controls, /intent:\"settled-camera\"/);
+  assert.doesNotMatch(controls, /commitStratMeetCamera\(/);
   assert.match(controls, /onCameraChange/);
   assert.match(component, /is-live-viewer/);
   assert.match(component, /LIVE · VIEW ONLY/);
