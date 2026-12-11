@@ -224,6 +224,7 @@ export default function StratMeet({ teamId, userId, members, canEdit, isOwner, a
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [selectedIds, setSelectedIds] = useState<string[]>([]);
   const [multiSelectMode, setMultiSelectMode] = useState(false);
+  const [snapToGrid,setSnapToGrid]=useState(true);
   const [selectionMode,setSelectionMode]=useState<"box"|"lasso">("box");
   const [eraserMode,setEraserMode]=useState<"stroke"|"lasso">("stroke");
   const [zoom, setZoom] = useState(1);
@@ -954,9 +955,12 @@ export default function StratMeet({ teamId, userId, members, canEdit, isOwner, a
     const pixelDx = event.clientX - activeDrag.startClientX;
     const pixelDy = event.clientY - activeDrag.startClientY;
     if (!activeDrag.moved && Math.hypot(pixelDx,pixelDy) < 3) return;
-    const dx = pixelDx / bounds.width;
-    const dy = pixelDy / bounds.height;
+    const rawDx = pixelDx / bounds.width;
+    const rawDy = pixelDy / bounds.height;
     const previewItem=activeDrag.startItems.find(item=>item.id===_id)??activeDrag.startItems[0];
+    const snapAxis=(value:number)=>{const grid=0.02,nearest=Math.round(value/grid)*grid;return Math.abs(nearest-value)<=0.006?nearest:value;};
+    const dx=snapToGrid&&previewItem?snapAxis(previewItem.x+rawDx)-previewItem.x:rawDx;
+    const dy=snapToGrid&&previewItem?snapAxis(previewItem.y+rawDy)-previewItem.y:rawDy;
     if(liveMeetingActive&&previewItem)ephemeralPublisherRef.current({event_type:"object-preview",object_id:previewItem.id,label:previewItem.label,x:clamp(previewItem.x+dx,0,1),y:clamp(previewItem.y+dy,0,1)});
     const starts = new Map(activeDrag.startItems.map((item)=>[item.id,item]));
     setAnnotations((current)=>{
@@ -976,7 +980,7 @@ export default function StratMeet({ teamId, userId, members, canEdit, isOwner, a
       annotationsRef.current=next;
       return next;
     });
-  }, [canEditCanvas, tool, liveMeetingActive]);
+  }, [canEditCanvas, tool, liveMeetingActive, snapToGrid]);
   const endAnnotationDrag = (pointerId:number) => {
     const activeDrag=dragRef.current;
     if(activeDrag?.pointerId!==pointerId)return;
@@ -1868,6 +1872,7 @@ export default function StratMeet({ teamId, userId, members, canEdit, isOwner, a
         <aside className="strat-properties">
           <div className="strat-panel-heading"><span className="strat-kicker">TOOL SETTINGS</span><strong>{selected ? (selectedIds.length>1?selectedIds.length+" selected":"Selected item") : "Add to map"}</strong></div>
           <label className="strat-multiselect-toggle"><input type="checkbox" checked={multiSelectMode} onChange={(event)=>{setMultiSelectMode(event.target.checked);if(!event.target.checked&&selectedId)setSelectedIds([selectedId]);}}/> Multi-select</label>
+          <label className="strat-multiselect-toggle"><input type="checkbox" checked={snapToGrid} onChange={event=>setSnapToGrid(event.target.checked)}/> Snap to grid</label>
           <label className="strat-selection-mode">Selection shape<select value={selectionMode} onChange={(event)=>setSelectionMode(event.target.value as "box"|"lasso")}><option value="box">Rectangle</option><option value="lasso">Lasso</option></select></label>
           {liveMeetingActive&&canEditCanvas&&selectedIds.length>0&&<button className="strat-share-focus-button" type="button" onClick={()=>{const region=focusRegionForAnnotations(annotations.filter(item=>selectedIds.includes(item.id)));if(region)sharedFocusPublisherRef.current?.(region);}}>Share focus on selection</button>}
           {selectedIds.length>1 && <div className="strat-object-actions strat-selection-actions"><button type="button" onClick={()=>{const picked=annotations.filter(item=>selectedIds.includes(item.id));const unlock=picked.length>0&&picked.every(item=>item.locked);commitAnnotations(items=>items.map(item=>selectedIds.includes(item.id)?{...item,locked:!unlock}:item));setStatus(unlock?"Selected objects unlocked.":"Selected objects locked.");}}>{annotations.filter(item=>selectedIds.includes(item.id)).every(item=>item.locked)?"Unlock all":"Lock selected"}</button><button type="button" onClick={groupSelected}>Group</button><button type="button" onClick={ungroupSelected}>Ungroup</button><button type="button" onClick={()=>alignSelected("x","start")}>Align left</button><button type="button" onClick={()=>alignSelected("y","start")}>Align top</button><button type="button" onClick={()=>distributeSelected("x")}>Distribute X</button><button type="button" onClick={()=>distributeSelected("y")}>Distribute Y</button><button type="button" onClick={()=>moveSelectedStack(-1)}>Send backward</button><button type="button" onClick={()=>moveSelectedStack(1)}>Bring forward</button><button type="button" onClick={()=>rotateSelected(-15)}>Rotate −15°</button><button type="button" onClick={()=>rotateSelected(15)}>Rotate +15°</button></div>}
