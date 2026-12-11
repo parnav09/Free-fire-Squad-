@@ -54,6 +54,27 @@ BEGIN
  EXCEPTION WHEN insufficient_privilege THEN NULL;
  END;
 END $asset_access$;
+-- The uploader (Owner) can clean up its own scoped asset.
+SELECT set_config('request.jwt.claim.sub','10000000-0000-0000-0000-000000000001',false);
+DELETE FROM storage.objects WHERE bucket_id='strat-meet-assets' AND name=current_setting('test.asset_path');
+DO $asset_cleanup$
+BEGIN
+ IF EXISTS(SELECT 1 FROM storage.objects WHERE bucket_id='strat-meet-assets' AND name=current_setting('test.asset_path')) THEN
+  RAISE EXCEPTION 'authorized Owner cleanup did not remove its scoped asset';
+ END IF;
+END $asset_cleanup$;
+-- The active assigned IGL also has permanent edit authority and may upload/clean up its own asset.
+SELECT set_config('request.jwt.claim.sub','10000000-0000-0000-0000-000000000002',false);
+SELECT 'strat-meet/'||current_setting('test.session_id')||'/'||auth.uid()::text||'/igl-scope-test.webp' AS editor_asset_path \\gset
+INSERT INTO storage.objects(bucket_id,name,owner_id)
+VALUES('strat-meet-assets',:'editor_asset_path',auth.uid());
+DELETE FROM storage.objects WHERE bucket_id='strat-meet-assets' AND name=:'editor_asset_path';
+DO $asset_cleanup$
+BEGIN
+ IF EXISTS(SELECT 1 FROM storage.objects WHERE bucket_id='strat-meet-assets' AND name=:'editor_asset_path') THEN
+  RAISE EXCEPTION 'authorized IGL cleanup did not remove its scoped asset';
+ END IF;
+END $asset_cleanup$;
 SELECT set_config('request.jwt.claim.sub','10000000-0000-0000-0000-000000000001',false);
 SELECT public.strat_meet_commit_focus(
  current_setting('test.session_id')::uuid,
