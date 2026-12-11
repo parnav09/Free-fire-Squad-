@@ -1778,7 +1778,7 @@ export default function StratMeet({ teamId, userId, members, canEdit, isOwner, a
                       beginAnnotationDrag(item.id,event);
                     }}
                     onPointerMove={(event) => {
-                      if (drag?.id === item.id && drag.pointerId === event.pointerId) moveAnnotation(item.id, event);
+                      if (dragRef.current?.pointerId === event.pointerId && dragRef.current.ids.includes(item.id)) moveAnnotation(item.id, event);
                     }}
                     onPointerUp={(event) => { if (drag?.id === item.id && drag.pointerId === event.pointerId) endAnnotationDrag(event.pointerId); }}
                     onPointerCancel={(event) => endAnnotationDrag(event.pointerId)}
