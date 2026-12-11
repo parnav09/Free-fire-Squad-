@@ -9,6 +9,7 @@ on:
     paths:
       - 'src/App.tsx'
       - 'src/components/StratMeet*'
+      - 'src/components/StratMeetLiveControls.tsx'
       - 'src/lib/strat-meet/**'
       - 'supabase/migrations/*strat_meet*'
       - 'scripts/verify-strat-meet-phase-two.mjs'
