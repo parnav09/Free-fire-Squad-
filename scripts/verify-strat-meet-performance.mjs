@@ -9,6 +9,7 @@ test("performance metrics expose bounded p50/p95/p99 summaries and counters", ()
   const snapshot = getStratMeetPerformanceSnapshot();
   assert.deepEqual(snapshot.metrics.operation_rpc_ms, { count: 10, p50: 5, p95: 10, p99: 10, max: 10 });
   assert.equal(snapshot.counters.durable_operation_writes, 2);
+  assert.equal(snapshot.rates_per_minute.durable_operation_writes, 2);
   assert.ok(snapshot.generated_at);
 });
 
