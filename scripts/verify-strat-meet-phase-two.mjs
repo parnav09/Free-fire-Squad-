@@ -200,7 +200,7 @@ test("desktop cursor lifecycle clears on disconnect, presence departure, permiss
   assert.match(live, /activeIds=new Set\(rows\.map\(row=>row\.user_id\)\)/);
   assert.match(live, /event\.event_type!=="cursor"\|\|activeIds\.has\(event\.actor_id\)/);
   assert.match(live, /if\(!event\.granted\)setEphemeralEvents/);
-  assert.match(live, /event\.event_type==="cursor"\?1600/);
+  assert.match(live, /draft\.event_type==="cursor"\?1600/);
   assert.match(live, /cursor_stale_events_dropped/);
   assert.match(realtime, /event\.expires_at/);
 });
@@ -208,7 +208,7 @@ test("desktop cursor lifecycle clears on disconnect, presence departure, permiss
 test("remote desktop crosshairs interpolate smoothly without changing local camera and honor reduced motion", async () => {
   const board = await read("../src/components/StratMeet.tsx");
   const css = await read("../src/components/StratMeet.css");
-  assert.match(board, /className=\{"strat-live-pointer strat-live-pointer-"+event\.event_type\}/);
+  assert.match(board, /className=\{"strat-live-pointer strat-live-pointer-"\+event\.event_type\}/);
   assert.match(board, /left:String\(event\.x\*100\)\+"%"/);
   assert.match(board, /top:String\(event\.y\*100\)\+"%"/);
   assert.match(board, /1\/Math\.max\(1,zoom\)/);
