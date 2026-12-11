@@ -1009,8 +1009,12 @@ export default function StratMeet({ teamId, userId, members, canEdit, isOwner, a
       pointersRef.current.clear();
       drawPointerRef.current=null;
       drawPointsRef.current=[];
-      dragRef.current=null;
-      setDrag(null);
+      if(focusPressTimerRef.current)window.clearTimeout(focusPressTimerRef.current);
+      focusPressTimerRef.current=undefined;focusPressStartRef.current=null;
+      selectionBoxRef.current=null;setSelectionBox(null);
+      vertexDragRef.current=null;
+      eraserPointerRef.current=null;eraserPointsRef.current=[];
+      dragRef.current=null;setDrag(null);
     };
     window.addEventListener("keydown",onKeyDown);
     window.addEventListener("keyup",onKeyUp);
@@ -1217,7 +1221,6 @@ export default function StratMeet({ teamId, userId, members, canEdit, isOwner, a
                 setContextMenu({left:clamp(event.clientX-viewBounds.left,8,Math.max(8,viewBounds.width-184)),top:clamp(event.clientY-viewBounds.top,8,Math.max(8,viewBounds.height-190)),mapX,mapY,targetId:hit?.id??null});
               }}
               onPointerDown={(event) => {
-                pauseSharedFollow();
                 const isCanvasBackground = event.target === event.currentTarget || event.target === imageRef.current;
                 if (!isCanvasBackground) return;
                 // Right-click is reserved for the in-board context interaction; it must never start a pan.
@@ -1226,6 +1229,7 @@ export default function StratMeet({ teamId, userId, members, canEdit, isOwner, a
                 pointersRef.current.set(event.pointerId, { x: event.clientX, y: event.clientY });
                 try { event.currentTarget.setPointerCapture(event.pointerId); } catch { /* Browser may already own the pointer. */ }
                 if (pointersRef.current.size >= 2) {
+                  pauseSharedFollow();
                   const points = [...pointersRef.current.values()].slice(0, 2);
                   const dx = points[1].x - points[0].x;
                   const dy = points[1].y - points[0].y;
@@ -1279,6 +1283,7 @@ export default function StratMeet({ teamId, userId, members, canEdit, isOwner, a
                   }else{setSelectedId(null);setSelectedIds([]);}
                 }
                 if (forcePan || tool === "pan" || (tool === "select" && isCanvasBackground)) {
+                  if(forcePan||(tool==="pan"&&event.pointerType==="mouse"))pauseSharedFollow();
                   event.preventDefault();
                   const nextPan = { pointerId: event.pointerId, x: event.clientX, y: event.clientY, offsetX: offset.x, offsetY: offset.y };
                   panRef.current = nextPan;
@@ -1373,6 +1378,7 @@ export default function StratMeet({ teamId, userId, members, canEdit, isOwner, a
                 }
                 const activePan = panRef.current;
                 if (activePan?.pointerId === event.pointerId) {
+                  if(Math.hypot(event.clientX-activePan.x,event.clientY-activePan.y)>3)pauseSharedFollow();
                   const nextOffset = clampOffset(activePan.offsetX + event.clientX - activePan.x, activePan.offsetY + event.clientY - activePan.y, zoom);
                   setOffset(nextOffset);
                 }
@@ -1408,7 +1414,7 @@ export default function StratMeet({ teamId, userId, members, canEdit, isOwner, a
                   eraserPointerRef.current=null;eraserPointsRef.current=[];
                   return;
                 }
-                if(drag?.pointerId===event.pointerId)endAnnotationDrag(event.pointerId);
+                if(dragRef.current?.pointerId===event.pointerId)endAnnotationDrag(event.pointerId);
                 if (drawPointerRef.current === event.pointerId) {
                   const points = drawPointsRef.current;
                   if (points.length >= 2) {
@@ -1444,6 +1450,7 @@ export default function StratMeet({ teamId, userId, members, canEdit, isOwner, a
                 if(vertexDragRef.current?.pointerId===event.pointerId)vertexDragRef.current=null;
                 if(eraserPointerRef.current===event.pointerId){eraserPointerRef.current=null;eraserPointsRef.current=[];}
                 if(focusPressStartRef.current?.pointerId===event.pointerId){focusPressStartRef.current=null;if(focusPressTimerRef.current)window.clearTimeout(focusPressTimerRef.current);focusPressTimerRef.current=undefined;}
+                if(dragRef.current?.pointerId===event.pointerId)endAnnotationDrag(event.pointerId);
                 pointersRef.current.delete(event.pointerId);
                 if (touchTapRef.current?.pointerId === event.pointerId) touchTapRef.current = null;
                 if (drawPointerRef.current === event.pointerId) { drawPointerRef.current = null; drawPointsRef.current = []; }
