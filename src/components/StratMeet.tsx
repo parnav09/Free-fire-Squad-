@@ -159,6 +159,8 @@ export default function StratMeet({ teamId, userId, members, canEdit, isOwner, a
   const clearSharedBoardRef=useRef<(()=>Promise<void>)|null>(null);
   const registerClearSharedBoard=useCallback((clear:(()=>Promise<void>)|null)=>{clearSharedBoardRef.current=clear;},[]);
   const [contextMenu,setContextMenu]=useState<{left:number;top:number;mapX:number;mapY:number;targetId:string|null}|null>(null);
+  const [selectionBox,setSelectionBox]=useState<{left:number;top:number;right:number;bottom:number}|null>(null);
+  const selectionBoxRef=useRef<{pointerId:number;startX:number;startY:number;x:number;y:number;baseIds:string[]}|null>(null);
   const [mapImageReady, setMapImageReady] = useState(false);
   const [playerLabelVisibleId, setPlayerLabelVisibleId] = useState<string | null>(null);
   const [liveMeetingActive, setLiveMeetingActive] = useState(false);
@@ -1230,7 +1232,9 @@ export default function StratMeet({ teamId, userId, members, canEdit, isOwner, a
                   const point=bounds&&bounds.width>0&&bounds.height>0?{x:clamp((event.clientX-bounds.left)/bounds.width,0,1),y:clamp((event.clientY-bounds.top)/bounds.height,0,1)}:null;
                   const hit=point?findTopmostHit(annotations.filter(item=>item.visible!==false),point,.035/zoom,true):null;
                   if(hit){beginAnnotationDrag(hit.id,event);return;}
-                  if(!event.shiftKey&&!multiSelectMode){setSelectedId(null);setSelectedIds([]);}
+                  if(event.shiftKey||multiSelectMode){
+                    if(point){selectionBoxRef.current={pointerId:event.pointerId,startX:point.x,startY:point.y,x:point.x,y:point.y,baseIds:selectedIds};setSelectionBox({left:point.x,top:point.y,right:point.x,bottom:point.y});return;}
+                  }else{setSelectedId(null);setSelectedIds([]);}
                 }
                 if (forcePan || tool === "pan" || (tool === "select" && isCanvasBackground)) {
                   event.preventDefault();
@@ -1255,6 +1259,12 @@ export default function StratMeet({ teamId, userId, members, canEdit, isOwner, a
                 if (event.target === event.currentTarget || event.target === imageRef.current) addAnnotation(event);
               }}
               onPointerMove={(event) => {
+                const box=selectionBoxRef.current;
+                if(box?.pointerId===event.pointerId){
+                  const bounds=stageRef.current?.getBoundingClientRect();
+                  if(bounds&&bounds.width>0&&bounds.height>0){const x=clamp((event.clientX-bounds.left)/bounds.width,0,1),y=clamp((event.clientY-bounds.top)/bounds.height,0,1);box.x=x;box.y=y;setSelectionBox({left:Math.min(box.startX,x),top:Math.min(box.startY,y),right:Math.max(box.startX,x),bottom:Math.max(box.startY,y)});}
+                  return;
+                }
                 const vertexDrag=vertexDragRef.current;
                 if(vertexDrag?.pointerId===event.pointerId){
                   const bounds=stageRef.current?.getBoundingClientRect();
@@ -1326,6 +1336,13 @@ export default function StratMeet({ teamId, userId, members, canEdit, isOwner, a
                 }
               }}
               onPointerUp={(event) => {
+                const box=selectionBoxRef.current;
+                if(box?.pointerId===event.pointerId){
+                  const rect=selectionBox;
+                  const picked=annotationsRef.current.filter(item=>item.visible!==false&&item.x>=Math.min(box.startX,box.x)&&item.x<=Math.max(box.startX,box.x)&&item.y>=Math.min(box.startY,box.y)&&item.y<=Math.max(box.startY,box.y)).map(item=>item.id);
+                  const ids=[...new Set([...box.baseIds,...picked])];selectionBoxRef.current=null;setSelectionBox(null);setSelectedIds(ids);setSelectedId(ids.at(-1)??null);
+                  pointersRef.current.delete(event.pointerId);touchTapRef.current=null;pinchRef.current=null;panRef.current=null;return;
+                }
                 if(vertexDragRef.current?.pointerId===event.pointerId){vertexDragRef.current=null;return;}
                 if(focusPressStartRef.current?.pointerId===event.pointerId){focusPressStartRef.current=null;if(focusPressTimerRef.current)window.clearTimeout(focusPressTimerRef.current);focusPressTimerRef.current=undefined;}
                 if(eraserPointerRef.current===event.pointerId){
@@ -1369,6 +1386,7 @@ export default function StratMeet({ teamId, userId, members, canEdit, isOwner, a
                 if (panRef.current?.pointerId === event.pointerId) panRef.current = null;
               }}
               onPointerCancel={(event) => {
+                if(selectionBoxRef.current?.pointerId===event.pointerId){selectionBoxRef.current=null;setSelectionBox(null);}
                 if(vertexDragRef.current?.pointerId===event.pointerId)vertexDragRef.current=null;
                 if(eraserPointerRef.current===event.pointerId){eraserPointerRef.current=null;eraserPointsRef.current=[];}
                 if(focusPressStartRef.current?.pointerId===event.pointerId){focusPressStartRef.current=null;if(focusPressTimerRef.current)window.clearTimeout(focusPressTimerRef.current);focusPressTimerRef.current=undefined;}
@@ -1380,6 +1398,7 @@ export default function StratMeet({ teamId, userId, members, canEdit, isOwner, a
                 panRef.current = null;
               }}
               onLostPointerCapture={(event) => {
+                if(selectionBoxRef.current?.pointerId===event.pointerId){selectionBoxRef.current=null;setSelectionBox(null);}
                 if(vertexDragRef.current?.pointerId===event.pointerId)vertexDragRef.current=null;
                 if(eraserPointerRef.current===event.pointerId){eraserPointerRef.current=null;eraserPointsRef.current=[];}
                 if(focusPressStartRef.current?.pointerId===event.pointerId){focusPressStartRef.current=null;if(focusPressTimerRef.current)window.clearTimeout(focusPressTimerRef.current);focusPressTimerRef.current=undefined;}
@@ -1436,6 +1455,7 @@ export default function StratMeet({ teamId, userId, members, canEdit, isOwner, a
                     {event.event_type==="focus"&&<button type="button" className="strat-live-pointer-dismiss" aria-label={"Dismiss "+event.display_name+" focus marker"} onClick={()=>setEphemeralEvents(current=>current.filter(row=>row.event_id!==event.event_id))}>×</button>}
                   </div>;
                 })}
+                {selectionBox&&<div className="strat-selection-box" style={{left:selectionBox.left*100+"%",top:selectionBox.top*100+"%",width:(selectionBox.right-selectionBox.left)*100+"%",height:(selectionBox.bottom-selectionBox.top)*100+"%"}} aria-hidden="true"/>}
                 {focusCoachMarkVisible&&<div className="strat-focus-coach"><strong>Quick focus</strong><span>Press and hold the map to share a focus point with your team.</span><button type="button" onClick={()=>dismissFocusCoachMark("dismissed")}>Skip</button></div>}
               </div>}
             </div>

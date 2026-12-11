@@ -298,3 +298,13 @@ test("selecting and dragging one grouped object selects and moves the full group
  assert.match(ui,/const startItems = annotations\.filter\(\(item\)=>ids\.includes\(item\.id\)&&!item\.locked\)/);
  assert.match(ui,/commitAnnotations\(\(items\)=>items\.map\(\(item\)=>selectedIds\.includes\(item\.id\)&&!item\.locked/);
 });
+
+test("Shift or multi-select drag on empty canvas creates a normalized selection box",async()=>{
+ const ui=await read("../src/components/StratMeet.tsx");
+ const css=await read("../src/components/StratMeet.css");
+ assert.match(ui,/selectionBoxRef/);
+ assert.match(ui,/if\(event\.shiftKey\|\|multiSelectMode\)/);
+ assert.match(ui,/item\.x>=Math\.min\(box\.startX,box\.x\)/);
+ assert.match(ui,/className="strat-selection-box"/);
+ assert.match(css,/\.strat-selection-box/);
+});

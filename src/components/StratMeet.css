@@ -665,3 +665,5 @@ button.strat-mode-card:hover { border-color: rgba(112,216,237,.62); transform: t
 .strat-tactical-marker-glyph{display:block;width:30px;height:30px;overflow:visible;filter:drop-shadow(0 2px 5px rgba(0,0,0,.45));}
 
 .strat-image-marker{overflow:hidden;}
+
+.strat-selection-box{position:absolute;z-index:20;border:1px solid rgba(114,216,238,.95);background:rgba(114,216,238,.12);box-shadow:0 0 0 1px rgba(5,8,14,.55) inset;pointer-events:none;}
