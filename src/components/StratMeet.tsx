@@ -150,20 +150,28 @@ export default function StratMeet({ teamId, userId, members, canEdit, isOwner, a
   const historyActionsRef=useRef<{undo:()=>void;redo:()=>void}|null>(null);
   const registerHistoryActions=useCallback((actions:{undo:()=>void;redo:()=>void}|null)=>{historyActionsRef.current=actions;},[]);
   const [focusCoachMarkVisible,setFocusCoachMarkVisible]=useState(false);
+  const focusCoachKeyRef=useRef("");
   const focusPressTimerRef=useRef<number|undefined>(undefined);
   const focusPressStartRef=useRef<{pointerId:number;x:number;y:number;mapX:number;mapY:number}|null>(null);
   const lastCursorPublishRef=useRef(0);
   const canEditCanvas = (canEdit || (liveMeetingActive && canEditLiveBoard)) && (!liveMeetingActive || (canEditLiveBoard && liveMapMatches));
   const handleStratMeetBoardAccessState = useCallback((active: boolean, editor: boolean, mapMatches: boolean) => { setLiveMeetingActive(active); setCanEditLiveBoard(editor); setLiveMapMatches(mapMatches); }, []);
+  const dismissFocusCoachMark=useCallback((result:"completed"|"dismissed"="dismissed")=>{
+    const key=focusCoachKeyRef.current;
+    if(key){try{window.localStorage.setItem(key,result);}catch{}}
+    focusCoachKeyRef.current="";
+    setFocusCoachMarkVisible(false);
+  },[]);
   useEffect(()=>{
     if(!liveMeetingActive||!canEditLiveBoard||canEdit){setFocusCoachMarkVisible(false);return;}
     if(!window.matchMedia("(pointer: coarse)").matches)return;
     const key=`squad-os:strat-meet:focus-coach:v1:${userId}`;
-    try{if(window.localStorage.getItem(key))return;window.localStorage.setItem(key,"1");}catch{}
+    try{if(window.localStorage.getItem(key))return;}catch{}
+    focusCoachKeyRef.current=key;
     setFocusCoachMarkVisible(true);
-    const timer=window.setTimeout(()=>setFocusCoachMarkVisible(false),6500);
+    const timer=window.setTimeout(()=>dismissFocusCoachMark("dismissed"),3500);
     return()=>window.clearTimeout(timer);
-  },[liveMeetingActive,canEditLiveBoard,canEdit,userId]);
+  },[liveMeetingActive,canEditLiveBoard,canEdit,userId,dismissFocusCoachMark]);
   useEffect(()=>()=>{if(focusPressTimerRef.current)window.clearTimeout(focusPressTimerRef.current);},[]);
 
   const [drag, setDrag] = useState<{ id: string; pointerId: number } | null>(null);
@@ -1014,14 +1022,15 @@ export default function StratMeet({ teamId, userId, members, canEdit, isOwner, a
                     focusPressTimerRef.current=window.setTimeout(()=>{
                       const press=focusPressStartRef.current;
                       if(!press||press.pointerId!==event.pointerId)return;
-                      focusPressStartRef.current=null;focusPressTimerRef.current=undefined;
+                      focusPressStartRef.current=null;focusPressTimerRef.current=undefined;panRef.current=null;
+                      dismissFocusCoachMark("completed");
                       const sentAt=new Date().toISOString(),expiresAt=new Date(Date.now()+4500).toISOString();
                       const member=members.find(row=>row.user_id===userId);
                       const localFocus:StratMeetEphemeralEvent={session_id:"local",event_id:makeId(),actor_id:userId,user_id:userId,display_name:member?.display_name??"Team member",player_number:member?.player_number??null,event_type:"focus",x:press.mapX,y:press.mapY,sent_at:sentAt,expires_at:expiresAt};
                       setEphemeralEvents(current=>[...current.filter(row=>row.actor_id!==userId),localFocus].slice(-12));
                       ephemeralPublisherRef.current({event_type:"focus",x:press.mapX,y:press.mapY});
                       setStatus("Focus point shared with the meeting.");
-                    },520);
+                    },450);
                   }
                 }
                 if(tool==="select"&&isCanvasBackground&&!forcePan){
@@ -1186,7 +1195,7 @@ export default function StratMeet({ teamId, userId, members, canEdit, isOwner, a
                     <span className="strat-live-pointer-name">{event.player_number?"P"+event.player_number+" · ":""}{event.display_name}</span>
                   </div>;
                 })}
-                {focusCoachMarkVisible&&<div className="strat-focus-coach"><strong>Quick focus</strong><span>Press and hold the map to share a focus point with your team.</span><button type="button" onClick={()=>setFocusCoachMarkVisible(false)}>Got it</button></div>}
+                {focusCoachMarkVisible&&<div className="strat-focus-coach"><strong>Quick focus</strong><span>Press and hold the map to share a focus point with your team.</span><button type="button" onClick={()=>dismissFocusCoachMark("dismissed")}>Skip</button></div>}
               </div>}
             </div>
           </div>

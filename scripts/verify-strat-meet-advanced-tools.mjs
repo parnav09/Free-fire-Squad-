@@ -133,3 +133,13 @@ test("Priority 1 editor workflows wire layer selection, hit-testing, locked guar
  assert.match(engine,/export function reconcileHistorySnapshot/);
  assert.match(engine,/includeLocked=false/);
 });
+
+
+test("mobile focus coach mark records completion only after completion or dismissal",async()=>{
+ const ui=await read("../src/components/StratMeet.tsx");
+ assert.match(ui,/dismissFocusCoachMark\("completed"\)/);
+ assert.match(ui,/dismissFocusCoachMark\("dismissed"\)/);
+ assert.match(ui,/setTimeout\(\(\)=>dismissFocusCoachMark\("dismissed"\),3500\)/);
+ assert.doesNotMatch(ui,/localStorage\.setItem\(key,"1"\)/);
+ assert.match(ui,/\},450\);/);
+});
