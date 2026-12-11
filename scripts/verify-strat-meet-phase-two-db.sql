@@ -123,11 +123,34 @@ END $verify$;
 -- An explicitly granted active player may publish normalized shared focus.
 SELECT public.strat_meet_set_tool_access(current_setting('test.session_id')::uuid,'10000000-0000-0000-0000-000000000004'::uuid,true);
 SELECT set_config('request.jwt.claim.sub','10000000-0000-0000-0000-000000000004',false);
+SELECT set_config('test.focus_sent_at',now()::text,false);
 SELECT public.strat_meet_commit_focus(
  current_setting('test.session_id')::uuid,
- jsonb_build_object('actor_id',auth.uid()::text,'intent','settled-camera','region',jsonb_build_object('x',0.3,'y',0.2,'width',0.35,'height',0.4),'sent_at',now()),
+ jsonb_build_object('actor_id',auth.uid()::text,'intent','settled-camera','region',jsonb_build_object('x',0.3,'y',0.2,'width',0.35,'height',0.4),'sent_at',current_setting('test.focus_sent_at')),
  3
 );
+DO $focus_retry$
+DECLARE v_state public.strat_meet_live_state;
+BEGIN
+ v_state:=public.strat_meet_commit_focus(
+  current_setting('test.session_id')::uuid,
+  jsonb_build_object('actor_id',auth.uid()::text,'intent','settled-camera','region',jsonb_build_object('x',0.3,'y',0.2,'width',0.35,'height',0.4),'sent_at',current_setting('test.focus_sent_at')),
+  3
+ );
+ IF v_state.focus_sequence_number<>3 OR v_state.focus_state->>'actor_id'<>'10000000-0000-0000-0000-000000000004' THEN
+  RAISE EXCEPTION 'exact shared-focus retry was not idempotent';
+ END IF;
+END $focus_retry$;
+DO $focus_stale_reject$
+BEGIN
+ PERFORM public.strat_meet_commit_focus(
+  current_setting('test.session_id')::uuid,
+  jsonb_build_object('actor_id',auth.uid()::text,'intent','settled-camera','region',jsonb_build_object('x',0.1,'y',0.1,'width',0.2,'height',0.2),'sent_at',current_setting('test.focus_sent_at')),
+  3
+ );
+ RAISE EXCEPTION 'stale shared focus with a different payload was accepted';
+EXCEPTION WHEN serialization_failure THEN NULL;
+END $focus_stale_reject$;
 SELECT set_config('request.jwt.claim.sub','10000000-0000-0000-0000-000000000001',false);
 DO $verify$
 DECLARE v_state public.strat_meet_live_state;

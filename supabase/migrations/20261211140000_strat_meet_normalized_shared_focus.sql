@@ -43,7 +43,9 @@ begin
     raise exception 'focus_publish_not_authorized' using errcode='42501';
   end if;
   select * into v_state from public.strat_meet_live_state where session_id=p_session_id for update;
-  if p_sequence<=v_state.focus_sequence_number then return v_state; end if;
+  -- A retry is idempotent only when it repeats the exact focus payload at the
+  -- exact committed sequence. A different stale payload must never be treated as accepted.
+  if p_sequence=v_state.focus_sequence_number and v_state.focus_state=p_focus then return v_state; end if;
   if p_sequence<>v_state.focus_sequence_number+1 then
     raise exception 'focus_sequence_conflict' using errcode='40001',
       detail=jsonb_build_object('current',v_state.focus_sequence_number,'expected',v_state.focus_sequence_number+1)::text;
