@@ -702,12 +702,12 @@ export default function StratMeet({ teamId, userId, members, canEdit, isOwner, a
     let routes:Annotation[]=[];
     if(routePattern==="branch"){
       const groupId=makeId(),hub=routeDraft[0];
-      routes=routeDraft.slice(1).map((point,index)=>({id:makeId(),kind:"route",x:hub.x,y:hub.y,points:[hub,point],label:"Branch "+(index+1),color:objectColor,width:strokeWidth,variant:routeStyle,dash:routeDash,arrowhead:routeArrow,layer:"Routes",groupId}));
+      routes=routeDraft.slice(1).map((point,index):Annotation=>({id:makeId(),kind:"route",x:hub.x,y:hub.y,points:[hub,point],label:"Branch "+(index+1),color:objectColor,width:strokeWidth,variant:routeStyle,dash:routeDash,arrowhead:routeArrow,layer:"Routes",groupId}));
     }else if(routePattern==="parallel"){
       const bounds=stageRef.current?.getBoundingClientRect(),width=Math.max(1,bounds?.width??1000),height=Math.max(1,bounds?.height??1000);
       const first=routeDraft[0],last=routeDraft[routeDraft.length-1],dx=(last.x-first.x)*width,dy=(last.y-first.y)*height,length=Math.max(1,Math.hypot(dx,dy));
       const ox=(-dy/length)*16/width,oy=(dx/length)*16/height,groupId=makeId();
-      routes=[-1,1].map((sign,index)=>{
+      routes=[-1,1].map((sign,index):Annotation=>{
         const points=routeDraft.map(point=>({x:clamp(point.x+ox*sign,0,1),y:clamp(point.y+oy*sign,0,1)}));
         return{id:makeId(),kind:"route",x:points[0].x,y:points[0].y,points,label:index===0?"Parallel A":"Parallel B",color:objectColor,width:strokeWidth,variant:routeStyle,dash:routeDash,arrowhead:routeArrow,layer:"Routes",groupId};
       });
