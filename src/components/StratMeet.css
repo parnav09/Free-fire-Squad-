@@ -747,7 +747,7 @@ button.strat-mode-card:hover { border-color: rgba(112,216,237,.62); transform: t
 /* Touch dock is viewport-fixed so a long property editor can never cover its hit targets. */
 @media(max-width:700px){
  .strat-workstation{padding-bottom:calc(76px + env(safe-area-inset-bottom));}
- .strat-mobile-tools{position:fixed!important;left:max(8px,env(safe-area-inset-left));right:max(8px,env(safe-area-inset-right));bottom:max(8px,env(safe-area-inset-bottom));z-index:2147483000!important;}
- .strat-mobile-more-panel{position:fixed;left:8px;right:8px;bottom:calc(80px + env(safe-area-inset-bottom));z-index:2147482999;max-height:min(42dvh,320px);overflow:auto;}
+ .strat-mobile-tools{position:fixed!important;left:max(8px,env(safe-area-inset-left));right:max(8px,env(safe-area-inset-right));bottom:max(8px,env(safe-area-inset-bottom));z-index:950!important;}
+ .strat-mobile-more-panel{position:fixed;left:8px;right:8px;bottom:calc(80px + env(safe-area-inset-bottom));z-index:949;max-height:min(42dvh,320px);overflow:auto;}
 }
 
