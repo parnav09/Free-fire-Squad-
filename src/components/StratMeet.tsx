@@ -281,7 +281,7 @@ export default function StratMeet({ teamId, userId, members, canEdit, isOwner, a
   const focusPressStartRef=useRef<{pointerId:number;x:number;y:number;mapX:number;mapY:number}|null>(null);
   const lastCursorPublishRef=useRef(0);
   const canEditCanvas = !isArchivedPreview && (canEdit || (liveMeetingActive && canEditLiveBoard)) && (!liveMeetingActive || (canEditLiveBoard && liveMapMatches));
-  const handleStratMeetBoardAccessState = useCallback((active: boolean, editor: boolean, mapMatches: boolean) => { setLiveMeetingActive(active); setCanEditLiveBoard(editor); setLiveMapMatches(mapMatches); }, []);
+  const handleStratMeetBoardAccessState = useCallback((active: boolean, editor: boolean, mapMatches: boolean) => { setLiveMeetingActive(active); setCanEditLiveBoard(editor); setLiveMapMatches(mapMatches); if(active){setEndedBoard(null);setEndedBoardDismissedId(null);} }, []);
   const dismissFocusCoachMark=useCallback((result:"completed"|"dismissed"="dismissed")=>{
     const key=focusCoachKeyRef.current;
     if(focusCoachTimerRef.current)window.clearTimeout(focusCoachTimerRef.current);
@@ -677,7 +677,7 @@ export default function StratMeet({ teamId, userId, members, canEdit, isOwner, a
       })();
     }, 1100);
     return () => window.clearTimeout(timer);
-  }, [annotations, hydratedMapKey, map?.id, teamId, userId, syncRetryToken, liveMeetingActive]);
+  }, [annotations, hydratedMapKey, map?.id, teamId, userId, syncRetryToken, liveMeetingActive, isArchivedPreview]);
 
   useEffect(() => {
     const retry = () => setSyncRetryToken((value) => value + 1);
@@ -708,6 +708,21 @@ export default function StratMeet({ teamId, userId, members, canEdit, isOwner, a
     setSelectedId(null);setSelectedIds([]);
     undoStackRef.current=[];redoStackRef.current=[];
   }, []);
+
+  const handleEndedBoardAvailable=useCallback((session:StratMeetSession,snapshot:unknown[])=>{
+    const safeSnapshot=Array.isArray(snapshot)?snapshot.filter((item):item is Annotation=>!!item&&typeof item==="object"
+      &&typeof (item as Annotation).id==="string"&&typeof (item as Annotation).x==="number"
+      &&typeof (item as Annotation).y==="number"&&typeof (item as Annotation).label==="string"
+      &&["pin","player","text","route","draw","shape","zone","marker","image"].includes((item as Annotation).kind)).slice(0,250):[];
+    if(!safeSnapshot.length)return;
+    const target=STRAT_MEET_MAPS.find(item=>item.id===session.map_id);
+    if(target&&map?.id!==target.id)openMap(target);
+    setEndedBoard({session,snapshot:safeSnapshot});
+    setEndedBoardDismissedId(null);
+    setSelectedId(null);setSelectedIds([]);
+    setZoom(1);setOffset({x:0,y:0});
+    setStatus("Ended meeting plan · read-only · export available for 24 hours after the meeting.");
+  },[map?.id,openMap]);
 
   const addAnnotation = useCallback((event: React.PointerEvent<HTMLDivElement>) => {
     if (!canEditCanvas || !map || tool === "select" || tool === "pan") return;
@@ -1329,7 +1344,7 @@ export default function StratMeet({ teamId, userId, members, canEdit, isOwner, a
         </div>
         <div className="strat-workstation-actions">
           <span className="strat-save-state"><i/>{liveMeetingActive?"Live board":"Cloud + offline autosave"}</span>
-          {canEditCanvas && (!liveMeetingActive||isOwner) && <button className="strat-clear-button" type="button" onClick={() => setClearConfirmOpen(true)}>{liveMeetingActive?"Clear Board":"Clear Map"}</button>}
+          {!isArchivedPreview && canEditCanvas && (!liveMeetingActive||isOwner) && <button className="strat-clear-button" type="button" onClick={() => setClearConfirmOpen(true)}>{liveMeetingActive?"Clear Board":"Clear Map"}</button>}
           {!liveMeetingActive || canEditLiveBoard ? <button className="strat-export-button" type="button" onClick={() => void exportPng()}><span className="strat-icon-export" aria-hidden="true" />Export PNG</button> : null}
         </div>
       </header>
@@ -1357,7 +1372,10 @@ export default function StratMeet({ teamId, userId, members, canEdit, isOwner, a
         camera={{ zoom, x: offset.x, y: offset.y }}
         onCameraChange={handleStratMeetCameraChange}
         boardGestureActive={boardGestureActive}
+        endedBoardDismissedId={endedBoardDismissedId}
+        onEndedBoardAvailable={handleEndedBoardAvailable}
       />
+      {isArchivedPreview&&endedBoard&&<div className="strat-ended-board-banner" role="status"><div><strong>ENDED MEETING PLAN</strong><span>Read-only · export before {new Date(new Date(endedBoard.session.ended_at??endedBoard.session.created_at??Date.now()).getTime()+24*60*60*1000).toLocaleString()}.</span></div><button type="button" onClick={()=>{setEndedBoardDismissedId(endedBoard.session.id);setEndedBoard(null);setSelectedId(null);setSelectedIds([]);setStatus("Returned to your personal map draft.");}}>Close archive</button></div>}
       <div className="strat-workspace-layout">
         <aside className="strat-tool-rail" aria-label="Map tools">
           <button type="button" className={tool === "select" ? "active" : ""} onClick={() => setTool("select")} title="Select and move"><StratToolIcon tool="select" /><small>Select</small></button>
