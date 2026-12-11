@@ -953,39 +953,52 @@ SELECT public.strat_meet_end_session(current_setting('test.history_session_id'):
 RESET ROLE;
 
 -- Shared image references are private, scoped, and included in the atomic Clear cleanup outbox.
+-- Use a fresh active meeting: the earlier session fixture has deliberately ended.
+SET ROLE authenticated;
+SELECT set_config('request.jwt.claim.sub','10000000-0000-0000-0000-000000000001',false);
+SELECT (public.strat_meet_create_session('20000000-0000-0000-0000-000000000001','bermuda')).id AS asset_session_id \\gset
+SELECT set_config('test.asset_session_id', :'asset_session_id', false);
+SELECT 'strat-meet/'||current_setting('test.asset_session_id')||'/'||auth.uid()::text||'/clear-test.webp' AS clear_asset_path \\gset
+SELECT set_config('test.clear_asset_path', :'clear_asset_path', false);
+INSERT INTO storage.objects(bucket_id,name,owner_id)
+VALUES('strat-meet-assets',current_setting('test.clear_asset_path'),auth.uid());
 SELECT public.strat_meet_append_operation_v2(
- current_setting('test.session_id')::uuid,
+ current_setting('test.asset_session_id')::uuid,
  '30000000-0000-0000-0000-000000000081',
  '40000000-0000-0000-0000-000000000081',1,
- (SELECT board_generation FROM public.strat_meet_live_state WHERE session_id=current_setting('test.session_id')::uuid),
+ (SELECT board_generation FROM public.strat_meet_live_state WHERE session_id=current_setting('test.asset_session_id')::uuid),
  0,'create','asset-image',
- jsonb_build_object('id','asset-image','kind','image','x',0.4,'y',0.6,'label','Scope test','asset_path',:'asset_path')
+ jsonb_build_object('id','asset-image','kind','image','x',0.4,'y',0.6,'label','Scope test','asset_path',current_setting('test.clear_asset_path'))
 );
 SELECT public.strat_meet_clear_board(
- current_setting('test.session_id')::uuid,'bermuda',
- (SELECT board_generation FROM public.strat_meet_live_state WHERE session_id=current_setting('test.session_id')::uuid)
+ current_setting('test.asset_session_id')::uuid,'bermuda',
+ (SELECT board_generation FROM public.strat_meet_live_state WHERE session_id=current_setting('test.asset_session_id')::uuid)
 );
 DO $asset_clear$
 BEGIN
- IF NOT EXISTS(SELECT 1 FROM public.strat_meet_storage_cleanup_outbox WHERE bucket_id='strat-meet-assets' AND object_path=current_setting('test.asset_path') AND status='pending') THEN
+ IF NOT EXISTS(SELECT 1 FROM public.strat_meet_storage_cleanup_outbox WHERE bucket_id='strat-meet-assets' AND object_path=current_setting('test.clear_asset_path') AND status='pending') THEN
   RAISE EXCEPTION 'atomic clear did not queue the exact referenced image asset';
  END IF;
- IF (SELECT board_generation FROM public.strat_meet_live_state WHERE session_id=current_setting('test.session_id')::uuid)<2 THEN
-  RAISE EXCEPTION 'atomic clear did not advance board generation';
+ IF (SELECT board_generation FROM public.strat_meet_live_state WHERE session_id=current_setting('test.asset_session_id')::uuid)<>2 THEN
+  RAISE EXCEPTION 'atomic clear did not advance board generation exactly once';
  END IF;
- IF EXISTS(SELECT 1 FROM public.strat_meet_operations WHERE session_id=current_setting('test.session_id')::uuid)
-   OR EXISTS(SELECT 1 FROM public.strat_meet_operation_history WHERE session_id=current_setting('test.session_id')::uuid) THEN
+ IF EXISTS(SELECT 1 FROM public.strat_meet_operations WHERE session_id=current_setting('test.asset_session_id')::uuid)
+   OR EXISTS(SELECT 1 FROM public.strat_meet_operation_history WHERE session_id=current_setting('test.asset_session_id')::uuid) THEN
   RAISE EXCEPTION 'atomic clear retained old operation journal or history rows';
+ END IF;
+ IF NOT EXISTS(SELECT 1 FROM storage.objects WHERE bucket_id='strat-meet-assets' AND name=current_setting('test.clear_asset_path')) THEN
+  RAISE EXCEPTION 'atomic Clear deleted storage inline instead of queuing bounded cleanup';
  END IF;
 END $asset_clear$;
 DO $asset_clear_retry$
 DECLARE v_result jsonb;
 BEGIN
  v_result:=public.strat_meet_clear_board(
-  current_setting('test.session_id')::uuid,'bermuda',
-  (SELECT board_generation-1 FROM public.strat_meet_live_state WHERE session_id=current_setting('test.session_id')::uuid)
+  current_setting('test.asset_session_id')::uuid,'bermuda',1
  );
  IF coalesce((v_result->>'duplicate')::boolean,false) IS NOT TRUE THEN
-  RAISE EXCEPTION 'repeated clear request was not idempotent';
+  RAISE EXCEPTION 'repeated Clear request was not idempotent';
  END IF;
 END $asset_clear_retry$;
+SELECT public.strat_meet_end_session(current_setting('test.asset_session_id')::uuid);
+RESET ROLE;
