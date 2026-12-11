@@ -119,7 +119,7 @@ begin
     if jsonb_typeof(v_unset)<>'array' or jsonb_array_length(v_unset)>24
       or exists(select 1 from jsonb_array_elements(v_unset) as unset_items(value)
         where jsonb_typeof(unset_items.value)<>'string'
-          or unset_items.value#>>'{}' not in ('x','y','label','points','color','fill','opacity','width','variant','shape','dash','arrowhead','layer','groupId','rotation','size','fontSize','pinType','layerOrder','locked','imageData','imageAlt','playerId')) then
+          or unset_items.value#>>'{}' not in ('x','y','label','points','color','fill','opacity','width','variant','shape','dash','arrowhead','layer','groupId','rotation','size','fontSize','pinType','layerOrder','locked','imageData','imageAlt','playerId','visible')) then
       raise exception 'board_operation_patch_invalid' using errcode='22023';
     end if;
   end if;
