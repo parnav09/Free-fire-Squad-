@@ -615,15 +615,24 @@ BEGIN
 EXCEPTION WHEN insufficient_privilege THEN NULL;
 END $verify$;
 SELECT set_config('request.jwt.claim.sub','10000000-0000-0000-0000-000000000001',false);
+RESET ROLE;
+UPDATE public.strat_meet_live_state
+SET operation_checkpoint_snapshot=jsonb_build_array(
+ jsonb_build_object('id','asset-ref','kind','image','asset_path','strat-meet/'||current_setting('test.selected_session_id')||'/images/a.webp'),
+ jsonb_build_object('id','outside-ref','kind','image','asset_path','other-session/images/b.webp')
+)
+WHERE session_id=current_setting('test.selected_session_id')::uuid;
+SET ROLE authenticated;
 SELECT public.strat_meet_clear_board(current_setting('test.selected_session_id')::uuid,'bermuda',2);
 DO $verify$
-DECLARE v_generation bigint;v_sequence bigint;v_snapshot jsonb;v_ops integer;v_history integer;
+DECLARE v_generation bigint;v_sequence bigint;v_snapshot jsonb;v_ops integer;v_history integer;v_outbox integer;v_path text;
 BEGIN
  SELECT board_generation,sequence_number,snapshot INTO v_generation,v_sequence,v_snapshot
  FROM public.strat_meet_live_state WHERE session_id=current_setting('test.selected_session_id')::uuid;
  SELECT count(*) INTO v_ops FROM public.strat_meet_operations WHERE session_id=current_setting('test.selected_session_id')::uuid;
  SELECT count(*) INTO v_history FROM public.strat_meet_operation_history WHERE session_id=current_setting('test.selected_session_id')::uuid;
- IF v_generation<>3 OR v_snapshot<>'[]'::jsonb OR v_ops<>0 OR v_history<>0 THEN
+ SELECT count(*),min(object_path) INTO v_outbox,v_path FROM public.strat_meet_storage_cleanup_outbox WHERE session_id=current_setting('test.selected_session_id')::uuid;
+ IF v_generation<>3 OR v_snapshot<>'[]'::jsonb OR v_ops<>0 OR v_history<>0 OR v_outbox<>1 OR v_path<>'strat-meet/'||current_setting('test.selected_session_id')||'/images/a.webp' THEN
   RAISE EXCEPTION 'Atomic Clear did not advance generation and remove shared state';
  END IF;
  IF v_sequence<1 THEN RAISE EXCEPTION 'Atomic Clear did not return a server sequence checkpoint'; END IF;

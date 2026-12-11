@@ -79,3 +79,68 @@ end;
 $$;
 revoke all on function public.strat_meet_clear_board(uuid,text,bigint) from public,anon;
 grant execute on function public.strat_meet_clear_board(uuid,text,bigint) to authenticated;
+
+
+-- Service-role worker lease and bounded retry RPCs. Clients cannot read or mutate the outbox.
+create or replace function public.strat_meet_claim_storage_cleanup(p_limit integer default 20)
+returns table(id uuid,bucket_id text,object_path text,attempts integer)
+language plpgsql security definer set search_path=''
+as $$
+begin
+ update public.strat_meet_storage_cleanup_outbox
+ set status='failed',last_error=coalesce(last_error,'cleanup worker lease expired at retry limit'),updated_at=now()
+ where status='processing' and updated_at<now()-interval '5 minutes' and attempts>=8;
+
+ return query
+ with due as (
+  select o.id from public.strat_meet_storage_cleanup_outbox o
+  where o.attempts<8 and (
+    (o.status='pending' and o.next_attempt_at<=now())
+    or (o.status='processing' and o.updated_at<now()-interval '5 minutes')
+  )
+  order by o.next_attempt_at,o.created_at
+  for update skip locked
+  limit least(greatest(coalesce(p_limit,20),1),50)
+ )
+ update public.strat_meet_storage_cleanup_outbox o
+ set status='processing',attempts=o.attempts+1,updated_at=now(),last_error=null
+ from due where o.id=due.id
+ returning o.id,o.bucket_id,o.object_path,o.attempts;
+end;
+$$;
+
+create or replace function public.strat_meet_complete_storage_cleanup(p_id uuid,p_error text default null)
+returns jsonb
+language plpgsql security definer set search_path=''
+as $$
+declare v_row public.strat_meet_storage_cleanup_outbox;v_next integer;
+begin
+ if p_id is null then raise exception 'cleanup_item_required' using errcode='22023'; end if;
+ select * into v_row from public.strat_meet_storage_cleanup_outbox where id=p_id for update;
+ if v_row.id is null then raise exception 'cleanup_item_missing' using errcode='P0002'; end if;
+ if v_row.status<>'processing' then
+  if v_row.status='completed' then return jsonb_build_object('id',p_id,'status','completed','duplicate',true); end if;
+  raise exception 'cleanup_item_not_claimed' using errcode='55000';
+ end if;
+ if p_error is null or length(trim(p_error))=0 then
+  update public.strat_meet_storage_cleanup_outbox
+   set status='completed',last_error=null,updated_at=now() where id=p_id;
+  return jsonb_build_object('id',p_id,'status','completed','duplicate',false);
+ end if;
+ if v_row.attempts>=8 then
+  update public.strat_meet_storage_cleanup_outbox
+   set status='failed',last_error=left(p_error,500),updated_at=now() where id=p_id;
+  return jsonb_build_object('id',p_id,'status','failed','attempts',v_row.attempts);
+ end if;
+ v_next:=least(3600,(5*power(2,least(v_row.attempts,9)))::integer+floor(random()*5)::integer);
+ update public.strat_meet_storage_cleanup_outbox
+  set status='pending',last_error=left(p_error,500),next_attempt_at=now()+make_interval(secs=>v_next),updated_at=now()
+  where id=p_id;
+ return jsonb_build_object('id',p_id,'status','pending','attempts',v_row.attempts,'retry_after_seconds',v_next);
+end;
+$$;
+
+revoke all on function public.strat_meet_claim_storage_cleanup(integer) from public,anon,authenticated;
+revoke all on function public.strat_meet_complete_storage_cleanup(uuid,text) from public,anon,authenticated;
+grant execute on function public.strat_meet_claim_storage_cleanup(integer) to service_role;
+grant execute on function public.strat_meet_complete_storage_cleanup(uuid,text) to service_role;
