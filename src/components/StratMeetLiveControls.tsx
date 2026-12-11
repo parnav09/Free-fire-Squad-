@@ -377,6 +377,8 @@ export default function StratMeetLiveControls(props: Props) {
         }
         focusSequenceRef.current=Number(metadata.focus_sequence_number)||0;
         lastRemoteFocusSequenceRef.current=Number(metadata.focus_sequence_number)||0;
+        const persistedFocusAt=Date.parse(metadata.focus_state?.sent_at??"");
+        lastRemoteFocusAtRef.current=Number.isFinite(persistedFocusAt)?persistedFocusAt:0;
         if(metadata.focus_state?.region&&metadata.focus_state?.actor_id!==userId){incrementStratMeetCounter("shared_focus_checkpoint_restores");onFollowFocus(metadata.focus_state.region,"settled-camera");}
         hydratedOnce=true;setHydrated(true);setReadySessionId(sessionId);
         void loadStratMeetHistoryStatus(client,sessionId).then(setHistoryStatus).catch(()=>setHistoryStatus({can_undo:false,undo_op_id:null,can_redo:false,redo_op_id:null}));
