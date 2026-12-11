@@ -99,7 +99,9 @@ as $$
 declare
   v_actor uuid:=auth.uid();
   v_existing public.strat_meet_operations;
+  v_state public.strat_meet_live_state;
   v_current_revision bigint:=0;
+  v_is_locked boolean:=false;
   v_result jsonb;
   v_sequence bigint;
   v_unset jsonb;
@@ -108,7 +110,8 @@ begin
   if p_base_revision is null or p_base_revision<0 then
     raise exception 'object_revision_invalid' using errcode='22023';
   end if;
-  if p_payload is null or jsonb_typeof(p_payload)<>'object' then
+  if p_payload is null or jsonb_typeof(p_payload)<>'object' or pg_column_size(p_payload)>500000
+    or (p_payload ? 'locked' and jsonb_typeof(p_payload->'locked')<>'boolean') then
     raise exception 'board_operation_payload_invalid' using errcode='22023';
   end if;
   if p_payload ? '__unset' then
@@ -127,6 +130,12 @@ begin
   if not public.strat_meet_can_edit_board(p_session_id) then
     raise exception 'board_edit_not_authorized' using errcode='42501';
   end if;
+  select * into v_state from public.strat_meet_live_state
+    where session_id=p_session_id for update;
+  if v_state.session_id is null then raise exception 'board_state_missing' using errcode='P0002'; end if;
+  if p_board_generation<>v_state.board_generation then
+    raise exception 'board_generation_conflict' using errcode='40001';
+  end if;
   select * into v_existing from public.strat_meet_operations
     where session_id=p_session_id and op_id=p_op_id;
   if v_existing.op_id is not null then
@@ -138,6 +147,29 @@ begin
       'operation_sequence',v_existing.operation_sequence,'board_generation',v_existing.board_generation,
       'op_id',v_existing.op_id,'object_revision',v_existing.object_revision);
   end if;
+
+  select coalesce(
+    (select case when jsonb_typeof(o.payload->'locked')='boolean' then (o.payload->>'locked')::boolean else false end
+     from public.strat_meet_operations o
+     where o.session_id=p_session_id and o.board_generation=p_board_generation and o.object_id=p_object_id
+       and o.operation_sequence>v_state.checkpoint_operation_sequence
+       and (o.operation_type in ('create','restore') or o.payload ? 'locked')
+     order by o.operation_sequence desc limit 1),
+    (select case when jsonb_typeof(item->'locked')='boolean' then (item->>'locked')::boolean else false end
+     from jsonb_array_elements(coalesce(v_state.operation_checkpoint_snapshot,v_state.snapshot,'[]'::jsonb)) item
+     where item->>'id'=p_object_id limit 1),
+    false
+  ) into v_is_locked;
+  if v_is_locked and not (
+    p_operation_type in ('update','unlock') and (p_payload-'__unset')='{"locked":false}'::jsonb
+  ) then raise exception 'board_object_locked' using errcode='42501'; end if;
+  if p_operation_type='lock' and (p_payload-'__unset')<>'{"locked":true}'::jsonb then
+    raise exception 'object_lock_state_invalid' using errcode='22023';
+  end if;
+  if p_operation_type='unlock' and (p_payload-'__unset')<>'{"locked":false}'::jsonb then
+    raise exception 'object_lock_state_invalid' using errcode='22023';
+  end if;
+
   select coalesce(max(object_revision),0) into v_current_revision
   from public.strat_meet_operations
   where session_id=p_session_id and board_generation=p_board_generation and object_id=p_object_id;
