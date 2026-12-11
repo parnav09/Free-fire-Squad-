@@ -440,12 +440,17 @@ test("selecting and dragging one grouped object selects and moves the full group
  assert.match(ui,/commitAnnotations\(\(items\)=>items\.map\(\(item\)=>selectedIds\.includes\(item\.id\)&&!item\.locked/);
 });
 
-test("Shift or multi-select drag on empty canvas creates a normalized selection box",async()=>{
+test("Shift or multi-select drag supports geometry-aware rectangle and lasso selection",async()=>{
  const ui=await read("../src/components/StratMeet.tsx");
  const css=await read("../src/components/StratMeet.css");
  assert.match(ui,/selectionBoxRef/);
  assert.match(ui,/if\(event\.shiftKey\|\|multiSelectMode\)/);
- assert.match(ui,/item\.x>=Math\.min\(box\.startX,box\.x\)/);
+ assert.match(ui,/const selectionPolygon=box\.mode==="lasso"\?box\.points/);
+ assert.match(ui,/annotationIntersectsSelection\(item,selectionPolygon\)/);
+ assert.match(ui,/const annotationSelectionOutline=/);
+ assert.match(ui,/selectionSegmentsIntersect/);
  assert.match(ui,/className="strat-selection-box"/);
+ assert.match(ui,/className="strat-selection-lasso"/);
  assert.match(css,/\.strat-selection-box/);
+ assert.match(css,/\.strat-selection-lasso/);
 });
