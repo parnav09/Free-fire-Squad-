@@ -396,6 +396,13 @@ export default function StratMeet({ teamId, userId, members, canEdit, isOwner, a
       const activeDimensions={mapWidth:activeStage.offsetWidth,mapHeight:activeStage.offsetHeight,viewWidth:activeViewport.clientWidth,viewHeight:activeViewport.clientHeight};
       if(!activeDimensions.mapWidth||!activeDimensions.mapHeight||!activeDimensions.viewWidth||!activeDimensions.viewHeight){followAnimationRef.current=undefined;followFrameTimeRef.current=undefined;return;}
       const targetCamera=focusCameraForRegion(nextTarget.region,activeDimensions,maxZoomRef.current);
+      if(window.matchMedia("(prefers-reduced-motion: reduce)").matches){
+        const finalOffset=focusCameraOffset(targetCamera,activeDimensions);
+        followMapCenterRef.current=targetCamera.center;
+        followCameraRef.current={zoom:targetCamera.zoom,offset:finalOffset};
+        setZoom(targetCamera.zoom);setOffset(finalOffset);
+        followTargetRef.current=null;followAnimationRef.current=undefined;followFrameTimeRef.current=undefined;return;
+      }
       const previous=followFrameTimeRef.current??now;
       const delta=Math.min(48,Math.max(0,now-previous));
       followFrameTimeRef.current=now;
