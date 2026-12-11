@@ -157,3 +157,17 @@ test("three-way rebase detects delete-versus-update and create collisions",()=>{
  const collision=rebaseBoardObjects([],[{id:"new",label:"Local"}],[{id:"new",label:"Remote"}]);
  assert.ok(collision.conflicts.includes("new:create-collision"));
 });
+
+test("diff metadata captures reversible before-state for create, delete, update and reorder",()=>{
+ const before=[{id:"a",kind:"pin",label:"A",x:.1},{id:"b",kind:"pin",label:"B",x:.2}];
+ const after=[{id:"b",kind:"pin",label:"B2",x:.3},{id:"c",kind:"pin",label:"C",x:.4}];
+ const ops=diffBoardObjects(before,after,{a:1,b:2},{sessionId:"s",actorId:"u",clientId:"c",firstClientSequence:1,boardGeneration:1,createdAt:10});
+ const del=ops.find(x=>x.operation.operation_type==="delete"&&x.operation.object_id==="a");
+ const update=ops.find(x=>x.operation.operation_type==="update"&&x.operation.object_id==="b");
+ const create=ops.find(x=>x.operation.operation_type==="create"&&x.operation.object_id==="c");
+ assert.deepEqual(del.operation.history_before_payload,before[0]);
+ assert.deepEqual(update.operation.history_before_payload,{label:"B",x:.2});
+ assert.equal(create.operation.history_before_payload,null);
+ const reorder=ops.find(x=>x.operation.operation_type==="reorder");
+ if(reorder)assert.equal(typeof reorder.operation.history_before_index,"number");
+});

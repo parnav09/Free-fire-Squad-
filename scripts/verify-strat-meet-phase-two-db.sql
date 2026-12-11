@@ -649,3 +649,43 @@ BEGIN
 END $verify$;
 SELECT public.strat_meet_end_session(current_setting('test.request_session_id')::uuid);
 RESET ROLE;
+
+-- Durable collaborative history: accepted operation, compensation, redo and actor isolation.
+SET ROLE authenticated;
+SELECT set_config('request.jwt.claim.sub','10000000-0000-0000-0000-000000000001',false);
+SELECT (public.strat_meet_create_session_selected('20000000-0000-0000-0000-000000000001','bermuda','10000000-0000-0000-0000-000000000002')).id AS history_session_id \gset
+SELECT set_config('test.history_session_id', :'history_session_id', false);
+SELECT public.strat_meet_append_operation_with_history(current_setting('test.history_session_id')::uuid,'30000000-0000-0000-0000-000000000051'::uuid,'40000000-0000-0000-0000-000000000051'::uuid,1,1,0,'create','history-pin','{"id":"history-pin","kind":"pin","x":0.2,"y":0.2,"label":"History"}'::jsonb,null,null);
+DO $verify$
+DECLARE v_status jsonb;
+BEGIN
+ v_status:=public.strat_meet_history_status(current_setting('test.history_session_id')::uuid);
+ IF v_status->>'can_undo'<>'true' OR v_status->>'undo_op_id'<>'30000000-0000-0000-0000-000000000051' THEN RAISE EXCEPTION 'accepted operation was not available in actor undo history'; END IF;
+END $verify$;
+SELECT public.strat_meet_history_action(current_setting('test.history_session_id')::uuid,'undo','30000000-0000-0000-0000-000000000051'::uuid,'30000000-0000-0000-0000-000000000052'::uuid,'40000000-0000-0000-0000-000000000051'::uuid,2,1);
+DO $verify$
+DECLARE v_status jsonb;v_count integer;v_revision bigint;
+BEGIN
+ v_status:=public.strat_meet_history_status(current_setting('test.history_session_id')::uuid);
+ SELECT count(*),max(object_revision) INTO v_count,v_revision FROM public.strat_meet_operations WHERE session_id=current_setting('test.history_session_id')::uuid AND object_id='history-pin';
+ IF v_status->>'can_redo'<>'true' OR v_count<>2 OR v_revision<>2 THEN RAISE EXCEPTION 'successful undo did not persist compensation and enable redo'; END IF;
+END $verify$;
+SELECT public.strat_meet_history_action(current_setting('test.history_session_id')::uuid,'redo','30000000-0000-0000-0000-000000000051'::uuid,'30000000-0000-0000-0000-000000000053'::uuid,'40000000-0000-0000-0000-000000000051'::uuid,3,1);
+DO $verify$
+DECLARE v_status jsonb;v_type text;v_state text;
+BEGIN
+ v_status:=public.strat_meet_history_status(current_setting('test.history_session_id')::uuid);
+ SELECT operation_type INTO v_type FROM public.strat_meet_operations WHERE session_id=current_setting('test.history_session_id')::uuid ORDER BY operation_sequence DESC LIMIT 1;
+ SELECT history_state INTO v_state FROM public.strat_meet_operation_history WHERE session_id=current_setting('test.history_session_id')::uuid AND op_id='30000000-0000-0000-0000-000000000051'::uuid;
+ IF v_status->>'can_undo'<>'true' OR v_type<>'restore' OR v_state<>'applied' THEN RAISE EXCEPTION 'redo did not restore the accepted create operation'; END IF;
+END $verify$;
+SELECT set_config('request.jwt.claim.sub','10000000-0000-0000-0000-000000000002',false);
+DO $verify$
+BEGIN
+ PERFORM public.strat_meet_history_action(current_setting('test.history_session_id')::uuid,'undo','30000000-0000-0000-0000-000000000051'::uuid,'30000000-0000-0000-0000-000000000054'::uuid,'40000000-0000-0000-0000-000000000002'::uuid,1,1);
+ RAISE EXCEPTION 'another editor was allowed to undo the original actor operation';
+EXCEPTION WHEN insufficient_privilege THEN NULL;
+END $verify$;
+SELECT set_config('request.jwt.claim.sub','10000000-0000-0000-0000-000000000001',false);
+SELECT public.strat_meet_end_session(current_setting('test.history_session_id')::uuid);
+RESET ROLE;

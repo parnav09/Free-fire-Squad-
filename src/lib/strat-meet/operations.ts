@@ -81,7 +81,7 @@ export function replayBoardOperations(base:Projection, incoming:BoardOperation[]
   return {projection,applied,ignored,buffered,status:buffered.length?"gap":"complete"};
 }
 
-export type PendingOperation = { operation: Omit<BoardOperation,"operation_sequence"|"object_revision"|"accepted_at"> & { base_revision:number }; created_at:number; attempts?:number };
+export type PendingOperation = { operation: Omit<BoardOperation,"operation_sequence"|"object_revision"|"accepted_at"> & { base_revision:number; history_before_payload?:Record<string,unknown>|null; history_before_index?:number }; created_at:number; attempts?:number };
 export function enqueuePendingOperation(queue:PendingOperation[], operation:PendingOperation):PendingOperation[] {
   if(queue.some(item=>item.operation.op_id===operation.operation.op_id)) return queue;
   return [...queue,clone(operation)].sort((a,b)=>a.operation.client_sequence-b.operation.client_sequence);
@@ -201,31 +201,31 @@ export function diffBoardObjects(before:BoardObject[],after:BoardObject[],revisi
   const newById=new Map(after.map(item=>[item.id,item]));
   const result:PendingOperation[]=[];
   let clientSequence=context.firstClientSequence;
-  const make=(type:OperationType,id:string,baseRevision:number,payload:Record<string,unknown>):void=>{
+  const make=(type:OperationType,id:string,baseRevision:number,payload:Record<string,unknown>,beforePayload:Record<string,unknown>|null=null,beforeIndex?:number):void=>{
     result.push({created_at:context.createdAt??Date.now(),operation:{
       session_id:context.sessionId,op_id:crypto.randomUUID(),actor_id:context.actorId,client_id:context.clientId,
       client_sequence:clientSequence++,board_generation:context.boardGeneration,schema_version:1,
-      operation_type:type,object_id:id,base_revision:baseRevision,payload,
+      operation_type:type,object_id:id,base_revision:baseRevision,payload,history_before_payload:beforePayload,history_before_index:beforeIndex,
     }});
   };
-  for(const old of before) if(!newById.has(old.id)) make("delete",old.id,revisions[old.id]??0,{});
+  for(const old of before) if(!newById.has(old.id)) make("delete",old.id,revisions[old.id]??0,{},old);
   for(let index=0;index<after.length;index++){
     const next=after[index], old=oldById.get(next.id);
-    if(!old){make("create",next.id,revisions[next.id]??0,next);continue;}
-    const patch:Record<string,unknown>={};
+    if(!old){make("create",next.id,revisions[next.id]??0,next,null);continue;}
+    const patch:Record<string,unknown>={}, beforePatch:Record<string,unknown>={};
     const keys=new Set([...Object.keys(old),...Object.keys(next)]);
     keys.delete("id");
     for(const key of keys){
-      if(!(key in next)){patch[key]=null;continue;}
-      if(JSON.stringify(old[key])!==JSON.stringify(next[key])) patch[key]=next[key];
+      if(!(key in next)){patch[key]=null;beforePatch[key]=old[key]??null;continue;}
+      if(JSON.stringify(old[key])!==JSON.stringify(next[key])){patch[key]=next[key];beforePatch[key]=old[key]??null;}
     }
-    if(Object.keys(patch).length) make("update",next.id,revisions[next.id]??0,patch);
+    if(Object.keys(patch).length) make("update",next.id,revisions[next.id]??0,patch,beforePatch);
   }
   const oldOrder=before.map(item=>item.id).join("|"), newOrder=after.map(item=>item.id).join("|");
   if(oldOrder!==newOrder){
     for(let index=0;index<after.length;index++){
       const id=after[index].id;
-      if(before[index]?.id!==id) make("reorder",id,(revisions[id]??0)+result.filter(item=>item.operation.object_id===id).length,{index});
+      if(before[index]?.id!==id) make("reorder",id,(revisions[id]??0)+result.filter(item=>item.operation.object_id===id).length,{index},null,Math.max(0,before.findIndex(item=>item.id===id)));
     }
   }
   return result;

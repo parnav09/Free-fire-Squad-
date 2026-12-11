@@ -1,11 +1,11 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { supabase } from "../lib/supabase/client";
 import {
-  appendStratMeetOperation, broadcastStratMeetBoard, broadcastStratMeetOperation, broadcastStratMeetAccessChange, broadcastStratMeetEphemeral, canEditStratMeetBoard, listStratMeetToolAccess, setStratMeetToolAccess, checkpointStratMeetBoard, commitStratMeetBoard, commitStratMeetCamera, createStratMeet, createStratMeetChannel,
+  appendStratMeetOperation, appendStratMeetOperationWithHistory, loadStratMeetHistoryStatus, performStratMeetHistoryAction, broadcastStratMeetBoard, broadcastStratMeetOperation, broadcastStratMeetAccessChange, broadcastStratMeetEphemeral, canEditStratMeetBoard, listStratMeetToolAccess, setStratMeetToolAccess, checkpointStratMeetBoard, commitStratMeetBoard, commitStratMeetCamera, createStratMeet, createStratMeetChannel,
   endStratMeet, failoverStratMeetToSelf, heartbeatStratMeet, loadActiveStratMeet, loadStratMeetState,
   takeoverStratMeet, assignStratMeetPresenter, requestStratMeetPresenterAccess, resolveStratMeetPresenterRequest,
   findAcceptedStratMeetOperations, loadStratMeetOperations, trackStratMeetPresence, type StratMeetAccessEvent, type StratMeetBoardEvent, type StratMeetEphemeralDraft, type StratMeetEphemeralEvent, type StratMeetHandoverRequest, type StratMeetOperation, type StratMeetToolAccessGrant,
-  type StratMeetPresence, type StratMeetSession,
+  type StratMeetPresence, type StratMeetSession, type StratMeetHistoryStatus,
 } from "../lib/strat-meet/realtime";
 import { applyOptimisticOperations, diffBoardObjects, partitionPendingOperationsBySession, projectionFromSnapshot, readPendingOperationQueue, rebaseBoardObjects, removeAcceptedPendingOperations, replayBoardOperations, retryDelayMs, writePendingOperationQueue, type BoardObject, type BoardOperation, type PendingOperation, type Projection } from "../lib/strat-meet/operations";
 import "./StratMeetLiveControls.css";
@@ -21,6 +21,7 @@ type Props = {
   onBoardAccessStateChange: (active: boolean, editor: boolean, mapMatches: boolean) => void;
   onEphemeralEventsChange: (events:StratMeetEphemeralEvent[])=>void;
   onRegisterEphemeralPublisher: (publish:(event:StratMeetEphemeralDraft)=>void)=>void;
+  onRegisterHistoryActions: (actions:{undo:()=>void;redo:()=>void}|null)=>void;
   onOpenMap: (mapId: string) => void;
   mapId: string;
   members: Member[];
@@ -31,7 +32,7 @@ type Props = {
 };
 
 export default function StratMeetLiveControls(props: Props) {
-  const { teamId,userId,displayName,isOwner,assignedIglId,canPresent,onBoardAccessStateChange,onEphemeralEventsChange,onRegisterEphemeralPublisher,onOpenMap,mapId,members,annotations,onAnnotationsChange,camera,onCameraChange }=props;
+  const { teamId,userId,displayName,isOwner,assignedIglId,canPresent,onBoardAccessStateChange,onEphemeralEventsChange,onRegisterEphemeralPublisher,onRegisterHistoryActions,onOpenMap,mapId,members,annotations,onAnnotationsChange,camera,onCameraChange }=props;
   const onAnnotationsChangeRef=useRef(onAnnotationsChange);
   useEffect(()=>{onAnnotationsChangeRef.current=onAnnotationsChange;},[onAnnotationsChange]);
   const [session,setSession]=useState<StratMeetSession|null>(null);
@@ -44,6 +45,7 @@ export default function StratMeetLiveControls(props: Props) {
   const [operationReady,setOperationReady]=useState(false);
   const [readySessionId,setReadySessionId]=useState("");
   const [pendingOperationCount,setPendingOperationCount]=useState(0);
+  const [historyStatus,setHistoryStatus]=useState<StratMeetHistoryStatus>({can_undo:false,undo_op_id:null,can_redo:false,redo_op_id:null});
   const [operationConflict,setOperationConflict]=useState(false);
   const operationConflictRef=useRef(false);
   useEffect(()=>{operationConflictRef.current=operationConflict;},[operationConflict]);
@@ -250,6 +252,7 @@ export default function StratMeetLiveControls(props: Props) {
           cameraSequenceRef.current=Number(state.camera_sequence_number)||0;lastRemoteCameraRef.current=JSON.stringify(state.camera);onCameraChange(state.camera);
         }
         hydratedOnce=true;setHydrated(true);setReadySessionId(sessionId);
+        void loadStratMeetHistoryStatus(client,sessionId).then(setHistoryStatus).catch(()=>setHistoryStatus({can_undo:false,undo_op_id:null,can_redo:false,redo_op_id:null}));
         if(hasStalePending||operationConflictRef.current)setOperationReady(false);else setOperationReady(true);
         return confirmed;
       }finally{syncing=false;}
@@ -263,8 +266,11 @@ export default function StratMeetLiveControls(props: Props) {
           if(!item)break;
           const op=item.operation;
           try{
-            const ack=await appendStratMeetOperation(client,{sessionId,opId:op.op_id,clientId:op.client_id,clientSequence:op.client_sequence,boardGeneration:op.board_generation,operationType:op.operation_type,objectId:op.object_id,baseRevision:op.base_revision,payload:op.payload});
+            const ack=Object.prototype.hasOwnProperty.call(op,"history_before_payload")
+              ?await appendStratMeetOperationWithHistory(client,{sessionId,opId:op.op_id,clientId:op.client_id,clientSequence:op.client_sequence,boardGeneration:op.board_generation,operationType:op.operation_type,objectId:op.object_id,baseRevision:op.base_revision,payload:op.payload,beforePayload:op.history_before_payload??null,beforeIndex:op.history_before_index})
+              :await appendStratMeetOperation(client,{sessionId,opId:op.op_id,clientId:op.client_id,clientSequence:op.client_sequence,boardGeneration:op.board_generation,operationType:op.operation_type,objectId:op.object_id,baseRevision:op.base_revision,payload:op.payload});
             const confirmed=await sync();
+            void loadStratMeetHistoryStatus(client,sessionId).then(setHistoryStatus).catch(()=>{});
             if(!confirmed||confirmed.lastSequence<ack.operation_sequence||pendingOperationsRef.current.some(row=>row.operation.op_id===op.op_id))
               throw new Error("operation_ack_not_replayed");
             const eventOperation:StratMeetOperation={session_id:sessionId,operation_sequence:ack.operation_sequence,op_id:ack.op_id,actor_id:userId,client_id:op.client_id,client_sequence:op.client_sequence,board_generation:ack.board_generation,schema_version:1,operation_type:op.operation_type,object_id:op.object_id,object_revision:ack.object_revision,payload:op.payload,accepted_at:new Date().toISOString()};
@@ -297,6 +303,28 @@ export default function StratMeetLiveControls(props: Props) {
         }
       }
     };
+
+    const runHistoryAction=async(action:"undo"|"redo")=>{
+      const operationId=action==="undo"?historyStatus.undo_op_id:historyStatus.redo_op_id;
+      if(!canEditBoard||!hydratedOnce||!operationId){setNotice(action==="undo"?"No accepted operation is available to undo.":"Redo is available only after a successful undo.");return;}
+      if(pendingOperationsRef.current.length||operationSyncBusyRef.current){setNotice("Wait for pending board edits to sync before using history.");return;}
+      try{
+        const clientSequence=clientSequenceRef.current+1;clientSequenceRef.current=clientSequence;
+        try{window.localStorage.setItem(`squad-os:strat-meet:client-seq:v1:${sessionId}:${clientIdRef.current}`,String(clientSequence));}catch{}
+        const ack=await performStratMeetHistoryAction(client,{sessionId,action,operationId,compensationOperationId:crypto.randomUUID(),clientId:clientIdRef.current,clientSequence,boardGeneration:boardGenerationRef.current});
+        const confirmed=await sync();if(!confirmed||confirmed.lastSequence<ack.operation_sequence)throw new Error("history_operation_not_replayed");
+        const rows=await loadStratMeetOperations(client,sessionId,ack.operation_sequence-1,1,ack.board_generation);
+        const operation=rows.find(row=>row.operation_sequence===ack.operation_sequence);
+        if(operation&&channelRef.current&&connectionRef.current==="online")await broadcastStratMeetOperation(channelRef.current,{session_id:sessionId,event_id:crypto.randomUUID(),actor_id:userId,event_type:"operation",operation,sent_at:new Date().toISOString()});
+        setHistoryStatus(await loadStratMeetHistoryStatus(client,sessionId));
+        setNotice(action==="undo"?"Undo accepted and synced to the shared board.":"Redo accepted and synced to the shared board.");
+      }catch(error){
+        const message=error instanceof Error?error.message:"Collaborative history action failed.";
+        setNotice(message.includes("object_revision_conflict")?"Undo/Redo blocked: this object has a newer edit. Other editors' changes were preserved.":message);
+        void loadStratMeetHistoryStatus(client,sessionId).then(setHistoryStatus).catch(()=>{});
+      }
+    };
+    onRegisterHistoryActions({undo:()=>{void runHistoryAction("undo");},redo:()=>{void runHistoryAction("redo");}});
     drainPendingRef.current=()=>{void drain();};
     const channel=createStratMeetChannel(client,sessionId,userId,(event:StratMeetBoardEvent)=>{
       if(event.camera&&Number.isSafeInteger(event.camera_sequence_number)&&(event.camera_sequence_number as number)>cameraSequenceRef.current){
@@ -355,7 +383,7 @@ export default function StratMeetLiveControls(props: Props) {
       if(operationRetryTimerRef.current)window.clearTimeout(operationRetryTimerRef.current);
       if(operationDebounceTimerRef.current)window.clearTimeout(operationDebounceTimerRef.current);
       window.clearInterval(operationPollTimer);
-      channelRef.current=null;void client.removeChannel(channel);
+      channelRef.current=null;onRegisterHistoryActions(null);void client.removeChannel(channel);
     };
   },[session?.id,session?.current_presenter_id,session?.map_id,mapId,operationStorageKey,recoveryStorageKey,onCameraChange]);
   useEffect(()=>{
@@ -602,6 +630,6 @@ export default function StratMeetLiveControls(props: Props) {
       {presence.map(p=><span key={p.user_id} title={p.display_name} className="strat-live-avatar">{(p.display_name||"P").slice(0,1).toUpperCase()}</span>)}
     </div>}
     {notice&&<p className="strat-live-notice" role="status">{notice}</p>}
-    {session&&isPresenter&&queuedSnapshotRef.current&&!operationReady&&<button type="button" className="strat-live-retry" disabled={busy} onClick={()=>void flushSnapshot()}>Retry Sync</button>}{session&&canEditBoard&&operationConflict&&pendingOperationCount>0&&<button type="button" className="strat-live-retry" onClick={()=>void rebaseLocalEdits()}>Rebase Safe Edits</button>}{session&&operationReady&&pendingOperationCount>0&&<span className="strat-live-notice" role="status">{pendingOperationCount} pending board edits</span>}
+    {session&&isPresenter&&queuedSnapshotRef.current&&!operationReady&&<button type="button" className="strat-live-retry" disabled={busy} onClick={()=>void flushSnapshot()}>Retry Sync</button>}{session&&canEditBoard&&operationReady&&<><button type="button" disabled={!historyStatus.can_undo||pendingOperationCount>0||busy} onClick={()=>void runHistoryAction("undo")}>Undo</button><button type="button" disabled={!historyStatus.can_redo||pendingOperationCount>0||busy} onClick={()=>void runHistoryAction("redo")}>Redo</button></>}{session&&canEditBoard&&operationConflict&&pendingOperationCount>0&&<button type="button" className="strat-live-retry" onClick={()=>void rebaseLocalEdits()}>Rebase Safe Edits</button>}{session&&operationReady&&pendingOperationCount>0&&<span className="strat-live-notice" role="status">{pendingOperationCount} pending board edits</span>}
   </section>;
 }

@@ -147,6 +147,8 @@ export default function StratMeet({ teamId, userId, members, canEdit, isOwner, a
   const [ephemeralEvents,setEphemeralEvents]=useState<StratMeetEphemeralEvent[]>([]);
   const ephemeralPublisherRef=useRef<(event:StratMeetEphemeralDraft)=>void>(()=>{});
   const registerEphemeralPublisher=useCallback((publish:(event:StratMeetEphemeralDraft)=>void)=>{ephemeralPublisherRef.current=publish;},[]);
+  const historyActionsRef=useRef<{undo:()=>void;redo:()=>void}|null>(null);
+  const registerHistoryActions=useCallback((actions:{undo:()=>void;redo:()=>void}|null)=>{historyActionsRef.current=actions;},[]);
   const [focusCoachMarkVisible,setFocusCoachMarkVisible]=useState(false);
   const focusPressTimerRef=useRef<number|undefined>(undefined);
   const focusPressStartRef=useRef<{pointerId:number;x:number;y:number;mapX:number;mapY:number}|null>(null);
@@ -198,6 +200,7 @@ export default function StratMeet({ teamId, userId, members, canEdit, isOwner, a
     setAnnotations(next);
   };
   const undoAnnotations = () => {
+    if(liveMeetingActive){historyActionsRef.current?.undo();return;}
     if(!canEditCanvas){setStatus("Undo is unavailable while this board is read-only.");return;}
     const entry=undoStackRef.current.pop();
     if(!entry)return;
@@ -211,6 +214,7 @@ export default function StratMeet({ teamId, userId, members, canEdit, isOwner, a
     setStatus(result.conflicts.length?"Undo applied to unchanged objects only. Newer conflicting edits were preserved.":"Undo applied as a collaborative compensating edit.");
   };
   const redoAnnotations = () => {
+    if(liveMeetingActive){historyActionsRef.current?.redo();return;}
     if(!canEditCanvas){setStatus("Redo is unavailable while this board is read-only.");return;}
     const entry=redoStackRef.current.pop();
     if(!entry)return;
@@ -932,6 +936,7 @@ export default function StratMeet({ teamId, userId, members, canEdit, isOwner, a
         onBoardAccessStateChange={handleStratMeetBoardAccessState}
         onEphemeralEventsChange={setEphemeralEvents}
         onRegisterEphemeralPublisher={registerEphemeralPublisher}
+        onRegisterHistoryActions={registerHistoryActions}
         onOpenMap={(mapId)=>{const target=STRAT_MEET_MAPS.find((item)=>item.id===mapId);if(target)openMap(target);}}
         mapId={map.id}
         members={members}

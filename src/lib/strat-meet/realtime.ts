@@ -237,6 +237,35 @@ export async function appendStratMeetOperation(
   return unwrap({ data: data as StratMeetOperationAck | null, error });
 }
 
+
+export type StratMeetHistoryStatus={can_undo:boolean;undo_op_id:string|null;can_redo:boolean;redo_op_id:string|null};
+export async function appendStratMeetOperationWithHistory(client:SupabaseClient,input:{
+ sessionId:string;opId:string;clientId:string;clientSequence:number;boardGeneration:number;
+ operationType:StratMeetOperation["operation_type"];objectId:string;baseRevision:number;
+ payload:Record<string,unknown>;beforePayload:Record<string,unknown>|null;beforeIndex?:number;
+}):Promise<StratMeetOperationAck>{
+ const {data,error}=await client.rpc("strat_meet_append_operation_with_history",{
+  p_session_id:input.sessionId,p_op_id:input.opId,p_client_id:input.clientId,p_client_sequence:input.clientSequence,
+  p_board_generation:input.boardGeneration,p_base_revision:input.baseRevision,p_operation_type:input.operationType,
+  p_object_id:input.objectId,p_payload:input.payload,p_before_payload:input.beforePayload,p_before_index:input.beforeIndex??null
+ });
+ return unwrap({data:data as StratMeetOperationAck|null,error});
+}
+export async function loadStratMeetHistoryStatus(client:SupabaseClient,sessionId:string):Promise<StratMeetHistoryStatus>{
+ const {data,error}=await client.rpc("strat_meet_history_status",{p_session_id:sessionId});
+ return unwrap({data:data as StratMeetHistoryStatus|null,error});
+}
+export async function performStratMeetHistoryAction(client:SupabaseClient,input:{
+ sessionId:string;action:"undo"|"redo";operationId:string;compensationOperationId:string;
+ clientId:string;clientSequence:number;boardGeneration:number;
+}):Promise<StratMeetOperationAck>{
+ const {data,error}=await client.rpc("strat_meet_history_action",{
+  p_session_id:input.sessionId,p_action:input.action,p_op_id:input.operationId,p_compensation_op_id:input.compensationOperationId,
+  p_client_id:input.clientId,p_client_sequence:input.clientSequence,p_board_generation:input.boardGeneration
+ });
+ return unwrap({data:data as StratMeetOperationAck|null,error});
+}
+
 export async function loadStratMeetOperations(
   client: SupabaseClient,
   sessionId: string,

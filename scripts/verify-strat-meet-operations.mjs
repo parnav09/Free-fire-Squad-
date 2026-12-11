@@ -176,3 +176,19 @@ test("Tool Access grants are controller-managed, active-member-only and independ
  assert.match(db,/Revoked member retained board edit access/);
  assert.match(db,/Revoked member operation was unexpectedly accepted/);
 });
+
+test("collaborative history is persisted, actor-scoped, revision-checked and wired to live undo/redo",async()=>{
+ const migration=await read("../supabase/migrations/20261211150000_strat_meet_collaborative_history.sql");
+ const client=await read("../src/lib/strat-meet/realtime.ts");
+ const live=await read("../src/components/StratMeetLiveControls.tsx");
+ const editor=await read("../src/components/StratMeet.tsx");
+ for(const token of ["strat_meet_operation_history","strat_meet_append_operation_with_history","strat_meet_history_status","strat_meet_history_action","operation_history_actor_mismatch","object_revision_conflict","board_generation_conflict"])assert.ok(migration.includes(token),token);
+ assert.match(migration,/foreign key\(session_id,op_id\) references public\.strat_meet_operations/);
+ assert.match(migration,/history_state='undone'/);
+ assert.match(client,/appendStratMeetOperationWithHistory/);
+ assert.match(client,/performStratMeetHistoryAction/);
+ assert.match(live,/historyStatus\.can_undo/);
+ assert.match(live,/Other editors' changes were preserved/);
+ assert.match(editor,/historyActionsRef\.current\?\.undo\(\)/);
+ assert.match(editor,/historyActionsRef\.current\?\.redo\(\)/);
+});
