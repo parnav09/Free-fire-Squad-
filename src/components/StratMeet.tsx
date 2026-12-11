@@ -19,7 +19,7 @@ type Annotation = {
   pinType?: "PLAN" | "HOLD" | "DANGER";
   size?: number;
   fontSize?: number;
-  points?: { x: number; y: number }[];
+  points?: { x: number; y: number; pressure?: number }[];
   color?: string; fill?: string; opacity?: number; width?: number;
   variant?: string; shape?: string; dash?: string; arrowhead?: boolean; locked?: boolean; layer?: string; groupId?: string; rotation?: number; visible?: boolean;
   imageData?: string; imageAlt?: string; asset_path?: string; flipX?: boolean; flipY?: boolean; cropZoom?: number;
@@ -318,7 +318,7 @@ export default function StratMeet({ teamId, userId, members, canEdit, isOwner, a
   const drawPointerRef = useRef<number | null>(null);
   const eraserPointerRef=useRef<number|null>(null);
   const eraserPointsRef=useRef<{x:number;y:number}[]>([]);
-  const drawPointsRef = useRef<{x:number;y:number}[]>([]);
+  const drawPointsRef = useRef<{x:number;y:number;pressure?:number}[]>([]);
   const pinchRef = useRef<{ distance: number; zoom: number; offsetX: number; offsetY: number; centerX: number; centerY: number } | null>(null);
   const touchTapRef = useRef<{ pointerId: number; x: number; y: number } | null>(null);
   const spacePanRef = useRef(false);
@@ -1486,7 +1486,7 @@ export default function StratMeet({ teamId, userId, members, canEdit, isOwner, a
                   const bounds = stageRef.current?.getBoundingClientRect();
                   if (bounds && bounds.width > 0 && bounds.height > 0) {
                     drawPointerRef.current = event.pointerId;
-                    drawPointsRef.current = [{ x: clamp((event.clientX - bounds.left) / bounds.width, 0, 1), y: clamp((event.clientY - bounds.top) / bounds.height, 0, 1) }];
+                    drawPointsRef.current = [{ x: clamp((event.clientX - bounds.left) / bounds.width, 0, 1), y: clamp((event.clientY - bounds.top) / bounds.height, 0, 1), pressure: event.pressure>0?clamp(event.pressure,0.1,1):0.5 }];
                     touchTapRef.current = null;
                     return;
                   }
@@ -1595,7 +1595,7 @@ export default function StratMeet({ teamId, userId, members, canEdit, isOwner, a
                 if (drawPointerRef.current === event.pointerId) {
                   const bounds = stageRef.current?.getBoundingClientRect();
                   if (bounds && bounds.width > 0 && bounds.height > 0) {
-                    const point = { x: clamp((event.clientX - bounds.left) / bounds.width, 0, 1), y: clamp((event.clientY - bounds.top) / bounds.height, 0, 1) };
+                    const point = { x: clamp((event.clientX - bounds.left) / bounds.width, 0, 1), y: clamp((event.clientY - bounds.top) / bounds.height, 0, 1), pressure: event.pressure>0?clamp(event.pressure,0.1,1):0.5 };
                     const last = drawPointsRef.current[drawPointsRef.current.length - 1];
                     if (!last || Math.hypot(point.x - last.x, point.y - last.y) > .0025) drawPointsRef.current.push(point);
                   }
@@ -1665,7 +1665,9 @@ export default function StratMeet({ teamId, userId, members, canEdit, isOwner, a
                   const points = drawPointsRef.current;
                   if (points.length >= 2) {
                     const variant = tool === "highlighter" ? "highlighter" : tool === "brush" ? "brush" : "pen";
-                    const item: Annotation = { id: makeId(), kind: "draw", x: points[0].x, y: points[0].y, points, label: variant, variant, color: objectColor, width: tool === "highlighter" ? Math.max(8, strokeWidth * 3.5) : tool === "brush" ? Math.max(4, strokeWidth * 1.8) : strokeWidth, opacity: tool === "highlighter" ? .28 : 1, layer: "Drawings" };
+                    const averagePressure=points.reduce((sum,point)=>sum+(point.pressure??0.5),0)/points.length;
+                    const pressureWidth=tool==="brush"?Math.max(2,strokeWidth*1.8*(.5+averagePressure)):Math.max(4,strokeWidth*1.8);
+                    const item: Annotation = { id: makeId(), kind: "draw", x: points[0].x, y: points[0].y, points, label: variant, variant, color: objectColor, width: tool === "highlighter" ? Math.max(8, strokeWidth * 3.5) : tool === "brush" ? pressureWidth : strokeWidth, opacity: tool === "highlighter" ? .28 : 1, layer: "Drawings" };
                     commitAnnotations((items) => [...items, item]); setSelectedId(item.id); setSelectedIds([item.id]); setStatus("Stroke added.");
                   }
                   drawPointerRef.current = null; drawPointsRef.current = [];
