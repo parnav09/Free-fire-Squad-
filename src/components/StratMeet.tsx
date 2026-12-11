@@ -760,9 +760,14 @@ export default function StratMeet({ teamId, userId, members, canEdit, isOwner, a
     });
   }, [canEditCanvas, tool]);
   const endAnnotationDrag = (pointerId:number) => {
-    if(dragRef.current?.pointerId!==pointerId)return;
+    const activeDrag=dragRef.current;
+    if(activeDrag?.pointerId!==pointerId)return;
     dragRef.current=null;
     setDrag(null);
+    if(activeDrag.moved&&liveMeetingActive){
+      const region=focusRegionForAnnotations(annotationsRef.current.filter(item=>activeDrag.ids.includes(item.id)));
+      if(region)sharedFocusPublisherRef.current?.(region);
+    }
   };
 
   const exportPng = useCallback(async () => {
@@ -1160,6 +1165,7 @@ export default function StratMeet({ teamId, userId, members, canEdit, isOwner, a
         onBoardAccessStateChange={handleStratMeetBoardAccessState}
         onEphemeralEventsChange={setEphemeralEvents}
         onRegisterEphemeralPublisher={registerEphemeralPublisher}
+        onRegisterSharedFocusPublisher={registerSharedFocusPublisher}
         onRegisterAssetUploader={registerAssetUploader}
         onRegisterHistoryActions={registerHistoryActions}
         onRegisterClearBoard={registerClearSharedBoard}
@@ -1192,7 +1198,7 @@ export default function StratMeet({ teamId, userId, members, canEdit, isOwner, a
         <div className="strat-canvas-column">
           <div className="strat-canvas-toolbar">
             <span>{liveMeetingActive && !canEditLiveBoard ? "Following the active Presenter’s shared map view" : tool === "pan" ? "Drag to move the map" : tool === "select" ? "Select a marker to move or edit" : "Tap the map to place your item"}</span>
-            <div><button type="button" aria-label="Zoom out" disabled={zoom <= 1} onClick={() => zoomAt(clamp(Number((zoom - 0.2).toFixed(2)), 1, maxZoom))}><StratZoomGlyph mode="out" /></button><strong>{Math.round(zoom * 100)}%</strong><button type="button" aria-label="Zoom in" disabled={zoom >= maxZoom - 0.01} onClick={() => zoomAt(clamp(Number((zoom + 0.2).toFixed(2)), 1, maxZoom))}><StratZoomGlyph mode="in" /></button><button type="button" onClick={() => { pauseSharedFollow();setZoom(1); setOffset({ x: 0, y: 0 }); pinchRef.current = null; }}>Fit</button>{followPaused&&sharedFocus&&<button type="button" onClick={()=>{setFollowPaused(false);applySharedFocus(sharedFocus,"settled-camera",true);}}>Resume Follow</button>}</div>
+            <div><button type="button" aria-label="Zoom out" disabled={zoom <= 1} onClick={() => zoomAt(clamp(Number((zoom - 0.2).toFixed(2)), 1, maxZoom))}><StratZoomGlyph mode="out" /></button><strong>{Math.round(zoom * 100)}%</strong><button type="button" aria-label="Zoom in" disabled={zoom >= maxZoom - 0.01} onClick={() => zoomAt(clamp(Number((zoom + 0.2).toFixed(2)), 1, maxZoom))}><StratZoomGlyph mode="in" /></button><button type="button" onClick={() => { pauseSharedFollow();setZoom(1); setOffset({ x: 0, y: 0 }); pinchRef.current = null; }}>Fit</button>{liveMeetingActive&&canEditCanvas&&<button type="button" onClick={()=>{const region=getNormalizedViewport();if(region)sharedFocusPublisherRef.current?.(region);}}>Share view</button>}{followPaused&&sharedFocus&&<button type="button" onClick={()=>{setFollowPaused(false);applySharedFocus(sharedFocus,"settled-camera",true);}}>Resume Follow</button>}</div>
           </div>
           <div
             className="strat-map-viewport"
@@ -1519,7 +1525,7 @@ export default function StratMeet({ teamId, userId, members, canEdit, isOwner, a
                 <button type="button" role="menuitem" disabled={!!contextMenuObject.locked} onClick={()=>{commitAnnotations(items=>items.filter(item=>item.id!==contextMenuObject.id));setSelectedId(null);setSelectedIds([]);setContextMenu(null);}}>Delete</button>
               </>:<>
                 <button type="button" role="menuitem" onClick={()=>{const pin:Annotation={id:makeId(),kind:"pin",x:contextMenu.mapX,y:contextMenu.mapY,label:"PLAN",pinType:"PLAN"};commitAnnotations(items=>[...items,pin]);setSelectedId(pin.id);setSelectedIds([pin.id]);setContextMenu(null);}}>Add PLAN pin here</button>
-                {liveMeetingActive&&<button type="button" role="menuitem" onClick={()=>{ephemeralPublisherRef.current({event_type:"focus",x:contextMenu.mapX,y:contextMenu.mapY});setContextMenu(null);}}>Share focus here</button>}
+                {liveMeetingActive&&<button type="button" role="menuitem" onClick={()=>{const region=focusRegionForAnnotations([{id:"focus",kind:"pin",x:contextMenu.mapX,y:contextMenu.mapY,label:"Focus"}]);if(region)sharedFocusPublisherRef.current?.(region);ephemeralPublisherRef.current({event_type:"focus",x:contextMenu.mapX,y:contextMenu.mapY});setContextMenu(null);}}>Share focus here</button>}
               </>}
               <button type="button" role="menuitem" onClick={()=>setContextMenu(null)}>Cancel</button>
             </div>}
@@ -1531,6 +1537,7 @@ export default function StratMeet({ teamId, userId, members, canEdit, isOwner, a
         <aside className="strat-properties">
           <div className="strat-panel-heading"><span className="strat-kicker">TOOL SETTINGS</span><strong>{selected ? (selectedIds.length>1?selectedIds.length+" selected":"Selected item") : "Add to map"}</strong></div>
           <label className="strat-multiselect-toggle"><input type="checkbox" checked={multiSelectMode} onChange={(event)=>{setMultiSelectMode(event.target.checked);if(!event.target.checked&&selectedId)setSelectedIds([selectedId]);}}/> Multi-select</label>
+          {liveMeetingActive&&canEditCanvas&&selectedIds.length>0&&<button className="strat-share-focus-button" type="button" onClick={()=>{const region=focusRegionForAnnotations(annotations.filter(item=>selectedIds.includes(item.id)));if(region)sharedFocusPublisherRef.current?.(region);}}>Share focus on selection</button>}
           {selectedIds.length>1 && <div className="strat-object-actions strat-selection-actions"><button type="button" onClick={()=>{const picked=annotations.filter(item=>selectedIds.includes(item.id));const unlock=picked.length>0&&picked.every(item=>item.locked);commitAnnotations(items=>items.map(item=>selectedIds.includes(item.id)?{...item,locked:!unlock}:item));setStatus(unlock?"Selected objects unlocked.":"Selected objects locked.");}}>{annotations.filter(item=>selectedIds.includes(item.id)).every(item=>item.locked)?"Unlock all":"Lock selected"}</button><button type="button" onClick={groupSelected}>Group</button><button type="button" onClick={ungroupSelected}>Ungroup</button><button type="button" onClick={()=>alignSelected("x","start")}>Align left</button><button type="button" onClick={()=>alignSelected("y","start")}>Align top</button><button type="button" onClick={()=>distributeSelected("x")}>Distribute X</button><button type="button" onClick={()=>distributeSelected("y")}>Distribute Y</button><button type="button" onClick={()=>moveSelectedStack(-1)}>Send backward</button><button type="button" onClick={()=>moveSelectedStack(1)}>Bring forward</button><button type="button" onClick={()=>rotateSelected(-15)}>Rotate −15°</button><button type="button" onClick={()=>rotateSelected(15)}>Rotate +15°</button></div>}
           {tool === "pin" && <div className="strat-control-group"><label htmlFor="strat-pin-type">Pin type</label><select id="strat-pin-type" value={pinType} onChange={(event) => setPinType(event.target.value as typeof pinType)}><option value="PLAN">Plan</option><option value="HOLD">Hold</option><option value="DANGER">Danger</option></select><small>Choose Pin, then tap the map.</small></div>}
           {tool === "player" && <div className="strat-control-group"><label htmlFor="strat-player">Team player</label><select id="strat-player" value={selectedPlayerId} onChange={(event) => setSelectedPlayerId(event.target.value)}><option value="">Choose player</option>{sortedMembers.map((member) => <option key={member.user_id} value={member.user_id}>{member.player_number ? `P${member.player_number} · ` : ""}{member.display_name}</option>)}</select><small>Choose Player, then tap their map position.</small></div>}
