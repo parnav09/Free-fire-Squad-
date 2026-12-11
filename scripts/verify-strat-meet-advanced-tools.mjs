@@ -217,6 +217,11 @@ test("shared viewport focus uses normalized map coordinates, bounded ephemeral p
  assert.match(live,/onRegisterSharedFocusPublisher/);
  assert.match(live,/queueFocusCommit/);
  assert.match(live,/focus_sequence_conflict/);
+ assert.match(live,/lastRemoteFocusSequenceRef/);
+ assert.match(live,/focusSequence>lastRemoteFocusSequenceRef\.current/,"Settled focus events must be ordered by their own focus sequence, not board operations.");
+ assert.match(live,/focus_sequence_number:Number\(acceptedState\.focus_sequence_number\)\|\|nextSequence/);
+ assert.match(live,/focus=\{\.\.\.focus,sent_at:new Date\(\)\.toISOString\(\)\}/,"Sequence-conflict retries must get a fresh monotonic timestamp.");
+ assert.match(client,/focus_sequence_number\?:number/);
  assert.match(live,/for\(let attempt=0;attempt<4&&!acceptedState;attempt\+\+\)/);
  assert.match(live,/samePayload/);
  assert.match(live,/commitStratMeetFocus/);
