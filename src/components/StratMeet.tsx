@@ -1623,9 +1623,9 @@ export default function StratMeet({ teamId, userId, members, canEdit, isOwner, a
               }}
               onLostPointerCapture={(event) => {
                 gestureEpochByPointerRef.current.delete(event.pointerId);
-                if(transformDragRef.current?.pointerId===event.pointerId)transformDragRef.current=null;
+                if(transformDragRef.current?.pointerId===event.pointerId){transformDragRef.current=null;setBoardGestureActive(false);}
                 if(selectionBoxRef.current?.pointerId===event.pointerId){selectionBoxRef.current=null;setSelectionBox(null);setSelectionLasso([]);}
-                if(vertexDragRef.current?.pointerId===event.pointerId)vertexDragRef.current=null;
+                if(vertexDragRef.current?.pointerId===event.pointerId){vertexDragRef.current=null;setBoardGestureActive(false);}
                 if(eraserPointerRef.current===event.pointerId){eraserPointerRef.current=null;eraserPointsRef.current=[];}
                 if(focusPressStartRef.current?.pointerId===event.pointerId){focusPressStartRef.current=null;if(focusPressTimerRef.current)window.clearTimeout(focusPressTimerRef.current);focusPressTimerRef.current=undefined;}
                 if(dragRef.current?.pointerId===event.pointerId)endAnnotationDrag(event.pointerId);
