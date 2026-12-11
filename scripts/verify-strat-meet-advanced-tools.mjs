@@ -184,7 +184,7 @@ test("desktop wheel and trackpad navigation pan only when the zoomed map can mov
 });
 test("desktop wheel zoom is opt-in and right-click opens an in-board context menu",async()=>{
  const ui=await read("../src/components/StratMeet.tsx");
- assert.match(ui,/if\(!\(event\.ctrlKey\|\|event\.metaKey\)\)return/);
+ assert.match(ui,/if\(event\.ctrlKey\|\|event\.metaKey\)\{/);
  assert.match(ui,/onContextMenu=\{\(event\)=>\{/);
  assert.match(ui,/strat-board-context-menu/);
  assert.match(ui,/Add PLAN pin here/);
@@ -224,7 +224,7 @@ test("shared viewport focus reports the visible map intersection and keeps manua
  assert.match(follow,/setFollowPaused\(true\);followTargetRef\.current=null/);
  assert.match(ui,/applySharedFocus\(sharedFocus,"settled-camera",true\)/);
  assert.match(ui,/if\(region&&!followPausedRef\.current\)applySharedFocusRef\.current\(region,"settled-camera",true\)/);
- assert.match(ui,/pauseSharedFollow\(\);[\s\S]{0,180}const factor = Math\.exp/);
+ assert.match(ui,/pauseSharedFollow\(\);[\s\S]{0,180}const factor\s*=\s*Math\.exp/);
  assert.match(ui,/if\(forcePan\|\|\(tool==="pan"&&event\.pointerType==="mouse"\)\)pauseSharedFollow\(\)/);
  assert.match(ui,/if\(Math\.hypot\(event\.clientX-activePan\.x,event\.clientY-activePan\.y\)>3\)pauseSharedFollow\(\)/);
  assert.match(live,/if\(event\.event_type==="preview"&&event\.region/);
