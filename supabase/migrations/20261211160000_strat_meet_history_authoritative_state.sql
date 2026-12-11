@@ -312,17 +312,6 @@ begin
  if v_history.op_id is null then raise exception 'operation_history_missing' using errcode='P0002'; end if;
  if v_history.actor_id<>v_actor then raise exception 'operation_history_actor_mismatch' using errcode='42501'; end if;
  if v_history.board_generation<>v_state.board_generation then raise exception 'board_generation_conflict' using errcode='40001'; end if;
- if p_action='undo' then
-  select op_id into v_latest from public.strat_meet_operation_history
-   where session_id=p_session_id and actor_id=v_actor and board_generation=p_board_generation and history_state='applied'
-   order by operation_sequence desc limit 1;
- elsif p_action='redo' then
-  select op_id into v_latest from public.strat_meet_operation_history
-   where session_id=p_session_id and actor_id=v_actor and board_generation=p_board_generation and history_state='undone' and undo_op_id is not null
-   order by updated_at desc,operation_sequence desc limit 1;
- end if;
- if v_latest is distinct from p_op_id then raise exception 'operation_history_order_conflict' using errcode='40001'; end if;
-
  select * into v_existing from public.strat_meet_operations where session_id=p_session_id and op_id=p_compensation_op_id;
  if v_existing.op_id is not null then
   if v_existing.actor_id<>v_actor or v_existing.client_id<>p_client_id or v_existing.client_sequence<>p_client_sequence then
@@ -336,6 +325,17 @@ begin
   end if;
   raise exception 'operation_id_reuse' using errcode='22023';
  end if;
+ if p_action='undo' then
+  select op_id into v_latest from public.strat_meet_operation_history
+   where session_id=p_session_id and actor_id=v_actor and board_generation=p_board_generation and history_state='applied'
+   order by operation_sequence desc limit 1;
+ elsif p_action='redo' then
+  select op_id into v_latest from public.strat_meet_operation_history
+   where session_id=p_session_id and actor_id=v_actor and board_generation=p_board_generation and history_state='undone' and undo_op_id is not null
+   order by updated_at desc,operation_sequence desc limit 1;
+ end if;
+ if v_latest is distinct from p_op_id then raise exception 'operation_history_order_conflict' using errcode='40001'; end if;
+
  select coalesce(max(object_revision),0) into v_current_revision from public.strat_meet_operations
   where session_id=p_session_id and board_generation=p_board_generation and object_id=v_history.object_id;
  if v_current_revision<>v_history.expected_revision then

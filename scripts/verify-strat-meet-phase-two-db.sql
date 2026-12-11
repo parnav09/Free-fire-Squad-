@@ -713,6 +713,8 @@ BEGIN
  IF v_status->>'can_redo'<>'true' OR v_count<>2 OR v_revision<>2 THEN RAISE EXCEPTION 'successful undo did not persist compensation and enable redo'; END IF;
 END $verify$;
 SELECT public.strat_meet_history_action(current_setting('test.history_session_id')::uuid,'redo','30000000-0000-0000-0000-000000000051'::uuid,'30000000-0000-0000-0000-000000000053'::uuid,'40000000-0000-0000-0000-000000000051'::uuid,3,1);
+-- Retry the identical redo request: return the same accepted compensation.
+SELECT public.strat_meet_history_action(current_setting('test.history_session_id')::uuid,'redo','30000000-0000-0000-0000-000000000051'::uuid,'30000000-0000-0000-0000-000000000053'::uuid,'40000000-0000-0000-0000-000000000051'::uuid,3,1);
 -- A forged client before-state must be rejected; the server reconstructs the board from checkpoint + journal.
 DO $verify$
 BEGIN
