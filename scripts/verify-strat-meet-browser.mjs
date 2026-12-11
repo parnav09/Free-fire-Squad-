@@ -51,12 +51,20 @@ try {
   assert.ok(wheelViewport);
   const wheelPoint={x:wheelViewport.x+wheelViewport.width/2,y:wheelViewport.y+wheelViewport.height/2};
   const beforeTrackpadPan=await desktop.locator(".strat-map-stage").getAttribute("style");
-  const trackpadPanPrevented=await desktop.evaluate(({x,y})=>{
+  const currentOffset=await desktop.locator(".strat-map-stage").evaluate((node)=>{
+    const match=node.getAttribute("style")?.match(/translate\\(([-\\d.]+)px, ([-\\d.]+)px\\)/);
+    return match?{x:Number(match[1]),y:Number(match[2])}:{x:0,y:0};
+  });
+  // Pick a direction that moves inward from the current clamped edge.
+  const trackpadDelta=currentOffset.y < -1 ? -180 : currentOffset.y > 1 ? 180 : 0;
+  const trackpadDeltaX=trackpadDelta===0 ? (currentOffset.x < -1 ? -180 : currentOffset.x > 1 ? 180 : 0) : 0;
+  assert.ok(trackpadDelta!==0||trackpadDeltaX!==0,"Zoomed map must expose a pannable axis for this regression.");
+  const trackpadPanPrevented=await desktop.evaluate(({x,y,deltaX,deltaY})=>{
     const target=document.querySelector(".strat-map-viewport");
-    const event=new WheelEvent("wheel",{deltaY:-360,bubbles:true,cancelable:true,clientX:x,clientY:y});
+    const event=new WheelEvent("wheel",{deltaX,deltaY,bubbles:true,cancelable:true,clientX:x,clientY:y});
     target?.dispatchEvent(event);return event.defaultPrevented;
-  },wheelPoint);
-  assert.equal(trackpadPanPrevented,true,"Wheel/trackpad scroll must be captured when the enlarged map can pan.");
+  },{...wheelPoint,deltaX:trackpadDeltaX,deltaY:trackpadDelta});
+  assert.equal(trackpadPanPrevented,true,"Wheel/trackpad scroll must be captured when moving inward on an enlarged map.");
   const afterTrackpadPan=await desktop.locator(".strat-map-stage").getAttribute("style");
   assert.notEqual(afterTrackpadPan,beforeTrackpadPan,"Wheel/trackpad scroll must translate the enlarged map.");
   await desktop.locator(".strat-canvas-toolbar button").filter({ hasText: "Fit" }).click();
