@@ -45,15 +45,27 @@ try {
   await desktop.locator('[aria-label="Zoom in"]').click();
   assert.match(await desktop.locator(".strat-map-stage").getAttribute("style"), /scale\(1\.2\)/);
 
-  // Wheel zoom is delegated by the viewport, not the transformed stage.
-  // Target the viewport center so the event is guaranteed to hit the actual listener.
+  // Ordinary wheel remains page scrolling; only Ctrl/Meta+wheel (trackpad pinch) zooms.
   const wheelViewport = await desktop.locator(".strat-map-viewport").boundingBox();
   assert.ok(wheelViewport);
-  await desktop.mouse.move(wheelViewport.x + wheelViewport.width / 2, wheelViewport.y + wheelViewport.height / 2);
-  await desktop.mouse.wheel(0, -360);
+  const wheelPoint={x:wheelViewport.x+wheelViewport.width/2,y:wheelViewport.y+wheelViewport.height/2};
+  const beforeOrdinaryWheel=await desktop.locator(".strat-map-stage").getAttribute("style");
+  const ordinaryWheelPrevented=await desktop.evaluate(({x,y})=>{
+    const target=document.querySelector(".strat-map-viewport");
+    const event=new WheelEvent("wheel",{deltaY:-360,bubbles:true,cancelable:true,clientX:x,clientY:y});
+    target?.dispatchEvent(event);return event.defaultPrevented;
+  },wheelPoint);
+  assert.equal(ordinaryWheelPrevented,false,"Ordinary wheel must not be intercepted as map zoom.");
+  assert.equal(await desktop.locator(".strat-map-stage").getAttribute("style"),beforeOrdinaryWheel,"Ordinary wheel must not zoom the map.");
+  const pinchWheelPrevented=await desktop.evaluate(({x,y})=>{
+    const target=document.querySelector(".strat-map-viewport");
+    const event=new WheelEvent("wheel",{deltaY:-360,ctrlKey:true,bubbles:true,cancelable:true,clientX:x,clientY:y});
+    target?.dispatchEvent(event);return event.defaultPrevented;
+  },wheelPoint);
+  assert.equal(pinchWheelPrevented,true,"Ctrl+wheel/trackpad pinch must be consumed by the map zoom handler.");
   await desktop.waitForFunction(() => Number(document.querySelector(".strat-canvas-toolbar strong")?.textContent?.replace("%", "")) > 120, { timeout: 3000 });
   const wheelZoom = Number((await desktop.locator(".strat-canvas-toolbar strong").textContent()).replace("%", "")) / 100;
-  assert.ok(wheelZoom > 1.2, "Mouse wheel must zoom smoothly beyond the button's first step.");
+  assert.ok(wheelZoom > 1.2, "Ctrl+wheel must zoom smoothly beyond the button's first step.");
   await desktop.locator(".strat-canvas-toolbar button").filter({ hasText: "Fit" }).click();
 
   const stageBox = await desktop.locator(".strat-map-stage").boundingBox();
