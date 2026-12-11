@@ -78,4 +78,8 @@ test("partial eraser splits a stroke and preserves geometry outside the eraser p
  assert.ok(fragments[1][0].x>.5);
  assert.equal(eraseStrokeAlongPath(points,[{x:.5,y:.9}],.08).length,1);
  assert.equal(eraseStrokeAlongPath(points,[{x:.5,y:.5}],.6).length,0);
+ const swept=eraseStrokeAlongPath(points,[{x:.2,y:.5},{x:.8,y:.5}],.04);
+ assert.equal(swept.length,2,"A fast eraser movement must remove the continuous swept path, not leave gaps.");
+ assert.ok(swept[0].at(-1).x<.2);
+ assert.ok(swept[1][0].x>.8);
 });

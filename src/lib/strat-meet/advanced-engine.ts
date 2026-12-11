@@ -130,7 +130,7 @@ export function eraseStrokeAlongPath(
   radius:number
 ):TacticalPoint[][] {
   if(points.length<2||eraserPath.length===0)return points.length>=2?[[...points]]:[];
-  const r=Math.max(0.0005,Math.min(0.2,Number.isFinite(radius)?radius:0.01));
+  const r=Math.max(0.0005,Math.min(1,Number.isFinite(radius)?radius:0.01));
   const outsideCircle=(a:TacticalPoint,b:TacticalPoint,c:TacticalPoint):Array<[TacticalPoint,TacticalPoint]>=>{
     const dx=b.x-a.x,dy=b.y-a.y,fx=a.x-c.x,fy=a.y-c.y;
     const aa=dx*dx+dy*dy;
@@ -149,8 +149,21 @@ export function eraseStrokeAlongPath(
     if(leave<1-1e-8)pieces.push([at(leave),b]);
     return pieces;
   };
+  // Treat consecutive eraser samples as a continuous swept capsule, not isolated dots.
+  const sweptCenters:TacticalPoint[]=[];
+  for(let i=0;i<eraserPath.length;i++){
+    const current=eraserPath[i];
+    if(i===0){sweptCenters.push(current);continue;}
+    const previous=eraserPath[i-1];
+    const span=distance(previous,current);
+    const steps=Math.max(1,Math.ceil(span/Math.max(r*.5,.001)));
+    for(let step=1;step<=steps;step++){
+      const t=step/steps;
+      sweptCenters.push({x:previous.x+(current.x-previous.x)*t,y:previous.y+(current.y-previous.y)*t});
+    }
+  }
   let fragments:TacticalPoint[][]=[[...points]];
-  for(const center of eraserPath){
+  for(const center of sweptCenters){
     const next:TacticalPoint[][]=[];
     for(const fragment of fragments){
       if(fragment.length<2)continue;
