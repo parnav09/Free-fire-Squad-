@@ -45,18 +45,29 @@ try {
   await desktop.locator('[aria-label="Zoom in"]').click();
   assert.match(await desktop.locator(".strat-map-stage").getAttribute("style"), /scale\(1\.2\)/);
 
-  // Ordinary wheel remains page scrolling; only Ctrl/Meta+wheel (trackpad pinch) zooms.
+  // At enlarged zoom, ordinary wheel / two-finger trackpad scroll pans the map.
+  // At 1x (or a clamped edge), it must remain normal page scrolling.
   const wheelViewport = await desktop.locator(".strat-map-viewport").boundingBox();
   assert.ok(wheelViewport);
   const wheelPoint={x:wheelViewport.x+wheelViewport.width/2,y:wheelViewport.y+wheelViewport.height/2};
-  const beforeOrdinaryWheel=await desktop.locator(".strat-map-stage").getAttribute("style");
-  const ordinaryWheelPrevented=await desktop.evaluate(({x,y})=>{
+  const beforeTrackpadPan=await desktop.locator(".strat-map-stage").getAttribute("style");
+  const trackpadPanPrevented=await desktop.evaluate(({x,y})=>{
     const target=document.querySelector(".strat-map-viewport");
     const event=new WheelEvent("wheel",{deltaY:-360,bubbles:true,cancelable:true,clientX:x,clientY:y});
     target?.dispatchEvent(event);return event.defaultPrevented;
   },wheelPoint);
-  assert.equal(ordinaryWheelPrevented,false,"Ordinary wheel must not be intercepted as map zoom.");
-  assert.equal(await desktop.locator(".strat-map-stage").getAttribute("style"),beforeOrdinaryWheel,"Ordinary wheel must not zoom the map.");
+  assert.equal(trackpadPanPrevented,true,"Wheel/trackpad scroll must be captured when the enlarged map can pan.");
+  const afterTrackpadPan=await desktop.locator(".strat-map-stage").getAttribute("style");
+  assert.notEqual(afterTrackpadPan,beforeTrackpadPan,"Wheel/trackpad scroll must translate the enlarged map.");
+  await desktop.locator(".strat-canvas-toolbar button").filter({ hasText: "Fit" }).click();
+  const fitWheelStyle=await desktop.locator(".strat-map-stage").getAttribute("style");
+  const fitWheelPrevented=await desktop.evaluate(({x,y})=>{
+    const target=document.querySelector(".strat-map-viewport");
+    const event=new WheelEvent("wheel",{deltaY:-360,bubbles:true,cancelable:true,clientX:x,clientY:y});
+    target?.dispatchEvent(event);return event.defaultPrevented;
+  },wheelPoint);
+  assert.equal(fitWheelPrevented,false,"At 1x zoom, ordinary wheel must remain page scrolling.");
+  assert.equal(await desktop.locator(".strat-map-stage").getAttribute("style"),fitWheelStyle,"At 1x zoom, ordinary wheel must not move the map.");
   await desktop.keyboard.down("Control");
   await desktop.mouse.move(wheelPoint.x,wheelPoint.y);
   await desktop.mouse.wheel(0,-360);
