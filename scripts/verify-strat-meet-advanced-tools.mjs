@@ -135,11 +135,13 @@ test("Priority 1 editor workflows wire layer selection, hit-testing, locked guar
 });
 
 
-test("mobile focus coach mark records completion only after completion or dismissal",async()=>{
+test("mobile focus coach mark records first-use presentation separately from completion or dismissal",async()=>{
  const ui=await read("../src/components/StratMeet.tsx");
  assert.match(ui,/dismissFocusCoachMark\("completed"\)/);
  assert.match(ui,/dismissFocusCoachMark\("dismissed"\)/);
- assert.match(ui,/setTimeout\(\(\)=>setFocusCoachMarkVisible\(false\),3500\)/);
+ assert.match(ui,/focusCoachTimerRef\.current=window\.setTimeout/);
+ assert.match(ui,/localStorage\.setItem\(key,"presented"\)/);
+ assert.match(ui,/window\.clearTimeout\(focusCoachTimerRef\.current\)/);
  assert.doesNotMatch(ui,/setTimeout\(\(\)=>dismissFocusCoachMark\("dismissed"\)/);
  assert.match(ui,/matchMedia\("\(pointer: coarse\)"\)/);
  assert.match(ui,/if\(!liveMeetingActive\|\|!canEditLiveBoard\)/);
@@ -246,7 +248,7 @@ test("layer management is persisted through board object operations, not compone
  assert.doesNotMatch(ui,/layerVisibility/);
  assert.match(base,/'visible','index'/);
  assert.match(base,/p_payload \? 'visible'.*boolean/);
- assert.match(history,/'playerId','visible'/);
+ assert.match(history,/'playerId','asset_path','visible'/);
 });
 
 test("tactical markers come from a named data-driven vector library with labels and descriptions",async()=>{
@@ -266,7 +268,8 @@ test("live image objects use private session-scoped asset paths and remain compa
  const history=await read("../supabase/migrations/20261211160000_strat_meet_history_authoritative_state.sql");
  const clear=await read("../supabase/migrations/20261211170000_strat_meet_atomic_clear_outbox.sql");
  assert.match(migration,/public=false/);
- assert.match(migration,/file_size_limit=4194304/);
+ assert.match(migration,/values\('strat-meet-assets','strat-meet-assets',false,4194304/);
+ assert.match(migration,/file_size_limit=excluded\.file_size_limit/);
  assert.match(migration,/strat_meet_asset_insert/);
  assert.match(migration,/strat_meet_asset_select/);
  assert.match(migration,/strat_meet_asset_delete/);
