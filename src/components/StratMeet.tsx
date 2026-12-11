@@ -251,7 +251,9 @@ export default function StratMeet({ teamId, userId, members, canEdit, isOwner, a
     const mapWidth=stage.offsetWidth,mapHeight=stage.offsetHeight,viewWidth=viewport.clientWidth,viewHeight=viewport.clientHeight;
     if(!mapWidth||!mapHeight||!viewWidth||!viewHeight)return;
     const targetZoom=clamp(Math.min(viewWidth/(region.width*mapWidth),viewHeight/(region.height*mapHeight)),1,maxZoom);
-    const targetOffset={x:viewWidth/2-(region.x+region.width/2)*mapWidth*targetZoom,y:viewHeight/2-(region.y+region.height/2)*mapHeight*targetZoom};
+    const centerX=region.x+region.width/2,centerY=region.y+region.height/2;
+    const maxOffsetX=Math.max(0,(mapWidth*targetZoom-viewWidth)/2),maxOffsetY=Math.max(0,(mapHeight*targetZoom-viewHeight)/2);
+    const targetOffset={x:clamp((.5-centerX)*mapWidth*targetZoom,-maxOffsetX,maxOffsetX),y:clamp((.5-centerY)*mapHeight*targetZoom,-maxOffsetY,maxOffsetY)};
     if(followAnimationRef.current)cancelAnimationFrame(followAnimationRef.current);
     if(window.matchMedia("(prefers-reduced-motion: reduce)").matches){setZoom(targetZoom);setOffset(targetOffset);return;}
     const startZoom=zoom,startOffset=offset,start=performance.now(),duration=intent==="gesture"?110:240;
@@ -380,11 +382,10 @@ export default function StratMeet({ teamId, userId, members, canEdit, isOwner, a
     const viewport = viewportRef.current;
     const stage = stageRef.current;
     if (!viewport || !stage) return { x, y };
-    // Keep a small, intentional pan range even when the fitted map is smaller
-    // than the viewport. This preserves drag navigation at low zoom levels
-    // without allowing the map to be dragged completely out of view.
-    const maxX = Math.max(64, (stage.clientWidth * nextZoom - viewport.clientWidth) / 2);
-    const maxY = Math.max(64, (stage.clientHeight * nextZoom - viewport.clientHeight) / 2);
+    // Clamp to the true map bounds. When the map is smaller than the viewport,
+    // keep it centered instead of allowing blank space to be dragged into view.
+    const maxX = Math.max(0, (stage.clientWidth * nextZoom - viewport.clientWidth) / 2);
+    const maxY = Math.max(0, (stage.clientHeight * nextZoom - viewport.clientHeight) / 2);
     return { x: clamp(x, -maxX, maxX), y: clamp(y, -maxY, maxY) };
   }, []);
 
