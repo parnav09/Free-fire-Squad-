@@ -283,6 +283,18 @@ test("authorized editor focus previews drive follower framing without self-follo
  assert.match(ui,/if\(followPaused&&!force\)return/);
  assert.match(ui,/cancelAnimationFrame\(followAnimationRef\.current\)/);
 });
+test("route pattern builder creates grouped branching and parallel lanes plus reversed retreat paths",async()=>{
+ const ui=await read("../src/components/StratMeet.tsx");
+ assert.match(ui,/routePattern==="branch"/);
+ assert.match(ui,/routeDraft\.slice\(1\)\.map/);
+ assert.match(ui,/routePattern==="parallel"/);
+ assert.match(ui,/Parallel A/);
+ assert.match(ui,/Parallel B/);
+ assert.match(ui,/routePattern==="retreat"\?\[\.\.\.routeDraft\]\.reverse\(\)/);
+ assert.match(ui,/groupId\}\)\);/);
+ assert.match(ui,/Route pattern/);
+});
+
 test("multi-select supports both normalized rectangle and freeform lasso gestures",async()=>{
  const ui=await read("../src/components/StratMeet.tsx");
  const css=await read("../src/components/StratMeet.css");

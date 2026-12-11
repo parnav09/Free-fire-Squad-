@@ -165,6 +165,7 @@ export default function StratMeet({ teamId, userId, members, canEdit, isOwner, a
   const [imageAssetUrls,setImageAssetUrls]=useState<Record<string,string>>({});
   const [markerType, setMarkerType] = useState("checkpoint");
   const [routeStyle, setRouteStyle] = useState("straight");
+  const [routePattern,setRoutePattern]=useState<"single"|"branch"|"parallel"|"retreat">("single");
   const [routeDash, setRouteDash] = useState("solid");
   const [routeArrow, setRouteArrow] = useState(true);
   const [strokeWidth, setStrokeWidth] = useState(3);
@@ -696,11 +697,29 @@ export default function StratMeet({ teamId, userId, members, canEdit, isOwner, a
   }, [annotations, annotations.length, canEditCanvas, fillColor, liveMeetingActive, map, markerType, objectColor, pinType, routeDraft, routeArrow, routeDash, routeStyle, selectedPlayer, shapeDraft, shapeType, strokeWidth, textDraft, tool, zoneBoundary, zoneType]);
 
   const finishRoute = useCallback(() => {
-    if (routeDraft.length < 2) { setStatus("Add at least two route points."); return; }
-    const route: Annotation = { id: makeId(), kind: "route", x: routeDraft[0].x, y: routeDraft[0].y, points: routeDraft, label: "Rotation", color: objectColor, width: strokeWidth, variant: routeStyle, dash: routeDash, arrowhead: routeArrow, layer: "Routes" };
-    commitAnnotations((items) => [...items, route]); setSelectedId(route.id); setSelectedIds([route.id]); setRouteDraft([]); setTool("select"); setStatus("Route added.");
-    if(liveMeetingActive){const region=focusRegionForAnnotations([route]);if(region)sharedFocusPublisherRef.current?.(region);}
-  }, [routeDraft, objectColor, strokeWidth, routeStyle, routeDash, routeArrow, liveMeetingActive]);
+    if(routePattern==="branch"&&routeDraft.length<3){setStatus("Branching needs a start point and at least two exit points.");return;}
+    if(routeDraft.length<2){setStatus("Add at least two route points.");return;}
+    let routes:Annotation[]=[];
+    if(routePattern==="branch"){
+      const groupId=makeId(),hub=routeDraft[0];
+      routes=routeDraft.slice(1).map((point,index)=>({id:makeId(),kind:"route",x:hub.x,y:hub.y,points:[hub,point],label:"Branch "+(index+1),color:objectColor,width:strokeWidth,variant:routeStyle,dash:routeDash,arrowhead:routeArrow,layer:"Routes",groupId}));
+    }else if(routePattern==="parallel"){
+      const bounds=stageRef.current?.getBoundingClientRect(),width=Math.max(1,bounds?.width??1000),height=Math.max(1,bounds?.height??1000);
+      const first=routeDraft[0],last=routeDraft[routeDraft.length-1],dx=(last.x-first.x)*width,dy=(last.y-first.y)*height,length=Math.max(1,Math.hypot(dx,dy));
+      const ox=(-dy/length)*16/width,oy=(dx/length)*16/height,groupId=makeId();
+      routes=[-1,1].map((sign,index)=>{
+        const points=routeDraft.map(point=>({x:clamp(point.x+ox*sign,0,1),y:clamp(point.y+oy*sign,0,1)}));
+        return{id:makeId(),kind:"route",x:points[0].x,y:points[0].y,points,label:index===0?"Parallel A":"Parallel B",color:objectColor,width:strokeWidth,variant:routeStyle,dash:routeDash,arrowhead:routeArrow,layer:"Routes",groupId};
+      });
+    }else{
+      const points=routePattern==="retreat"?[...routeDraft].reverse():routeDraft;
+      routes=[{id:makeId(),kind:"route",x:points[0].x,y:points[0].y,points,label:routePattern==="retreat"?"Retreat":"Rotation",color:objectColor,width:strokeWidth,variant:routeStyle,dash:routeDash,arrowhead:routeArrow,layer:"Routes"}];
+    }
+    commitAnnotations(items=>[...items,...routes]);
+    setSelectedId(routes.at(-1)?.id??null);setSelectedIds(routes.map(route=>route.id));
+    setRouteDraft([]);setTool("select");setStatus(routePattern==="branch"?"Branching routes added.":routePattern==="parallel"?"Parallel lanes added.":routePattern==="retreat"?"Return / retreat route added.":"Route added.");
+    if(liveMeetingActive){const region=focusRegionForAnnotations(routes);if(region)sharedFocusPublisherRef.current?.(region);}
+  },[routeDraft,routePattern,objectColor,strokeWidth,routeStyle,routeDash,routeArrow,liveMeetingActive]);
 
   const finishPolygon = useCallback(() => {
     if (shapeDraft.length < 3) { setStatus("A polygon needs at least three vertices."); return; }
@@ -1579,7 +1598,7 @@ export default function StratMeet({ teamId, userId, members, canEdit, isOwner, a
           {tool === "marker" && <div className="strat-control-group"><label>Custom tactical marker</label><select value={markerType} onChange={(event) => setMarkerType(event.target.value)}>{TACTICAL_MARKERS.map(marker=><option key={marker.id} value={marker.id}>{marker.label}</option>)}</select><small>Generic team markers · not verified in-game icons.</small></div>}
           {tool === "image" && <div className="strat-control-group"><label>Team image / logo</label><input type="file" accept="image/png,image/jpeg,image/webp" onChange={(event)=>handleImageUpload(event.target.files?.[0])}/><small>PNG, JPG or WebP · source up to 4 MB · compressed before saving.</small>{imageDraft && <button type="button" onClick={()=>setStatus("Image ready · tap the map to place it.")}>Ready to place · {imageDraftName}</button>}</div>}
           {["route","draw","highlighter","brush","arrow","shape","zone","marker"].includes(tool) && <div className="strat-control-group"><label>Color</label><input type="color" value={objectColor} onChange={(event) => setObjectColor(event.target.value)}/><label>Fill</label><input type="color" value={fillColor} onChange={(event) => setFillColor(event.target.value)}/><label>Width</label><input type="range" min="1" max="10" value={strokeWidth} onChange={(event) => setStrokeWidth(Number(event.target.value))}/></div>}
-          {tool === "route" && <div className="strat-control-group"><label>Route shape<select value={routeStyle} onChange={(event)=>setRouteStyle(event.target.value)}><option value="straight">Straight / Multi-waypoint</option><option value="curved">Curved</option><option value="orthogonal">Right-angle</option></select></label><label>Line pattern<select value={routeDash} onChange={(event)=>setRouteDash(event.target.value)}><option value="solid">Solid</option><option value="dashed">Dashed</option><option value="dotted">Dotted</option><option value="dash-dot">Dash-dot</option></select></label><label><input type="checkbox" checked={routeArrow} onChange={(event)=>setRouteArrow(event.target.checked)}/> Arrowhead</label><small>{routeDraft.length ? String(routeDraft.length) + " points · add waypoints, then finish." : "Tap the map to set the route start, then add waypoints."}</small>{routeDraft.length >= 2 && <button type="button" onClick={finishRoute}>Finish route</button>}<button type="button" onClick={() => { setRouteDraft([]); setTool("select"); }}>Cancel route</button></div>}
+          {tool === "route" && <div className="strat-control-group"><label>Route pattern<select value={routePattern} onChange={(event)=>setRoutePattern(event.target.value as "single"|"branch"|"parallel"|"retreat")}><option value="single">Single path</option><option value="branch">Branching from start</option><option value="parallel">Parallel lanes</option><option value="retreat">Return / retreat</option></select></label><small>{routePattern==="branch"?"First point is the hub; each later point is a branch exit.":routePattern==="parallel"?"Draw one path; two offset lanes will be created.":routePattern==="retreat"?"The route direction is reversed toward its starting point.":"Draw a single route with optional waypoints."}</small><label>Route shape<select value={routeStyle} onChange={(event)=>setRouteStyle(event.target.value)}><option value="straight">Straight / Multi-waypoint</option><option value="curved">Curved</option><option value="orthogonal">Right-angle</option></select></label><label>Line pattern<select value={routeDash} onChange={(event)=>setRouteDash(event.target.value)}><option value="solid">Solid</option><option value="dashed">Dashed</option><option value="dotted">Dotted</option><option value="dash-dot">Dash-dot</option></select></label><label><input type="checkbox" checked={routeArrow} onChange={(event)=>setRouteArrow(event.target.checked)}/> Arrowhead</label><small>{routeDraft.length ? String(routeDraft.length) + " points · add waypoints, then finish." : "Tap the map to set the route start, then add waypoints."}</small>{routeDraft.length >= 2 && <button type="button" onClick={finishRoute}>Finish route</button>}<button type="button" onClick={() => { setRouteDraft([]); setTool("select"); }}>Cancel route</button></div>}
           {selected && <div className="strat-selected-editor">
             <span className="strat-selected-type">{selected.kind.toUpperCase()}</span>
             {["route","draw","shape","zone","marker"].includes(selected.kind) && <>
