@@ -54,7 +54,7 @@
     "test:mhre": "node --test scripts/verify-mhre-rating-selector.mjs",
     "test:tactical-lab-ui": "node --test scripts/verify-tactical-lab-ui.mjs scripts/verify-p2-secondary-rusher.mjs scripts/verify-p2-gap-closure.mjs",
     "test:strat-meet-phase-one": "node --test scripts/verify-strat-meet-phase-one.mjs",
-    "test:strat-meet-phase-two": "node --test scripts/verify-strat-meet-phase-two.mjs",
+    "test:strat-meet-phase-two": "node --experimental-strip-types --test scripts/verify-strat-meet-phase-two.mjs",
     "test:strat-meet-cloud-drafts": "node --test scripts/verify-strat-meet-cloud-drafts.mjs",
     "test:strat-meet-advanced": "node --test scripts/verify-strat-meet-advanced-tools.mjs",
     "test:strat-meet-advanced-engine": "node --experimental-strip-types --test scripts/verify-strat-meet-advanced-engine.mjs",
