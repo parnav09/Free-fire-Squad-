@@ -97,11 +97,11 @@ export type StratMeetOperationAck = {
 };
 
 export type StratMeetToolAccessGrant = { user_id:string; granted_by:string; granted_at:string };
-export type StratMeetEphemeralDraft=Pick<StratMeetEphemeralEvent,"event_type"|"intent"|"x"|"y"|"region"|"object_id"|"label">;
+export type StratMeetEphemeralDraft=Pick<StratMeetEphemeralEvent,"event_type"|"intent"|"x"|"y"|"region"|"object_id"|"label"|"focus_sequence_number">;
 export type StratMeetAccessEvent={session_id:string;actor_id:string;user_id:string;granted:boolean;sent_at:string};
 export type StratMeetEphemeralEvent = {
   session_id:string;event_id:string;actor_id:string;user_id:string;display_name:string;
-  player_number:number|null;event_type:"cursor"|"focus"|"preview"|"object-preview";intent?:"gesture"|"settled-camera";
+  player_number:number|null;event_type:"cursor"|"focus"|"preview"|"object-preview";intent?:"gesture"|"settled-camera";focus_sequence_number?:number;
   x:number;y:number;region?:{x:number;y:number;width:number;height:number};object_id?:string;label?:string;sent_at:string;expires_at:string;
 };
 export type StratMeetFocusState={actor_id:string;intent:"settled-camera";region:{x:number;y:number;width:number;height:number};sent_at:string};
