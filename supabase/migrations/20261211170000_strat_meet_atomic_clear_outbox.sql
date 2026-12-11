@@ -144,5 +144,11 @@ $$;
 
 revoke all on function public.strat_meet_claim_storage_cleanup(integer) from public,anon,authenticated;
 revoke all on function public.strat_meet_complete_storage_cleanup(uuid,text) from public,anon,authenticated;
-grant execute on function public.strat_meet_claim_storage_cleanup(integer) to service_role;
-grant execute on function public.strat_meet_complete_storage_cleanup(uuid,text) to service_role;
+do $service_role_grants$
+begin
+ if exists(select 1 from pg_roles where rolname='service_role') then
+  execute 'grant execute on function public.strat_meet_claim_storage_cleanup(integer) to service_role';
+  execute 'grant execute on function public.strat_meet_complete_storage_cleanup(uuid,text) to service_role';
+ end if;
+end;
+$service_role_grants$;
