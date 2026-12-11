@@ -155,14 +155,7 @@ if [[ "$RESULT" != "5:5:1:5" ]]; then
   exit 1
 fi
 
-VISIBLE_TO_IGL="$(psql "$DATABASE_URL" -XqAt -v ON_ERROR_STOP=1 <<SQL
-SET ROLE authenticated;
-SELECT set_config('request.jwt.claim.sub','$IGL',false);
-SELECT count(*)||':'||count(DISTINCT actor_id)
-FROM public.strat_meet_operations
-WHERE session_id='$SESSION' AND board_generation=1;
-SQL
- | tail -n 1)"
+VISIBLE_TO_IGL="$(psql "$DATABASE_URL" -XqAt -v ON_ERROR_STOP=1 -c "SET ROLE authenticated; SELECT set_config('request.jwt.claim.sub','$IGL',false); SELECT count(*)||':'||count(DISTINCT actor_id) FROM public.strat_meet_operations WHERE session_id='$SESSION' AND board_generation=1;" | tail -n 1)"
 if [[ "$VISIBLE_TO_IGL" != "5:2" ]]; then
   echo "The second authenticated editor did not observe the shared server journal: $VISIBLE_TO_IGL" >&2
   exit 1
