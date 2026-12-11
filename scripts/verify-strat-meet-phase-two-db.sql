@@ -48,7 +48,7 @@ UPDATE public.teams SET owner_id='10000000-0000-0000-0000-000000000007'
 WHERE id='20000000-0000-0000-0000-000000000001';
 SET ROLE authenticated;
 SELECT set_config('request.jwt.claim.sub','10000000-0000-0000-0000-000000000007',false);
-SELECT 'strat-meet/'||current_setting('test.session_id')||'/'||auth.uid()::text||'/new-team-owner.webp' AS new_owner_asset_path \\gset
+SELECT 'strat-meet/'||current_setting('test.session_id')||'/'||auth.uid()::text||'/new-team-owner.webp' AS new_owner_asset_path \gset
 SELECT set_config('test.new_owner_asset_path', :'new_owner_asset_path', false);
 DO $team_owner_asset_read$
 DECLARE v_count integer;
