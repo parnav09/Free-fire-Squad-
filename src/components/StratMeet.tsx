@@ -204,10 +204,10 @@ export default function StratMeet({ teamId, userId, members, canEdit, isOwner, a
     const width=clamp(view.width/map.width,.001,1-x),height=clamp(view.height/map.height,.001,1-y);
     return {x,y,width,height};
   },[]);
-  const applySharedFocus=useCallback((region:{x:number;y:number;width:number;height:number}|null)=>{
+  const applySharedFocus=useCallback((region:{x:number;y:number;width:number;height:number}|null,force=false)=>{
     if(!region)return;
     setSharedFocus(region);
-    if(followPaused)return;
+    if(followPaused&&!force)return;
     const stage=stageRef.current,viewport=viewportRef.current;
     if(!stage||!viewport)return;
     const mapWidth=stage.offsetWidth,mapHeight=stage.offsetHeight,viewWidth=viewport.clientWidth,viewHeight=viewport.clientHeight;
@@ -230,7 +230,7 @@ export default function StratMeet({ teamId, userId, members, canEdit, isOwner, a
     if(followAnimationRef.current)cancelAnimationFrame(followAnimationRef.current);
     followAnimationRef.current=undefined;
   },[]);
-  useEffect(()=>()=>{if(followAnimationRef.current)cancelAnimationFrame(followAnimationRef.current);},[]);
+  useEffect(()=>()=>{if(followAnimationRef.current)cancelAnimationFrame(followAnimationRef.current);},[map?.id]);
 
 
   const selected = annotations.find((item) => item.id === selectedId) ?? null;
@@ -329,6 +329,7 @@ export default function StratMeet({ teamId, userId, members, canEdit, isOwner, a
   const handleStratMeetCameraChange = useCallback((nextCamera: { zoom: number; x: number; y: number }) => { setZoom(clamp(nextCamera.zoom, 1, maxZoom)); setOffset(clampOffset(nextCamera.x, nextCamera.y, nextCamera.zoom)); }, [maxZoom, clampOffset]);
 
   const zoomAt = useCallback((nextZoom: number, clientX?: number, clientY?: number) => {
+    pauseSharedFollow();
     const viewport = viewportRef.current;
     if (!viewport) return;
     const bounds = viewport.getBoundingClientRect();
@@ -341,7 +342,7 @@ export default function StratMeet({ teamId, userId, members, canEdit, isOwner, a
     const nextOffset = clampOffset(focusX - centerX - mapX * nextZoom, focusY - centerY - mapY * nextZoom, nextZoom);
     setZoom(nextZoom);
     setOffset(nextOffset);
-  }, [clampOffset, offset.x, offset.y, zoom]);
+  }, [clampOffset, offset.x, offset.y, zoom,pauseSharedFollow]);
 
   const sortedMembers = useMemo(
     () => [...members].sort((a, b) => (a.player_number ?? 99) - (b.player_number ?? 99)),
@@ -1053,7 +1054,7 @@ export default function StratMeet({ teamId, userId, members, canEdit, isOwner, a
         <div className="strat-canvas-column">
           <div className="strat-canvas-toolbar">
             <span>{liveMeetingActive && !canEditLiveBoard ? "Following the active Presenter’s shared map view" : tool === "pan" ? "Drag to move the map" : tool === "select" ? "Select a marker to move or edit" : "Tap the map to place your item"}</span>
-            <div><button type="button" aria-label="Zoom out" disabled={zoom <= 1} onClick={() => zoomAt(clamp(Number((zoom - 0.2).toFixed(2)), 1, maxZoom))}><StratZoomGlyph mode="out" /></button><strong>{Math.round(zoom * 100)}%</strong><button type="button" aria-label="Zoom in" disabled={zoom >= maxZoom - 0.01} onClick={() => zoomAt(clamp(Number((zoom + 0.2).toFixed(2)), 1, maxZoom))}><StratZoomGlyph mode="in" /></button><button type="button" onClick={() => { setZoom(1); setOffset({ x: 0, y: 0 }); pinchRef.current = null; }}>Fit</button>{followPaused&&sharedFocus&&<button type="button" onClick={()=>{setFollowPaused(false);applySharedFocus(sharedFocus);}}>Resume Follow</button>}</div>
+            <div><button type="button" aria-label="Zoom out" disabled={zoom <= 1} onClick={() => zoomAt(clamp(Number((zoom - 0.2).toFixed(2)), 1, maxZoom))}><StratZoomGlyph mode="out" /></button><strong>{Math.round(zoom * 100)}%</strong><button type="button" aria-label="Zoom in" disabled={zoom >= maxZoom - 0.01} onClick={() => zoomAt(clamp(Number((zoom + 0.2).toFixed(2)), 1, maxZoom))}><StratZoomGlyph mode="in" /></button><button type="button" onClick={() => { setZoom(1); setOffset({ x: 0, y: 0 }); pinchRef.current = null; }}>Fit</button>{followPaused&&sharedFocus&&<button type="button" onClick={()=>{setFollowPaused(false);applySharedFocus(sharedFocus,true);}}>Resume Follow</button>}</div>
           </div>
           <div
             className="strat-map-viewport"
@@ -1086,7 +1087,7 @@ export default function StratMeet({ teamId, userId, members, canEdit, isOwner, a
                 setContextMenu({left:clamp(event.clientX-viewBounds.left,8,Math.max(8,viewBounds.width-184)),top:clamp(event.clientY-viewBounds.top,8,Math.max(8,viewBounds.height-190)),mapX,mapY,targetId:hit?.id??null});
               }}
               onPointerDown={(event) => {
-                if(event.pointerType!=="touch"||pointersRef.current.size>=1)pauseSharedFollow();
+                pauseSharedFollow();
                 const isCanvasBackground = event.target === event.currentTarget || event.target === imageRef.current;
                 if (!isCanvasBackground) return;
                 // Right-click is reserved for the in-board context interaction; it must never start a pan.
