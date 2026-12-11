@@ -18,6 +18,47 @@ SET ROLE authenticated;
 SELECT set_config('request.jwt.claim.sub','10000000-0000-0000-0000-000000000001',false);
 SELECT (public.strat_meet_create_session('20000000-0000-0000-0000-000000000001','bermuda')).id AS session_id \gset
 SELECT set_config('test.session_id', :'session_id', false);
+SELECT public.strat_meet_commit_focus(
+ current_setting('test.session_id')::uuid,
+ jsonb_build_object('actor_id',auth.uid()::text,'intent','settled-camera','region',jsonb_build_object('x',0.1,'y',0.2,'width',0.5,'height',0.4),'sent_at',now()),
+ 1
+);
+SELECT set_config('request.jwt.claim.sub','10000000-0000-0000-0000-000000000002',false);
+SELECT public.strat_meet_commit_focus(
+ current_setting('test.session_id')::uuid,
+ jsonb_build_object('actor_id',auth.uid()::text,'intent','settled-camera','region',jsonb_build_object('x',0.2,'y',0.1,'width',0.4,'height',0.6),'sent_at',now()),
+ 2
+);
+SELECT set_config('request.jwt.claim.sub','10000000-0000-0000-0000-000000000003',false);
+DO $verify$
+BEGIN
+ PERFORM public.strat_meet_commit_focus(
+  current_setting('test.session_id')::uuid,
+  jsonb_build_object('actor_id',auth.uid()::text,'intent','settled-camera','region',jsonb_build_object('x',0.1,'y',0.1,'width',0.5,'height',0.5),'sent_at',now()),
+  3
+ );
+ RAISE EXCEPTION 'viewer unexpectedly published shared focus';
+EXCEPTION WHEN insufficient_privilege THEN NULL;
+END $verify$;
+SELECT set_config('request.jwt.claim.sub','10000000-0000-0000-0000-000000000001',false);
+DO $verify$
+DECLARE v_state public.strat_meet_live_state;
+BEGIN
+ SELECT * INTO v_state FROM public.strat_meet_live_state WHERE session_id=current_setting('test.session_id')::uuid;
+ IF v_state.focus_sequence_number<>2 OR v_state.focus_state->'region'->>'x'<>'0.2'
+   OR v_state.operation_sequence_number<>0 THEN
+  RAISE EXCEPTION 'normalized focus sequence/state was not isolated from board operation sequence';
+ END IF;
+ BEGIN
+  PERFORM public.strat_meet_commit_focus(
+   current_setting('test.session_id')::uuid,
+   jsonb_build_object('actor_id',auth.uid()::text,'intent','settled-camera','region',jsonb_build_object('x',0.8,'y',0.1,'width',0.4,'height',0.5),'sent_at',now()),
+   3
+  );
+  RAISE EXCEPTION 'out-of-bounds focus region unexpectedly accepted';
+ EXCEPTION WHEN invalid_parameter_value THEN NULL;
+ END;
+END $verify$;
 
 -- Unsupported maps and malformed snapshots must be rejected.
 DO $$
