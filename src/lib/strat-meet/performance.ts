@@ -23,6 +23,7 @@ export type StratMeetCounterName =
 const SAMPLE_LIMIT = 512;
 const samples = new Map<StratMeetMetricName, number[]>();
 const counters = new Map<StratMeetCounterName, number>();
+const counterEvents = new Map<StratMeetCounterName, Array<{ at: number; amount: number }>>();
 
 export function recordStratMeetMetric(name: StratMeetMetricName, value: number): void {
   if (!Number.isFinite(value) || value < 0) return;
@@ -35,6 +36,10 @@ export function recordStratMeetMetric(name: StratMeetMetricName, value: number):
 export function incrementStratMeetCounter(name: StratMeetCounterName, amount = 1): void {
   if (!Number.isFinite(amount) || amount <= 0) return;
   counters.set(name, (counters.get(name) ?? 0) + amount);
+  const now = Date.now();
+  const events = (counterEvents.get(name) ?? []).filter(event => now - event.at < 60_000);
+  events.push({ at: now, amount });
+  counterEvents.set(name, events);
 }
 
 function percentile(sorted: number[], fraction: number): number | null {
@@ -46,6 +51,7 @@ export function getStratMeetPerformanceSnapshot(): {
   generated_at: string;
   metrics: Partial<Record<StratMeetMetricName, { count: number; p50: number; p95: number; p99: number; max: number }>>;
   counters: Partial<Record<StratMeetCounterName, number>>;
+  rates_per_minute: Partial<Record<StratMeetCounterName, number>>;
 } {
   const metrics: Partial<Record<StratMeetMetricName, { count: number; p50: number; p95: number; p99: number; max: number }>> = {};
   for (const [name, values] of samples) {
@@ -59,11 +65,19 @@ export function getStratMeetPerformanceSnapshot(): {
     };
   }
   const counterSnapshot: Partial<Record<StratMeetCounterName, number>> = {};
+  const rates: Partial<Record<StratMeetCounterName, number>> = {};
+  const now = Date.now();
   for (const [name, value] of counters) counterSnapshot[name] = value;
-  return { generated_at: new Date().toISOString(), metrics, counters: counterSnapshot };
+  for (const [name, events] of counterEvents) {
+    const recent = events.filter(event => now - event.at < 60_000);
+    counterEvents.set(name, recent);
+    rates[name] = recent.reduce((total, event) => total + event.amount, 0);
+  }
+  return { generated_at: new Date().toISOString(), metrics, counters: counterSnapshot, rates_per_minute: rates };
 }
 
 export function resetStratMeetPerformanceMetrics(): void {
   samples.clear();
   counters.clear();
+  counterEvents.clear();
 }
