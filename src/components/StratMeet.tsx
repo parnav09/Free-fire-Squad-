@@ -717,6 +717,7 @@ export default function StratMeet({ teamId, userId, members, canEdit, isOwner, a
     if(!safeSnapshot.length)return;
     const target=STRAT_MEET_MAPS.find(item=>item.id===session.map_id);
     if(target&&map?.id!==target.id)openMap(target);
+    liveMeetingTouchedRef.current=false;
     setEndedBoard({session,snapshot:safeSnapshot});
     setEndedBoardDismissedId(null);
     setSelectedId(null);setSelectedIds([]);
