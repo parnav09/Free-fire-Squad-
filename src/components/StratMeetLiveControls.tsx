@@ -261,6 +261,7 @@ export default function StratMeetLiveControls(props: Props) {
         if(!rows.length)break;
         incrementStratMeetCounter("operation_replay_rows",rows.length);
         const replay=replayBoardOperations(current,rows as BoardOperation[]);
+        if(replay.status==="gap"||replay.ignored>0)incrementStratMeetCounter("duplicate_or_gap_events");
         if(replay.status==="generation_mismatch"||replay.status==="revision_conflict")throw new Error(replay.status);
         if(!replay.applied)throw new Error("operation_sequence_gap");
         current=replay.projection;
@@ -345,6 +346,7 @@ export default function StratMeetLiveControls(props: Props) {
               :await appendStratMeetOperation(client,{sessionId,opId:op.op_id,clientId:op.client_id,clientSequence:op.client_sequence,boardGeneration:op.board_generation,operationType:op.operation_type,objectId:op.object_id,baseRevision:op.base_revision,payload:op.payload});
             recordStratMeetMetric("operation_rpc_ms",performance.now()-rpcStartedAt);
             recordStratMeetMetric("sender_action_to_server_ack_ms",Math.max(0,Date.now()-item.created_at));
+            if(ack.duplicate)incrementStratMeetCounter("duplicate_or_gap_events");
             if(!ack.duplicate){
               incrementStratMeetCounter("durable_operation_writes");
               incrementStratMeetCounter("durable_operation_payload_bytes",new TextEncoder().encode(JSON.stringify(op.payload)).length);
