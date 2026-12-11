@@ -82,6 +82,7 @@ jobs:
       - name: Advanced tactical tool engine and UI checks
         run: |
           npm run test:strat-meet-advanced-engine
+          node scripts/verify-strat-meet-storage-cleanup.mjs
           npm run test:strat-meet-advanced
           npm run test:strat-meet-operations
           npm run test:strat-meet-operation-projection

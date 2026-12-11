@@ -55,6 +55,8 @@ begin
   from (
    select value as payload from jsonb_array_elements(coalesce(v_state.operation_checkpoint_snapshot,'[]'::jsonb))
    union all
+   select value as payload from jsonb_array_elements(coalesce(v_state.snapshot,'[]'::jsonb))
+   union all
    select o.payload from public.strat_meet_operations o
     where o.session_id=p_session_id and o.board_generation=v_state.board_generation
   ) board_objects
@@ -83,7 +85,7 @@ grant execute on function public.strat_meet_clear_board(uuid,text,bigint) to aut
 
 -- Service-role worker lease and bounded retry RPCs. Clients cannot read or mutate the outbox.
 create or replace function public.strat_meet_claim_storage_cleanup(p_limit integer default 20)
-returns table(id uuid,bucket_id text,object_path text,attempts integer)
+returns table(id uuid,session_id uuid,bucket_id text,object_path text,attempts integer)
 language plpgsql security definer set search_path=''
 as $$
 begin
@@ -99,13 +101,13 @@ begin
     or (o.status='processing' and o.updated_at<now()-interval '5 minutes')
   )
   order by o.next_attempt_at,o.created_at
-  for update skip locked
   limit least(greatest(coalesce(p_limit,20),1),50)
+  for update skip locked
  )
  update public.strat_meet_storage_cleanup_outbox o
  set status='processing',attempts=o.attempts+1,updated_at=now(),last_error=null
  from due where o.id=due.id
- returning o.id,o.bucket_id,o.object_path,o.attempts;
+ returning o.id,o.session_id,o.bucket_id,o.object_path,o.attempts;
 end;
 $$;
 
