@@ -288,6 +288,18 @@ export default function StratMeet({ teamId, userId, members, canEdit, isOwner, a
   const pinchRef = useRef<{ distance: number; zoom: number; offsetX: number; offsetY: number; centerX: number; centerY: number } | null>(null);
   const touchTapRef = useRef<{ pointerId: number; x: number; y: number } | null>(null);
   const spacePanRef = useRef(false);
+  const cancelPointerGestures=useCallback(()=>{
+    gestureEpochRef.current+=1;
+    spacePanRef.current=false;
+    panRef.current=null;pinchRef.current=null;touchTapRef.current=null;
+    pointersRef.current.clear();
+    if(focusPressTimerRef.current)window.clearTimeout(focusPressTimerRef.current);
+    focusPressTimerRef.current=undefined;focusPressStartRef.current=null;
+    selectionBoxRef.current=null;setSelectionBox(null);setSelectionLasso([]);
+    drawPointerRef.current=null;drawPointsRef.current=[];
+    eraserPointerRef.current=null;eraserPointsRef.current=[];
+    vertexDragRef.current=null;dragRef.current=null;setDrag(null);
+  },[]);
   const stageRef = useRef<HTMLDivElement>(null);
   const imageRef = useRef<HTMLImageElement>(null);
   const viewportRef = useRef<HTMLDivElement>(null);
@@ -478,6 +490,7 @@ export default function StratMeet({ teamId, userId, members, canEdit, isOwner, a
     const stage = stageRef.current;
     if (!stage) return;
     const updateZoomLimit = () => {
+      cancelPointerGestures();
       const nextLimit = calculateMaxZoom();
       setMaxZoom(nextLimit);
       setZoom((current) => Math.min(current, nextLimit));
@@ -486,7 +499,7 @@ export default function StratMeet({ teamId, userId, members, canEdit, isOwner, a
     const observer = typeof ResizeObserver !== "undefined" ? new ResizeObserver(updateZoomLimit) : null;
     observer?.observe(stage);
     return () => observer?.disconnect();
-  }, [calculateMaxZoom, map?.id, screen]);
+  }, [calculateMaxZoom, map?.id, screen,cancelPointerGestures]);
 
   useEffect(() => {
     setMapImageReady(false);
@@ -839,17 +852,8 @@ export default function StratMeet({ teamId, userId, members, canEdit, isOwner, a
     // A tool/map/permission transition invalidates the in-flight pointer sequence.
     // The epoch check on pointer-up prevents the old gesture being reinterpreted
     // by the newly selected tool.
-    gestureEpochRef.current+=1;
-    spacePanRef.current=false;
-    panRef.current=null;pinchRef.current=null;touchTapRef.current=null;
-    pointersRef.current.clear();
-    if(focusPressTimerRef.current)window.clearTimeout(focusPressTimerRef.current);
-    focusPressTimerRef.current=undefined;focusPressStartRef.current=null;
-    selectionBoxRef.current=null;setSelectionBox(null);setSelectionLasso([]);
-    drawPointerRef.current=null;drawPointsRef.current=[];
-    eraserPointerRef.current=null;eraserPointsRef.current=[];
-    vertexDragRef.current=null;dragRef.current=null;setDrag(null);
-  },[tool,map?.id,screen,canEditCanvas]);
+    cancelPointerGestures();
+  },[tool,map?.id,screen,canEditCanvas,cancelPointerGestures]);
 
   const exportPng = useCallback(async () => {
     if (!map) return;
@@ -1091,22 +1095,7 @@ export default function StratMeet({ teamId, userId, members, canEdit, isOwner, a
       if(next&&!event.ctrlKey&&!event.metaKey&&canEditCanvas){setTool(next);if(next==="route")setRouteDraft([]);if(next==="shape"||next==="zone")setShapeDraft([]);}
     };
     const onKeyUp=(event:KeyboardEvent)=>{if(event.code==="Space")spacePanRef.current=false;};
-    const onWindowBlur=()=>{
-      gestureEpochRef.current+=1;
-      spacePanRef.current=false;
-      panRef.current=null;
-      pinchRef.current=null;
-      touchTapRef.current=null;
-      pointersRef.current.clear();
-      drawPointerRef.current=null;
-      drawPointsRef.current=[];
-      if(focusPressTimerRef.current)window.clearTimeout(focusPressTimerRef.current);
-      focusPressTimerRef.current=undefined;focusPressStartRef.current=null;
-      selectionBoxRef.current=null;setSelectionBox(null);setSelectionLasso([]);
-      vertexDragRef.current=null;
-      eraserPointerRef.current=null;eraserPointsRef.current=[];
-      dragRef.current=null;setDrag(null);
-    };
+    const onWindowBlur=()=>{cancelPointerGestures();};
     window.addEventListener("keydown",onKeyDown);
     window.addEventListener("keyup",onKeyUp);
     window.addEventListener("blur",onWindowBlur);
@@ -1116,7 +1105,7 @@ export default function StratMeet({ teamId, userId, members, canEdit, isOwner, a
       window.removeEventListener("blur",onWindowBlur);
       spacePanRef.current=false;
     };
-  },[annotations,selected,selectedIds,canEditCanvas]);
+  },[annotations,selected,selectedIds,canEditCanvas,cancelPointerGestures]);
 
   const clearCurrentMap = async() => {
     if (!canEditCanvas) return;
@@ -1581,7 +1570,7 @@ export default function StratMeet({ teamId, userId, members, canEdit, isOwner, a
                 if (pointersRef.current.size < 2) pinchRef.current = null;
               }}
             >
-              <img ref={imageRef} src={map.src} alt={map.name + " original full map"} draggable={false} onLoad={() => { setMapImageReady(true); setStatus(""); const nextLimit = calculateMaxZoom(); setMaxZoom(nextLimit); setZoom((current) => Math.min(current, nextLimit)); }} onError={() => { setMapImageReady(false); setStatus("This map image could not be loaded. Saved annotations are being kept safely."); }}/>
+              <img ref={imageRef} src={map.src} alt={map.name + " original full map"} draggable={false} onLoad={() => { cancelPointerGestures();setMapImageReady(true); setStatus(""); const nextLimit = calculateMaxZoom(); setMaxZoom(nextLimit); setZoom((current) => Math.min(current, nextLimit)); }} onError={() => { setMapImageReady(false); setStatus("This map image could not be loaded. Saved annotations are being kept safely."); }}/>
               {mapImageReady && hydratedMapKey === draftKey(teamId, userId, map.id) && <div className="strat-annotation-layer">
                 <svg aria-label="Tactical routes and zones" viewBox="0 0 1000 1000" preserveAspectRatio="none" style={{position:"absolute",inset:0,width:"100%",height:"100%",overflow:"visible",pointerEvents:"none"}}><defs><marker id="strat-route-arrow" markerWidth="8" markerHeight="8" refX="6" refY="3" orient="auto"><path d="M0,0 L0,6 L7,3 z" fill="#72d8ee"/></marker></defs>
                   {annotations.filter((item)=>item.visible!==false&&["route","draw","shape","zone"].includes(item.kind)).map((item)=><g key={item.id} className={selectedIds.includes(item.id)||selectedId===item.id?"is-selected":""} transform={item.rotation ? "rotate(" + item.rotation + " " + item.x*1000 + " " + item.y*1000 + ")" : undefined} style={{pointerEvents:"auto",cursor:item.locked?"not-allowed":"move"}} onPointerDown={(event)=>{if(event.pointerType==="mouse"&&(event.button!==0||spacePanRef.current))return;event.stopPropagation();if(tool==="eraser"){if(item.kind==="draw"&&!item.locked&&canEditCanvas){const bounds=stageRef.current?.getBoundingClientRect();if(bounds&&bounds.width>0&&bounds.height>0){eraserPointerRef.current=event.pointerId;eraserPointsRef.current=[{x:clamp((event.clientX-bounds.left)/bounds.width,0,1),y:clamp((event.clientY-bounds.top)/bounds.height,0,1)}];try{stageRef.current?.setPointerCapture(event.pointerId);}catch{}}}return;}if(tool!=="select")return;if(canEditCanvas&&!item.locked)event.currentTarget.setPointerCapture(event.pointerId);beginAnnotationDrag(item.id,event);}} onClick={(event)=>{if(event.detail===0){setSelectedId(item.id);setSelectedIds([item.id]);}}}>

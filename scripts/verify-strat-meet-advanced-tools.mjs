@@ -292,6 +292,15 @@ test("deleting a layer safely reassigns its objects through the durable annotati
  assert.ok(ui.includes('aria-label={"Delete "+layer+" and reassign its objects"}'));
 });
 
+test("map resize and image load share the same stale-pointer cancellation path",async()=>{
+ const ui=await read("../src/components/StratMeet.tsx");
+ assert.match(ui,/const cancelPointerGestures=useCallback\(\(\)=>/);
+ assert.match(ui,/cancelPointerGestures\(\);\s*const nextLimit = calculateMaxZoom\(\)/);
+ assert.match(ui,/onLoad=\{\(\) => \{ cancelPointerGestures\(\);setMapImageReady/);
+ assert.match(ui,/\},\[tool,map\?\.id,screen,canEditCanvas,cancelPointerGestures\]\)/);
+ assert.match(ui,/const onWindowBlur=\(\)=>\{cancelPointerGestures\(\);\}/);
+});
+
 test("tool, map and permission transitions invalidate captured pointer sequences",async()=>{
  const ui=await read("../src/components/StratMeet.tsx");
  assert.match(ui,/const gestureEpochRef=useRef\(0\)/);
