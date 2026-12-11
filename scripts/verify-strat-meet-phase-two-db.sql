@@ -686,7 +686,7 @@ BEGIN
 EXCEPTION WHEN invalid_parameter_value THEN NULL;
 END $verify$;
 -- Update: verify exact before/after patch compensation.
-SELECT public.strat_meet_append_operation_with_history(current_setting('test.history_session_id')::uuid,'30000000-0000-0000-0000-000000000060'::uuid,'40000000-0000-0000-0000-000000000051'::uuid,4,1,0,'create','history-update-pin','{"id":"history-update-pin","kind":"pin","label":"Before"}'::jsonb,null,null);
+SELECT public.strat_meet_append_operation_with_history(current_setting('test.history_session_id')::uuid,'30000000-0000-0000-0000-000000000060'::uuid,'40000000-0000-0000-0000-000000000051'::uuid,4,1,0,'create','history-update-pin','{"id":"history-update-pin","kind":"pin","label":"Before","groupId":"squad"}'::jsonb,null,null);
 SELECT public.strat_meet_append_operation_with_history(current_setting('test.history_session_id')::uuid,'30000000-0000-0000-0000-000000000061'::uuid,'40000000-0000-0000-0000-000000000051'::uuid,5,1,1,'update','history-update-pin','{"label":"After"}'::jsonb,'{"label":"Before"}'::jsonb,null);
 SELECT public.strat_meet_history_action(current_setting('test.history_session_id')::uuid,'undo','30000000-0000-0000-0000-000000000061'::uuid,'30000000-0000-0000-0000-000000000062'::uuid,'40000000-0000-0000-0000-000000000051'::uuid,6,1);
 DO $verify$
@@ -696,6 +696,22 @@ BEGIN
  IF v_payload->>'label'<>'Before' THEN RAISE EXCEPTION 'undo update did not restore prior patch'; END IF;
 END $verify$;
 SELECT public.strat_meet_history_action(current_setting('test.history_session_id')::uuid,'redo','30000000-0000-0000-0000-000000000061'::uuid,'30000000-0000-0000-0000-000000000063'::uuid,'40000000-0000-0000-0000-000000000051'::uuid,7,1);
+-- Optional-field removal is a real unset operation; Undo restores presence and Redo removes it again.
+SELECT public.strat_meet_append_operation_with_history(current_setting('test.history_session_id')::uuid,'30000000-0000-0000-0000-000000000074'::uuid,'40000000-0000-0000-0000-000000000074'::uuid,1,1,4,'update','history-update-pin','{"__unset":["groupId"]}'::jsonb,'{"groupId":"squad"}'::jsonb,null);
+SELECT public.strat_meet_history_action(current_setting('test.history_session_id')::uuid,'undo','30000000-0000-0000-0000-000000000074'::uuid,'30000000-0000-0000-0000-000000000075'::uuid,'40000000-0000-0000-0000-000000000074'::uuid,2,1);
+DO $verify$
+DECLARE v_payload jsonb;
+BEGIN
+ SELECT payload INTO v_payload FROM public.strat_meet_operations WHERE session_id=current_setting('test.history_session_id')::uuid AND op_id='30000000-0000-0000-0000-000000000075'::uuid;
+ IF v_payload->>'groupId'<>'squad' THEN RAISE EXCEPTION 'Undo did not restore removed optional field'; END IF;
+END $verify$;
+SELECT public.strat_meet_history_action(current_setting('test.history_session_id')::uuid,'redo','30000000-0000-0000-0000-000000000074'::uuid,'30000000-0000-0000-0000-000000000076'::uuid,'40000000-0000-0000-0000-000000000074'::uuid,3,1);
+DO $verify$
+DECLARE v_payload jsonb;
+BEGIN
+ SELECT payload INTO v_payload FROM public.strat_meet_operations WHERE session_id=current_setting('test.history_session_id')::uuid AND op_id='30000000-0000-0000-0000-000000000076'::uuid;
+ IF v_payload->'__unset' <> '["groupId"]'::jsonb THEN RAISE EXCEPTION 'Redo did not preserve explicit unset semantics'; END IF;
+END $verify$;
 DO $verify$
 DECLARE v_payload jsonb;
 BEGIN

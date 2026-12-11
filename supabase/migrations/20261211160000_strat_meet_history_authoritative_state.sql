@@ -114,9 +114,9 @@ begin
   if p_payload ? '__unset' then
     v_unset:=p_payload->'__unset';
     if jsonb_typeof(v_unset)<>'array' or jsonb_array_length(v_unset)>24
-      or exists(select 1 from jsonb_array_elements(v_unset) item
-        where jsonb_typeof(item)<>'string'
-          or item#>>'{}' not in ('x','y','label','points','color','fill','opacity','width','variant','shape','dash','arrowhead','layer','groupId','rotation','size','fontSize','pinType','layerOrder','locked','imageData','imageAlt','playerId')) then
+      or exists(select 1 from jsonb_array_elements(v_unset) as unset_items(value)
+        where jsonb_typeof(unset_items.value)<>'string'
+          or unset_items.value#>>'{}' not in ('x','y','label','points','color','fill','opacity','width','variant','shape','dash','arrowhead','layer','groupId','rotation','size','fontSize','pinType','layerOrder','locked','imageData','imageAlt','playerId')) then
       raise exception 'board_operation_patch_invalid' using errcode='22023';
     end if;
   end if;
@@ -163,7 +163,7 @@ begin
 end;
 $$;
 
-revoke all on function public.strat_meet_append_operation_v2(uuid,uuid,uuid,bigint,bigint,text,text,jsonb) from public,anon;
+revoke all on function public.strat_meet_append_operation_v2(uuid,uuid,uuid,bigint,bigint,bigint,text,text,jsonb) from public,anon;
 grant execute on function public.strat_meet_append_operation_v2(uuid,uuid,uuid,bigint,bigint,text,text,jsonb) to authenticated;
 
 -- Rebuild and verify the inverse patch before accepting the history-bearing operation.
