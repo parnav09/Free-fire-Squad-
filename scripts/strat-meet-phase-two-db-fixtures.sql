@@ -1,5 +1,6 @@
 CREATE ROLE anon NOLOGIN;
 CREATE ROLE authenticated NOLOGIN;
+CREATE ROLE service_role NOLOGIN BYPASSRLS;
 
 CREATE SCHEMA auth;
 CREATE TABLE auth.users (id uuid PRIMARY KEY);
@@ -56,7 +57,7 @@ CREATE TABLE public.team_settings (
   UNIQUE(team_id, setting_key)
 );
 
-GRANT USAGE ON SCHEMA public, auth, realtime TO authenticated, anon;
+GRANT USAGE ON SCHEMA public, auth, realtime, storage TO authenticated, anon, service_role;
 GRANT EXECUTE ON FUNCTION auth.uid() TO authenticated, anon;
 GRANT EXECUTE ON FUNCTION realtime.topic() TO authenticated, anon;
 GRANT SELECT ON public.teams, public.team_members TO authenticated;
