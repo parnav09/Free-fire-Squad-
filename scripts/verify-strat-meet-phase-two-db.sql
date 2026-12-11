@@ -740,7 +740,9 @@ SET ROLE authenticated;
 SELECT set_config('request.jwt.claim.sub','10000000-0000-0000-0000-000000000001',false);
 DO $verify$
 BEGIN
- PERFORM public.strat_meet_clear_board(current_setting('test.selected_session_id')::uuid,'bermuda',2);
+ -- Generation 2 is the immediately preceding clear and must remain idempotent.
+ -- Generation 1 is genuinely stale here and must be rejected.
+ PERFORM public.strat_meet_clear_board(current_setting('test.selected_session_id')::uuid,'bermuda',1);
  RAISE EXCEPTION 'stale-generation Clear unexpectedly succeeded';
 EXCEPTION WHEN serialization_failure THEN NULL;
 END $verify$;
