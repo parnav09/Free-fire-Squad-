@@ -160,7 +160,7 @@ export default function StratMeetLiveControls(props: Props) {
     if(!session||!canEditBoard||connection!=="online"||!channel)return;
     const now=Date.now();
     if(draft.event_type==="cursor"&&now-lastEphemeralPublishRef.current<90)return;
-    if(draft.event_type==="preview"&&now-lastPreviewPublishRef.current<50){incrementStratMeetCounter("shared_focus_preview_rate_drops");return;}
+    if(draft.event_type==="preview"&&draft.intent!=="settled-camera"&&now-lastPreviewPublishRef.current<50){incrementStratMeetCounter("shared_focus_preview_rate_drops");return;}
     if(draft.event_type==="object-preview"&&now-lastObjectPreviewPublishRef.current<50)return;
     if(draft.event_type==="cursor")lastEphemeralPublishRef.current=now;
     if(draft.event_type==="preview")lastPreviewPublishRef.current=now;
