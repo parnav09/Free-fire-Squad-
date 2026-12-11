@@ -12,11 +12,9 @@ INSERT INTO auth.users(id) VALUES ('$OWNER'),('$IGL') ON CONFLICT (id) DO NOTHIN
 INSERT INTO public.teams(id,owner_id) VALUES ('$TEAM','$OWNER')
   ON CONFLICT (id) DO UPDATE SET owner_id=excluded.owner_id;
 INSERT INTO public.team_members(team_id,user_id,status,display_name,player_number)
-VALUES ('$TEAM','$IGL','active','Concurrent IGL',4)
-ON CONFLICT (team_id,user_id) DO UPDATE SET status='active';
+VALUES ('$TEAM','$IGL','active','Concurrent IGL',4);
 INSERT INTO public.team_settings(team_id,setting_key,setting_value)
-VALUES ('$TEAM','igl_user_id',to_jsonb('$IGL'::text))
-ON CONFLICT (team_id,setting_key) DO UPDATE SET setting_value=excluded.setting_value;
+VALUES ('$TEAM','igl_user_id',to_jsonb('$IGL'::text));
 SQL
 
 SESSION="$(psql "$DATABASE_URL" -XqAt -v ON_ERROR_STOP=1 -c "SET ROLE authenticated; SELECT set_config('request.jwt.claim.sub','$OWNER',false); SELECT (public.strat_meet_create_session('$TEAM','bermuda')).id; " | tail -n 1)"
