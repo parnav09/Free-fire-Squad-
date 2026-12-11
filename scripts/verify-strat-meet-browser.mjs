@@ -358,32 +358,41 @@ try {
   assert.equal(await desktop.locator(".strat-annotation-layer svg g.is-selected").count(),1,"Lasso selection must intersect and select the route geometry.");
 
   // Pointer cancellation and lost capture must release the transient lasso
-  // overlay instead of leaving a stuck selection gesture on the canvas.
-  const cancelResult=await desktop.evaluate(()=>{
+  // overlay. Start with real browser pointer input, then dispatch the matching
+  // cancellation event against the captured pointer id.
+  const beginCapturedLasso=async()=>{
+    const bounds=await svgStage.boundingBox();
+    assert.ok(bounds);
+    const start={x:bounds.x+bounds.width*.45,y:bounds.y+bounds.height*.45};
+    await desktop.evaluate(()=>{
+      const stage=document.querySelector(".strat-map-stage");
+      if(stage){
+        (window).__stratPointerId=null;
+        stage.addEventListener("pointerdown",event=>{(window).__stratPointerId=event.pointerId;},{once:true});
+      }
+    });
+    await desktop.mouse.move(start.x,start.y);
+    await desktop.mouse.down();
+    await desktop.mouse.move(start.x+28,start.y+18,{steps:3});
+    await desktop.waitForFunction(()=>!!document.querySelector(".strat-selection-lasso"));
+    const pointerId=await desktop.evaluate(()=> (window).__stratPointerId);
+    assert.equal(typeof pointerId,"number","The real pointer id must be captured from the browser event.");
+    return pointerId;
+  };
+  const cancelPointerId=await beginCapturedLasso();
+  await desktop.evaluate(pointerId=>{
     const stage=document.querySelector(".strat-map-stage");
-    if(!stage)return "missing-stage";
-    const bounds=stage.getBoundingClientRect(),x=bounds.left+bounds.width*.45,y=bounds.top+bounds.height*.45;
-    const send=(type,pointerId)=>stage.dispatchEvent(new PointerEvent(type,{bubbles:true,cancelable:true,pointerId,pointerType:"mouse",button:0,clientX:x+(type==="pointermove"?24:0),clientY:y+(type==="pointermove"?18:0),shiftKey:true}));
-    send("pointerdown",71);
-    send("pointermove",71);
-    const visible=!!document.querySelector(".strat-selection-lasso");
-    send("pointercancel",71);
-    return visible?"cancel-sent":"gesture-not-started";
-  });
-  assert.equal(cancelResult,"cancel-sent","A synthetic active selection gesture must render before cancellation.");
+    stage?.dispatchEvent(new PointerEvent("pointercancel",{bubbles:true,cancelable:true,pointerId,pointerType:"mouse",button:0}));
+  },cancelPointerId);
+  await desktop.mouse.up();
   await desktop.waitForFunction(()=>!document.querySelector(".strat-selection-lasso"));
 
-  const lostCaptureResult=await desktop.evaluate(()=>{
+  const lostPointerId=await beginCapturedLasso();
+  await desktop.evaluate(pointerId=>{
     const stage=document.querySelector(".strat-map-stage");
-    if(!stage)return "missing-stage";
-    const bounds=stage.getBoundingClientRect(),x=bounds.left+bounds.width*.46,y=bounds.top+bounds.height*.46;
-    const send=(type)=>stage.dispatchEvent(new PointerEvent(type,{bubbles:true,cancelable:true,pointerId:72,pointerType:"mouse",button:0,clientX:x+(type==="pointermove"?24:0),clientY:y+(type==="pointermove"?18:0),shiftKey:true}));
-    send("pointerdown");send("pointermove");
-    const visible=!!document.querySelector(".strat-selection-lasso");
-    send("lostpointercapture");
-    return visible?"loss-sent":"gesture-not-started";
-  });
-  assert.equal(lostCaptureResult,"loss-sent","Lost pointer capture must be exercised during an active lasso.");
+    stage?.dispatchEvent(new PointerEvent("lostpointercapture",{bubbles:true,cancelable:false,pointerId,pointerType:"mouse",button:0}));
+  },lostPointerId);
+  await desktop.mouse.up();
   await desktop.waitForFunction(()=>!document.querySelector(".strat-selection-lasso"));
 
   for (const viewport of [
