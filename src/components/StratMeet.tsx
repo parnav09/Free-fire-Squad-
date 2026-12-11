@@ -224,6 +224,7 @@ export default function StratMeet({ teamId, userId, members, canEdit, isOwner, a
   const [selectedIds, setSelectedIds] = useState<string[]>([]);
   const [multiSelectMode, setMultiSelectMode] = useState(false);
   const [selectionMode,setSelectionMode]=useState<"box"|"lasso">("box");
+  const [eraserMode,setEraserMode]=useState<"stroke"|"lasso">("stroke");
   const [zoom, setZoom] = useState(1);
   const [maxZoom, setMaxZoom] = useState(1.5);
   const [offset, setOffset] = useState({ x: 0, y: 0 });
@@ -1453,6 +1454,7 @@ export default function StratMeet({ teamId, userId, members, canEdit, isOwner, a
                   if(bounds&&bounds.width>0&&bounds.height>0){
                     eraserPointerRef.current=event.pointerId;
                     eraserPointsRef.current=[{x:clamp((event.clientX-bounds.left)/bounds.width,0,1),y:clamp((event.clientY-bounds.top)/bounds.height,0,1)}];
+                    if(eraserMode==="lasso")setSelectionLasso([...eraserPointsRef.current]);
                     try{event.currentTarget.setPointerCapture(event.pointerId);}catch{}
                   }
                   return;
@@ -1552,7 +1554,7 @@ export default function StratMeet({ teamId, userId, members, canEdit, isOwner, a
                   if(bounds&&bounds.width>0&&bounds.height>0){
                     const point={x:clamp((event.clientX-bounds.left)/bounds.width,0,1),y:clamp((event.clientY-bounds.top)/bounds.height,0,1)};
                     const last=eraserPointsRef.current.at(-1);
-                    if(!last||Math.hypot(point.x-last.x,point.y-last.y)>.006)eraserPointsRef.current.push(point);
+                    if(!last||Math.hypot(point.x-last.x,point.y-last.y)>.006){eraserPointsRef.current.push(point);if(eraserMode==="lasso")setSelectionLasso([...eraserPointsRef.current]);}
                   }
                   return;
                 }
@@ -1637,6 +1639,11 @@ export default function StratMeet({ teamId, userId, members, canEdit, isOwner, a
                   if(bounds&&bounds.width>0&&bounds.height>0){
                     const point={x:clamp((event.clientX-bounds.left)/bounds.width,0,1),y:clamp((event.clientY-bounds.top)/bounds.height,0,1)};
                     const last=path.at(-1);if(!last||Math.hypot(point.x-last.x,point.y-last.y)>.002)path.push(point);
+                    if(eraserMode==="lasso"&&path.length>=3){
+                      const next=annotations.filter(item=>item.kind!=="draw"||item.locked||!annotationIntersectsSelection(item,path));
+                      const removed=annotations.length-next.length;
+                      if(removed){commitAnnotations(()=>next);setSelectedId(null);setSelectedIds([]);setStatus(removed+" drawing stroke"+(removed===1?"":"s")+" erased · tactical objects were protected.");}
+                    }else{
                     const radius=Math.max(.004,14/Math.max(bounds.width,bounds.height));
                     let changed=false;
                     const next=annotations.flatMap(item=>{
@@ -1648,8 +1655,9 @@ export default function StratMeet({ teamId, userId, members, canEdit, isOwner, a
                       return fragments.map((points,index)=>({...item,id:index===0?item.id:makeId(),x:points[0].x,y:points[0].y,points}));
                     });
                     if(changed){commitAnnotations(()=>next);setSelectedId(null);setSelectedIds([]);setStatus("Stroke segments erased · tactical objects were protected.");}
+                    }
                   }
-                  eraserPointerRef.current=null;eraserPointsRef.current=[];
+                  eraserPointerRef.current=null;eraserPointsRef.current=[];setSelectionLasso([]);
                   return;
                 }
                 if(dragRef.current?.pointerId===event.pointerId)endAnnotationDrag(event.pointerId);
@@ -1817,6 +1825,7 @@ export default function StratMeet({ teamId, userId, members, canEdit, isOwner, a
           </div>}
           {!selected && <div className="strat-empty-properties"><span>⌖</span><p>Select a tool, then tap the map to add a marker.</p></div>}
           {overlappingZoneIds.size>0&&<p className="strat-zone-overlap-warning" role="status">Zone overlap warning · {overlappingZoneIds.size} zone boundaries intersect. Review the highlighted areas.</p>}
+          {tool==="eraser"&&<div className="strat-eraser-mode"><label>Erase mode<select aria-label="Erase mode" value={eraserMode} onChange={event=>setEraserMode(event.target.value as "stroke"|"lasso")}><option value="stroke">Partial stroke</option><option value="lasso">Lasso erase</option></select></label><small>{eraserMode==="stroke"?"Erase only the stroke segments under your path.":"Draw a closed loop to remove intersecting drawing strokes only."}</small></div>}
           <div className="strat-legend-manager">
             <strong>TACTICAL LEGEND</strong>
             <p>Shared symbols shown on the board and included in PNG exports when enabled.</p>
