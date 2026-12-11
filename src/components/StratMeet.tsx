@@ -1640,11 +1640,12 @@ export default function StratMeet({ teamId, userId, members, canEdit, isOwner, a
                   if(bounds&&bounds.width>0&&bounds.height>0){
                     const point={x:clamp((event.clientX-bounds.left)/bounds.width,0,1),y:clamp((event.clientY-bounds.top)/bounds.height,0,1)};
                     const last=path.at(-1);if(!last||Math.hypot(point.x-last.x,point.y-last.y)>.002)path.push(point);
-                    if(eraserMode==="lasso"&&path.length>=3){
+                    if(eraserMode==="lasso"){if(path.length>=3){
                       const next=annotations.filter(item=>item.kind!=="draw"||item.locked||!annotationIntersectsSelection(item,path));
                       const removed=annotations.length-next.length;
                       if(removed){commitAnnotations(()=>next);setSelectedId(null);setSelectedIds([]);setStatus(removed+" drawing stroke"+(removed===1?"":"s")+" erased · tactical objects were protected.");}
-                    }else{
+                    }else{setStatus("Complete a lasso loop with at least three points.");}}
+                    else{
                     const radius=Math.max(.004,14/Math.max(bounds.width,bounds.height));
                     let changed=false;
                     const next=annotations.flatMap(item=>{
