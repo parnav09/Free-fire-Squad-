@@ -758,7 +758,7 @@ DECLARE v_status jsonb;v_label text;
 BEGIN
  v_status:=public.strat_meet_history_status(current_setting('test.history_session_id')::uuid);
  SELECT payload->>'label' INTO v_label FROM public.strat_meet_operations WHERE session_id=current_setting('test.history_session_id')::uuid AND op_id='30000000-0000-0000-0000-000000000055'::uuid;
- IF v_status->>'can_undo'<>'false' OR v_label<>'IGL later edit' THEN RAISE EXCEPTION 'stale undo overwrote another editor later edit'; END IF;
+ IF v_status->>'undo_op_id'='30000000-0000-0000-0000-000000000051' OR v_label<>'IGL later edit' THEN RAISE EXCEPTION 'stale undo remained current or overwrote another editor later edit'; END IF;
  BEGIN
   PERFORM public.strat_meet_history_action(current_setting('test.history_session_id')::uuid,'undo','30000000-0000-0000-0000-000000000051'::uuid,'30000000-0000-0000-0000-000000000056'::uuid,'40000000-0000-0000-0000-000000000051'::uuid,4,1);
   RAISE EXCEPTION 'stale collaborative undo was unexpectedly accepted';
