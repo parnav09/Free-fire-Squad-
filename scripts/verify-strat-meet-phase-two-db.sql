@@ -38,7 +38,7 @@ VALUES('strat-meet-assets',:'asset_path',auth.uid());
 SELECT set_config('test.asset_path', :'asset_path', false);
 SELECT set_config('request.jwt.claim.sub','10000000-0000-0000-0000-000000000003',false);
 DO $asset_access$
-DECLARE v_count integer;
+DECLARE v_count integer; v_deleted integer;
 BEGIN
  SELECT count(*) INTO v_count FROM storage.objects WHERE bucket_id='strat-meet-assets' AND name=current_setting('test.asset_path');
  IF v_count<>1 THEN RAISE EXCEPTION 'active team member could not read shared private asset'; END IF;
@@ -48,11 +48,9 @@ BEGIN
   RAISE EXCEPTION 'viewer unexpectedly uploaded a shared asset';
  EXCEPTION WHEN insufficient_privilege THEN NULL;
  END;
- BEGIN
-  DELETE FROM storage.objects WHERE bucket_id='strat-meet-assets' AND name=current_setting('test.asset_path');
-  RAISE EXCEPTION 'viewer unexpectedly deleted a shared asset';
- EXCEPTION WHEN insufficient_privilege THEN NULL;
- END;
+ DELETE FROM storage.objects WHERE bucket_id='strat-meet-assets' AND name=current_setting('test.asset_path');
+ GET DIAGNOSTICS v_deleted = ROW_COUNT;
+ IF v_deleted<>0 THEN RAISE EXCEPTION 'viewer unexpectedly deleted a shared asset'; END IF;
 END $asset_access$;
 -- The uploader (Owner) can clean up its own scoped asset.
 SELECT set_config('request.jwt.claim.sub','10000000-0000-0000-0000-000000000001',false);
