@@ -243,6 +243,7 @@ export default function StratMeet({ teamId, userId, members, canEdit, isOwner, a
   const [canEditLiveBoard, setCanEditLiveBoard] = useState(false);
   const [liveMapMatches, setLiveMapMatches] = useState(true);
   const [ephemeralEvents,setEphemeralEvents]=useState<StratMeetEphemeralEvent[]>([]);
+  useEffect(()=>{const timer=window.setInterval(()=>setEphemeralEvents(current=>current.filter(event=>Date.parse(event.expires_at)>Date.now())),250);return()=>window.clearInterval(timer);},[]);
   const ephemeralPublisherRef=useRef<(event:StratMeetEphemeralDraft)=>void>(()=>{});
   const sharedFocusPublisherRef=useRef<((region:NormalizedFocusRegion)=>void)|null>(null);
   const assetUploaderRef=useRef<((file:File)=>Promise<{asset_path:string;signed_url:string}>)|null>(null);
@@ -285,6 +286,7 @@ export default function StratMeet({ teamId, userId, members, canEdit, isOwner, a
   useEffect(()=>()=>{if(focusPressTimerRef.current)window.clearTimeout(focusPressTimerRef.current);},[]);
 
   const [drag, setDrag] = useState<{ id: string; pointerId: number } | null>(null);
+  const [boardGestureActive,setBoardGestureActive]=useState(false);
 
   const vertexDragRef=useRef<{pointerId:number;objectId:string;vertexIndex:number;before:Annotation[];moved:boolean}|null>(null);
   const transformDragRef=useRef<{pointerId:number;objectId:string;mode:"resize"|"rotate";before:Annotation[];startItem:Annotation;startDistance:number;startAngle:number;moved:boolean}|null>(null);
@@ -311,7 +313,7 @@ export default function StratMeet({ teamId, userId, members, canEdit, isOwner, a
     selectionBoxRef.current=null;setSelectionBox(null);setSelectionLasso([]);
     drawPointerRef.current=null;drawPointsRef.current=[];
     eraserPointerRef.current=null;eraserPointsRef.current=[];
-    vertexDragRef.current=null;transformDragRef.current=null;dragRef.current=null;setDrag(null);
+    vertexDragRef.current=null;transformDragRef.current=null;dragRef.current=null;setDrag(null);setBoardGestureActive(false);
   },[]);
   const stageRef = useRef<HTMLDivElement>(null);
   const imageRef = useRef<HTMLImageElement>(null);
@@ -368,6 +370,7 @@ export default function StratMeet({ teamId, userId, members, canEdit, isOwner, a
     const point={x:clamp((event.clientX-bounds.left)/bounds.width,0,1),y:clamp((event.clientY-bounds.top)/bounds.height,0,1)};
     const startDistance=Math.max(.001,Math.hypot(point.x-selected.x,point.y-selected.y));
     transformDragRef.current={pointerId:event.pointerId,objectId:selected.id,mode,before:annotationsRef.current,startItem:selected,startDistance,startAngle:Math.atan2(point.y-selected.y,point.x-selected.x),moved:false};
+    setBoardGestureActive(true);
     event.stopPropagation();event.preventDefault();
     try{event.currentTarget.setPointerCapture(event.pointerId);}catch{}
   };
@@ -830,6 +833,7 @@ export default function StratMeet({ teamId, userId, members, canEdit, isOwner, a
     const startItems = annotations.filter((item)=>ids.includes(item.id)&&!item.locked);
     if (!startItems.some((item)=>item.id===id)) {setStatus("Object selected · unlock it before moving.");return;}
     dragRef.current = { pointerId:event.pointerId,startClientX:event.clientX,startClientY:event.clientY,ids:startItems.map((item)=>item.id),before:annotations,startItems,moved:false };
+    setBoardGestureActive(true);
     setDrag({id,pointerId:event.pointerId});
   };
   const moveAnnotation = useCallback((_id: string, event: React.PointerEvent<Element>) => {
@@ -842,6 +846,8 @@ export default function StratMeet({ teamId, userId, members, canEdit, isOwner, a
     if (!activeDrag.moved && Math.hypot(pixelDx,pixelDy) < 3) return;
     const dx = pixelDx / bounds.width;
     const dy = pixelDy / bounds.height;
+    const previewItem=activeDrag.startItems.find(item=>item.id===_id)??activeDrag.startItems[0];
+    if(liveMeetingActive&&previewItem)ephemeralPublisherRef.current({event_type:"object-preview",object_id:previewItem.id,label:previewItem.label,x:clamp(previewItem.x+dx,0,1),y:clamp(previewItem.y+dy,0,1)});
     const starts = new Map(activeDrag.startItems.map((item)=>[item.id,item]));
     setAnnotations((current)=>{
       const next=current.map((item)=>{
@@ -860,12 +866,12 @@ export default function StratMeet({ teamId, userId, members, canEdit, isOwner, a
       annotationsRef.current=next;
       return next;
     });
-  }, [canEditCanvas, tool]);
+  }, [canEditCanvas, tool, liveMeetingActive]);
   const endAnnotationDrag = (pointerId:number) => {
     const activeDrag=dragRef.current;
     if(activeDrag?.pointerId!==pointerId)return;
     dragRef.current=null;
-    setDrag(null);
+    setDrag(null);setBoardGestureActive(false);
     if(activeDrag.moved&&liveMeetingActive){
       const region=focusRegionForAnnotations(annotationsRef.current.filter(item=>activeDrag.ids.includes(item.id)));
       if(region)sharedFocusPublisherRef.current?.(region);
@@ -1273,6 +1279,7 @@ export default function StratMeet({ teamId, userId, members, canEdit, isOwner, a
         onAnnotationsChange={(items) => setAnnotations(items as Annotation[])}
         camera={{ zoom, x: offset.x, y: offset.y }}
         onCameraChange={handleStratMeetCameraChange}
+        boardGestureActive={boardGestureActive}
       />
       <div className="strat-workspace-layout">
         <aside className="strat-tool-rail" aria-label="Map tools">
