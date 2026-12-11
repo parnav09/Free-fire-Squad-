@@ -21,6 +21,7 @@ type Props = {
   onBoardAccessStateChange: (active: boolean, editor: boolean, mapMatches: boolean) => void;
   onEphemeralEventsChange: (events:StratMeetEphemeralEvent[])=>void;
   onRegisterEphemeralPublisher: (publish:(event:StratMeetEphemeralDraft)=>void)=>void;
+  onRegisterSharedFocusPublisher:(publish:((region:{x:number;y:number;width:number;height:number})=>void)|null)=>void;
   onRegisterAssetUploader:(upload:((file:File)=>Promise<{asset_path:string;signed_url:string}>)|null)=>void;
   onRegisterHistoryActions: (actions:{undo:()=>void;redo:()=>void}|null)=>void;
   onRegisterClearBoard: (clear:(()=>Promise<void>)|null)=>void;
@@ -36,7 +37,7 @@ type Props = {
 };
 
 export default function StratMeetLiveControls(props: Props) {
-  const { teamId,userId,displayName,isOwner,assignedIglId,canPresent,onBoardAccessStateChange,onEphemeralEventsChange,onRegisterEphemeralPublisher,onRegisterAssetUploader,onRegisterHistoryActions,onRegisterClearBoard,getNormalizedViewport,onFollowFocus,onOpenMap,mapId,members,annotations,onAnnotationsChange,camera,onCameraChange }=props;
+  const { teamId,userId,displayName,isOwner,assignedIglId,canPresent,onBoardAccessStateChange,onEphemeralEventsChange,onRegisterEphemeralPublisher,onRegisterSharedFocusPublisher,onRegisterAssetUploader,onRegisterHistoryActions,onRegisterClearBoard,getNormalizedViewport,onFollowFocus,onOpenMap,mapId,members,annotations,onAnnotationsChange,camera,onCameraChange }=props;
   const onAnnotationsChangeRef=useRef(onAnnotationsChange);
   useEffect(()=>{onAnnotationsChangeRef.current=onAnnotationsChange;},[onAnnotationsChange]);
   const [session,setSession]=useState<StratMeetSession|null>(null);
@@ -554,6 +555,57 @@ export default function StratMeetLiveControls(props: Props) {
   activeFocusSessionRef.current=session?.id??"";
   const publishEphemeralRef=useRef(publishEphemeral);
   publishEphemeralRef.current=publishEphemeral;
+  activeFocusSessionRef.current=session?.id??"";
+
+  const queueFocusCommit=useCallback((client:NonNullable<typeof supabase>,sessionId:string,actorId:string,region:{x:number;y:number;width:number;height:number})=>{
+    pendingFocusCommitRef.current={sessionId,region,client,actorId};
+    if(focusCommitBusyRef.current)return;
+    focusCommitBusyRef.current=true;
+    void (async()=>{
+      try{
+        while(pendingFocusCommitRef.current){
+          const pending=pendingFocusCommitRef.current;
+          pendingFocusCommitRef.current=null;
+          let nextSequence=focusSequenceRef.current+1;
+          const focus:StratMeetFocusState={actor_id:pending.actorId,intent:"settled-camera",region:pending.region,sent_at:new Date().toISOString()};
+          try{
+            let state;
+            try{
+              state=await commitStratMeetFocus(pending.client,pending.sessionId,focus,nextSequence);
+            }catch(error){
+              const message=error instanceof Error?error.message:"Shared map focus could not be synchronized.";
+              if(!message.includes("focus_sequence_conflict"))throw error;
+              const latestState=await loadStratMeetState(pending.client,pending.sessionId);
+              if(activeFocusSessionRef.current!==pending.sessionId)continue;
+              focusSequenceRef.current=Number(latestState.focus_sequence_number)||0;
+              nextSequence=focusSequenceRef.current+1;
+              state=await commitStratMeetFocus(pending.client,pending.sessionId,{...focus,sent_at:new Date().toISOString()},nextSequence);
+            }
+            if(activeFocusSessionRef.current===pending.sessionId){
+              focusSequenceRef.current=Number(state.focus_sequence_number)||nextSequence;
+              const centerX=pending.region.x+pending.region.width/2,centerY=pending.region.y+pending.region.height/2;
+              publishEphemeralRef.current({event_type:"preview",intent:"settled-camera",x:centerX,y:centerY,region:pending.region});
+            }
+          }catch(error){
+            setNotice(error instanceof Error?error.message:"Shared map focus could not be synchronized.");
+          }
+        }
+      }finally{focusCommitBusyRef.current=false;}
+    })();
+  },[]);
+
+  const publishSharedFocus=useCallback((region:{x:number;y:number;width:number;height:number})=>{
+    const client=supabase;
+    if(!client||!session||session.map_id!==mapId||!canEditBoard||connection!=="online"||!hydrated){
+      setNotice("Reconnect and confirm Tool Access before sharing a map focus.");
+      return;
+    }
+    queueFocusCommit(client,session.id,userId,region);
+  },[session?.id,session?.map_id,mapId,canEditBoard,connection,hydrated,userId,queueFocusCommit]);
+  useEffect(()=>{
+    onRegisterSharedFocusPublisher(publishSharedFocus);
+    return()=>onRegisterSharedFocusPublisher(null);
+  },[publishSharedFocus,onRegisterSharedFocusPublisher]);
 
   useEffect(()=>{
     if(!session||session.map_id!==mapId||!isPresenter||!hydrated||!supabase)return;
@@ -583,36 +635,9 @@ export default function StratMeetLiveControls(props: Props) {
       focusCommitTimerRef.current=undefined;
       const latest=latestFocusPreviewRef.current;
       if(!latest||latest.sessionId!==sessionId)return;
-      pendingFocusCommitRef.current={sessionId,region:latest.region,client,actorId:userId};
-      if(focusCommitBusyRef.current)return;
-      focusCommitBusyRef.current=true;
-      void (async()=>{
-        try{
-          while(pendingFocusCommitRef.current){
-            const pending=pendingFocusCommitRef.current;
-            pendingFocusCommitRef.current=null;
-            const nextSequence=focusSequenceRef.current+1;
-            const focus:StratMeetFocusState={actor_id:pending.actorId,intent:"settled-camera",region:pending.region,sent_at:new Date().toISOString()};
-            try{
-              const state=await commitStratMeetFocus(pending.client,pending.sessionId,focus,nextSequence);
-              if(activeFocusSessionRef.current===pending.sessionId){
-                focusSequenceRef.current=Number(state.focus_sequence_number)||nextSequence;
-                const centerX=pending.region.x+pending.region.width/2,centerY=pending.region.y+pending.region.height/2;
-                publishEphemeralRef.current({event_type:"preview",intent:"settled-camera",x:centerX,y:centerY,region:pending.region});
-              }
-            }catch(error){
-              const message=error instanceof Error?error.message:"Shared map focus could not be synchronized.";
-              if(message.includes("focus_sequence_conflict")&&activeFocusSessionRef.current===pending.sessionId){
-                try{const latestState=await loadStratMeetState(pending.client,pending.sessionId);focusSequenceRef.current=Number(latestState.focus_sequence_number)||0;}
-                catch{}
-              }
-              setNotice(message);
-            }
-          }
-        }finally{focusCommitBusyRef.current=false;}
-      })();
+      queueFocusCommit(client,sessionId,userId,latest.region);
     },300);
-  },[camera.zoom,camera.x,camera.y,session?.id,session?.map_id,mapId,isPresenter,hydrated,userId,getNormalizedViewport]);
+  },[camera.zoom,camera.x,camera.y,session?.id,session?.map_id,mapId,isPresenter,hydrated,userId,getNormalizedViewport,queueFocusCommit]);
 
   useEffect(()=>()=> {
     if(focusPreviewTimerRef.current)window.clearTimeout(focusPreviewTimerRef.current);
