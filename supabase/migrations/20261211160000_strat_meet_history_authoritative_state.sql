@@ -164,7 +164,7 @@ end;
 $$;
 
 revoke all on function public.strat_meet_append_operation_v2(uuid,uuid,uuid,bigint,bigint,bigint,text,text,jsonb) from public,anon;
-grant execute on function public.strat_meet_append_operation_v2(uuid,uuid,uuid,bigint,bigint,text,text,jsonb) to authenticated;
+grant execute on function public.strat_meet_append_operation_v2(uuid,uuid,uuid,bigint,bigint,bigint,text,text,jsonb) to authenticated;
 
 -- Rebuild and verify the inverse patch before accepting the history-bearing operation.
 create or replace function public.strat_meet_append_operation_with_history(
