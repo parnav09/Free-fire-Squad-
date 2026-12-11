@@ -1002,11 +1002,11 @@ RESET ROLE;
 -- Exercise a legacy checkpoint image that is replaced and a second image deleted before Clear.
 SET ROLE authenticated;
 SELECT set_config('request.jwt.claim.sub','10000000-0000-0000-0000-000000000001',false);
-SELECT (public.strat_meet_create_session('20000000-0000-0000-0000-000000000001','bermuda')).id AS asset_session_id \\gset
+SELECT (public.strat_meet_create_session('20000000-0000-0000-0000-000000000001','bermuda')).id AS asset_session_id \gset
 SELECT set_config('test.asset_session_id', :'asset_session_id', false);
-SELECT 'strat-meet/'||current_setting('test.asset_session_id')||'/'||auth.uid()::text||'/legacy-before.webp' AS clear_asset_path \\gset
-SELECT 'strat-meet/'||current_setting('test.asset_session_id')||'/'||auth.uid()::text||'/replacement.webp' AS replacement_asset_path \\gset
-SELECT 'strat-meet/'||current_setting('test.asset_session_id')||'/'||auth.uid()::text||'/deleted-before-clear.webp' AS deleted_asset_path \\gset
+SELECT 'strat-meet/'||current_setting('test.asset_session_id')||'/'||auth.uid()::text||'/legacy-before.webp' AS clear_asset_path \gset
+SELECT 'strat-meet/'||current_setting('test.asset_session_id')||'/'||auth.uid()::text||'/replacement.webp' AS replacement_asset_path \gset
+SELECT 'strat-meet/'||current_setting('test.asset_session_id')||'/'||auth.uid()::text||'/deleted-before-clear.webp' AS deleted_asset_path \gset
 SELECT set_config('test.clear_asset_path', :'clear_asset_path', false);
 SELECT set_config('test.replacement_asset_path', :'replacement_asset_path', false);
 SELECT set_config('test.deleted_asset_path', :'deleted_asset_path', false);
