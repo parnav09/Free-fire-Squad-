@@ -295,6 +295,8 @@ test("deleting a layer safely reassigns its objects through the durable annotati
 test("SVG route waypoint handles are selectable-only and retain pointer-capture cleanup",async()=>{
  const ui=await read("../src/components/StratMeet.tsx");
  assert.match(ui,/item\.kind==="route"&&tool==="select"&&selectedId===item\.id/);
+ assert.match(ui,/item\.shape==="polygon"&&tool==="select"&&selectedId===item\.id/);
+ assert.match(ui,/className="strat-polygon-vertex"[^>]*pointerEvents="all"/);
  assert.match(ui,/if\(tool!=="select"\|\|!canEditCanvas\|\|item\.locked\)return/);
  assert.match(ui,/event\.currentTarget\.setPointerCapture\(event\.pointerId\)/);
  assert.match(ui,/vertexDragRef\.current\?\.pointerId===event\.pointerId\)vertexDragRef\.current=null/);
