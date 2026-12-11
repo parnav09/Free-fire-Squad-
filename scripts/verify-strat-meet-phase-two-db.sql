@@ -231,8 +231,10 @@ SELECT (public.strat_meet_request_handover(current_setting('test.session_id')::u
 SELECT set_config('test.handover_id', :'handover_id', false);
 
 SELECT set_config('request.jwt.claim.sub','10000000-0000-0000-0000-000000000001',false);
+RESET ROLE;
 UPDATE public.strat_meet_sessions SET expires_at=now()+interval '1 minute'
 WHERE id=current_setting('test.session_id')::uuid;
+SET ROLE authenticated;
 SELECT public.strat_meet_respond_handover(current_setting('test.handover_id')::uuid,true);
 DO $handover_refresh$
 BEGIN
@@ -294,8 +296,10 @@ BEGIN
 END $$;
 
 -- Owner takeover must refresh the meeting lifetime as well as the Presenter lease.
+RESET ROLE;
 UPDATE public.strat_meet_sessions SET expires_at=now()+interval '1 minute'
 WHERE id=current_setting('test.session_id')::uuid;
+SET ROLE authenticated;
 SELECT set_config('request.jwt.claim.sub','10000000-0000-0000-0000-000000000001',false);
 SELECT public.strat_meet_takeover(current_setting('test.session_id')::uuid);
 DO $takeover_refresh$
