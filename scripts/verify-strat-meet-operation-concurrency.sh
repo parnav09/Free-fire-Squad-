@@ -1,0 +1,111 @@
+#!/usr/bin/env bash
+set -euo pipefail
+: "${DATABASE_URL:?DATABASE_URL is required}"
+
+OWNER="11000000-0000-0000-0000-000000000001"
+IGL="11000000-0000-0000-0000-000000000002"
+TEAM="21000000-0000-0000-0000-000000000001"
+SESSION=""
+
+psql "$DATABASE_URL" -Xq -v ON_ERROR_STOP=1 <<SQL
+INSERT INTO auth.users(id) VALUES ('$OWNER'),('$IGL') ON CONFLICT (id) DO NOTHING;
+INSERT INTO public.teams(id,owner_id) VALUES ('$TEAM','$OWNER')
+  ON CONFLICT (id) DO UPDATE SET owner_id=excluded.owner_id;
+INSERT INTO public.team_members(team_id,user_id,status,display_name,player_number)
+VALUES ('$TEAM','$IGL','active','Concurrent IGL',4)
+ON CONFLICT (team_id,user_id) DO UPDATE SET status='active';
+INSERT INTO public.team_settings(team_id,setting_key,setting_value)
+VALUES ('$TEAM','igl_user_id',to_jsonb('$IGL'::text))
+ON CONFLICT (team_id,setting_key) DO UPDATE SET setting_value=excluded.setting_value;
+SQL
+
+SESSION="$(psql "$DATABASE_URL" -XqAt -v ON_ERROR_STOP=1 -c "SET ROLE authenticated; SELECT set_config('request.jwt.claim.sub','$OWNER',false); SELECT (public.strat_meet_create_session('$TEAM','bermuda')).id; " | tail -n 1)"
+if [[ ! "$SESSION" =~ ^[0-9a-f-]{36}$ ]]; then
+  echo "Could not create an isolated server-backed collaboration session: $SESSION" >&2
+  exit 1
+fi
+
+tmpdir="$(mktemp -d)"
+trap 'rm -rf "$tmpdir"' EXIT
+OP_A="31000000-0000-0000-0000-000000000001"
+OP_B="31000000-0000-0000-0000-000000000002"
+CLIENT_A="41000000-0000-0000-0000-000000000001"
+CLIENT_B="41000000-0000-0000-0000-000000000002"
+
+append_race() {
+  local actor="$1" op="$2" client="$3" output="$4"
+  psql "$DATABASE_URL" -XqAt -v ON_ERROR_STOP=1 >"$output" 2>&1 <<SQL
+SET ROLE authenticated;
+SELECT set_config('request.jwt.claim.sub','$actor',false);
+SELECT public.strat_meet_append_operation_v2(
+ '$SESSION','$op','$client',1,1,0,'create','race-object',
+ jsonb_build_object('id','race-object','kind','pin','x',0.25,'y',0.25,'label','concurrent')
+);
+SQL
+}
+
+set +e
+append_race "$OWNER" "$OP_A" "$CLIENT_A" "$tmpdir/a.out" & pid_a=$!
+append_race "$IGL" "$OP_B" "$CLIENT_B" "$tmpdir/b.out" & pid_b=$!
+wait "$pid_a"; status_a=$?
+wait "$pid_b"; status_b=$?
+set -e
+
+if [[ "$status_a" -eq 0 && "$status_b" -ne 0 ]]; then
+  WIN_ACTOR="$OWNER"; WIN_OP="$OP_A"; WIN_CLIENT="$CLIENT_A"; WIN_OUTPUT="$tmpdir/a.out"; LOSER_OUTPUT="$tmpdir/b.out"
+elif [[ "$status_b" -eq 0 && "$status_a" -ne 0 ]]; then
+  WIN_ACTOR="$IGL"; WIN_OP="$OP_B"; WIN_CLIENT="$CLIENT_B"; WIN_OUTPUT="$tmpdir/b.out"; LOSER_OUTPUT="$tmpdir/a.out"
+else
+  cat "$tmpdir/a.out" "$tmpdir/b.out" >&2
+  echo "Expected exactly one same-object concurrent append to win." >&2
+  exit 1
+fi
+
+if ! grep -q "object_revision_conflict" "$LOSER_OUTPUT"; then
+  cat "$tmpdir/a.out" "$tmpdir/b.out" >&2
+  echo "The losing concurrent append did not fail with the authoritative revision conflict." >&2
+  exit 1
+fi
+
+# A retry by the original actor with the same operation identity must return the
+# original server sequence, not create a second journal row.
+DUPLICATE_OUTPUT="$(psql "$DATABASE_URL" -XqAt -v ON_ERROR_STOP=1 <<SQL
+SET ROLE authenticated;
+SELECT set_config('request.jwt.claim.sub','$WIN_ACTOR',false);
+SELECT public.strat_meet_append_operation_v2(
+ '$SESSION','$WIN_OP','$WIN_CLIENT',1,1,0,'create','race-object',
+ jsonb_build_object('id','race-object','kind','pin','x',0.25,'y',0.25,'label','concurrent')
+);
+SQL
+)"
+if ! grep -q '"duplicate": true' <<<"$DUPLICATE_OUTPUT"; then
+  echo "Idempotent retry did not return the original accepted operation." >&2
+  echo "$DUPLICATE_OUTPUT" >&2
+  exit 1
+fi
+
+# Independent objects from two editors may both commit. The database assigns
+# distinct monotonically increasing operation sequences under concurrent load.
+append_independent() {
+  local actor="$1" op="$2" client="$3" object="$4" output="$5"
+  psql "$DATABASE_URL" -XqAt -v ON_ERROR_STOP=1 >"$output" 2>&1 <<SQL
+SET ROLE authenticated;
+SELECT set_config('request.jwt.claim.sub','$actor',false);
+SELECT public.strat_meet_append_operation_v2(
+ '$SESSION','$op','$client',2,1,0,'create','$object',
+ jsonb_build_object('id','$object','kind','pin','x',0.5,'y',0.5,'label','$object')
+);
+SQL
+}
+append_independent "$OWNER" "31000000-0000-0000-0000-000000000003" "41000000-0000-0000-0000-000000000001" "independent-a" "$tmpdir/ind-a.out" & pid_a=$!
+append_independent "$IGL" "31000000-0000-0000-0000-000000000004" "41000000-0000-0000-0000-000000000002" "independent-b" "$tmpdir/ind-b.out" & pid_b=$!
+wait "$pid_a"
+wait "$pid_b"
+
+RESULT="$(psql "$DATABASE_URL" -XqAt -v ON_ERROR_STOP=1 -c "SELECT count(*)||':'||count(DISTINCT operation_sequence)||':'||min(operation_sequence)||':'||max(operation_sequence) FROM public.strat_meet_operations WHERE session_id='$SESSION' AND board_generation=1;")"
+if [[ "$RESULT" != "3:3:1:3" ]]; then
+  echo "Unexpected authoritative journal sequence/count after concurrent writes: $RESULT" >&2
+  exit 1
+fi
+
+echo "Server-backed PostgreSQL collaboration concurrency passed: same-object conflict, independent editors, ordered server sequence, and duplicate replay."
