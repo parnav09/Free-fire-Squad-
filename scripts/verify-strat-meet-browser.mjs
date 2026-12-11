@@ -142,7 +142,17 @@ try {
   const visibleRight=Math.min(playerStageBox.x+playerStageBox.width,playerViewportBox.x+playerViewportBox.width);
   const visibleBottom=Math.min(playerStageBox.y+playerStageBox.height,playerViewportBox.y+playerViewportBox.height);
   assert.ok(visibleRight>visibleLeft&&visibleBottom>visibleTop,"The map stage must intersect the visible viewport.");
-  await desktop.mouse.click((visibleLeft+visibleRight)/2,(visibleTop+visibleBottom)/2);
+  const playerCanvasPoint=await desktop.evaluate(({left,top,right,bottom})=>{
+    const stage=document.querySelector(".strat-map-stage");
+    const image=stage?.querySelector("img");
+    for(const [fx,fy] of [[.78,.78],[.78,.22],[.22,.78],[.22,.22],[.62,.82],[.82,.62]]){
+      const x=left+(right-left)*fx,y=top+(bottom-top)*fy,target=document.elementFromPoint(x,y);
+      if(target===stage||target===image)return{x,y};
+    }
+    return null;
+  },{left:visibleLeft,top:visibleTop,right:visibleRight,bottom:visibleBottom});
+  assert.ok(playerCanvasPoint,"The browser test must choose an unobstructed canvas point away from existing objects.");
+  await desktop.mouse.click(playerCanvasPoint.x,playerCanvasPoint.y);
   const playerMarkerCount=await desktop.locator(".strat-annotation-player").count();
   const playerSelection=await desktop.locator("#strat-player").inputValue();
   const playerStatus=await desktop.locator(".strat-status").textContent().catch(()=> "");
