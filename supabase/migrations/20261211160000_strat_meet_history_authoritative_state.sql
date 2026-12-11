@@ -230,7 +230,7 @@ begin
   where session_id=p_session_id and board_generation=p_board_generation for update;
  if not found then raise exception 'board_generation_conflict' using errcode='40001'; end if;
 
- v_current:=public.strat_meet_history_current_object(p_session_id,p_board_generation,p_object_id)->'object';
+ v_current:=nullif(public.strat_meet_history_current_object(p_session_id,p_board_generation,p_object_id)->'object','null'::jsonb);
  v_current_index:=(public.strat_meet_history_current_object(p_session_id,p_board_generation,p_object_id)->>'index')::integer;
  if p_operation_type in ('create','restore') then
   if v_current is not null then raise exception 'operation_history_before_state_mismatch' using errcode='22023'; end if;
