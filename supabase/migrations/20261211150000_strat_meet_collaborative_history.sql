@@ -8,7 +8,7 @@ create table if not exists public.strat_meet_operation_history (
  object_id text not null check(length(object_id) between 1 and 100),
  expected_revision bigint not null check(expected_revision>0),
  before_payload jsonb, after_payload jsonb, before_index integer, after_index integer,
- history_state text not null default 'applied' check(history_state in ('applied','undone')),
+ history_state text not null default 'applied' check(history_state in ('applied','undone','discarded')),
  undo_op_id uuid, redo_op_id uuid, updated_at timestamptz not null default now(),
  primary key(session_id,op_id),
  foreign key(session_id,op_id) references public.strat_meet_operations(session_id,op_id) on delete cascade,
@@ -35,6 +35,10 @@ begin
   raise exception 'operation_history_payload_invalid' using errcode='22023';
  end if;
  v_ack:=public.strat_meet_append_operation_v2(p_session_id,p_op_id,p_client_id,p_client_sequence,p_board_generation,p_base_revision,p_operation_type,p_object_id,p_payload);
+ if coalesce((v_ack->>'duplicate')::boolean,false)=false then
+  update public.strat_meet_operation_history set history_state='discarded',updated_at=now()
+   where session_id=p_session_id and actor_id=v_actor and board_generation=p_board_generation and history_state='undone';
+ end if;
  v_sequence:=(v_ack->>'operation_sequence')::bigint; v_revision:=(v_ack->>'object_revision')::bigint;
  insert into public.strat_meet_operation_history(session_id,op_id,actor_id,operation_sequence,board_generation,operation_type,object_id,expected_revision,before_payload,after_payload,before_index,after_index)
  values(p_session_id,p_op_id,v_actor,v_sequence,p_board_generation,p_operation_type,p_object_id,v_revision,p_before_payload,case when p_operation_type='delete' then null else p_payload end,p_before_index,case when p_operation_type='reorder' then (p_payload->>'index')::integer else null end)
@@ -70,7 +74,7 @@ create or replace function public.strat_meet_history_action(
 ) returns jsonb language plpgsql security definer set search_path=''
 as $$
 declare v_actor uuid:=auth.uid(); v_session public.strat_meet_sessions; v_state public.strat_meet_live_state; v_history public.strat_meet_operation_history;
- v_current_revision bigint; v_operation_type text; v_payload jsonb; v_ack jsonb; v_new_revision bigint;
+ v_current_revision bigint; v_operation_type text; v_payload jsonb; v_ack jsonb; v_new_revision bigint; v_existing public.strat_meet_operations;
 begin
  if v_actor is null then raise exception 'authentication_required' using errcode='28000'; end if;
  if p_action not in ('undo','redo') or p_op_id is null or p_compensation_op_id is null or p_client_id is null or p_client_sequence is null or p_client_sequence<1 then
@@ -85,6 +89,20 @@ begin
  if v_history.op_id is null then raise exception 'operation_history_missing' using errcode='P0002'; end if;
  if v_history.actor_id<>v_actor then raise exception 'operation_history_actor_mismatch' using errcode='42501'; end if;
  if v_history.board_generation<>v_state.board_generation then raise exception 'board_generation_conflict' using errcode='40001'; end if;
+ -- A retry with the same compensation ID returns the already accepted operation.
+ select * into v_existing from public.strat_meet_operations where session_id=p_session_id and op_id=p_compensation_op_id;
+ if v_existing.op_id is not null then
+  if v_existing.actor_id<>v_actor or v_existing.client_id<>p_client_id or v_existing.client_sequence<>p_client_sequence then
+   raise exception 'operation_id_reuse' using errcode='22023';
+  end if;
+  if (p_action='undo' and v_history.undo_op_id=p_compensation_op_id)
+     or (p_action='redo' and v_history.redo_op_id=p_compensation_op_id) then
+   return jsonb_build_object('accepted',true,'duplicate',true,'operation_sequence',v_existing.operation_sequence,
+    'board_generation',v_existing.board_generation,'op_id',v_existing.op_id,'object_revision',v_existing.object_revision)
+    ||jsonb_build_object('action',p_action,'history_op_id',p_op_id);
+  end if;
+  raise exception 'operation_id_reuse' using errcode='22023';
+ end if;
  select coalesce(max(object_revision),0) into v_current_revision from public.strat_meet_operations where session_id=p_session_id and board_generation=p_board_generation and object_id=v_history.object_id;
  if v_current_revision<>v_history.expected_revision then raise exception 'object_revision_conflict' using errcode='40001',detail=jsonb_build_object('expected',v_history.expected_revision,'current',v_current_revision)::text; end if;
  if p_action='undo' then

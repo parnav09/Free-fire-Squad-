@@ -192,3 +192,14 @@ test("collaborative history is persisted, actor-scoped, revision-checked and wir
  assert.match(editor,/historyActionsRef\.current\?\.undo\(\)/);
  assert.match(editor,/historyActionsRef\.current\?\.redo\(\)/);
 });
+
+test("reversible operation diffs encode property presence and redo invalidation",async()=>{
+ const operations=await read("../src/lib/strat-meet/operations.ts");
+ const migration=await read("../supabase/migrations/20261211150000_strat_meet_collaborative_history.sql");
+ assert.match(operations,/unsetAfter:string\[\]/);
+ assert.match(operations,/beforePatch\.\_\_unset=unsetBefore/);
+ assert.match(migration,/history_state in \('applied','undone','discarded'\)/);
+ assert.match(migration,/history_state='discarded'/);
+ assert.match(migration,/operation_id_reuse/);
+ assert.match(migration,/v_history\.undo_op_id=p_compensation_op_id/);
+});

@@ -663,6 +663,8 @@ BEGIN
  IF v_status->>'can_undo'<>'true' OR v_status->>'undo_op_id'<>'30000000-0000-0000-0000-000000000051' THEN RAISE EXCEPTION 'accepted operation was not available in actor undo history'; END IF;
 END $verify$;
 SELECT public.strat_meet_history_action(current_setting('test.history_session_id')::uuid,'undo','30000000-0000-0000-0000-000000000051'::uuid,'30000000-0000-0000-0000-000000000052'::uuid,'40000000-0000-0000-0000-000000000051'::uuid,2,1);
+-- Retry the identical undo request: it must return the same journal row, not append twice.
+SELECT public.strat_meet_history_action(current_setting('test.history_session_id')::uuid,'undo','30000000-0000-0000-0000-000000000051'::uuid,'30000000-0000-0000-0000-000000000052'::uuid,'40000000-0000-0000-0000-000000000051'::uuid,2,1);
 DO $verify$
 DECLARE v_status jsonb;v_count integer;v_revision bigint;
 BEGIN
@@ -671,6 +673,66 @@ BEGIN
  IF v_status->>'can_redo'<>'true' OR v_count<>2 OR v_revision<>2 THEN RAISE EXCEPTION 'successful undo did not persist compensation and enable redo'; END IF;
 END $verify$;
 SELECT public.strat_meet_history_action(current_setting('test.history_session_id')::uuid,'redo','30000000-0000-0000-0000-000000000051'::uuid,'30000000-0000-0000-0000-000000000053'::uuid,'40000000-0000-0000-0000-000000000051'::uuid,3,1);
+-- Update: verify exact before/after patch compensation.
+SELECT public.strat_meet_append_operation_with_history(current_setting('test.history_session_id')::uuid,'30000000-0000-0000-0000-000000000060'::uuid,'40000000-0000-0000-0000-000000000051'::uuid,4,1,0,'create','history-update-pin','{"id":"history-update-pin","kind":"pin","label":"Before"}'::jsonb,null,null);
+SELECT public.strat_meet_append_operation_with_history(current_setting('test.history_session_id')::uuid,'30000000-0000-0000-0000-000000000061'::uuid,'40000000-0000-0000-0000-000000000051'::uuid,5,1,1,'update','history-update-pin','{"label":"After"}'::jsonb,'{"label":"Before"}'::jsonb,null);
+SELECT public.strat_meet_history_action(current_setting('test.history_session_id')::uuid,'undo','30000000-0000-0000-0000-000000000061'::uuid,'30000000-0000-0000-0000-000000000062'::uuid,'40000000-0000-0000-0000-000000000051'::uuid,6,1);
+DO $verify$
+DECLARE v_payload jsonb;
+BEGIN
+ SELECT payload INTO v_payload FROM public.strat_meet_operations WHERE session_id=current_setting('test.history_session_id')::uuid ORDER BY operation_sequence DESC LIMIT 1;
+ IF v_payload->>'label'<>'Before' THEN RAISE EXCEPTION 'undo update did not restore prior patch'; END IF;
+END $verify$;
+SELECT public.strat_meet_history_action(current_setting('test.history_session_id')::uuid,'redo','30000000-0000-0000-0000-000000000061'::uuid,'30000000-0000-0000-0000-000000000063'::uuid,'40000000-0000-0000-0000-000000000051'::uuid,7,1);
+DO $verify$
+DECLARE v_payload jsonb;
+BEGIN
+ SELECT payload INTO v_payload FROM public.strat_meet_operations WHERE session_id=current_setting('test.history_session_id')::uuid ORDER BY operation_sequence DESC LIMIT 1;
+ IF v_payload->>'label'<>'After' THEN RAISE EXCEPTION 'redo update did not restore accepted patch'; END IF;
+END $verify$;
+-- Delete/restore: deleted object data must be stored as the before payload.
+SELECT public.strat_meet_append_operation_with_history(current_setting('test.history_session_id')::uuid,'30000000-0000-0000-0000-000000000064'::uuid,'40000000-0000-0000-0000-000000000051'::uuid,8,1,3,'delete','history-update-pin','{}'::jsonb,'{"id":"history-update-pin","kind":"pin","label":"After"}'::jsonb,null);
+SELECT public.strat_meet_history_action(current_setting('test.history_session_id')::uuid,'undo','30000000-0000-0000-0000-000000000064'::uuid,'30000000-0000-0000-0000-000000000065'::uuid,'40000000-0000-0000-0000-000000000051'::uuid,9,1);
+DO $verify$
+DECLARE v_payload jsonb;v_type text;
+BEGIN
+ SELECT operation_type,payload INTO v_type,v_payload FROM public.strat_meet_operations WHERE session_id=current_setting('test.history_session_id')::uuid ORDER BY operation_sequence DESC LIMIT 1;
+ IF v_type<>'restore' OR v_payload->>'id'<>'history-update-pin' OR v_payload->>'label'<>'After' THEN RAISE EXCEPTION 'undo delete did not restore deleted object'; END IF;
+END $verify$;
+SELECT public.strat_meet_history_action(current_setting('test.history_session_id')::uuid,'redo','30000000-0000-0000-0000-000000000064'::uuid,'30000000-0000-0000-0000-000000000066'::uuid,'40000000-0000-0000-0000-000000000051'::uuid,10,1);
+DO $verify$
+DECLARE v_type text;
+BEGIN
+ SELECT operation_type INTO v_type FROM public.strat_meet_operations WHERE session_id=current_setting('test.history_session_id')::uuid ORDER BY operation_sequence DESC LIMIT 1;
+ IF v_type<>'delete' THEN RAISE EXCEPTION 'redo delete did not delete object again'; END IF;
+END $verify$;
+-- Reorder: restore and reapply the previous/current index through durable operations.
+SELECT public.strat_meet_append_operation_with_history(current_setting('test.history_session_id')::uuid,'30000000-0000-0000-0000-000000000067'::uuid,'40000000-0000-0000-0000-000000000051'::uuid,11,1,0,'create','history-order-a','{"id":"history-order-a","kind":"pin"}'::jsonb,null,null);
+SELECT public.strat_meet_append_operation_with_history(current_setting('test.history_session_id')::uuid,'30000000-0000-0000-0000-000000000068'::uuid,'40000000-0000-0000-0000-000000000051'::uuid,12,1,0,'create','history-order-b','{"id":"history-order-b","kind":"pin"}'::jsonb,null,null);
+SELECT public.strat_meet_append_operation_with_history(current_setting('test.history_session_id')::uuid,'30000000-0000-0000-0000-000000000069'::uuid,'40000000-0000-0000-0000-000000000051'::uuid,13,1,1,'reorder','history-order-b','{"index":0}'::jsonb,null,1);
+SELECT public.strat_meet_history_action(current_setting('test.history_session_id')::uuid,'undo','30000000-0000-0000-0000-000000000069'::uuid,'30000000-0000-0000-0000-000000000070'::uuid,'40000000-0000-0000-0000-000000000051'::uuid,14,1);
+DO $verify$
+DECLARE v_payload jsonb;
+BEGIN
+ SELECT payload INTO v_payload FROM public.strat_meet_operations WHERE session_id=current_setting('test.history_session_id')::uuid ORDER BY operation_sequence DESC LIMIT 1;
+ IF (v_payload->>'index')::integer<>1 THEN RAISE EXCEPTION 'undo reorder did not restore previous index'; END IF;
+END $verify$;
+SELECT public.strat_meet_history_action(current_setting('test.history_session_id')::uuid,'redo','30000000-0000-0000-0000-000000000069'::uuid,'30000000-0000-0000-0000-000000000071'::uuid,'40000000-0000-0000-0000-000000000051'::uuid,15,1);
+DO $verify$
+DECLARE v_payload jsonb;
+BEGIN
+ SELECT payload INTO v_payload FROM public.strat_meet_operations WHERE session_id=current_setting('test.history_session_id')::uuid ORDER BY operation_sequence DESC LIMIT 1;
+ IF (v_payload->>'index')::integer<>0 THEN RAISE EXCEPTION 'redo reorder did not restore new index'; END IF;
+END $verify$;
+-- A fresh ordinary edit invalidates the actor's old redo stack.
+SELECT public.strat_meet_history_action(current_setting('test.history_session_id')::uuid,'undo','30000000-0000-0000-0000-000000000069'::uuid,'30000000-0000-0000-0000-000000000072'::uuid,'40000000-0000-0000-0000-000000000051'::uuid,16,1);
+SELECT public.strat_meet_append_operation_with_history(current_setting('test.history_session_id')::uuid,'30000000-0000-0000-0000-000000000073'::uuid,'40000000-0000-0000-0000-000000000051'::uuid,17,1,0,'create','history-new-edit','{"id":"history-new-edit","kind":"pin"}'::jsonb,null,null);
+DO $verify$
+DECLARE v_status jsonb;
+BEGIN
+ v_status:=public.strat_meet_history_status(current_setting('test.history_session_id')::uuid);
+ IF v_status->>'can_redo'<>'false' THEN RAISE EXCEPTION 'new accepted edit did not invalidate redo stack'; END IF;
+END $verify$;
 RESET ROLE;
 DO $verify$
 DECLARE v_status jsonb;v_type text;v_state text;

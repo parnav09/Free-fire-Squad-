@@ -215,10 +215,21 @@ export function diffBoardObjects(before:BoardObject[],after:BoardObject[],revisi
     const patch:Record<string,unknown>={}, beforePatch:Record<string,unknown>={};
     const keys=new Set([...Object.keys(old),...Object.keys(next)]);
     keys.delete("id");
+    const unsetAfter:string[]=[],unsetBefore:string[]=[];
     for(const key of keys){
-      if(!(key in next)){patch[key]=null;beforePatch[key]=old[key]??null;continue;}
-      if(JSON.stringify(old[key])!==JSON.stringify(next[key])){patch[key]=next[key];beforePatch[key]=old[key]??null;}
+      const existedBefore=Object.prototype.hasOwnProperty.call(old,key);
+      const existsAfter=Object.prototype.hasOwnProperty.call(next,key);
+      if(!existsAfter){
+        if(existedBefore){unsetAfter.push(key);beforePatch[key]=old[key];}
+        continue;
+      }
+      if(!existedBefore){
+        patch[key]=next[key];unsetBefore.push(key);continue;
+      }
+      if(JSON.stringify(old[key])!==JSON.stringify(next[key])){patch[key]=next[key];beforePatch[key]=old[key];}
     }
+    if(unsetAfter.length)patch.__unset=unsetAfter;
+    if(unsetBefore.length)beforePatch.__unset=unsetBefore;
     if(Object.keys(patch).length) make("update",next.id,revisions[next.id]??0,patch,beforePatch);
   }
   const oldOrder=before.map(item=>item.id).join("|"), newOrder=after.map(item=>item.id).join("|");
@@ -238,3 +249,11 @@ export function retryDelayMs(attempt:number,random=Math.random):number {
   const base=Math.min(30000,500*2**exponent);
   return Math.min(30000,Math.round(base*(0.75+random()*0.5)));
 }
+
+test("reversible patches preserve added and removed property presence",()=>{
+ const before=[{id:"patch-pin",kind:"pin",label:"Before",obsolete:"remove-me"}];
+ const after=[{id:"patch-pin",kind:"pin",label:"After",added:"new-value"}];
+ const [item]=diffBoardObjects(before,after,{ "patch-pin":2 },{sessionId:"s",actorId:"u",clientId:"c",firstClientSequence:1,boardGeneration:1,createdAt:10});
+ assert.deepEqual(item.operation.payload,{label:"After",__unset:["obsolete"],added:"new-value"});
+ assert.deepEqual(item.operation.history_before_payload,{label:"Before",obsolete:"remove-me",__unset:["added"]});
+});
