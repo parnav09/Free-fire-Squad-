@@ -151,6 +151,9 @@ test("mobile focus coach mark records first-use presentation separately from com
  assert.match(ui,/if\(!liveMeetingActive\|\|!canEditLiveBoard\)/);
  assert.doesNotMatch(ui,/localStorage\.setItem\(key,"1"\)/);
  assert.match(ui,/\},450\);/);
+ assert.match(ui,/A second pointer converts the gesture to pinch\/pan/);
+ assert.match(ui,/focusPressTimerRef\.current=undefined;focusPressStartRef\.current=null;touchTapRef\.current=null/);
+ assert.match(ui,/if\(event\.shiftKey\|\|multiSelectMode\)[\s\S]{0,300}focusPressStartRef\.current=null/);
  assert.match(css,/\.strat-focus-coach\{[^}]*pointer-events:none/);
  assert.match(css,/\.strat-focus-coach button\{[^}]*pointer-events:auto/);
 });

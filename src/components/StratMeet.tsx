@@ -1239,6 +1239,9 @@ export default function StratMeet({ teamId, userId, members, canEdit, isOwner, a
                 pointersRef.current.set(event.pointerId, { x: event.clientX, y: event.clientY });
                 try { event.currentTarget.setPointerCapture(event.pointerId); } catch { /* Browser may already own the pointer. */ }
                 if (pointersRef.current.size >= 2) {
+                  // A second pointer converts the gesture to pinch/pan and cancels any pending long-press focus.
+                  if(focusPressTimerRef.current)window.clearTimeout(focusPressTimerRef.current);
+                  focusPressTimerRef.current=undefined;focusPressStartRef.current=null;touchTapRef.current=null;
                   pauseSharedFollow();
                   const points = [...pointersRef.current.values()].slice(0, 2);
                   const dx = points[1].x - points[0].x;
@@ -1289,6 +1292,7 @@ export default function StratMeet({ teamId, userId, members, canEdit, isOwner, a
                   const hit=point?findTopmostHit(annotations.filter(item=>item.visible!==false),point,.035/zoom,true):null;
                   if(hit){beginAnnotationDrag(hit.id,event);return;}
                   if(event.shiftKey||multiSelectMode){
+                    if(focusPressStartRef.current?.pointerId===event.pointerId){focusPressStartRef.current=null;if(focusPressTimerRef.current)window.clearTimeout(focusPressTimerRef.current);focusPressTimerRef.current=undefined;}
                     if(point){selectionBoxRef.current={pointerId:event.pointerId,startX:point.x,startY:point.y,x:point.x,y:point.y,baseIds:selectedIds};setSelectionBox({left:point.x,top:point.y,right:point.x,bottom:point.y});return;}
                   }else{setSelectedId(null);setSelectedIds([]);}
                 }
