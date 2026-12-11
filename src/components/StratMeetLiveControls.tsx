@@ -2,7 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { supabase } from "../lib/supabase/client";
 import {
   appendStratMeetOperationsBatch, clearStratMeetBoard, loadStratMeetHistoryStatus, performStratMeetHistoryAction, broadcastStratMeetBoard, broadcastStratMeetOperation, broadcastStratMeetAccessChange, broadcastStratMeetEphemeral, canEditStratMeetBoard, listStratMeetToolAccess, setStratMeetToolAccess, checkpointStratMeetBoard, commitStratMeetBoard, commitStratMeetFocus, createStratMeet, createStratMeetChannel,
-  endStratMeet, failoverStratMeetToSelf, heartbeatStratMeet, loadActiveStratMeet, loadStratMeetState,
+  endStratMeet, failoverStratMeetToSelf, heartbeatStratMeet, loadActiveStratMeet, loadRecentEndedStratMeet, loadStratMeetState,
   takeoverStratMeet, assignStratMeetPresenter, requestStratMeetPresenterAccess, resolveStratMeetPresenterRequest,
   findAcceptedStratMeetOperations, loadStratMeetOperations, loadStratMeetOperationCursor, trackStratMeetPresence, type StratMeetAccessEvent, type StratMeetBoardEvent, type StratMeetEphemeralDraft, type StratMeetEphemeralEvent, type StratMeetHandoverRequest, type StratMeetOperation, type StratMeetToolAccessGrant,
   type StratMeetPresence, type StratMeetSession, type StratMeetHistoryStatus, type StratMeetFocusState,
@@ -36,13 +36,16 @@ type Props = {
   camera: { zoom: number; x: number; y: number };
   onCameraChange: (camera: { zoom: number; x: number; y: number }) => void;
   boardGestureActive: boolean;
+  endedBoardDismissedId:string|null;
+  onEndedBoardAvailable:(session:StratMeetSession,snapshot:unknown[])=>void;
 };
 
 export default function StratMeetLiveControls(props: Props) {
-  const { teamId,userId,displayName,isOwner,assignedIglId,canPresent,onBoardAccessStateChange,onEphemeralEventsChange,onRegisterEphemeralPublisher,onRegisterSharedFocusPublisher,onRegisterAssetUploader,onRegisterHistoryActions,onRegisterClearBoard,getNormalizedViewport,onFollowFocus,onOpenMap,mapId,members,annotations,onAnnotationsChange,camera,onCameraChange,boardGestureActive }=props;
+  const { teamId,userId,displayName,isOwner,assignedIglId,canPresent,onBoardAccessStateChange,onEphemeralEventsChange,onRegisterEphemeralPublisher,onRegisterSharedFocusPublisher,onRegisterAssetUploader,onRegisterHistoryActions,onRegisterClearBoard,getNormalizedViewport,onFollowFocus,onOpenMap,mapId,members,annotations,onAnnotationsChange,camera,onCameraChange,boardGestureActive,endedBoardDismissedId,onEndedBoardAvailable }=props;
   const onAnnotationsChangeRef=useRef(onAnnotationsChange);
   useEffect(()=>{onAnnotationsChangeRef.current=onAnnotationsChange;},[onAnnotationsChange]);
   const [session,setSession]=useState<StratMeetSession|null>(null);
+  const lastEndedBoardIdRef=useRef("");
   const [presence,setPresence]=useState<StratMeetPresence[]>([]);
   const [connection,setConnection]=useState<"online"|"offline"|"reconnecting">("offline");
   const [notice,setNotice]=useState("");
@@ -215,18 +218,40 @@ export default function StratMeetLiveControls(props: Props) {
   },[session,isController,userId,mapId]);
 
   useEffect(()=>{
-    let cancelled=false;
+    let cancelled=false,refreshing=false;
     if(!supabase||!teamId){setSession(null);return;}
     const client=supabase;
-    const refresh=()=>void loadActiveStratMeet(client,teamId).then(active=>{
-      if(cancelled)return;
-      if(active){setSession(current=>current?.id===active.id&&current.current_presenter_id===active.current_presenter_id&&current.presenter_lease_expires_at===active.presenter_lease_expires_at?current:active);if(active.map_id!==mapId){setNotice("Opening the active meeting map…");onOpenMap(active.map_id);}else setNotice("");}
-      else setSession(null);
-    }).catch(e=>{if(!cancelled)setNotice(e instanceof Error?e.message:"Could not check active meeting.");});
-    refresh();
-    const timer=window.setInterval(refresh,4000);
+    const refresh=async()=>{
+      if(refreshing)return;refreshing=true;
+      try{
+        const active=await loadActiveStratMeet(client,teamId);
+        if(cancelled)return;
+        if(active){
+          lastEndedBoardIdRef.current="";
+          setSession(current=>current?.id===active.id&&current.current_presenter_id===active.current_presenter_id&&current.presenter_lease_expires_at===active.presenter_lease_expires_at?current:active);
+          if(active.map_id!==mapId){setNotice("Opening the active meeting map…");onOpenMap(active.map_id);}else setNotice("");
+          return;
+        }
+        setSession(null);
+        if(!isOwner)return;
+        const ended=await loadRecentEndedStratMeet(client,teamId);
+        if(cancelled||!ended)return;
+        if(ended.id===endedBoardDismissedId){lastEndedBoardIdRef.current=ended.id;return;}
+        if(lastEndedBoardIdRef.current===ended.id)return;
+        const state=await loadStratMeetState(client,ended.id);
+        if(cancelled)return;
+        const snapshot=Array.isArray(state.snapshot)?state.snapshot:[];
+        lastEndedBoardIdRef.current=ended.id;
+        if(!snapshot.length)return;
+        if(ended.map_id!==mapId){setNotice("Opening the recently ended meeting map for export…");onOpenMap(ended.map_id);}
+        onEndedBoardAvailable(ended,snapshot);
+      }catch(e){if(!cancelled)setNotice(e instanceof Error?e.message:"Could not check the active or recently ended meeting.");}
+      finally{refreshing=false;}
+    };
+    void refresh();
+    const timer=window.setInterval(()=>void refresh(),4000);
     return()=>{cancelled=true;window.clearInterval(timer);};
-  },[teamId,mapId,onOpenMap]);
+  },[teamId,mapId,onOpenMap,isOwner,endedBoardDismissedId,onEndedBoardAvailable]);
 
   useEffect(()=>{
     if(!supabase||!session||session.map_id!==mapId){
