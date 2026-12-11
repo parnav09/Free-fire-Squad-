@@ -691,7 +691,7 @@ BEGIN
  IF v_payload->>'label'<>'After' THEN RAISE EXCEPTION 'redo update did not restore accepted patch'; END IF;
 END $verify$;
 -- Delete/restore: deleted object data must be stored as the before payload.
-SELECT public.strat_meet_append_operation_with_history(current_setting('test.history_session_id')::uuid,'30000000-0000-0000-0000-000000000064'::uuid,'40000000-0000-0000-0000-000000000051'::uuid,8,1,3,'delete','history-update-pin','{}'::jsonb,'{"id":"history-update-pin","kind":"pin","label":"After"}'::jsonb,null);
+SELECT public.strat_meet_append_operation_with_history(current_setting('test.history_session_id')::uuid,'30000000-0000-0000-0000-000000000064'::uuid,'40000000-0000-0000-0000-000000000051'::uuid,8,1,4,'delete','history-update-pin','{}'::jsonb,'{"id":"history-update-pin","kind":"pin","label":"After"}'::jsonb,null);
 SELECT public.strat_meet_history_action(current_setting('test.history_session_id')::uuid,'undo','30000000-0000-0000-0000-000000000064'::uuid,'30000000-0000-0000-0000-000000000065'::uuid,'40000000-0000-0000-0000-000000000051'::uuid,9,1);
 DO $verify$
 DECLARE v_payload jsonb;v_type text;
