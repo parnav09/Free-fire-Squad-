@@ -181,7 +181,7 @@ begin
       raise exception 'board_operation_patch_invalid' using errcode='22023';
     end if;
   elsif p_operation_type = 'delete' then
-    if jsonb_object_length(p_payload) <> 0 then
+    if p_payload <> '{}'::jsonb then
       raise exception 'board_operation_payload_invalid' using errcode='22023';
     end if;
   end if;
