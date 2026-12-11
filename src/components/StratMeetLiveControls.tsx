@@ -157,14 +157,16 @@ export default function StratMeetLiveControls(props: Props) {
   },[session?.id,canEditBoard,connection,userId,displayName,members]);
   useEffect(()=>{onRegisterEphemeralPublisher(publishEphemeral);return()=>onRegisterEphemeralPublisher(()=>{});},[publishEphemeral,onRegisterEphemeralPublisher]);
   const uploadBoardAsset=useCallback(async(file:File)=>{
+    if(!supabase)throw new Error("Supabase is not configured. Shared image upload is unavailable.");
+    const client=supabase;
     if(!session||!canEditBoard||connection!=="online")throw new Error("Reconnect and confirm Tool Access before uploading a shared image.");
     const extension=file.type==="image/png"?"png":file.type==="image/jpeg"?"jpg":"webp";
     const path="strat-meet/"+session.id+"/"+userId+"/"+crypto.randomUUID()+"."+extension;
-    const {error:uploadError}=await supabase.storage.from("strat-meet-assets").upload(path,file,{contentType:file.type,upsert:false});
+    const {error:uploadError}=await client.storage.from("strat-meet-assets").upload(path,file,{contentType:file.type,upsert:false});
     if(uploadError)throw new Error(uploadError.message);
-    const {data,error}=await supabase.storage.from("strat-meet-assets").createSignedUrl(path,86400);
+    const {data,error}=await client.storage.from("strat-meet-assets").createSignedUrl(path,86400);
     if(error||!data?.signedUrl){
-      await supabase.storage.from("strat-meet-assets").remove([path]);
+      await client.storage.from("strat-meet-assets").remove([path]);
       throw new Error(error?.message??"A secure image preview could not be created.");
     }
     return {asset_path:path,signed_url:data.signedUrl};

@@ -19,6 +19,20 @@ SELECT set_config('request.jwt.claim.sub','10000000-0000-0000-0000-000000000001'
 SELECT (public.strat_meet_create_session('20000000-0000-0000-0000-000000000001','bermuda')).id AS session_id \gset
 SELECT set_config('test.session_id', :'session_id', false);
 SELECT 'strat-meet/'||current_setting('test.session_id')||'/'||auth.uid()::text||'/scope-test.webp' AS asset_path \gset
+-- Diagnose each INSERT-policy predicate under the same authenticated role before attempting the write.
+SELECT jsonb_build_object(
+ 'role',current_user,
+ 'auth_uid',auth.uid(),
+ 'bucket_matches','strat-meet-assets'='strat-meet-assets',
+ 'path_matches',(:'asset_path' ~* '^strat-meet/[0-9a-f-]{36}/[0-9a-f-]{36}/[a-z0-9._-]{1,120}$'),
+ 'path_user_matches',split_part(:'asset_path','/',3)=auth.uid()::text,
+ 'session_exists',exists(select 1 from public.strat_meet_sessions s where s.id=current_setting('test.session_id')::uuid),
+ 'session_active',exists(select 1 from public.strat_meet_sessions s where s.id=current_setting('test.session_id')::uuid and s.status='active'),
+ 'session_unexpired',exists(select 1 from public.strat_meet_sessions s where s.id=current_setting('test.session_id')::uuid and s.expires_at>now()),
+ 'can_edit_board',public.strat_meet_can_edit_board(current_setting('test.session_id')::uuid)
+) AS storage_insert_policy_diagnostics;
+SELECT policyname,permissive,roles,cmd,qual,with_check
+FROM pg_policies WHERE schemaname='storage' AND tablename='objects' ORDER BY policyname;
 INSERT INTO storage.objects(bucket_id,name,owner_id)
 VALUES('strat-meet-assets',:'asset_path',auth.uid());
 SELECT set_config('test.asset_path', :'asset_path', false);

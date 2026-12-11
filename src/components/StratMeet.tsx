@@ -265,10 +265,12 @@ export default function StratMeet({ teamId, userId, members, canEdit, isOwner, a
   const liveAssetPaths=annotations.map(item=>item.asset_path).filter((path):path is string=>typeof path==="string"&&path.length>0);
   const liveAssetPathKey=[...new Set(liveAssetPaths)].sort().join("|");
   useEffect(()=>{
+    if(!supabase)return;
+    const client=supabase;
     let active=true;
     const paths=liveAssetPathKey?liveAssetPathKey.split("|"):[];
     void Promise.all(paths.filter(path=>!imageAssetUrls[path]).map(async path=>{
-      const {data,error}=await supabase.storage.from("strat-meet-assets").createSignedUrl(path,86400);
+      const {data,error}=await client.storage.from("strat-meet-assets").createSignedUrl(path,86400);
       if(!error&&data?.signedUrl&&active)setImageAssetUrls(current=>({...current,[path]:data.signedUrl}));
     }));
     return()=>{active=false;};
