@@ -12,6 +12,7 @@ on:
       - 'src/lib/strat-meet/**'
       - 'supabase/migrations/*strat_meet*'
       - 'scripts/verify-strat-meet-phase-two.mjs'
+      - 'scripts/verify-strat-meet-advanced-tools.mjs'
       - 'scripts/verify-strat-meet-browser.mjs'
       - 'scripts/strat-meet-phase-two-db-fixtures.sql'
       - 'scripts/verify-strat-meet-phase-two-db.sql'
