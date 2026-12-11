@@ -275,3 +275,19 @@ test("live image objects use private session-scoped asset paths and remain compa
  assert.match(history,/'asset_path','visible'/);
  assert.match(clear,/payload->>'asset_path'/);
 });
+
+test("image objects support private asset replacement, crop framing, flips and ratio-preserving resize",async()=>{
+ const ui=await read("../src/components/StratMeet.tsx");
+ const migration=await read("../supabase/migrations/20261211180000_strat_meet_private_assets.sql");
+ assert.match(ui,/asset_path\?: string/);
+ assert.match(ui,/uploadBoardAsset|assetUploaderRef/);
+ assert.match(ui,/const replaceSelectedImage=async/);
+ assert.match(ui,/delete next\.imageData/);
+ assert.match(ui,/delete next\.asset_path/);
+ assert.match(ui,/Crop zoom/);
+ assert.match(ui,/Flip horizontal/);
+ assert.match(ui,/Flip vertical/);
+ assert.match(ui,/Replace image/);
+ assert.match(ui,/createSignedUrl\(path,86400\)/);
+ assert.match(migration,/public=false/);
+});
