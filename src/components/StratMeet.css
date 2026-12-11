@@ -727,3 +727,12 @@ button.strat-mode-card:hover { border-color: rgba(112,216,237,.62); transform: t
  .strat-board-context-menu{left:8px!important;right:8px;top:auto!important;bottom:calc(8px + env(safe-area-inset-bottom));min-width:0;max-width:none;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px;padding:12px;border-radius:16px}
  .strat-board-context-menu button{min-height:46px;text-align:center}
 }
+/* First-use focus tutorial: visual guidance is decorative and never captures touch input. */
+.strat-focus-coach-scrim{position:absolute;z-index:108;inset:0;display:grid;place-items:center;pointer-events:none;background:radial-gradient(circle 112px at 50% 52%,transparent 0 74px,rgba(3,7,14,.12) 96px,rgba(3,7,14,.3) 100%);backdrop-filter:blur(1px)}
+.strat-focus-coach-demo{position:absolute;left:50%;top:52%;width:42px;height:42px;transform:translate(-50%,-50%);display:grid;place-items:center;border:1px solid rgba(114,216,238,.78);border-radius:50%;background:rgba(114,216,238,.1);box-shadow:0 0 0 7px rgba(114,216,238,.08),0 0 26px rgba(114,216,238,.24)}
+.strat-focus-coach-demo::before,.strat-focus-coach-demo::after{content:"";position:absolute;inset:-7px;border:1px solid rgba(114,216,238,.72);border-radius:50%;animation:strat-focus-coach-pulse 1.7s ease-out infinite}
+.strat-focus-coach-demo::after{animation-delay:.85s}
+.strat-focus-coach-demo i{width:7px;height:7px;border-radius:50%;background:#a9f0ff;box-shadow:0 0 12px #72d8ee}
+.strat-focus-coach{z-index:111}
+@keyframes strat-focus-coach-pulse{0%{transform:scale(.7);opacity:.8}100%{transform:scale(1.75);opacity:0}}
+@media(prefers-reduced-motion:reduce){.strat-focus-coach-demo::before,.strat-focus-coach-demo::after{animation:none;opacity:.35;transform:scale(1.2)}}
