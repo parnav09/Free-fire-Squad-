@@ -283,6 +283,18 @@ test("authorized editor focus previews drive follower framing without self-follo
  assert.match(ui,/if\(followPaused&&!force\)return/);
  assert.match(ui,/cancelAnimationFrame\(followAnimationRef\.current\)/);
 });
+test("routes expose draggable waypoint handles, midpoint insertion, split and join actions",async()=>{
+ const ui=await read("../src/components/StratMeet.tsx");
+ const css=await read("../src/components/StratMeet.css");
+ assert.match(ui,/strat-route-waypoint/);
+ assert.match(ui,/vertexDragRef\.current=\{pointerId:event\.pointerId,objectId:item\.id,vertexIndex:index/);
+ assert.match(ui,/const next=points\[best\+1\]/);
+ assert.match(ui,/Split route/);
+ assert.match(ui,/Join routes/);
+ assert.match(ui,/Move the first route end and second route start closer before joining/);
+ assert.match(css,/\.strat-route-waypoint\{[^}]*pointer-events:all/);
+});
+
 test("route pattern builder creates grouped branching and parallel lanes plus reversed retreat paths",async()=>{
  const ui=await read("../src/components/StratMeet.tsx");
  assert.match(ui,/routePattern==="branch"/);
