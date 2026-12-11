@@ -284,7 +284,9 @@ export default function StratMeetLiveControls(props: Props) {
         // Read only the sequence/camera/focus cursor on ordinary edits. The full
         // board snapshot is fetched only for first hydration, a new generation,
         // legacy snapshot adoption, or when a checkpoint advances past our base.
+        const cursorReadStartedAt=performance.now();
         const cursor=await loadStratMeetOperationCursor(client,sessionId);
+        recordStratMeetMetric("operation_cursor_read_ms",performance.now()-cursorReadStartedAt);
         if(disposed)return null;
         let state:Awaited<ReturnType<typeof loadStratMeetState>>|null=null;
         const cursorGeneration=Number(cursor.board_generation)||1;
