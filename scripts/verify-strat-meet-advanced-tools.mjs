@@ -283,6 +283,18 @@ test("authorized editor focus previews drive follower framing without self-follo
  assert.match(ui,/if\(followPaused&&!force\)return/);
  assert.match(ui,/cancelAnimationFrame\(followAnimationRef\.current\)/);
 });
+test("multi-select supports both normalized rectangle and freeform lasso gestures",async()=>{
+ const ui=await read("../src/components/StratMeet.tsx");
+ const css=await read("../src/components/StratMeet.css");
+ assert.match(ui,/selectionMode/);
+ assert.match(ui,/Selection shape/);
+ assert.match(ui,/value="lasso">Lasso/);
+ assert.match(ui,/pointInPolygon/);
+ assert.match(ui,/box\.mode==="lasso"/);
+ assert.match(ui,/selectionLasso\.map\(point/);
+ assert.match(css,/\.strat-selection-lasso\{[^}]*pointer-events:none/);
+});
+
 test("selected polygons expose draggable vertex handles and add/remove vertex controls",async()=>{
  const ui=await read("../src/components/StratMeet.tsx");
  const css=await read("../src/components/StratMeet.css");

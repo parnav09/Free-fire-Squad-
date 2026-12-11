@@ -74,6 +74,16 @@ const focusRegionForAnnotations=(items:readonly Annotation[]):NormalizedFocusReg
   const centerX=(minX+maxX)/2,centerY=(minY+maxY)/2;
   return{x:clamp(centerX-width/2,0,1-width),y:clamp(centerY-height/2,0,1-height),width,height};
 };
+const pointInPolygon=(point:{x:number;y:number},polygon:{x:number;y:number}[])=>{
+  let inside=false;
+  for(let i=0,j=polygon.length-1;i<polygon.length;j=i++){
+    const a=polygon[i],b=polygon[j];
+    const crosses=(a.y>point.y)!==(b.y>point.y)
+      &&point.x<(b.x-a.x)*(point.y-a.y)/((b.y-a.y)||Number.EPSILON)+a.x;
+    if(crosses)inside=!inside;
+  }
+  return inside;
+};
 type AnnotationHistoryEntry = { before: Annotation[]; after: Annotation[] };
 
 type TacticalMarkerDefinition={id:string;label:string;symbol:string;description:string;fill:string;stroke:string};
@@ -169,6 +179,7 @@ export default function StratMeet({ teamId, userId, members, canEdit, isOwner, a
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [selectedIds, setSelectedIds] = useState<string[]>([]);
   const [multiSelectMode, setMultiSelectMode] = useState(false);
+  const [selectionMode,setSelectionMode]=useState<"box"|"lasso">("box");
   const [zoom, setZoom] = useState(1);
   const [maxZoom, setMaxZoom] = useState(1.5);
   const [offset, setOffset] = useState({ x: 0, y: 0 });
@@ -178,7 +189,8 @@ export default function StratMeet({ teamId, userId, members, canEdit, isOwner, a
   const registerClearSharedBoard=useCallback((clear:(()=>Promise<void>)|null)=>{clearSharedBoardRef.current=clear;},[]);
   const [contextMenu,setContextMenu]=useState<{left:number;top:number;mapX:number;mapY:number;targetId:string|null}|null>(null);
   const [selectionBox,setSelectionBox]=useState<{left:number;top:number;right:number;bottom:number}|null>(null);
-  const selectionBoxRef=useRef<{pointerId:number;startX:number;startY:number;x:number;y:number;baseIds:string[]}|null>(null);
+  const [selectionLasso,setSelectionLasso]=useState<{x:number;y:number}[]>([]);
+  const selectionBoxRef=useRef<{pointerId:number;startX:number;startY:number;x:number;y:number;baseIds:string[];mode:"box"|"lasso";points:{x:number;y:number}[]}|null>(null);
   const [mapImageReady, setMapImageReady] = useState(false);
   const [playerLabelVisibleId, setPlayerLabelVisibleId] = useState<string | null>(null);
   const [liveMeetingActive, setLiveMeetingActive] = useState(false);
@@ -1020,7 +1032,7 @@ export default function StratMeet({ teamId, userId, members, canEdit, isOwner, a
       drawPointsRef.current=[];
       if(focusPressTimerRef.current)window.clearTimeout(focusPressTimerRef.current);
       focusPressTimerRef.current=undefined;focusPressStartRef.current=null;
-      selectionBoxRef.current=null;setSelectionBox(null);
+      selectionBoxRef.current=null;setSelectionBox(null);setSelectionLasso([]);
       vertexDragRef.current=null;
       eraserPointerRef.current=null;eraserPointsRef.current=[];
       dragRef.current=null;setDrag(null);
@@ -1293,7 +1305,12 @@ export default function StratMeet({ teamId, userId, members, canEdit, isOwner, a
                   if(hit){beginAnnotationDrag(hit.id,event);return;}
                   if(event.shiftKey||multiSelectMode){
                     if(focusPressStartRef.current?.pointerId===event.pointerId){focusPressStartRef.current=null;if(focusPressTimerRef.current)window.clearTimeout(focusPressTimerRef.current);focusPressTimerRef.current=undefined;}
-                    if(point){selectionBoxRef.current={pointerId:event.pointerId,startX:point.x,startY:point.y,x:point.x,y:point.y,baseIds:selectedIds};setSelectionBox({left:point.x,top:point.y,right:point.x,bottom:point.y});return;}
+                    if(point){
+                      selectionBoxRef.current={pointerId:event.pointerId,startX:point.x,startY:point.y,x:point.x,y:point.y,baseIds:selectedIds,mode:selectionMode,points:[point]};
+                      if(selectionMode==="lasso"){setSelectionBox(null);setSelectionLasso([point]);}
+                      else{setSelectionLasso([]);setSelectionBox({left:point.x,top:point.y,right:point.x,bottom:point.y});}
+                      return;
+                    }
                   }else{setSelectedId(null);setSelectedIds([]);}
                 }
                 if (forcePan || tool === "pan" || (tool === "select" && isCanvasBackground)) {
@@ -1323,7 +1340,15 @@ export default function StratMeet({ teamId, userId, members, canEdit, isOwner, a
                 const box=selectionBoxRef.current;
                 if(box?.pointerId===event.pointerId){
                   const bounds=stageRef.current?.getBoundingClientRect();
-                  if(bounds&&bounds.width>0&&bounds.height>0){const x=clamp((event.clientX-bounds.left)/bounds.width,0,1),y=clamp((event.clientY-bounds.top)/bounds.height,0,1);box.x=x;box.y=y;setSelectionBox({left:Math.min(box.startX,x),top:Math.min(box.startY,y),right:Math.max(box.startX,x),bottom:Math.max(box.startY,y)});}
+                  if(bounds&&bounds.width>0&&bounds.height>0){
+                    const x=clamp((event.clientX-bounds.left)/bounds.width,0,1),y=clamp((event.clientY-bounds.top)/bounds.height,0,1);
+                    box.x=x;box.y=y;
+                    if(box.mode==="lasso"){
+                      const last=box.points.at(-1);
+                      if(!last||Math.hypot(x-last.x,y-last.y)>.004)box.points.push({x,y});
+                      setSelectionLasso([...box.points]);
+                    }else setSelectionBox({left:Math.min(box.startX,x),top:Math.min(box.startY,y),right:Math.max(box.startX,x),bottom:Math.max(box.startY,y)});
+                  }
                   return;
                 }
                 const vertexDrag=vertexDragRef.current;
@@ -1400,8 +1425,10 @@ export default function StratMeet({ teamId, userId, members, canEdit, isOwner, a
               onPointerUp={(event) => {
                 const box=selectionBoxRef.current;
                 if(box?.pointerId===event.pointerId){
-                  const picked=annotationsRef.current.filter(item=>item.visible!==false&&item.x>=Math.min(box.startX,box.x)&&item.x<=Math.max(box.startX,box.x)&&item.y>=Math.min(box.startY,box.y)&&item.y<=Math.max(box.startY,box.y)).map(item=>item.id);
-                  const ids=[...new Set([...box.baseIds,...picked])];selectionBoxRef.current=null;setSelectionBox(null);setSelectedIds(ids);setSelectedId(ids.at(-1)??null);
+                  const picked=box.mode==="lasso"
+                    ?(box.points.length>=3?annotationsRef.current.filter(item=>item.visible!==false&&pointInPolygon({x:item.x,y:item.y},box.points)).map(item=>item.id):[])
+                    :annotationsRef.current.filter(item=>item.visible!==false&&item.x>=Math.min(box.startX,box.x)&&item.x<=Math.max(box.startX,box.x)&&item.y>=Math.min(box.startY,box.y)&&item.y<=Math.max(box.startY,box.y)).map(item=>item.id);
+                  const ids=[...new Set([...box.baseIds,...picked])];selectionBoxRef.current=null;setSelectionBox(null);setSelectionLasso([]);setSelectedIds(ids);setSelectedId(ids.at(-1)??null);
                   if(focusPressStartRef.current?.pointerId===event.pointerId){focusPressStartRef.current=null;if(focusPressTimerRef.current)window.clearTimeout(focusPressTimerRef.current);focusPressTimerRef.current=undefined;}
                   pointersRef.current.delete(event.pointerId);touchTapRef.current=null;pinchRef.current=null;panRef.current=null;return;
                 }
@@ -1448,7 +1475,7 @@ export default function StratMeet({ teamId, userId, members, canEdit, isOwner, a
                 if (panRef.current?.pointerId === event.pointerId) panRef.current = null;
               }}
               onPointerCancel={(event) => {
-                if(selectionBoxRef.current?.pointerId===event.pointerId){selectionBoxRef.current=null;setSelectionBox(null);}
+                if(selectionBoxRef.current?.pointerId===event.pointerId){selectionBoxRef.current=null;setSelectionBox(null);setSelectionLasso([]);}
                 if(vertexDragRef.current?.pointerId===event.pointerId)vertexDragRef.current=null;
                 if(eraserPointerRef.current===event.pointerId){eraserPointerRef.current=null;eraserPointsRef.current=[];}
                 if(focusPressStartRef.current?.pointerId===event.pointerId){focusPressStartRef.current=null;if(focusPressTimerRef.current)window.clearTimeout(focusPressTimerRef.current);focusPressTimerRef.current=undefined;}
@@ -1460,7 +1487,7 @@ export default function StratMeet({ teamId, userId, members, canEdit, isOwner, a
                 panRef.current = null;
               }}
               onLostPointerCapture={(event) => {
-                if(selectionBoxRef.current?.pointerId===event.pointerId){selectionBoxRef.current=null;setSelectionBox(null);}
+                if(selectionBoxRef.current?.pointerId===event.pointerId){selectionBoxRef.current=null;setSelectionBox(null);setSelectionLasso([]);}
                 if(vertexDragRef.current?.pointerId===event.pointerId)vertexDragRef.current=null;
                 if(eraserPointerRef.current===event.pointerId){eraserPointerRef.current=null;eraserPointsRef.current=[];}
                 if(focusPressStartRef.current?.pointerId===event.pointerId){focusPressStartRef.current=null;if(focusPressTimerRef.current)window.clearTimeout(focusPressTimerRef.current);focusPressTimerRef.current=undefined;}
@@ -1519,6 +1546,7 @@ export default function StratMeet({ teamId, userId, members, canEdit, isOwner, a
                   </div>;
                 })}
                 {selectionBox&&<div className="strat-selection-box" style={{left:selectionBox.left*100+"%",top:selectionBox.top*100+"%",width:(selectionBox.right-selectionBox.left)*100+"%",height:(selectionBox.bottom-selectionBox.top)*100+"%"}} aria-hidden="true"/>}
+                {selectionLasso.length>1&&<svg className="strat-selection-lasso" viewBox="0 0 1000 1000" preserveAspectRatio="none" aria-hidden="true"><polyline points={selectionLasso.map(point=>(point.x*1000)+","+(point.y*1000)).join(" ")} fill="none" stroke="rgba(114,216,238,.95)" strokeWidth="2.5" strokeDasharray="7 5" vectorEffect="non-scaling-stroke"/></svg>}
                 {focusCoachMarkVisible&&<div className="strat-focus-coach"><strong>Quick focus</strong><span>Press and hold the map to share a focus point with your team.</span><button type="button" onClick={()=>dismissFocusCoachMark("dismissed")}>Skip</button></div>}
               </div>}
             </div>
@@ -1541,6 +1569,7 @@ export default function StratMeet({ teamId, userId, members, canEdit, isOwner, a
         <aside className="strat-properties">
           <div className="strat-panel-heading"><span className="strat-kicker">TOOL SETTINGS</span><strong>{selected ? (selectedIds.length>1?selectedIds.length+" selected":"Selected item") : "Add to map"}</strong></div>
           <label className="strat-multiselect-toggle"><input type="checkbox" checked={multiSelectMode} onChange={(event)=>{setMultiSelectMode(event.target.checked);if(!event.target.checked&&selectedId)setSelectedIds([selectedId]);}}/> Multi-select</label>
+          <label className="strat-selection-mode">Selection shape<select value={selectionMode} onChange={(event)=>setSelectionMode(event.target.value as "box"|"lasso")}><option value="box">Rectangle</option><option value="lasso">Lasso</option></select></label>
           {liveMeetingActive&&canEditCanvas&&selectedIds.length>0&&<button className="strat-share-focus-button" type="button" onClick={()=>{const region=focusRegionForAnnotations(annotations.filter(item=>selectedIds.includes(item.id)));if(region)sharedFocusPublisherRef.current?.(region);}}>Share focus on selection</button>}
           {selectedIds.length>1 && <div className="strat-object-actions strat-selection-actions"><button type="button" onClick={()=>{const picked=annotations.filter(item=>selectedIds.includes(item.id));const unlock=picked.length>0&&picked.every(item=>item.locked);commitAnnotations(items=>items.map(item=>selectedIds.includes(item.id)?{...item,locked:!unlock}:item));setStatus(unlock?"Selected objects unlocked.":"Selected objects locked.");}}>{annotations.filter(item=>selectedIds.includes(item.id)).every(item=>item.locked)?"Unlock all":"Lock selected"}</button><button type="button" onClick={groupSelected}>Group</button><button type="button" onClick={ungroupSelected}>Ungroup</button><button type="button" onClick={()=>alignSelected("x","start")}>Align left</button><button type="button" onClick={()=>alignSelected("y","start")}>Align top</button><button type="button" onClick={()=>distributeSelected("x")}>Distribute X</button><button type="button" onClick={()=>distributeSelected("y")}>Distribute Y</button><button type="button" onClick={()=>moveSelectedStack(-1)}>Send backward</button><button type="button" onClick={()=>moveSelectedStack(1)}>Bring forward</button><button type="button" onClick={()=>rotateSelected(-15)}>Rotate −15°</button><button type="button" onClick={()=>rotateSelected(15)}>Rotate +15°</button></div>}
           {tool === "pin" && <div className="strat-control-group"><label htmlFor="strat-pin-type">Pin type</label><select id="strat-pin-type" value={pinType} onChange={(event) => setPinType(event.target.value as typeof pinType)}><option value="PLAN">Plan</option><option value="HOLD">Hold</option><option value="DANGER">Danger</option></select><small>Choose Pin, then tap the map.</small></div>}

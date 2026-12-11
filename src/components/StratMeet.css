@@ -667,3 +667,6 @@ button.strat-mode-card:hover { border-color: rgba(112,216,237,.62); transform: t
 .strat-image-marker{overflow:hidden;}
 
 .strat-selection-box{position:absolute;z-index:20;border:1px solid rgba(114,216,238,.95);background:rgba(114,216,238,.12);box-shadow:0 0 0 1px rgba(5,8,14,.55) inset;pointer-events:none;}
+.strat-selection-lasso{position:absolute;inset:0;width:100%;height:100%;z-index:20;pointer-events:none;overflow:visible}
+.strat-selection-mode{display:grid;gap:4px;color:var(--strat-muted);font-size:10px}
+.strat-selection-mode select{min-height:34px;width:100%;border:1px solid var(--strat-border);border-radius:8px;background:var(--strat-panel);color:var(--strat-text);padding:6px 8px}
