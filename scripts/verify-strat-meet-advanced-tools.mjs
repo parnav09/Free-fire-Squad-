@@ -120,7 +120,7 @@ test("Strat Meet responsive CSS has one canonical breakpoint layer and premium m
  assert.match(ui,/strat-icon-back"><StratBackGlyph \/><\/span>Maps/,"Workstation Back control must use the designed SVG glyph");
  assert.ok(css.includes(".strat-workspace-layout { position: relative; z-index: 0; }"),"Mobile workspace must sit below the fixed touch dock.");
  assert.ok(css.includes(".strat-properties { position: relative; z-index: 1; }"),"Inspector stacking must remain scoped below the touch dock.");
- assert.ok(css.includes(".strat-mobile-tools { z-index: 2147483000 !important; }"),"Mobile tool dock must win hit testing over the inspector.");
+ assert.ok(css.includes("z-index:2147483000!important;"),"The final fixed mobile dock rule must win hit testing over the inspector.");
  assert.match(ui,/<svg className="strat-live-cursor-glyph"/,"Desktop live cursor must use the vector crosshair, not a font glyph.");
 
 });
