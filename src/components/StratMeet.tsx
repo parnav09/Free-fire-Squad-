@@ -279,6 +279,8 @@ export default function StratMeet({ teamId, userId, members, canEdit, isOwner, a
   const clipboardRef = useRef<Annotation[]>([]);
   const panRef = useRef<{ pointerId: number; x: number; y: number; offsetX: number; offsetY: number } | null>(null);
   const pointersRef = useRef(new Map<number, { x: number; y: number }>());
+  const gestureEpochRef=useRef(0);
+  const gestureEpochByPointerRef=useRef(new Map<number,number>());
   const drawPointerRef = useRef<number | null>(null);
   const eraserPointerRef=useRef<number|null>(null);
   const eraserPointsRef=useRef<{x:number;y:number}[]>([]);
@@ -833,6 +835,22 @@ export default function StratMeet({ teamId, userId, members, canEdit, isOwner, a
     }
   };
 
+  useEffect(()=>{
+    // A tool/map/permission transition invalidates the in-flight pointer sequence.
+    // The epoch check on pointer-up prevents the old gesture being reinterpreted
+    // by the newly selected tool.
+    gestureEpochRef.current+=1;
+    spacePanRef.current=false;
+    panRef.current=null;pinchRef.current=null;touchTapRef.current=null;
+    pointersRef.current.clear();
+    if(focusPressTimerRef.current)window.clearTimeout(focusPressTimerRef.current);
+    focusPressTimerRef.current=undefined;focusPressStartRef.current=null;
+    selectionBoxRef.current=null;setSelectionBox(null);setSelectionLasso([]);
+    drawPointerRef.current=null;drawPointsRef.current=[];
+    eraserPointerRef.current=null;eraserPointsRef.current=[];
+    vertexDragRef.current=null;dragRef.current=null;setDrag(null);
+  },[tool,map?.id,screen,canEditCanvas]);
+
   const exportPng = useCallback(async () => {
     if (!map) return;
     const source = imageRef.current;
@@ -1074,6 +1092,7 @@ export default function StratMeet({ teamId, userId, members, canEdit, isOwner, a
     };
     const onKeyUp=(event:KeyboardEvent)=>{if(event.code==="Space")spacePanRef.current=false;};
     const onWindowBlur=()=>{
+      gestureEpochRef.current+=1;
       spacePanRef.current=false;
       panRef.current=null;
       pinchRef.current=null;
@@ -1304,6 +1323,7 @@ export default function StratMeet({ teamId, userId, members, canEdit, isOwner, a
                 if (event.pointerType === "mouse" && event.button === 2) { setContextMenu(null); return; }
                 if (event.pointerType === "mouse" && event.button !== 0 && event.button !== 1) return;
                 pointersRef.current.set(event.pointerId, { x: event.clientX, y: event.clientY });
+                gestureEpochByPointerRef.current.set(event.pointerId,gestureEpochRef.current);
                 try { event.currentTarget.setPointerCapture(event.pointerId); } catch { /* Browser may already own the pointer. */ }
                 if (pointersRef.current.size >= 2) {
                   // A second pointer converts the gesture to pinch/pan and cancels any pending long-press focus.
@@ -1476,6 +1496,9 @@ export default function StratMeet({ teamId, userId, members, canEdit, isOwner, a
                 }
               }}
               onPointerUp={(event) => {
+                const gestureEpoch=gestureEpochByPointerRef.current.get(event.pointerId);
+                gestureEpochByPointerRef.current.delete(event.pointerId);
+                if(gestureEpoch!==undefined&&gestureEpoch!==gestureEpochRef.current){pointersRef.current.delete(event.pointerId);return;}
                 const box=selectionBoxRef.current;
                 if(box?.pointerId===event.pointerId){
                   const selectionPolygon=box.mode==="lasso"?box.points:[
@@ -1532,6 +1555,7 @@ export default function StratMeet({ teamId, userId, members, canEdit, isOwner, a
                 if (panRef.current?.pointerId === event.pointerId) panRef.current = null;
               }}
               onPointerCancel={(event) => {
+                gestureEpochByPointerRef.current.delete(event.pointerId);
                 if(selectionBoxRef.current?.pointerId===event.pointerId){selectionBoxRef.current=null;setSelectionBox(null);setSelectionLasso([]);}
                 if(vertexDragRef.current?.pointerId===event.pointerId)vertexDragRef.current=null;
                 if(eraserPointerRef.current===event.pointerId){eraserPointerRef.current=null;eraserPointsRef.current=[];}
@@ -1544,6 +1568,7 @@ export default function StratMeet({ teamId, userId, members, canEdit, isOwner, a
                 panRef.current = null;
               }}
               onLostPointerCapture={(event) => {
+                gestureEpochByPointerRef.current.delete(event.pointerId);
                 if(selectionBoxRef.current?.pointerId===event.pointerId){selectionBoxRef.current=null;setSelectionBox(null);setSelectionLasso([]);}
                 if(vertexDragRef.current?.pointerId===event.pointerId)vertexDragRef.current=null;
                 if(eraserPointerRef.current===event.pointerId){eraserPointerRef.current=null;eraserPointsRef.current=[];}

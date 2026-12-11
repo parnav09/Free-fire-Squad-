@@ -292,6 +292,16 @@ test("deleting a layer safely reassigns its objects through the durable annotati
  assert.ok(ui.includes('aria-label={"Delete "+layer+" and reassign its objects"}'));
 });
 
+test("tool, map and permission transitions invalidate captured pointer sequences",async()=>{
+ const ui=await read("../src/components/StratMeet.tsx");
+ assert.match(ui,/const gestureEpochRef=useRef\(0\)/);
+ assert.match(ui,/gestureEpochByPointerRef\.current\.set\(event\.pointerId,gestureEpochRef\.current\)/);
+ assert.match(ui,/gestureEpoch!==undefined&&gestureEpoch!==gestureEpochRef\.current/);
+ assert.match(ui,/gestureEpochRef\.current\+=1/);
+ assert.match(ui,/\},\[tool,map\?\.id,screen,canEditCanvas\]\)/);
+ assert.match(ui,/gestureEpochByPointerRef\.current\.delete\(event\.pointerId\)/);
+});
+
 test("forced mouse pan is allowed to bubble from SVG and HTML board objects to the stage",async()=>{
  const ui=await read("../src/components/StratMeet.tsx");
  assert.match(ui,/if \(!isCanvasBackground && !forcePan\) return/);
