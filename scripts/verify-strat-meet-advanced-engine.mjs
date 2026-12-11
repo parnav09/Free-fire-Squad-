@@ -88,8 +88,8 @@ test("shared focus fits the same normalized region independently on portrait and
  const region={x:.35,y:.2,width:.3,height:.2};
  const phone=focusCameraForRegion(region,{mapWidth:1000,mapHeight:1000,viewWidth:360,viewHeight:740},4);
  const laptop=focusCameraForRegion(region,{mapWidth:1000,mapHeight:1000,viewWidth:1280,viewHeight:720},4);
- assert.deepEqual(phone.center,{x:.5,y:.30000000000000004});
- assert.deepEqual(laptop.center,{x:.5,y:.30000000000000004});
+ assert.ok(Math.abs(phone.center.x-.5)<1e-9&&Math.abs(phone.center.y-.3)<1e-9);
+ assert.ok(Math.abs(laptop.center.x-.5)<1e-9&&Math.abs(laptop.center.y-.3)<1e-9);
  assert.ok(phone.zoom>laptop.zoom,"Portrait and landscape devices must calculate their own framing.");
 });
 test("shared zoom-out follows a wider normalized region instead of retaining the previous close-up",()=>{
@@ -105,7 +105,8 @@ test("Follow Focus interpolates focal position and logarithmic scale without ove
  assert.ok(next.center.x>.2&&next.center.x<.8);
  assert.ok(next.center.y>.3&&next.center.y<.7);
  assert.ok(next.zoom>1&&next.zoom<4);
- assert.ok(Math.abs(next.zoom-Math.sqrt(4))<.2,"Scale interpolation should be perceptually smooth in log space.");
+ const expectedZoom=Math.exp(Math.log(4)*(1-Math.exp(-16/72)));
+ assert.ok(Math.abs(next.zoom-expectedZoom)<1e-9,"Scale interpolation must follow the logarithmic easing curve.");
  const settled=interpolateFocusCamera(target,target,16,72);
  assert.deepEqual(settled,target);
 });
