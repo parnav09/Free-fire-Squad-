@@ -411,6 +411,7 @@ test("multi-select supports both normalized rectangle and freeform lasso gesture
  assert.match(ui,/pointInPolygon/);
  assert.match(ui,/box\.mode==="lasso"/);
  assert.match(ui,/selectionLasso\.map\(point/);
+ assert.match(ui,/dragRef\.current\?\.pointerId === event\.pointerId && dragRef\.current\.ids\.includes\(item\.id\)/,"Multi-object pointer movement must use the authoritative drag ref, not a potentially stale React render.");
  assert.match(css,/\.strat-selection-lasso\{[^}]*pointer-events:none/);
 });
 
