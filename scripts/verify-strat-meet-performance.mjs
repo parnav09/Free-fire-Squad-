@@ -38,7 +38,7 @@ test("live board records input, server, remote, reconnect, replay and load metri
   for (const metric of ["operation_rpc_ms", "sender_action_to_server_ack_ms", "remote_event_to_projection_ms", "server_accepted_to_remote_projection_ms", "realtime_reconnect_ms", "replay_duration_ms", "pending_queue_depth", "checkpoint_rpc_ms", "operations_per_batch"]) {
     assert.ok(live.includes(metric), "missing live collaboration metric: " + metric);
   }
-  assert.ok(board.includes("local_input_to_paint_ms"), "local canvas input frame latency is not instrumented");
+  assert.ok(board.includes("local_input_to_paint_ms", "canvas_frame_interval_ms"), "local canvas input frame latency is not instrumented");
   for (const counter of ["durable_operation_writes", "durable_operation_payload_bytes", "realtime_operation_payload_bytes", "ephemeral_broadcasts", "ephemeral_payload_bytes", "operation_replay_rows", "operation_conflicts", "duplicate_or_gap_events", "realtime_reconnects", "checkpoint_writes", "operation_batches", "durable_operation_broadcasts", "durable_operation_broadcast_payload_bytes"]) {
     assert.ok(live.includes(counter), "missing collaboration load counter: " + counter);
   }
