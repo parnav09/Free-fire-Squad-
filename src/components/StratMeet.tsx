@@ -3,7 +3,7 @@ import { STRAT_MEET_MAPS, type StratMeetMap } from "../data/stratMeetMaps";
 import { supabase } from "../lib/supabase/client";
 import "./StratMeet.css";
 import StratMeetLiveControls from "./StratMeetLiveControls";
-import type { StratMeetEphemeralDraft, StratMeetEphemeralEvent } from "../lib/strat-meet/realtime";
+import type { StratMeetEphemeralDraft, StratMeetEphemeralEvent, StratMeetSession } from "../lib/strat-meet/realtime";
 import { TACTICAL_LEGEND_DEFAULTS, detectZoneOverlaps, duplicateTacticalObjects, eraseStrokeAlongPath, findTopmostHit, reconcileHistorySnapshot, type TacticalLegendItem, type TacticalObject } from "../lib/strat-meet/advanced-engine";
 import { recordStratMeetMetric } from "../lib/strat-meet/performance";
 
@@ -244,6 +244,9 @@ export default function StratMeet({ teamId, userId, members, canEdit, isOwner, a
   liveMeetingActiveRef.current = liveMeetingActive;
   const [canEditLiveBoard, setCanEditLiveBoard] = useState(false);
   const [liveMapMatches, setLiveMapMatches] = useState(true);
+  const [endedBoard,setEndedBoard]=useState<{session:StratMeetSession;snapshot:Annotation[]}|null>(null);
+  const [endedBoardDismissedId,setEndedBoardDismissedId]=useState<string|null>(null);
+  const isArchivedPreview=!!endedBoard&&endedBoard.session.map_id===map?.id;
   useEffect(()=>{
     let frameId=0;
     let previousFrame:number|null=null;
@@ -277,7 +280,7 @@ export default function StratMeet({ teamId, userId, members, canEdit, isOwner, a
   const focusPressTimerRef=useRef<number|undefined>(undefined);
   const focusPressStartRef=useRef<{pointerId:number;x:number;y:number;mapX:number;mapY:number}|null>(null);
   const lastCursorPublishRef=useRef(0);
-  const canEditCanvas = (canEdit || (liveMeetingActive && canEditLiveBoard)) && (!liveMeetingActive || (canEditLiveBoard && liveMapMatches));
+  const canEditCanvas = !isArchivedPreview && (canEdit || (liveMeetingActive && canEditLiveBoard)) && (!liveMeetingActive || (canEditLiveBoard && liveMapMatches));
   const handleStratMeetBoardAccessState = useCallback((active: boolean, editor: boolean, mapMatches: boolean) => { setLiveMeetingActive(active); setCanEditLiveBoard(editor); setLiveMapMatches(mapMatches); }, []);
   const dismissFocusCoachMark=useCallback((result:"completed"|"dismissed"="dismissed")=>{
     const key=focusCoachKeyRef.current;
@@ -570,7 +573,7 @@ export default function StratMeet({ teamId, userId, members, canEdit, isOwner, a
       typeof (item as Annotation).x === "number" &&
       typeof (item as Annotation).y === "number" &&
       typeof (item as Annotation).label === "string" &&
-      ["pin", "player", "text", "route", "draw", "shape", "zone", "marker"].includes((item as Annotation).kind),
+      ["pin", "player", "text", "route", "draw", "shape", "zone", "marker", "image"].includes((item as Annotation).kind),
     ).slice(0, 250) : [];
     const local = readLocal();
     setHydratedMapKey("");
@@ -578,6 +581,13 @@ export default function StratMeet({ teamId, userId, members, canEdit, isOwner, a
     setZoom(1);
     setOffset({ x: 0, y: 0 });
     setStatus("Loading saved map…");
+    if (endedBoard && endedBoard.session.map_id===map.id) {
+      setAnnotations(valid(endedBoard.snapshot));
+      setHydratedMapKey(key);
+      setSelectedId(null);setSelectedIds([]);
+      setStatus("Ended meeting plan · read-only · export available for 24 hours after the meeting.");
+      return () => { cancelled = true; };
+    }
     if (liveMeetingActive) {
       // The shared board owns annotations during a meeting; do not leave the personal draft
       // hydration gate closed for viewers joining an already-running session.
@@ -620,9 +630,10 @@ export default function StratMeet({ teamId, userId, members, canEdit, isOwner, a
       setHydratedMapKey(key);
     })();
     return () => { cancelled = true; };
-  }, [map?.id, teamId, userId, liveMeetingActive]);
+  }, [map?.id, teamId, userId, liveMeetingActive, endedBoard]);
 
   useEffect(() => {
+    if (isArchivedPreview) return;
     if (liveMeetingActive) { liveMeetingTouchedRef.current = true; return; }
     if (liveMeetingTouchedRef.current) { liveMeetingTouchedRef.current = false; return; }
     if (!map || !teamId || hydratedMapKey !== draftKey(teamId, userId, map.id)) return;
