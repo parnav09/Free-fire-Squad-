@@ -632,7 +632,7 @@ test("mobile first-use focus coach has a non-blocking animated marker and reduce
  assert.match(ui,/dismissFocusCoachMark\("dismissed"\)/);
  assert.match(css,/\.strat-focus-coach-scrim\{[^}]*pointer-events:none/s);
  assert.match(css,/\.strat-focus-coach-demo::before/);
- assert.match(css,/@media\(prefers-reduced-motion:reduce\)/);
+ assert.match(css,/@media \(prefers-reduced-motion: reduce\)/);
 });
 
 test("Owner can reopen an ended board read-only for export during the 24-hour grace period",async()=>{
