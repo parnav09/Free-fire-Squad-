@@ -12,6 +12,7 @@ test("storage cleanup worker is secret-gated, scoped, idempotent and uses bounde
  assert.match(sql,/attempts<8/);
  assert.match(sql,/for update skip locked/);
  assert.match(sql,/service_role/);
+  assert.match(worker,/strat_meet_expire_ended_boards/,"Worker must expire eligible ended boards before claiming assets.");
 });
 
 test("private image storage is scoped to active meetings and cleanup uses exact board asset references",async()=>{
@@ -45,5 +46,6 @@ test("scheduled cleanup workflow calls the secret-gated worker every 15 minutes 
  assert.match(workflow,/\.ok == true/);
  assert.doesNotMatch(workflow,/expiry/);
  assert.match(docs,/Scheduled runs begin only after the workflow is present on the repository's default branch/);
- assert.match(docs,/does \*\*not\*\* expire ended meetings/);
+  assert.match(docs,/24-hour export grace period/);
+  assert.match(docs,/atomically clears board content/);
 });
