@@ -6,7 +6,8 @@ INSERT INTO auth.users(id) VALUES
  ('10000000-0000-0000-0000-000000000003'),
  ('10000000-0000-0000-0000-000000000004'),
  ('10000000-0000-0000-0000-000000000005'),
- ('10000000-0000-0000-0000-000000000006');
+ ('10000000-0000-0000-0000-000000000006'),
+ ('10000000-0000-0000-0000-000000000007');
 INSERT INTO public.teams(id,owner_id)
 VALUES ('20000000-0000-0000-0000-000000000001','10000000-0000-0000-0000-000000000001');
 INSERT INTO public.team_members(team_id,user_id,status,display_name,player_number)
@@ -40,6 +41,35 @@ FROM pg_policies WHERE schemaname='storage' AND tablename='objects' ORDER BY pol
 INSERT INTO storage.objects(bucket_id,name,owner_id)
 VALUES('strat-meet-assets',:'asset_path',auth.uid());
 SELECT set_config('test.asset_path', :'asset_path', false);
+-- Team ownership can change while a meeting row still records its original session owner.
+-- The current team Owner must retain access to private board assets via team ownership.
+RESET ROLE;
+UPDATE public.teams SET owner_id='10000000-0000-0000-0000-000000000007'
+WHERE id='20000000-0000-0000-0000-000000000001';
+SET ROLE authenticated;
+SELECT set_config('request.jwt.claim.sub','10000000-0000-0000-0000-000000000007',false);
+SELECT 'strat-meet/'||current_setting('test.session_id')||'/'||auth.uid()::text||'/new-team-owner.webp' AS new_owner_asset_path \\gset
+SELECT set_config('test.new_owner_asset_path', :'new_owner_asset_path', false);
+DO $team_owner_asset_read$
+DECLARE v_count integer;
+BEGIN
+ SELECT count(*) INTO v_count FROM storage.objects
+ WHERE bucket_id='strat-meet-assets' AND name=current_setting('test.asset_path');
+ IF v_count<>1 THEN RAISE EXCEPTION 'current team Owner cannot read assets when session owner identity differs'; END IF;
+END $team_owner_asset_read$;
+INSERT INTO storage.objects(bucket_id,name,owner_id)
+VALUES('strat-meet-assets',current_setting('test.new_owner_asset_path'),auth.uid());
+DELETE FROM storage.objects WHERE bucket_id='strat-meet-assets' AND name=current_setting('test.new_owner_asset_path');
+DO $team_owner_asset_cleanup$
+BEGIN
+ IF EXISTS(SELECT 1 FROM storage.objects WHERE bucket_id='strat-meet-assets' AND name=current_setting('test.new_owner_asset_path')) THEN
+  RAISE EXCEPTION 'current team Owner could not clean its own scoped asset';
+ END IF;
+END $team_owner_asset_cleanup$;
+RESET ROLE;
+UPDATE public.teams SET owner_id='10000000-0000-0000-0000-000000000001'
+WHERE id='20000000-0000-0000-0000-000000000001';
+SET ROLE authenticated;
 SELECT set_config('request.jwt.claim.sub','10000000-0000-0000-0000-000000000003',false);
 DO $asset_access$
 DECLARE v_count integer; v_deleted integer;

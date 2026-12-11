@@ -28,7 +28,7 @@ using(
   select 1 from public.strat_meet_sessions s
   where s.id=case when name ~* '^strat-meet/[0-9a-f-]{36}/' then split_part(name,'/',2)::uuid else null end
    and s.status='active' and s.expires_at>now()
-   and (s.owner_id=auth.uid() or exists(
+   and (exists(select 1 from public.teams t where t.id=s.team_id and t.owner_id=auth.uid()) or exists(
     select 1 from public.team_members tm where tm.team_id=s.team_id and tm.user_id=auth.uid() and tm.status='active'
    ))
  )

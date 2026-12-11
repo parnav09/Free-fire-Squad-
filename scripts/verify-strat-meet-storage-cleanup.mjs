@@ -20,6 +20,9 @@ test("private image storage is scoped to active meetings and cleanup uses exact 
  const clear=await read("../supabase/migrations/20261211170000_strat_meet_atomic_clear_outbox.sql");
  assert.match(migration,/strat_meet_asset_insert/);
  assert.match(migration,/strat_meet_asset_select/);
+ assert.match(migration,/public\.teams t where t\.id=s\.team_id and t\.owner_id=auth\.uid\(\)/);
+ assert.match(sql,/current team Owner cannot read assets when session owner identity differs/);
+ assert.match(sql,/current team Owner could not clean its own scoped asset/);
  assert.match(migration,/strat_meet_asset_delete/);
  assert.match(sql,/viewer unexpectedly uploaded a shared asset/);
  assert.match(sql,/viewer unexpectedly deleted a shared asset/);
