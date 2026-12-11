@@ -1186,3 +1186,23 @@ BEGIN
   RAISE EXCEPTION 'recently ended board expired before the 24-hour export grace window';
  END IF;
 END $recent_board_grace$;
+
+-- Ended-board snapshot reads are restricted to the Team Owner during the grace window.
+SET ROLE authenticated;
+SELECT set_config('request.jwt.claim.sub','10000000-0000-0000-0000-000000000001',false);
+DO $ended_board_owner_read$
+BEGIN
+ IF NOT EXISTS(SELECT 1 FROM public.strat_meet_live_state WHERE session_id=current_setting('test.recent_session_id')::uuid) THEN
+  RAISE EXCEPTION 'Owner could not read the ended board during its export grace period';
+ END IF;
+END $ended_board_owner_read$;
+RESET ROLE;
+SET ROLE authenticated;
+SELECT set_config('request.jwt.claim.sub','10000000-0000-0000-0000-000000000002',false);
+DO $ended_board_member_denied$
+BEGIN
+ IF EXISTS(SELECT 1 FROM public.strat_meet_live_state WHERE session_id=current_setting('test.recent_session_id')::uuid) THEN
+  RAISE EXCEPTION 'non-owner team member could read an ended board during export grace';
+ END IF;
+END $ended_board_member_denied$;
+RESET ROLE;
