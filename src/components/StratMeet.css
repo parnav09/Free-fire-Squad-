@@ -646,3 +646,7 @@ button.strat-mode-card:hover { border-color: rgba(112,216,237,.62); transform: t
 .strat-board-context-menu button{min-height:34px;padding:7px 10px;border:1px solid transparent;border-radius:6px;background:transparent;color:#dceaf6;text-align:left;font-size:11px;font-weight:650}
 .strat-board-context-menu button:hover,.strat-board-context-menu button:focus-visible{border-color:rgba(114,216,238,.3);background:rgba(114,216,238,.1);outline:none}
 .strat-board-context-menu button:disabled{opacity:.42;cursor:not-allowed}
+
+.strat-live-pointer-dismiss{position:absolute;right:-8px;top:-8px;width:22px;height:22px;border:1px solid currentColor;border-radius:50%;background:#080b12;color:inherit;font:700 15px/1 sans-serif;display:grid;place-items:center;cursor:pointer;pointer-events:auto;}
+.strat-focus-coach{pointer-events:none;}
+.strat-focus-coach button{pointer-events:auto;}
