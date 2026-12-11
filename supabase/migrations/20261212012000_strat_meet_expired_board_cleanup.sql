@@ -1,12 +1,11 @@
 -- Expire ended Strat Meet boards after the documented 24-hour export grace window.
 
--- Private image assets stay readable by the Team Owner for the same export grace window.
-drop policy if exists strat_meet_asset_owner_recent_ended_select on storage.objects;
-create policy strat_meet_asset_owner_recent_ended_select on storage.objects
-for select to authenticated
-using (
-  bucket_id='strat-meet-assets'
-  and name ~* '^strat-meet/[0-9a-f-]{36}/[0-9a-f-]{36}/[a-z0-9._-]{1,120}
+-- This is a service-role-only worker RPC; it never deletes team, map, character,
+-- pet, or personal-draft data. Uploaded files are handed to the existing scoped
+-- storage-cleanup outbox.
+alter table public.strat_meet_sessions
+  add column if not exists board_expired_at timestamptz;
+
 -- Only the Team Owner may reopen an ended board for export during its grace window.
 drop policy if exists strat_meet_live_state_owner_recent_ended_read on public.strat_meet_live_state;
 create policy strat_meet_live_state_owner_recent_ended_read on public.strat_meet_live_state
@@ -23,11 +22,26 @@ using (
       and t.owner_id=(select auth.uid())
   )
 );
--- This is a service-role-only worker RPC; it never deletes team, map, character,
--- pet, or personal-draft data. Uploaded files are handed to the existing scoped
--- storage-cleanup outbox.
-alter table public.strat_meet_sessions
-  add column if not exists board_expired_at timestamptz;
+
+-- Private image assets stay readable by the Team Owner for the same export grace window.
+drop policy if exists strat_meet_asset_owner_recent_ended_select on storage.objects;
+create policy strat_meet_asset_owner_recent_ended_select on storage.objects
+for select to authenticated
+using (
+  bucket_id='strat-meet-assets'
+  and name ~* '^strat-meet/[0-9a-f-]{36}/[0-9a-f-]{36}/[a-z0-9._-]{1,120}$'
+  and exists(
+    select 1
+    from public.strat_meet_sessions s
+    join public.teams t on t.id=s.team_id
+    where s.id=case when name ~* '^strat-meet/[0-9a-f-]{36}/' then split_part(name,'/',2)::uuid else null end
+      and s.status='ended'
+      and s.ended_at>now()-interval '24 hours'
+      and s.board_expired_at is null
+      and t.owner_id=(select auth.uid())
+  )
+);
+
 
 create index if not exists strat_meet_ended_board_expiry_idx
   on public.strat_meet_sessions(ended_at,id)
