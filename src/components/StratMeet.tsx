@@ -362,7 +362,7 @@ export default function StratMeet({ teamId, userId, members, canEdit, isOwner, a
     drawPointerRef.current=null;drawPointsRef.current=[];
     eraserPointerRef.current=null;eraserPointsRef.current=[];
     vertexDragRef.current=null;transformDragRef.current=null;dragRef.current=null;setDrag(null);setBoardGestureActive(false);
-  },[]);
+  },[cancelFocusPress]);
   const stageRef = useRef<HTMLDivElement>(null);
   const imageRef = useRef<HTMLImageElement>(null);
   const viewportRef = useRef<HTMLDivElement>(null);
