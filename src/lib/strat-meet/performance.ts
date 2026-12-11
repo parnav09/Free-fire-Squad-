@@ -10,7 +10,11 @@ export type StratMeetMetricName =
   | "realtime_reconnect_ms"
   | "replay_duration_ms"
   | "pending_queue_depth"
-  | "operations_per_batch";
+  | "operations_per_batch"
+  | "shared_focus_input_to_preview_ms"
+  | "shared_focus_presenter_to_follower_ms"
+  | "shared_focus_receive_to_frame_ms"
+  | "shared_focus_commit_rpc_ms";
 
 export type StratMeetCounterName =
   | "durable_operation_writes"
@@ -25,7 +29,15 @@ export type StratMeetCounterName =
   | "checkpoint_writes"
   | "operation_batches"
   | "durable_operation_broadcasts"
-  | "durable_operation_broadcast_payload_bytes";
+  | "durable_operation_broadcast_payload_bytes"
+  | "shared_focus_preview_broadcasts"
+  | "shared_focus_preview_coalesced"
+  | "shared_focus_preview_rate_drops"
+  | "shared_focus_preview_stale_drops"
+  | "shared_focus_durable_commits"
+  | "shared_focus_commit_coalesced"
+  | "shared_focus_sequence_conflicts"
+  | "shared_focus_checkpoint_restores";
 
 const SAMPLE_LIMIT = 512;
 const samples = new Map<StratMeetMetricName, number[]>();
