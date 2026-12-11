@@ -4,7 +4,7 @@ import { supabase } from "../lib/supabase/client";
 import "./StratMeet.css";
 import StratMeetLiveControls from "./StratMeetLiveControls";
 import type { StratMeetEphemeralDraft, StratMeetEphemeralEvent } from "../lib/strat-meet/realtime";
-import { duplicateTacticalObjects, eraseStrokeAlongPath, findTopmostHit, reconcileHistorySnapshot } from "../lib/strat-meet/advanced-engine";
+import { TACTICAL_LEGEND_DEFAULTS, duplicateTacticalObjects, eraseStrokeAlongPath, findTopmostHit, reconcileHistorySnapshot, type TacticalLegendItem } from "../lib/strat-meet/advanced-engine";
 import { recordStratMeetMetric } from "../lib/strat-meet/performance";
 
 type Tool = "select" | "pan" | "pin" | "player" | "text" | "route" | "draw" | "highlighter" | "brush" | "arrow" | "shape" | "zone" | "marker" | "image" | "eraser";
@@ -24,6 +24,7 @@ type Annotation = {
   variant?: string; shape?: string; dash?: string; arrowhead?: boolean; locked?: boolean; layer?: string; groupId?: string; rotation?: number; visible?: boolean;
   imageData?: string; imageAlt?: string; asset_path?: string; flipX?: boolean; flipY?: boolean; cropZoom?: number;
 };
+const STRAT_MEET_LEGEND_META_ID = "__strat_meet_legend_meta__";
 type CloudDraftRow = { snapshot: unknown; client_updated_at: string; deleted_at: string | null };
 type CloudDraftQuery = {
   select(columns: string): {
@@ -825,8 +826,29 @@ export default function StratMeet({ teamId, userId, members, canEdit, isOwner, a
   const distributeSelected = (axis:"x"|"y") => { const picked=annotations.filter((item)=>selectedIds.includes(item.id)&&!item.locked).sort((a,b)=>a[axis]-b[axis]);if(picked.length<3)return;const start=picked[0][axis],step=(picked[picked.length-1][axis]-start)/(picked.length-1),positions=new Map(picked.map((item,index)=>[item.id,start+step*index]));commitAnnotations((items)=>items.map((item)=>positions.has(item.id)?{...item,[axis]:positions.get(item.id)!}:item)); };
   const moveSelectedStack = (direction:-1|1) => { const movable=annotations.filter(item=>selectedIds.includes(item.id)&&!item.locked).map(item=>item.id);if(!movable.length)return;commitAnnotations((items)=>{const next=[...items],picked=new Set(movable);if(direction>0){for(let i=next.length-2;i>=0;i--)if(picked.has(next[i].id)&&!picked.has(next[i+1].id))[next[i],next[i+1]]=[next[i+1],next[i]];}else{for(let i=1;i<next.length;i++)if(picked.has(next[i].id)&&!picked.has(next[i-1].id))[next[i],next[i-1]]=[next[i-1],next[i]];}return next;}); };
   const rotateSelected = (degrees:number) => { if(!selectedIds.length)return;commitAnnotations((items)=>items.map((item)=>selectedIds.includes(item.id)&&!item.locked?{...item,rotation:((Number(item.rotation??0)+degrees)%360+360)%360}:item)); };
-  const layerNames=Array.from(new Set(annotations.map(item=>item.layer??"Objects")));
-  const layerObjects=(layer:string)=>annotations.filter(item=>(item.layer??"Objects")===layer);
+  const legendMeta=annotations.find(item=>item.id===STRAT_MEET_LEGEND_META_ID);
+  const legendItems=useMemo<TacticalLegendItem[]>(()=>{
+    if(!legendMeta)return TACTICAL_LEGEND_DEFAULTS.map(item=>({...item}));
+    try{
+      const parsed=JSON.parse(legendMeta.label);
+      if(!Array.isArray(parsed))return TACTICAL_LEGEND_DEFAULTS.map(item=>({...item}));
+      return parsed.filter((item):item is TacticalLegendItem=>!!item&&typeof item.id==="string"&&typeof item.label==="string"&&typeof item.color==="string"&&typeof item.symbol==="string")
+        .map((item,index)=>({...item,visible:item.visible!==false,includeInExport:item.includeInExport!==false,order:Number.isFinite(item.order)?item.order:index}))
+        .sort((a,b)=>a.order-b.order);
+    }catch{return TACTICAL_LEGEND_DEFAULTS.map(item=>({...item}));}
+  },[legendMeta?.label]);
+  const updateLegendItems=(update:(items:TacticalLegendItem[])=>TacticalLegendItem[])=>{
+    const next=update(legendItems).slice(0,8).map((item,index)=>({...item,order:index}));
+    const label=JSON.stringify(next);
+    commitAnnotations(items=>{
+      const meta:Annotation={id:STRAT_MEET_LEGEND_META_ID,kind:"text",x:0,y:0,label,visible:false,layer:"Objects",variant:"plain"};
+      return items.some(item=>item.id===STRAT_MEET_LEGEND_META_ID)
+        ?items.map(item=>item.id===STRAT_MEET_LEGEND_META_ID?meta:item)
+        :[...items,meta];
+    });
+  };
+  const layerNames=Array.from(new Set(annotations.filter(item=>item.id!==STRAT_MEET_LEGEND_META_ID).map(item=>item.layer??"Objects")));
+  const layerObjects=(layer:string)=>annotations.filter(item=>item.id!==STRAT_MEET_LEGEND_META_ID&&(item.layer??"Objects")===layer);
   const layerIsVisible=(layer:string)=>layerObjects(layer).every(item=>item.visible!==false);
   const toggleLayerVisibility=(layer:string)=>{const visible=!layerIsVisible(layer);commitAnnotations(items=>items.map(item=>(item.layer??"Objects")===layer?{...item,visible}:item));};
   const isolateLayer=(layer:string)=>commitAnnotations(items=>items.map(item=>({...item,visible:(item.layer??"Objects")===layer})));
@@ -921,6 +943,7 @@ export default function StratMeet({ teamId, userId, members, canEdit, isOwner, a
     context.drawImage(source, 0, 0, canvas.width, canvas.height);
     const scale = canvas.width / 1000;
     for (const item of annotations) {
+      if(item.visible===false||item.id===STRAT_MEET_LEGEND_META_ID)continue;
       const x = item.x * canvas.width;
       const y = item.y * canvas.height;
       if (item.kind === "image") {
@@ -1065,6 +1088,29 @@ export default function StratMeet({ teamId, userId, members, canEdit, isOwner, a
       context.strokeText(label,labelX,labelY);
       context.fillText(label,labelX,labelY);
     }
+    const exportLegend=legendItems.filter(item=>item.visible&&item.includeInExport).sort((a,b)=>a.order-b.order);
+    if(exportLegend.length){
+      const fontSize=Math.max(12,13*scale),rowHeight=Math.max(22,24*scale),padding=Math.max(9,11*scale),swatch=Math.max(10,12*scale);
+      context.save();context.font="700 "+fontSize+"px Arial, sans-serif";
+      const labelWidths=exportLegend.map(item=>context.measureText(item.label.slice(0,40)).width);
+      const panelWidth=Math.min(canvas.width*.48,Math.max(150*scale,...labelWidths.map(width=>width+swatch+padding*3)));
+      const panelHeight=padding*2+rowHeight*exportLegend.length;
+      const panelX=padding, panelY=canvas.height-panelHeight-padding;
+      context.fillStyle="rgba(5,10,18,.88)";context.strokeStyle="rgba(114,216,238,.42)";context.lineWidth=Math.max(1,scale);
+      context.beginPath();context.roundRect(panelX,panelY,panelWidth,panelHeight,Math.max(7,9*scale));context.fill();context.stroke();
+      exportLegend.forEach((item,index)=>{
+        const cy=panelY+padding+rowHeight*index+rowHeight/2;
+        context.save();context.fillStyle=item.color;context.strokeStyle=item.color;context.lineWidth=Math.max(2,2*scale);
+        if(item.symbol==="zone"){context.globalAlpha=.28;context.fillRect(panelX+padding,cy-swatch/2,swatch*1.6,swatch);context.globalAlpha=1;context.strokeRect(panelX+padding,cy-swatch/2,swatch*1.6,swatch);}
+        else if(item.symbol==="square")context.fillRect(panelX+padding,cy-swatch/2,swatch,swatch);
+        else if(item.symbol==="triangle"){context.beginPath();context.moveTo(panelX+padding+swatch/2,cy-swatch/2);context.lineTo(panelX+padding+swatch,cy+swatch/2);context.lineTo(panelX+padding,cy+swatch/2);context.closePath();context.fill();}
+        else if(item.symbol==="arrow"||item.symbol==="dashed-arrow"){context.setLineDash(item.symbol==="dashed-arrow"?[5*scale,3*scale]:[]);context.beginPath();context.moveTo(panelX+padding,cy);context.lineTo(panelX+padding+swatch*1.6,cy);context.stroke();context.setLineDash([]);context.beginPath();context.moveTo(panelX+padding+swatch*1.6,cy);context.lineTo(panelX+padding+swatch*1.1,cy-swatch*.45);context.lineTo(panelX+padding+swatch*1.1,cy+swatch*.45);context.closePath();context.fill();}
+        else{context.beginPath();context.arc(panelX+padding+swatch/2,cy,swatch/2,0,Math.PI*2);context.fill();}
+        context.restore();
+        context.fillStyle="#e8f3ff";context.fillText(item.label.slice(0,40),panelX+padding+swatch*2.1,cy+fontSize*.34,Math.max(20,panelWidth-padding*3-swatch*2));
+      });
+      context.restore();
+    }
     const encodePng = (target:HTMLCanvasElement) => new Promise<Blob|null>((resolve,reject)=>{
       try{target.toBlob(resolve,"image/png");}catch(error){reject(error);}
     });
@@ -1115,7 +1161,7 @@ export default function StratMeet({ teamId, userId, members, canEdit, isOwner, a
     setStatus(outputCanvas===canvas
       ? "PNG download handoff started. Check Downloads; Gallery saving is not confirmed."
       : "Compressed PNG download handoff started after a full-size export check. Check Downloads; Gallery saving is not confirmed.");
-  }, [annotations, map, imageAssetUrls]);
+  }, [annotations, map, imageAssetUrls, legendItems]);
 
   useEffect(() => {
     if (!playerLabelVisibleId) return;
@@ -1709,6 +1755,7 @@ export default function StratMeet({ teamId, userId, members, canEdit, isOwner, a
                 })}
                 {selectionBox&&<div className="strat-selection-box" style={{left:selectionBox.left*100+"%",top:selectionBox.top*100+"%",width:(selectionBox.right-selectionBox.left)*100+"%",height:(selectionBox.bottom-selectionBox.top)*100+"%"}} aria-hidden="true"/>}
                 {selectionLasso.length>1&&<svg className="strat-selection-lasso" viewBox="0 0 1000 1000" preserveAspectRatio="none" aria-hidden="true"><polyline points={selectionLasso.map(point=>(point.x*1000)+","+(point.y*1000)).join(" ")} fill="none" stroke="rgba(114,216,238,.95)" strokeWidth="2.5" strokeDasharray="7 5" vectorEffect="non-scaling-stroke"/></svg>}
+                {legendItems.some(item=>item.visible)&&<div className="strat-map-legend" aria-label="Tactical legend">{legendItems.filter(item=>item.visible).sort((a,b)=>a.order-b.order).map(item=><div className="strat-map-legend-item" key={item.id}><span className={"strat-map-legend-symbol strat-map-legend-"+item.symbol} style={{color:item.color,borderColor:item.color,backgroundColor:item.symbol==="zone"?item.color+"33":"transparent"}}/><span>{item.label}</span></div>)}</div>}
                 {focusCoachMarkVisible&&<div className="strat-focus-coach"><strong>Quick focus</strong><span>Press and hold the map to share a focus point with your team.</span><button type="button" onClick={()=>dismissFocusCoachMark("dismissed")}>Skip</button></div>}
                 {selectedTransformHandles&&<svg className="strat-transform-handle-layer" viewBox="0 0 1000 1000" preserveAspectRatio="none" aria-label="Selected object transform handles">
                   <line className="strat-transform-handle-stem" x1={selectedTransformHandles.pivot.x*1000} y1={selectedTransformHandles.pivot.y*1000} x2={selectedTransformHandles.rotatePoint.x*1000} y2={selectedTransformHandles.rotatePoint.y*1000}/>
@@ -1768,6 +1815,22 @@ export default function StratMeet({ teamId, userId, members, canEdit, isOwner, a
             <button type="button" className="strat-delete-button" onClick={removeSelected}>Remove item</button>
           </div>}
           {!selected && <div className="strat-empty-properties"><span>⌖</span><p>Select a tool, then tap the map to add a marker.</p></div>}
+          <div className="strat-legend-manager">
+            <strong>TACTICAL LEGEND</strong>
+            <p>Shared symbols shown on the board and included in PNG exports when enabled.</p>
+            {legendItems.map((item,index)=><div className="strat-legend-row" key={item.id}>
+              <label>Label<input aria-label={"Legend label "+item.label} value={item.label} maxLength={40} onChange={event=>updateLegendItems(items=>items.map(row=>row.id===item.id?{...row,label:event.target.value}:row))}/></label>
+              <label>Color<input aria-label={"Legend color "+item.label} type="color" value={item.color} onChange={event=>updateLegendItems(items=>items.map(row=>row.id===item.id?{...row,color:event.target.value}:row))}/></label>
+              <label>Symbol<select aria-label={"Legend symbol "+item.label} value={item.symbol} onChange={event=>updateLegendItems(items=>items.map(row=>row.id===item.id?{...row,symbol:event.target.value}:row))}><option value="arrow">Arrow</option><option value="dashed-arrow">Dashed arrow</option><option value="zone">Zone</option><option value="circle">Circle</option><option value="square">Square</option><option value="triangle">Triangle</option></select></label>
+              <label className="strat-legend-check"><input type="checkbox" checked={item.visible} onChange={event=>updateLegendItems(items=>items.map(row=>row.id===item.id?{...row,visible:event.target.checked}:row))}/> Show</label>
+              <label className="strat-legend-check"><input type="checkbox" checked={item.includeInExport} onChange={event=>updateLegendItems(items=>items.map(row=>row.id===item.id?{...row,includeInExport:event.target.checked}:row))}/> Export</label>
+              <button type="button" aria-label={"Move legend item "+item.label+" up"} disabled={index===0} onClick={()=>updateLegendItems(items=>{const next=[...items];[next[index-1],next[index]]=[next[index],next[index-1]];return next;})}>↑</button>
+              <button type="button" aria-label={"Move legend item "+item.label+" down"} disabled={index===legendItems.length-1} onClick={()=>updateLegendItems(items=>{const next=[...items];[next[index+1],next[index]]=[next[index],next[index+1]];return next;})}>↓</button>
+              <button type="button" aria-label={"Remove legend item "+item.label} onClick={()=>updateLegendItems(items=>items.filter(row=>row.id!==item.id))}>Remove</button>
+            </div>)}
+            <button type="button" className="strat-legend-add" disabled={legendItems.length>=8} onClick={()=>updateLegendItems(items=>[...items,{id:makeId(),label:"New tactical marker",color:"#72d8ee",symbol:"circle",visible:true,includeInExport:true,order:items.length}])}>Add legend item</button>
+            <button type="button" className="strat-legend-reset" onClick={()=>updateLegendItems(()=>TACTICAL_LEGEND_DEFAULTS.map(item=>({...item})))}>Reset default legend</button>
+          </div>
           <div className="strat-layer-manager">
             <strong>LAYERS</strong>
             <input aria-label="Search layers" placeholder="Search layers…" value={layerSearch} onChange={event=>setLayerSearch(event.target.value)}/>
@@ -1785,7 +1848,7 @@ export default function StratMeet({ teamId, userId, members, canEdit, isOwner, a
             </div>)}
             <div className="strat-layer-create"><input aria-label="New layer name" placeholder="New layer for selection" value={newLayerName} maxLength={32} onChange={event=>setNewLayerName(event.target.value)}/><button type="button" disabled={!selectedIds.length||!newLayerName.trim()} onClick={moveSelectionToNewLayer}>Move selected</button></div>
           </div>
-          <div className="strat-panel-foot"><span>{annotations.length} items</span><span>Saved on this device</span></div>
+          <div className="strat-panel-foot"><span>{annotations.filter(item=>item.id!==STRAT_MEET_LEGEND_META_ID).length} items</span><span>Saved on this device</span></div>
         </aside>
       </div>
       {clearConfirmOpen && <div className="strat-confirm-backdrop" role="presentation" onMouseDown={(event) => { if (event.target === event.currentTarget) setClearConfirmOpen(false); }}><section className="strat-confirm-dialog" role="dialog" aria-modal="true" aria-labelledby="strat-clear-title"><span className="strat-confirm-kicker">MAP RESET</span><h3 id="strat-clear-title">{liveMeetingActive?"Clear shared board?":"Clear "+map.name+"?"}</h3><p>{liveMeetingActive?"This advances the shared board generation for every participant. Old offline edits will not replay. Your personal drafts and reference data remain untouched.":"This removes the annotations on this map only. Your other maps and their saved discussions stay untouched."}</p><div className="strat-confirm-actions"><button type="button" className="strat-confirm-cancel" onClick={() => setClearConfirmOpen(false)}>Cancel</button><button type="button" className="strat-confirm-danger" onClick={() => void clearCurrentMap()}>{liveMeetingActive?"Clear Board":"Clear Map"}</button></div></section></div>}
