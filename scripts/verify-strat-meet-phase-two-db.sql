@@ -970,6 +970,23 @@ SELECT public.strat_meet_append_operation_v2(
  0,'create','asset-image',
  jsonb_build_object('id','asset-image','kind','image','x',0.4,'y',0.6,'label','Scope test','asset_path',current_setting('test.clear_asset_path'))
 );
+DO $asset_path_rejection$
+BEGIN
+ PERFORM public.strat_meet_append_operation_v2(
+  current_setting('test.asset_session_id')::uuid,
+  '30000000-0000-0000-0000-000000000082',
+  '40000000-0000-0000-0000-000000000082',2,1,1,'update','asset-image',
+  jsonb_build_object('asset_path','strat-meet/'||current_setting('test.asset_session_id')||'/10000000-0000-0000-0000-000000000003/foreign.webp')
+ );
+ RAISE EXCEPTION 'cross-actor asset path replacement was unexpectedly accepted';
+EXCEPTION WHEN invalid_parameter_value THEN NULL;
+END $asset_path_rejection$;
+SELECT public.strat_meet_append_operation_v2(
+ current_setting('test.asset_session_id')::uuid,
+ '30000000-0000-0000-0000-000000000083',
+ '40000000-0000-0000-0000-000000000083',2,1,1,'update','asset-image',
+ jsonb_build_object('asset_path',current_setting('test.clear_asset_path'))
+);
 SELECT public.strat_meet_clear_board(
  current_setting('test.asset_session_id')::uuid,'bermuda',
  (SELECT board_generation FROM public.strat_meet_live_state WHERE session_id=current_setting('test.asset_session_id')::uuid)
