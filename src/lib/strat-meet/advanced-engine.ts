@@ -83,7 +83,6 @@ export function validatePolygonGeometry(points:readonly TacticalPoint[],maxVerti
  let twiceArea=0;
  for(let i=0;i<points.length;i++){const a=points[i],b=points[(i+1)%points.length];twiceArea+=a.x*b.y-b.x*a.y;}
  const area=Math.abs(twiceArea)/2;
- if(area<.00001)return{valid:false,reason:"zero-area"};
  const orient=(a:TacticalPoint,b:TacticalPoint,c:TacticalPoint)=>(b.x-a.x)*(c.y-a.y)-(b.y-a.y)*(c.x-a.x);
  const onSegment=(a:TacticalPoint,b:TacticalPoint,p:TacticalPoint)=>p.x>=Math.min(a.x,b.x)-epsilon&&p.x<=Math.max(a.x,b.x)+epsilon&&p.y>=Math.min(a.y,b.y)-epsilon&&p.y<=Math.max(a.y,b.y)+epsilon;
  const intersects=(a:TacticalPoint,b:TacticalPoint,c:TacticalPoint,d:TacticalPoint)=>{
@@ -95,6 +94,7 @@ export function validatePolygonGeometry(points:readonly TacticalPoint[],maxVerti
   if(j===i||j===(i+1)%points.length||i===(j+1)%points.length)continue;
   if(intersects(points[i],points[(i+1)%points.length],points[j],points[(j+1)%points.length]))return{valid:false,reason:"self-intersection"};
  }
+ if(area<.00001)return{valid:false,reason:"zero-area"};
  return{valid:true,area};
 }
 
