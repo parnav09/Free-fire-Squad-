@@ -345,8 +345,10 @@ export default function StratMeetLiveControls(props: Props) {
               :await appendStratMeetOperation(client,{sessionId,opId:op.op_id,clientId:op.client_id,clientSequence:op.client_sequence,boardGeneration:op.board_generation,operationType:op.operation_type,objectId:op.object_id,baseRevision:op.base_revision,payload:op.payload});
             recordStratMeetMetric("operation_rpc_ms",performance.now()-rpcStartedAt);
             recordStratMeetMetric("sender_action_to_server_ack_ms",Math.max(0,Date.now()-item.created_at));
-            incrementStratMeetCounter("durable_operation_writes");
-            incrementStratMeetCounter("durable_operation_payload_bytes",new TextEncoder().encode(JSON.stringify(op.payload)).length);
+            if(!ack.duplicate){
+              incrementStratMeetCounter("durable_operation_writes");
+              incrementStratMeetCounter("durable_operation_payload_bytes",new TextEncoder().encode(JSON.stringify(op.payload)).length);
+            }
             const confirmed=await sync();
             void loadStratMeetHistoryStatus(client,sessionId).then(setHistoryStatus).catch(()=>{});
             if(!confirmed||confirmed.lastSequence<ack.operation_sequence||pendingOperationsRef.current.some(row=>row.operation.op_id===op.op_id))
@@ -376,8 +378,9 @@ export default function StratMeetLiveControls(props: Props) {
         try{writePendingOperationQueue(window.localStorage,operationStorageKey,pendingOperationsRef.current);}catch{}
         const confirmed=confirmedProjectionRef.current;
         if(confirmed&&!pendingOperationsRef.current.length&&confirmed.lastSequence-checkpointSequenceRef.current>=40){
+          const checkpointStartedAt=performance.now();
           void checkpointStratMeetBoard(client,{sessionId,snapshot:confirmed.objects,operationSequence:confirmed.lastSequence,boardGeneration:confirmed.generation,objectRevisions:confirmed.revisions})
-            .then(state=>{checkpointSequenceRef.current=Number(state.checkpoint_operation_sequence)||confirmed.lastSequence;checkpointSnapshotSequenceRef.current=Number(state.checkpoint_snapshot_sequence_number)||checkpointSnapshotSequenceRef.current;sequenceRef.current=Number(state.sequence_number)||sequenceRef.current;})
+            .then(state=>{recordStratMeetMetric("checkpoint_rpc_ms",performance.now()-checkpointStartedAt);incrementStratMeetCounter("checkpoint_writes");checkpointSequenceRef.current=Number(state.checkpoint_operation_sequence)||confirmed.lastSequence;checkpointSnapshotSequenceRef.current=Number(state.checkpoint_snapshot_sequence_number)||checkpointSnapshotSequenceRef.current;sequenceRef.current=Number(state.sequence_number)||sequenceRef.current;})
             .catch(error=>setNotice(error instanceof Error?error.message:"Checkpoint could not be saved."));
         }
       }
@@ -427,7 +430,7 @@ export default function StratMeetLiveControls(props: Props) {
       if(status==="online")void sync().then(()=>void drain()).catch(error=>{setOperationConflict(true);setNotice(error instanceof Error?error.message:"Operation recovery failed; editing paused until recovery.");});
     },(event)=>{
       const receivedAt=performance.now();
-      incrementStratMeetCounter("durable_operation_payload_bytes",new TextEncoder().encode(JSON.stringify(event.operation)).length);
+      incrementStratMeetCounter("realtime_operation_payload_bytes",new TextEncoder().encode(JSON.stringify(event.operation)).length);
       void sync().then(()=>{recordStratMeetMetric("remote_event_to_projection_ms",performance.now()-receivedAt);void drain();}).catch(error=>{setOperationConflict(true);setNotice(error instanceof Error?error.message:"Operation event recovery failed; editing paused until recovery.");});
     },(event:StratMeetEphemeralEvent)=>{
       if(event.actor_id===userId)return;
