@@ -1177,6 +1177,10 @@ RESET ROLE;
 UPDATE public.strat_meet_sessions
 SET ended_at=now()-interval '23 hours'
 WHERE id=current_setting('test.recent_session_id')::uuid;
+SELECT 'strat-meet/'||current_setting('test.recent_session_id')||'/10000000-0000-0000-0000-000000000001/recent-export.webp' AS recent_asset_path \gset
+SELECT set_config('test.recent_asset_path', :'recent_asset_path', false);
+INSERT INTO storage.objects(bucket_id,name,owner_id)
+VALUES('strat-meet-assets',current_setting('test.recent_asset_path'),'10000000-0000-0000-0000-000000000001');
 SET ROLE service_role;
 SELECT public.strat_meet_expire_ended_boards(20);
 RESET ROLE;
@@ -1195,6 +1199,9 @@ BEGIN
  IF NOT EXISTS(SELECT 1 FROM public.strat_meet_live_state WHERE session_id=current_setting('test.recent_session_id')::uuid) THEN
   RAISE EXCEPTION 'Owner could not read the ended board during its export grace period';
  END IF;
+ IF NOT EXISTS(SELECT 1 FROM storage.objects WHERE bucket_id='strat-meet-assets' AND name=current_setting('test.recent_asset_path')) THEN
+  RAISE EXCEPTION 'Owner could not read private board images during the ended-board export grace period';
+ END IF;
 END $ended_board_owner_read$;
 RESET ROLE;
 SET ROLE authenticated;
@@ -1203,6 +1210,9 @@ DO $ended_board_member_denied$
 BEGIN
  IF EXISTS(SELECT 1 FROM public.strat_meet_live_state WHERE session_id=current_setting('test.recent_session_id')::uuid) THEN
   RAISE EXCEPTION 'non-owner team member could read an ended board during export grace';
+ END IF;
+ IF EXISTS(SELECT 1 FROM storage.objects WHERE bucket_id='strat-meet-assets' AND name=current_setting('test.recent_asset_path')) THEN
+  RAISE EXCEPTION 'non-owner team member could read private ended-board assets during export grace';
  END IF;
 END $ended_board_member_denied$;
 RESET ROLE;
