@@ -61,6 +61,19 @@ const stableParticipantHue = (identity: string): number => {
   return (hash >>> 0) % 360;
 };
 const makeId = () => `mark-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`;
+type NormalizedFocusRegion={x:number;y:number;width:number;height:number};
+const focusRegionForAnnotations=(items:readonly Annotation[]):NormalizedFocusRegion|null=>{
+  if(!items.length)return null;
+  const points=items.flatMap(item=>[{x:item.x,y:item.y},...(item.points??[])]);
+  if(!points.length)return null;
+  const minX=Math.min(...points.map(point=>point.x)),maxX=Math.max(...points.map(point=>point.x));
+  const minY=Math.min(...points.map(point=>point.y)),maxY=Math.max(...points.map(point=>point.y));
+  const spanX=maxX-minX,spanY=maxY-minY;
+  const width=clamp(spanX+Math.max(.14,spanX*.18),.18,1);
+  const height=clamp(spanY+Math.max(.14,spanY*.18),.18,1);
+  const centerX=(minX+maxX)/2,centerY=(minY+maxY)/2;
+  return{x:clamp(centerX-width/2,0,1-width),y:clamp(centerY-height/2,0,1-height),width,height};
+};
 type AnnotationHistoryEntry = { before: Annotation[]; after: Annotation[] };
 
 type TacticalMarkerDefinition={id:string;label:string;symbol:string;description:string;fill:string;stroke:string};
@@ -176,9 +189,11 @@ export default function StratMeet({ teamId, userId, members, canEdit, isOwner, a
   const [liveMapMatches, setLiveMapMatches] = useState(true);
   const [ephemeralEvents,setEphemeralEvents]=useState<StratMeetEphemeralEvent[]>([]);
   const ephemeralPublisherRef=useRef<(event:StratMeetEphemeralDraft)=>void>(()=>{});
+  const sharedFocusPublisherRef=useRef<((region:NormalizedFocusRegion)=>void)|null>(null);
   const assetUploaderRef=useRef<((file:File)=>Promise<{asset_path:string;signed_url:string}>)|null>(null);
   const registerAssetUploader=useCallback((upload:((file:File)=>Promise<{asset_path:string;signed_url:string}>)|null)=>{assetUploaderRef.current=upload;},[]);
   const registerEphemeralPublisher=useCallback((publish:(event:StratMeetEphemeralDraft)=>void)=>{ephemeralPublisherRef.current=publish;},[]);
+  const registerSharedFocusPublisher=useCallback((publish:((region:NormalizedFocusRegion)=>void)|null)=>{sharedFocusPublisherRef.current=publish;},[]);
   const historyActionsRef=useRef<{undo:()=>void;redo:()=>void}|null>(null);
   const registerHistoryActions=useCallback((actions:{undo:()=>void;redo:()=>void}|null)=>{historyActionsRef.current=actions;},[]);
   const [focusCoachMarkVisible,setFocusCoachMarkVisible]=useState(false);
