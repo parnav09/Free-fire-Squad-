@@ -289,6 +289,10 @@ test("authorized editor focus previews drive follower framing without self-follo
  assert.match(ui,/const applySharedFocus=useCallback/);
  assert.match(ui,/if\(followPaused&&!force\)return/);
  assert.match(ui,/cancelAnimationFrame\(followAnimationRef\.current\)/);
+ assert.match(ui,/followTargetRef\.current=\{zoom:targetZoom,offset:targetOffset,intent:intent\?\?"settled-camera"\}/);
+ assert.match(ui,/if\(followAnimationRef\.current!==undefined\)return/,"New preview targets must reuse the active camera animation loop.");
+ assert.match(ui,/const smoothingMs=target\.intent==="gesture"\?34:72/);
+ assert.match(ui,/followCameraRef\.current=\{zoom:nextZoom,offset:nextOffset\}/);
 });
 test("deleting a layer safely reassigns its objects through the durable annotation operation path",async()=>{
  const ui=await read("../src/components/StratMeet.tsx");
