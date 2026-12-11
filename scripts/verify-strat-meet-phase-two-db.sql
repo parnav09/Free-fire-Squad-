@@ -1155,3 +1155,86 @@ BEGIN
 END $asset_clear_retry$;
 SELECT public.strat_meet_end_session(current_setting('test.asset_session_id')::uuid);
 RESET ROLE;
+
+-- Ended boards are retained for the 24-hour export grace window, then scrubbed
+-- and their exact uploaded-image references are handed to the existing outbox.
+RESET ROLE;
+UPDATE public.strat_meet_sessions
+SET ended_at=now()-interval '25 hours',board_expired_at=null
+WHERE id=current_setting('test.asset_session_id')::uuid;
+SELECT 'strat-meet/'||current_setting('test.asset_session_id')||'/10000000-0000-0000-0000-000000000001/expired-after-grace.webp' AS expired_asset_path \gset
+SELECT set_config('test.expired_asset_path', :'expired_asset_path', false);
+INSERT INTO storage.objects(bucket_id,name,owner_id)
+VALUES('strat-meet-assets',current_setting('test.expired_asset_path'),'10000000-0000-0000-0000-000000000001');
+UPDATE public.strat_meet_live_state
+SET snapshot=jsonb_build_array(jsonb_build_object('id','expired-image','kind','image','x',0.5,'y',0.5,'label','Expired image','asset_path',current_setting('test.expired_asset_path'))),
+    operation_checkpoint_snapshot=jsonb_build_array(jsonb_build_object('id','expired-image','kind','image','x',0.5,'y',0.5,'label','Expired image','asset_path',current_setting('test.expired_asset_path')))
+WHERE session_id=current_setting('test.asset_session_id')::uuid;
+SET ROLE service_role;
+SELECT public.strat_meet_expire_ended_boards(20);
+RESET ROLE;
+DO $expired_board_cleanup$
+DECLARE v_state public.strat_meet_live_state;v_session public.strat_meet_sessions;v_count integer;
+BEGIN
+ SELECT * INTO v_state FROM public.strat_meet_live_state WHERE session_id=current_setting('test.asset_session_id')::uuid;
+ SELECT * INTO v_session FROM public.strat_meet_sessions WHERE id=current_setting('test.asset_session_id')::uuid;
+ SELECT count(*) INTO v_count FROM public.strat_meet_storage_cleanup_outbox
+  WHERE session_id=v_session.id AND object_path=current_setting('test.expired_asset_path') AND status='pending';
+ IF v_session.board_expired_at IS NULL OR v_state.board_generation<>3 OR v_state.snapshot<>'[]'::jsonb
+   OR v_state.operation_checkpoint_snapshot<>'[]'::jsonb OR v_count<>1 THEN
+  RAISE EXCEPTION 'ended board did not expire after grace with exact asset cleanup queued';
+ END IF;
+ IF NOT EXISTS(SELECT 1 FROM storage.objects WHERE bucket_id='strat-meet-assets' AND name=current_setting('test.expired_asset_path')) THEN
+  RAISE EXCEPTION 'expired-board cleanup deleted storage inline instead of using the bounded worker';
+ END IF;
+END $expired_board_cleanup$;
+
+-- A recently ended meeting must retain its board throughout the grace window.
+SET ROLE authenticated;
+SELECT set_config('request.jwt.claim.sub','10000000-0000-0000-0000-000000000001',false);
+SELECT (public.strat_meet_create_session('20000000-0000-0000-0000-000000000001','bermuda')).id AS recent_session_id \gset
+SELECT set_config('test.recent_session_id', :'recent_session_id', false);
+SELECT public.strat_meet_end_session(current_setting('test.recent_session_id')::uuid);
+RESET ROLE;
+UPDATE public.strat_meet_sessions
+SET ended_at=now()-interval '23 hours'
+WHERE id=current_setting('test.recent_session_id')::uuid;
+SELECT 'strat-meet/'||current_setting('test.recent_session_id')||'/10000000-0000-0000-0000-000000000001/recent-export.webp' AS recent_asset_path \gset
+SELECT set_config('test.recent_asset_path', :'recent_asset_path', false);
+INSERT INTO storage.objects(bucket_id,name,owner_id)
+VALUES('strat-meet-assets',current_setting('test.recent_asset_path'),'10000000-0000-0000-0000-000000000001');
+SET ROLE service_role;
+SELECT public.strat_meet_expire_ended_boards(20);
+RESET ROLE;
+DO $recent_board_grace$
+BEGIN
+ IF (SELECT board_expired_at IS NOT NULL FROM public.strat_meet_sessions WHERE id=current_setting('test.recent_session_id')::uuid) THEN
+  RAISE EXCEPTION 'recently ended board expired before the 24-hour export grace window';
+ END IF;
+END $recent_board_grace$;
+
+-- Ended-board snapshot reads are restricted to the Team Owner during the grace window.
+SET ROLE authenticated;
+SELECT set_config('request.jwt.claim.sub','10000000-0000-0000-0000-000000000001',false);
+DO $ended_board_owner_read$
+BEGIN
+ IF NOT EXISTS(SELECT 1 FROM public.strat_meet_live_state WHERE session_id=current_setting('test.recent_session_id')::uuid) THEN
+  RAISE EXCEPTION 'Owner could not read the ended board during its export grace period';
+ END IF;
+ IF NOT EXISTS(SELECT 1 FROM storage.objects WHERE bucket_id='strat-meet-assets' AND name=current_setting('test.recent_asset_path')) THEN
+  RAISE EXCEPTION 'Owner could not read private board images during the ended-board export grace period';
+ END IF;
+END $ended_board_owner_read$;
+RESET ROLE;
+SET ROLE authenticated;
+SELECT set_config('request.jwt.claim.sub','10000000-0000-0000-0000-000000000002',false);
+DO $ended_board_member_denied$
+BEGIN
+ IF EXISTS(SELECT 1 FROM public.strat_meet_live_state WHERE session_id=current_setting('test.recent_session_id')::uuid) THEN
+  RAISE EXCEPTION 'non-owner team member could read an ended board during export grace';
+ END IF;
+ IF EXISTS(SELECT 1 FROM storage.objects WHERE bucket_id='strat-meet-assets' AND name=current_setting('test.recent_asset_path')) THEN
+  RAISE EXCEPTION 'non-owner team member could read private ended-board assets during export grace';
+ END IF;
+END $ended_board_member_denied$;
+RESET ROLE;
