@@ -1,5 +1,5 @@
 import test from "node:test"; import assert from "node:assert/strict";
-import {eraseStrokeAlongPath,findTopmostDrawingHit,findTopmostHit,pointInPolygon,pointInTriangle,pointOnObject,snapCoordinate,applyOperation,OperationHistory,groupObjects,ungroupObjects,alignObjects,distributeObjects,reorderLayer,validateImageUpload,detectZoneOverlaps,duplicateTacticalObjects,reconcileHistorySnapshot,TEAM_PALETTES,TACTICAL_LEGEND_DEFAULTS} from "../src/lib/strat-meet/advanced-engine.ts";
+import {eraseStrokeAlongPath,findTopmostDrawingHit,findTopmostHit,pointInPolygon,pointInTriangle,pointOnObject,snapCoordinate,applyOperation,OperationHistory,groupObjects,ungroupObjects,alignObjects,distributeObjects,reorderLayer,validateImageUpload,detectZoneOverlaps,duplicateTacticalObjects,reconcileHistorySnapshot,TEAM_PALETTES,TACTICAL_LEGEND_DEFAULTS,focusCameraForRegion,interpolateFocusCamera,focusCameraOffset} from "../src/lib/strat-meet/advanced-engine.ts";
 const base=(id,kind="draw",extra={})=>({id,kind,x:.2,y:.2,label:id,points:[{x:.1,y:.1},{x:.3,y:.3}],...extra});
 test("eraser only selects unlocked drawing strokes",()=>{const a=[base("pin","pin"),base("player","player"),base("route","route"),base("zone","zone"),base("stroke","draw")];assert.equal(findTopmostDrawingHit(a,{x:.2,y:.2})?.id,"stroke");assert.equal(findTopmostDrawingHit(a.slice(0,4),{x:.2,y:.2}),null);assert.equal(findTopmostDrawingHit([base("locked","draw",{locked:true})],{x:.2,y:.2}),null);});
 test("polygon hit testing uses real vertices",()=>{const v=[{x:.1,y:.1},{x:.8,y:.1},{x:.45,y:.8}];assert.equal(pointInPolygon({x:.45,y:.3},v),true);assert.equal(pointInPolygon({x:.9,y:.9},v),false);assert.equal(pointOnObject({x:.45,y:.3},base("poly","shape",{shape:"polygon",points:v})),true);});
@@ -82,4 +82,38 @@ test("partial eraser splits a stroke and preserves geometry outside the eraser p
  assert.equal(swept.length,2,"A fast eraser movement must remove the continuous swept path, not leave gaps.");
  assert.ok(swept[0].at(-1).x<.2);
  assert.ok(swept[1][0].x>.8);
+});
+
+test("shared focus fits the same normalized region independently on portrait and landscape viewports",()=>{
+ const region={x:.35,y:.2,width:.3,height:.2};
+ const phone=focusCameraForRegion(region,{mapWidth:1000,mapHeight:1000,viewWidth:360,viewHeight:740},4);
+ const laptop=focusCameraForRegion(region,{mapWidth:1000,mapHeight:1000,viewWidth:1280,viewHeight:720},4);
+ assert.deepEqual(phone.center,{x:.5,y:.30000000000000004});
+ assert.deepEqual(laptop.center,{x:.5,y:.30000000000000004});
+ assert.ok(phone.zoom>laptop.zoom,"Portrait and landscape devices must calculate their own framing.");
+});
+test("shared zoom-out follows a wider normalized region instead of retaining the previous close-up",()=>{
+ const close=focusCameraForRegion({x:.42,y:.42,width:.16,height:.16},{mapWidth:1000,mapHeight:1000,viewWidth:800,viewHeight:600},4);
+ const wide=focusCameraForRegion({x:.1,y:.1,width:.8,height:.8},{mapWidth:1000,mapHeight:1000,viewWidth:800,viewHeight:600},4);
+ assert.ok(wide.zoom<close.zoom);
+ assert.deepEqual(wide.center,{x:.5,y:.5});
+});
+test("Follow Focus interpolates focal position and logarithmic scale without overshoot",()=>{
+ const current={center:{x:.2,y:.3},zoom:1};
+ const target={center:{x:.8,y:.7},zoom:4};
+ const next=interpolateFocusCamera(current,target,16,72);
+ assert.ok(next.center.x>.2&&next.center.x<.8);
+ assert.ok(next.center.y>.3&&next.center.y<.7);
+ assert.ok(next.zoom>1&&next.zoom<4);
+ assert.ok(Math.abs(next.zoom-Math.sqrt(4))<.2,"Scale interpolation should be perceptually smooth in log space.");
+ const settled=interpolateFocusCamera(target,target,16,72);
+ assert.deepEqual(settled,target);
+});
+test("Follow Focus offsets preserve the focal point and clamp to true map bounds",()=>{
+ const viewport={mapWidth:1000,mapHeight:1000,viewWidth:500,viewHeight:500};
+ assert.deepEqual(focusCameraOffset({center:{x:.25,y:.75},zoom:2},viewport),{x:500,y:-500});
+ assert.deepEqual(focusCameraOffset({center:{x:0,y:1},zoom:1},viewport),{x:0,y:0});
+});
+test("invalid or empty shared focus regions fall back to a safe centered camera",()=>{
+ assert.deepEqual(focusCameraForRegion({x:2,y:0,width:0,height:.2},{mapWidth:1000,mapHeight:1000,viewWidth:400,viewHeight:800},4),{center:{x:.5,y:.5},zoom:1});
 });
