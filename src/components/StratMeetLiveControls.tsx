@@ -339,7 +339,7 @@ export default function StratMeetLiveControls(props: Props) {
         }
         confirmedProjectionRef.current=confirmed;boardGenerationRef.current=generation;checkpointSequenceRef.current=checkpoint;
         sequenceRef.current=Number(metadata.sequence_number)||sequenceRef.current;checkpointSnapshotSequenceRef.current=checkpointSnapshotSequence;
-        if(state)lastRemoteRef.current=JSON.stringify(state.snapshot??[]);
+        lastRemoteRef.current=JSON.stringify(confirmed.objects);
         rebuild();setPendingOperationCount(pendingOperationsRef.current.length);
         try{writePendingOperationQueue(window.localStorage,operationStorageKey,pendingOperationsRef.current);}catch{setNotice("Pending edits remain in memory; device storage is unavailable.");}
         if(pendingOperationsRef.current.length===0){try{window.localStorage.removeItem(recoveryStorageKey);}catch{}}
