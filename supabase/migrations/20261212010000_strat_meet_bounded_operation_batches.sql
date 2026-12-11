@@ -95,6 +95,10 @@ begin
         v_operation->>'operation_type',v_operation->>'object_id',v_operation->'payload'
       );
     end if;
+    v_ack := v_ack || jsonb_build_object(
+      'accepted_at',(select accepted_at from public.strat_meet_operations
+        where session_id=p_session_id and op_id=(v_operation->>'op_id')::uuid)
+    );
     v_results := v_results || jsonb_build_array(v_ack);
   end loop;
 
