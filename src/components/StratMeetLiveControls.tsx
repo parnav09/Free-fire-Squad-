@@ -67,7 +67,6 @@ export default function StratMeetLiveControls(props: Props) {
   const [boardEditAllowed,setBoardEditAllowed]=useState(false);
   const [toolAccessBusy,setToolAccessBusy]=useState(false);
   const [ephemeralEvents,setEphemeralEvents]=useState<StratMeetEphemeralEvent[]>([]);
-  const lastEphemeralPublishRef=useRef(0);
   const lastPreviewPublishRef=useRef(0);
   const lastObjectPreviewPublishRef=useRef(0);
   const lastCursorPublishAtRef=useRef(0);
@@ -593,7 +592,7 @@ export default function StratMeetLiveControls(props: Props) {
       setEphemeralEvents(current=>{
         const previous=current.find(row=>row.actor_id===event.actor_id&&row.event_type==="cursor");
         if(event.event_type==="cursor"&&previous&&Date.parse(previous.sent_at)>Date.parse(event.sent_at)){
-          incrementStratMeetCounter("cursor_stale_events_dropped");return current;
+          return current;
         }
         return [...current.filter(row=>row.actor_id!==event.actor_id),event].slice(-12);
       });
