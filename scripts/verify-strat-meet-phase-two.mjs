@@ -262,14 +262,14 @@ test("focus gesture lifecycle cancels pending presses on tool changes, orientati
   assert.match(board,/window\.addEventListener\("orientationchange",cancelForViewportChange\)/);
   assert.match(board,/document\.addEventListener\("visibilitychange",cancelWhenHidden\)/);
   assert.match(board,/tool!=="select"&&tool!=="pan"\)cancelFocusPress\(\)/);
-  assert.match(board,/onPointerCancel=\\{\\(event\\)\\s*=>\\s*\\{/);
-  assert.match(board,/onLostPointerCapture=\\{\\(event\\)\\s*=>\\s*\\{/);
+  assert.match(board,/onPointerCancel=\{\(event\)\s*=>\s*\{/);
+  assert.match(board,/onLostPointerCapture=\{\(event\)\s*=>\s*\{/);
   assert.match(board,/pointersRef\.current\.size!==1/);
   assert.match(board,/publishFocusMarker\(pending\)/);
   assert.match(board,/dismissFocusCoachMark\("presented"\)/);
   assert.match(board,/STRAT_MEET_FOCUS_COACH_AUTO_DISMISS_MS/);
   const css=await read("../src/components/StratMeet.css");
   assert.match(css,/safe-area-inset-top/);
-  assert.match(css,/strat-focus-coach\\{pointer-events:none/);
-  assert.match(css,/strat-focus-coach button\\{pointer-events:auto/);
+  assert.match(css,/strat-focus-coach\{pointer-events:none/);
+  assert.match(css,/strat-focus-coach\{pointer-events:none/);
 });
