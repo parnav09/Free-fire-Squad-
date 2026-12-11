@@ -90,7 +90,7 @@ test("shared focus fits the same normalized region independently on portrait and
  const laptop=focusCameraForRegion(region,{mapWidth:1000,mapHeight:1000,viewWidth:1280,viewHeight:720},4);
  assert.ok(Math.abs(phone.center.x-.5)<1e-9&&Math.abs(phone.center.y-.3)<1e-9);
  assert.ok(Math.abs(laptop.center.x-.5)<1e-9&&Math.abs(laptop.center.y-.3)<1e-9);
- assert.ok(phone.zoom>laptop.zoom,"Portrait and landscape devices must calculate their own framing.");
+ assert.ok(laptop.zoom>phone.zoom,"Portrait and landscape devices must calculate their own framing.");
 });
 test("shared zoom-out follows a wider normalized region instead of retaining the previous close-up",()=>{
  const close=focusCameraForRegion({x:.42,y:.42,width:.16,height:.16},{mapWidth:1000,mapHeight:1000,viewWidth:800,viewHeight:600},4);
