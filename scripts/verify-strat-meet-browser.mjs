@@ -339,7 +339,7 @@ try {
     const stage=document.querySelector(".strat-map-stage");
     if(!stage)return "missing-stage";
     const bounds=stage.getBoundingClientRect(),x=bounds.left+bounds.width*.45,y=bounds.top+bounds.height*.45;
-    const send=(type,pointerId)=>stage.dispatchEvent(new PointerEvent(type,{bubbles:true,cancelable:true,pointerId,pointerType:"mouse",button:0,clientX:x,clientY:y,shiftKey:true}));
+    const send=(type,pointerId)=>stage.dispatchEvent(new PointerEvent(type,{bubbles:true,cancelable:true,pointerId,pointerType:"mouse",button:0,clientX:x+(type==="pointermove"?24:0),clientY:y+(type==="pointermove"?18:0),shiftKey:true}));
     send("pointerdown",71);
     send("pointermove",71);
     const visible=!!document.querySelector(".strat-selection-lasso");
@@ -353,7 +353,7 @@ try {
     const stage=document.querySelector(".strat-map-stage");
     if(!stage)return "missing-stage";
     const bounds=stage.getBoundingClientRect(),x=bounds.left+bounds.width*.46,y=bounds.top+bounds.height*.46;
-    const send=(type)=>stage.dispatchEvent(new PointerEvent(type,{bubbles:true,cancelable:true,pointerId:72,pointerType:"mouse",button:0,clientX:x,clientY:y,shiftKey:true}));
+    const send=(type)=>stage.dispatchEvent(new PointerEvent(type,{bubbles:true,cancelable:true,pointerId:72,pointerType:"mouse",button:0,clientX:x+(type==="pointermove"?24:0),clientY:y+(type==="pointermove"?18:0),shiftKey:true}));
     send("pointerdown");send("pointermove");
     const visible=!!document.querySelector(".strat-selection-lasso");
     send("lostpointercapture");
