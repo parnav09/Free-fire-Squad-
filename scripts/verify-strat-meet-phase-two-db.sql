@@ -4,13 +4,16 @@ INSERT INTO auth.users(id) VALUES
  ('10000000-0000-0000-0000-000000000001'),
  ('10000000-0000-0000-0000-000000000002'),
  ('10000000-0000-0000-0000-000000000003'),
- ('10000000-0000-0000-0000-000000000004');
+ ('10000000-0000-0000-0000-000000000004'),
+ ('10000000-0000-0000-0000-000000000005');
 INSERT INTO public.teams(id,owner_id)
 VALUES ('20000000-0000-0000-0000-000000000001','10000000-0000-0000-0000-000000000001');
 INSERT INTO public.team_members(team_id,user_id,status,display_name,player_number)
 VALUES
  ('20000000-0000-0000-0000-000000000001','10000000-0000-0000-0000-000000000002','active','Assigned IGL',4),
- ('20000000-0000-0000-0000-000000000001','10000000-0000-0000-0000-000000000003','active','Viewer',2);
+ ('20000000-0000-0000-0000-000000000001','10000000-0000-0000-0000-000000000003','active','Viewer',2),
+ ('20000000-0000-0000-0000-000000000001','10000000-0000-0000-0000-000000000004','active','Player Four',3),
+ ('20000000-0000-0000-0000-000000000001','10000000-0000-0000-0000-000000000005','active','Player Five',1);
 INSERT INTO public.team_settings(team_id,setting_key,setting_value)
 VALUES ('20000000-0000-0000-0000-000000000001','igl_user_id',to_jsonb('10000000-0000-0000-0000-000000000002'::text));
 
@@ -115,6 +118,25 @@ BEGIN
   RAISE EXCEPTION 'out-of-bounds focus region unexpectedly accepted';
  EXCEPTION WHEN invalid_parameter_value THEN NULL;
  END;
+END $verify$;
+
+-- An explicitly granted active player may publish normalized shared focus.
+SELECT public.strat_meet_set_tool_access(current_setting('test.session_id')::uuid,'10000000-0000-0000-0000-000000000004'::uuid,true);
+SELECT set_config('request.jwt.claim.sub','10000000-0000-0000-0000-000000000004',false);
+SELECT public.strat_meet_commit_focus(
+ current_setting('test.session_id')::uuid,
+ jsonb_build_object('actor_id',auth.uid()::text,'intent','settled-camera','region',jsonb_build_object('x',0.3,'y',0.2,'width',0.35,'height',0.4),'sent_at',now()),
+ 3
+);
+SELECT set_config('request.jwt.claim.sub','10000000-0000-0000-0000-000000000001',false);
+DO $verify$
+DECLARE v_state public.strat_meet_live_state;
+BEGIN
+ SELECT * INTO v_state FROM public.strat_meet_live_state WHERE session_id=current_setting('test.session_id')::uuid;
+ IF v_state.focus_sequence_number<>3 OR v_state.focus_state->>'actor_id'<>'10000000-0000-0000-0000-000000000004'
+   OR v_state.focus_state->'region'->>'x'<>'0.3' THEN
+  RAISE EXCEPTION 'granted editor could not publish the authoritative shared focus state';
+ END IF;
 END $verify$;
 
 -- Unsupported maps and malformed snapshots must be rejected.
