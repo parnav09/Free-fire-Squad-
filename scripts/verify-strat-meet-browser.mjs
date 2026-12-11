@@ -174,8 +174,19 @@ try {
   const textInput=desktop.locator("#strat-text");
   await textInput.fill("North Hold\nFallback Route");
   await desktop.waitForFunction(()=>document.querySelector("#strat-text")?.value==="North Hold\nFallback Route");
-  box = await stage.boundingBox();
-  await desktop.mouse.click(box.x + box.width * 0.62, box.y + box.height * 0.58);
+  const textStageBox=await stage.boundingBox(),textViewportBox=await viewport.boundingBox();
+  assert.ok(textStageBox&&textViewportBox);
+  const textVisible={left:Math.max(textStageBox.x,textViewportBox.x),top:Math.max(textStageBox.y,textViewportBox.y),right:Math.min(textStageBox.x+textStageBox.width,textViewportBox.x+textViewportBox.width),bottom:Math.min(textStageBox.y+textStageBox.height,textViewportBox.y+textViewportBox.height)};
+  const textCanvasPoint=await desktop.evaluate(({left,top,right,bottom})=>{
+    const stage=document.querySelector(".strat-map-stage"),image=stage?.querySelector("img");
+    for(const [fx,fy] of [[.18,.18],[.82,.18],[.18,.82],[.82,.82],[.5,.15],[.15,.5]]){
+      const x=left+(right-left)*fx,y=top+(bottom-top)*fy,target=document.elementFromPoint(x,y);
+      if(target===stage||target===image)return{x,y};
+    }
+    return null;
+  },textVisible);
+  assert.ok(textCanvasPoint,"The browser test must choose an unobstructed text-placement canvas point.");
+  await desktop.mouse.click(textCanvasPoint.x,textCanvasPoint.y);
   await desktop.waitForFunction(()=>document.querySelectorAll(".strat-text-marker").length===1);
   assert.equal(await desktop.locator(".strat-text-marker").count(), 1, await desktop.locator(".strat-status").textContent());
   const multilineMarker = desktop.locator(".strat-text-marker").first();
