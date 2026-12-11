@@ -219,3 +219,14 @@ test("authorized presenter transient focus previews drive follower framing witho
  assert.match(ui,/if\(followPaused&&!force\)return/);
  assert.match(ui,/cancelAnimationFrame\(followAnimationRef\.current\)/);
 });
+
+test("selected polygons expose draggable vertex handles and add/remove vertex controls",async()=>{
+ const ui=await read("../src/components/StratMeet.tsx");
+ const css=await read("../src/components/StratMeet.css");
+ assert.match(ui,/vertexDragRef/);
+ assert.match(ui,/className="strat-polygon-vertex"/);
+ assert.match(ui,/Remove vertex/);
+ assert.match(ui,/Add vertex/);
+ assert.match(ui,/vertexDragRef\.current\?\.pointerId===event\.pointerId/);
+ assert.match(css,/\.strat-polygon-vertex/);
+});

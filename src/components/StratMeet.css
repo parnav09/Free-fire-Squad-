@@ -650,3 +650,5 @@ button.strat-mode-card:hover { border-color: rgba(112,216,237,.62); transform: t
 .strat-live-pointer-dismiss{position:absolute;right:-8px;top:-8px;width:22px;height:22px;border:1px solid currentColor;border-radius:50%;background:#080b12;color:inherit;font:700 15px/1 sans-serif;display:grid;place-items:center;cursor:pointer;pointer-events:auto;}
 .strat-focus-coach{pointer-events:none;}
 .strat-focus-coach button{pointer-events:auto;}
+
+.strat-polygon-vertex{fill:#f4fbff;stroke:#72d8ee;stroke-width:3;vector-effect:non-scaling-stroke;cursor:grab;pointer-events:all;touch-action:none;}.strat-polygon-vertex:active{cursor:grabbing;}

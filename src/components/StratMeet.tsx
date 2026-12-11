@@ -178,7 +178,8 @@ export default function StratMeet({ teamId, userId, members, canEdit, isOwner, a
   useEffect(()=>()=>{if(focusPressTimerRef.current)window.clearTimeout(focusPressTimerRef.current);},[]);
 
   const [drag, setDrag] = useState<{ id: string; pointerId: number } | null>(null);
-  const dragRef = useRef<{ pointerId:number; startClientX:number; startClientY:number; ids:string[]; before:Annotation[]; startItems:Annotation[]; moved:boolean } | null>(null);
+
+  const vertexDragRef=useRef<{pointerId:number;objectId:string;vertexIndex:number;before:Annotation[];moved:boolean}|null>(null);  const dragRef = useRef<{ pointerId:number; startClientX:number; startClientY:number; ids:string[]; before:Annotation[]; startItems:Annotation[]; moved:boolean } | null>(null);
   const clipboardRef = useRef<Annotation[]>([]);
   const panRef = useRef<{ pointerId: number; x: number; y: number; offsetX: number; offsetY: number } | null>(null);
   const pointersRef = useRef(new Map<number, { x: number; y: number }>());
@@ -1169,6 +1170,18 @@ export default function StratMeet({ teamId, userId, members, canEdit, isOwner, a
                 if (event.target === event.currentTarget || event.target === imageRef.current) addAnnotation(event);
               }}
               onPointerMove={(event) => {
+                const vertexDrag=vertexDragRef.current;
+                if(vertexDrag?.pointerId===event.pointerId){
+                  const bounds=stageRef.current?.getBoundingClientRect();
+                  const item=annotationsRef.current.find(row=>row.id===vertexDrag.objectId);
+                  if(bounds&&bounds.width>0&&bounds.height>0&&item?.points?.[vertexDrag.vertexIndex]){
+                    const screenX=clamp((event.clientX-bounds.left)/bounds.width,0,1),screenY=clamp((event.clientY-bounds.top)/bounds.height,0,1);
+                    const radians=-(Number(item.rotation??0)*Math.PI/180),dx=screenX-item.x,dy=screenY-item.y;
+                    const point={x:clamp(item.x+dx*Math.cos(radians)-dy*Math.sin(radians),0,1),y:clamp(item.y+dx*Math.sin(radians)+dy*Math.cos(radians),0,1)};
+                    setAnnotations(current=>{const next=current.map(row=>row.id===vertexDrag.objectId?{...row,points:(row.points??[]).map((p,index)=>index===vertexDrag.vertexIndex?point:p)}:row);if(!vertexDrag.moved){undoStackRef.current=[...undoStackRef.current.slice(-39),{before:vertexDrag.before,after:next}];redoStackRef.current=[];vertexDrag.moved=true;}else{const previous=undoStackRef.current.at(-1);if(previous)undoStackRef.current[undoStackRef.current.length-1]={...previous,after:next};}annotationsRef.current=next;return next;});
+                  }
+                  return;
+                }
                 if(eraserPointerRef.current===event.pointerId){
                   const bounds=stageRef.current?.getBoundingClientRect();
                   if(bounds&&bounds.width>0&&bounds.height>0){
@@ -1228,6 +1241,7 @@ export default function StratMeet({ teamId, userId, members, canEdit, isOwner, a
                 }
               }}
               onPointerUp={(event) => {
+                if(vertexDragRef.current?.pointerId===event.pointerId){vertexDragRef.current=null;return;}
                 if(focusPressStartRef.current?.pointerId===event.pointerId){focusPressStartRef.current=null;if(focusPressTimerRef.current)window.clearTimeout(focusPressTimerRef.current);focusPressTimerRef.current=undefined;}
                 if(eraserPointerRef.current===event.pointerId){
                   const path=[...eraserPointsRef.current];
@@ -1270,6 +1284,7 @@ export default function StratMeet({ teamId, userId, members, canEdit, isOwner, a
                 if (panRef.current?.pointerId === event.pointerId) panRef.current = null;
               }}
               onPointerCancel={(event) => {
+                if(vertexDragRef.current?.pointerId===event.pointerId)vertexDragRef.current=null;
                 if(eraserPointerRef.current===event.pointerId){eraserPointerRef.current=null;eraserPointsRef.current=[];}
                 if(focusPressStartRef.current?.pointerId===event.pointerId){focusPressStartRef.current=null;if(focusPressTimerRef.current)window.clearTimeout(focusPressTimerRef.current);focusPressTimerRef.current=undefined;}
                 if(drag?.pointerId===event.pointerId)endAnnotationDrag(event.pointerId);
@@ -1280,6 +1295,7 @@ export default function StratMeet({ teamId, userId, members, canEdit, isOwner, a
                 panRef.current = null;
               }}
               onLostPointerCapture={(event) => {
+                if(vertexDragRef.current?.pointerId===event.pointerId)vertexDragRef.current=null;
                 if(eraserPointerRef.current===event.pointerId){eraserPointerRef.current=null;eraserPointsRef.current=[];}
                 if(focusPressStartRef.current?.pointerId===event.pointerId){focusPressStartRef.current=null;if(focusPressTimerRef.current)window.clearTimeout(focusPressTimerRef.current);focusPressTimerRef.current=undefined;}
                 pointersRef.current.delete(event.pointerId);
@@ -1298,6 +1314,7 @@ export default function StratMeet({ teamId, userId, members, canEdit, isOwner, a
                     item.shape==="polygon" ? <polygon points={(item.points??[]).map((point)=>String(point.x*1000)+","+String(point.y*1000)).join(" ")} fill={item.fill??"#72d8ee"} fillOpacity={item.opacity??.2} stroke={item.color??"#72d8ee"} strokeWidth={item.width??3}/> :
                     item.shape==="triangle" ? <polygon points={(()=>{const a=item.points?.[0]??{x:item.x,y:item.y},b=item.points?.[1]??a;const l=Math.min(a.x,b.x)*1000,r=Math.max(a.x,b.x)*1000,t=Math.min(a.y,b.y)*1000,bt=Math.max(a.y,b.y)*1000;return ((l+r)/2)+","+t+" "+r+","+bt+" "+l+","+bt;})()} fill={item.fill??"#72d8ee"} fillOpacity={item.opacity??.2} stroke={item.color??"#72d8ee"} strokeWidth={item.width??3}/> :
                     <ellipse cx={((item.points?.[0]?.x??item.x)+(item.points?.[1]?.x??item.x))*500} cy={((item.points?.[0]?.y??item.y)+(item.points?.[1]?.y??item.y))*500} rx={Math.max(5,Math.abs((item.points?.[1]?.x??item.x)-(item.points?.[0]?.x??item.x))*500)} ry={Math.max(5,Math.abs((item.points?.[1]?.y??item.y)-(item.points?.[0]?.y??item.y))*500)} fill={item.fill??"#72d8ee"} fillOpacity={item.opacity??.2} stroke={item.color??"#72d8ee"} strokeWidth={item.width??3}/>}
+                    {item.shape==="polygon"&&selectedId===item.id&&!item.locked&&canEditCanvas&&(item.points??[]).map((point,index)=><circle key={index} className="strat-polygon-vertex" cx={point.x*1000} cy={point.y*1000} r={8} onPointerDown={event=>{event.stopPropagation();event.preventDefault();vertexDragRef.current={pointerId:event.pointerId,objectId:item.id,vertexIndex:index,before:annotationsRef.current,moved:false};try{event.currentTarget.setPointerCapture(event.pointerId);}catch{}}}/>)}
                   </g>)}
                 </svg>
                 {annotations.filter((item)=>layerVisibility[item.layer??"Objects"]!==false&&item.kind!=="route"&&item.kind!=="draw"&&item.kind!=="shape"&&item.kind!=="zone").map((item) => (
@@ -1373,7 +1390,7 @@ export default function StratMeet({ teamId, userId, members, canEdit, isOwner, a
               {(selected.kind==="shape"||selected.kind==="zone")&&<><label>Fill color<input type="color" value={selected.fill??"#72d8ee"} onChange={(event)=>updateSelected({fill:event.target.value})}/></label><label>Fill opacity<input type="range" min=".05" max=".8" step=".05" value={selected.opacity??.2} onChange={(event)=>updateSelected({opacity:Number(event.target.value)})}/></label>{selected.kind==="zone"&&<label>Zone type<select value={selected.variant??"hold"} onChange={(event)=>updateSelected({variant:event.target.value,label:event.target.value.toUpperCase()})}>{["safe","danger","contested","hold","loot","regroup","observation","custom"].map((value)=><option key={value} value={value}>{value}</option>)}</select></label>}</>}
               <label>Line width<input type="range" min="1" max="10" value={selected.width??3} onChange={(event)=>updateSelected({width:Number(event.target.value)})}/></label>
               <label>Line style<select value={selected.dash??"solid"} onChange={(event)=>updateSelected({dash:event.target.value})}><option value="solid">Solid</option><option value="dashed">Dashed</option><option value="dotted">Dotted</option><option value="dash-dot">Dash-dot</option></select></label>
-              {selected.kind==="route"&&<>
+              {selected.kind!=="route"&&selected.shape==="polygon"&&<div className="strat-object-actions"><button type="button" disabled={(selected.points??[]).length<=3} onClick={()=>{const points=[...(selected.points??[])];if(points.length>3){points.pop();updateSelected({points});}}}>Remove vertex</button><button type="button" disabled={(selected.points??[]).length>=100} onClick={()=>{const points=[...(selected.points??[])];if(points.length<3)return;let best=0,length=-1;for(let i=0;i<points.length;i++){const next=(i+1)%points.length,d=Math.hypot(points[next].x-points[i].x,points[next].y-points[i].y);if(d>length){length=d;best=i;}}const next=(best+1)%points.length;points.splice(best+1,0,{x:(points[best].x+points[next].x)/2,y:(points[best].y+points[next].y)/2});updateSelected({points});}}>Add vertex</button><small>Drag a vertex handle on the map to reshape this polygon.</small></div>}{selected.kind==="route"&&<>
                 <label>Path variant<select value={selected.variant??"straight"} onChange={(event)=>updateSelected({variant:event.target.value})}><option value="straight">Straight</option><option value="curved">Curved</option><option value="orthogonal">Right-angle</option></select></label>
                 <label><input type="checkbox" checked={selected.arrowhead!==false} onChange={(event)=>updateSelected({arrowhead:event.target.checked})}/> Arrowhead</label>
                 <div className="strat-object-actions"><button type="button" onClick={()=>updateSelected({points:[...(selected.points??[]),{x:clamp((selected.points?.at(-1)?.x??selected.x)+.035,0,1),y:clamp((selected.points?.at(-1)?.y??selected.y)+.035,0,1)}]})}>Add waypoint</button><button type="button" onClick={()=>updateSelected({points:[...(selected.points??[])].reverse()})}>Reverse</button></div>
