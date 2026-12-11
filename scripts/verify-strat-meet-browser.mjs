@@ -51,13 +51,18 @@ try {
   assert.ok(wheelViewport);
   const wheelPoint={x:wheelViewport.x+wheelViewport.width/2,y:wheelViewport.y+wheelViewport.height/2};
   const beforeTrackpadPan=await desktop.locator(".strat-map-stage").getAttribute("style");
-  const currentOffset=await desktop.locator(".strat-map-stage").evaluate((node)=>{
-    const match=node.getAttribute("style")?.match(/translate\\(([-\\d.]+)px, ([-\\d.]+)px\\)/);
-    return match?{x:Number(match[1]),y:Number(match[2])}:{x:0,y:0};
+  const panBounds=await desktop.locator(".strat-map-stage").evaluate((node)=>{
+    const viewport=node.parentElement;
+    const matrix=new DOMMatrixReadOnly(getComputedStyle(node).transform);
+    return {
+      x:matrix.e,y:matrix.f,
+      maxX:Math.max(0,(node.clientWidth*1.2-viewport.clientWidth)/2),
+      maxY:Math.max(0,(node.clientHeight*1.2-viewport.clientHeight)/2),
+    };
   });
-  // Pick a direction that moves inward from the current clamped edge.
-  const trackpadDelta=currentOffset.y < -1 ? -180 : currentOffset.y > 1 ? 180 : 0;
-  const trackpadDeltaX=trackpadDelta===0 ? (currentOffset.x < -1 ? -180 : currentOffset.x > 1 ? 180 : 0) : 0;
+  // Pick a direction with available room, including the centered initial zoom state.
+  const trackpadDelta=panBounds.maxY>1 ? (panBounds.y < 1 ? -180 : 180) : 0;
+  const trackpadDeltaX=trackpadDelta===0&&panBounds.maxX>1 ? (panBounds.x < 1 ? -180 : 180) : 0;
   assert.ok(trackpadDelta!==0||trackpadDeltaX!==0,"Zoomed map must expose a pannable axis for this regression.");
   const trackpadPanPrevented=await desktop.evaluate(({x,y,deltaX,deltaY})=>{
     const target=document.querySelector(".strat-map-viewport");
