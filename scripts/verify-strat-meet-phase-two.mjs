@@ -24,6 +24,8 @@ test("Presenter authority is server-enforced and all mutations use restricted RP
     assert.ok(sql.includes("grant execute on function public." + rpc));
   }
   assert.ok(sql.includes("owner_only_takeover"));
+  assert.match(sql,/last_activity_at=now\(\),expires_at=now\(\)\+interval '2 hours'/);
+  assert.match(sql,/current_presenter_id=v_request\.requester_id,[\s\S]*expires_at=now\(\)\+interval '2 hours'/);
   assert.ok(sql.includes("presenter_lease_not_owned"));
   assert.ok(sql.includes("handover_request_not_available"));
   assert.ok(sql.includes("realtime.messages.extension='broadcast'"));
