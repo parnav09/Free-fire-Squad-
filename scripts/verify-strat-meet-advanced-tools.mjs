@@ -240,7 +240,7 @@ test("PNG export validates dimensions, MIME and non-zero bytes before handoff an
  assert.match(ui,/Share cancelled/);
  assert.match(ui,/download handoff started/);
  const exportStart=ui.indexOf("const exportPng");
- const exportEnd=ui.indexOf("}, [annotations, map, imageAssetUrls]);",exportStart);
+ const exportEnd=ui.indexOf("}, [annotations, map, imageAssetUrls, legendItems]);",exportStart);
  assert.ok(exportStart>=0&&exportEnd>exportStart,"The export callback boundary must be identifiable before checking shared-image behavior.");
  const exportBlock=ui.slice(exportStart,exportEnd);
  assert.match(exportBlock,/item\.asset_path\?imageAssetUrls/,"Shared images must resolve from their private asset path, not only imageData.");
@@ -549,7 +549,7 @@ test("lasso eraser removes intersecting drawing strokes only and cancels safely"
  const css=await read("../src/components/StratMeet.css");
  assert.match(ui,/const \[eraserMode,setEraserMode\]=useState<"stroke"\|"lasso">\("stroke"\)/);
  assert.match(ui,/value=\{eraserMode\} onChange=\{event=>setEraserMode/);
- assert.match(ui,/eraserMode==="lasso"&&path\.length>=3/);
+ assert.match(ui,/if\(eraserMode==="lasso"\)\{if\(path\.length>=3\)/);
  assert.match(ui,/item=>item\.kind!=="draw"\|\|item\.locked\|\|!annotationIntersectsSelection\(item,path\)/);
  assert.match(ui,/tactical objects were protected/);
  assert.match(ui,/eraserPointsRef\.current=\[\];setSelectionLasso\(\)/);
@@ -561,7 +561,7 @@ test("brush pressure is captured when supported and safely defaults for ordinary
  assert.match(ui,/pressure: event\.pressure>0\?clamp\(event\.pressure,0\.1,1\):0\.5/);
  assert.match(ui,/const averagePressure=points\.reduce/);
  assert.match(ui,/strokeWidth\*1\.8\*\(\.5\+averagePressure\)/);
- assert.match(ui,/tool==="brush"\?pressureWidth/);
+ assert.match(ui,/tool === "brush" \? pressureWidth/);
 });
 
 test("mobile context actions use a safe-area-aware touch bottom sheet",async()=>{
