@@ -165,7 +165,7 @@ test("desktop wheel zoom is opt-in and right-click opens an in-board context men
   const blur=ui.slice(ui.indexOf("const onWindowBlur"),ui.indexOf('window.addEventListener("keydown",onKeyDown)'));
   for(const token of ["focusPressTimerRef","selectionBoxRef","vertexDragRef","eraserPointerRef","setDrag(null)"])assert.ok(blur.includes(token),"Window blur must clear "+token);
   const lostStart=ui.indexOf("onLostPointerCapture={(event)");
-  const lostEnd=ui.indexOf("\\n              }}",lostStart);
+  const lostEnd=ui.indexOf(String.fromCharCode(10)+"              }}",lostStart);
   const lost=ui.slice(lostStart,lostEnd);
   assert.match(lost,/endAnnotationDrag\(event\.pointerId\)/,"Lost pointer capture must finish the active object drag.");
   assert.match(ui,/if\(dragRef\.current\?\.pointerId===event\.pointerId\)endAnnotationDrag\(event\.pointerId\)/,"Pointer cancellation must use the live drag ref.");
