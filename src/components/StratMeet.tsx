@@ -5,6 +5,7 @@ import "./StratMeet.css";
 import StratMeetLiveControls from "./StratMeetLiveControls";
 import type { StratMeetEphemeralDraft, StratMeetEphemeralEvent } from "../lib/strat-meet/realtime";
 import { duplicateTacticalObjects, eraseStrokeAlongPath, findTopmostHit, reconcileHistorySnapshot } from "../lib/strat-meet/advanced-engine";
+import { recordStratMeetMetric } from "../lib/strat-meet/performance";
 
 type Tool = "select" | "pan" | "pin" | "player" | "text" | "route" | "draw" | "highlighter" | "brush" | "arrow" | "shape" | "zone" | "marker" | "image" | "eraser";
 type AnnotationKind = "pin" | "player" | "text" | "route" | "draw" | "shape" | "zone" | "marker" | "image";
@@ -1334,6 +1335,8 @@ export default function StratMeet({ teamId, userId, members, canEdit, isOwner, a
                 // Right-click is reserved for the in-board context interaction; it must never start a pan.
                 if (event.pointerType === "mouse" && event.button === 2) { setContextMenu(null); return; }
                 if (event.pointerType === "mouse" && event.button !== 0 && event.button !== 1) return;
+                const inputFrameStartedAt=performance.now();
+                requestAnimationFrame(()=>recordStratMeetMetric("local_input_to_paint_ms",performance.now()-inputFrameStartedAt));
                 pointersRef.current.set(event.pointerId, { x: event.clientX, y: event.clientY });
                 gestureEpochByPointerRef.current.set(event.pointerId,gestureEpochRef.current);
                 try { event.currentTarget.setPointerCapture(event.pointerId); } catch { /* Browser may already own the pointer. */ }
