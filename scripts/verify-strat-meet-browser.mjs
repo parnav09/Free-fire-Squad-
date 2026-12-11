@@ -421,6 +421,13 @@ try {
   await desktop.locator('.strat-tool-rail button[title="Select and move"]').click();
   await transformPin.click();
   await desktop.waitForFunction(()=>document.querySelector(".strat-annotation-pin.is-selected")!==null);
+  const transformDebug=await desktop.evaluate(()=>({
+    selectedPins:document.querySelectorAll(".strat-annotation-pin.is-selected").length,
+    selectedObjects:document.querySelectorAll(".strat-annotation.is-selected").length,
+    selectTool:document.querySelector('.strat-tool-rail button[title="Select and move"]')?.classList.contains("active"),
+    handles:document.querySelectorAll(".strat-transform-handle-layer").length
+  }));
+  console.log("STRAT_TRANSFORM_DEBUG",JSON.stringify(transformDebug));
   const resizeHandle=desktop.locator(".strat-transform-resize-handle");
   await resizeHandle.waitFor();
   const beforeResizeStyle=await transformPin.getAttribute("style");
