@@ -289,10 +289,16 @@ test("authorized editor focus previews drive follower framing without self-follo
  assert.match(ui,/const applySharedFocus=useCallback/);
  assert.match(ui,/if\(followPaused&&!force\)return/);
  assert.match(ui,/cancelAnimationFrame\(followAnimationRef\.current\)/);
- assert.match(ui,/followTargetRef\.current=\{zoom:targetZoom,offset:targetOffset,intent:intent\?\?"settled-camera"\}/);
+ assert.match(ui,/focusCameraForRegion\(region,dimensions,maxZoom\)/,"Every follower must fit the normalized map-space region to its own viewport.");
+ assert.match(ui,/followTargetRef\.current=\{\.\.\.target,intent:intent\?\?"settled-camera"\}/);
  assert.match(ui,/if\(followAnimationRef\.current!==undefined\)return/,"New preview targets must reuse the active camera animation loop.");
- assert.match(ui,/const smoothingMs=target\.intent==="gesture"\?34:72/);
- assert.match(ui,/followCameraRef\.current=\{zoom:nextZoom,offset:nextOffset\}/);
+ assert.match(ui,/const smoothingMs=nextTarget\.intent==="gesture"\?34:72/);
+ assert.match(ui,/interpolateFocusCamera\(current,nextTarget,delta,smoothingMs\)/,"Follower motion must interpolate map-space focal position and logarithmic zoom.");
+ assert.match(ui,/focusCameraOffset\(next,dimensions\)/);
+ assert.match(ui,/followMapCenterRef\.current=next\.center/);
+ assert.match(ui,/setFollowPaused\(false\);setSharedFocus\(null\)/,"A new map must not inherit a paused or stale focus state.");
+ assert.match(ui,/window\.matchMedia\("\(prefers-reduced-motion: reduce\)"\)/);
+ assert.match(ui,/followMapCenterRef\.current=target\.center/);
 });
 test("deleting a layer safely reassigns its objects through the durable annotation operation path",async()=>{
  const ui=await read("../src/components/StratMeet.tsx");
