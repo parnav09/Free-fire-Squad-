@@ -1683,6 +1683,13 @@ export default function StratMeet({ teamId, userId, members, canEdit, isOwner, a
                     {event.event_type==="focus"&&<button type="button" className="strat-live-pointer-dismiss" aria-label={"Dismiss "+event.display_name+" focus marker"} onClick={()=>setEphemeralEvents(current=>current.filter(row=>row.event_id!==event.event_id))}>×</button>}
                   </div>;
                 })}
+                {ephemeralEvents.filter(event=>event.event_type==="object-preview"&&!!event.object_id).map(event=>{
+                  const hue=livePointerHueByActor.get(event.actor_id)??stableParticipantHue(event.actor_id||event.user_id);
+                  return <div key={event.event_id} className="strat-live-object-preview" style={{left:String(event.x*100)+"%",top:String(event.y*100)+"%",color:"hsl("+hue+" 88% 76%)",borderColor:"hsl("+hue+" 88% 68%)"}} aria-label={event.display_name+" moving "+(event.label||"object")}>
+                    <span className="strat-live-object-preview-dot"/>
+                    <span className="strat-live-object-preview-name">{event.player_number?"P"+event.player_number+" · ":""}{event.display_name} · {event.label||"Moving object"}</span>
+                  </div>;
+                })}
                 {selectionBox&&<div className="strat-selection-box" style={{left:selectionBox.left*100+"%",top:selectionBox.top*100+"%",width:(selectionBox.right-selectionBox.left)*100+"%",height:(selectionBox.bottom-selectionBox.top)*100+"%"}} aria-hidden="true"/>}
                 {selectionLasso.length>1&&<svg className="strat-selection-lasso" viewBox="0 0 1000 1000" preserveAspectRatio="none" aria-hidden="true"><polyline points={selectionLasso.map(point=>(point.x*1000)+","+(point.y*1000)).join(" ")} fill="none" stroke="rgba(114,216,238,.95)" strokeWidth="2.5" strokeDasharray="7 5" vectorEffect="non-scaling-stroke"/></svg>}
                 {focusCoachMarkVisible&&<div className="strat-focus-coach"><strong>Quick focus</strong><span>Press and hold the map to share a focus point with your team.</span><button type="button" onClick={()=>dismissFocusCoachMark("dismissed")}>Skip</button></div>}
