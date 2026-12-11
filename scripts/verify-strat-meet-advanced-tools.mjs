@@ -310,11 +310,11 @@ test("authorized editor focus previews drive follower framing without self-follo
  assert.match(ui,/const applySharedFocus=useCallback/);
  assert.match(ui,/if\(followPaused&&!force\)return/);
  assert.match(ui,/cancelAnimationFrame\(followAnimationRef\.current\)/);
- assert.match(ui,/focusCameraForRegion\(region,dimensions,maxZoom\)/,"Every follower must fit the normalized map-space region to its own viewport.");
+ assert.match(ui,/focusCameraForRegion\(region,dimensions,maxZoomRef\.current\)/,"Every follower must fit the normalized map-space region to its own viewport.");
  assert.match(ui,/followTargetRef\.current=\{region,intent:intent\?\?"settled-camera"\}/);
  assert.match(ui,/if\(followAnimationRef\.current!==undefined\)return/,"New preview targets must reuse the active camera animation loop.");
  assert.match(ui,/const smoothingMs=nextTarget\.intent==="gesture"\?34:72/);
- assert.match(ui,/focusCameraForRegion\(nextTarget\.region,activeDimensions,maxZoom\)/,"Viewport resize must recompute the target fit on the current device.");
+ assert.match(ui,/focusCameraForRegion\(nextTarget\.region,activeDimensions,maxZoomRef\.current\)/,"Viewport resize must recompute the target fit on the current device.");
  assert.match(ui,/interpolateFocusCamera\(current,targetCamera,delta,smoothingMs\)/,"Follower motion must interpolate map-space focal position and logarithmic zoom.");
  assert.match(ui,/focusCameraOffset\(next,activeDimensions\)/);
  assert.match(ui,/followMapCenterRef\.current=next\.center/);
