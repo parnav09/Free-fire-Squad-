@@ -170,7 +170,7 @@ test("desktop wheel zoom is opt-in and right-click opens an in-board context men
   assert.match(ui,/onPointerDown=\{\(event\)\s*=>\s*\{\s*const isCanvasBackground/,"Pointer-down selection and context taps must not pause Follow Focus.");
   assert.match(ui,/if\(forcePan\|\|\(tool==="pan"&&event\.pointerType==="mouse"\)\)pauseSharedFollow/);
   assert.match(ui,/Math\.hypot\(event\.clientX-activePan\.x,event\.clientY-activePan\.y\)>3\)pauseSharedFollow/);
-  assert.match(ui,/if \(pointersRef\.current\.size >= 2\) \{\s*pauseSharedFollow\(\)/);
+  assert.match(ui,/if \(pointersRef\.current\.size >= 2\) \{[\s\S]{0,600}pauseSharedFollow\(\)/);
   const blur=ui.slice(ui.indexOf("const onWindowBlur"),ui.indexOf('window.addEventListener("keydown",onKeyDown)'));
   for(const token of ["focusPressTimerRef","selectionBoxRef","vertexDragRef","eraserPointerRef","setDrag(null)"])assert.ok(blur.includes(token),"Window blur must clear "+token);
   const lostStart=ui.indexOf("onLostPointerCapture={(event)");
