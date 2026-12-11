@@ -404,6 +404,7 @@ try {
   await desktop.mouse.move(switchStage.x+switchStage.width*.9,switchStage.y+switchStage.height*.12);
   await desktop.mouse.down();
   await desktop.keyboard.press("r");
+  await desktop.waitForFunction(()=>document.querySelector('.strat-tool-rail button[title="Draw route"]')?.classList.contains("active"));
   await desktop.mouse.up();
   assert.equal(await desktop.getByRole("button",{name:"Finish route"}).count(),0,"A pointer-down that began in Pin mode must not create a route point after switching tools.");
   assert.doesNotMatch(await desktop.locator(".strat-status").textContent(),/Route start set/,"Tool changes must cancel, not reinterpret, an in-flight canvas gesture.");
