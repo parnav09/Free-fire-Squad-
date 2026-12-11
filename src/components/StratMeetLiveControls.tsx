@@ -574,7 +574,7 @@ export default function StratMeetLiveControls(props: Props) {
             try{
               const state=await commitStratMeetFocus(pending.client,pending.sessionId,focus,nextSequence);
               const stateFocus=state.focus_state;
-              const samePayload=stateFocus?.actor_id===pending.actorId&&stateFocus.sent_at===focus.sent_at
+              const samePayload=!!stateFocus&&stateFocus.actor_id===pending.actorId&&stateFocus.sent_at===focus.sent_at
                 &&stateFocus.region.x===pending.region.x&&stateFocus.region.y===pending.region.y
                 &&stateFocus.region.width===pending.region.width&&stateFocus.region.height===pending.region.height;
               const acceptedSequence=Number(state.focus_sequence_number)||0;
