@@ -377,9 +377,13 @@ export default function StratMeetLiveControls(props: Props) {
               for(let index=0;index<batchItems.length;index++){
                 const op=batchItems[index].operation,ack=acknowledgements[index];
                 if(ack.duplicate)continue;
-                const eventOperation:StratMeetOperation={session_id:sessionId,operation_sequence:ack.operation_sequence,op_id:ack.op_id,actor_id:userId,client_id:op.client_id,client_sequence:op.client_sequence,board_generation:ack.board_generation,schema_version:1,operation_type:op.operation_type,object_id:op.object_id,object_revision:ack.object_revision,payload:op.payload,accepted_at:new Date().toISOString()};
-                try{await broadcastStratMeetOperation(channelRef.current,{session_id:sessionId,event_id:crypto.randomUUID(),actor_id:userId,event_type:"operation",operation:eventOperation,sent_at:new Date().toISOString()});}
-                catch{setNotice("Edits saved to the operation journal. A live notice was delayed; connected clients will recover on refresh.");}
+                const eventOperation:StratMeetOperation={session_id:sessionId,operation_sequence:ack.operation_sequence,op_id:ack.op_id,actor_id:userId,client_id:op.client_id,client_sequence:op.client_sequence,board_generation:ack.board_generation,schema_version:1,operation_type:op.operation_type,object_id:op.object_id,object_revision:ack.object_revision,payload:op.payload,accepted_at:ack.accepted_at??new Date().toISOString()};
+                try{
+                  const broadcastEvent={session_id:sessionId,event_id:crypto.randomUUID(),actor_id:userId,event_type:"operation" as const,operation:eventOperation,sent_at:new Date().toISOString()};
+                  await broadcastStratMeetOperation(channelRef.current,broadcastEvent);
+                  incrementStratMeetCounter("durable_operation_broadcasts");
+                  incrementStratMeetCounter("durable_operation_broadcast_payload_bytes",new TextEncoder().encode(JSON.stringify(broadcastEvent)).length);
+                }catch{setNotice("Edits saved to the operation journal. A live notice was delayed; connected clients will recover on refresh.");}
               }
             }
           }catch(error){
@@ -421,7 +425,12 @@ export default function StratMeetLiveControls(props: Props) {
         const confirmed=await sync();if(!confirmed||confirmed.lastSequence<ack.operation_sequence)throw new Error("history_operation_not_replayed");
         const rows=await loadStratMeetOperations(client,sessionId,ack.operation_sequence-1,1,ack.board_generation);
         const operation=rows.find(row=>row.operation_sequence===ack.operation_sequence);
-        if(operation&&channelRef.current&&connectionRef.current==="online")await broadcastStratMeetOperation(channelRef.current,{session_id:sessionId,event_id:crypto.randomUUID(),actor_id:userId,event_type:"operation",operation,sent_at:new Date().toISOString()});
+        if(operation&&channelRef.current&&connectionRef.current==="online"){
+           const broadcastEvent={session_id:sessionId,event_id:crypto.randomUUID(),actor_id:userId,event_type:"operation" as const,operation,sent_at:new Date().toISOString()};
+           await broadcastStratMeetOperation(channelRef.current,broadcastEvent);
+           incrementStratMeetCounter("durable_operation_broadcasts");
+           incrementStratMeetCounter("durable_operation_broadcast_payload_bytes",new TextEncoder().encode(JSON.stringify(broadcastEvent)).length);
+         }
         setHistoryStatus(await loadStratMeetHistoryStatus(client,sessionId));
         setNotice(action==="undo"?"Undo accepted and synced to the shared board.":"Redo accepted and synced to the shared board.");
       }catch(error){
@@ -455,7 +464,14 @@ export default function StratMeetLiveControls(props: Props) {
     },(event)=>{
       const receivedAt=performance.now();
       incrementStratMeetCounter("realtime_operation_payload_bytes",new TextEncoder().encode(JSON.stringify(event.operation)).length);
-      void sync().then(()=>{recordStratMeetMetric("remote_event_to_projection_ms",performance.now()-receivedAt);void drain();}).catch(error=>{setOperationConflict(true);setNotice(error instanceof Error?error.message:"Operation event recovery failed; editing paused until recovery.");});
+      const acceptedAt=Date.parse(event.operation.accepted_at);
+      void sync().then(()=>{
+        requestAnimationFrame(()=>{
+          recordStratMeetMetric("remote_event_to_projection_ms",performance.now()-receivedAt);
+          if(Number.isFinite(acceptedAt))recordStratMeetMetric("server_accepted_to_remote_projection_ms",Math.max(0,Date.now()-acceptedAt));
+        });
+        void drain();
+      }).catch(error=>{setOperationConflict(true);setNotice(error instanceof Error?error.message:"Operation event recovery failed; editing paused until recovery.");});
     },(event:StratMeetEphemeralEvent)=>{
       if(event.actor_id===userId)return;
       // The private session channel's Realtime INSERT policy already enforces Owner/IGL/Tool Access authorization; focus is not presenter-exclusive.
