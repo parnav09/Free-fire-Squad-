@@ -423,9 +423,10 @@ export function createStratMeetChannel(
       channel.on("broadcast",{event:channelEvent},({payload})=>{
         const event=payload as StratMeetEphemeralEvent;
         const expiry=Date.parse(event?.expires_at??"");
+        const expectedEvent=event?.event_type==="cursor"?"board_cursor":event?.event_type==="focus"?"board_focus":event?.event_type==="object-preview"?"board_object_preview":event?.event_type==="preview"?"board_preview":"";
         if(event?.session_id!==sessionId||!event.event_id||!event.actor_id||!event.user_id||
-          !["cursor","focus","preview","object-preview"].includes(event.event_type)||
-          (event.event_type==="object-preview"&&(typeof event.object_id!=="string"||typeof event.label!=="string"))||
+          !["cursor","focus","preview","object-preview"].includes(event.event_type)||expectedEvent!==channelEvent||
+          (event.event_type==="object-preview"&&(typeof event.object_id!=="string"||event.object_id.length>128||typeof event.label!=="string"||event.label.length>80))||
           !Number.isFinite(event.x)||!Number.isFinite(event.y)||event.x<0||event.x>1||event.y<0||event.y>1||
           !Number.isFinite(expiry)||expiry<=Date.now())return;
         if(event.region&&(![event.region.x,event.region.y,event.region.width,event.region.height].every(Number.isFinite)||
@@ -479,5 +480,5 @@ export async function broadcastStratMeetAccessChange(channel:RealtimeChannel,eve
 export async function broadcastStratMeetEphemeral(channel:RealtimeChannel,event:StratMeetEphemeralEvent){
   const channelEvent=event.event_type==="cursor"?"board_cursor":event.event_type==="focus"?"board_focus":event.event_type==="object-preview"?"board_object_preview":"board_preview";
   const status=await channel.send({type:"broadcast",event:channelEvent,payload:event});
-  if(status!=="ok")throw new Error("Live focus signal could not be sent.");
+  if(status!=="ok")throw new Error("Live collaboration signal could not be sent.");
 }
