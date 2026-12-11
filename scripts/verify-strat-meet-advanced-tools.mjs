@@ -531,3 +531,15 @@ test("semantic tactical legend is collaborative, editable, visible on-board and 
  assert.match(css,/\.strat-map-legend/);
  assert.match(css,/\.strat-legend-manager/);
 });
+
+test("overlapping tactical zones produce a visible warning and highlighted geometry",async()=>{
+ const ui=await read("../src/components/StratMeet.tsx");
+ const engine=await read("../src/lib/strat-meet/advanced-engine.ts");
+ const css=await read("../src/components/StratMeet.css");
+ assert.match(engine,/export function detectZoneOverlaps/);
+ assert.match(ui,/detectZoneOverlaps\(annotations\.filter\(item=>item\.kind==="zone"&&item\.visible!==false\)/);
+ assert.match(ui,/overlappingZoneIds\.has\(item\.id\)/);
+ assert.match(ui,/Zone overlap warning/);
+ assert.match(ui,/className="strat-zone-overlap-warning"/);
+ assert.match(css,/\.strat-annotation-layer g\.is-overlapping/);
+});
