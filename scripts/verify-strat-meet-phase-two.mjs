@@ -2,6 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import { normalizeStratMeetPointer } from "../src/lib/strat-meet/realtime.ts";
+import { canStartStratMeetFocusMarker, getStratMeetFocusCoachStorageKey, hasStratMeetFocusLongPressElapsed, normalizeStratMeetFocusPoint, shouldCancelStratMeetFocusPress, shouldShowStratMeetFocusCoach, STRAT_MEET_FOCUS_COACH_AUTO_DISMISS_MS, STRAT_MEET_FOCUS_LONG_PRESS_MS, STRAT_MEET_FOCUS_MOVE_CANCEL_PX } from "../src/lib/strat-meet/focus-marker.ts";
 const read = (path) => readFile(new URL(path, import.meta.url), "utf8");
 
 test("Phase 2 migration creates isolated, RLS-protected live collaboration records", async () => {
@@ -224,4 +225,47 @@ test("normalized desktop cursor coordinates are accurate, bounded and reject inv
   assert.deepEqual(normalizeStratMeetPointer(400, 200, { left: 100, top: 50, width: 200, height: 100 }), { x: 1, y: 1 });
   assert.equal(normalizeStratMeetPointer(100, 50, { left: 100, top: 50, width: 0, height: 100 }), null);
   assert.equal(normalizeStratMeetPointer(Number.NaN, 50, { left: 100, top: 50, width: 200, height: 100 }), null);
+});
+
+test("Android focus marker requires an eligible single-touch background gesture and editor access", () => {
+  const base = { pointerType:"touch", button:0, pointerCount:1, tool:"select", liveMeetingActive:true, canEditCanvas:true, isCanvasBackground:true };
+  assert.equal(canStartStratMeetFocusMarker(base), true);
+  assert.equal(canStartStratMeetFocusMarker({...base,tool:"pan"}), true);
+  for (const patch of [{pointerType:"mouse"},{button:2},{pointerCount:2},{tool:"draw"},{tool:"route"},{liveMeetingActive:false},{canEditCanvas:false},{isCanvasBackground:false}]) assert.equal(canStartStratMeetFocusMarker({...base,...patch}), false);
+});
+test("Android focus marker uses a 450ms long press, normalized map coordinates and a 10px movement cancel boundary", () => {
+  assert.equal(STRAT_MEET_FOCUS_LONG_PRESS_MS,450);
+  assert.equal(STRAT_MEET_FOCUS_MOVE_CANCEL_PX,10);
+  assert.equal(hasStratMeetFocusLongPressElapsed(100,549),false);
+  assert.equal(hasStratMeetFocusLongPressElapsed(100,550),true);
+  assert.deepEqual(normalizeStratMeetFocusPoint(200,100,{left:100,top:50,width:200,height:100}),{x:.5,y:.5});
+  assert.deepEqual(normalizeStratMeetFocusPoint(50,25,{left:100,top:50,width:200,height:100}),{x:0,y:0});
+  assert.equal(normalizeStratMeetFocusPoint(100,50,{left:0,top:0,width:0,height:100}),null);
+  const press={pointerId:7,x:100,y:100,mapX:.5,mapY:.5,startedAt:0};
+  assert.equal(shouldCancelStratMeetFocusPress(press,7,110,100),false);
+  assert.equal(shouldCancelStratMeetFocusPress(press,7,110.1,100),true);
+  assert.equal(shouldCancelStratMeetFocusPress(press,8,500,500),false);
+});
+test("first-use focus coach mark appears only for touch editors and is persisted once per user", () => {
+  assert.equal(STRAT_MEET_FOCUS_COACH_AUTO_DISMISS_MS,5000);
+  const eligible={liveMeetingActive:true,canEditBoard:true,coarsePointer:true,storedValue:null};
+  assert.equal(shouldShowStratMeetFocusCoach(eligible),true);
+  assert.equal(shouldShowStratMeetFocusCoach({...eligible,canEditBoard:false}),false);
+  assert.equal(shouldShowStratMeetFocusCoach({...eligible,liveMeetingActive:false}),false);
+  assert.equal(shouldShowStratMeetFocusCoach({...eligible,coarsePointer:false}),false);
+  assert.equal(shouldShowStratMeetFocusCoach({...eligible,storedValue:"dismissed"}),false);
+  assert.equal(getStratMeetFocusCoachStorageKey("user-a"),"squad-os:strat-meet:focus-coach:v1:user-a");
+  assert.notEqual(getStratMeetFocusCoachStorageKey("user-a"),getStratMeetFocusCoachStorageKey("user-b"));
+});
+test("focus gesture lifecycle cancels pending presses on tool changes, orientation, visibility and pointer loss", async () => {
+  const board=await read("../src/components/StratMeet.tsx");
+  assert.match(board,/window\.addEventListener\("orientationchange",cancelForViewportChange\)/);
+  assert.match(board,/document\.addEventListener\("visibilitychange",cancelWhenHidden\)/);
+  assert.match(board,/tool!=="select"&&tool!=="pan"\)cancelFocusPress\(\)/);
+  assert.match(board,/onPointerCancel=\{\(event\)=>\{/);
+  assert.match(board,/onLostPointerCapture=\{\(event\)=>\{/);
+  assert.match(board,/pointersRef\.current\.size!==1/);
+  assert.match(board,/publishFocusMarker\(pending\)/);
+  assert.match(board,/dismissFocusCoachMark\("presented"\)/);
+  assert.match(board,/STRAT_MEET_FOCUS_COACH_AUTO_DISMISS_MS/);
 });

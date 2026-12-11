@@ -7,6 +7,7 @@ import StratMeetLiveControls from "./StratMeetLiveControls";
 import { normalizeStratMeetPointer, type StratMeetEphemeralDraft, type StratMeetEphemeralEvent, type StratMeetSession } from "../lib/strat-meet/realtime";
 import { TACTICAL_LEGEND_DEFAULTS, detectZoneOverlaps, duplicateTacticalObjects, eraseStrokeAlongPath, findTopmostHit, reconcileHistorySnapshot, focusCameraForRegion, interpolateFocusCamera, focusCameraOffset, type TacticalLegendItem, type TacticalObject, type TacticalPoint } from "../lib/strat-meet/advanced-engine";
 import { recordStratMeetMetric } from "../lib/strat-meet/performance";
+import { canStartStratMeetFocusMarker, getStratMeetFocusCoachStorageKey, hasStratMeetFocusLongPressElapsed, normalizeStratMeetFocusPoint, shouldCancelStratMeetFocusPress, shouldShowStratMeetFocusCoach, STRAT_MEET_FOCUS_COACH_AUTO_DISMISS_MS, STRAT_MEET_FOCUS_LONG_PRESS_MS, type FocusMarkerPress } from "../lib/strat-meet/focus-marker";
 
 type Tool = "select" | "pan" | "pin" | "player" | "text" | "route" | "draw" | "highlighter" | "brush" | "arrow" | "shape" | "zone" | "marker" | "image" | "eraser";
 type AnnotationKind = "pin" | "player" | "text" | "route" | "draw" | "shape" | "zone" | "marker" | "image";
@@ -279,34 +280,59 @@ export default function StratMeet({ teamId, userId, members, canEdit, isOwner, a
   const [focusCoachMarkVisible,setFocusCoachMarkVisible]=useState(false);
   const focusCoachKeyRef=useRef("");
   const focusCoachTimerRef=useRef<number|undefined>(undefined);
+  const focusCoachShownRef=useRef(false);
   const focusPressTimerRef=useRef<number|undefined>(undefined);
-  const focusPressStartRef=useRef<{pointerId:number;x:number;y:number;mapX:number;mapY:number}|null>(null);
+  const focusPressStartRef=useRef<FocusMarkerPress|null>(null);
   const canEditCanvas = !isArchivedPreview && (canEdit || (liveMeetingActive && canEditLiveBoard)) && (!liveMeetingActive || (canEditLiveBoard && liveMapMatches));
   const handleStratMeetBoardAccessState = useCallback((active: boolean, editor: boolean, mapMatches: boolean) => { setLiveMeetingActive(active); setCanEditLiveBoard(editor); setLiveMapMatches(mapMatches); if(active){setEndedBoard(null);setEndedBoardDismissedId(null);} }, []);
-  const dismissFocusCoachMark=useCallback((result:"completed"|"dismissed"="dismissed")=>{
+  const dismissFocusCoachMark=useCallback((result:"completed"|"dismissed"|"presented"="dismissed")=>{
     const key=focusCoachKeyRef.current;
-    if(focusCoachTimerRef.current)window.clearTimeout(focusCoachTimerRef.current);
+    if(focusCoachTimerRef.current!==undefined)window.clearTimeout(focusCoachTimerRef.current);
     focusCoachTimerRef.current=undefined;
     if(key){try{window.localStorage.setItem(key,result);}catch{}}
     focusCoachKeyRef.current="";
     setFocusCoachMarkVisible(false);
   },[]);
+  const cancelFocusPress=useCallback(()=>{
+    if(focusPressTimerRef.current!==undefined)window.clearTimeout(focusPressTimerRef.current);
+    focusPressTimerRef.current=undefined;
+    focusPressStartRef.current=null;
+  },[]);
+  const publishFocusMarker=useCallback((press:FocusMarkerPress)=>{
+    dismissFocusCoachMark("completed");
+    const sentAt=new Date().toISOString(),expiresAt=new Date(Date.now()+4500).toISOString();
+    const member=members.find(row=>row.user_id===userId);
+    const localFocus:StratMeetEphemeralEvent={session_id:"local",event_id:makeId(),actor_id:userId,user_id:userId,display_name:member?.display_name??"Team member",player_number:member?.player_number??null,event_type:"focus",x:press.mapX,y:press.mapY,sent_at:sentAt,expires_at:expiresAt};
+    setEphemeralEvents(current=>[...current.filter(row=>row.actor_id!==userId),localFocus].slice(-12));
+    ephemeralPublisherRef.current({event_type:"focus",x:press.mapX,y:press.mapY});
+    setStatus("Focus point shared with the meeting.");
+  },[dismissFocusCoachMark,members,userId]);
   useEffect(()=>{
-    if(!liveMeetingActive||!canEditLiveBoard){setFocusCoachMarkVisible(false);return;}
-    if(!window.matchMedia("(pointer: coarse)").matches)return;
-    const key=`squad-os:strat-meet:focus-coach:v1:${userId}`;
-    try{if(window.localStorage.getItem(key))return;}catch{}
+    const coarsePointer=window.matchMedia("(pointer: coarse)").matches||("maxTouchPoints" in navigator&&navigator.maxTouchPoints>0);
+    const key=getStratMeetFocusCoachStorageKey(userId);
+    let storedValue:string|null=null;
+    try{storedValue=window.localStorage.getItem(key);}catch{}
+    if(!shouldShowStratMeetFocusCoach({liveMeetingActive,canEditBoard:canEditLiveBoard,coarsePointer,storedValue})||focusCoachShownRef.current){
+      if(!liveMeetingActive||!canEditLiveBoard)setFocusCoachMarkVisible(false);
+      return;
+    }
+    focusCoachShownRef.current=true;
     focusCoachKeyRef.current=key;
     setFocusCoachMarkVisible(true);
-    focusCoachTimerRef.current=window.setTimeout(()=>{
-      try{window.localStorage.setItem(key,"presented");}catch{}
-      if(focusCoachKeyRef.current===key)focusCoachKeyRef.current="";
-      focusCoachTimerRef.current=undefined;
-      setFocusCoachMarkVisible(false);
-    },3500);
-    return()=>{if(focusCoachTimerRef.current)window.clearTimeout(focusCoachTimerRef.current);focusCoachTimerRef.current=undefined;};
+    focusCoachTimerRef.current=window.setTimeout(()=>dismissFocusCoachMark("presented"),STRAT_MEET_FOCUS_COACH_AUTO_DISMISS_MS);
+    return()=>{if(focusCoachTimerRef.current!==undefined)window.clearTimeout(focusCoachTimerRef.current);focusCoachTimerRef.current=undefined;};
   },[liveMeetingActive,canEditLiveBoard,userId,dismissFocusCoachMark]);
-  useEffect(()=>()=>{if(focusPressTimerRef.current)window.clearTimeout(focusPressTimerRef.current);},[]);
+  useEffect(()=>{
+    const cancelForViewportChange=()=>cancelFocusPress();
+    const cancelWhenHidden=()=>{if(document.visibilityState!=="visible")cancelFocusPress();};
+    window.addEventListener("orientationchange",cancelForViewportChange);
+    document.addEventListener("visibilitychange",cancelWhenHidden);
+    return()=>{window.removeEventListener("orientationchange",cancelForViewportChange);document.removeEventListener("visibilitychange",cancelWhenHidden);};
+  },[cancelFocusPress]);
+  useEffect(()=>{
+    if(!liveMeetingActive||!canEditCanvas||(tool!=="select"&&tool!=="pan"))cancelFocusPress();
+  },[liveMeetingActive,canEditCanvas,tool,cancelFocusPress]);
+  useEffect(()=>()=>{cancelFocusPress();if(focusCoachTimerRef.current!==undefined)window.clearTimeout(focusCoachTimerRef.current);},[cancelFocusPress]);
 
   const [drag, setDrag] = useState<{ id: string; pointerId: number } | null>(null);
   const [boardGestureActive,setBoardGestureActive]=useState(false);
@@ -331,8 +357,7 @@ export default function StratMeet({ teamId, userId, members, canEdit, isOwner, a
     spacePanRef.current=false;
     panRef.current=null;pinchRef.current=null;touchTapRef.current=null;
     pointersRef.current.clear();
-    if(focusPressTimerRef.current)window.clearTimeout(focusPressTimerRef.current);
-    focusPressTimerRef.current=undefined;focusPressStartRef.current=null;
+    cancelFocusPress();
     selectionBoxRef.current=null;setSelectionBox(null);setSelectionLasso([]);
     drawPointerRef.current=null;drawPointsRef.current=[];
     eraserPointerRef.current=null;eraserPointsRef.current=[];
@@ -1531,8 +1556,7 @@ export default function StratMeet({ teamId, userId, members, canEdit, isOwner, a
                 try { event.currentTarget.setPointerCapture(event.pointerId); } catch { /* Browser may already own the pointer. */ }
                 if (pointersRef.current.size >= 2) {
                   // A second pointer converts the gesture to pinch/pan and cancels any pending long-press focus.
-                  if(focusPressTimerRef.current)window.clearTimeout(focusPressTimerRef.current);
-                  focusPressTimerRef.current=undefined;focusPressStartRef.current=null;touchTapRef.current=null;
+                  cancelFocusPress();touchTapRef.current=null;
                   pauseSharedFollow();
                   const points = [...pointersRef.current.values()].slice(0, 2);
                   const dx = points[1].x - points[0].x;
@@ -1546,24 +1570,20 @@ export default function StratMeet({ teamId, userId, members, canEdit, isOwner, a
                   panRef.current = null;
                   return;
                 }
-                if(event.pointerType==="touch"&&liveMeetingActive&&canEditCanvas&&isCanvasBackground&&(tool==="select"||tool==="pan")){
+                if(canStartStratMeetFocusMarker({pointerType:event.pointerType,button:event.button,pointerCount:pointersRef.current.size,tool,liveMeetingActive,canEditCanvas,isCanvasBackground})){
                   const bounds=stageRef.current?.getBoundingClientRect();
-                  if(bounds&&bounds.width>0&&bounds.height>0){
-                    const mapX=clamp((event.clientX-bounds.left)/bounds.width,0,1),mapY=clamp((event.clientY-bounds.top)/bounds.height,0,1);
-                    focusPressStartRef.current={pointerId:event.pointerId,x:event.clientX,y:event.clientY,mapX,mapY};
-                    if(focusPressTimerRef.current)window.clearTimeout(focusPressTimerRef.current);
+                  const point=bounds?normalizeStratMeetFocusPoint(event.clientX,event.clientY,bounds):null;
+                  if(point){
+                    const pointerId=event.pointerId;
+                    const press:FocusMarkerPress={pointerId,x:event.clientX,y:event.clientY,mapX:point.x,mapY:point.y,startedAt:performance.now()};
+                    focusPressStartRef.current=press;
+                    if(focusPressTimerRef.current!==undefined)window.clearTimeout(focusPressTimerRef.current);
                     focusPressTimerRef.current=window.setTimeout(()=>{
-                      const press=focusPressStartRef.current;
-                      if(!press||press.pointerId!==event.pointerId)return;
+                      const pending=focusPressStartRef.current;
+                      if(!pending||pending.pointerId!==pointerId||!pointersRef.current.has(pointerId)||pointersRef.current.size!==1)return;
                       focusPressStartRef.current=null;focusPressTimerRef.current=undefined;panRef.current=null;
-                      dismissFocusCoachMark("completed");
-                      const sentAt=new Date().toISOString(),expiresAt=new Date(Date.now()+4500).toISOString();
-                      const member=members.find(row=>row.user_id===userId);
-                      const localFocus:StratMeetEphemeralEvent={session_id:"local",event_id:makeId(),actor_id:userId,user_id:userId,display_name:member?.display_name??"Team member",player_number:member?.player_number??null,event_type:"focus",x:press.mapX,y:press.mapY,sent_at:sentAt,expires_at:expiresAt};
-                      setEphemeralEvents(current=>[...current.filter(row=>row.actor_id!==userId),localFocus].slice(-12));
-                      ephemeralPublisherRef.current({event_type:"focus",x:press.mapX,y:press.mapY});
-                      setStatus("Focus point shared with the meeting.");
-                    },450);
+                      publishFocusMarker(pending);
+                    },STRAT_MEET_FOCUS_LONG_PRESS_MS);
                   }
                 }
                 if(tool==="eraser"&&canEditCanvas&&isCanvasBackground){
@@ -1582,7 +1602,7 @@ export default function StratMeet({ teamId, userId, members, canEdit, isOwner, a
                   const hit=point?findTopmostHit(annotations.filter(item=>item.visible!==false),point,.035/zoom,true):null;
                   if(hit){beginAnnotationDrag(hit.id,event);return;}
                   if(event.shiftKey||multiSelectMode){
-                    if(focusPressStartRef.current?.pointerId===event.pointerId){focusPressStartRef.current=null;if(focusPressTimerRef.current)window.clearTimeout(focusPressTimerRef.current);focusPressTimerRef.current=undefined;}
+                    if(focusPressStartRef.current?.pointerId===event.pointerId)cancelFocusPress();
                     if(point){
                       selectionBoxRef.current={pointerId:event.pointerId,startX:point.x,startY:point.y,x:point.x,y:point.y,baseIds:selectedIds,mode:selectionMode,points:[point]};
                       if(selectionMode==="lasso"){setSelectionBox(null);setSelectionLasso([point]);}
@@ -1678,9 +1698,7 @@ export default function StratMeet({ teamId, userId, members, canEdit, isOwner, a
                 if (drag && drag.pointerId===event.pointerId) moveAnnotation(drag.id,event);
                 if (pointersRef.current.has(event.pointerId)) pointersRef.current.set(event.pointerId, { x: event.clientX, y: event.clientY });
                 const focusPress=focusPressStartRef.current;
-                if(focusPress?.pointerId===event.pointerId&&Math.hypot(event.clientX-focusPress.x,event.clientY-focusPress.y)>10){
-                  focusPressStartRef.current=null;if(focusPressTimerRef.current)window.clearTimeout(focusPressTimerRef.current);focusPressTimerRef.current=undefined;
-                }
+                if(focusPress&&shouldCancelStratMeetFocusPress(focusPress,event.pointerId,event.clientX,event.clientY))cancelFocusPress();
                 if(event.pointerType==="mouse"&&liveMeetingActive&&canEditCanvas){
                   const bounds=stageRef.current?.getBoundingClientRect();
                   if(bounds){
@@ -1739,7 +1757,7 @@ export default function StratMeet({ teamId, userId, members, canEdit, isOwner, a
                   ];
                   const picked=selectionPolygon.length>=3?annotationsRef.current.filter(item=>item.visible!==false&&annotationIntersectsSelection(item,selectionPolygon)).map(item=>item.id):[];
                   const ids=[...new Set([...box.baseIds,...picked])];selectionBoxRef.current=null;setSelectionBox(null);setSelectionLasso([]);setSelectedIds(ids);setSelectedId(ids.at(-1)??null);
-                  if(focusPressStartRef.current?.pointerId===event.pointerId){focusPressStartRef.current=null;if(focusPressTimerRef.current)window.clearTimeout(focusPressTimerRef.current);focusPressTimerRef.current=undefined;}
+                  if(focusPressStartRef.current?.pointerId===event.pointerId)cancelFocusPress();
                   pointersRef.current.delete(event.pointerId);touchTapRef.current=null;pinchRef.current=null;panRef.current=null;return;
                 }
                 if(transformDragRef.current?.pointerId===event.pointerId){
@@ -1749,7 +1767,12 @@ export default function StratMeet({ teamId, userId, members, canEdit, isOwner, a
                   return;
                 }
                 if(vertexDragRef.current?.pointerId===event.pointerId){vertexDragRef.current=null;setBoardGestureActive(false);return;}
-                if(focusPressStartRef.current?.pointerId===event.pointerId){focusPressStartRef.current=null;if(focusPressTimerRef.current)window.clearTimeout(focusPressTimerRef.current);focusPressTimerRef.current=undefined;}
+                if(focusPressStartRef.current?.pointerId===event.pointerId){
+                  const pending=focusPressStartRef.current;
+                  const elapsed=hasStratMeetFocusLongPressElapsed(pending.startedAt,performance.now());
+                  cancelFocusPress();
+                  if(elapsed&&pointersRef.current.size===1)publishFocusMarker(pending);
+                }
                 if(eraserPointerRef.current===event.pointerId){
                   const path=[...eraserPointsRef.current];
                   const bounds=stageRef.current?.getBoundingClientRect();
@@ -1805,7 +1828,7 @@ export default function StratMeet({ teamId, userId, members, canEdit, isOwner, a
                 if(selectionBoxRef.current?.pointerId===event.pointerId){selectionBoxRef.current=null;setSelectionBox(null);setSelectionLasso([]);}
                 if(vertexDragRef.current?.pointerId===event.pointerId){vertexDragRef.current=null;setBoardGestureActive(false);}
                 if(eraserPointerRef.current===event.pointerId){eraserPointerRef.current=null;eraserPointsRef.current=[];setSelectionLasso([]);}
-                if(focusPressStartRef.current?.pointerId===event.pointerId){focusPressStartRef.current=null;if(focusPressTimerRef.current)window.clearTimeout(focusPressTimerRef.current);focusPressTimerRef.current=undefined;}
+                if(focusPressStartRef.current?.pointerId===event.pointerId)cancelFocusPress();
                 if(dragRef.current?.pointerId===event.pointerId)endAnnotationDrag(event.pointerId);
                 if (drawPointerRef.current === event.pointerId) { drawPointerRef.current = null; drawPointsRef.current = []; }
                 pointersRef.current.delete(event.pointerId);
@@ -1819,7 +1842,7 @@ export default function StratMeet({ teamId, userId, members, canEdit, isOwner, a
                 if(selectionBoxRef.current?.pointerId===event.pointerId){selectionBoxRef.current=null;setSelectionBox(null);setSelectionLasso([]);}
                 if(vertexDragRef.current?.pointerId===event.pointerId){vertexDragRef.current=null;setBoardGestureActive(false);}
                 if(eraserPointerRef.current===event.pointerId){eraserPointerRef.current=null;eraserPointsRef.current=[];setSelectionLasso([]);}
-                if(focusPressStartRef.current?.pointerId===event.pointerId){focusPressStartRef.current=null;if(focusPressTimerRef.current)window.clearTimeout(focusPressTimerRef.current);focusPressTimerRef.current=undefined;}
+                if(focusPressStartRef.current?.pointerId===event.pointerId)cancelFocusPress();
                 if(dragRef.current?.pointerId===event.pointerId)endAnnotationDrag(event.pointerId);
                 pointersRef.current.delete(event.pointerId);
                 if (touchTapRef.current?.pointerId === event.pointerId) touchTapRef.current = null;
