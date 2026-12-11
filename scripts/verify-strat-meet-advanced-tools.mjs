@@ -15,11 +15,14 @@ test("Strat Meet exposes the expanded tactical tool families in its existing wor
  assert.match(ui,/duplicateSelected/);
 });
 
-test("Pin auto-centering is deliberately scoped to pins",async()=>{
+test("completed object placement publishes shared focus without moving the sender camera",async()=>{
  const ui=await read("../src/components/StratMeet.tsx");
- const block=ui.slice(ui.indexOf("// Pin-only focus behavior"),ui.indexOf('setStatus("Saved locally · cloud sync queued.")'));
- assert.match(block,/next.kind === "pin"/);
- assert.doesNotMatch(block,/next.kind === "player"|next.kind === "route"|next.kind === "zone"/);
+ const block=ui.slice(ui.indexOf("const addAnnotation"),ui.indexOf("const finishRoute"));
+ assert.match(block,/focusRegionForAnnotations\(\[next\]\)/);
+ assert.match(block,/sharedFocusPublisherRef\.current\?\.\(region\)/);
+ assert.doesNotMatch(block,/const nextOffset|setOffset\(nextOffset\)/,"Object placement must not jump the sender's local camera.");
+ assert.match(ui,/Share focus on selection/);
+ assert.match(ui,/Share view/);
 });
 
 test("Presenter assignment is a restricted server-side RPC and only host controls can grant or end",async()=>{
