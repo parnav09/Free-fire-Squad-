@@ -100,8 +100,58 @@ append_independent "$IGL" "31000000-0000-0000-0000-000000000004" "41000000-0000-
 wait "$pid_a"
 wait "$pid_b"
 
+# A small, ordered multi-object edit is committed by one atomic server RPC.
+BATCH_ARGS="jsonb_build_array(
+ jsonb_build_object('session_id','$SESSION','op_id','31000000-0000-0000-0000-000000000005','client_id','41000000-0000-0000-0000-000000000001','client_sequence',3,'board_generation',1,'base_revision',0,'operation_type','create','object_id','batch-a','payload',jsonb_build_object('id','batch-a','kind','pin','x',0.3,'y',0.3,'label','batch-a'),'history_before_payload',null,'history_before_index',null),
+ jsonb_build_object('session_id','$SESSION','op_id','31000000-0000-0000-0000-000000000006','client_id','41000000-0000-0000-0000-000000000001','client_sequence',4,'board_generation',1,'base_revision',0,'operation_type','create','object_id','batch-b','payload',jsonb_build_object('id','batch-b','kind','pin','x',0.7,'y',0.7,'label','batch-b'),'history_before_payload',null,'history_before_index',null)
+)"
+BATCH_RESULT="$(psql "$DATABASE_URL" -XqAt -v ON_ERROR_STOP=1 <<SQL
+SET ROLE authenticated;
+SELECT set_config('request.jwt.claim.sub','$OWNER',false);
+SELECT public.strat_meet_append_operations_batch('$SESSION',$BATCH_ARGS);
+SQL
+)"
+if [[ "$(grep -o '"accepted": true' <<<"$BATCH_RESULT" | wc -l | tr -d ' ')" != "2" ]]; then
+  echo "The bounded operation batch did not return two accepted acknowledgements: $BATCH_RESULT" >&2
+  exit 1
+fi
+
+# Replaying the same batch is idempotent and must not add journal rows.
+DUPLICATE_BATCH="$(psql "$DATABASE_URL" -XqAt -v ON_ERROR_STOP=1 <<SQL
+SET ROLE authenticated;
+SELECT set_config('request.jwt.claim.sub','$OWNER',false);
+SELECT public.strat_meet_append_operations_batch('$SESSION',$BATCH_ARGS);
+SQL
+)"
+if [[ "$(grep -o '"duplicate": true' <<<"$DUPLICATE_BATCH" | wc -l | tr -d ' ')" != "2" ]]; then
+  echo "Batch replay did not return two duplicate acknowledgements: $DUPLICATE_BATCH" >&2
+  exit 1
+fi
+
+# A failure in the second operation must roll back the first operation in the same batch.
+psql "$DATABASE_URL" -Xq -v ON_ERROR_STOP=1 <<SQL
+SET ROLE authenticated;
+SELECT set_config('request.jwt.claim.sub','$OWNER',false);
+DO \$verify\$
+BEGIN
+  PERFORM public.strat_meet_append_operations_batch('$SESSION',jsonb_build_array(
+    jsonb_build_object('session_id','$SESSION','op_id','31000000-0000-0000-0000-000000000007','client_id','41000000-0000-0000-0000-000000000001','client_sequence',5,'board_generation',1,'base_revision',0,'operation_type','create','object_id','atomic-batch','payload',jsonb_build_object('id','atomic-batch','kind','pin','x',0.4,'y',0.4,'label','atomic'),'history_before_payload',null),
+    jsonb_build_object('session_id','$SESSION','op_id','31000000-0000-0000-0000-000000000008','client_id','41000000-0000-0000-0000-000000000001','client_sequence',6,'board_generation',1,'base_revision',99,'operation_type','update','object_id','atomic-batch','payload',jsonb_build_object('label','must roll back'),'history_before_payload',jsonb_build_object('label','atomic'))
+  ));
+  RAISE EXCEPTION 'invalid second batch operation unexpectedly succeeded';
+EXCEPTION WHEN serialization_failure THEN NULL;
+END
+\$verify\$;
+SQL
+"
+ATOMIC_ROWS="$(psql "$DATABASE_URL" -XqAt -v ON_ERROR_STOP=1 -c "SELECT count(*) FROM public.strat_meet_operations WHERE session_id='$SESSION' AND object_id='atomic-batch';")"
+if [[ "$ATOMIC_ROWS" != "0" ]]; then
+  echo "Atomic batch failure left a partial journal write: $ATOMIC_ROWS" >&2
+  exit 1
+fi
+
 RESULT="$(psql "$DATABASE_URL" -XqAt -v ON_ERROR_STOP=1 -c "SELECT count(*)||':'||count(DISTINCT operation_sequence)||':'||min(operation_sequence)||':'||max(operation_sequence) FROM public.strat_meet_operations WHERE session_id='$SESSION' AND board_generation=1;")"
-if [[ "$RESULT" != "3:3:1:3" ]]; then
+if [[ "$RESULT" != "5:5:1:5" ]]; then
   echo "Unexpected authoritative journal sequence/count after concurrent writes: $RESULT" >&2
   exit 1
 fi
@@ -114,8 +164,8 @@ FROM public.strat_meet_operations
 WHERE session_id='$SESSION' AND board_generation=1;
 SQL
 )"
-if [[ "$VISIBLE_TO_IGL" != "3:2" ]]; then
+if [[ "$VISIBLE_TO_IGL" != "5:2" ]]; then
   echo "The second authenticated editor did not observe the shared server journal: $VISIBLE_TO_IGL" >&2
   exit 1
 fi
-echo "Server-backed PostgreSQL collaboration concurrency passed: same-object conflict, independent editors, ordered server sequence, and duplicate replay."
+echo "Server-backed PostgreSQL collaboration concurrency passed: same-object conflict, independent editors, atomic batches, shared visibility, ordered server sequence, and duplicate replay."
