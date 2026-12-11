@@ -578,3 +578,14 @@ test("tactical legend metadata edits are denied to viewers",async()=>{
  assert.match(ui,/if\(!canEditCanvas\)\{setStatus\("Legend editing is read-only for this participant."\);return;\}/);
  assert.match(ui,/disabled=\{!canEditCanvas/);
 });
+
+test("mobile first-use focus coach has a non-blocking animated marker and reduced-motion fallback",async()=>{
+ const ui=await read("../src/components/StratMeet.tsx");
+ const css=await read("../src/components/StratMeet.css");
+ assert.match(ui,/focusCoachMarkVisible&&<><div className="strat-focus-coach-scrim"/);
+ assert.match(ui,/dismissFocusCoachMark\("completed"\)/);
+ assert.match(ui,/dismissFocusCoachMark\("dismissed"\)/);
+ assert.match(css,/\.strat-focus-coach-scrim\{[^}]*pointer-events:none/s);
+ assert.match(css,/\.strat-focus-coach-demo::before/);
+ assert.match(css,/@media\(prefers-reduced-motion:reduce\)/);
+});
