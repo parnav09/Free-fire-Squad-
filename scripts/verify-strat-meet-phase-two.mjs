@@ -163,3 +163,55 @@ test("ephemeral object previews are authorized only for active editors", async (
   assert.ok(dbTest.includes('{"event":"board_object_preview"}'));
   assert.ok(dbTest.includes("revoked editor object preview broadcast was unexpectedly accepted"));
 });
+
+
+test("desktop cursor uses stable normalized map coordinates across transformed viewports", async () => {
+  const realtime = await read("../src/lib/strat-meet/realtime.ts");
+  const board = await read("../src/components/StratMeet.tsx");
+  assert.match(realtime, /export function normalizeStratMeetPointer/);
+  assert.match(realtime, /bounds\.width<=0\|\|bounds\.height<=0/);
+  assert.match(realtime, /Math\.max\(0,Math\.min\(1,\(clientX-bounds\.left\)\/bounds\.width\)\)/);
+  assert.match(realtime, /Math\.max\(0,Math\.min\(1,\(clientY-bounds\.top\)\/bounds\.height\)\)/);
+  assert.match(board, /normalizeStratMeetPointer\(event\.clientX,event\.clientY,bounds\)/);
+  assert.match(board, /event\.pointerType==="mouse"&&liveMeetingActive&&canEditCanvas/);
+  assert.doesNotMatch(board, /lastCursorPublishRef/);
+});
+
+test("desktop cursor broadcasts coalesce to the latest point at a bounded 20Hz rate", async () => {
+  const live = await read("../src/components/StratMeetLiveControls.tsx");
+  const metrics = await read("../src/lib/strat-meet/performance.ts");
+  assert.match(live, /pendingCursorDraftRef/);
+  assert.match(live, /cursorPublishTimerRef/);
+  assert.match(live, /Math\.max\(0,50-elapsed\)/);
+  assert.match(live, /cursor_broadcasts_coalesced/);
+  assert.match(live, /cursor_broadcasts_sent/);
+  assert.match(live, /sendEphemeralRef\.current\(latest\)/);
+  assert.match(live, /cursor_broadcast_payload_bytes/);
+  assert.match(metrics, /cursor_receive_to_paint_ms/);
+  assert.match(metrics, /cursor_sender_to_remote_ms/);
+  assert.match(metrics, /cursor_stale_events_dropped/);
+});
+
+test("desktop cursor lifecycle clears on disconnect, presence departure, permission revoke and expiry", async () => {
+  const live = await read("../src/components/StratMeetLiveControls.tsx");
+  const realtime = await read("../src/lib/strat-meet/realtime.ts");
+  assert.match(live, /if\(status!=="online"\)setEphemeralEvents\(current=>current\.filter\(event=>event\.event_type!=="cursor"\)\)/);
+  assert.match(live, /activeIds=new Set\(rows\.map\(row=>row\.user_id\)\)/);
+  assert.match(live, /event\.event_type!=="cursor"\|\|activeIds\.has\(event\.actor_id\)/);
+  assert.match(live, /if\(!event\.granted\)setEphemeralEvents/);
+  assert.match(live, /event\.event_type==="cursor"\?1600/);
+  assert.match(live, /cursor_stale_events_dropped/);
+  assert.match(realtime, /event\.expires_at/);
+});
+
+test("remote desktop crosshairs interpolate smoothly without changing local camera and honor reduced motion", async () => {
+  const board = await read("../src/components/StratMeet.tsx");
+  const css = await read("../src/components/StratMeet.css");
+  assert.match(board, /className=\{"strat-live-pointer strat-live-pointer-"+event\.event_type\}/);
+  assert.match(board, /left:String\(event\.x\*100\)\+"%"/);
+  assert.match(board, /top:String\(event\.y\*100\)\+"%"/);
+  assert.match(css, /transition:left 70ms linear,top 70ms linear/);
+  assert.match(css, /strat-cursor-attention-ping/);
+  assert.match(css, /prefers-reduced-motion:reduce\).*strat-live-pointer-cursor/);
+  assert.match(board, /ephemeralEvents\.filter\(event=>event\.event_type==="cursor"\|\|event\.event_type==="focus"\)/);
+});
