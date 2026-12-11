@@ -186,6 +186,14 @@ test("shared viewport focus uses normalized map coordinates, bounded ephemeral p
  assert.match(ui,/Resume Follow/);
  assert.match(ui,/pauseSharedFollow/);
  assert.match(ui,/prefers-reduced-motion: reduce/);
+ assert.match(ui,/focusRegionForAnnotations/);
+ assert.match(ui,/Share focus on selection/);
+ assert.match(ui,/Share view/);
+ assert.match(ui,/onRegisterSharedFocusPublisher/);
+ assert.doesNotMatch(ui,/Pin-only focus behavior/,"Placing a pin must not jump the sender's own camera.");
+ assert.match(live,/onRegisterSharedFocusPublisher/);
+ assert.match(live,/queueFocusCommit/);
+ assert.match(live,/focus_sequence_conflict/);
  assert.match(live,/commitStratMeetFocus/);
  assert.match(live,/intent:"gesture"/);
  assert.match(live,/intent:"settled-camera"/);
@@ -201,6 +209,8 @@ test("shared viewport focus uses normalized map coordinates, bounded ephemeral p
  assert.match(sql,/focus_region_out_of_range/);
  assert.match(sql,/focus_publish_not_authorized/);
  assert.match(sql,/not public\.strat_meet_can_edit_board\(p_session_id\)/,"Shared focus authorization must use the same Owner/IGL/Tool Access grant as board edits.");
+ const db=await read("../scripts/verify-strat-meet-phase-two-db.sql");
+ assert.match(db,/granted editor could not publish the authoritative shared focus state/);
 });
 
 test("PNG export validates dimensions, MIME and non-zero bytes before handoff and offers compressed fallback",async()=>{
