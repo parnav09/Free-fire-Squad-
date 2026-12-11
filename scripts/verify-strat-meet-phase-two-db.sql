@@ -974,6 +974,8 @@ SELECT public.strat_meet_clear_board(
  current_setting('test.asset_session_id')::uuid,'bermuda',
  (SELECT board_generation FROM public.strat_meet_live_state WHERE session_id=current_setting('test.asset_session_id')::uuid)
 );
+-- Inspect private cleanup state with the disposable database role, not authenticated.
+RESET ROLE;
 DO $asset_clear$
 BEGIN
  IF NOT EXISTS(SELECT 1 FROM public.strat_meet_storage_cleanup_outbox WHERE bucket_id='strat-meet-assets' AND object_path=current_setting('test.clear_asset_path') AND status='pending') THEN
@@ -990,6 +992,7 @@ BEGIN
   RAISE EXCEPTION 'atomic Clear deleted storage inline instead of queuing bounded cleanup';
  END IF;
 END $asset_clear$;
+SET ROLE authenticated;
 DO $asset_clear_retry$
 DECLARE v_result jsonb;
 BEGIN
