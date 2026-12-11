@@ -587,7 +587,9 @@ export default function StratMeetLiveControls(props: Props) {
             }catch(error){
               const message=error instanceof Error?error.message:"Shared map focus could not be synchronized.";
               if(!message.includes("focus_sequence_conflict")){failedMessage=message;break;}
-              const latestState=await loadStratMeetState(pending.client,pending.sessionId);
+              let latestState;
+              try{latestState=await loadStratMeetState(pending.client,pending.sessionId);}
+              catch(loadError){failedMessage=loadError instanceof Error?loadError.message:"Shared focus sequence could not be refreshed.";break;}
               if(activeFocusSessionRef.current!==pending.sessionId)break;
               focusSequenceRef.current=Number(latestState.focus_sequence_number)||0;
               nextSequence=focusSequenceRef.current+1;
