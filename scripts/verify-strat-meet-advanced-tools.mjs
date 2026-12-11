@@ -228,6 +228,7 @@ test("shared viewport focus uses normalized map coordinates, bounded ephemeral p
  assert.match(live,/},60\);/);
  assert.match(live,/},300\);/);
  assert.match(live,/lastPreviewPublishRef\.current<50/);
+ assert.match(live,/draft\.intent!=="settled-camera"&&now-lastPreviewPublishRef\.current<50/,"Final settled focus commits must not be dropped by the transient preview throttle.");
  assert.match(live,/if\(connection!=="online"\)\{lastCameraForFocusRef\.current="";return;\}/,"Presenter camera focus must be replayed after Realtime reconnect.");
  assert.match(live,/shared_focus_preview_broadcasts/);
  assert.match(live,/shared_focus_preview_rate_drops/);
