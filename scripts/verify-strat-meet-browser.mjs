@@ -395,6 +395,19 @@ try {
   await desktop.mouse.up();
   await desktop.waitForFunction(()=>!document.querySelector(".strat-selection-lasso"));
 
+  // A tool switch during an active canvas pointer sequence must invalidate the
+  // old gesture; pointer-up must not be reinterpreted as the new tool's action.
+  await desktop.locator('.strat-tool-rail button[title="Add pin"]').click();
+  const switchStage=await svgStage.boundingBox();
+  assert.ok(switchStage);
+  await desktop.locator(".strat-map-viewport").focus();
+  await desktop.mouse.move(switchStage.x+switchStage.width*.9,switchStage.y+switchStage.height*.12);
+  await desktop.mouse.down();
+  await desktop.keyboard.press("r");
+  await desktop.mouse.up();
+  assert.equal(await desktop.getByRole("button",{name:"Finish route"}).count(),0,"A pointer-down that began in Pin mode must not create a route point after switching tools.");
+  assert.doesNotMatch(await desktop.locator(".strat-status").textContent(),/Route start set/,"Tool changes must cancel, not reinterpret, an in-flight canvas gesture.");
+
   for (const viewport of [
     { name: "tablet", width: 820, height: 1180 },
     { name: "android-sized phone", width: 390, height: 844 },
