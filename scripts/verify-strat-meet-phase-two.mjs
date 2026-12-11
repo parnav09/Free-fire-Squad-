@@ -152,3 +152,12 @@ test("durable operations are bounded, ordered, atomic batches", async () => {
   assert.ok(serverTest.includes("atomic-batch"));
   assert.ok(serverTest.includes("DUPLICATE_BATCH"));
 });
+
+test("ephemeral object previews are authorized only for active editors", async () => {
+  const policy = await read("../supabase/migrations/20261212011000_strat_meet_object_preview_realtime_policy.sql");
+  const dbTest = await read("../scripts/verify-strat-meet-phase-two-db.sql");
+  assert.ok(policy.includes("board_object_preview"));
+  assert.ok(policy.includes("strat_meet_can_edit_board"));
+  assert.ok(dbTest.includes('{"event":"board_object_preview"}'));
+  assert.ok(dbTest.includes("revoked editor object preview broadcast was unexpectedly accepted"));
+});
