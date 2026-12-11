@@ -202,6 +202,7 @@ test("shared viewport focus uses normalized map coordinates, bounded ephemeral p
  assert.match(ui,/focusCameraOffset\(next,activeDimensions\)/);
  assert.match(ui,/activeStage\.offsetWidth/);
  assert.match(ui,/activeViewport\.clientWidth/);
+ assert.match(ui,/requestAnimationFrame\(animate\)/);
  assert.match(ui,/Resume Follow/);
  assert.match(ui,/pauseSharedFollow/);
  assert.match(ui,/prefers-reduced-motion: reduce/);
