@@ -93,12 +93,12 @@ export type StratMeetOperationAck = {
 };
 
 export type StratMeetToolAccessGrant = { user_id:string; granted_by:string; granted_at:string };
-export type StratMeetEphemeralDraft=Pick<StratMeetEphemeralEvent,"event_type"|"intent"|"x"|"y"|"region">;
+export type StratMeetEphemeralDraft=Pick<StratMeetEphemeralEvent,"event_type"|"intent"|"x"|"y"|"region"|"object_id"|"label">;
 export type StratMeetAccessEvent={session_id:string;actor_id:string;user_id:string;granted:boolean;sent_at:string};
 export type StratMeetEphemeralEvent = {
   session_id:string;event_id:string;actor_id:string;user_id:string;display_name:string;
-  player_number:number|null;event_type:"cursor"|"focus"|"preview";intent?:"gesture"|"settled-camera";
-  x:number;y:number;region?:{x:number;y:number;width:number;height:number};sent_at:string;expires_at:string;
+  player_number:number|null;event_type:"cursor"|"focus"|"preview"|"object-preview";intent?:"gesture"|"settled-camera";
+  x:number;y:number;region?:{x:number;y:number;width:number;height:number};object_id?:string;label?:string;sent_at:string;expires_at:string;
 };
 export type StratMeetFocusState={actor_id:string;intent:"settled-camera";region:{x:number;y:number;width:number;height:number};sent_at:string};
 
@@ -419,12 +419,13 @@ export function createStratMeetChannel(
     if(event?.session_id===sessionId&&typeof event.user_id==="string"&&typeof event.granted==="boolean")onAccessChange(event);
   });
   if(onEphemeralEvent){
-    for(const channelEvent of ["board_cursor","board_focus","board_preview"] as const){
+    for(const channelEvent of ["board_cursor","board_focus","board_preview","board_object_preview"] as const){
       channel.on("broadcast",{event:channelEvent},({payload})=>{
         const event=payload as StratMeetEphemeralEvent;
         const expiry=Date.parse(event?.expires_at??"");
         if(event?.session_id!==sessionId||!event.event_id||!event.actor_id||!event.user_id||
-          !["cursor","focus","preview"].includes(event.event_type)||
+          !["cursor","focus","preview","object-preview"].includes(event.event_type)||
+          (event.event_type==="object-preview"&&(typeof event.object_id!=="string"||typeof event.label!=="string"))||
           !Number.isFinite(event.x)||!Number.isFinite(event.y)||event.x<0||event.x>1||event.y<0||event.y>1||
           !Number.isFinite(expiry)||expiry<=Date.now())return;
         if(event.region&&(![event.region.x,event.region.y,event.region.width,event.region.height].every(Number.isFinite)||
@@ -476,7 +477,7 @@ export async function broadcastStratMeetAccessChange(channel:RealtimeChannel,eve
   if(status!=="ok")throw new Error("Tool Access change notification could not be sent.");
 }
 export async function broadcastStratMeetEphemeral(channel:RealtimeChannel,event:StratMeetEphemeralEvent){
-  const channelEvent=event.event_type==="cursor"?"board_cursor":event.event_type==="focus"?"board_focus":"board_preview";
+  const channelEvent=event.event_type==="cursor"?"board_cursor":event.event_type==="focus"?"board_focus":event.event_type==="object-preview"?"board_object_preview":"board_preview";
   const status=await channel.send({type:"broadcast",event:channelEvent,payload:event});
   if(status!=="ok")throw new Error("Live focus signal could not be sent.");
 }
