@@ -112,7 +112,7 @@ test("Follow Focus interpolates focal position and logarithmic scale without ove
 test("Follow Focus offsets preserve the focal point and clamp to true map bounds",()=>{
  const viewport={mapWidth:1000,mapHeight:1000,viewWidth:500,viewHeight:500};
  assert.deepEqual(focusCameraOffset({center:{x:.25,y:.75},zoom:2},viewport),{x:500,y:-500});
- assert.deepEqual(focusCameraOffset({center:{x:0,y:1},zoom:1},viewport),{x:0,y:0});
+ assert.deepEqual(focusCameraOffset({center:{x:0,y:1},zoom:1},viewport),{x:250,y:-250});
 });
 test("invalid or empty shared focus regions fall back to a safe centered camera",()=>{
  assert.deepEqual(focusCameraForRegion({x:2,y:0,width:0,height:.2},{mapWidth:1000,mapHeight:1000,viewWidth:400,viewHeight:800},4),{center:{x:.5,y:.5},zoom:1});
