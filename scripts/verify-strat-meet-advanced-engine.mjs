@@ -1,5 +1,5 @@
 import test from "node:test"; import assert from "node:assert/strict";
-import {findTopmostDrawingHit,findTopmostHit,pointInPolygon,pointInTriangle,pointOnObject,snapCoordinate,applyOperation,OperationHistory,groupObjects,ungroupObjects,alignObjects,distributeObjects,reorderLayer,validateImageUpload,detectZoneOverlaps,duplicateTacticalObjects,reconcileHistorySnapshot,TEAM_PALETTES,TACTICAL_LEGEND_DEFAULTS} from "../src/lib/strat-meet/advanced-engine.ts";
+import {eraseStrokeAlongPath,findTopmostDrawingHit,findTopmostHit,pointInPolygon,pointInTriangle,pointOnObject,snapCoordinate,applyOperation,OperationHistory,groupObjects,ungroupObjects,alignObjects,distributeObjects,reorderLayer,validateImageUpload,detectZoneOverlaps,duplicateTacticalObjects,reconcileHistorySnapshot,TEAM_PALETTES,TACTICAL_LEGEND_DEFAULTS} from "../src/lib/strat-meet/advanced-engine.ts";
 const base=(id,kind="draw",extra={})=>({id,kind,x:.2,y:.2,label:id,points:[{x:.1,y:.1},{x:.3,y:.3}],...extra});
 test("eraser only selects unlocked drawing strokes",()=>{const a=[base("pin","pin"),base("player","player"),base("route","route"),base("zone","zone"),base("stroke","draw")];assert.equal(findTopmostDrawingHit(a,{x:.2,y:.2})?.id,"stroke");assert.equal(findTopmostDrawingHit(a.slice(0,4),{x:.2,y:.2}),null);assert.equal(findTopmostDrawingHit([base("locked","draw",{locked:true})],{x:.2,y:.2}),null);});
 test("polygon hit testing uses real vertices",()=>{const v=[{x:.1,y:.1},{x:.8,y:.1},{x:.45,y:.8}];assert.equal(pointInPolygon({x:.45,y:.3},v),true);assert.equal(pointInPolygon({x:.9,y:.9},v),false);assert.equal(pointOnObject({x:.45,y:.3},base("poly","shape",{shape:"polygon",points:v})),true);});
@@ -67,4 +67,15 @@ test("rotated object hit-testing transforms the pointer into object-local coordi
  const object=base("rotated","shape",{x:.5,y:.5,rotation:90,shape:"rectangle",points:[{x:.4,y:.45},{x:.6,y:.55}]});
  assert.equal(pointOnObject({x:.5,y:.58},object,.005),true,"A point inside the rotated long axis must hit.");
  assert.equal(pointOnObject({x:.5,y:.58},{...object,rotation:0},.005),false,"The same point must miss the unrotated narrow axis.");
+});
+
+
+test("partial eraser splits a stroke and preserves geometry outside the eraser path",()=>{
+ const points=[{x:0,y:.5},{x:.25,y:.5},{x:.5,y:.5},{x:.75,y:.5},{x:1,y:.5}];
+ const fragments=eraseStrokeAlongPath(points,[{x:.5,y:.5}],.08);
+ assert.equal(fragments.length,2);
+ assert.ok(fragments[0].at(-1).x<.5);
+ assert.ok(fragments[1][0].x>.5);
+ assert.equal(eraseStrokeAlongPath(points,[{x:.5,y:.9}],.08).length,1);
+ assert.equal(eraseStrokeAlongPath(points,[{x:.5,y:.5}],.6).length,0);
 });

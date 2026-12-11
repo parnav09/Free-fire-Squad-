@@ -121,3 +121,60 @@ export class OperationHistory{
  undo(actorId:string,current:TacticalObject[],latestByObject:Map<string,string>){const op=this.undoStack[this.undoStack.length-1];if(!op)return{objects:current};const id=op.type==="create"||op.type==="restore"||op.type==="delete"?op.object.id:op.objectId;if(op.actorId!==actorId)return{objects:current,conflict:"not-owner" as const};if(latestByObject.get(id)!==op.opId)return{objects:current,conflict:"superseded" as const};this.undoStack.pop();this.redoStack.push(op);if(op.type==="create"||op.type==="restore")return{objects:current.filter(o=>o.id!==id)};if(op.type==="delete")return{objects:[...current,op.object]};if(op.type==="update")return{objects:current.map(o=>o.id===id?{...o,...op.before}:o)};return{objects:current};}
  redo(actorId:string,current:TacticalObject[]){const op=this.redoStack[this.redoStack.length-1];if(!op)return{objects:current};if(op.actorId!==actorId)return{objects:current,conflict:"not-owner" as const};this.redoStack.pop();this.undoStack.push(op);if(op.type==="create"||op.type==="restore")return{objects:[...current,op.object]};if(op.type==="delete")return{objects:current.filter(o=>o.id!==op.object.id)};if(op.type==="update")return{objects:current.map(o=>o.id===op.objectId?{...o,...op.after}:o)};return{objects:current};}
 }
+
+
+/** Remove only the portions of a freehand stroke intersected by the eraser path. */
+export function eraseStrokeAlongPath(
+  points:readonly TacticalPoint[],
+  eraserPath:readonly TacticalPoint[],
+  radius:number
+):TacticalPoint[][] {
+  if(points.length<2||eraserPath.length===0)return points.length>=2?[[...points]]:[];
+  const r=Math.max(0.0005,Math.min(0.2,Number.isFinite(radius)?radius:0.01));
+  const outsideCircle=(a:TacticalPoint,b:TacticalPoint,c:TacticalPoint):Array<[TacticalPoint,TacticalPoint]>=>{
+    const dx=b.x-a.x,dy=b.y-a.y,fx=a.x-c.x,fy=a.y-c.y;
+    const aa=dx*dx+dy*dy;
+    if(aa<1e-14)return distance(a,c)>r?[[a,b]]:[];
+    const bb=2*(fx*dx+fy*dy),cc=fx*fx+fy*fy-r*r;
+    const discriminant=bb*bb-4*aa*cc;
+    if(discriminant<=1e-14)return cc>0?[[a,b]]:[];
+    const root=Math.sqrt(discriminant);
+    const t1=(-bb-root)/(2*aa),t2=(-bb+root)/(2*aa);
+    if(t2<=0||t1>=1)return [[a,b]];
+    const enter=Math.max(0,t1),leave=Math.min(1,t2);
+    if(enter>=leave)return [[a,b]];
+    const at=(t:number):TacticalPoint=>({x:a.x+dx*t,y:a.y+dy*t});
+    const pieces:Array<[TacticalPoint,TacticalPoint]>=[];
+    if(enter>1e-8)pieces.push([a,at(enter)]);
+    if(leave<1-1e-8)pieces.push([at(leave),b]);
+    return pieces;
+  };
+  let fragments:TacticalPoint[][]=[[...points]];
+  for(const center of eraserPath){
+    const next:TacticalPoint[][]=[];
+    for(const fragment of fragments){
+      if(fragment.length<2)continue;
+      let current:TacticalPoint[]=[];
+      for(let i=1;i<fragment.length;i++){
+        const a=fragment[i-1],b=fragment[i];
+        const pieces=outsideCircle(a,b,center);
+        for(const piece of pieces){
+          const connected=current.length>0&&distance(current[current.length-1],piece[0])<1e-7;
+          if(!connected){
+            if(current.length>=2)next.push(current);
+            current=[piece[0],piece[1]];
+          }else current.push(piece[1]);
+          if(distance(piece[1],b)>1e-7){
+            if(current.length>=2)next.push(current);
+            current=[];
+          }
+        }
+        if(!pieces.length&&current.length>=2){next.push(current);current=[];}
+      }
+      if(current.length>=2)next.push(current);
+    }
+    fragments=next;
+    if(!fragments.length)break;
+  }
+  return fragments.filter(fragment=>fragment.length>=2);
+}
