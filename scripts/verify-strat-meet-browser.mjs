@@ -134,8 +134,15 @@ try {
 
   await desktop.locator('.strat-tool-rail button[title="Assign player"]').click();
   await desktop.locator("#strat-player").selectOption("member-1");
-  box = await stage.boundingBox();
-  await desktop.mouse.click(box.x + box.width * 0.48, box.y + box.height * 0.46);
+  const playerStageBox=await stage.boundingBox();
+  const playerViewportBox=await viewport.boundingBox();
+  assert.ok(playerStageBox&&playerViewportBox);
+  const visibleLeft=Math.max(playerStageBox.x,playerViewportBox.x);
+  const visibleTop=Math.max(playerStageBox.y,playerViewportBox.y);
+  const visibleRight=Math.min(playerStageBox.x+playerStageBox.width,playerViewportBox.x+playerViewportBox.width);
+  const visibleBottom=Math.min(playerStageBox.y+playerStageBox.height,playerViewportBox.y+playerViewportBox.height);
+  assert.ok(visibleRight>visibleLeft&&visibleBottom>visibleTop,"The map stage must intersect the visible viewport.");
+  await desktop.mouse.click((visibleLeft+visibleRight)/2,(visibleTop+visibleBottom)/2);
   const playerMarkerCount=await desktop.locator(".strat-annotation-player").count();
   const playerSelection=await desktop.locator("#strat-player").inputValue();
   const playerStatus=await desktop.locator(".strat-status").textContent().catch(()=> "");
