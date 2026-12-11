@@ -173,7 +173,12 @@ test("shared viewport focus uses normalized map coordinates, bounded ephemeral p
  assert.match(live,/commitStratMeetFocus/);
  assert.match(live,/intent:"gesture"/);
  assert.match(live,/intent:"settled-camera"/);
+ assert.match(live,/focusPreviewTimerRef\.current===undefined/);
+ assert.match(live,/latestFocusPreviewRef\.current/);
+ assert.match(live,/publishEphemeralRef\.current/);
+ assert.match(live,/},60\);/);
  assert.match(live,/},300\);/);
+ assert.match(live,/lastPreviewPublishRef\.current<50/);
  assert.doesNotMatch(live,/commitStratMeetCamera\(/);
  assert.match(client,/focus_state,focus_sequence_number/);
  assert.match(client,/board_preview/);

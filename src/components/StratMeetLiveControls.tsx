@@ -62,10 +62,15 @@ export default function StratMeetLiveControls(props: Props) {
   const [toolAccessBusy,setToolAccessBusy]=useState(false);
   const [ephemeralEvents,setEphemeralEvents]=useState<StratMeetEphemeralEvent[]>([]);
   const lastEphemeralPublishRef=useRef(0);
+  const lastPreviewPublishRef=useRef(0);
   const cameraSequenceRef=useRef(0);
   const focusSequenceRef=useRef(0);
   const focusPreviewTimerRef=useRef<number|undefined>(undefined);
   const focusCommitTimerRef=useRef<number|undefined>(undefined);
+  const latestFocusPreviewRef=useRef<{sessionId:string;region:{x:number;y:number;width:number;height:number}}|null>(null);
+  const pendingFocusCommitRef=useRef<{sessionId:string;region:{x:number;y:number;width:number;height:number};client:NonNullable<typeof supabase>;actorId:string}|null>(null);
+  const focusCommitBusyRef=useRef(false);
+  const activeFocusSessionRef=useRef(session?.id??"");
   const lastCameraForFocusRef=useRef(JSON.stringify(camera));
   const lastRemoteCameraRef=useRef("");
   const lastRemoteFocusAtRef=useRef(0);
@@ -145,7 +150,9 @@ export default function StratMeetLiveControls(props: Props) {
     if(!session||!canEditBoard||connection!=="online"||!channel)return;
     const now=Date.now();
     if(draft.event_type==="cursor"&&now-lastEphemeralPublishRef.current<90)return;
-    lastEphemeralPublishRef.current=now;
+    if(draft.event_type==="preview"&&now-lastPreviewPublishRef.current<50)return;
+    if(draft.event_type==="cursor")lastEphemeralPublishRef.current=now;
+    if(draft.event_type==="preview")lastPreviewPublishRef.current=now;
     const member=members.find(row=>row.user_id===userId);
     const event:StratMeetEphemeralEvent={
       session_id:session.id,event_id:crypto.randomUUID(),actor_id:userId,user_id:userId,
@@ -544,41 +551,75 @@ export default function StratMeetLiveControls(props: Props) {
     }
   },[session?.id,session?.map_id,mapId,isPresenter,hydrated,operationReady,operationConflict,userId,connection,onAnnotationsChange]);
 
+  activeFocusSessionRef.current=session?.id??"";
+  const publishEphemeralRef=useRef(publishEphemeral);
+  publishEphemeralRef.current=publishEphemeral;
+
   useEffect(()=>{
     if(!session||session.map_id!==mapId||!isPresenter||!hydrated||!supabase)return;
-    const client=supabase;
+    const client=supabase,sessionId=session.id;
     const serialized=JSON.stringify(camera);
     if(serialized===lastCameraForFocusRef.current)return;
-    lastCameraForFocusRef.current=serialized;
     const region=getNormalizedViewport();
     if(!region||region.width<=0||region.height<=0)return;
-    const centerX=region.x+region.width/2,centerY=region.y+region.height/2;
+    lastCameraForFocusRef.current=serialized;
+    latestFocusPreviewRef.current={sessionId,region};
+
+    // Coalesce camera changes into a bounded ~16 Hz ephemeral preview stream.
+    // Keep the timer alive across React camera renders; it always reads the latest region.
+    if(focusPreviewTimerRef.current===undefined){
+      focusPreviewTimerRef.current=window.setTimeout(()=>{
+        focusPreviewTimerRef.current=undefined;
+        const latest=latestFocusPreviewRef.current;
+        if(!latest||latest.sessionId!==sessionId)return;
+        const centerX=latest.region.x+latest.region.width/2,centerY=latest.region.y+latest.region.height/2;
+        publishEphemeralRef.current({event_type:"preview",intent:"gesture",x:centerX,y:centerY,region:latest.region});
+      },60);
+    }
+
+    // Persist only the final settled viewport; previews never write to Postgres.
+    if(focusCommitTimerRef.current)window.clearTimeout(focusCommitTimerRef.current);
+    focusCommitTimerRef.current=window.setTimeout(()=>{
+      focusCommitTimerRef.current=undefined;
+      const latest=latestFocusPreviewRef.current;
+      if(!latest||latest.sessionId!==sessionId)return;
+      pendingFocusCommitRef.current={sessionId,region:latest.region,client,actorId:userId};
+      if(focusCommitBusyRef.current)return;
+      focusCommitBusyRef.current=true;
+      void (async()=>{
+        try{
+          while(pendingFocusCommitRef.current){
+            const pending=pendingFocusCommitRef.current;
+            pendingFocusCommitRef.current=null;
+            const nextSequence=focusSequenceRef.current+1;
+            const focus:StratMeetFocusState={actor_id:pending.actorId,intent:"settled-camera",region:pending.region,sent_at:new Date().toISOString()};
+            try{
+              const state=await commitStratMeetFocus(pending.client,pending.sessionId,focus,nextSequence);
+              if(activeFocusSessionRef.current===pending.sessionId){
+                focusSequenceRef.current=Number(state.focus_sequence_number)||nextSequence;
+                const centerX=pending.region.x+pending.region.width/2,centerY=pending.region.y+pending.region.height/2;
+                publishEphemeralRef.current({event_type:"preview",intent:"settled-camera",x:centerX,y:centerY,region:pending.region});
+              }
+            }catch(error){
+              const message=error instanceof Error?error.message:"Shared map focus could not be synchronized.";
+              if(message.includes("focus_sequence_conflict")&&activeFocusSessionRef.current===pending.sessionId){
+                try{const latestState=await loadStratMeetState(pending.client,pending.sessionId);focusSequenceRef.current=Number(latestState.focus_sequence_number)||0;}
+                catch{}
+              }
+              setNotice(message);
+            }
+          }
+        }finally{focusCommitBusyRef.current=false;}
+      })();
+    },300);
+  },[camera.zoom,camera.x,camera.y,session?.id,session?.map_id,mapId,isPresenter,hydrated,userId,getNormalizedViewport]);
+
+  useEffect(()=>()=> {
     if(focusPreviewTimerRef.current)window.clearTimeout(focusPreviewTimerRef.current);
     if(focusCommitTimerRef.current)window.clearTimeout(focusCommitTimerRef.current);
-    focusPreviewTimerRef.current=window.setTimeout(()=>{
-      publishEphemeral({event_type:"preview",intent:"gesture",x:centerX,y:centerY,region});
-    },75);
-    focusCommitTimerRef.current=window.setTimeout(async()=>{
-      const nextSequence=focusSequenceRef.current+1;
-      const focus:StratMeetFocusState={actor_id:userId,intent:"settled-camera",region,sent_at:new Date().toISOString()};
-      try{
-        const state=await commitStratMeetFocus(client,session.id,focus,nextSequence);
-        focusSequenceRef.current=Number(state.focus_sequence_number)||nextSequence;
-        publishEphemeral({event_type:"preview",intent:"settled-camera",x:centerX,y:centerY,region});
-      }catch(error){
-        const message=error instanceof Error?error.message:"Shared map focus could not be synchronized.";
-        if(message.includes("focus_sequence_conflict")){
-          try{const latest=await loadStratMeetState(client,session.id);focusSequenceRef.current=Number(latest.focus_sequence_number)||0;}
-          catch{}
-        }
-        setNotice(message);
-      }
-    },300);
-    return()=>{
-      if(focusPreviewTimerRef.current)window.clearTimeout(focusPreviewTimerRef.current);
-      if(focusCommitTimerRef.current)window.clearTimeout(focusCommitTimerRef.current);
-    };
-  },[camera.zoom,camera.x,camera.y,session?.id,session?.map_id,mapId,isPresenter,hydrated,userId,getNormalizedViewport,publishEphemeral]);
+    focusPreviewTimerRef.current=undefined;focusCommitTimerRef.current=undefined;
+    latestFocusPreviewRef.current=null;pendingFocusCommitRef.current=null;
+  },[session?.id,isPresenter,hydrated]);
 
   useEffect(()=>{
     if(!session||session.map_id!==mapId||isPresenter||!supabase)return;
