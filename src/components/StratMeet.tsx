@@ -687,8 +687,10 @@ export default function StratMeet({ teamId, userId, members, canEdit, isOwner, a
   const beginAnnotationDrag = (id:string,event:React.PointerEvent<Element>) => {
     if (tool !== "select") return;
     const additive=event.shiftKey||multiSelectMode;
+    const clicked=annotations.find(item=>item.id===id);
+    const groupIds=clicked?.groupId?annotations.filter(item=>item.groupId===clicked.groupId).map(item=>item.id):[id];
     const togglingOff=event.shiftKey&&selectedIds.includes(id);
-    const ids=togglingOff?selectedIds.filter(value=>value!==id):additive?(selectedIds.includes(id)?selectedIds:[...selectedIds,id]):[id];
+    const ids=togglingOff?selectedIds.filter(value=>value!==id):additive?[...new Set([...selectedIds,...groupIds])]:groupIds;
     setSelectedId(ids.includes(id)?id:(ids.at(-1)??null));
     setSelectedIds(ids);
     if(!canEditCanvas||!ids.includes(id))return;
