@@ -76,7 +76,7 @@ test("workstation supports local drafts, bounded pan/zoom, selection, pins, play
     /naturalWidth/,
     /naturalHeight/,
     /drawImage\(source, 0, 0, canvas\.width, canvas\.height\)/,
-    /toBlob\(resolve, "image\/png"\)/,
+    /target\.toBlob\(resolve,"image\/png"\)/,
     /strat-mobile-tools/,
   ]) assert.match(component, pattern);
   assert.match(css, /\.strat-map-viewport[^}]*overflow:\s*hidden/s);
