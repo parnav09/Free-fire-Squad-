@@ -157,6 +157,16 @@ test("desktop wheel zoom is opt-in and right-click opens an in-board context men
  assert.match(ui,/strat-board-context-menu/);
  assert.match(ui,/Add PLAN pin here/);
  assert.match(ui,/event\.button === 2\) \{ setContextMenu\(null\); return; \}/);
+
+  assert.match(ui,/onPointerDown=\{\(event\)=>\{\s*const isCanvasBackground/,"Pointer-down selection and context taps must not pause Follow Focus.");
+  assert.match(ui,/if\(forcePan\|\|\(tool==="pan"&&event\.pointerType==="mouse"\)\)pauseSharedFollow/);
+  assert.match(ui,/Math\.hypot\(event\.clientX-activePan\.x,event\.clientY-activePan\.y\)>3\)pauseSharedFollow/);
+  assert.match(ui,/if \(pointersRef\.current\.size >= 2\) \{\s*pauseSharedFollow\(\)/);
+  const blur=ui.slice(ui.indexOf("const onWindowBlur"),ui.indexOf('window.addEventListener("keydown",onKeyDown)'));
+  for(const token of ["focusPressTimerRef","selectionBoxRef","vertexDragRef","eraserPointerRef","setDrag(null)"])assert.ok(blur.includes(token),"Window blur must clear "+token);
+  const lost=ui.slice(ui.indexOf("onLostPointerCapture={(event)"),ui.indexOf(">",ui.indexOf("onLostPointerCapture={(event)")));
+  assert.match(lost,/endAnnotationDrag\(event\.pointerId\)/,"Lost pointer capture must finish the active object drag.");
+  assert.match(ui,/if\(dragRef\.current\?\.pointerId===event\.pointerId\)endAnnotationDrag\(event\.pointerId\)/,"Pointer cancellation must use the live drag ref.");
 });
 
 test("shared viewport focus uses normalized map coordinates, bounded ephemeral previews and settled persistence",async()=>{
