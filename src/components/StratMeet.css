@@ -717,3 +717,13 @@ button.strat-mode-card:hover { border-color: rgba(112,216,237,.62); transform: t
 .strat-eraser-mode select{min-height:40px;padding:6px 9px;border:1px solid rgba(245,200,107,.25);border-radius:7px;background:#0a111c;color:#f3e4c6;font:inherit;font-size:11px}
 .strat-eraser-mode small{color:#aebbd0;font-size:9px;line-height:1.4}
 .strat-eraser-mode select:focus-visible{outline:2px solid rgba(245,200,107,.75);outline-offset:2px}
+/* Touch context actions become a safe-area-aware bottom sheet instead of a tiny cursor menu. */
+@media(max-width:700px) and (pointer:coarse){
+ .strat-board-context-menu{left:8px!important;right:8px;top:auto!important;bottom:calc(8px + env(safe-area-inset-bottom));min-width:0;max-width:none;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px;padding:12px;border-radius:16px;background:rgba(7,12,21,.98)}
+ .strat-board-context-menu button{min-height:46px;padding:10px;text-align:center;border-color:rgba(114,216,238,.12);border-radius:9px}
+ .strat-board-context-menu button:last-child{grid-column:1/-1}
+}
+@media(min-width:701px) and (max-width:760px) and (pointer:coarse){
+ .strat-board-context-menu{left:8px!important;right:8px;top:auto!important;bottom:calc(8px + env(safe-area-inset-bottom));min-width:0;max-width:none;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px;padding:12px;border-radius:16px}
+ .strat-board-context-menu button{min-height:46px;text-align:center}
+}
