@@ -139,7 +139,10 @@ test("mobile focus coach mark records completion only after completion or dismis
  const ui=await read("../src/components/StratMeet.tsx");
  assert.match(ui,/dismissFocusCoachMark\("completed"\)/);
  assert.match(ui,/dismissFocusCoachMark\("dismissed"\)/);
- assert.match(ui,/setTimeout\(\(\)=>dismissFocusCoachMark\("dismissed"\),3500\)/);
+ assert.match(ui,/setTimeout\(\(\)=>setFocusCoachMarkVisible\(false\),3500\)/);
+ assert.doesNotMatch(ui,/setTimeout\(\(\)=>dismissFocusCoachMark\("dismissed"\)/);
+ assert.match(ui,/matchMedia\("\(pointer: coarse\)"\)/);
+ assert.match(ui,/if\(!liveMeetingActive\|\|!canEditLiveBoard\)/);
  assert.doesNotMatch(ui,/localStorage\.setItem\(key,"1"\)/);
  assert.match(ui,/\},450\);/);
 });
@@ -152,4 +155,56 @@ test("desktop wheel zoom is opt-in and right-click opens an in-board context men
  assert.match(ui,/strat-board-context-menu/);
  assert.match(ui,/Add PLAN pin here/);
  assert.match(ui,/event\.button === 2\) \{ setContextMenu\(null\); return; \}/);
+});
+
+test("shared viewport focus uses normalized map coordinates, bounded ephemeral previews and settled persistence",async()=>{
+ const ui=await read("../src/components/StratMeet.tsx");
+ const live=await read("../src/components/StratMeetLiveControls.tsx");
+ const client=await read("../src/lib/strat-meet/realtime.ts");
+ const sql=await read("../supabase/migrations/20261211140000_strat_meet_normalized_shared_focus.sql");
+ assert.match(ui,/getNormalizedViewport=useCallback/);
+ assert.match(ui,/applySharedFocus=useCallback/);
+ assert.match(ui,/requestAnimationFrame\(animate\)/);
+ assert.match(ui,/Resume Follow/);
+ assert.match(ui,/pauseSharedFollow/);
+ assert.match(ui,/prefers-reduced-motion: reduce/);
+ assert.match(live,/commitStratMeetFocus/);
+ assert.match(live,/intent:"gesture"/);
+ assert.match(live,/intent:"settled-camera"/);
+ assert.match(live,/},300\);/);
+ assert.doesNotMatch(live,/commitStratMeetCamera\(/);
+ assert.match(client,/focus_state,focus_sequence_number/);
+ assert.match(client,/board_preview/);
+ assert.match(sql,/focus_region_out_of_range/);
+ assert.match(sql,/focus_publish_not_authorized/);
+});
+
+test("PNG export validates dimensions, MIME and non-zero bytes before handoff and offers compressed fallback",async()=>{
+ const ui=await read("../src/components/StratMeet.tsx");
+ assert.match(ui,/target\.toBlob\(resolve,"image\/png"\)/);
+ assert.match(ui,/candidate\.size<=0/);
+ assert.match(ui,/candidate\.type!=="image\/png"/);
+ assert.match(ui,/createImageBitmap\(candidate\)/);
+ assert.match(ui,/retryScale=Math\.min\(1,1024/);
+ assert.match(ui,/error\.name === "AbortError"/);
+ assert.match(ui,/Share cancelled/);
+ assert.match(ui,/download handoff started/);
+});
+
+test("shared Clear is Owner-only, generation-checked and queues exact scoped asset cleanup",async()=>{
+ const ui=await read("../src/components/StratMeet.tsx");
+ const live=await read("../src/components/StratMeetLiveControls.tsx");
+ const client=await read("../src/lib/strat-meet/realtime.ts");
+ const sql=await read("../supabase/migrations/20261211170000_strat_meet_atomic_clear_outbox.sql");
+ const worker=await read("../supabase/functions/strat-meet-storage-cleanup/index.ts");
+ assert.match(ui,/liveMeetingActive\?"Clear Board"/);
+ assert.match(live,/Only the Team Owner can clear the shared board/);
+ assert.match(live,/clearStratMeetBoard/);
+ assert.match(client,/strat_meet_clear_board/);
+ assert.match(sql,/board_generation_conflict/);
+ assert.match(sql,/strat_meet_storage_cleanup_outbox/);
+ assert.match(sql,/for update skip locked/);
+ assert.match(sql,/attempts<8/);
+ assert.match(worker,/x-strat-meet-cleanup-secret/);
+ assert.match(worker,/storage\.from\(item\.bucket_id\)\.remove\(\[item\.object_path\]\)/);
 });
