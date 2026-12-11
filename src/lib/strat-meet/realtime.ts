@@ -28,6 +28,7 @@ export type StratMeetLiveState = {
   operation_checkpoint_snapshot?: unknown[];
   checkpoint_snapshot_sequence_number?: number;
 };
+export type StratMeetOperationCursor=Omit<StratMeetLiveState,"snapshot"|"object_revisions"|"operation_checkpoint_snapshot">;
 
 export type StratMeetHandoverRequest = {
   id: string;
@@ -123,6 +124,15 @@ export async function loadActiveStratMeet(
     .maybeSingle();
   if (error) throw new Error(error.message);
   return data as StratMeetSession | null;
+}
+
+export async function loadStratMeetOperationCursor(
+  client:SupabaseClient,sessionId:string
+):Promise<StratMeetOperationCursor>{
+  const {data,error}=await client.from("strat_meet_live_state")
+    .select("session_id,sequence_number,updated_at,camera,camera_sequence_number,focus_state,focus_sequence_number,operation_sequence_number,checkpoint_operation_sequence,board_generation,checkpoint_snapshot_sequence_number")
+    .eq("session_id",sessionId).single();
+  return unwrap({data:data as StratMeetOperationCursor|null,error});
 }
 
 export async function loadStratMeetState(
