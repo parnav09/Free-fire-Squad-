@@ -18,6 +18,28 @@ SET ROLE authenticated;
 SELECT set_config('request.jwt.claim.sub','10000000-0000-0000-0000-000000000001',false);
 SELECT (public.strat_meet_create_session('20000000-0000-0000-0000-000000000001','bermuda')).id AS session_id \gset
 SELECT set_config('test.session_id', :'session_id', false);
+SELECT 'strat-meet/'||current_setting('test.session_id')||'/'||auth.uid()::text||'/scope-test.webp' AS asset_path \gset
+INSERT INTO storage.objects(bucket_id,name,owner_id)
+VALUES('strat-meet-assets',:'asset_path',auth.uid());
+SELECT set_config('request.jwt.claim.sub','10000000-0000-0000-0000-000000000003',false);
+DO $asset_access$
+DECLARE v_count integer;
+BEGIN
+ SELECT count(*) INTO v_count FROM storage.objects WHERE bucket_id='strat-meet-assets' AND name=:'asset_path';
+ IF v_count<>1 THEN RAISE EXCEPTION 'active team member could not read shared private asset'; END IF;
+ BEGIN
+  INSERT INTO storage.objects(bucket_id,name,owner_id)
+  VALUES('strat-meet-assets','strat-meet/'||current_setting('test.session_id')||'/'||auth.uid()::text||'/forbidden.webp',auth.uid());
+  RAISE EXCEPTION 'viewer unexpectedly uploaded a shared asset';
+ EXCEPTION WHEN insufficient_privilege THEN NULL;
+ END;
+ BEGIN
+  DELETE FROM storage.objects WHERE bucket_id='strat-meet-assets' AND name=:'asset_path';
+  RAISE EXCEPTION 'viewer unexpectedly deleted a shared asset';
+ EXCEPTION WHEN insufficient_privilege THEN NULL;
+ END;
+END $asset_access$;
+SELECT set_config('request.jwt.claim.sub','10000000-0000-0000-0000-000000000001',false);
 SELECT public.strat_meet_commit_focus(
  current_setting('test.session_id')::uuid,
  jsonb_build_object('actor_id',auth.uid()::text,'intent','settled-camera','region',jsonb_build_object('x',0.1,'y',0.2,'width',0.5,'height',0.4),'sent_at',now()),
@@ -892,3 +914,26 @@ SET ROLE authenticated;
 SELECT set_config('request.jwt.claim.sub','10000000-0000-0000-0000-000000000001',false);
 SELECT public.strat_meet_end_session(current_setting('test.history_session_id')::uuid);
 RESET ROLE;
+
+-- Shared image references are private, scoped, and included in the atomic Clear cleanup outbox.
+SELECT public.strat_meet_append_operation_v2(
+ current_setting('test.session_id')::uuid,
+ '30000000-0000-0000-0000-000000000081',
+ '40000000-0000-0000-0000-000000000081',1,
+ (SELECT board_generation FROM public.strat_meet_live_state WHERE session_id=current_setting('test.session_id')::uuid),
+ 0,'create','asset-image',
+ jsonb_build_object('id','asset-image','kind','image','x',0.4,'y',0.6,'label','Scope test','asset_path',:'asset_path')
+);
+SELECT public.strat_meet_clear_board(
+ current_setting('test.session_id')::uuid,'bermuda',
+ (SELECT board_generation FROM public.strat_meet_live_state WHERE session_id=current_setting('test.session_id')::uuid)
+);
+DO $asset_clear$
+BEGIN
+ IF NOT EXISTS(SELECT 1 FROM public.strat_meet_storage_cleanup_outbox WHERE bucket_id='strat-meet-assets' AND object_path=:'asset_path' AND status='pending') THEN
+  RAISE EXCEPTION 'atomic clear did not queue the exact referenced image asset';
+ END IF;
+ IF (SELECT board_generation FROM public.strat_meet_live_state WHERE session_id=current_setting('test.session_id')::uuid)<2 THEN
+  RAISE EXCEPTION 'atomic clear did not advance board generation';
+ END IF;
+END $asset_clear$;

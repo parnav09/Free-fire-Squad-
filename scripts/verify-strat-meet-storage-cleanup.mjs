@@ -13,3 +13,17 @@ test("storage cleanup worker is secret-gated, scoped, idempotent and uses bounde
  assert.match(sql,/for update skip locked/);
  assert.match(sql,/service_role/);
 });
+
+test("private image storage is scoped to active meetings and cleanup uses exact board asset references",async()=>{
+ const sql=await read("../scripts/verify-strat-meet-phase-two-db.sql");
+ const migration=await read("../supabase/migrations/20261211180000_strat_meet_private_assets.sql");
+ const clear=await read("../supabase/migrations/20261211170000_strat_meet_atomic_clear_outbox.sql");
+ assert.match(migration,/strat_meet_asset_insert/);
+ assert.match(migration,/strat_meet_asset_select/);
+ assert.match(migration,/strat_meet_asset_delete/);
+ assert.match(sql,/viewer unexpectedly uploaded a shared asset/);
+ assert.match(sql,/viewer unexpectedly deleted a shared asset/);
+ assert.match(sql,/strat_meet_append_operation_v2/);
+ assert.match(sql,/atomic clear did not queue the exact referenced image asset/);
+ assert.match(clear,/payload->>'asset_path'/);
+});
