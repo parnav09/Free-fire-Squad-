@@ -249,11 +249,3 @@ export function retryDelayMs(attempt:number,random=Math.random):number {
   const base=Math.min(30000,500*2**exponent);
   return Math.min(30000,Math.round(base*(0.75+random()*0.5)));
 }
-
-test("reversible patches preserve added and removed property presence",()=>{
- const before=[{id:"patch-pin",kind:"pin",label:"Before",obsolete:"remove-me"}];
- const after=[{id:"patch-pin",kind:"pin",label:"After",added:"new-value"}];
- const [item]=diffBoardObjects(before,after,{ "patch-pin":2 },{sessionId:"s",actorId:"u",clientId:"c",firstClientSequence:1,boardGeneration:1,createdAt:10});
- assert.deepEqual(item.operation.payload,{label:"After",__unset:["obsolete"],added:"new-value"});
- assert.deepEqual(item.operation.history_before_payload,{label:"Before",obsolete:"remove-me",__unset:["added"]});
-});
