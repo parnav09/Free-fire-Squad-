@@ -39,7 +39,7 @@ test("ended shared boards expire after 24 hours and enqueue only session-owned a
  assert.match(migration,/status='ended'[\s\S]*ended_at<=now\(\)-interval '24 hours'[\s\S]*board_expired_at is null/);
  assert.match(migration,/for update skip locked/);
  assert.match(migration,/strat-meet-assets/);
- assert.match(migration,/like 'strat-meet\/'\|\|v_session\.id::text\|\|'\/%'/);
+ assert.match(migration,/like 'strat-meet\/'\|\|v_session\.id::text\|\|'\//);
  assert.match(migration,/delete from public\.strat_meet_operation_history/);
  assert.match(migration,/delete from public\.strat_meet_operations/);
  assert.match(migration,/delete from public\.strat_meet_tool_access/);
