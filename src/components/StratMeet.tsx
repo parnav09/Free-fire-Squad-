@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import { STRAT_MEET_MAPS, type StratMeetMap } from "../data/stratMeetMaps";
 import { supabase } from "../lib/supabase/client";
 import "./StratMeet.css";
@@ -1903,13 +1904,18 @@ export default function StratMeet({ teamId, userId, members, canEdit, isOwner, a
         </aside>
       </div>
       {clearConfirmOpen && <div className="strat-confirm-backdrop" role="presentation" onMouseDown={(event) => { if (event.target === event.currentTarget) setClearConfirmOpen(false); }}><section className="strat-confirm-dialog" role="dialog" aria-modal="true" aria-labelledby="strat-clear-title"><span className="strat-confirm-kicker">MAP RESET</span><h3 id="strat-clear-title">{liveMeetingActive?"Clear shared board?":"Clear "+map.name+"?"}</h3><p>{liveMeetingActive?"This advances the shared board generation for every participant. Old offline edits will not replay. Your personal drafts and reference data remain untouched.":"This removes the annotations on this map only. Your other maps and their saved discussions stay untouched."}</p><div className="strat-confirm-actions"><button type="button" className="strat-confirm-cancel" onClick={() => setClearConfirmOpen(false)}>Cancel</button><button type="button" className="strat-confirm-danger" onClick={() => void clearCurrentMap()}>{liveMeetingActive?"Clear Board":"Clear Map"}</button></div></section></div>}
-      <div className="strat-mobile-tools" aria-label="Primary map tools">
-        {(["select", "pan", "pin", "player", "route", "text"] as Tool[]).map((item) => <button type="button" key={item} className={tool === item ? "active" : ""} onClick={() => { setTool(item); setMoreToolsOpen(false); }}><StratToolIcon tool={item} /><small>{item}</small></button>)}
-        <button type="button" className={moreToolsOpen ? "active" : ""} aria-expanded={moreToolsOpen} onClick={() => setMoreToolsOpen((open) => !open)}><StratMoreGlyph /><small>More</small></button>
-      </div>
-      {moreToolsOpen && <div className="strat-mobile-more-panel" aria-label="More map tools">
-        {(["draw", "highlighter", "brush", "arrow", "shape", "zone", "marker", "image", "eraser"] as Tool[]).map((item) => <button type="button" key={item} className={tool === item ? "active" : ""} onClick={() => { setTool(item); setMoreToolsOpen(false); if (item === "shape" || item === "zone") setShapeDraft([]); if (item === "arrow" || item === "route") setRouteDraft([]); }}><StratToolIcon tool={item} /><small>{item}</small></button>)}
-      </div>}
     </section>
+    {typeof document !== "undefined" && !(liveMeetingActive && !canEditLiveBoard) && createPortal(
+      <>
+        <div className="strat-mobile-tools" aria-label="Primary map tools">
+          {(["select", "pan", "pin", "player", "route", "text"] as Tool[]).map((item) => <button type="button" key={item} className={tool === item ? "active" : ""} onClick={() => { setTool(item); setMoreToolsOpen(false); }}><StratToolIcon tool={item} /><small>{item}</small></button>)}
+          <button type="button" className={moreToolsOpen ? "active" : ""} aria-expanded={moreToolsOpen} onClick={() => setMoreToolsOpen((open) => !open)}><StratMoreGlyph /><small>More</small></button>
+        </div>
+        {moreToolsOpen && <div className="strat-mobile-more-panel" aria-label="More map tools">
+          {(["draw", "highlighter", "brush", "arrow", "shape", "zone", "marker", "image", "eraser"] as Tool[]).map((item) => <button type="button" key={item} className={tool === item ? "active" : ""} onClick={() => { setTool(item); setMoreToolsOpen(false); if (item === "shape" || item === "zone") setShapeDraft([]); if (item === "arrow" || item === "route") setRouteDraft([]); }}><StratToolIcon tool={item} /><small>{item}</small></button>)}
+        </div>}
+      </>,
+      document.body
+    )}
   );
 }
