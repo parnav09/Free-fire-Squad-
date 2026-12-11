@@ -2,6 +2,7 @@ export type StratMeetMetricName =
   | "local_input_to_paint_ms"
   | "canvas_frame_interval_ms"
   | "sender_action_to_server_ack_ms"
+  | "operation_cursor_read_ms"
   | "operation_rpc_ms"
   | "checkpoint_rpc_ms"
   | "remote_event_to_projection_ms"
