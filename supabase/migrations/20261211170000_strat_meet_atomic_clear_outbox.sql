@@ -64,6 +64,9 @@ begin
  ) paths
  on conflict(bucket_id,object_path) do update set status='pending',next_attempt_at=now(),updated_at=now();
  get diagnostics v_cleanup_count=row_count;
+ -- Remove old-generation journal and collaborative history in the same transaction.
+ delete from public.strat_meet_operation_history where session_id=p_session_id;
+ delete from public.strat_meet_operations where session_id=p_session_id;
 
  v_new_generation:=v_state.board_generation+1;
  v_new_sequence:=v_state.sequence_number+1;
@@ -71,6 +74,7 @@ begin
  set board_generation=v_new_generation,snapshot='[]'::jsonb,operation_checkpoint_snapshot='[]'::jsonb,
      object_revisions='{}'::jsonb,operation_sequence_number=0,checkpoint_operation_sequence=0,
      sequence_number=v_new_sequence,checkpoint_snapshot_sequence_number=v_new_sequence,
+     camera='{"zoom":1,"x":0,"y":0}'::jsonb,camera_sequence_number=camera_sequence_number+1,
      focus_state='{}'::jsonb,focus_sequence_number=focus_sequence_number+1,
      updated_by=auth.uid(),updated_at=now()
  where session_id=p_session_id;

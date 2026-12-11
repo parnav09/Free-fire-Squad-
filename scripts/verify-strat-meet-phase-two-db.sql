@@ -21,11 +21,12 @@ SELECT set_config('test.session_id', :'session_id', false);
 SELECT 'strat-meet/'||current_setting('test.session_id')||'/'||auth.uid()::text||'/scope-test.webp' AS asset_path \gset
 INSERT INTO storage.objects(bucket_id,name,owner_id)
 VALUES('strat-meet-assets',:'asset_path',auth.uid());
+SELECT set_config('test.asset_path', :'asset_path', false);
 SELECT set_config('request.jwt.claim.sub','10000000-0000-0000-0000-000000000003',false);
 DO $asset_access$
 DECLARE v_count integer;
 BEGIN
- SELECT count(*) INTO v_count FROM storage.objects WHERE bucket_id='strat-meet-assets' AND name=:'asset_path';
+ SELECT count(*) INTO v_count FROM storage.objects WHERE bucket_id='strat-meet-assets' AND name=current_setting('test.asset_path');
  IF v_count<>1 THEN RAISE EXCEPTION 'active team member could not read shared private asset'; END IF;
  BEGIN
   INSERT INTO storage.objects(bucket_id,name,owner_id)
@@ -930,10 +931,14 @@ SELECT public.strat_meet_clear_board(
 );
 DO $asset_clear$
 BEGIN
- IF NOT EXISTS(SELECT 1 FROM public.strat_meet_storage_cleanup_outbox WHERE bucket_id='strat-meet-assets' AND object_path=:'asset_path' AND status='pending') THEN
+ IF NOT EXISTS(SELECT 1 FROM public.strat_meet_storage_cleanup_outbox WHERE bucket_id='strat-meet-assets' AND object_path=current_setting('test.asset_path') AND status='pending') THEN
   RAISE EXCEPTION 'atomic clear did not queue the exact referenced image asset';
  END IF;
  IF (SELECT board_generation FROM public.strat_meet_live_state WHERE session_id=current_setting('test.session_id')::uuid)<2 THEN
   RAISE EXCEPTION 'atomic clear did not advance board generation';
+ END IF;
+ IF EXISTS(SELECT 1 FROM public.strat_meet_operations WHERE session_id=current_setting('test.session_id')::uuid)
+   OR EXISTS(SELECT 1 FROM public.strat_meet_operation_history WHERE session_id=current_setting('test.session_id')::uuid) THEN
+  RAISE EXCEPTION 'atomic clear retained old operation journal or history rows';
  END IF;
 END $asset_clear$;
