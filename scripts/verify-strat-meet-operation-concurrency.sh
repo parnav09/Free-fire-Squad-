@@ -162,7 +162,7 @@ SELECT count(*)||':'||count(DISTINCT actor_id)
 FROM public.strat_meet_operations
 WHERE session_id='$SESSION' AND board_generation=1;
 SQL
-)"
+ | tail -n 1)"
 if [[ "$VISIBLE_TO_IGL" != "5:2" ]]; then
   echo "The second authenticated editor did not observe the shared server journal: $VISIBLE_TO_IGL" >&2
   exit 1
