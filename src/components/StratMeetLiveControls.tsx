@@ -21,6 +21,7 @@ type Props = {
   onBoardAccessStateChange: (active: boolean, editor: boolean, mapMatches: boolean) => void;
   onEphemeralEventsChange: (events:StratMeetEphemeralEvent[])=>void;
   onRegisterEphemeralPublisher: (publish:(event:StratMeetEphemeralDraft)=>void)=>void;
+  onRegisterAssetUploader:(upload:((file:File)=>Promise<{asset_path:string;signed_url:string}>)|null)=>void;
   onRegisterHistoryActions: (actions:{undo:()=>void;redo:()=>void}|null)=>void;
   onRegisterClearBoard: (clear:(()=>Promise<void>)|null)=>void;
   getNormalizedViewport:()=>{x:number;y:number;width:number;height:number}|null;
@@ -35,7 +36,7 @@ type Props = {
 };
 
 export default function StratMeetLiveControls(props: Props) {
-  const { teamId,userId,displayName,isOwner,assignedIglId,canPresent,onBoardAccessStateChange,onEphemeralEventsChange,onRegisterEphemeralPublisher,onRegisterHistoryActions,onRegisterClearBoard,getNormalizedViewport,onFollowFocus,onOpenMap,mapId,members,annotations,onAnnotationsChange,camera,onCameraChange }=props;
+  const { teamId,userId,displayName,isOwner,assignedIglId,canPresent,onBoardAccessStateChange,onEphemeralEventsChange,onRegisterEphemeralPublisher,onRegisterAssetUploader,onRegisterHistoryActions,onRegisterClearBoard,getNormalizedViewport,onFollowFocus,onOpenMap,mapId,members,annotations,onAnnotationsChange,camera,onCameraChange }=props;
   const onAnnotationsChangeRef=useRef(onAnnotationsChange);
   useEffect(()=>{onAnnotationsChangeRef.current=onAnnotationsChange;},[onAnnotationsChange]);
   const [session,setSession]=useState<StratMeetSession|null>(null);
@@ -155,6 +156,21 @@ export default function StratMeetLiveControls(props: Props) {
     void broadcastStratMeetEphemeral(channel,event).catch(()=>{});
   },[session?.id,canEditBoard,connection,userId,displayName,members]);
   useEffect(()=>{onRegisterEphemeralPublisher(publishEphemeral);return()=>onRegisterEphemeralPublisher(()=>{});},[publishEphemeral,onRegisterEphemeralPublisher]);
+  const uploadBoardAsset=useCallback(async(file:File)=>{
+    if(!session||!canEditBoard||connection!=="online")throw new Error("Reconnect and confirm Tool Access before uploading a shared image.");
+    const extension=file.type==="image/png"?"png":file.type==="image/jpeg"?"jpg":"webp";
+    const path="strat-meet/"+session.id+"/"+userId+"/"+crypto.randomUUID()+"."+extension;
+    const {error:uploadError}=await supabase.storage.from("strat-meet-assets").upload(path,file,{contentType:file.type,upsert:false});
+    if(uploadError)throw new Error(uploadError.message);
+    const {data,error}=await supabase.storage.from("strat-meet-assets").createSignedUrl(path,86400);
+    if(error||!data?.signedUrl){
+      await supabase.storage.from("strat-meet-assets").remove([path]);
+      throw new Error(error?.message??"A secure image preview could not be created.");
+    }
+    return {asset_path:path,signed_url:data.signedUrl};
+  },[session?.id,canEditBoard,connection,userId]);
+  useEffect(()=>{onRegisterAssetUploader(uploadBoardAsset);return()=>onRegisterAssetUploader(null);},[uploadBoardAsset,onRegisterAssetUploader]);
+
   useEffect(()=>{onEphemeralEventsChange(ephemeralEvents);},[ephemeralEvents,onEphemeralEventsChange]);
   useEffect(()=>{
     if(!session){setEphemeralEvents([]);return;}

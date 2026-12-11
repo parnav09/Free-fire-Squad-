@@ -21,7 +21,7 @@ type Annotation = {
   points?: { x: number; y: number }[];
   color?: string; fill?: string; opacity?: number; width?: number;
   variant?: string; shape?: string; dash?: string; arrowhead?: boolean; locked?: boolean; layer?: string; groupId?: string; rotation?: number; visible?: boolean;
-  imageData?: string; imageAlt?: string;
+  imageData?: string; imageAlt?: string; asset_path?: string;
 };
 type CloudDraftRow = { snapshot: unknown; client_updated_at: string; deleted_at: string | null };
 type CloudDraftQuery = {
@@ -134,6 +134,7 @@ export default function StratMeet({ teamId, userId, members, canEdit, isOwner, a
   const [zoneBoundary, setZoneBoundary] = useState("ellipse");
   const [imageDraft, setImageDraft] = useState<string | null>(null);
   const [imageDraftName, setImageDraftName] = useState("");
+  const [imageAssetUrls,setImageAssetUrls]=useState<Record<string,string>>({});
   const [markerType, setMarkerType] = useState("checkpoint");
   const [routeStyle, setRouteStyle] = useState("straight");
   const [routeDash, setRouteDash] = useState("solid");
@@ -168,6 +169,8 @@ export default function StratMeet({ teamId, userId, members, canEdit, isOwner, a
   const [liveMapMatches, setLiveMapMatches] = useState(true);
   const [ephemeralEvents,setEphemeralEvents]=useState<StratMeetEphemeralEvent[]>([]);
   const ephemeralPublisherRef=useRef<(event:StratMeetEphemeralDraft)=>void>(()=>{});
+  const assetUploaderRef=useRef<((file:File)=>Promise<{asset_path:string;signed_url:string}>)|null>(null);
+  const registerAssetUploader=useCallback((upload:((file:File)=>Promise<{asset_path:string;signed_url:string}>)|null)=>{assetUploaderRef.current=upload;},[]);
   const registerEphemeralPublisher=useCallback((publish:(event:StratMeetEphemeralDraft)=>void)=>{ephemeralPublisherRef.current=publish;},[]);
   const historyActionsRef=useRef<{undo:()=>void;redo:()=>void}|null>(null);
   const registerHistoryActions=useCallback((actions:{undo:()=>void;redo:()=>void}|null)=>{historyActionsRef.current=actions;},[]);
@@ -257,6 +260,18 @@ export default function StratMeet({ teamId, userId, members, canEdit, isOwner, a
   const contextMenuObject=contextMenu?.targetId?annotations.find(item=>item.id===contextMenu.targetId)??null:null;
   const annotationsRef = useRef<Annotation[]>(annotations);
   useEffect(()=>{annotationsRef.current=annotations;},[annotations]);
+  const liveAssetPaths=annotations.map(item=>item.asset_path).filter((path):path is string=>typeof path==="string"&&path.length>0);
+  const liveAssetPathKey=[...new Set(liveAssetPaths)].sort().join("|");
+  useEffect(()=>{
+    let active=true;
+    const paths=liveAssetPathKey?liveAssetPathKey.split("|"):[];
+    void Promise.all(paths.filter(path=>!imageAssetUrls[path]).map(async path=>{
+      const {data,error}=await supabase.storage.from("strat-meet-assets").createSignedUrl(path,86400);
+      if(!error&&data?.signedUrl&&active)setImageAssetUrls(current=>({...current,[path]:data.signedUrl}));
+    }));
+    return()=>{active=false;};
+  },[liveAssetPathKey]);
+
   useEffect(()=>{
     const ids=new Set(annotations.map(item=>item.id));
     setSelectedIds(current=>{const next=current.filter(id=>ids.has(id));return next.length===current.length?current:next;});
@@ -583,6 +598,22 @@ export default function StratMeet({ teamId, userId, members, canEdit, isOwner, a
       if (!imageDraft) { setStatus("Choose an image before placing it."); return; }
       const imageCount = annotations.filter((item)=>item.kind==="image").length;
       if (imageCount >= 8) { setStatus("Image limit reached · remove an image before adding another."); return; }
+      if(liveMeetingActive){
+        const uploader=assetUploaderRef.current;
+        if(!uploader){setStatus("Reconnect to the meeting before adding a shared image.");return;}
+        const source=imageDraft,label=imageDraftName||"Team image";
+        void (async()=>{
+          try{
+            const blob=await(await fetch(source)).blob();
+            const file=new File([blob],label+".webp",{type:"image/webp"});
+            const uploaded=await uploader(file);
+            setImageAssetUrls(current=>({...current,[uploaded.asset_path]:uploaded.signed_url}));
+            const item:Annotation={id:makeId(),kind:"image",x,y,label,imageAlt:label,asset_path:uploaded.asset_path,size:1,rotation:0,layer:"Images"};
+            commitAnnotations(items=>[...items,item]);setSelectedId(item.id);setSelectedIds([item.id]);setImageDraft(null);setStatus("Private team image uploaded and added to the shared board.");
+          }catch(error){setStatus(error instanceof Error?error.message:"The team image could not be uploaded.");}
+        })();
+        return;
+      }
       next = { id:makeId(),kind:"image",x,y,label:imageDraftName || "Team image",imageData:imageDraft,imageAlt:imageDraftName || "Team image",size:1,rotation:0,layer:"Images" };
       setImageDraft(null);
     } else if (tool === "player") {
@@ -724,7 +755,7 @@ export default function StratMeet({ teamId, userId, members, canEdit, isOwner, a
       const y = item.y * canvas.height;
       if (item.kind === "image" && item.imageData) {
         const image = new Image();
-        image.src = item.imageData;
+        image.src = item.imageData??(item.asset_path?imageAssetUrls[item.asset_path]??"": "");
         if (!image.complete) await new Promise<void>((resolve,reject)=>{ image.onload=()=>resolve(); image.onerror=()=>reject(new Error("An image could not be exported.")); });
         const width = canvas.width * .12 * (item.size ?? 1);
         const height = width * image.naturalHeight / Math.max(1,image.naturalWidth);
@@ -1052,6 +1083,7 @@ export default function StratMeet({ teamId, userId, members, canEdit, isOwner, a
         onBoardAccessStateChange={handleStratMeetBoardAccessState}
         onEphemeralEventsChange={setEphemeralEvents}
         onRegisterEphemeralPublisher={registerEphemeralPublisher}
+        onRegisterAssetUploader={registerAssetUploader}
         onRegisterHistoryActions={registerHistoryActions}
         onRegisterClearBoard={registerClearSharedBoard}
         getNormalizedViewport={getNormalizedViewport}
@@ -1368,7 +1400,7 @@ export default function StratMeet({ teamId, userId, members, canEdit, isOwner, a
                     onPointerCancel={(event) => endAnnotationDrag(event.pointerId)}
                     onClick={(event) => { if(event.detail===0){setSelectedId(item.id);setSelectedIds([item.id]);if (item.kind === "player") setPlayerLabelVisibleId(item.id);} }}
                   >
-                    {item.kind === "image" ? <img className="strat-image-marker" src={item.imageData} alt={item.imageAlt ?? item.label} draggable={false}/> : item.kind === "text" ? <span className={`strat-text-marker strat-text-${item.variant??"plain"}`} style={{ fontSize: `${item.fontSize ?? 14}px`, color:item.color??"#f4fbff", background:item.variant==="plain"||item.variant==="heading"?"transparent":item.fill??"rgba(7,16,28,.88)" }}>{item.label}</span> : item.kind === "player" ? (() => { const member = members.find((candidate) => candidate.user_id === item.playerId); const playerTag = member?.player_number ? `P${member.player_number}` : item.label.slice(0, 1).toUpperCase(); return <><i className="strat-player-token">{playerTag}</i>{playerLabelVisibleId === item.id && <span className="strat-player-name" title={item.label}>{item.label}</span>}</>; })() : <>{item.kind==="marker"?<TacticalMarkerGlyph type={item.variant??"checkpoint"}/>:<i className={`strat-pin-symbol pin-symbol-${(item.pinType??"PLAN").toLowerCase()}`} aria-hidden="true">{item.pinType==="HOLD"?"⬟":item.pinType==="DANGER"?"⚠":"⚑"}</i>}<span className="strat-pin-caption">{item.kind==="marker"?item.label:item.pinType==="HOLD"?"Hold":item.pinType==="DANGER"?"Danger":"Plan"}</span></>}
+                    {item.kind === "image" ? <img className="strat-image-marker" src={item.imageData??(item.asset_path?imageAssetUrls[item.asset_path]??"": "")} alt={item.imageAlt ?? item.label} draggable={false}/> : item.kind === "text" ? <span className={`strat-text-marker strat-text-${item.variant??"plain"}`} style={{ fontSize: `${item.fontSize ?? 14}px`, color:item.color??"#f4fbff", background:item.variant==="plain"||item.variant==="heading"?"transparent":item.fill??"rgba(7,16,28,.88)" }}>{item.label}</span> : item.kind === "player" ? (() => { const member = members.find((candidate) => candidate.user_id === item.playerId); const playerTag = member?.player_number ? `P${member.player_number}` : item.label.slice(0, 1).toUpperCase(); return <><i className="strat-player-token">{playerTag}</i>{playerLabelVisibleId === item.id && <span className="strat-player-name" title={item.label}>{item.label}</span>}</>; })() : <>{item.kind==="marker"?<TacticalMarkerGlyph type={item.variant??"checkpoint"}/>:<i className={`strat-pin-symbol pin-symbol-${(item.pinType??"PLAN").toLowerCase()}`} aria-hidden="true">{item.pinType==="HOLD"?"⬟":item.pinType==="DANGER"?"⚠":"⚑"}</i>}<span className="strat-pin-caption">{item.kind==="marker"?item.label:item.pinType==="HOLD"?"Hold":item.pinType==="DANGER"?"Danger":"Plan"}</span></>}
                   </button>
                 ))}
                 {ephemeralEvents.filter(event=>event.event_type==="cursor"||event.event_type==="focus").map(event=>{
