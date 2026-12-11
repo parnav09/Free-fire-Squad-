@@ -196,7 +196,7 @@ test("shared viewport focus uses normalized map coordinates, bounded ephemeral p
  const sql=await read("../supabase/migrations/20261211140000_strat_meet_normalized_shared_focus.sql");
  assert.match(ui,/getNormalizedViewport=useCallback/);
  assert.match(ui,/applySharedFocus=useCallback/);
- assert.match(ui,/focusCameraForRegion\(region,dimensions,maxZoom\)/);
+ assert.match(ui,/focusCameraForRegion\(region,dimensions,maxZoomRef\.current\)/);
  assert.match(ui,/maxZoomRef\.current=maxZoom/);
  assert.match(ui,/focusCameraForRegion\(nextTarget\.region,activeDimensions,maxZoomRef\.current\)/);
  assert.match(ui,/focusCameraOffset\(target,dimensions\)/);
