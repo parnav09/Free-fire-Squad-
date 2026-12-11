@@ -613,7 +613,7 @@ test("mobile context actions use a safe-area-aware touch bottom sheet",async()=>
  const css=await read("../src/components/StratMeet.css");
  const ui=await read("../src/components/StratMeet.tsx");
  assert.match(ui,/aria-label="Map context actions"/);
- assert.match(css,/@media\(max-width:700px\) and \(pointer:coarse\)/);
+ assert.match(css,/@media\(max-width:760px\) and \(pointer:coarse\)/);
  assert.match(css,/\.strat-board-context-menu\{left:8px!important;right:8px;top:auto!important;bottom:calc\(8px \+ env\(safe-area-inset-bottom\)\)/);
  assert.match(css,/\.strat-board-context-menu button\{min-height:46px/);
 });
