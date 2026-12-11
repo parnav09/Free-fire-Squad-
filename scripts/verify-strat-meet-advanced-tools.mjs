@@ -259,3 +259,19 @@ test("tactical markers come from a named data-driven vector library with labels 
  assert.match(ui,/TacticalMarkerGlyph type=\{item\.variant/);
  assert.match(css,/\.strat-tactical-marker-glyph/);
 });
+
+test("live image objects use private session-scoped asset paths and remain compatible with board clear cleanup",async()=>{
+ const migration=await read("../supabase/migrations/20261211180000_strat_meet_private_assets.sql");
+ const base=await read("../supabase/migrations/20261211010000_strat_meet_durable_operations.sql");
+ const history=await read("../supabase/migrations/20261211160000_strat_meet_history_authoritative_state.sql");
+ const clear=await read("../supabase/migrations/20261211170000_strat_meet_atomic_clear_outbox.sql");
+ assert.match(migration,/public=false/);
+ assert.match(migration,/file_size_limit=4194304/);
+ assert.match(migration,/strat_meet_asset_insert/);
+ assert.match(migration,/strat_meet_asset_select/);
+ assert.match(migration,/strat_meet_asset_delete/);
+ assert.match(base,/'asset_path','index'/);
+ assert.match(base,/asset_path.*p_session_id::text.*auth\.uid\(\)::text/s);
+ assert.match(history,/'asset_path','visible'/);
+ assert.match(clear,/payload->>'asset_path'/);
+});

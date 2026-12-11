@@ -158,9 +158,10 @@ begin
          jsonb_typeof(p_payload->'points') <> 'array'
          or jsonb_array_length(p_payload->'points') > 100
        ))
-       or (p_payload->>'kind'='image' and (not (p_payload ? 'imageData') or jsonb_typeof(p_payload->'imageData') <> 'string'))
+       or (p_payload->>'kind'='image' and not ((p_payload ? 'imageData' and jsonb_typeof(p_payload->'imageData')='string') or (p_payload ? 'asset_path' and jsonb_typeof(p_payload->'asset_path')='string')))
        or (p_payload ? 'imageData' and (jsonb_typeof(p_payload->'imageData') not in ('string','null') or (jsonb_typeof(p_payload->'imageData')='string' and length(p_payload->>'imageData') > 480000)))
        or (p_payload ? 'imageAlt' and (jsonb_typeof(p_payload->'imageAlt') not in ('string','null') or (jsonb_typeof(p_payload->'imageAlt')='string' and length(p_payload->>'imageAlt') > 100)))
+       or (p_payload ? 'asset_path' and (jsonb_typeof(p_payload->'asset_path')<>'string' or length(p_payload->>'asset_path')>200 or p_payload->>'asset_path' not like 'strat-meet/'||p_session_id::text||'/'||auth.uid()::text||'/%'))
        or (p_payload ? 'visible' and jsonb_typeof(p_payload->'visible') <> 'boolean')
  then
       raise exception 'board_operation_payload_invalid' using errcode='22023';
