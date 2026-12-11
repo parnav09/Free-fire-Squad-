@@ -288,6 +288,51 @@ try {
   await desktop.locator(".strat-map-card").filter({ hasText: "Bermuda" }).last().click();
   assert.equal(await desktop.locator(".strat-annotation").count(), 0, "Different maps must not share local drafts.");
 
+  // SVG route handles must be true pointer targets, remain Select-only, and
+  // support freeform lasso selection using the same normalized geometry.
+  const svgStage=desktop.locator(".strat-map-stage");
+  const svgBounds=await svgStage.boundingBox();
+  assert.ok(svgBounds);
+  await desktop.locator('.strat-tool-rail button[title="Draw route"]').click();
+  await desktop.mouse.click(svgBounds.x+svgBounds.width*.62,svgBounds.y+svgBounds.height*.62);
+  await desktop.mouse.click(svgBounds.x+svgBounds.width*.78,svgBounds.y+svgBounds.height*.72);
+  await desktop.getByRole("button",{name:"Finish route"}).click();
+  const routeHandles=desktop.locator(".strat-route-waypoint");
+  await routeHandles.first().waitFor();
+  assert.equal(await routeHandles.count(),2,"A two-point route must expose both editable waypoint handles in Select mode.");
+  await desktop.locator('.strat-tool-rail button[title="Pen"]').click();
+  assert.equal(await routeHandles.count(),0,"SVG route handles must not intercept drawing-tool gestures.");
+  await desktop.locator('.strat-tool-rail button[title="Select and move"]').click();
+  await routeHandles.first().waitFor();
+  const firstHandle=routeHandles.first();
+  const handleBefore={cx:Number(await firstHandle.getAttribute("cx")),cy:Number(await firstHandle.getAttribute("cy"))};
+  const handleBounds=await firstHandle.boundingBox();
+  assert.ok(handleBounds);
+  await desktop.mouse.move(handleBounds.x+handleBounds.width/2,handleBounds.y+handleBounds.height/2);
+  await desktop.mouse.down();
+  await desktop.mouse.move(handleBounds.x+handleBounds.width/2+22,handleBounds.y+handleBounds.height/2+14,{steps:4});
+  await desktop.mouse.up();
+  await desktop.waitForFunction(({before})=>{
+    const handle=document.querySelector(".strat-route-waypoint");
+    return !!handle&&(Number(handle.getAttribute("cx"))!==before.cx||Number(handle.getAttribute("cy"))!==before.cy);
+  },{before:handleBefore});
+  const handleAfter={cx:Number(await firstHandle.getAttribute("cx")),cy:Number(await firstHandle.getAttribute("cy"))};
+  assert.ok(handleAfter.cx!==handleBefore.cx||handleAfter.cy!==handleBefore.cy,"Dragging an SVG waypoint must update its normalized route geometry.");
+
+  // Clear the current selection, then lasso the route from empty canvas.
+  const emptyPoint={x:svgBounds.x+svgBounds.width*.48,y:svgBounds.y+svgBounds.height*.48};
+  await desktop.mouse.click(emptyPoint.x,emptyPoint.y);
+  await desktop.getByLabel("Multi-select").check();
+  await desktop.getByLabel("Selection shape").selectOption("lasso");
+  await desktop.mouse.move(svgBounds.x+svgBounds.width*.55,svgBounds.y+svgBounds.height*.55);
+  await desktop.mouse.down();
+  for(const point of [[.84,.55],[.84,.80],[.55,.80],[.55,.55]]){
+    await desktop.mouse.move(svgBounds.x+svgBounds.width*point[0],svgBounds.y+svgBounds.height*point[1],{steps:4});
+  }
+  await desktop.mouse.up();
+  await desktop.waitForFunction(()=>document.querySelector(".strat-annotation-layer svg g.is-selected")!==null);
+  assert.equal(await desktop.locator(".strat-annotation-layer svg g.is-selected").count(),1,"Lasso selection must intersect and select the route geometry.");
+
   for (const viewport of [
     { name: "tablet", width: 820, height: 1180 },
     { name: "android-sized phone", width: 390, height: 844 },
