@@ -106,6 +106,13 @@ export type StratMeetEphemeralEvent = {
 };
 export type StratMeetFocusState={actor_id:string;intent:"settled-camera";region:{x:number;y:number;width:number;height:number};sent_at:string};
 
+export type StratMeetPointerBounds={left:number;top:number;width:number;height:number};
+/** Convert a desktop pointer into stable normalized map coordinates using the rendered map bounds. */
+export function normalizeStratMeetPointer(clientX:number,clientY:number,bounds:StratMeetPointerBounds):{x:number;y:number}|null{
+ if(![clientX,clientY,bounds.left,bounds.top,bounds.width,bounds.height].every(Number.isFinite)||bounds.width<=0||bounds.height<=0)return null;
+ return {x:Math.max(0,Math.min(1,(clientX-bounds.left)/bounds.width)),y:Math.max(0,Math.min(1,(clientY-bounds.top)/bounds.height))};
+}
+
 const unwrap = <T,>(result: { data: T | null; error: { message: string } | null }): T => {
   if (result.error) throw new Error(result.error.message);
   if (result.data === null) throw new Error("Strat Meet returned an empty response.");
