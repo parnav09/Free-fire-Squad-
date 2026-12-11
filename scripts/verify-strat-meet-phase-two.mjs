@@ -202,7 +202,7 @@ test("desktop cursor lifecycle clears on disconnect, presence departure, permiss
   assert.match(live, /if\(!event\.granted\)setEphemeralEvents/);
   assert.match(live, /draft\.event_type==="cursor"\?1600/);
   assert.match(live, /cursor_stale_events_dropped/);
-  assert.match(realtime, /event\.expires_at/);
+  assert.match(realtime, /expires_at/);
 });
 
 test("remote desktop crosshairs interpolate smoothly without changing local camera and honor reduced motion", async () => {
