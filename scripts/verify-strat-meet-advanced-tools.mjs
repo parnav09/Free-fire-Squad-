@@ -171,6 +171,17 @@ test("mobile focus coach mark records first-use presentation separately from com
 });
 
 
+test("desktop wheel and trackpad navigation pan only when the zoomed map can move",async()=>{
+ const ui=await read("../src/components/StratMeet.tsx");
+ const wheel=ui.slice(ui.indexOf("onWheel={(event) => {",ui.indexOf('className="strat-map-viewport"')),ui.indexOf("\n            }}",ui.indexOf("onWheel={(event) => {",ui.indexOf('className="strat-map-viewport"'))));
+ assert.match(wheel,/if\(event\.ctrlKey\|\|event\.metaKey\)/,"Ctrl/Meta+wheel must remain centroid-based zoom.");
+ assert.match(wheel,/if\(zoom<=1\.001\)return/,"At fit zoom, wheel must remain available for page scrolling.");
+ assert.match(wheel,/event\.deltaMode===1\?16:event\.deltaMode===2/,"Line/page wheel units must be normalized.");
+ assert.match(wheel,/event\.shiftKey&&Math\.abs\(deltaX\)<\.5/,"Shift+wheel must support horizontal pan.");
+ assert.match(wheel,/clampOffset\(offset\.x-deltaX,offset\.y-deltaY,zoom\)/,"Trackpad and wheel pan must use the same bounded camera offset.");
+ assert.match(wheel,/if\(Math\.abs\(next\.x-offset\.x\)<\.1&&Math\.abs\(next\.y-offset\.y\)<\.1\)return/,"At map edges, native page scrolling must not be trapped.");
+ assert.match(wheel,/event\.preventDefault\(\);pauseSharedFollow\(\);setOffset\(next\)/,"Actual wheel movement must pause presenter follow.");
+});
 test("desktop wheel zoom is opt-in and right-click opens an in-board context menu",async()=>{
  const ui=await read("../src/components/StratMeet.tsx");
  assert.match(ui,/if\(!\(event\.ctrlKey\|\|event\.metaKey\)\)return/);

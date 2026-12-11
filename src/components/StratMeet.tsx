@@ -1520,12 +1520,23 @@ export default function StratMeet({ teamId, userId, members, canEdit, isOwner, a
             ref={viewportRef}
             tabIndex={0}
             onWheel={(event) => {
-              // Ordinary wheel input remains page scrolling. Browser/trackpad pinch
-              // is represented by Ctrl/Meta+wheel and zooms around its centroid.
-              if(!(event.ctrlKey||event.metaKey))return;
-              event.preventDefault();pauseSharedFollow();
-              const factor = Math.exp(-event.deltaY * 0.0015);
-              zoomAt(clamp(zoom * factor, 1, maxZoom), event.clientX, event.clientY);
+              // Ctrl/Meta+wheel is browser/trackpad pinch: zoom around its centroid.
+              if(event.ctrlKey||event.metaKey){
+                event.preventDefault();pauseSharedFollow();
+                const factor=Math.exp(-event.deltaY*0.0015);
+                zoomAt(clamp(zoom*factor,1,maxZoom),event.clientX,event.clientY);
+                return;
+              }
+              // Two-finger trackpad and wheel input pan an enlarged map. Keep normal
+              // page scrolling available at 1x and when the map has reached an edge.
+              if(zoom<=1.001)return;
+              const unit=event.deltaMode===1?16:event.deltaMode===2?Math.max(1,viewportRef.current?.clientHeight??1):1;
+              let deltaX=event.deltaX*unit,deltaY=event.deltaY*unit;
+              if(event.shiftKey&&Math.abs(deltaX)<.5){deltaX=deltaY;deltaY=0;}
+              if(!Number.isFinite(deltaX)||!Number.isFinite(deltaY))return;
+              const next=clampOffset(offset.x-deltaX,offset.y-deltaY,zoom);
+              if(Math.abs(next.x-offset.x)<.1&&Math.abs(next.y-offset.y)<.1)return;
+              event.preventDefault();pauseSharedFollow();setOffset(next);
             }}
           >
             <div
