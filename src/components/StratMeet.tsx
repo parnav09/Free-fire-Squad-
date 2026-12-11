@@ -1795,12 +1795,12 @@ export default function StratMeet({ teamId, userId, members, canEdit, isOwner, a
                   if(elapsed&&pointersRef.current.size===1)publishFocusMarker(pending);
                 }
                 if(eraserPointerRef.current===event.pointerId){
-                  const path=simplifyStrokePoints(eraserPointsRef.current,.001,128);
+                  const path=simplifyStrokePoints(eraserPointsRef.current,.001,100);
                   const bounds=stageRef.current?.getBoundingClientRect();
                   if(bounds&&bounds.width>0&&bounds.height>0){
                     const point={x:clamp((event.clientX-bounds.left)/bounds.width,0,1),y:clamp((event.clientY-bounds.top)/bounds.height,0,1)};
                     const last=path.at(-1);if(!last||Math.hypot(point.x-last.x,point.y-last.y)>.002)path.push(point);
-                    if(eraserMode==="lasso"){const validation=validatePolygonGeometry(path,512);if(validation.valid){
+                    if(eraserMode==="lasso"){const validation=validatePolygonGeometry(path,100);if(validation.valid){
                       const next=annotations.filter(item=>item.kind!=="draw"||item.locked||!annotationIntersectsSelection(item,path));
                       const removed=annotations.length-next.length;
                       if(removed){commitAnnotations(()=>next);setSelectedId(null);setSelectedIds([]);setStatus(removed+" drawing stroke"+(removed===1?"":"s")+" erased · tactical objects were protected.");}
@@ -1811,7 +1811,7 @@ export default function StratMeet({ teamId, userId, members, canEdit, isOwner, a
                     const next=annotations.flatMap(item=>{
                       const strokePoints=item.points;
                       if(item.kind!=="draw"||item.locked||!strokePoints?.length)return [item];
-                      const fragments=eraseStrokeAlongPath(strokePoints,path,radius).map(fragment=>simplifyStrokePoints(fragment,.0008,512)).filter(fragment=>fragment.length>=2);
+                      const fragments=eraseStrokeAlongPath(strokePoints,path,radius).map(fragment=>simplifyStrokePoints(fragment,.0008,100)).filter(fragment=>fragment.length>=2);
                       if(fragments.length===1&&fragments[0].length===strokePoints.length&&fragments[0].every((p,i)=>p.x===strokePoints[i].x&&p.y===strokePoints[i].y))return [item];
                       changed=true;
                       return fragments.map((points,index)=>({...item,id:index===0?item.id:makeId(),x:points[0].x,y:points[0].y,points}));
@@ -1824,7 +1824,7 @@ export default function StratMeet({ teamId, userId, members, canEdit, isOwner, a
                 }
                 if(dragRef.current?.pointerId===event.pointerId)endAnnotationDrag(event.pointerId);
                 if (drawPointerRef.current === event.pointerId) {
-                  const points = simplifyStrokePoints(drawPointsRef.current,.0012,512);
+                  const points = simplifyStrokePoints(drawPointsRef.current,.0012,100);
                   if (points.length >= 2) {
                     const variant = tool === "highlighter" ? "highlighter" : tool === "brush" ? "brush" : "pen";
                     const averagePressure=points.reduce((sum,point)=>sum+(point.pressure??0.5),0)/points.length;

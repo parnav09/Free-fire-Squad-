@@ -1,5 +1,6 @@
 import test from "node:test"; import assert from "node:assert/strict";
 import {eraseStrokeAlongPath,findTopmostDrawingHit,findTopmostHit,pointInPolygon,pointInTriangle,pointOnObject,snapCoordinate,applyOperation,OperationHistory,groupObjects,ungroupObjects,alignObjects,distributeObjects,reorderLayer,validateImageUpload,detectZoneOverlaps,duplicateTacticalObjects,reconcileHistorySnapshot,TEAM_PALETTES,TACTICAL_LEGEND_DEFAULTS,focusCameraForRegion,interpolateFocusCamera,focusCameraOffset,validatePolygonGeometry,insertPolygonVertex,removePolygonVertex,simplifyStrokePoints} from "../src/lib/strat-meet/advanced-engine.ts";
+import {diffBoardObjects,applyOptimisticOperation,projectionFromSnapshot} from "../src/lib/strat-meet/operations.ts";
 const base=(id,kind="draw",extra={})=>({id,kind,x:.2,y:.2,label:id,points:[{x:.1,y:.1},{x:.3,y:.3}],...extra});
 test("eraser only selects unlocked drawing strokes",()=>{const a=[base("pin","pin"),base("player","player"),base("route","route"),base("zone","zone"),base("stroke","draw")];assert.equal(findTopmostDrawingHit(a,{x:.2,y:.2})?.id,"stroke");assert.equal(findTopmostDrawingHit(a.slice(0,4),{x:.2,y:.2}),null);assert.equal(findTopmostDrawingHit([base("locked","draw",{locked:true})],{x:.2,y:.2}),null);});
 test("polygon hit testing uses real vertices",()=>{const v=[{x:.1,y:.1},{x:.8,y:.1},{x:.45,y:.8}];assert.equal(pointInPolygon({x:.45,y:.3},v),true);assert.equal(pointInPolygon({x:.9,y:.9},v),false);assert.equal(pointOnObject({x:.45,y:.3},base("poly","shape",{shape:"polygon",points:v})),true);});
@@ -108,6 +109,24 @@ test("freehand simplification preserves endpoints and pressure while bounding op
  const simplified=simplifyStrokePoints(samples,.0001,512);
  assert.ok(simplified.length<=512);assert.deepEqual(simplified[0],samples[0]);assert.deepEqual(simplified.at(-1),samples.at(-1));
  assert.ok(simplified.every(point=>Number.isFinite(point.pressure)));
+});
+
+
+test("polygon vertex edits and bounded freehand strokes become durable revision-checked board operations",()=>{
+ const before={id:"polygon-1",kind:"shape",shape:"polygon",x:.1,y:.1,label:"Polygon",points:[{x:.1,y:.1},{x:.8,y:.1},{x:.8,y:.8},{x:.1,y:.8}]};
+ const after={...before,points:[{x:.1,y:.1},{x:.65,y:.1},{x:.8,y:.8},{x:.1,y:.8}]};
+ const pending=diffBoardObjects([before],[after],{"polygon-1":0},{sessionId:"session-1",actorId:"actor-1",clientId:"client-1",firstClientSequence:1,boardGeneration:1,createdAt:1});
+ assert.equal(pending.length,1);assert.equal(pending[0].operation.operation_type,"update");
+ assert.deepEqual(pending[0].operation.payload.points,after.points);
+ assert.deepEqual(pending[0].operation.history_before_payload.points,before.points);
+ const optimistic=applyOptimisticOperation(projectionFromSnapshot([before],0,1,{"polygon-1":0}),pending[0]);
+ assert.deepEqual(optimistic.objects[0].points,after.points);
+ const stroke=Array.from({length:4000},(_,index)=>({x:index/3999,y:.4+Math.sin(index/25)*.015,pressure:.5}));
+ const bounded=simplifyStrokePoints(stroke,.0008,100);
+ assert.ok(bounded.length<=100,"Stroke point count must match the server's 100-point operation limit.");
+ const strokeObject={id:"stroke-1",kind:"draw",x:bounded[0].x,y:bounded[0].y,label:"pen",points:bounded};
+ const create=diffBoardObjects([], [strokeObject], {}, {sessionId:"session-1",actorId:"actor-1",clientId:"client-1",firstClientSequence:2,boardGeneration:1,createdAt:2});
+ assert.ok(create[0].operation.payload.points.length<=100);
 });
 
 test("shared focus fits the same normalized region independently on portrait and landscape viewports",()=>{
