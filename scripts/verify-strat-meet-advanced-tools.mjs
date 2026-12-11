@@ -346,6 +346,7 @@ test("SVG route waypoint handles are selectable-only and retain pointer-capture 
  assert.match(ui,/className="strat-polygon-vertex"[^>]*pointerEvents="all"/);
  assert.match(ui,/if\(\(event\.pointerType==="mouse"&&\(event\.button!==0\|\|spacePanRef\.current\)\)\|\|tool!=="select"\|\|!canEditCanvas\|\|item\.locked\)return/);
  assert.match(ui,/event\.currentTarget\.setPointerCapture\(event\.pointerId\)/);
+ assert.equal((ui.match(/setBoardGestureActive\(true\);vertexDragRef\.current=/g)||[]).length,2,"route and polygon vertex drags must each enter gesture mode exactly once");
  assert.match(ui,/vertexDragRef\.current\?\.pointerId===event\.pointerId\)\{vertexDragRef\.current=null;setBoardGestureActive\(false\);/);
  assert.match(ui,/if\(vertexDragRef\.current\?\.pointerId===event\.pointerId\)\{vertexDragRef\.current=null;setBoardGestureActive\(false\);return;\}/);
 });
