@@ -148,21 +148,26 @@ test("Priority 1 editor workflows wire layer selection, hit-testing, locked guar
 test("mobile focus coach mark records first-use presentation separately from completion or dismissal",async()=>{
  const ui=await read("../src/components/StratMeet.tsx");
  const css=await read("../src/components/StratMeet.css");
+ const helper=await read("../src/lib/strat-meet/focus-marker.ts");
  assert.match(ui,/dismissFocusCoachMark\("completed"\)/);
  assert.match(ui,/dismissFocusCoachMark\("dismissed"\)/);
+ assert.match(ui,/dismissFocusCoachMark\("presented"\)/);
  assert.match(ui,/focusCoachTimerRef\.current=window\.setTimeout/);
- assert.match(ui,/localStorage\.setItem\(key,"presented"\)/);
- assert.match(ui,/window\.clearTimeout\(focusCoachTimerRef\.current\)/);
- assert.doesNotMatch(ui,/setTimeout\(\(\)=>dismissFocusCoachMark\("dismissed"\)/);
+ assert.match(ui,/shouldShowStratMeetFocusCoach/);
+ assert.match(ui,/getStratMeetFocusCoachStorageKey/);
  assert.match(ui,/matchMedia\("\(pointer: coarse\)"\)/);
  assert.match(ui,/if\(!liveMeetingActive\|\|!canEditLiveBoard\)/);
  assert.doesNotMatch(ui,/localStorage\.setItem\(key,"1"\)/);
- assert.match(ui,/\},450\);/);
+ assert.match(helper,/STRAT_MEET_FOCUS_LONG_PRESS_MS = 450/);
+ assert.match(ui,/STRAT_MEET_FOCUS_LONG_PRESS_MS/);
+ assert.doesNotMatch(ui,/\},450\);/);
  assert.match(ui,/A second pointer converts the gesture to pinch\/pan/);
- assert.match(ui,/focusPressTimerRef\.current=undefined;focusPressStartRef\.current=null;touchTapRef\.current=null/);
- assert.match(ui,/if\(event\.shiftKey\|\|multiSelectMode\)[\s\S]{0,300}focusPressStartRef\.current=null/);
+ assert.match(ui,/cancelFocusPress\(\);touchTapRef\.current=null/);
+ assert.match(ui,/if\(event\.shiftKey\|\|multiSelectMode\)[\s\S]{0,300}cancelFocusPress\(\)/);
+ assert.match(ui,/window\.addEventListener\("orientationchange"/);
  assert.match(css,/\.strat-focus-coach\{[^}]*pointer-events:none/);
  assert.match(css,/\.strat-focus-coach button\{[^}]*pointer-events:auto/);
+ assert.match(css,/safe-area-inset-top/);
 });
 
 
@@ -181,7 +186,10 @@ test("desktop wheel zoom is opt-in and right-click opens an in-board context men
   const blur=ui.slice(ui.indexOf("const onWindowBlur"),ui.indexOf('window.addEventListener("keydown",onKeyDown)'));
   assert.match(blur,/cancelPointerGestures\(\)/,"Window blur must use the shared pointer cancellation path.");
   const cancellation=ui.slice(ui.indexOf("const cancelPointerGestures"),ui.indexOf("const stageRef"));
-  for(const token of ["focusPressTimerRef","selectionBoxRef","vertexDragRef","eraserPointerRef","setDrag(null)"])assert.ok(cancellation.includes(token),"Shared pointer cancellation must clear "+token);
+  const focusCancellation=ui.slice(ui.indexOf("const cancelFocusPress"),ui.indexOf("const publishFocusMarker"));
+  assert.match(focusCancellation,/focusPressTimerRef\.current!==undefined/);
+  assert.match(focusCancellation,/focusPressStartRef\.current=null/);
+  for(const token of ["cancelFocusPress","selectionBoxRef","vertexDragRef","eraserPointerRef","setDrag(null)"])assert.ok(cancellation.includes(token),"Shared pointer cancellation must clear "+token);
   const lostStart=ui.indexOf("onLostPointerCapture={(event)");
   const lostEnd=ui.indexOf(String.fromCharCode(10)+"              }}",lostStart);
   const lost=ui.slice(lostStart,lostEnd);
