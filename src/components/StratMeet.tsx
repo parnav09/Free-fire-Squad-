@@ -5,7 +5,7 @@ import { supabase } from "../lib/supabase/client";
 import "./StratMeet.css";
 import StratMeetLiveControls from "./StratMeetLiveControls";
 import type { StratMeetEphemeralDraft, StratMeetEphemeralEvent, StratMeetSession } from "../lib/strat-meet/realtime";
-import { TACTICAL_LEGEND_DEFAULTS, detectZoneOverlaps, duplicateTacticalObjects, eraseStrokeAlongPath, findTopmostHit, reconcileHistorySnapshot, type TacticalLegendItem, type TacticalObject } from "../lib/strat-meet/advanced-engine";
+import { TACTICAL_LEGEND_DEFAULTS, detectZoneOverlaps, duplicateTacticalObjects, eraseStrokeAlongPath, findTopmostHit, reconcileHistorySnapshot, focusCameraForRegion, interpolateFocusCamera, focusCameraOffset, type TacticalLegendItem, type TacticalObject, type TacticalPoint } from "../lib/strat-meet/advanced-engine";
 import { recordStratMeetMetric } from "../lib/strat-meet/performance";
 
 type Tool = "select" | "pan" | "pin" | "player" | "text" | "route" | "draw" | "highlighter" | "brush" | "arrow" | "shape" | "zone" | "marker" | "image" | "eraser";
@@ -346,7 +346,8 @@ export default function StratMeet({ teamId, userId, members, canEdit, isOwner, a
   const [sharedFocus,setSharedFocus]=useState<{x:number;y:number;width:number;height:number}|null>(null);
   const followAnimationRef=useRef<number|undefined>(undefined);
   const followCameraRef=useRef({zoom,offset});
-  const followTargetRef=useRef<{zoom:number;offset:{x:number;y:number};intent:"gesture"|"settled-camera"}|null>(null);
+  const followMapCenterRef=useRef<TacticalPoint>({x:.5,y:.5});
+  const followTargetRef=useRef<{center:TacticalPoint;zoom:number;intent:"gesture"|"settled-camera"}|null>(null);
   const followFrameTimeRef=useRef<number|undefined>(undefined);
   useEffect(()=>{followCameraRef.current={zoom,offset};},[zoom,offset]);
   const getNormalizedViewport=useCallback(()=>{
@@ -359,64 +360,78 @@ export default function StratMeet({ teamId, userId, members, canEdit, isOwner, a
     return {x,y,width,height};
   },[]);
   const applySharedFocus=useCallback((region:{x:number;y:number;width:number;height:number}|null,intent?:"gesture"|"settled-camera",force=false)=>{
-    if(!region)return;
+    if(!region||![region.x,region.y,region.width,region.height].every(Number.isFinite)
+      ||region.width<=0||region.height<=0||region.x<0||region.y<0||region.x+region.width>1.000001||region.y+region.height>1.000001)return;
     setSharedFocus(region);
     if(followPaused&&!force)return;
     const stage=stageRef.current,viewport=viewportRef.current;
     if(!stage||!viewport)return;
-    const mapWidth=stage.offsetWidth,mapHeight=stage.offsetHeight,viewWidth=viewport.clientWidth,viewHeight=viewport.clientHeight;
-    if(!mapWidth||!mapHeight||!viewWidth||!viewHeight)return;
-    const targetZoom=clamp(Math.min(viewWidth/(region.width*mapWidth),viewHeight/(region.height*mapHeight)),1,maxZoom);
-    const centerX=region.x+region.width/2,centerY=region.y+region.height/2;
-    const maxOffsetX=Math.max(0,(mapWidth*targetZoom-viewWidth)/2),maxOffsetY=Math.max(0,(mapHeight*targetZoom-viewHeight)/2);
-    const targetOffset={x:clamp((.5-centerX)*mapWidth*targetZoom,-maxOffsetX,maxOffsetX),y:clamp((.5-centerY)*mapHeight*targetZoom,-maxOffsetY,maxOffsetY)};
-    followTargetRef.current={zoom:targetZoom,offset:targetOffset,intent:intent??"settled-camera"};
+    const dimensions={mapWidth:stage.offsetWidth,mapHeight:stage.offsetHeight,viewWidth:viewport.clientWidth,viewHeight:viewport.clientHeight};
+    if(!dimensions.mapWidth||!dimensions.mapHeight||!dimensions.viewWidth||!dimensions.viewHeight)return;
+    const target=focusCameraForRegion(region,dimensions,maxZoom);
+    const visible=getNormalizedViewport();
+    if(followAnimationRef.current===undefined&&visible){
+      followMapCenterRef.current={x:visible.x+visible.width/2,y:visible.y+visible.height/2};
+    }
+    followTargetRef.current={...target,intent:intent??"settled-camera"};
     if(window.matchMedia("(prefers-reduced-motion: reduce)").matches){
       if(followAnimationRef.current!==undefined)cancelAnimationFrame(followAnimationRef.current);
+      const targetOffset=focusCameraOffset(target,dimensions);
       followAnimationRef.current=undefined;followFrameTimeRef.current=undefined;followTargetRef.current=null;
-      followCameraRef.current={zoom:targetZoom,offset:targetOffset};setZoom(targetZoom);setOffset(targetOffset);return;
+      followMapCenterRef.current=target.center;
+      followCameraRef.current={zoom:target.zoom,offset:targetOffset};
+      setZoom(target.zoom);setOffset(targetOffset);return;
     }
-    // Keep one interruptible RAF loop alive. New previews replace its target instead of
-    // restarting a long animation from a stale React render on every 60 ms broadcast.
+    // One RAF controller consumes the newest coalesced target. New previews never
+    // restart the loop, so the follower does not repeatedly chase stale camera frames.
     if(followAnimationRef.current!==undefined)return;
     const animate=(now:number)=>{
-      const target=followTargetRef.current;
-      if(!target){followAnimationRef.current=undefined;followFrameTimeRef.current=undefined;return;}
+      const nextTarget=followTargetRef.current;
+      if(!nextTarget){followAnimationRef.current=undefined;followFrameTimeRef.current=undefined;return;}
       const previous=followFrameTimeRef.current??now;
       const delta=Math.min(48,Math.max(0,now-previous));
       followFrameTimeRef.current=now;
-      const smoothingMs=target.intent==="gesture"?34:72;
-      const alpha=1-Math.exp(-delta/smoothingMs);
-      const current=followCameraRef.current;
-      const nextZoom=current.zoom+(target.zoom-current.zoom)*alpha;
-      const nextOffset={
-        x:current.offset.x+(target.offset.x-current.offset.x)*alpha,
-        y:current.offset.y+(target.offset.y-current.offset.y)*alpha,
-      };
-      const settled=Math.abs(target.zoom-nextZoom)<0.001
-        &&Math.abs(target.offset.x-nextOffset.x)<0.25
-        &&Math.abs(target.offset.y-nextOffset.y)<0.25;
+      const smoothingMs=nextTarget.intent==="gesture"?34:72;
+      const current={center:followMapCenterRef.current,zoom:followCameraRef.current.zoom};
+      const next=interpolateFocusCamera(current,nextTarget,delta,smoothingMs);
+      const nextOffset=focusCameraOffset(next,dimensions);
+      const settled=Math.abs(nextTarget.center.x-next.center.x)<0.0005
+        &&Math.abs(nextTarget.center.y-next.center.y)<0.0005
+        &&Math.abs(nextTarget.zoom-next.zoom)<0.001;
       if(settled){
-        followCameraRef.current={zoom:target.zoom,offset:target.offset};
-        setZoom(target.zoom);setOffset(target.offset);
+        const finalOffset=focusCameraOffset(nextTarget,dimensions);
+        followMapCenterRef.current=nextTarget.center;
+        followCameraRef.current={zoom:nextTarget.zoom,offset:finalOffset};
+        setZoom(nextTarget.zoom);setOffset(finalOffset);
         followTargetRef.current=null;followAnimationRef.current=undefined;followFrameTimeRef.current=undefined;return;
       }
-      followCameraRef.current={zoom:nextZoom,offset:nextOffset};
-      setZoom(nextZoom);setOffset(nextOffset);
+      followMapCenterRef.current=next.center;
+      followCameraRef.current={zoom:next.zoom,offset:nextOffset};
+      setZoom(next.zoom);setOffset(nextOffset);
       followAnimationRef.current=requestAnimationFrame(animate);
     };
     followAnimationRef.current=requestAnimationFrame(animate);
-  },[followPaused,maxZoom]);
+  },[followPaused,maxZoom,getNormalizedViewport]);
   const pauseSharedFollow=useCallback(()=>{
+    const visible=getNormalizedViewport();
+    if(visible)followMapCenterRef.current={x:visible.x+visible.width/2,y:visible.y+visible.height/2};
     setFollowPaused(true);followTargetRef.current=null;
     if(followAnimationRef.current!==undefined)cancelAnimationFrame(followAnimationRef.current);
     followAnimationRef.current=undefined;followFrameTimeRef.current=undefined;
     followCameraRef.current={zoom,offset};
-  },[zoom,offset]);
-  useEffect(()=>()=> {
+  },[zoom,offset,getNormalizedViewport]);
+  useEffect(()=>{
+    setFollowPaused(false);setSharedFocus(null);followTargetRef.current=null;
     if(followAnimationRef.current!==undefined)cancelAnimationFrame(followAnimationRef.current);
-    followAnimationRef.current=undefined;followTargetRef.current=null;followFrameTimeRef.current=undefined;
-  },[map?.id]);
+    followAnimationRef.current=undefined;followFrameTimeRef.current=undefined;
+    followCameraRef.current={zoom,offset};
+    const visible=getNormalizedViewport();
+    followMapCenterRef.current=visible?{x:visible.x+visible.width/2,y:visible.y+visible.height/2}:{x:.5,y:.5};
+    return()=>{
+      if(followAnimationRef.current!==undefined)cancelAnimationFrame(followAnimationRef.current);
+      followAnimationRef.current=undefined;followTargetRef.current=null;followFrameTimeRef.current=undefined;
+    };
+  },[map?.id,getNormalizedViewport]);
 
 
   const selected = annotations.find((item) => item.id === selectedId) ?? null;
@@ -1442,7 +1457,7 @@ export default function StratMeet({ teamId, userId, members, canEdit, isOwner, a
         <div className="strat-canvas-column">
           <div className="strat-canvas-toolbar">
             <span>{liveMeetingActive && !canEditLiveBoard ? "Following the active Presenter’s shared map view" : tool === "pan" ? "Drag to move the map" : tool === "select" ? "Select a marker to move or edit" : "Tap the map to place your item"}</span>
-            <div><button type="button" aria-label="Zoom out" disabled={zoom <= 1} onClick={() => zoomAt(clamp(Number((zoom - 0.2).toFixed(2)), 1, maxZoom))}><StratZoomGlyph mode="out" /></button><strong>{Math.round(zoom * 100)}%</strong><button type="button" aria-label="Zoom in" disabled={zoom >= maxZoom - 0.01} onClick={() => zoomAt(clamp(Number((zoom + 0.2).toFixed(2)), 1, maxZoom))}><StratZoomGlyph mode="in" /></button><button type="button" onClick={() => { pauseSharedFollow();setZoom(1); setOffset({ x: 0, y: 0 }); pinchRef.current = null; }}>Fit</button>{liveMeetingActive&&canEditCanvas&&<button type="button" onClick={()=>{const region=getNormalizedViewport();if(region)sharedFocusPublisherRef.current?.(region);}}>Share view</button>}{followPaused&&sharedFocus&&<button type="button" onClick={()=>{setFollowPaused(false);applySharedFocus(sharedFocus,"settled-camera",true);}}>Resume Follow</button>}</div>
+            <div><button type="button" aria-label="Zoom out" disabled={zoom <= 1} onClick={() => zoomAt(clamp(Number((zoom - 0.2).toFixed(2)), 1, maxZoom))}><StratZoomGlyph mode="out" /></button><strong>{Math.round(zoom * 100)}%</strong><button type="button" aria-label="Zoom in" disabled={zoom >= maxZoom - 0.01} onClick={() => zoomAt(clamp(Number((zoom + 0.2).toFixed(2)), 1, maxZoom))}><StratZoomGlyph mode="in" /></button><button type="button" onClick={() => { pauseSharedFollow();followMapCenterRef.current={x:.5,y:.5};setZoom(1); setOffset({ x: 0, y: 0 }); pinchRef.current = null; }}>Fit</button>{liveMeetingActive&&canEditCanvas&&<button type="button" onClick={()=>{const region=getNormalizedViewport();if(region)sharedFocusPublisherRef.current?.(region);}}>Share view</button>}{followPaused&&sharedFocus&&<button type="button" onClick={()=>{setFollowPaused(false);applySharedFocus(sharedFocus,"settled-camera",true);}}>Resume Follow</button>}</div>
           </div>
           <div
             className="strat-map-viewport"
