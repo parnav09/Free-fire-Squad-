@@ -26,7 +26,7 @@ jobs:
           test -n "$STRAT_MEET_STORAGE_CLEANUP_SECRET" || { echo "::error::Repository secret STRAT_MEET_STORAGE_CLEANUP_SECRET is missing."; exit 1; }
           case "$SUPABASE_URL" in https://*) ;; *) echo "::error::SUPABASE_URL must be an HTTPS project URL."; exit 1 ;; esac
 
-      - name: Expire ended boards and process queued private assets
+      - name: Process queued private assets only
         env:
           SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
           STRAT_MEET_STORAGE_CLEANUP_SECRET: ${{ secrets.STRAT_MEET_STORAGE_CLEANUP_SECRET }}
@@ -42,10 +42,9 @@ jobs:
             (.completed | type == "number") and
             (.retried | type == "number") and
             (.failed | type == "number") and
-            (.expiry | type == "object")
           ' >/dev/null || {
             echo "::error::Storage cleanup returned an unexpected or unsuccessful response."
             printf '%s\n' "$response"
             exit 1
           }
-          printf '%s\n' "$response" | jq '{ok, expiry, claimed, completed, retried, failed}'
+          printf '%s\n' "$response" | jq '{ok, claimed, completed, retried, failed}'
