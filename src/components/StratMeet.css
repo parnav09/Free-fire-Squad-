@@ -625,6 +625,8 @@ button.strat-mode-card:hover { border-color: rgba(112,216,237,.62); transform: t
   .strat-legend-row>button{min-height:40px;}
   .strat-ended-board-banner{align-items:flex-start;flex-direction:column;}
   .strat-ended-board-banner button{width:100%;min-height:44px;}
+  body>.strat-mobile-tools{z-index:2147483646!important;}
+  body>.strat-mobile-more-panel{z-index:2147483645!important;}
 }
 @media (max-width:380px) {
  .strat-meet-heading{align-items:flex-start;}
@@ -756,4 +758,3 @@ button.strat-mode-card:hover { border-color: rgba(112,216,237,.62); transform: t
 .strat-ended-board-banner button:focus-visible{outline:2px solid #72d8ee;outline-offset:3px}
 
 
-@media (max-width:700px){body>.strat-mobile-tools{z-index:2147483646!important;}body>.strat-mobile-more-panel{z-index:2147483645!important;}}
