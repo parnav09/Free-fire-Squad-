@@ -2,6 +2,7 @@ export type StratMeetMetricName =
   | "local_input_to_paint_ms"
   | "sender_action_to_server_ack_ms"
   | "operation_rpc_ms"
+  | "checkpoint_rpc_ms"
   | "remote_event_to_projection_ms"
   | "realtime_reconnect_ms"
   | "replay_duration_ms"
@@ -10,6 +11,7 @@ export type StratMeetMetricName =
 export type StratMeetCounterName =
   | "durable_operation_writes"
   | "durable_operation_payload_bytes"
+  | "realtime_operation_payload_bytes"
   | "ephemeral_broadcasts"
   | "ephemeral_payload_bytes"
   | "operation_replay_rows"
