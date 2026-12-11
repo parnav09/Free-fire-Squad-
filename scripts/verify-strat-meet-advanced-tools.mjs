@@ -150,7 +150,7 @@ test("mobile focus coach mark records first-use presentation separately from com
  assert.match(ui,/matchMedia\("\(pointer: coarse\)"\)/);
  assert.match(ui,/if\(!liveMeetingActive\|\|!canEditLiveBoard\)/);
  assert.doesNotMatch(ui,/localStorage\.setItem\(key,"1"\)/);
- assert.match(ui,/\},450\););
+ assert.match(ui,/\},450\);/);
  assert.match(css,/\.strat-focus-coach\{[^}]*pointer-events:none/);
  assert.match(css,/\.strat-focus-coach button\{[^}]*pointer-events:auto/);
 });
