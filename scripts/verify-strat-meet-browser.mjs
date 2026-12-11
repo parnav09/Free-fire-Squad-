@@ -64,14 +64,14 @@ try {
   const trackpadDelta=panBounds.maxY>1 ? (panBounds.y < 1 ? -180 : 180) : 0;
   const trackpadDeltaX=trackpadDelta===0&&panBounds.maxX>1 ? (panBounds.x < 1 ? -180 : 180) : 0;
   assert.ok(trackpadDelta!==0||trackpadDeltaX!==0,"Zoomed map must expose a pannable axis for this regression.");
-  const trackpadPanPrevented=await desktop.evaluate(({x,y,deltaX,deltaY})=>{
-    const target=document.querySelector(".strat-map-viewport");
-    const event=new WheelEvent("wheel",{deltaX,deltaY,bubbles:true,cancelable:true,clientX:x,clientY:y});
-    target?.dispatchEvent(event);return event.defaultPrevented;
-  },{...wheelPoint,deltaX:trackpadDeltaX,deltaY:trackpadDelta});
-  assert.equal(trackpadPanPrevented,true,"Wheel/trackpad scroll must be captured when moving inward on an enlarged map.");
+  // Use Chromium's real wheel input path rather than dispatching a synthetic
+  // WheelEvent; this exercises browser hit-testing and React's native wheel
+  // listener exactly as a mouse wheel / trackpad gesture reaches the page.
+  await desktop.mouse.move(wheelPoint.x,wheelPoint.y);
+  await desktop.mouse.wheel(trackpadDeltaX,trackpadDelta);
+  await desktop.waitForFunction((previous)=>document.querySelector(".strat-map-stage")?.getAttribute("style")!==previous,beforeTrackpadPan);
   const afterTrackpadPan=await desktop.locator(".strat-map-stage").getAttribute("style");
-  assert.notEqual(afterTrackpadPan,beforeTrackpadPan,"Wheel/trackpad scroll must translate the enlarged map.");
+  assert.notEqual(afterTrackpadPan,beforeTrackpadPan,"Real wheel/trackpad input must translate the enlarged map.");
   await desktop.locator(".strat-canvas-toolbar button").filter({ hasText: "Fit" }).click();
   const fitWheelStyle=await desktop.locator(".strat-map-stage").getAttribute("style");
   const fitWheelPrevented=await desktop.evaluate(({x,y})=>{
