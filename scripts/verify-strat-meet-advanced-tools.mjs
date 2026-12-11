@@ -208,3 +208,14 @@ test("shared Clear is Owner-only, generation-checked and queues exact scoped ass
  assert.match(worker,/x-strat-meet-cleanup-secret/);
  assert.match(worker,/storage\.from\(item\.bucket_id\)\.remove\(\[item\.object_path\]\)/);
 });
+
+test("authorized presenter transient focus previews drive follower framing without self-follow or stale replay",async()=>{
+ const live=await read("../src/components/StratMeetLiveControls.tsx");
+ const ui=await read("../src/components/StratMeet.tsx");
+ assert.match(live,/event\.event_type==="preview"&&event\.region&&event\.actor_id===session\?\.current_presenter_id/);
+ assert.match(live,/sentAt>lastRemoteFocusAtRef\.current/);
+ assert.match(live,/onFollowFocus\(region,event\.intent==="settled-camera"\?"settled-camera":"gesture"\)/);
+ assert.match(ui,/const applySharedFocus=useCallback/);
+ assert.match(ui,/if\(followPaused&&!force\)return/);
+ assert.match(ui,/cancelAnimationFrame\(followAnimationRef\.current\)/);
+});

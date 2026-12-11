@@ -67,6 +67,7 @@ export default function StratMeetLiveControls(props: Props) {
   const focusCommitTimerRef=useRef<number|undefined>(undefined);
   const lastCameraForFocusRef=useRef(JSON.stringify(camera));
   const lastRemoteCameraRef=useRef("");
+  const lastRemoteFocusAtRef=useRef(0);
   const channelRef=useRef<ReturnType<typeof createStratMeetChannel>|null>(null);
   const sequenceRef=useRef(0);
   const lastRemoteRef=useRef("");
@@ -365,6 +366,7 @@ export default function StratMeetLiveControls(props: Props) {
     historyActionRef.current={undo:()=>{void runHistoryAction("undo");},redo:()=>{void runHistoryAction("redo");}};
     onRegisterHistoryActions(historyActionRef.current);
     drainPendingRef.current=()=>{void drain();};
+    lastRemoteFocusAtRef.current=0;
     const channel=createStratMeetChannel(client,sessionId,userId,(event:StratMeetBoardEvent)=>{
       if(event.camera&&Number.isSafeInteger(event.camera_sequence_number)&&(event.camera_sequence_number as number)>cameraSequenceRef.current){
         cameraSequenceRef.current=event.camera_sequence_number as number;lastRemoteCameraRef.current=JSON.stringify(event.camera);onCameraChange(event.camera);
@@ -376,6 +378,15 @@ export default function StratMeetLiveControls(props: Props) {
       if(status==="online")void sync().then(()=>void drain()).catch(error=>{setOperationConflict(true);setNotice(error instanceof Error?error.message:"Operation recovery failed; editing paused until recovery.");});
     },()=>{void sync().then(()=>void drain()).catch(error=>{setOperationConflict(true);setNotice(error instanceof Error?error.message:"Operation event recovery failed; editing paused until recovery.");});},(event:StratMeetEphemeralEvent)=>{
       if(event.actor_id===userId)return;
+      if(event.event_type==="preview"&&event.region&&event.actor_id===session?.current_presenter_id){
+        const sentAt=Date.parse(event.sent_at);
+        const region=event.region;
+        const valid=Number.isFinite(sentAt)&&sentAt>lastRemoteFocusAtRef.current
+          &&[region.x,region.y,region.width,region.height].every(Number.isFinite)
+          &&region.x>=0&&region.y>=0&&region.width>0&&region.height>0
+          &&region.x+region.width<=1.000001&&region.y+region.height<=1.000001;
+        if(valid){lastRemoteFocusAtRef.current=sentAt;onFollowFocus(region,event.intent==="settled-camera"?"settled-camera":"gesture");}
+      }
       setEphemeralEvents(current=>[...current.filter(row=>row.actor_id!==event.actor_id),event].slice(-12));
     },(event:StratMeetAccessEvent)=>{
       if(event.user_id!==userId)return;
