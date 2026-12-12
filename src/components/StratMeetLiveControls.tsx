@@ -65,6 +65,7 @@ export default function StratMeetLiveControls(props: Props) {
   const [clockNow,setClockNow]=useState(Date.now());
   const [selectedPresenterId,setSelectedPresenterId]=useState(userId);
   const [toolAccessGrants,setToolAccessGrants]=useState<StratMeetToolAccessGrant[]>([]);
+  const [toolAccessStatus,setToolAccessStatus]=useState<"loading"|"ready"|"error">("loading");
   const [boardEditAllowed,setBoardEditAllowed]=useState(false);
   const boardEditAllowedRef=useRef(false);
   const permissionRefreshSequenceRef=useRef(0);
@@ -148,7 +149,7 @@ export default function StratMeetLiveControls(props: Props) {
   const canEditBoard=!!session&&session.map_id===mapId&&boardEditAllowed;
   const presenterLeaseExpired=!!session&&new Date(session.presenter_lease_expires_at).getTime()<=clockNow;
   useEffect(()=>{
-    if(!supabase||!session||session.map_id!==mapId){boardEditAllowedRef.current=false;setBoardEditAllowed(false);setToolAccessGrants([]);return;}
+    if(!supabase||!session||session.map_id!==mapId){boardEditAllowedRef.current=false;setBoardEditAllowed(false);setToolAccessGrants([]);setToolAccessStatus("loading");return;}
     let active=true;
     const client=supabase,sessionId=session.id;
     // A new meeting/session starts fail-closed; a previous session's cached grant
@@ -160,9 +161,11 @@ export default function StratMeetLiveControls(props: Props) {
       if(active&&permissionRequestId===permissionRefreshSequenceRef.current){boardEditAllowedRef.current=allowed;setBoardEditAllowed(allowed);if(!allowed)setOperationReady(false);}
     }).catch(()=>{if(active&&permissionRequestId===permissionRefreshSequenceRef.current){boardEditAllowedRef.current=false;setBoardEditAllowed(false);setOperationReady(false);}});
     const toolAccessRequestId=++toolAccessRefreshSequenceRef.current;
-    if(isController)void listStratMeetToolAccess(client,sessionId).then(rows=>{if(active&&toolAccessRequestId===toolAccessRefreshSequenceRef.current)setToolAccessGrants(rows);})
-      .catch(error=>{if(active&&toolAccessRequestId===toolAccessRefreshSequenceRef.current)setNotice(error instanceof Error?error.message:"Tool Access list could not be loaded.");});
-    else setToolAccessGrants([]);
+    if(isController){
+      setToolAccessStatus("loading");
+      void listStratMeetToolAccess(client,sessionId).then(rows=>{if(active&&toolAccessRequestId===toolAccessRefreshSequenceRef.current){setToolAccessGrants(rows);setToolAccessStatus("ready");}})
+        .catch(error=>{if(active&&toolAccessRequestId===toolAccessRefreshSequenceRef.current){setToolAccessStatus("error");setNotice(error instanceof Error?error.message:"Tool Access list could not be loaded.");}});
+    }else{setToolAccessGrants([]);setToolAccessStatus("ready");}
     return()=>{active=false;};
   },[session?.id,session?.map_id,mapId,isController]);
   useEffect(()=>{const timer=window.setInterval(()=>setClockNow(Date.now()),1000);return()=>window.clearInterval(timer);},[]);
@@ -613,8 +616,10 @@ export default function StratMeetLiveControls(props: Props) {
     const refreshControllerToolAccess=async()=>{
       if(!isController)return;
       const requestId=++toolAccessRefreshSequenceRef.current;
-      const rows=await listStratMeetToolAccess(client,sessionId);
-      if(!disposed&&requestId===toolAccessRefreshSequenceRef.current)setToolAccessGrants(rows);
+      try{
+        const rows=await listStratMeetToolAccess(client,sessionId);
+        if(!disposed&&requestId===toolAccessRefreshSequenceRef.current){setToolAccessGrants(rows);setToolAccessStatus("ready");}
+      }catch(error){if(!disposed&&requestId===toolAccessRefreshSequenceRef.current)setToolAccessStatus("error");throw error;}
     };
     const channel=createStratMeetChannel(client,sessionId,userId,(event:StratMeetBoardEvent)=>{
       if(event.camera&&Number.isSafeInteger(event.camera_sequence_number)&&(event.camera_sequence_number as number)>cameraSequenceRef.current){
@@ -1064,11 +1069,11 @@ export default function StratMeetLiveControls(props: Props) {
       try{
         const requestId=++toolAccessRefreshSequenceRef.current;
         const rows=await listStratMeetToolAccess(supabase,session.id);
-        if(requestId===toolAccessRefreshSequenceRef.current)setToolAccessGrants(rows);
+        if(requestId===toolAccessRefreshSequenceRef.current){setToolAccessGrants(rows);setToolAccessStatus("ready");}
       }catch{rosterRefreshed=false;}
       let liveNotified=true;
       if(channelRef.current)try{await broadcastStratMeetAccessChange(channelRef.current,{session_id:session.id,actor_id:userId,user_id:targetUserId,granted:grant,sent_at:new Date().toISOString()});}catch{liveNotified=false;}
-      if(!rosterRefreshed)setNotice("Permission saved, but the access list could not be refreshed. It will retry automatically.");
+      if(!rosterRefreshed){setToolAccessStatus("error");setNotice("Permission saved, but the access list could not be refreshed. It will retry automatically.");}
       else if(!liveNotified)setNotice("Permission saved, but the live notification could not be delivered. Connected clients will refresh their server permissions.");
       else setNotice(grant?"Tool Access granted. The player can now edit the shared board.":"Tool Access revoked. Committed work remains; new operations are blocked.");
     }catch(error){setNotice(error instanceof Error?error.message:"Tool Access could not be updated.");}
@@ -1085,14 +1090,14 @@ export default function StratMeetLiveControls(props: Props) {
     <div className="strat-live-actions">
       {!session&&canPresent&&<>{isOwner&&assignedIglId&&assignedIglId!==userId&&<label className="strat-presenter-select">Presenter<select value={selectedPresenterId} onChange={event=>setSelectedPresenterId(event.target.value)}><option value={userId}>Owner · You</option><option value={assignedIglId}>Assigned IGL</option></select></label>}<button type="button" disabled={busy} onClick={start}>Create Meeting</button></>}
       {session&&isController&&<details className="strat-tool-access">
-        <summary>Tool Access <span>{toolAccessBusy?"Updating…":toolAccessGrants.length?toolAccessGrants.length+" granted":"No Access"}</span></summary>
+        <summary>Tool Access <span>{toolAccessBusy?"Updating…":toolAccessStatus==="loading"?"Loading…":toolAccessStatus==="error"?"Unavailable":toolAccessGrants.length?toolAccessGrants.length+" granted":"No Access"}</span></summary>
         <div className="strat-tool-access-list">
           {members.filter(member=>member.user_id!==session.owner_id&&member.user_id!==session.assigned_igl_id).map(member=><label key={member.user_id}>
             <input type="checkbox" checked={toolAccessGrants.some(row=>row.user_id===member.user_id)} disabled={toolAccessBusy} onChange={event=>void toggleToolAccess(member.user_id,event.target.checked)}/>
             <span>{member.player_number?"P"+member.player_number+" · ":""}{member.display_name}</span>
           </label>)}
           {!members.some(member=>member.user_id!==session.owner_id&&member.user_id!==session.assigned_igl_id)&&<small>No additional active members are available.</small>}
-          <small role="status" aria-live="polite">{toolAccessBusy?"Updating player permissions…":"Owner and assigned IGL always retain edit access. Grants allow multiple players to edit concurrently."}</small>
+          <small role="status" aria-live="polite">{toolAccessStatus==="error"?"Access list could not be verified.":toolAccessBusy?"Updating player permissions…":"Owner and assigned IGL always retain edit access. Grants allow multiple players to edit concurrently."}</small>
         </div>
       </details>}
       {session&&isController&&<label className="strat-presenter-select">Presenter / Focus Lead<select value={selectedPresenterId} onChange={event=>setSelectedPresenterId(event.target.value)}><option value={userId}>You · {displayName}</option>{members.filter(m=>m.user_id!==userId).map(m=><option key={m.user_id} value={m.user_id}>{m.player_number ? "P"+m.player_number+" · " : ""}{m.display_name}</option>)}</select></label>}
