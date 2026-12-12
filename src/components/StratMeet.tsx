@@ -343,7 +343,7 @@ export default function StratMeet({ teamId, userId, members, canEdit, isOwner, a
     let storedValue:string|null=null;
     try{storedValue=window.localStorage.getItem(key);}catch{}
     if(!shouldShowStratMeetFocusCoach({liveMeetingActive,canEditBoard:canEditLiveBoard,coarsePointer,storedValue})||focusCoachShownKeyRef.current===key){
-      if(!liveMeetingActive||!canEditLiveBoard)setFocusCoachMarkVisible(false);
+      setFocusCoachMarkVisible(false);
       return;
     }
     const generation=++focusCoachGenerationRef.current;
