@@ -5,7 +5,7 @@ const engines = [chromium, firefox, webkit];
 for (const engine of engines) {
   const browser = await engine.launch({ headless: true });
   try {
-    const page = await browser.newPage({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
+    const page = await browser.newPage({ viewport: { width: 390, height: 844 } });
     await page.goto("http://127.0.0.1:5173/tests/strat-meet-smoke.html");
     const result = await page.evaluate(async () => {
       const focus = await import("/src/lib/strat-meet/focus-marker.ts");
