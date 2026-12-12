@@ -358,6 +358,7 @@ export default function StratMeet({ teamId, userId, members, canEdit, isOwner, a
   const pinchRef = useRef<{ distance: number; zoom: number; offsetX: number; offsetY: number; centerX: number; centerY: number; originX:number; originY:number } | null>(null);
   const touchTapRef = useRef<{ pointerId: number; x: number; y: number } | null>(null);
   const spacePanRef = useRef(false);
+  const pointerInsideViewportRef=useRef(false);
   const clearPointerTracking=(pointerId:number)=>{
     pointersRef.current.delete(pointerId);
     if(touchTapRef.current?.pointerId===pointerId)touchTapRef.current=null;
@@ -1406,7 +1407,7 @@ export default function StratMeet({ teamId, userId, members, canEdit, isOwner, a
     const onKeyDown = (event: KeyboardEvent) => {
       const target=event.target as HTMLElement|null;
       if(target&&(target.tagName==="INPUT"||target.tagName==="TEXTAREA"||target.isContentEditable))return;
-      const viewportActive=!!target?.closest(".strat-map-viewport")||!!document.activeElement?.closest(".strat-map-viewport");
+      const viewportActive=!!target?.closest(".strat-map-viewport")||!!document.activeElement?.closest(".strat-map-viewport")||pointerInsideViewportRef.current;
       if(event.code==="Space"&&viewportActive){event.preventDefault();spacePanRef.current=true;return;}
       if(!target?.closest(".strat-map-viewport"))return;
       if((event.ctrlKey||event.metaKey)&&event.key.toLowerCase()==="z"){event.preventDefault();if(event.shiftKey)redoAnnotations();else undoAnnotations();return;}
@@ -1421,7 +1422,7 @@ export default function StratMeet({ teamId, userId, members, canEdit, isOwner, a
       if(next&&!event.ctrlKey&&!event.metaKey&&canEditCanvas){setTool(next);if(next==="route")setRouteDraft([]);if(next==="shape"||next==="zone")setShapeDraft([]);}
     };
     const onKeyUp=(event:KeyboardEvent)=>{if(event.code==="Space")spacePanRef.current=false;};
-    const onWindowBlur=()=>{cancelPointerGestures();};
+    const onWindowBlur=()=>{pointerInsideViewportRef.current=false;cancelPointerGestures();};
     window.addEventListener("keydown",onKeyDown);
     window.addEventListener("keyup",onKeyUp);
     window.addEventListener("blur",onWindowBlur);
@@ -1611,6 +1612,8 @@ export default function StratMeet({ teamId, userId, members, canEdit, isOwner, a
             className="strat-map-viewport"
             ref={viewportRef}
             tabIndex={0}
+            onPointerEnter={()=>{pointerInsideViewportRef.current=true;}}
+            onPointerLeave={()=>{pointerInsideViewportRef.current=false;}}
             onWheel={(event) => {
               // Ctrl/Meta+wheel is browser/trackpad pinch: zoom around its centroid.
               if(event.ctrlKey||event.metaKey){
