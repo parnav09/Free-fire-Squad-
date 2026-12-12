@@ -311,7 +311,7 @@ try {
   await dispatchStagePointer("pointerdown",808,lifecycleOrigin);
   await dispatchStagePointer("pointermove",808,{x:lifecycleOrigin.x+22,y:lifecycleOrigin.y+14});
   await waitForCameraChange(beforePointerLeave,"Pointer-leave regression did not establish an active pan.");
-  await dispatchStagePointer("pointerleave",808,{x:lifecycleOrigin.x+200,y:lifecycleOrigin.y+150});
+  await dispatchStagePointer("pointerout",808,{x:lifecycleOrigin.x+200,y:lifecycleOrigin.y+150});
   const afterPointerLeave=await lifecycleStage.getAttribute("style");
   await dispatchStagePointer("pointermove",808,{x:lifecycleOrigin.x+240,y:lifecycleOrigin.y+190});
   assert.equal(await lifecycleStage.getAttribute("style"),afterPointerLeave,"Leaving the board without capture must invalidate the pending gesture.");
