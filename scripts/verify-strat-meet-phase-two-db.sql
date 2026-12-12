@@ -351,6 +351,14 @@ SELECT public.strat_meet_commit_camera(
   1
 );
 
+-- The legacy append RPC must not be callable directly by authenticated clients.
+DO $legacy_append_privilege$
+BEGIN
+  IF has_function_privilege('authenticated','public.strat_meet_append_operation(uuid,uuid,uuid,bigint,bigint,text,text,jsonb)','EXECUTE') THEN
+    RAISE EXCEPTION 'legacy append RPC still bypasses server object revision validation';
+  END IF;
+END $legacy_append_privilege$;
+
 -- Durable operation journal is independent of the legacy snapshot and camera sequences.
 SELECT public.strat_meet_append_operation_v2(
   current_setting('test.selected_session_id')::uuid,
