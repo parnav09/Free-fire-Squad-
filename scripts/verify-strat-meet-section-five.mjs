@@ -97,7 +97,10 @@ test("the live receiver accepts only fresh, monotonic shared viewport previews",
   assert.equal(first.sequence,4);
   assert.equal(acceptStratMeetSharedFocusPreview(make("duplicate",now+1,4,.3),first.sentAt,4,now+1),null);
   assert.equal(acceptStratMeetSharedFocusPreview(make("older-seq",now+2,3,.3),first.sentAt,4,now+2),null);
-  assert.equal(acceptStratMeetSharedFocusPreview(make("older-time",now-10,5,.3),first.sentAt,4,now),null);
+  const sameMillisecondNewerSequence=acceptStratMeetSharedFocusPreview(make("same-ms-newer-sequence",now,5,.35),first.sentAt,4,now);
+  assert.ok(sameMillisecondNewerSequence,"A newer durable sequence must win even when two commits share the same millisecond timestamp.");
+  const olderClockWithoutSequence={...make("older-time",now-10,undefined,.3),focus_sequence_number:undefined};
+  assert.equal(acceptStratMeetSharedFocusPreview(olderClockWithoutSequence,first.sentAt,4,now),null);
   assert.equal(acceptStratMeetSharedFocusPreview(make("outside",now+3,5,.9),first.sentAt,4,now+3),null);
   const settled=acceptStratMeetSharedFocusPreview({...make("settled",now+4,5,.4),intent:"settled-camera"},first.sentAt,4,now+4);
   assert.ok(settled);
