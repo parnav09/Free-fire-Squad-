@@ -1754,6 +1754,14 @@ export default function StratMeet({ teamId, userId, members, canEdit, isOwner, a
                 // was unavailable, leaving the board invalidates the stale gesture.
                 if(!event.currentTarget.hasPointerCapture(event.pointerId)&&pointersRef.current.has(event.pointerId))cancelPointerGestures();
               }}
+              onPointerOut={(event)=>{
+                // React's pointer-leave synthesis is not guaranteed for manually
+                // dispatched PointerEvents. Treat an uncaptured pointerout to outside
+                // the stage as the same cancellation boundary.
+                const nextTarget=event.relatedTarget;
+                if(nextTarget instanceof Node&&event.currentTarget.contains(nextTarget))return;
+                if(!event.currentTarget.hasPointerCapture(event.pointerId)&&pointersRef.current.has(event.pointerId))cancelPointerGestures();
+              }}
               onPointerDown={(event) => {
                 const isCanvasBackground = event.target === event.currentTarget || event.target === imageRef.current;
                 const forcePan = event.pointerType === "mouse" &&
@@ -1766,14 +1774,33 @@ export default function StratMeet({ teamId, userId, members, canEdit, isOwner, a
                 if (event.pointerType === "mouse" && event.button !== 0 && event.button !== 1) return;
                 const inputFrameStartedAt=performance.now();
                 requestAnimationFrame(()=>recordStratMeetMetric("local_input_to_paint_ms",performance.now()-inputFrameStartedAt));
+                // A mouse has one active pointer. If an earlier synthetic,
+                // interrupted, or browser-lost sequence left another mouse ID behind,
+                // retire that stale membership before classifying this fresh gesture.
+                if(event.pointerType==="mouse"){
+                  for(const [staleId,stalePointer] of pointersRef.current){
+                    if(staleId===event.pointerId||stalePointer.pointerType!=="mouse")continue;
+                    cancelAnnotationGesture(staleId);
+                    pointersRef.current.delete(staleId);
+                    gestureEpochByPointerRef.current.delete(staleId);
+                    if(panRef.current?.pointerId===staleId)panRef.current=null;
+                    if(drawPointerRef.current===staleId){drawPointerRef.current=null;drawPointsRef.current=[];}
+                    if(eraserPointerRef.current===staleId){eraserPointerRef.current=null;eraserPointsRef.current=[];setSelectionLasso([]);}
+                    if(selectionBoxRef.current?.pointerId===staleId){selectionBoxRef.current=null;setSelectionBox(null);setSelectionLasso([]);}
+                    if(vertexDragRef.current?.pointerId===staleId)vertexDragRef.current=null;
+                    if(transformDragRef.current?.pointerId===staleId)transformDragRef.current=null;
+                  }
+                  pinchRef.current=null;
+                }
                 pointersRef.current.set(event.pointerId, { x: event.clientX, y: event.clientY, pointerType: event.pointerType });
                 gestureEpochByPointerRef.current.set(event.pointerId,gestureEpochRef.current);
-                try { event.currentTarget.setPointerCapture(event.pointerId); } catch { /* Browser may already own the pointer. */ }
-                if (pointersRef.current.size >= 2) {
+                try { event.currentTarget.setPointerCapture(event.pointerId); } catch { /* Synthetic events cannot establish native capture. */ }
+                const activeTouchPointers=[...pointersRef.current.values()].filter(point=>point.pointerType==="touch");
+                if (event.pointerType==="touch" && activeTouchPointers.length >= 2) {
                   // A second pointer converts the gesture to pinch/pan and cancels any pending long-press focus.
                   cancelFocusPress();touchTapRef.current=null;
                   pauseSharedFollow();
-                  const points=[...pointersRef.current.values()].slice(0,2);
+                  const points=activeTouchPointers.slice(0,2);
                   const camera=cameraStateRef.current,viewport=viewportRef.current,stage=stageRef.current;
                   const origin=viewport&&stage?getStratMeetMapLayoutCenter(viewport,stage):{x:0,y:0};
                   pinchRef.current=createStratMeetPinchBaseline(points,camera.zoom,camera.offset,origin);
