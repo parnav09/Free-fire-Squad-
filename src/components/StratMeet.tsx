@@ -1952,7 +1952,7 @@ export default function StratMeet({ teamId, userId, members, canEdit, isOwner, a
                 // return early (draw, lasso, eraser, vertex and transform gestures).
                 // Camera pan owns the pointer exclusively and must not emit a false
                 // moving crosshair trail.
-                if(shouldPublishStratMeetCursor({pointerType:event.pointerType,meetingActive:liveMeetingActive,canEdit:canEditCanvas,cameraPanActive:!!(panRef.current?.pointerId===event.pointerId&&panRef.current.moved)})){
+                if(shouldPublishStratMeetCursor({pointerType:event.pointerType,meetingActive:liveMeetingActive,canEdit:canEditCanvas,cameraPanActive:!!(panRef.current?.pointerId===event.pointerId)})){
                   const bounds=stageRef.current?.getBoundingClientRect();
                   if(bounds){const point=normalizeStratMeetPointer(event.clientX,event.clientY,bounds);if(point)ephemeralPublisherRef.current({event_type:"cursor",x:point.x,y:point.y});}
                 }
