@@ -126,7 +126,10 @@ export function consolidatePendingOperations(queue:PendingOperation[], acceptedI
 }
 export function reconcilePendingOperations(queue:PendingOperation[], acceptedIds:Set<string>, generation:number):{ready:PendingOperation[];stale:PendingOperation[]} {
   const ready:PendingOperation[]=[], stale:PendingOperation[]=[];
-  for(const item of queue) (item.operation.board_generation===generation && !acceptedIds.has(item.operation.op_id)?ready:stale).push(item);
+  for(const item of queue) {
+    if(acceptedIds.has(item.operation.op_id))continue;
+    (item.operation.board_generation===generation?ready:stale).push(item);
+  }
   return {ready,stale};
 }
 export function replaceProjectionFromCheckpoint(snapshot:unknown, checkpointSequence:number, generation:number, revisions:Record<string,number>={}):Projection {
