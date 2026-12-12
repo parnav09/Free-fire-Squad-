@@ -451,7 +451,7 @@ test("map resize and image load share the same stale-pointer cancellation path",
  assert.match(ui,/cancelPointerGestures\(\);\s*const nextLimit = calculateMaxZoom\(\)/);
  assert.match(ui,/onLoad=\{\(\) => \{[\s\S]{0,100}cancelPointerGestures\(\);setMapImageReady/);
  assert.match(ui,/\},\[tool,map\?\.id,screen,canEditCanvas,cancelPointerGestures\]\)/);
- assert.match(ui,/const onWindowBlur=\(\)=>\{cancelPointerGestures\(\);\}/);
+ assert.match(ui,/const onWindowBlur=\(\)=>\{pointerInsideViewportRef\.current=false;cancelPointerGestures\(\);\}/);
 });
 
 test("tool, map and permission transitions invalidate captured pointer sequences",async()=>{
