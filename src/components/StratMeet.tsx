@@ -1759,7 +1759,7 @@ export default function StratMeet({ teamId, userId, members, canEdit, isOwner, a
               style={{ transform: `translate(${offset.x}px, ${offset.y}px) scale(${zoom})` }}
               onPointerDownCapture={(event)=>{
                 const pending=focusPressStartRef.current;
-                if(event.pointerType==="touch"&&pending&&pending.pointerId!==event.pointerId)cancelFocusPress();
+                if(event.pointerType==="touch"&&pending&&pending.pointerId!==event.pointerId){cancelFocusPress();touchTapRef.current=null;}
               }}
               onContextMenu={(event)=>{
                 // Suppress the browser menu inside the board for every role; only
@@ -1845,7 +1845,7 @@ export default function StratMeet({ teamId, userId, members, canEdit, isOwner, a
                     focusPressTimerRef.current=window.setTimeout(()=>{
                       const pending=focusPressStartRef.current;
                       if(!pending||pending.pointerId!==pointerId||!pointersRef.current.has(pointerId)||pointersRef.current.size!==1)return;
-                      focusPressStartRef.current=null;focusPressTimerRef.current=undefined;panRef.current=null;
+                      focusPressStartRef.current=null;focusPressTimerRef.current=undefined;panRef.current=null;touchTapRef.current=null;
                       publishFocusMarker(pending);
                     },STRAT_MEET_FOCUS_LONG_PRESS_MS);
                   }
@@ -2064,7 +2064,7 @@ export default function StratMeet({ teamId, userId, members, canEdit, isOwner, a
                   const pending=focusPressStartRef.current;
                   const elapsed=hasStratMeetFocusLongPressElapsed(pending.startedAt,event.timeStamp);
                   cancelFocusPress();
-                  if(elapsed&&pointersRef.current.size===1)publishFocusMarker(pending);
+                  if(elapsed&&pointersRef.current.size===1){touchTapRef.current=null;publishFocusMarker(pending);}
                 }
                 if(eraserPointerRef.current===event.pointerId){
                   const path=simplifyStrokePoints(eraserPointsRef.current,.001,100);
