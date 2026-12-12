@@ -671,7 +671,7 @@ test("lasso eraser removes intersecting drawing strokes only and cancels safely"
  assert.match(ui,/const \[eraserMode,setEraserMode\]=useState<"stroke"\|"lasso">\("stroke"\)/);
  assert.match(ui,/value=\{eraserMode\} onChange=\{event=>setEraserMode/);
  assert.match(ui,/const lassoPath=path\.length>3[^;]+;const validation=validatePolygonGeometry\(lassoPath,100\);if\(validation.valid\)/);
- assert.match(ui,/item=>item\.kind!=="draw"\|\|item\.locked\|\|!annotationIntersectsSelection\(item,path\)/);
+ assert.match(ui,/item=>item\.kind!=="draw"\|\|item\.locked\|\|!annotationIntersectsSelection\(item,lassoPath\)/);
  assert.match(ui,/tactical objects were protected/);
  assert.match(ui,/eraserPointsRef\.current=\[\];setSelectionLasso\(\[\]\)/);
  assert.match(css,/\.strat-eraser-mode/);
