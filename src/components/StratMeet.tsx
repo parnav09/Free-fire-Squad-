@@ -8,7 +8,7 @@ import { normalizeStratMeetPointer, type StratMeetEphemeralDraft, type StratMeet
 import { TACTICAL_LEGEND_DEFAULTS, detectZoneOverlaps, duplicateTacticalObjects, eraseStrokeAlongPath, findTopmostHit, reconcileHistorySnapshot, focusCameraForRegion, interpolateFocusCamera, focusCameraOffset, insertPolygonVertex, removePolygonVertex, simplifyStrokePoints, validatePolygonGeometry, type TacticalLegendItem, type TacticalObject, type TacticalPoint } from "../lib/strat-meet/advanced-engine";
 import { recordStratMeetMetric } from "../lib/strat-meet/performance";
 import { getStratMeetParticipantHueMap } from "../lib/strat-meet/ephemeral";
-import { createStratMeetPinchBaseline } from "../lib/strat-meet/camera-gestures";
+import { classifyStratMeetPointerInput, createStratMeetPinchBaseline, getStratMeetWheelZoomFactor, normalizeStratMeetWheelDelta } from "../lib/strat-meet/camera-gestures";
 import { canStartStratMeetFocusMarker, getStratMeetFocusCoachStorageKey, hasStratMeetFocusLongPressElapsed, normalizeStratMeetFocusPoint, shouldCancelStratMeetFocusPress, shouldShowStratMeetFocusCoach, STRAT_MEET_FOCUS_COACH_AUTO_DISMISS_MS, STRAT_MEET_FOCUS_LONG_PRESS_MS, type FocusMarkerPress } from "../lib/strat-meet/focus-marker";
 
 type Tool = "select" | "pan" | "pin" | "player" | "text" | "route" | "draw" | "highlighter" | "brush" | "arrow" | "shape" | "zone" | "marker" | "image" | "eraser";
@@ -1732,22 +1732,23 @@ export default function StratMeet({ teamId, userId, members, canEdit, isOwner, a
             onPointerEnter={()=>{pointerInsideViewportRef.current=true;}}
             onPointerLeave={()=>{pointerInsideViewportRef.current=false;}}
             onWheel={(event) => {
-              // Ctrl/Meta+wheel is browser/trackpad pinch: zoom around its centroid.
+              const viewport=viewportRef.current;
+              const normalized=normalizeStratMeetWheelDelta(event.deltaX,event.deltaY,event.deltaMode,viewport?.clientHeight??1);
+              // Ctrl/Meta+wheel is the browser-standard trackpad pinch path. Normalize
+              // line/page deltas and bound each sample so one spike cannot jump zoom.
               if(event.ctrlKey||event.metaKey){
-                event.preventDefault();pauseSharedFollow();
+                event.preventDefault();
                 const current=cameraStateRef.current;
-                const factor=Math.exp(-event.deltaY*0.0015);
+                const factor=getStratMeetWheelZoomFactor(normalized.y);
                 zoomAt(clamp(current.zoom*factor,1,maxZoomRef.current),event.clientX,event.clientY);
                 return;
               }
-              // Two-finger trackpad and wheel input pan an enlarged map. Keep normal
-              // page scrolling available at 1x and when the map has reached an edge.
+              // Ordinary wheel / two-finger scrolling pans only an enlarged map.
+              // At fit or a clamped edge, preserve normal document scrolling.
               const current=cameraStateRef.current;
               if(current.zoom<=1.001)return;
-              const unit=event.deltaMode===1?16:event.deltaMode===2?Math.max(1,viewportRef.current?.clientHeight??1):1;
-              let deltaX=event.deltaX*unit,deltaY=event.deltaY*unit;
+              let deltaX=normalized.x,deltaY=normalized.y;
               if(event.shiftKey&&Math.abs(deltaX)<.5){deltaX=deltaY;deltaY=0;}
-              if(!Number.isFinite(deltaX)||!Number.isFinite(deltaY))return;
               const next=clampOffset(current.offset.x-deltaX,current.offset.y-deltaY,current.zoom);
               if(Math.abs(next.x-current.offset.x)<.1&&Math.abs(next.y-current.offset.y)<.1)return;
               event.preventDefault();pauseSharedFollow();cameraStateRef.current={zoom:current.zoom,offset:next};setOffset(next);
@@ -1791,14 +1792,14 @@ export default function StratMeet({ teamId, userId, members, canEdit, isOwner, a
               }}
               onPointerDown={(event) => {
                 const isCanvasBackground = event.target === event.currentTarget || event.target === imageRef.current;
-                const forcePan = event.pointerType === "mouse" &&
-                  (event.button === 1 || (event.button === 0 && spacePanRef.current));
+                const inputMode=classifyStratMeetPointerInput({pointerType:event.pointerType,button:event.button,spaceKey:spacePanRef.current});
+                const forcePan=inputMode==="pan";
                 // Middle-button and Space+primary pan must work even when the pointer starts over an SVG route,
                 // polygon handle, or HTML annotation. Child handlers deliberately let these gestures bubble.
                 if (!isCanvasBackground && !forcePan) return;
                 // Right-click is reserved for the in-board context interaction; it must never start a pan.
-                if (event.pointerType === "mouse" && event.button === 2) { setContextMenu(null); return; }
-                if (event.pointerType === "mouse" && event.button !== 0 && event.button !== 1) return;
+                if(inputMode==="context"){setContextMenu(null);return;}
+                if(inputMode==="ignore")return;
                 const inputFrameStartedAt=performance.now();
                 requestAnimationFrame(()=>recordStratMeetMetric("local_input_to_paint_ms",performance.now()-inputFrameStartedAt));
                 // A mouse has one active pointer. If an earlier synthetic,
