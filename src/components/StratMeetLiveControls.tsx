@@ -485,8 +485,10 @@ export default function StratMeetLiveControls(props: Props) {
     const drain=async()=>{
       if(operationSyncBusyRef.current||disposed||!hydratedOnce||!confirmedProjectionRef.current||!boardEditAllowedRef.current||operationConflictRef.current||retryExhaustedRef.current)return;
       operationSyncBusyRef.current=true;
+      let batchesThisPass=0;
+      const maxBatchesPerPass=5;
       try{
-        while(pendingOperationsRef.current.length&&!disposed&&boardEditAllowedRef.current&&!operationConflictRef.current){
+        while(pendingOperationsRef.current.length&&!disposed&&boardEditAllowedRef.current&&!operationConflictRef.current&&batchesThisPass<maxBatchesPerPass){
           const firstClientId=pendingOperationsRef.current.find(row=>row.operation.board_generation===boardGenerationRef.current)?.operation.client_id;
           const orderedPending=pendingOperationsRef.current
             .filter(row=>row.operation.board_generation===boardGenerationRef.current&&row.operation.client_id===firstClientId)
@@ -529,6 +531,7 @@ export default function StratMeetLiveControls(props: Props) {
             const lastAcceptedSequence=Math.max(...acknowledgements.map(ack=>ack.operation_sequence));
             if(!confirmed||confirmed.lastSequence<lastAcceptedSequence||pendingOperationsRef.current.some(row=>batchIds.has(row.operation.op_id)))
               throw new Error("operation_ack_not_replayed");
+            batchesThisPass++;
             if(channelRef.current&&connectionRef.current==="online"){
               for(let index=0;index<batchItems.length;index++){
                 const op=batchItems[index].operation,ack=acknowledgements[index];
@@ -573,6 +576,10 @@ export default function StratMeetLiveControls(props: Props) {
         }
       }finally{
         operationSyncBusyRef.current=false;setPendingOperationCount(pendingOperationsRef.current.length);
+        const hasReplayablePending=pendingOperationsRef.current.some(row=>row.operation.board_generation===boardGenerationRef.current);
+        if(batchesThisPass>=maxBatchesPerPass&&hasReplayablePending&&!disposed&&!operationConflictRef.current&&!retryExhaustedRef.current&&!operationRetryTimerRef.current){
+          operationRetryTimerRef.current=window.setTimeout(()=>{operationRetryTimerRef.current=undefined;void drain();},250+Math.random()*250);
+        }
         try{writePendingOperationQueue(window.localStorage,operationStorageKey,pendingOperationsRef.current);}catch{}
         const confirmed=confirmedProjectionRef.current;
         if(confirmed&&!pendingOperationsRef.current.length&&confirmed.lastSequence-checkpointSequenceRef.current>=40){
