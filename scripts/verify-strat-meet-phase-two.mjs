@@ -180,7 +180,7 @@ test("desktop cursor uses stable normalized map coordinates across transformed v
   assert.match(realtime, /Math\.max\(0,Math\.min\(1,\(clientX-bounds\.left\)\/bounds\.width\)\)/);
   assert.match(realtime, /Math\.max\(0,Math\.min\(1,\(clientY-bounds\.top\)\/bounds\.height\)\)/);
   assert.match(cameraGestures, /export function shouldPublishStratMeetCursor/);
-  assert.match(boardCursorCoordinates, /shouldPublishStratMeetCursor\(\{pointerType:event\.pointerType,meetingActive:liveMeetingActive,canEdit:canEditCanvas,cameraPanActive:!!\(/);
+  assert.match(boardCursorCoordinates, /shouldPublishStratMeetCursor\(\{pointerType:event\.pointerType,meetingActive:liveMeetingActive,canEdit:canEditCanvas,cameraPanActive:!!\(panRef\.current\?\.pointerId===event\.pointerId/);
   assert.match(boardCursorCoordinates, /normalizeStratMeetPointer\(event\.clientX,event\.clientY,bounds\)/);
   assert.ok(boardCursorCoordinates.indexOf("shouldPublishStratMeetCursor(")<boardCursorCoordinates.indexOf("const box=selectionBoxRef.current"),"Cursor publication must run before tool-specific pointermove early returns.");
   assert.doesNotMatch(boardCursorCoordinates, /lastCursorPublishRef/);
