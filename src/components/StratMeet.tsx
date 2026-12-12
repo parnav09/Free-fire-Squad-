@@ -364,8 +364,8 @@ export default function StratMeet({ teamId, userId, members, canEdit, isOwner, a
     if(touchTapRef.current?.pointerId===pointerId)touchTapRef.current=null;
     if(panRef.current?.pointerId===pointerId)panRef.current=null;
     // Rebase against the surviving pair and the actual untransformed map center.
-    const camera=cameraStateRef.current,stage=stageRef.current,bounds=stage?.getBoundingClientRect();
-    const origin=bounds?{x:bounds.left+bounds.width/2-camera.offset.x,y:bounds.top+bounds.height/2-camera.offset.y}:{x:0,y:0};
+    const camera=cameraStateRef.current,viewport=viewportRef.current,bounds=viewport?.getBoundingClientRect();
+    const origin=viewport&&bounds?{x:bounds.left+viewport.clientLeft+viewport.clientWidth/2,y:bounds.top+viewport.clientTop+viewport.clientHeight/2}:{x:0,y:0};
     pinchRef.current=createStratMeetPinchBaseline([...pointersRef.current.values()],camera.zoom,camera.offset,origin);
   };
   const cancelPointerGestures=useCallback(()=>{
@@ -690,21 +690,18 @@ export default function StratMeet({ teamId, userId, members, canEdit, isOwner, a
 
   const zoomAt = useCallback((nextZoom: number, clientX?: number, clientY?: number) => {
     pauseSharedFollow();
-    const viewport=viewportRef.current,stage=stageRef.current;
-    if(!viewport||!stage)return;
-    const viewBounds=viewport.getBoundingClientRect(),stageBounds=stage.getBoundingClientRect();
-    const focusX=clientX??viewBounds.left+viewBounds.width/2;
-    const focusY=clientY??viewBounds.top+viewBounds.height/2;
+    const viewport=viewportRef.current;
+    if(!viewport)return;
+    const viewBounds=viewport.getBoundingClientRect();
+    const layoutCenterX=viewBounds.left+viewport.clientLeft+viewport.clientWidth/2;
+    const layoutCenterY=viewBounds.top+viewport.clientTop+viewport.clientHeight/2;
+    const focusX=clientX??layoutCenterX;
+    const focusY=clientY??layoutCenterY;
     const current=cameraStateRef.current;
-    // Use the actual transformed map center, not an assumed viewport center.
-    // This remains correct when the canvas column, borders, or responsive padding
-    // leave the square map stage slightly offset inside its viewport.
-    const currentCenterX=stageBounds.left+stageBounds.width/2;
-    const currentCenterY=stageBounds.top+stageBounds.height/2;
-    const layoutCenterX=currentCenterX-current.offset.x;
-    const layoutCenterY=currentCenterY-current.offset.y;
-    const mapX=(focusX-currentCenterX)/current.zoom;
-    const mapY=(focusY-currentCenterY)/current.zoom;
+    // The stage is centered by the viewport grid. Use that untransformed layout
+    // center so rapid wheel events never mix a fresh camera ref with a stale DOM rect.
+    const mapX=(focusX-layoutCenterX-current.offset.x)/current.zoom;
+    const mapY=(focusY-layoutCenterY-current.offset.y)/current.zoom;
     const boundedZoom=clamp(nextZoom,1,maxZoomRef.current);
     const nextOffset=clampOffset(focusX-layoutCenterX-mapX*boundedZoom,focusY-layoutCenterY-mapY*boundedZoom,boundedZoom);
     cameraStateRef.current={zoom:boundedZoom,offset:nextOffset};
@@ -1680,8 +1677,8 @@ export default function StratMeet({ teamId, userId, members, canEdit, isOwner, a
                   cancelFocusPress();touchTapRef.current=null;
                   pauseSharedFollow();
                   const points=[...pointersRef.current.values()].slice(0,2);
-                  const camera=cameraStateRef.current,stageBounds=stageRef.current?.getBoundingClientRect();
-                  const origin=stageBounds?{x:stageBounds.left+stageBounds.width/2-camera.offset.x,y:stageBounds.top+stageBounds.height/2-camera.offset.y}:{x:0,y:0};
+                  const camera=cameraStateRef.current,viewport=viewportRef.current,viewBounds=viewport?.getBoundingClientRect();
+                  const origin=viewport&&viewBounds?{x:viewBounds.left+viewport.clientLeft+viewport.clientWidth/2,y:viewBounds.top+viewport.clientTop+viewport.clientHeight/2}:{x:0,y:0};
                   pinchRef.current=createStratMeetPinchBaseline(points,camera.zoom,camera.offset,origin);
                   panRef.current=null;
                   return;
