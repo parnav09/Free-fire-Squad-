@@ -1800,9 +1800,9 @@ export default function StratMeet({ teamId, userId, members, canEdit, isOwner, a
                   const bounds=stageRef.current?.getBoundingClientRect();
                   if(bounds&&bounds.width>0&&bounds.height>0){
                     const point={x:clamp((event.clientX-bounds.left)/bounds.width,0,1),y:clamp((event.clientY-bounds.top)/bounds.height,0,1)};
-                    const last=path.at(-1);if(!last||Math.hypot(point.x-last.x,point.y-last.y)>.002)path.push(point);
-                    if(eraserMode==="lasso"){const validation=validatePolygonGeometry(path,100);if(validation.valid){
-                      const next=annotations.filter(item=>item.kind!=="draw"||item.locked||!annotationIntersectsSelection(item,path));
+                    const last=path.at(-1);if(!last||Math.hypot(point.x-last.x,point.y-last.y)>.002){if(path.length<100)path.push(point);else path[path.length-1]=point;}
+                    if(eraserMode==="lasso"){const lassoPath=path.length>3&&Math.hypot(path[0].x-path.at(-1)!.x,path[0].y-path.at(-1)!.y)<.008?path.slice(0,-1):path;const validation=validatePolygonGeometry(lassoPath,100);if(validation.valid){
+                      const next=annotations.filter(item=>item.kind!=="draw"||item.locked||!annotationIntersectsSelection(item,lassoPath));
                       const removed=annotations.length-next.length;
                       if(removed){commitAnnotations(()=>next);setSelectedId(null);setSelectedIds([]);setStatus(removed+" drawing stroke"+(removed===1?"":"s")+" erased · tactical objects were protected.");}
                     }else{setStatus("Lasso must be a closed, non-crossing loop with at least three distinct points.");}}
@@ -1825,7 +1825,10 @@ export default function StratMeet({ teamId, userId, members, canEdit, isOwner, a
                 }
                 if(dragRef.current?.pointerId===event.pointerId)endAnnotationDrag(event.pointerId);
                 if (drawPointerRef.current === event.pointerId) {
-                  const points = simplifyStrokePoints(drawPointsRef.current,.0012,100);
+                  const rawPoints=[...drawPointsRef.current];
+                  const drawBounds=stageRef.current?.getBoundingClientRect();
+                  if(drawBounds&&drawBounds.width>0&&drawBounds.height>0){const endpoint={x:clamp((event.clientX-drawBounds.left)/drawBounds.width,0,1),y:clamp((event.clientY-drawBounds.top)/drawBounds.height,0,1),pressure:event.pressure>0?clamp(event.pressure,.1,1):.5};const last=rawPoints.at(-1);if(!last||Math.hypot(endpoint.x-last.x,endpoint.y-last.y)>.0025){if(rawPoints.length<2048)rawPoints.push(endpoint);else rawPoints[rawPoints.length-1]=endpoint;}}
+                  const points = simplifyStrokePoints(rawPoints,.0012,100);
                   if (points.length >= 2) {
                     const variant = tool === "highlighter" ? "highlighter" : tool === "brush" ? "brush" : "pen";
                     const averagePressure=points.reduce((sum,point)=>sum+(point.pressure??0.5),0)/points.length;

@@ -651,6 +651,9 @@ test("drawing and eraser input are bounded, previews are visible, and polygon ed
  assert.match(ui,/simplifyStrokePoints\(drawPointsRef\.current,.0012,100\)/);
  assert.match(ui,/eraserPointsRef\.current\.length<512/);
  assert.match(ui,/simplifyStrokePoints\(eraserPointsRef\.current,.001,100\)/);
+ assert.match(ui,/path\.length<100\)path\.push\(point\);else path\[path\.length-1\]=point/);
+ assert.match(ui,/lassoPath=path\.length>3/);
+ assert.match(ui,/simplifyStrokePoints\(rawPoints,.0012,100\)/);
  assert.match(ui,/validatePolygonGeometry\(candidatePoints\)/);
  assert.match(ui,/validatePolygonGeometry\(shapeDraft\)/);
  assert.match(ui,/insertPolygonVertex\(points,best\)/);
