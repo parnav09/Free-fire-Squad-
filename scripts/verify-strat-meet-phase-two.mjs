@@ -198,7 +198,7 @@ test("desktop cursor broadcasts coalesce to the latest point at a bounded 20Hz r
 test("desktop cursor lifecycle clears on disconnect, presence departure, permission revoke and expiry", async () => {
   const live = await read("../src/components/StratMeetLiveControls.tsx");
   const realtime = await read("../src/lib/strat-meet/realtime.ts");
-  assert.match(live, /if\(status!=="online"\)setEphemeralEvents\(current=>current\.filter\(event=>event\.event_type!=="cursor"\)\)/);
+  assert.match(live, /if\(status!=="online"\)\{\s*\+\+permissionRefreshSequenceRef\.current;\s*boardEditAllowedRef\.current=false;setBoardEditAllowed\(false\);setOperationReady\(false\);\s*setEphemeralEvents\(current=>current\.filter\(event=>event\.event_type!=="cursor"\)\)/);
   assert.match(live, /activeIds=new Set\(rows\.map\(row=>row\.user_id\)\)/);
   assert.match(live, /event\.event_type!=="cursor"\|\|activeIds\.has\(event\.actor_id\)/);
   assert.match(live, /if\(!event\.granted\)setEphemeralEvents/);
@@ -288,7 +288,7 @@ test("Session 1 Tool Access refreshes every connected controller and revalidates
   assert.match(live, /!boardEditAllowedRef\.current\)return/);
   assert.match(live, /while\(pendingOperationsRef\.current\.length&&!disposed&&boardEditAllowedRef\.current\)/);
   assert.match(live, /const refreshControllerToolAccess=async\(\)=>/);
-  assert.match(live, /setToolAccessGrants\(await listStratMeetToolAccess\(supabase,session\.id\)\)/);
+  assert.match(live, /const rows=await listStratMeetToolAccess\(client,sessionId\);\s*if\(!disposed&&requestId===toolAccessRefreshSequenceRef\.current\)setToolAccessGrants\(rows\)/);
   assert.match(live, /const permissionPollTimer=window\.setInterval/);
   assert.match(live, /window\.clearInterval\(permissionPollTimer\)/);
   assert.match(live, /Permission saved, but the live notification could not be delivered/);
