@@ -658,6 +658,30 @@ END $unauthenticated_editor$;
 RESET ROLE;
 SET ROLE authenticated;
 
+-- Authenticated sessions without a user identity must not enumerate Tool Access.
+SELECT set_config('request.jwt.claim.sub','',false);
+DO $missing_identity_tool_access_list$
+BEGIN
+ PERFORM public.strat_meet_list_tool_access(current_setting('test.selected_session_id')::uuid);
+ RAISE EXCEPTION 'Authenticated caller without auth.uid unexpectedly listed Tool Access';
+EXCEPTION WHEN SQLSTATE '28000' THEN NULL;
+END $missing_identity_tool_access_list$;
+
+-- A normal active member cannot grant or revoke another member's Tool Access.
+SELECT set_config('request.jwt.claim.sub','10000000-0000-0000-0000-000000000004',false);
+DO $unauthorized_tool_access_grant$
+BEGIN
+ PERFORM public.strat_meet_set_tool_access(current_setting('test.selected_session_id')::uuid,'10000000-0000-0000-0000-000000000003'::uuid,true);
+ RAISE EXCEPTION 'Non-controller unexpectedly granted Tool Access';
+EXCEPTION WHEN SQLSTATE '42501' THEN NULL;
+END $unauthorized_tool_access_grant$;
+DO $unauthorized_tool_access_revoke$
+BEGIN
+ PERFORM public.strat_meet_set_tool_access(current_setting('test.selected_session_id')::uuid,'10000000-0000-0000-0000-000000000003'::uuid,false);
+ RAISE EXCEPTION 'Non-controller unexpectedly revoked Tool Access';
+EXCEPTION WHEN SQLSTATE '42501' THEN NULL;
+END $unauthorized_tool_access_revoke$;
+
 -- Tool Access is independent of the single Presenter lease and supports multiple editors.
 SELECT set_config('request.jwt.claim.sub','10000000-0000-0000-0000-000000000001',false);
 SELECT public.strat_meet_set_tool_access(current_setting('test.selected_session_id')::uuid,'10000000-0000-0000-0000-000000000003'::uuid,true);
