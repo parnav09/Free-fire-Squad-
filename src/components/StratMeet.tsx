@@ -421,6 +421,7 @@ export default function StratMeet({ teamId, userId, members, canEdit, isOwner, a
   useEffect(()=>()=>cameraPaintSchedulerRef.current?.cancel(),[map?.id,screen]);
   const clearPointerTracking=(pointerId:number)=>{
     pointersRef.current.delete(pointerId);
+    gestureEpochByPointerRef.current.delete(pointerId);
     if(touchTapRef.current?.pointerId===pointerId)touchTapRef.current=null;
     if(panRef.current?.pointerId===pointerId)panRef.current=null;
     // Rebase from the current camera whenever pointer membership changes. If a
