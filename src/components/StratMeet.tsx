@@ -2019,7 +2019,8 @@ export default function StratMeet({ teamId, userId, members, canEdit, isOwner, a
                   }
                   return;
                 }
-                if (drag && drag.pointerId===event.pointerId) moveAnnotation(drag.id,event);
+                const activeAnnotationDrag=dragRef.current;
+                if(activeAnnotationDrag?.pointerId===event.pointerId)moveAnnotation(activeAnnotationDrag.anchorId,event);
                 if (pointersRef.current.has(event.pointerId)) {
                   const tracked=pointersRef.current.get(event.pointerId)!;
                   pointersRef.current.set(event.pointerId, { ...tracked, x: event.clientX, y: event.clientY });
