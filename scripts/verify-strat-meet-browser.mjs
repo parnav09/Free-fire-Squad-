@@ -297,6 +297,26 @@ try {
   await waitForCameraChange(afterBlur,"A new gesture after window blur must use the current camera.");
   await dispatchStagePointer("pointerup",803,{x:lifecycleOrigin.x+26,y:lifecycleOrigin.y+16});
 
+  const beforeHidden=await lifecycleStage.getAttribute("style");
+  await dispatchStagePointer("pointerdown",805,lifecycleOrigin);
+  await dispatchStagePointer("pointermove",805,{x:lifecycleOrigin.x+22,y:lifecycleOrigin.y+14});
+  await waitForCameraChange(beforeHidden,"Visibility regression did not establish an active pan.");
+  await desktop.evaluate(()=>{
+    Object.defineProperty(document,"visibilityState",{configurable:true,value:"hidden"});
+    document.dispatchEvent(new Event("visibilitychange"));
+  });
+  const afterHidden=await lifecycleStage.getAttribute("style");
+  await dispatchStagePointer("pointermove",805,{x:lifecycleOrigin.x+170,y:lifecycleOrigin.y+120});
+  assert.equal(await lifecycleStage.getAttribute("style"),afterHidden,"A hidden-tab transition must invalidate the active pointer sequence.");
+  await desktop.evaluate(()=>{
+    delete document.visibilityState;
+    document.dispatchEvent(new Event("visibilitychange"));
+  });
+  await dispatchStagePointer("pointerdown",805,{x:lifecycleOrigin.x+5,y:lifecycleOrigin.y+5});
+  await dispatchStagePointer("pointermove",805,{x:lifecycleOrigin.x+27,y:lifecycleOrigin.y+17});
+  await waitForCameraChange(afterHidden,"A new gesture after visibility recovery must use the current camera.");
+  await dispatchStagePointer("pointerup",805,{x:lifecycleOrigin.x+27,y:lifecycleOrigin.y+17});
+
   // A viewport resize invalidates the old geometry and any active pointer baseline.
   await dispatchStagePointer("pointerdown",804,lifecycleOrigin);
   await desktop.setViewportSize({width:1280,height:800});
