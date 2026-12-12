@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import {classifyStratMeetPointerInput,createStratMeetFrameCoalescer,getStratMeetWheelZoomFactor,normalizeStratMeetWheelDelta} from "../src/lib/strat-meet/camera-gestures.ts";
+import {classifyStratMeetPointerInput,createStratMeetFrameCoalescer,getStratMeetWheelZoomFactor,normalizeStratMeetWheelDelta,shouldPublishStratMeetCursor} from "../src/lib/strat-meet/camera-gestures.ts";
 
 test("desktop pointer input has one unambiguous owner",()=>{
  assert.equal(classifyStratMeetPointerInput({pointerType:"mouse",button:0,spaceKey:false}),"primary");
@@ -37,4 +37,14 @@ test("camera paints coalesce high-frequency input and cancel stale frames",()=>{
  assert.equal(frames.size,0,"cancel must remove the pending frame");
  assert.ok(cancelled.has(pending));
  assert.equal(paints,1,"cancelled stale frames must not paint");
+});
+
+test("cursor publication remains independent during tools but excludes camera pan",()=>{
+ const base={pointerType:"mouse",meetingActive:true,canEdit:true,cameraPanActive:false};
+ for(const interaction of ["selection","drawing","object-transform","eraser","idle"]){
+  assert.equal(shouldPublishStratMeetCursor(base),true,interaction+" must retain ephemeral cursor updates");
+ }
+ assert.equal(shouldPublishStratMeetCursor({...base,cameraPanActive:true}),false,"camera panning must not publish a misleading cursor trail");
+ assert.equal(shouldPublishStratMeetCursor({...base,pointerType:"touch"}),false,"touch input must not publish a desktop crosshair");
+ assert.equal(shouldPublishStratMeetCursor({...base,canEdit:false}),false,"read-only viewers must not publish an editor cursor");
 });
