@@ -254,7 +254,10 @@ export default function StratMeet({ teamId, userId, members, canEdit, isOwner, a
   const [zoom, setZoom] = useState(1);
   const [maxZoom, setMaxZoom] = useState(1.5);
   const [offset, setOffset] = useState({ x: 0, y: 0 });
-  const cameraStateRef=useRef({zoom,offset});cameraStateRef.current={zoom,offset};
+  // Camera ref is the synchronous source of truth between coalesced animation frames.
+  // Do not overwrite it from React render state: unrelated state updates (e.g. follow pause)
+  // can occur before the pending frame paints the latest pointer/wheel camera.
+  const cameraStateRef=useRef({zoom,offset});
   const [status, setStatus] = useState("");
   const [clearConfirmOpen, setClearConfirmOpen] = useState(false);
   const clearSharedBoardRef=useRef<(()=>Promise<void>)|null>(null);
