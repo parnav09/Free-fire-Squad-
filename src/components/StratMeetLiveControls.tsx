@@ -531,7 +531,7 @@ export default function StratMeetLiveControls(props: Props) {
             }
           }catch(error){
             const message=error instanceof Error?error.message:"Operation sync failed.";
-            if(["object_revision_conflict","board_generation_conflict","operation_ack","board_operation_invalid","board_operation_patch_invalid","board_edit_not_authorized","client_sequence_reuse","operation_id_reuse","meeting_not_active","operation_batch_invalid","operation_batch_limit_exceeded","operation_batch_order_invalid","operation_batch_client_mismatch","operation_history_payload_invalid","legacy_checkpoint_required","object_missing_conflict","object_restore_not_allowed","operation_created_at_invalid"].some(code=>message.includes(code))){
+            if(["object_revision_conflict","board_generation_conflict","operation_ack","board_operation_invalid","board_operation_patch_invalid","board_operation_payload_invalid","board_edit_not_authorized","client_sequence_reuse","operation_id_reuse","meeting_not_active","operation_batch_invalid","operation_batch_limit_exceeded","operation_batch_order_invalid","operation_batch_client_mismatch","operation_history_payload_invalid","legacy_checkpoint_required","object_missing_conflict","object_restore_not_allowed","operation_created_at_invalid"].some(code=>message.includes(code))){
               incrementStratMeetCounter("operation_conflicts");
               try{await sync();}catch{}
               operationConflictRef.current=true;setOperationConflict(true);setOperationReady(false);
