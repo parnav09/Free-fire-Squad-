@@ -1927,7 +1927,7 @@ export default function StratMeet({ teamId, userId, members, canEdit, isOwner, a
                   if(forcePan||(tool==="pan"&&event.pointerType==="mouse"))pauseSharedFollow();
                   event.preventDefault();
                   const camera=cameraStateRef.current;
-                  const nextPan = { pointerId: event.pointerId, x: event.clientX, y: event.clientY, offsetX: camera.offset.x, offsetY: camera.offset.y, buttonMask: event.pointerType === "mouse" ? (event.button === 1 ? 4 : 1) : 0, moved: false };
+                  const nextPan = { pointerId: event.pointerId, x: event.clientX, y: event.clientY, offsetX: camera.offset.x, offsetY: camera.offset.y, buttonMask: event.pointerType === "mouse" && !forcePan ? 1 : 0, moved: false };
                   panRef.current = nextPan;
                   return;
                 }
