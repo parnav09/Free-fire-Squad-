@@ -29,7 +29,8 @@ export function focusCameraForRegion(
 ): FocusCamera {
   const {mapWidth,mapHeight,viewWidth,viewHeight}=viewport;
   if (![region.x,region.y,region.width,region.height,mapWidth,mapHeight,viewWidth,viewHeight,maxZoom].every(Number.isFinite)
-    || mapWidth<=0||mapHeight<=0||viewWidth<=0||viewHeight<=0||region.width<=0||region.height<=0) {
+    || mapWidth<=0||mapHeight<=0||viewWidth<=0||viewHeight<=0||region.width<=0||region.height<=0
+    ||region.x<0||region.y<0||region.x+region.width>1.001||region.y+region.height>1.001) {
     return {center:{x:.5,y:.5},zoom:1};
   }
   const x=clamp01(region.x),y=clamp01(region.y);
