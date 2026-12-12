@@ -130,6 +130,8 @@ test("bounded retry schedule is deterministic and capped; exhaustion is surfaced
   const live=await fs.readFile(new URL("../src/components/StratMeetLiveControls.tsx",import.meta.url),"utf8");
   assert.match(live,/if\(attempts>=8\)/);
   assert.match(live,/Automatic retries paused after 8 attempts/);
+  assert.match(live,/maxBatchesPerPass=5/,"Reconnect drains must yield after a bounded number of batches.");
+  assert.match(live,/250\+Math\.random\(\)\*250/,"Reconnect drain continuation must use bounded jitter.");
 });
 
 test("reload recovery retains pending operations and accepted removal requires journal confirmation",()=>{
