@@ -251,6 +251,22 @@ SELECT public.strat_meet_commit_board(
   '[{"id":"pin-2","kind":"pin","x":0.7,"y":0.3,"label":"HOLD","pinType":"HOLD"}]'::jsonb,
   2
 );
+SELECT set_config('request.jwt.claim.sub','10000000-0000-0000-0000-000000000001',false);
+DO $legacy_journal_gate$
+BEGIN
+  BEGIN
+    PERFORM public.strat_meet_append_operation_v2(
+      current_setting('test.session_id')::uuid,
+      '30000000-0000-0000-0000-000000000095'::uuid,
+      '40000000-0000-0000-0000-000000000095'::uuid,
+      1, 1, 0, 'create', 'before-legacy-checkpoint',
+      '{"id":"before-legacy-checkpoint","kind":"pin","x":0.2,"y":0.2,"label":"blocked"}'::jsonb
+    );
+    RAISE EXCEPTION 'journal append bypassed pending legacy snapshot adoption';
+  EXCEPTION WHEN object_not_in_prerequisite_state THEN
+    IF SQLERRM NOT LIKE '%legacy_checkpoint_required%' THEN RAISE; END IF;
+  END;
+END $legacy_journal_gate$;
 SELECT public.strat_meet_checkpoint_board(
   current_setting('test.session_id')::uuid,
   '[{"id":"pin-2","kind":"pin","x":0.7,"y":0.3,"label":"HOLD","pinType":"HOLD"}]'::jsonb,
