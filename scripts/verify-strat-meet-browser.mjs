@@ -169,7 +169,11 @@ try {
     type: "touchMove",
     touchPoints: [touch(42, pinchCenterX + 190), touch(43, pinchCenterX + 280)],
   });
-  await desktop.waitForFunction(previous=>document.querySelector(".strat-map-stage")?.getAttribute("style")!==previous,beforeTwoFingerPanStyle);
+  await desktop.waitForFunction(({previous,zoom})=>{
+    const stage=document.querySelector(".strat-map-stage");
+    const currentZoom=Number(document.querySelector(".strat-canvas-toolbar strong")?.textContent?.replace("%",""))/100;
+    return stage?.getAttribute("style")!==previous&&Math.abs(currentZoom-zoom)<.02;
+  },{previous:beforeTwoFingerPanStyle,zoom:rebasedZoom});
   const twoFingerPanZoom=Number((await desktop.locator(".strat-canvas-toolbar strong").textContent()).replace("%",""))/100;
   assert.ok(Math.abs(twoFingerPanZoom-rebasedZoom)<.02,"Two-finger translation must pan without changing pinch scale.");
   await pinchSession.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
