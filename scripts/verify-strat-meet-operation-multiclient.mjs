@@ -2,6 +2,9 @@ import assert from "node:assert/strict";
 import { chromium } from "playwright";
 import { randomUUID } from "node:crypto";
 
+// SIMULATED BACKEND: two real Playwright browser contexts share this in-memory
+// journal/revision map. This validates client behavior, not live Supabase Realtime.
+
 const baseUrl="http://127.0.0.1:5173/tests/strat-meet-smoke.html";
 const browser=await chromium.launch({headless:true});
 const journal=[];
@@ -167,6 +170,6 @@ try{
     return ops.replayBoardOperations(stale,[op]).status;
   });
   assert.equal(generation,"generation_mismatch");
-  console.log("Strat Meet two-context browser operation checks passed: independent edits, broadcast replay, duplicate idempotency, reordered/gap recovery, same-object conflict, offline queue reload, lost-ack idempotent retry, post-ack cleanup and checkpoint/generation guards.");
+  console.log("SIMULATED TWO-BROWSER CHECKS PASSED (in-memory journal; not live Supabase): independent edits, event replay, duplicate idempotency, reordered/gap recovery, same-object conflict, offline queue reload, lost-ack retry, post-ack cleanup and checkpoint/generation guards.");
   await contextA.close();await contextB.close();
 }finally{await browser.close();}
