@@ -667,7 +667,7 @@ try {
   await desktop.getByRole("button", { name: "Select all objects in Objects" }).click();
   assert.equal(await desktop.locator(".strat-annotation.is-selected").count(), 3, "Selecting a layer must select all its visible objects.");
   await desktop.getByLabel("Multi-select").check();
-  const beforeMultiMove=await desktop.locator(".strat-annotation.is-selected").evaluateAll(nodes=>nodes.map(node=>{const r=node.getBoundingClientRect();return{x:r.x,y:r.y};}));
+  const beforeMultiMove=await desktop.locator(".strat-annotation.is-selected").evaluateAll(nodes=>nodes.map(node=>({x:parseFloat(node.style.left),y:parseFloat(node.style.top)})));
   const multiDragTarget=desktop.locator(".strat-annotation-pin").first();
   const multiDragBox=await multiDragTarget.boundingBox();
   assert.ok(multiDragBox);
@@ -675,11 +675,11 @@ try {
   await desktop.mouse.down();
   await desktop.mouse.move(multiDragBox.x+multiDragBox.width/2+24,multiDragBox.y+multiDragBox.height/2+16,{steps:3});
   await desktop.mouse.up();
-  const afterMultiMove=await desktop.locator(".strat-annotation.is-selected").evaluateAll(nodes=>nodes.map(node=>{const r=node.getBoundingClientRect();return{x:r.x,y:r.y};}));
+  const afterMultiMove=await desktop.locator(".strat-annotation.is-selected").evaluateAll(nodes=>({x:parseFloat(node.style.left),y:parseFloat(node.style.top)})));
   assert.equal(afterMultiMove.length,3);
   const multiMoveDeltas=afterMultiMove.map((point,index)=>({x:point.x-beforeMultiMove[index].x,y:point.y-beforeMultiMove[index].y}));
   const referenceMultiDelta=multiMoveDeltas[0];
-  assert.ok(Math.hypot(referenceMultiDelta.x,referenceMultiDelta.y)>5&&multiMoveDeltas.every(delta=>Math.abs(delta.x-referenceMultiDelta.x)<.1&&Math.abs(delta.y-referenceMultiDelta.y)<.1),"Multi-select drag must apply one consistent non-zero map-space delta to every selected object. "+JSON.stringify({before:beforeMultiMove,after:afterMultiMove,delta:multiMoveDeltas}));
+  assert.ok(Math.hypot(referenceMultiDelta.x,referenceMultiDelta.y)>.05&&multiMoveDeltas.every(delta=>Math.abs(delta.x-referenceMultiDelta.x)<.01&&Math.abs(delta.y-referenceMultiDelta.y)<.01),"Multi-select drag must apply one consistent non-zero normalized map-space delta to every selected object. "+JSON.stringify({before:beforeMultiMove,after:afterMultiMove,delta:multiMoveDeltas}));
   await desktop.getByRole("button", { name: "Duplicate", exact: true }).click();
   assert.equal(await desktop.locator(".strat-annotation").count(), 6, "Multi-object duplicate must preserve all selected objects.");
   assert.equal(await desktop.locator(".strat-annotation.is-selected").count(), 3, "Only the duplicated set should remain selected.");
