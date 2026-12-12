@@ -265,7 +265,7 @@ test("Android focus marker uses a 450ms long press, normalized map coordinates a
   assert.equal(shouldCancelStratMeetFocusPress(press,8,500,500),false);
 });
 test("first-use focus coach mark appears only for touch editors and is persisted once per user", () => {
-  assert.equal(STRAT_MEET_FOCUS_COACH_AUTO_DISMISS_MS,5000);
+  assert.equal(STRAT_MEET_FOCUS_COACH_AUTO_DISMISS_MS,3500);
   const eligible={liveMeetingActive:true,canEditBoard:true,coarsePointer:true,storedValue:null};
   assert.equal(shouldShowStratMeetFocusCoach(eligible),true);
   assert.equal(shouldShowStratMeetFocusCoach({...eligible,canEditBoard:false}),false);
