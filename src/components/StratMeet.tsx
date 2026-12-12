@@ -1986,7 +1986,7 @@ export default function StratMeet({ teamId, userId, members, canEdit, isOwner, a
                   // WebKit can deliver a post-click pointermove while the primary
                   // button is already released. A select-background press is only
                   // a pan candidate; it must remain a click unless its initiating
-                  // mouse button is still held and the pointer crosses drag slop.
+                  // initiating primary/middle button is still held (the matching DOM buttons bit must remain set) and the pointer crosses drag slop.
                   if(trackedPointer?.pointerType==="mouse"&&activePan.buttonMask&&(event.buttons&activePan.buttonMask)===0){
                     panRef.current=null;
                     return;
