@@ -4,15 +4,16 @@ set -euo pipefail
 
 OWNER="11000000-0000-0000-0000-000000000001"
 IGL="11000000-0000-0000-0000-000000000002"
+PLAYER="11000000-0000-0000-0000-000000000003"
 TEAM="21000000-0000-0000-0000-000000000001"
 SESSION=""
 
 psql "$DATABASE_URL" -Xq -v ON_ERROR_STOP=1 <<SQL
-INSERT INTO auth.users(id) VALUES ('$OWNER'),('$IGL') ON CONFLICT (id) DO NOTHING;
+INSERT INTO auth.users(id) VALUES ('$OWNER'),('$IGL'),('$PLAYER') ON CONFLICT (id) DO NOTHING;
 INSERT INTO public.teams(id,owner_id) VALUES ('$TEAM','$OWNER')
   ON CONFLICT (id) DO UPDATE SET owner_id=excluded.owner_id;
 INSERT INTO public.team_members(team_id,user_id,status,display_name,player_number)
-VALUES ('$TEAM','$IGL','active','Concurrent IGL',4);
+VALUES ('$TEAM','$IGL','active','Concurrent IGL',4),('$TEAM','$PLAYER','active','Concurrent Player',3);
 INSERT INTO public.team_settings(team_id,setting_key,setting_value)
 VALUES ('$TEAM','igl_user_id',to_jsonb('$IGL'::text));
 SQL
@@ -160,4 +161,74 @@ if [[ "$VISIBLE_TO_IGL" != "5:2" ]]; then
   echo "The second authenticated editor did not observe the shared server journal: $VISIBLE_TO_IGL" >&2
   exit 1
 fi
-echo "Server-backed PostgreSQL collaboration concurrency passed: same-object conflict, independent editors, atomic batches, shared visibility, ordered server sequence, and duplicate replay."
+# Tool Access grant/revoke races are serialized by the meeting row lock and remain idempotent.
+grant_race() {
+  local actor="$1" output="$2"
+  psql "$DATABASE_URL" -XqAt -v ON_ERROR_STOP=1 >"$output" 2>&1 <<SQL
+SET ROLE authenticated;
+SELECT set_config('request.jwt.claim.sub','$actor',false);
+SELECT public.strat_meet_set_tool_access('$SESSION','$PLAYER',true);
+SQL
+}
+revoke_race() {
+  local actor="$1" output="$2"
+  psql "$DATABASE_URL" -XqAt -v ON_ERROR_STOP=1 >"$output" 2>&1 <<SQL
+SET ROLE authenticated;
+SELECT set_config('request.jwt.claim.sub','$actor',false);
+SELECT public.strat_meet_set_tool_access('$SESSION','$PLAYER',false);
+SQL
+}
+grant_race "$OWNER" "$tmpdir/grant-owner.out" & grant_owner_pid=$!
+grant_race "$IGL" "$tmpdir/grant-igl.out" & grant_igl_pid=$!
+wait "$grant_owner_pid"
+wait "$grant_igl_pid"
+GRANT_ROWS="$(psql "$DATABASE_URL" -XqAt -v ON_ERROR_STOP=1 -c "SELECT count(*) FROM public.strat_meet_tool_access WHERE session_id='$SESSION' AND user_id='$PLAYER';")"
+if [[ "$GRANT_ROWS" != "1" ]]; then
+  echo "Concurrent Owner/IGL grants produced an inconsistent permission set: $GRANT_ROWS" >&2
+  exit 1
+fi
+# Duplicate grant calls are safe and preserve one effective permission row.
+psql "$DATABASE_URL" -Xq -v ON_ERROR_STOP=1 <<SQL
+SET ROLE authenticated;
+SELECT set_config('request.jwt.claim.sub','$OWNER',false);
+SELECT public.strat_meet_set_tool_access('$SESSION','$PLAYER',true);
+SELECT public.strat_meet_set_tool_access('$SESSION','$PLAYER',true);
+SQL
+GRANT_ROWS="$(psql "$DATABASE_URL" -XqAt -v ON_ERROR_STOP=1 -c "SELECT count(*) FROM public.strat_meet_tool_access WHERE session_id='$SESSION' AND user_id='$PLAYER';")"
+if [[ "$GRANT_ROWS" != "1" ]]; then
+  echo "Repeated grants created duplicate permission rows: $GRANT_ROWS" >&2
+  exit 1
+fi
+revoke_race "$OWNER" "$tmpdir/revoke-owner.out" & revoke_owner_pid=$!
+revoke_race "$IGL" "$tmpdir/revoke-igl.out" & revoke_igl_pid=$!
+wait "$revoke_owner_pid"
+wait "$revoke_igl_pid"
+GRANT_ROWS="$(psql "$DATABASE_URL" -XqAt -v ON_ERROR_STOP=1 -c "SELECT count(*) FROM public.strat_meet_tool_access WHERE session_id='$SESSION' AND user_id='$PLAYER';")"
+if [[ "$GRANT_ROWS" != "0" ]]; then
+  echo "Concurrent revocations left an inconsistent permission row: $GRANT_ROWS" >&2
+  exit 1
+fi
+# Repeated revocation is idempotent.
+psql "$DATABASE_URL" -Xq -v ON_ERROR_STOP=1 <<SQL
+SET ROLE authenticated;
+SELECT set_config('request.jwt.claim.sub','$OWNER',false);
+SELECT public.strat_meet_set_tool_access('$SESSION','$PLAYER',false);
+SELECT public.strat_meet_set_tool_access('$SESSION','$PLAYER',false);
+SQL
+GRANT_ROWS="$(psql "$DATABASE_URL" -XqAt -v ON_ERROR_STOP=1 -c "SELECT count(*) FROM public.strat_meet_tool_access WHERE session_id='$SESSION' AND user_id='$PLAYER';")"
+if [[ "$GRANT_ROWS" != "0" ]]; then
+  echo "Repeated revocations restored or retained a permission row: $GRANT_ROWS" >&2
+  exit 1
+fi
+# A normal active player cannot administer another player's Tool Access.
+if psql "$DATABASE_URL" -Xq -v ON_ERROR_STOP=1 <<SQL
+SET ROLE authenticated;
+SELECT set_config('request.jwt.claim.sub','$PLAYER',false);
+SELECT public.strat_meet_set_tool_access('$SESSION','$IGL',true);
+SQL
+then
+  echo "Non-controller player unexpectedly administered Tool Access." >&2
+  exit 1
+fi
+
+echo "Server-backed PostgreSQL collaboration concurrency passed: operation conflicts, independent editors, atomic batches, duplicate replay, concurrent Owner/IGL grant/revoke serialization, idempotency and controller-only administration."
