@@ -223,6 +223,66 @@ try {
   }
   assert.equal(await rapidPointerStage.getAttribute("style"),rapidPointerStyle,"Rapid down/up sequences must not leave stale pan state or shift the camera.");
 
+  // Explicit cancellation/lost-capture recovery, including pointer-ID reuse.
+  const lifecycleStage=desktop.locator(".strat-map-stage");
+  const lifecycleBox=await lifecycleStage.boundingBox();
+  assert.ok(lifecycleBox);
+  const lifecycleOrigin={x:lifecycleBox.x+lifecycleBox.width/2,y:lifecycleBox.y+lifecycleBox.height/2};
+  const dispatchStagePointer=(type,id,point,button=1)=>lifecycleStage.evaluate((node,args)=>{
+    node.dispatchEvent(new PointerEvent(args.type,{bubbles:true,cancelable:true,pointerId:args.id,pointerType:"mouse",button:args.button,buttons:args.type==="pointerup"||args.type==="pointercancel"||args.type==="lostpointercapture"?0:args.button===1?4:1,clientX:args.point.x,clientY:args.point.y}));
+  },{type,id,point,button});
+  const waitForCameraChange=async(previous,message)=>desktop.waitForFunction(value=>document.querySelector(".strat-map-stage")?.getAttribute("style")!==value,{timeout:3000},previous).catch(()=>{throw new Error(message);});
+  await dispatchStagePointer("pointerdown",801,lifecycleOrigin);
+  await dispatchStagePointer("pointermove",801,{x:lifecycleOrigin.x+38,y:lifecycleOrigin.y+24});
+  await waitForCameraChange(rapidPointerStyle,"Middle-button pan did not move before pointer-cancel regression.");
+  await dispatchStagePointer("pointercancel",801,{x:lifecycleOrigin.x+38,y:lifecycleOrigin.y+24});
+  const afterPanCancel=await lifecycleStage.getAttribute("style");
+  await dispatchStagePointer("pointermove",801,{x:lifecycleOrigin.x+180,y:lifecycleOrigin.y+120});
+  assert.equal(await lifecycleStage.getAttribute("style"),afterPanCancel,"A cancelled pointer must not continue moving the camera.");
+  await dispatchStagePointer("pointerdown",801,{x:lifecycleOrigin.x+8,y:lifecycleOrigin.y+8});
+  await dispatchStagePointer("pointermove",801,{x:lifecycleOrigin.x+31,y:lifecycleOrigin.y+19});
+  await waitForCameraChange(afterPanCancel,"Reusing a pointer ID after cancellation must start from a fresh pan baseline.");
+  await dispatchStagePointer("pointerup",801,{x:lifecycleOrigin.x+31,y:lifecycleOrigin.y+19});
+
+  const beforeLostCapture=await lifecycleStage.getAttribute("style");
+  await dispatchStagePointer("pointerdown",802,lifecycleOrigin);
+  await dispatchStagePointer("pointermove",802,{x:lifecycleOrigin.x+29,y:lifecycleOrigin.y+18});
+  await waitForCameraChange(beforeLostCapture,"Lost-capture regression did not establish an active pan.");
+  await dispatchStagePointer("lostpointercapture",802,{x:lifecycleOrigin.x+29,y:lifecycleOrigin.y+18});
+  const afterLostCapture=await lifecycleStage.getAttribute("style");
+  await dispatchStagePointer("pointermove",802,{x:lifecycleOrigin.x+160,y:lifecycleOrigin.y+100});
+  assert.equal(await lifecycleStage.getAttribute("style"),afterLostCapture,"Lost pointer capture must clear the old pan baseline.");
+  await dispatchStagePointer("pointerdown",802,{x:lifecycleOrigin.x+4,y:lifecycleOrigin.y+4});
+  await dispatchStagePointer("pointermove",802,{x:lifecycleOrigin.x+25,y:lifecycleOrigin.y+17});
+  await waitForCameraChange(afterLostCapture,"A new pan after lost capture must use a fresh baseline.");
+  await dispatchStagePointer("pointerup",802,{x:lifecycleOrigin.x+25,y:lifecycleOrigin.y+17});
+
+  const beforeBlur=await lifecycleStage.getAttribute("style");
+  await dispatchStagePointer("pointerdown",803,lifecycleOrigin);
+  await dispatchStagePointer("pointermove",803,{x:lifecycleOrigin.x+24,y:lifecycleOrigin.y+15});
+  await waitForCameraChange(beforeBlur,"Window-blur regression did not establish an active pan.");
+  await desktop.evaluate(()=>window.dispatchEvent(new Event("blur")));
+  const afterBlur=await lifecycleStage.getAttribute("style");
+  await dispatchStagePointer("pointermove",803,{x:lifecycleOrigin.x+190,y:lifecycleOrigin.y+140});
+  assert.equal(await lifecycleStage.getAttribute("style"),afterBlur,"Window blur must invalidate the active pointer sequence.");
+  await dispatchStagePointer("pointerdown",803,{x:lifecycleOrigin.x+5,y:lifecycleOrigin.y+5});
+  await dispatchStagePointer("pointermove",803,{x:lifecycleOrigin.x+26,y:lifecycleOrigin.y+16});
+  await waitForCameraChange(afterBlur,"A new gesture after window blur must use the current camera.");
+  await dispatchStagePointer("pointerup",803,{x:lifecycleOrigin.x+26,y:lifecycleOrigin.y+16});
+
+  // A viewport resize invalidates the old geometry and any active pointer baseline.
+  await dispatchStagePointer("pointerdown",804,lifecycleOrigin);
+  await desktop.setViewportSize({width:1280,height:800});
+  await desktop.waitForFunction(()=>document.querySelector(".strat-map-viewport")?.clientWidth>0&&window.innerWidth===1280);
+  const afterResizeCamera=await lifecycleStage.getAttribute("style");
+  await dispatchStagePointer("pointermove",804,{x:lifecycleOrigin.x+150,y:lifecycleOrigin.y+90});
+  assert.equal(await lifecycleStage.getAttribute("style"),afterResizeCamera,"A resize must invalidate an in-flight pointer baseline.");
+  await dispatchStagePointer("pointerdown",804,{x:lifecycleOrigin.x+5,y:lifecycleOrigin.y+5});
+  await dispatchStagePointer("pointermove",804,{x:lifecycleOrigin.x+27,y:lifecycleOrigin.y+17});
+  await waitForCameraChange(afterResizeCamera,"A gesture after resize must use refreshed viewport geometry.");
+  await dispatchStagePointer("pointerup",804,{x:lifecycleOrigin.x+27,y:lifecycleOrigin.y+17});
+  await desktop.setViewportSize({width:1440,height:900});
+
   const stageBox = await desktop.locator(".strat-map-stage").boundingBox();
   assert.ok(stageBox);
   await desktop.mouse.move(stageBox.x + stageBox.width / 2, stageBox.y + stageBox.height / 2);
