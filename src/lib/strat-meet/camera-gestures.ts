@@ -68,3 +68,28 @@ export function getStratMeetWheelZoomFactor(deltaY:number):number {
   if(!Number.isFinite(deltaY))return 1;
   return Math.exp(-Math.max(-240,Math.min(240,deltaY))*0.0015);
 }
+
+
+/** Coalesce high-frequency camera input into one visual paint per animation frame. */
+export function createStratMeetFrameCoalescer(
+  requestFrame:(callback:()=>void)=>number,
+  cancelFrame:(frameId:number)=>void,
+  paint:()=>void,
+):{schedule:()=>void;cancel:()=>void;flush:()=>void}{
+  let frameId:number|undefined;
+  const flush=()=>{
+    if(frameId!==undefined){cancelFrame(frameId);frameId=undefined;}
+    paint();
+  };
+  return {
+    schedule(){
+      if(frameId!==undefined)return;
+      frameId=requestFrame(()=>{frameId=undefined;paint();});
+    },
+    cancel(){
+      if(frameId!==undefined)cancelFrame(frameId);
+      frameId=undefined;
+    },
+    flush,
+  };
+}
