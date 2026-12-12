@@ -128,24 +128,23 @@ for (const engine of engines) {
     await peer.waitForTimeout(50);
     const duplicateCount = await peer.evaluate(() => window.__focusReceived.length);
     assert.equal(duplicateCount, 1, engine.name() + ": duplicate Focus Marker delivery must not duplicate peer state");
-    const staleAndExpired = await page.evaluate(async () => {
+    const staleAndExpired = await page.evaluate(async initial => {
       const now = Date.now();
+      const staleSentAt = Date.parse(initial.sent_at) - 100;
       const stale = {
-        session_id: "browser-focus-session", event_id: "focus-event-old",
-        actor_id: "browser-owner", user_id: "browser-owner",
-        display_name: "Owner", player_number: 1, event_type: "focus",
-        x: 0.1, y: 0.1, sent_at: new Date(now - 100).toISOString(),
-        expires_at: new Date(now + 4400).toISOString(),
+        ...initial, event_id: "focus-event-old", x: 0.1, y: 0.1,
+        sent_at: new Date(staleSentAt).toISOString(),
+        expires_at: new Date(staleSentAt + 4500).toISOString(),
       };
       const expired = {
-        ...stale, event_id: "focus-event-expired", x: 0.05, y: 0.05,
+        ...initial, event_id: "focus-event-expired", x: 0.05, y: 0.05,
         sent_at: new Date(now - 5000).toISOString(),
         expires_at: new Date(now - 500).toISOString(),
       };
       await window.__focusSend(stale);
       await window.__focusSend(expired);
       return true;
-    });
+    }, event);
     assert.equal(staleAndExpired, true);
     await peer.waitForTimeout(50);
     const retained = await peer.evaluate(() => window.__focusReceived);
