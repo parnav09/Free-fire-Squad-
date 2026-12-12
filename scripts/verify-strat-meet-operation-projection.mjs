@@ -12,6 +12,18 @@ test("object revision mismatch fails closed",()=>{const base=projectionFromSnaps
 test("optimistic application updates the local projection",()=>{const item={operation:{...op(1,1,"create",{id:"obj",label:"Local"}),operation_sequence:undefined,object_revision:undefined,accepted_at:undefined,base_revision:0},created_at:1};const next=applyOptimisticOperation(projectionFromSnapshot([],0,1),item);assert.equal(next.objects[0].label,"Local");});
 test("pending queue persists, deduplicates, and separates stale generations",()=>{const item={operation:{...op(1,1,"update",{label:"B"}),operation_sequence:undefined,object_revision:undefined,accepted_at:undefined,base_revision:0},created_at:1};let queue=enqueuePendingOperation([],item);queue=enqueuePendingOperation(queue,item);const memory={value:"",getItem(){return this.value||null;},setItem(_k,v){this.value=v;},removeItem(){this.value="";}};writePendingOperationQueue(memory,"k",queue);const loaded=readPendingOperationQueue(memory,"k");assert.equal(loaded.length,1);assert.equal(removeAcceptedPendingOperations(loaded,new Set(["op1"])).length,0);const r=reconcilePendingOperations(loaded,new Set(),2);assert.equal(r.stale.length,1);});
 
+test("unparseable pending queue data is retained in recovery backups",()=>{
+ const values=new Map([["corrupt","{not-json"],["invalid",JSON.stringify([{created_at:1,operation:{op_id:"valid",client_sequence:1}},{broken:true}])]]);
+ const storage={getItem:key=>values.get(key)??null,setItem:(key,value)=>values.set(key,value),removeItem:key=>values.delete(key)};
+ assert.deepEqual(readPendingOperationQueue(storage,"corrupt"),[]);
+ assert.equal(values.get("corrupt"),"{not-json","The original corrupt queue must remain untouched.");
+ assert.equal(values.get("corrupt:corrupt"),"{not-json","The raw corrupt queue must be backed up.");
+ const valid=readPendingOperationQueue(storage,"invalid");
+ assert.equal(valid.length,1);
+ assert.deepEqual(JSON.parse(values.get("invalid:invalid")),[{broken:true}]);
+ assert.ok(values.has("invalid"),"The original queue remains available until manual recovery.");
+});
+
 test("editor diff creates, patches, deletes and reorders objects deterministically",()=>{
  const before=[{id:"a",kind:"pin",label:"A",x:.1},{id:"b",kind:"pin",label:"B",x:.2}];
  const after=[{id:"b",kind:"pin",label:"B2",x:.3},{id:"c",kind:"pin",label:"C",x:.4}];
