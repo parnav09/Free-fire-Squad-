@@ -105,6 +105,8 @@ declare
   v_result jsonb;
   v_sequence bigint;
   v_unset jsonb;
+  v_last_operation_type text;
+  v_object_exists boolean:=false;
 begin
   if v_actor is null then raise exception 'authentication_required' using errcode='28000'; end if;
   if p_base_revision is null or p_base_revision<0 then
@@ -182,6 +184,26 @@ begin
   select coalesce(max(object_revision),0) into v_current_revision
   from public.strat_meet_operations
   where session_id=p_session_id and board_generation=p_board_generation and object_id=p_object_id;
+
+  select operation_type into v_last_operation_type
+  from public.strat_meet_operations
+  where session_id=p_session_id and board_generation=p_board_generation and object_id=p_object_id
+  order by operation_sequence desc limit 1;
+  v_object_exists:=exists(
+    select 1 from jsonb_array_elements(coalesce(v_state.operation_checkpoint_snapshot,v_state.snapshot,'[]'::jsonb)) as baseline(value)
+    where baseline.value->>'id'=p_object_id
+  );
+  if v_last_operation_type is not null then
+    v_object_exists:=v_last_operation_type<>'delete';
+  end if;
+  if p_operation_type='create' and (v_object_exists or v_current_revision>0) then
+    raise exception 'object_revision_conflict' using errcode='40001';
+  elsif p_operation_type='restore' and (v_last_operation_type is distinct from 'delete' or v_object_exists) then
+    raise exception 'object_restore_not_allowed' using errcode='40001';
+  elsif p_operation_type not in ('create','restore') and not v_object_exists then
+    raise exception 'object_missing_conflict' using errcode='40001';
+  end if;
+
   if v_current_revision<>p_base_revision then
     raise exception 'object_revision_conflict' using errcode='40001',
       detail=jsonb_build_object('expected',p_base_revision,'current',v_current_revision)::text;
