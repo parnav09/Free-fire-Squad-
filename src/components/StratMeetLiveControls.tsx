@@ -476,7 +476,7 @@ export default function StratMeetLiveControls(props: Props) {
           let batchPayloadBytes=0;
           for(const row of orderedPending){
             const operationBytes=new TextEncoder().encode(JSON.stringify(row.operation)).length;
-            if(batchItems.length&&batchPayloadBytes+operationBytes>650000)break;
+            if(batchItems.length&&batchPayloadBytes+operationBytes>500000)break;
             batchItems.push(row);batchPayloadBytes+=operationBytes;
             if(batchItems.length===10)break;
           }
