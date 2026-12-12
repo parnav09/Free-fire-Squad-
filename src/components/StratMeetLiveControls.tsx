@@ -659,7 +659,7 @@ export default function StratMeetLiveControls(props: Props) {
     },(rows)=>{
       setPresence(rows);
       const activeIds=new Set(rows.map(row=>row.user_id));
-      setEphemeralEvents(current=>current.filter(event=>event.event_type!=="cursor"||activeIds.has(event.actor_id)));
+      setEphemeralEvents(current=>current.filter(event=>(event.event_type!=="cursor"&&event.event_type!=="object-preview")||activeIds.has(event.actor_id)));
     },status=>{
       if(status!=="online"){
         const previouslyAuthorized=boardEditAllowedRef.current;
