@@ -1142,7 +1142,7 @@ export default function StratMeetLiveControls(props: Props) {
 
   return <section className="strat-live-controls" aria-label="Live meeting controls">
     <div className="strat-live-main">
-      <span className={`strat-live-indicator ${connection} ${presenterLeaseExpired?"paused":""}`}><i/>{session?(operationConflict?"CONFLICT · NEEDS ATTENTION":connection==="online"?(operationReady?(pendingOperationCount>0?"SYNCING · "+pendingOperationCount+" PENDING":"SYNCED"):"SYNCING") :connection==="reconnecting"?(offlineDraftAllowed?"RECONNECTING · LOCAL DRAFT":"SYNCING · RECONNECTING"):(offlineDraftAllowed||pendingOperationCount>0?"OFFLINE · LOCAL DRAFT":"OFFLINE")):"NO MEETING"}</span>
+      <span className={`strat-live-indicator ${connection} ${presenterLeaseExpired?"paused":""}`}><i/>{session?(presenterLeaseExpired?"PAUSED · WAITING FOR PRESENTER":operationConflict?"CONFLICT · NEEDS ATTENTION":connection==="online"?(operationReady?(pendingOperationCount>0?"SYNCING · "+pendingOperationCount+" PENDING":"SYNCED"):"SYNCING") :connection==="reconnecting"?(offlineDraftAllowed?"RECONNECTING · LOCAL DRAFT":"SYNCING · RECONNECTING"):(offlineDraftAllowed||pendingOperationCount>0?"OFFLINE · LOCAL DRAFT":"OFFLINE")):"NO MEETING"}</span>
       {session&&<span className="strat-live-presenter">Presenter · <strong>{presenterName}</strong></span>}
       {session&&<span className="strat-live-presence">{presence.length} online</span>}{!session&&isOwner&&!assignedIglId&&<span className="strat-live-presence">No IGL assigned · Owner can host</span>}
     </div>
