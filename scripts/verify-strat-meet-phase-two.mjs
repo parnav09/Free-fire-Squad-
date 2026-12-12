@@ -281,6 +281,7 @@ test("first-use focus coach mark appears only for touch editors and is persisted
 test("focus gesture lifecycle cancels pending presses on tool changes, orientation, visibility and pointer loss", async () => {
   const boardFocusLifecycle=await read("../src/components/StratMeet.tsx");
   assert.match(boardFocusLifecycle,/window\.addEventListener\("orientationchange",cancelForViewportChange\)/);
+  assert.match(boardFocusLifecycle,/window\.addEventListener\("resize",cancelForViewportChange\)/);
   assert.match(boardFocusLifecycle,/document\.addEventListener\("visibilitychange",cancelWhenHidden\)/);
   assert.match(boardFocusLifecycle,/tool!=="select"&&tool!=="pan"\)\)cancelFocusPress\(\)/);
   assert.match(boardFocusLifecycle,/onPointerCancel=\{\(event\)\s*=>\s*\{/);
