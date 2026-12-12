@@ -164,6 +164,15 @@ begin
     update public.strat_meet_sessions
     set assigned_igl_id=null
     where team_id=v_team_id and status='active' and assigned_igl_id=v_user_id;
+  else
+    -- If the same user is still the team's configured IGL, restore that
+    -- authority only after their membership is active again.
+    update public.strat_meet_sessions s
+    set assigned_igl_id=v_user_id
+    from public.team_settings ts
+    where s.team_id=v_team_id and s.status='active' and s.expires_at>now()
+      and ts.team_id=s.team_id and ts.setting_key='igl_user_id'
+      and ts.setting_value #>> '{}'=v_user_id::text;
   end if;
 
   if TG_OP='DELETE' then return OLD; else return NEW; end if;
