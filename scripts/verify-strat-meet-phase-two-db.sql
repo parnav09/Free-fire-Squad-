@@ -396,6 +396,20 @@ BEGIN
     RAISE EXCEPTION 'operation append unexpectedly overwrote the legacy snapshot';
   END IF;
 END $verify$;
+DO $client_sequence_unique$
+BEGIN
+  BEGIN
+    PERFORM public.strat_meet_append_operation_v2(
+      current_setting('test.selected_session_id')::uuid,
+      '30000000-0000-0000-0000-000000000098'::uuid,
+      '40000000-0000-0000-0000-000000000001'::uuid,
+      1, 1, 0, 'create', 'duplicate-client-sequence',
+      '{"id":"duplicate-client-sequence","kind":"pin","x":0.2,"y":0.2,"label":"duplicate"}'::jsonb
+    );
+    RAISE EXCEPTION 'duplicate client sequence was unexpectedly accepted under a new operation ID';
+  EXCEPTION WHEN unique_violation THEN NULL;
+  END;
+END $client_sequence_unique$;
 
 
 -- Per-object optimistic revisions: create, update, and stale concurrent update conflict.
