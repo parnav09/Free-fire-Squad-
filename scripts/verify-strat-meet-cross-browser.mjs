@@ -39,6 +39,11 @@ for (const [name, engine] of engines) {
     let point = await center();
     await page.mouse.click(point.x, point.y);
     assert.equal(await camera(), initial, name + ": left click must not pan.");
+    for(let clickIndex=0;clickIndex<5;clickIndex++){
+      point=await center();
+      await page.mouse.click(point.x,point.y);
+      assert.equal(await camera(),initial,name+": repeated left click "+(clickIndex+1)+" must not move the camera.");
+    }
 
     await page.mouse.click(point.x, point.y, { button: "right" });
     assert.equal(await camera(), initial, name + ": right click must not pan.");
