@@ -1114,6 +1114,7 @@ export default function StratMeetLiveControls(props: Props) {
       for(const suffix of [":needs-manual-recovery",":overflow",":corrupt",":invalid",":last-known-good:corrupt"])window.localStorage.removeItem(operationStorageKey+suffix);
     }catch{setNotice("Device storage is unavailable. Keep this meeting open while recovery syncs.");return;}
     pendingOperationsRef.current=drafts;
+    queuedSnapshotRef.current=null;
     visibleProjectionRef.current=applyOptimisticOperations(confirmed,drafts);
     suppressAnnotationEffectRef.current=true;onAnnotationsChangeRef.current(result.objects);
     setPendingOperationCount(drafts.length);
