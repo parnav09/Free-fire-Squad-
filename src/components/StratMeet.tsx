@@ -493,7 +493,7 @@ export default function StratMeet({ teamId, userId, members, canEdit, isOwner, a
 
   const selected = annotations.find((item) => item.id === selectedId) ?? null;
   const selectedTransformHandles=selected&&selectedIds.length<=1&&tool==="select"&&canEditCanvas&&!selected.locked&&selected.visible!==false&&selected.kind!=="route"&&selected.kind!=="draw"
-    ?{...annotationTransformHandlePoints(selected),canResize:selected.shape!=="polygon"}:null;
+    ?{...annotationTransformHandlePoints(selected),canResize:true}:null;
   const beginTransformGesture=(mode:"resize"|"rotate",event:React.PointerEvent<SVGCircleElement>)=>{
     if((event.pointerType==="mouse"&&(event.button!==0||spacePanRef.current))||tool!=="select"||!canEditCanvas||!selected||selected.locked)return;
     const bounds=stageRef.current?.getBoundingClientRect();if(!bounds||bounds.width<=0||bounds.height<=0)return;
@@ -1684,6 +1684,7 @@ export default function StratMeet({ teamId, userId, members, canEdit, isOwner, a
                       else if(typeof start.fontSize==="number")patch={fontSize:clamp(start.fontSize*factor,8,72)};
                       else patch={size:clamp((start.size??1)*factor,.25,4)};
                     }
+                    if(start.shape==="polygon"&&patch.points&&!validatePolygonGeometry(patch.points).valid){setStatus("Resize blocked · keep the polygon boundary valid and non-crossing.");return;}
                     setAnnotations(current=>{
                       const next=current.map(row=>row.id===transformDrag.objectId?{...row,...patch}:row);
                       if(!transformDrag.moved){undoStackRef.current=[...undoStackRef.current.slice(-39),{before:transformDrag.before,after:next}];redoStackRef.current=[];transformDrag.moved=true;}

@@ -635,6 +635,14 @@ test("overlapping tactical zones produce a visible warning and highlighted geome
 });
 
 
+test("polygons expose resize handles and reject geometry-breaking resize previews",async()=>{
+ const ui=await read("../src/components/StratMeet.tsx");
+ const engine=await read("../src/lib/strat-meet/advanced-engine.ts");
+ assert.match(ui,/canResize:true/);
+ assert.match(ui,/start\.shape==="polygon"&&patch\.points&&!validatePolygonGeometry\(patch\.points\)\.valid/);
+ assert.match(engine,/distanceToSegment\(p,point,pts\[\(index\+1\)%pts\.length\]\)/);
+});
+
 test("drawing and eraser input are bounded, previews are visible, and polygon edits reject invalid geometry",async()=>{
  const ui=await read("../src/components/StratMeet.tsx");
  const css=await read("../src/components/StratMeet.css");

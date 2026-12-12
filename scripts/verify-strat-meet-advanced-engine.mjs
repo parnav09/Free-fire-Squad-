@@ -64,6 +64,12 @@ test("selection can target a locked object for unlock without making it draggabl
  assert.equal(findTopmostHit(objects,{x:.5,y:.5},.025,false)?.id,"free");
 });
 
+test("polygon edge hit-testing includes the visible stroke boundary",()=>{
+ const polygon=base("edge","shape",{x:.1,y:.1,shape:"polygon",width:4,points:[{x:.1,y:.1},{x:.8,y:.1},{x:.8,y:.8},{x:.1,y:.8}]});
+ assert.equal(pointOnObject({x:.45,y:.098},polygon,.001),true,"The visible polygon outline must be selectable.");
+ assert.equal(pointOnObject({x:.45,y:.05},polygon,.001),false,"Points beyond the outline hit tolerance must not select the polygon.");
+});
+
 test("rotated object hit-testing transforms the pointer into object-local coordinates",()=>{
  const object=base("rotated","shape",{x:.5,y:.5,rotation:90,shape:"rectangle",points:[{x:.4,y:.45},{x:.6,y:.55}]});
  assert.equal(pointOnObject({x:.5,y:.58},object,.005),true,"A point inside the rotated long axis must hit.");
