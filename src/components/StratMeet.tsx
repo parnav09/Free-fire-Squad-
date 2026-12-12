@@ -366,7 +366,7 @@ export default function StratMeet({ teamId, userId, members, canEdit, isOwner, a
   const transformDragRef=useRef<{pointerId:number;objectId:string;mode:"resize"|"rotate";before:Annotation[];startItem:Annotation;startDistance:number;startAngle:number;moved:boolean}|null>(null);
   const dragRef = useRef<{ pointerId:number; anchorId:string; startClientX:number; startClientY:number; ids:string[]; before:Annotation[]; startItems:Annotation[]; moved:boolean } | null>(null);
   const clipboardRef = useRef<Annotation[]>([]);
-  const panRef = useRef<{ pointerId: number; x: number; y: number; offsetX: number; offsetY: number } | null>(null);
+  const panRef = useRef<{ pointerId: number; x: number; y: number; offsetX: number; offsetY: number; buttonMask?: number; moved?: boolean } | null>(null);
   const pointersRef = useRef(new Map<number, { x: number; y: number; pointerType: string }>());
   const gestureEpochRef=useRef(0);
   const gestureEpochByPointerRef=useRef(new Map<number,number>());
@@ -1852,7 +1852,7 @@ export default function StratMeet({ teamId, userId, members, canEdit, isOwner, a
                   if(forcePan||(tool==="pan"&&event.pointerType==="mouse"))pauseSharedFollow();
                   event.preventDefault();
                   const camera=cameraStateRef.current;
-                  const nextPan = { pointerId: event.pointerId, x: event.clientX, y: event.clientY, offsetX: camera.offset.x, offsetY: camera.offset.y };
+                  const nextPan = { pointerId: event.pointerId, x: event.clientX, y: event.clientY, offsetX: camera.offset.x, offsetY: camera.offset.y, buttonMask: event.pointerType === "mouse" ? (event.button === 1 ? 4 : 1) : 0, moved: false };
                   panRef.current = nextPan;
                   return;
                 }
@@ -1982,12 +1982,24 @@ export default function StratMeet({ teamId, userId, members, canEdit, isOwner, a
                 }
                 const activePan = panRef.current;
                 if (activePan?.pointerId === event.pointerId) {
-                  if(Math.hypot(event.clientX-activePan.x,event.clientY-activePan.y)>3)pauseSharedFollow();
+                  const trackedPointer=pointersRef.current.get(event.pointerId);
+                  // WebKit can deliver a post-click pointermove while the primary
+                  // button is already released. A select-background press is only
+                  // a pan candidate; it must remain a click unless its initiating
+                  // mouse button is still held and the pointer crosses drag slop.
+                  if(trackedPointer?.pointerType==="mouse"&&activePan.buttonMask&&(event.buttons&activePan.buttonMask)===0){
+                    panRef.current=null;
+                    return;
+                  }
+                  const deltaX=event.clientX-activePan.x,deltaY=event.clientY-activePan.y;
+                  if(!activePan.moved&&Math.hypot(deltaX,deltaY)<=3)return;
+                  activePan.moved=true;
+                  pauseSharedFollow();
                   const currentZoom=cameraStateRef.current.zoom;
                   // Pointer client deltas and CSS translate offsets are both CSS pixels.
                   // Do not divide by zoom or multiply by devicePixelRatio: doing so
                   // makes pan speed change with magnification or high-DPI displays.
-                  const nextOffset = clampOffset(activePan.offsetX + event.clientX - activePan.x, activePan.offsetY + event.clientY - activePan.y, currentZoom);
+                  const nextOffset = clampOffset(activePan.offsetX + deltaX, activePan.offsetY + deltaY, currentZoom);
                   cameraStateRef.current={zoom:currentZoom,offset:nextOffset};
                   setOffset(nextOffset);
                 }
