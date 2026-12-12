@@ -22,6 +22,9 @@ update public.strat_meet_operations
 create index if not exists strat_meet_operations_object_revision_idx
   on public.strat_meet_operations(session_id, board_generation, object_id, object_revision desc);
 
+create unique index if not exists strat_meet_operations_client_sequence_unique_idx
+  on public.strat_meet_operations(session_id,client_id,client_sequence);
+
 create or replace function public.strat_meet_append_operation_v2(
   p_session_id uuid,
   p_op_id uuid,
