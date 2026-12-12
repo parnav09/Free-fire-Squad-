@@ -7,6 +7,7 @@ import StratMeetLiveControls from "./StratMeetLiveControls";
 import { normalizeStratMeetPointer, type StratMeetEphemeralDraft, type StratMeetEphemeralEvent, type StratMeetSession } from "../lib/strat-meet/realtime";
 import { TACTICAL_LEGEND_DEFAULTS, detectZoneOverlaps, duplicateTacticalObjects, eraseStrokeAlongPath, findTopmostHit, reconcileHistorySnapshot, focusCameraForRegion, interpolateFocusCamera, focusCameraOffset, insertPolygonVertex, removePolygonVertex, simplifyStrokePoints, validatePolygonGeometry, type TacticalLegendItem, type TacticalObject, type TacticalPoint } from "../lib/strat-meet/advanced-engine";
 import { recordStratMeetMetric } from "../lib/strat-meet/performance";
+import { createStratMeetPinchBaseline } from "../lib/strat-meet/camera-gestures";
 import { canStartStratMeetFocusMarker, getStratMeetFocusCoachStorageKey, hasStratMeetFocusLongPressElapsed, normalizeStratMeetFocusPoint, shouldCancelStratMeetFocusPress, shouldShowStratMeetFocusCoach, STRAT_MEET_FOCUS_COACH_AUTO_DISMISS_MS, STRAT_MEET_FOCUS_LONG_PRESS_MS, type FocusMarkerPress } from "../lib/strat-meet/focus-marker";
 
 type Tool = "select" | "pan" | "pin" | "player" | "text" | "route" | "draw" | "highlighter" | "brush" | "arrow" | "shape" | "zone" | "marker" | "image" | "eraser";
@@ -233,6 +234,7 @@ export default function StratMeet({ teamId, userId, members, canEdit, isOwner, a
   const [zoom, setZoom] = useState(1);
   const [maxZoom, setMaxZoom] = useState(1.5);
   const [offset, setOffset] = useState({ x: 0, y: 0 });
+  const cameraStateRef=useRef({zoom,offset});cameraStateRef.current={zoom,offset};
   const [status, setStatus] = useState("");
   const [clearConfirmOpen, setClearConfirmOpen] = useState(false);
   const clearSharedBoardRef=useRef<(()=>Promise<void>)|null>(null);
@@ -336,6 +338,7 @@ export default function StratMeet({ teamId, userId, members, canEdit, isOwner, a
   useEffect(()=>{
     if(!liveMeetingActive||!canEditCanvas||(tool!=="select"&&tool!=="pan"))cancelFocusPress();
   },[liveMeetingActive,canEditCanvas,tool,cancelFocusPress]);
+  useEffect(()=>{cancelPointerGestures();setContextMenu(null);},[tool,cancelPointerGestures]);
   useEffect(()=>()=>{cancelFocusPress();if(focusCoachTimerRef.current!==undefined)window.clearTimeout(focusCoachTimerRef.current);},[cancelFocusPress]);
 
   const [drag, setDrag] = useState<{ id: string; pointerId: number } | null>(null);
@@ -356,7 +359,13 @@ export default function StratMeet({ teamId, userId, members, canEdit, isOwner, a
   const pinchRef = useRef<{ distance: number; zoom: number; offsetX: number; offsetY: number; centerX: number; centerY: number } | null>(null);
   const touchTapRef = useRef<{ pointerId: number; x: number; y: number } | null>(null);
   const spacePanRef = useRef(false);
-  const clearPointerTracking=(pointerId:number)=>{pointersRef.current.delete(pointerId);if(touchTapRef.current?.pointerId===pointerId)touchTapRef.current=null;if(pointersRef.current.size<2)pinchRef.current=null;if(panRef.current?.pointerId===pointerId)panRef.current=null;};
+  const clearPointerTracking=(pointerId:number)=>{
+    pointersRef.current.delete(pointerId);
+    if(touchTapRef.current?.pointerId===pointerId)touchTapRef.current=null;
+    if(panRef.current?.pointerId===pointerId)panRef.current=null;
+    // Rebase against the surviving pair to avoid stale pinch distance/centroid.
+    pinchRef.current=createStratMeetPinchBaseline([...pointersRef.current.values()],cameraStateRef.current.zoom,cameraStateRef.current.offset);
+  };
   const cancelPointerGestures=useCallback(()=>{
     gestureEpochRef.current+=1;
     spacePanRef.current=false;
@@ -697,12 +706,14 @@ export default function StratMeet({ teamId, userId, members, canEdit, isOwner, a
       const nextLimit = calculateMaxZoom();
       setMaxZoom(nextLimit);
       setZoom((current) => Math.min(current, nextLimit));
+      setOffset((current)=>clampOffset(current.x,current.y,Math.min(cameraStateRef.current.zoom,nextLimit)));
     };
     updateZoomLimit();
     const observer = typeof ResizeObserver !== "undefined" ? new ResizeObserver(updateZoomLimit) : null;
     observer?.observe(stage);
+    if(viewportRef.current)observer?.observe(viewportRef.current);
     return () => observer?.disconnect();
-  }, [calculateMaxZoom, map?.id, screen,cancelPointerGestures]);
+  }, [calculateMaxZoom, map?.id, screen,cancelPointerGestures,clampOffset]);
 
   useEffect(() => {
     setMapImageReady(false);
@@ -1602,8 +1613,10 @@ export default function StratMeet({ teamId, userId, members, canEdit, isOwner, a
               ref={stageRef}
               style={{ transform: `translate(${offset.x}px, ${offset.y}px) scale(${zoom})` }}
               onContextMenu={(event)=>{
-                if(!canEditCanvas)return;
+                // Suppress the browser menu inside the board for every role; only
+                // editors receive the in-board tactical action menu.
                 event.preventDefault();
+                if(!canEditCanvas){setContextMenu(null);return;}
                 const stage=stageRef.current,viewport=viewportRef.current;
                 if(!stage||!viewport)return;
                 const stageBounds=stage.getBoundingClientRect(),viewBounds=viewport.getBoundingClientRect();
@@ -1636,12 +1649,7 @@ export default function StratMeet({ teamId, userId, members, canEdit, isOwner, a
                   const points = [...pointersRef.current.values()].slice(0, 2);
                   const dx = points[1].x - points[0].x;
                   const dy = points[1].y - points[0].y;
-                  pinchRef.current = {
-                    distance: Math.max(1, Math.hypot(dx, dy)), zoom,
-                    offsetX: offset.x, offsetY: offset.y,
-                    centerX: (points[0].x + points[1].x) / 2,
-                    centerY: (points[0].y + points[1].y) / 2,
-                  };
+                  pinchRef.current = createStratMeetPinchBaseline(points,zoom,offset);
                   panRef.current = null;
                   return;
                 }
@@ -1836,7 +1844,7 @@ export default function StratMeet({ teamId, userId, members, canEdit, isOwner, a
                   const picked=selectionPolygon.length>=3?annotationsRef.current.filter(item=>item.visible!==false&&annotationIntersectsSelection(item,selectionPolygon)).map(item=>item.id):[];
                   const ids=[...new Set([...box.baseIds,...picked])];selectionBoxRef.current=null;setSelectionBox(null);setSelectionLasso([]);setSelectedIds(ids);setSelectedId(ids.at(-1)??null);
                   if(focusPressStartRef.current?.pointerId===event.pointerId)cancelFocusPress();
-                  pointersRef.current.delete(event.pointerId);touchTapRef.current=null;pinchRef.current=null;panRef.current=null;return;
+                  clearPointerTracking(event.pointerId);touchTapRef.current=null;return;
                 }
                 if(transformDragRef.current?.pointerId===event.pointerId){
                   const active=transformDragRef.current;transformDragRef.current=null;
@@ -1899,9 +1907,7 @@ export default function StratMeet({ teamId, userId, members, canEdit, isOwner, a
                   if (event.target === event.currentTarget || event.target === imageRef.current) addAnnotation(event);
                 }
                 if (touchTap?.pointerId === event.pointerId) touchTapRef.current = null;
-                pointersRef.current.delete(event.pointerId);
-                if (pointersRef.current.size < 2) pinchRef.current = null;
-                if (panRef.current?.pointerId === event.pointerId) panRef.current = null;
+                clearPointerTracking(event.pointerId);
               }}
               onPointerCancel={(event) => {
                 gestureEpochByPointerRef.current.delete(event.pointerId);
@@ -1912,10 +1918,7 @@ export default function StratMeet({ teamId, userId, members, canEdit, isOwner, a
                 if(focusPressStartRef.current?.pointerId===event.pointerId)cancelFocusPress();
                 if(dragRef.current?.pointerId===event.pointerId)endAnnotationDrag(event.pointerId);
                 if (drawPointerRef.current === event.pointerId) { drawPointerRef.current = null; drawPointsRef.current = []; }
-                pointersRef.current.delete(event.pointerId);
-                if (touchTapRef.current?.pointerId === event.pointerId) touchTapRef.current = null;
-                pinchRef.current = null;
-                panRef.current = null;
+                clearPointerTracking(event.pointerId);
               }}
               onLostPointerCapture={(event) => {
                 gestureEpochByPointerRef.current.delete(event.pointerId);
@@ -1925,11 +1928,9 @@ export default function StratMeet({ teamId, userId, members, canEdit, isOwner, a
                 if(eraserPointerRef.current===event.pointerId){eraserPointerRef.current=null;eraserPointsRef.current=[];setSelectionLasso([]);}
                 if(focusPressStartRef.current?.pointerId===event.pointerId)cancelFocusPress();
                 if(dragRef.current?.pointerId===event.pointerId)endAnnotationDrag(event.pointerId);
-                pointersRef.current.delete(event.pointerId);
-                if (touchTapRef.current?.pointerId === event.pointerId) touchTapRef.current = null;
+                clearPointerTracking(event.pointerId);
                 if (drawPointerRef.current === event.pointerId) { drawPointerRef.current = null; drawPointsRef.current = []; }
                 if (panRef.current?.pointerId === event.pointerId) panRef.current = null;
-                if (pointersRef.current.size < 2) pinchRef.current = null;
               }}
             >
               <img ref={imageRef} src={map.src} alt={map.name + " original full map"} draggable={false} onLoad={() => { cancelPointerGestures();setMapImageReady(true); setStatus(""); const nextLimit = calculateMaxZoom(); setMaxZoom(nextLimit); setZoom((current) => Math.min(current, nextLimit)); }} onError={() => { setMapImageReady(false); setStatus("This map image could not be loaded. Saved annotations are being kept safely."); }}/>
