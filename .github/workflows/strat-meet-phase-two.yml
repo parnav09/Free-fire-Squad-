@@ -129,5 +129,7 @@ jobs:
         run: node scripts/verify-strat-meet-browser.mjs
       - name: Desktop gesture cross-browser regression (Chromium, Firefox, WebKit)
         run: node scripts/verify-strat-meet-cross-browser.mjs
+      - name: Android Focus Marker coordinate and touch-policy regression (Chromium, Firefox, WebKit)
+        run: node scripts/verify-strat-meet-focus-browser.mjs
       - name: PostgreSQL-backed two-browser operation replay, reconnect and Owner Clear integration
         run: npm run test:strat-meet-operation-multiclient
