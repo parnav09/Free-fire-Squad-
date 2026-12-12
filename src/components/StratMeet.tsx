@@ -472,7 +472,16 @@ export default function StratMeet({ teamId, userId, members, canEdit, isOwner, a
   },[cancelPointerGestures,map?.id,screen]);
   useEffect(()=>()=> {
     // Unmount cleanup is ref-only: never schedule React state updates while the
-    // workspace is being removed. Browser removal releases native pointer capture.
+    // workspace is being removed. Roll back any live preview in the local draft
+    // before the component disappears; durable collaborative ops are committed
+    // only on pointer-up, so an interrupted live gesture remains uncommitted.
+    const cancelledBefore=dragRef.current?.before??transformDragRef.current?.before??vertexDragRef.current?.before;
+    if(cancelledBefore){
+      annotationsRef.current=cancelledBefore;
+      if(!liveMeetingActiveRef.current&&map&&teamId&&userId){
+        try{window.localStorage.setItem(draftKey(teamId,userId,map.id),JSON.stringify({annotations:cancelledBefore,updatedAt:Date.now()}));}catch{}
+      }
+    }
     gestureEpochRef.current+=1;
     pointersRef.current.clear();gestureEpochByPointerRef.current.clear();
     panRef.current=null;pinchRef.current=null;touchTapRef.current=null;
@@ -481,7 +490,7 @@ export default function StratMeet({ teamId, userId, members, canEdit, isOwner, a
     selectionBoxRef.current=null;vertexDragRef.current=null;transformDragRef.current=null;dragRef.current=null;
     if(focusPressTimerRef.current!==undefined)window.clearTimeout(focusPressTimerRef.current);
     focusPressTimerRef.current=undefined;focusPressStartRef.current=null;
-  },[]);
+  },[map?.id,teamId,userId]);
   useEffect(()=>{cancelPointerGestures();setContextMenu(null);},[tool,cancelPointerGestures]);
   const stageRef = useRef<HTMLDivElement>(null);
   const imageRef = useRef<HTMLImageElement>(null);
