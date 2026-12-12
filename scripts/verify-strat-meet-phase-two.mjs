@@ -292,7 +292,7 @@ test("focus gesture lifecycle cancels pending presses on tool changes, orientati
   assert.match(boardFocusLifecycle,/startedAt:event\.timeStamp/);
   assert.match(boardFocusLifecycle,/hasStratMeetFocusLongPressElapsed\(pending\.startedAt,event\.timeStamp\)/);
   assert.match(boardFocusLifecycle,/if\(focusPressTimerRef\.current!==undefined\)window\.clearTimeout\(focusPressTimerRef\.current\)/);
-  assert.match(boardFocusLifecycle,/return\(\)=>\{cancelFocusPress\(\);if\(focusCoachTimerRef\.current!==undefined\)window\.clearTimeout\(focusCoachTimerRef\.current\);\}/);
+  assert.match(boardFocusLifecycle,/useEffect\(\(\)=>\(\)=>\{cancelFocusPress\(\);if\(focusCoachTimerRef\.current!==undefined\)window\.clearTimeout\(focusCoachTimerRef\.current\);\}/);
   assert.match(boardFocusLifecycle,/try\{storedValue=window\.localStorage\.getItem\(key\);\}catch\{\}/);
   assert.match(boardFocusLifecycle,/onClick=\{\(\)=>dismissFocusCoachMark\("dismissed"\)\}/);
   assert.match(boardFocusLifecycle,/focusPressStartRef\.current\?\.pointerId===event\.pointerId\)return/,"pending long-press must suppress the smaller pan slop until it completes or movement cancels it");
