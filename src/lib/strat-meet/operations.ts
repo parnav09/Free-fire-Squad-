@@ -82,7 +82,7 @@ export function replayBoardOperations(base:Projection, incoming:BoardOperation[]
   return {projection,applied,ignored,buffered,status:buffered.length?"gap":"complete"};
 }
 
-export type PendingOperation = { operation: Omit<BoardOperation,"operation_sequence"|"object_revision"|"accepted_at"> & { base_revision:number; history_before_payload?:Record<string,unknown>|null; history_before_index?:number }; created_at:number; attempts?:number };
+export type PendingOperation = { operation: Omit<BoardOperation,"operation_sequence"|"object_revision"|"accepted_at"> & { base_revision:number; history_before_payload?:Record<string,unknown>|null; history_before_index?:number }; created_at:number; attempts?:number; coalesced_through_revision?:number };
 export function enqueuePendingOperation(queue:PendingOperation[], operation:PendingOperation):PendingOperation[] {
   if(queue.some(item=>item.operation.op_id===operation.operation.op_id)) return queue;
   return [...queue,clone(operation)].sort((a,b)=>a.operation.client_sequence-b.operation.client_sequence);
@@ -117,10 +117,10 @@ export function consolidatePendingOperations(queue:PendingOperation[], acceptedI
       a.session_id===b.session_id&&a.actor_id===b.actor_id&&a.client_id===b.client_id&&
       a.board_generation===b.board_generation&&a.object_id===b.object_id&&
       a.operation_type===b.operation_type&&a.base_revision===b.base_revision&&
-      b.client_sequence>a.client_sequence;
+      b.client_sequence>a.client_sequence&&\n      (previous.attempts??0)===0&&(current.attempts??0)===0&&\n      b.base_revision===(previous.coalesced_through_revision??a.base_revision)+1;
     if(!canMerge){result.push(clone(current));continue;}
     previous.operation={...previous.operation,payload:{...previous.operation.payload,...clone(current.operation.payload)}};
-    previous.attempts=Math.max(previous.attempts??0,current.attempts??0);
+    previous.coalesced_through_revision=b.base_revision;
   }
   return result;
 }
