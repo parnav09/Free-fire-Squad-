@@ -453,23 +453,6 @@ export default function StratMeet({ teamId, userId, members, canEdit, isOwner, a
     eraserPointerRef.current=null;eraserPointsRef.current=[];
     vertexDragRef.current=null;transformDragRef.current=null;dragRef.current=null;setBoardGestureActive(false);
   },[cancelFocusPress]);
-  useEffect(()=>{
-    const viewport=viewportRef.current,stage=stageRef.current;
-    if(!viewport||!stage||typeof ResizeObserver==="undefined")return;
-    let previous:{viewportWidth:number;viewportHeight:number;stageWidth:number;stageHeight:number}|null=null;
-    const observer=new ResizeObserver(()=>{
-      const current={viewportWidth:viewport.clientWidth,viewportHeight:viewport.clientHeight,stageWidth:stage.clientWidth,stageHeight:stage.clientHeight};
-      if(previous&&pointersRef.current.size>0&&(
-        Math.abs(current.viewportWidth-previous.viewportWidth)>.5||
-        Math.abs(current.viewportHeight-previous.viewportHeight)>.5||
-        Math.abs(current.stageWidth-previous.stageWidth)>.5||
-        Math.abs(current.stageHeight-previous.stageHeight)>.5
-      ))cancelPointerGestures();
-      previous=current;
-    });
-    observer.observe(viewport);observer.observe(stage);
-    return()=>observer.disconnect();
-  },[cancelPointerGestures,map?.id,screen]);
   useEffect(()=>()=> {
     // Unmount cleanup is ref-only: never schedule React state updates while the
     // workspace is being removed. Roll back any live preview in the local draft
@@ -634,12 +617,7 @@ export default function StratMeet({ teamId, userId, members, canEdit, isOwner, a
         const width=viewport.clientWidth,height=viewport.clientHeight,stageWidth=stage?.clientWidth??0,stageHeight=stage?.clientHeight??0;
         if(stage&&width>0&&height>0&&stageWidth>0&&stageHeight>0){
           const current=cameraStateRef.current,nextZoom=current.zoom;
-          const maxX=Math.max(0,(stageWidth*nextZoom-width)/2),maxY=Math.max(0,(stageHeight*nextZoom-height)/2);
-          const delta=getStratMeetMapCenterDelta(viewport,stage);
-          const nextOffset=nextZoom<=1.001?{x:-delta.x,y:-delta.y}:{
-            x:clamp(current.offset.x,-maxX-delta.x,maxX-delta.x),
-            y:clamp(current.offset.y,-maxY-delta.y,maxY-delta.y),
-          };
+          const nextOffset=clampOffset(current.offset.x,current.offset.y,nextZoom);
           cameraStateRef.current={zoom:nextZoom,offset:nextOffset};setOffset(nextOffset);
         }
       }
@@ -870,7 +848,6 @@ export default function StratMeet({ teamId, userId, members, canEdit, isOwner, a
     const stage = stageRef.current;
     if (!stage) return;
     const updateZoomLimit = () => {
-      cancelPointerGestures();
       const nextLimit = calculateMaxZoom();
       setMaxZoom(nextLimit);
       const current=cameraStateRef.current;
@@ -884,7 +861,7 @@ export default function StratMeet({ teamId, userId, members, canEdit, isOwner, a
     observer?.observe(stage);
     if(viewportRef.current)observer?.observe(viewportRef.current);
     return () => observer?.disconnect();
-  }, [calculateMaxZoom, map?.id, screen,cancelPointerGestures,clampOffset,getCenteredMapOffset]);
+  }, [calculateMaxZoom, map?.id, screen,clampOffset,getCenteredMapOffset]);
 
   useEffect(() => {
     setMapImageReady(false);
