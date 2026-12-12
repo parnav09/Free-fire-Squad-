@@ -236,7 +236,7 @@ try {
   await pinchSession.send("Input.dispatchTouchEvent", { type: "touchCancel", touchPoints: [] });
   const afterPinchCancelStyle=await pinchStage.getAttribute("style");
   for(const pointerId of cancelledTouchPointerIds){
-    await pinchStage.evaluate((node,id)=>node.dispatchEvent(new PointerEvent("pointermove",{bubbles:true,pointerId,pointerType:"touch",button:0,buttons:0,clientX:pinchCenterX,clientY:pinchCenterY})),pointerId);
+    await pinchStage.evaluate((node,args)=>node.dispatchEvent(new PointerEvent("pointermove",{bubbles:true,pointerId:args.id,pointerType:"touch",button:0,buttons:0,clientX:args.x,clientY:args.y})),{id:pointerId,x:pinchCenterX,y:pinchCenterY});
   }
   assert.equal(await pinchStage.getAttribute("style"),afterPinchCancelStyle,"A cancelled pinch must not continue responding to orphaned pointer moves.");
   const afterPinchCancelZoom=Number((await desktop.locator(".strat-canvas-toolbar strong").textContent()).replace("%",""))/100;
