@@ -9,7 +9,16 @@ test("performance metrics expose bounded p50/p95/p99 summaries and counters", ()
   for (const value of [1, 2, 3, 4, 5, 6, 7, 8, 9, 10]) recordStratMeetMetric("operation_rpc_ms", value);
   incrementStratMeetCounter("durable_operation_writes", 2);
   const snapshot = getStratMeetPerformanceSnapshot();
-  assert.deepEqual(snapshot.metrics.operation_rpc_ms, { count: 10, p50: 5, p95: 10, p99: 10, max: 10 });
+  assert.equal(snapshot.metrics.operation_rpc_ms?.count,10);
+  assert.equal(snapshot.metrics.operation_rpc_ms?.p50,5);
+  assert.equal(snapshot.metrics.operation_rpc_ms?.p95,10);
+  assert.equal(snapshot.metrics.operation_rpc_ms?.p99,10);
+  assert.equal(snapshot.metrics.operation_rpc_ms?.max,10);
+  assert.equal(snapshot.metrics.operation_rpc_ms?.scenario,"operation_rpc_ms");
+  assert.equal(snapshot.metrics.operation_rpc_ms?.measurement_source,"network-backed");
+  assert.ok(snapshot.metrics.operation_rpc_ms?.measurement_window.started_at);
+  assert.ok(snapshot.metrics.operation_rpc_ms?.measurement_window.ended_at);
+  assert.ok(snapshot.metrics.operation_rpc_ms?.measurement_window.duration_ms>=0);
   assert.equal(snapshot.counters.durable_operation_writes, 2);
   assert.equal(snapshot.rates_per_minute.durable_operation_writes, 2);
   assert.ok(snapshot.generated_at);
@@ -51,8 +60,10 @@ test("reproducible synthetic collaboration workload benchmarks", () => {
   const percentile=(values,fraction)=>{const sorted=[...values].sort((a,b)=>a-b);return sorted[Math.min(sorted.length-1,Math.ceil(sorted.length*fraction)-1)]??0;};
   const measure=(name,fn,iterations=30)=>{
     const samples=[];let result;
+    const window_started_at=new Date().toISOString(),windowStart=performance.now();
     for(let i=0;i<iterations;i++){const start=performance.now();result=fn(i);samples.push(performance.now()-start);}
-    return {name,samples:iterations,p50_ms:percentile(samples,.5),p95_ms:percentile(samples,.95),p99_ms:percentile(samples,.99),result};
+    const window_duration_ms=performance.now()-windowStart,window_ended_at=new Date().toISOString();
+    return {name,samples:iterations,p50_ms:percentile(samples,.5),p95_ms:percentile(samples,.95),p99_ms:percentile(samples,.99),max_ms:Math.max(...samples),window_started_at,window_ended_at,window_duration_ms,result};
   };
   const scenarios=[];
   for(const [name,size,opCount] of [["small",25,10],["medium",100,25],["large",250,50]]){
@@ -85,6 +96,15 @@ test("reproducible synthetic collaboration workload benchmarks", () => {
   const catchup=measure("journal catch-up after missing event",()=>replayBoardOperations(projectionFromSnapshot([{id:"same",label:"base"}],0,1,{same:0}),sameObjectOps.slice(0,3)));
   assert.equal(catchup.result.status,"complete");
   scenarios.push({...catchup,name:catchup.name,operation_count:3,payload_bytes:Buffer.byteLength(JSON.stringify(sameObjectOps.slice(0,3))),synthetic_database_writes:3});
+  const outOfOrder=measure("out-of-order event replay and sequence recovery",()=>replayBoardOperations(projectionFromSnapshot([{id:"same",label:"base"}],0,1,{same:0}),[...sameObjectOps].reverse()));
+  assert.equal(outOfOrder.result.status,"complete");
+  scenarios.push({...outOfOrder,name:outOfOrder.name,operation_count:sameObjectOps.length,payload_bytes:Buffer.byteLength(JSON.stringify([...sameObjectOps].reverse())),synthetic_database_writes:0});
+  const checkpointPrefix=replayBoardOperations(projectionFromSnapshot([{id:"same",label:"base"}],0,1,{same:0}),sameObjectOps.slice(0,10));
+  assert.equal(checkpointPrefix.status,"complete");
+  const checkpointProjection=projectionFromSnapshot(checkpointPrefix.projection.objects,checkpointPrefix.projection.lastSequence,1,checkpointPrefix.projection.revisions);
+  const checkpointRebuild=measure("checkpoint hydration and remaining journal reconstruction",()=>replayBoardOperations(checkpointProjection,sameObjectOps.slice(10)));
+  assert.equal(checkpointRebuild.result.status,"complete");
+  scenarios.push({...checkpointRebuild,name:checkpointRebuild.name,operation_count:10,payload_bytes:Buffer.byteLength(JSON.stringify(sameObjectOps.slice(10))),synthetic_database_writes:0});
   const memory={value:null,getItem(){return this.value;},setItem(_key,value){this.value=value;},removeItem(){this.value=null;}};
   const before=[{id:"offline",label:"base"}],after=[{id:"offline",label:"offline edit"}];
   const queue=diffBoardObjects(before,after,{offline:0},{sessionId:"offline-session",actorId:"user",clientId:"client",firstClientSequence:1,boardGeneration:1,createdAt:Date.now()});
@@ -96,5 +116,5 @@ test("reproducible synthetic collaboration workload benchmarks", () => {
   const geometryRun=measure("maximum valid geometry projection",()=>replayBoardOperations(projectionFromSnapshot([],0,1),[{session_id:"s",operation_sequence:1,op_id:"geometry",actor_id:"u",client_id:"c",client_sequence:1,board_generation:1,schema_version:1,operation_type:"create",object_id:"geometry",object_revision:1,payload:geometry,accepted_at:"2026-12-12T00:00:00.000Z"}]));
   assert.equal(geometryRun.result.status,"complete");
   scenarios.push({...geometryRun,name:geometryRun.name,operation_count:1,payload_bytes:geometryBytes,synthetic_database_writes:1});
-  console.log("SYNTHETIC_STRAT_MEET_BENCHMARK "+JSON.stringify({environment:"Node.js synthetic in-process projection/replay; no Supabase or network calls",measured_at:new Date().toISOString(),scenarios:scenarios.map(({name,samples,p50_ms,p95_ms,p99_ms,operation_count,payload_bytes,synthetic_database_writes})=>({name,samples,p50_ms,p95_ms,p99_ms,operation_count,payload_bytes,synthetic_database_writes,rpc_duration_ms:null}))}));
+  console.log("SYNTHETIC_STRAT_MEET_BENCHMARK "+JSON.stringify({environment:"Node.js synthetic in-process projection/replay; no Supabase or network calls",measured_at:new Date().toISOString(),scenarios:scenarios.map(({name,samples,p50_ms,p95_ms,p99_ms,max_ms,window_started_at,window_ended_at,window_duration_ms,operation_count,payload_bytes,synthetic_database_writes})=>({name,samples,p50_ms,p95_ms,p99_ms,max_ms,window_started_at,window_ended_at,window_duration_ms,measurement_source:"synthetic",operation_count,payload_bytes,synthetic_database_writes,rpc_duration_ms:null}))}));
 });
