@@ -116,11 +116,11 @@ test("reproducible synthetic collaboration workload benchmarks", () => {
   const queue=diffBoardObjects(before,after,{offline:0},{sessionId:"offline-session",actorId:"user",clientId:"client",firstClientSequence:1,boardGeneration:1,createdAt:Date.now()});
   const offline=measure("offline queue persistence roundtrip",()=>{writePendingOperationQueue(memory,"queue",queue);return readPendingOperationQueue(memory,"queue");});
   assert.equal(offline.result.length,1);
-  scenarios.push({...offline,name:offline.name,operation_count:1,payload_bytes:Buffer.byteLength(JSON.stringify(queue)),synthetic_database_writes:0});
+  scenarios.push({...offline,name:offline.name,operation_count:1,payload_bytes:Buffer.byteLength(JSON.stringify(queue)),synthetic_database_writes:0,error_count:0,conflict_count:0,duplicate_count:0,gap_count:0});
   const geometry={id:"geometry",kind:"draw",x:.1,y:.1,label:"path",points:Array.from({length:100},(_,i)=>({x:i/100,y:(100-i)/100}))};
   const geometryBytes=Buffer.byteLength(JSON.stringify(geometry));
   const geometryRun=measure("maximum valid geometry projection",()=>replayBoardOperations(projectionFromSnapshot([],0,1),[{session_id:"s",operation_sequence:1,op_id:"geometry",actor_id:"u",client_id:"c",client_sequence:1,board_generation:1,schema_version:1,operation_type:"create",object_id:"geometry",object_revision:1,payload:geometry,accepted_at:"2026-12-12T00:00:00.000Z"}]));
   assert.equal(geometryRun.result.status,"complete");
-  scenarios.push({...geometryRun,name:geometryRun.name,operation_count:1,payload_bytes:geometryBytes,synthetic_database_writes:1});
+  scenarios.push({...geometryRun,name:geometryRun.name,operation_count:1,payload_bytes:geometryBytes,synthetic_database_writes:1,error_count:0,conflict_count:0,duplicate_count:0,gap_count:0});
   console.log("SYNTHETIC_STRAT_MEET_BENCHMARK "+JSON.stringify({environment:"Node.js synthetic in-process projection/replay; no Supabase or network calls",measured_at:new Date().toISOString(),scenarios:scenarios.map(({name,samples,p50_ms,p95_ms,p99_ms,max_ms,window_started_at,window_ended_at,window_duration_ms,operation_count,payload_bytes,synthetic_database_writes,error_count,conflict_count,duplicate_count,gap_count})=>({name,samples,p50_ms,p95_ms,p99_ms,max_ms,window_started_at,window_ended_at,window_duration_ms,measurement_source:"synthetic",operation_count,payload_bytes,synthetic_database_writes,error_count,conflict_count,duplicate_count,gap_count,rpc_duration_ms:null}))}));
 });
