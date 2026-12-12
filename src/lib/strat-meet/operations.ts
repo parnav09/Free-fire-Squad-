@@ -208,6 +208,31 @@ export function rebaseBoardObjects(baseObjects:BoardObject[],localObjects:BoardO
 }
 
 export interface KeyValueStorage { getItem(key:string):string|null; setItem(key:string,value:string):void; removeItem(key:string):void }
+export const PENDING_QUEUE_LIMITS = Object.freeze({maxOperations:500,maxSerializedBytes:2*1024*1024});
+export class PendingQueueCapacityError extends Error {
+  readonly code="pending_queue_capacity_exceeded";
+  constructor(readonly operationCount:number,readonly serializedBytes:number){
+    super(`Pending edit queue is full (${operationCount} operations, ${serializedBytes} bytes). Existing edits were preserved; sync or export recovery before continuing.`);
+    this.name="PendingQueueCapacityError";
+  }
+}
+export function pendingQueueSize(queue:PendingOperation[]):{operationCount:number;serializedBytes:number}{
+  return {operationCount:queue.length,serializedBytes:new TextEncoder().encode(JSON.stringify(queue)).byteLength};
+}
+export function admitPendingOperations(existing:PendingOperation[],incoming:PendingOperation[],inFlightIds:Set<string>=new Set()):{accepted:boolean;queue:PendingOperation[];reason?:"capacity"}{
+  const merged=consolidatePendingOperations([...existing,...incoming],inFlightIds);
+  const size=pendingQueueSize(merged);
+  return size.operationCount>PENDING_QUEUE_LIMITS.maxOperations||size.serializedBytes>PENDING_QUEUE_LIMITS.maxSerializedBytes
+    ?{accepted:false,queue:existing,reason:"capacity"}:{accepted:true,queue:merged};
+}
+export function writePendingOperationQueue(storage:KeyValueStorage,key:string,queue:PendingOperation[]):void{
+  const size=pendingQueueSize(queue);
+  if(size.operationCount>PENDING_QUEUE_LIMITS.maxOperations||size.serializedBytes>PENDING_QUEUE_LIMITS.maxSerializedBytes)
+    throw new PendingQueueCapacityError(size.operationCount,size.serializedBytes);
+  const previous=storage.getItem(key);
+  if(previous!==null)storage.setItem(key+":last-known-good",previous);
+  storage.setItem(key,JSON.stringify(queue));
+}
 export function readPendingOperationQueue(storage:KeyValueStorage,key:string):PendingOperation[] {
   const read=(candidate:string):{queue:PendingOperation[];valid:boolean}=>{
     const raw=storage.getItem(candidate);
