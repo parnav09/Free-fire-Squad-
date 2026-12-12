@@ -107,10 +107,11 @@ try {
   const pinchSession = await desktop.context().newCDPSession(desktop);
   const pointerTrace = await pinchStage.evaluate((node) => {
     const trace = [];
+    node.__pinchTrace = trace;
     for (const type of ["pointerdown","pointermove","pointerup","pointercancel","lostpointercapture","pointerleave"]) {
-      node.addEventListener(type, (event) => trace.push({ type, id: event.pointerId, x: Math.round(event.clientX), y: Math.round(event.clientY), pointers: event.isPrimary }), true);
+      node.addEventListener(type, (event) => trace.push({ type, id: event.pointerId, x: Math.round(event.clientX), y: Math.round(event.clientY), primary: event.isPrimary }), true);
     }
-    return trace;
+    return true;
   });
   await pinchSession.send("Emulation.setTouchEmulationEnabled", { enabled: true });
   const pinchCenterX = pinchBounds.x + pinchBounds.width / 2;
@@ -145,14 +146,9 @@ try {
   } catch {
     const observed = await pinchStage.evaluate((node) => ({
       zoom: document.querySelector(".strat-canvas-toolbar strong")?.textContent,
-      pointers: node.__pinchTrace ?? null,
+      pointers: node.__pinchTrace ?? [],
     }));
-    const trace = await pinchStage.evaluate((node) => {
-      const events = [];
-      // The trace is attached by the event recorder below.
-      return events;
-    });
-    throw new Error("Three-pointer pinch did not rebase correctly. Observed zoom: " + observed.zoom + "; inspect browser pointer event trace. " + JSON.stringify(trace));
+    throw new Error("Three-pointer pinch did not rebase correctly. Observed state: " + JSON.stringify(observed));
   }
   const rebasedZoom = Number((await desktop.locator(".strat-canvas-toolbar strong").textContent()).replace("%", "")) / 100;
   assert.ok(rebasedZoom > 2.05 && rebasedZoom < 2.4, "A small movement after one of three pointers leaves must continue from the rebased camera, not jump.");
