@@ -2,6 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import { getStratMeetPerformanceSnapshot, incrementStratMeetCounter, recordStratMeetMetric, resetStratMeetPerformanceMetrics } from "../src/lib/strat-meet/performance.ts";
+import { projectionFromSnapshot, replayBoardOperations, diffBoardObjects, writePendingOperationQueue, readPendingOperationQueue } from "../src/lib/strat-meet/operations.ts";
 
 test("performance metrics expose bounded p50/p95/p99 summaries and counters", () => {
   resetStratMeetPerformanceMetrics();
@@ -43,4 +44,57 @@ test("live board records input, server, remote, reconnect, replay and load metri
   for (const counter of ["durable_operation_writes", "durable_operation_payload_bytes", "realtime_operation_payload_bytes", "ephemeral_broadcasts", "ephemeral_payload_bytes", "operation_replay_rows", "operation_conflicts", "duplicate_or_gap_events", "realtime_reconnects", "checkpoint_writes", "operation_batches", "durable_operation_broadcasts", "durable_operation_broadcast_payload_bytes"]) {
     assert.ok(live.includes(counter), "missing collaboration load counter: " + counter);
   }
+});
+
+
+test("reproducible synthetic collaboration workload benchmarks", () => {
+  const percentile=(values,fraction)=>{const sorted=[...values].sort((a,b)=>a-b);return sorted[Math.min(sorted.length-1,Math.ceil(sorted.length*fraction)-1)]??0;};
+  const measure=(name,fn,iterations=30)=>{
+    const samples=[];let result;
+    for(let i=0;i<iterations;i++){const start=performance.now();result=fn(i);samples.push(performance.now()-start);}
+    return {name,samples:iterations,p50_ms:percentile(samples,.5),p95_ms:percentile(samples,.95),p99_ms:percentile(samples,.99),result};
+  };
+  const scenarios=[];
+  for(const [name,size,opCount] of [["small",25,10],["medium",100,25],["large",250,50]]){
+    const base=Array.from({length:size},(_,i)=>({id:"obj-"+i,kind:"pin",x:(i%10)/10,y:(i%7)/7,label:"Object "+i}));
+    const revisions=Object.fromEntries(base.map(item=>[item.id,0]));
+    const operations=Array.from({length:opCount},(_,i)=>({
+      session_id:"synthetic-session",operation_sequence:i+1,op_id:name+"-"+i,actor_id:"editor-"+(i%4),
+      client_id:"client-"+(i%4),client_sequence:Math.floor(i/4)+1,board_generation:1,schema_version:1,
+      operation_type:"update",object_id:base[i%size].id,object_revision:Math.floor(i/size)+1,
+      payload:{label:"Edited "+i},accepted_at:"2026-12-12T00:00:00.000Z"
+    }));
+    const run=measure(name+" board replay",()=>replayBoardOperations(projectionFromSnapshot(base,0,1,revisions),operations));
+    assert.equal(run.result.status,"complete",name+" replay must be contiguous and deterministic");
+    scenarios.push({...run.result,name:run.name,operation_count:opCount,payload_bytes:Buffer.byteLength(JSON.stringify(operations)),synthetic_database_writes:opCount});
+  }
+  const independentBase=Array.from({length:20},(_,i)=>({id:"ind-"+i,label:"base"}));
+  const independentOps=independentBase.map((item,i)=>({session_id:"s",operation_sequence:i+1,op_id:"ind-op-"+i,actor_id:"editor-"+(i%5),client_id:"client-"+(i%5),client_sequence:Math.floor(i/5)+1,board_generation:1,schema_version:1,operation_type:"update",object_id:item.id,object_revision:1,payload:{label:"editor update"},accepted_at:"2026-12-12T00:00:00.000Z"}));
+  const concurrent=measure("five-editor independent-object burst",()=>replayBoardOperations(projectionFromSnapshot(independentBase,0,1,Object.fromEntries(independentBase.map(x=>[x.id,0]))),independentOps));
+  assert.equal(concurrent.result.status,"complete");
+  scenarios.push({...concurrent,name:concurrent.name,operation_count:independentOps.length,payload_bytes:Buffer.byteLength(JSON.stringify(independentOps)),synthetic_database_writes:independentOps.length});
+  const sameObjectOps=Array.from({length:20},(_,i)=>({session_id:"s",operation_sequence:i+1,op_id:"same-"+i,actor_id:"editor-"+(i%2),client_id:"client-"+(i%2),client_sequence:i+1,board_generation:1,schema_version:1,operation_type:"update",object_id:"same",object_revision:i+1,payload:{label:"v"+i},accepted_at:"2026-12-12T00:00:00.000Z"}));
+  const repeated=measure("repeated same-object serialized updates",()=>replayBoardOperations(projectionFromSnapshot([{id:"same",label:"base"}],0,1,{same:0}),sameObjectOps));
+  assert.equal(repeated.result.status,"complete");
+  scenarios.push({...repeated,name:repeated.name,operation_count:sameObjectOps.length,payload_bytes:Buffer.byteLength(JSON.stringify(sameObjectOps)),synthetic_database_writes:sameObjectOps.length});
+  const burst=measure("duplicate realtime burst",()=>replayBoardOperations(projectionFromSnapshot([{id:"burst",label:"base"}],0,1,{burst:0}),[sameObjectOps[0],sameObjectOps[0],sameObjectOps[0]]));
+  assert.equal(burst.result.status,"complete");assert.equal(burst.result.ignored,2);
+  scenarios.push({...burst,name:burst.name,operation_count:3,payload_bytes:Buffer.byteLength(JSON.stringify([sameObjectOps[0],sameObjectOps[0],sameObjectOps[0]])),synthetic_database_writes:1});
+  const missing=measure("missing event journal catch-up",()=>replayBoardOperations(projectionFromSnapshot([{id:"same",label:"base"}],0,1,{same:0}),[sameObjectOps[1],sameObjectOps[2]]));
+  assert.equal(missing.result.status,"gap");
+  const catchup=measure("journal catch-up after missing event",()=>replayBoardOperations(projectionFromSnapshot([{id:"same",label:"base"}],0,1,{same:0}),sameObjectOps.slice(0,3)));
+  assert.equal(catchup.result.status,"complete");
+  scenarios.push({...catchup,name:catchup.name,operation_count:3,payload_bytes:Buffer.byteLength(JSON.stringify(sameObjectOps.slice(0,3))),synthetic_database_writes:3});
+  const memory={value:null,getItem(){return this.value;},setItem(_key,value){this.value=value;},removeItem(){this.value=null;}};
+  const before=[{id:"offline",label:"base"}],after=[{id:"offline",label:"offline edit"}];
+  const queue=diffBoardObjects(before,after,{offline:0},{sessionId:"offline-session",actorId:"user",clientId:"client",firstClientSequence:1,boardGeneration:1,createdAt:Date.now()});
+  const offline=measure("offline queue persistence roundtrip",()=>{writePendingOperationQueue(memory,"queue",queue);return readPendingOperationQueue(memory,"queue");});
+  assert.equal(offline.result.length,1);
+  scenarios.push({...offline,name:offline.name,operation_count:1,payload_bytes:Buffer.byteLength(JSON.stringify(queue)),synthetic_database_writes:0});
+  const geometry={id:"geometry",kind:"draw",x:.1,y:.1,label:"path",points:Array.from({length:100},(_,i)=>({x:i/100,y:(100-i)/100}))};
+  const geometryBytes=Buffer.byteLength(JSON.stringify(geometry));
+  const geometryRun=measure("maximum valid geometry projection",()=>replayBoardOperations(projectionFromSnapshot([],0,1),[{session_id:"s",operation_sequence:1,op_id:"geometry",actor_id:"u",client_id:"c",client_sequence:1,board_generation:1,schema_version:1,operation_type:"create",object_id:"geometry",object_revision:1,payload:geometry,accepted_at:"2026-12-12T00:00:00.000Z"}]));
+  assert.equal(geometryRun.result.status,"complete");
+  scenarios.push({...geometryRun,name:geometryRun.name,operation_count:1,payload_bytes:geometryBytes,synthetic_database_writes:1});
+  console.log("SYNTHETIC_STRAT_MEET_BENCHMARK "+JSON.stringify({environment:"Node.js synthetic in-process projection/replay; no Supabase or network calls",measured_at:new Date().toISOString(),scenarios:scenarios.map(({name,samples,p50_ms,p95_ms,p99_ms,operation_count,payload_bytes,synthetic_database_writes})=>({name,samples,p50_ms,p95_ms,p99_ms,operation_count,payload_bytes,synthetic_database_writes,rpc_duration_ms:null}))}));
 });
