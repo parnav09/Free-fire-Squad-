@@ -774,6 +774,7 @@ export default function StratMeetLiveControls(props: Props) {
         if(!disposed){setOperationConflict(true);setNotice(error instanceof Error?error.message:"Operation journal refresh failed; local recovery is preserved.");}
       });
     },8000);
+    let hasUnparsedPendingRecovery=false;
     try{
       const clientKey=`squad-os:strat-meet:client:v1:${teamId}:${userId}`;
       clientIdRef.current=window.localStorage.getItem(clientKey)??crypto.randomUUID();window.localStorage.setItem(clientKey,clientIdRef.current);
@@ -788,7 +789,7 @@ export default function StratMeetLiveControls(props: Props) {
       const legacyQueue=readPendingOperationQueue(window.localStorage,legacyOperationStorageKey);
       const queueRecoveryBackups=[operationStorageKey,legacyOperationStorageKey].flatMap(key=>
         [key+":corrupt",key+":invalid"].filter(backupKey=>!!window.localStorage.getItem(backupKey)));
-      const hasUnparsedPendingRecovery=queueRecoveryBackups.length>0;
+      hasUnparsedPendingRecovery=queueRecoveryBackups.length>0;
       if(hasUnparsedPendingRecovery){
         operationConflictRef.current=true;setOperationConflict(true);setOperationReady(false);
         setNotice("Some saved pending edits need manual recovery. The original browser data is preserved; automatic replay is paused.");
@@ -804,7 +805,7 @@ export default function StratMeetLiveControls(props: Props) {
       clientSequenceRef.current=Math.max(Number(window.localStorage.getItem(sequenceKey))||0,pendingOperationsRef.current.reduce((max,item)=>Math.max(max,item.operation.client_sequence),0));
     }catch{clientIdRef.current=crypto.randomUUID();}
     setHydrated(false);setReadySessionId("");setOperationReady(false);setConnection("reconnecting");
-    void sync().then(()=>{if(typeof hasUnparsedPendingRecovery!=="undefined"&&hasUnparsedPendingRecovery){operationConflictRef.current=true;setOperationConflict(true);setOperationReady(false);setNotice("Some saved pending edits need manual recovery. The original browser data is preserved; automatic replay is paused.");return;}void drain();}).catch(async error=>{if(!disposed){setNotice(error instanceof Error?error.message:"Operation hydration failed; local recovery is preserved.");setOperationConflict(true);setOperationReady(false);try{const state=await loadStratMeetState(client,sessionId);const generation=Number(state.board_generation)||1;const checkpoint=Number(state.checkpoint_operation_sequence)||0;const target=Number(state.operation_sequence_number)||checkpoint;if(target===checkpoint){suppressAnnotationEffectRef.current=true;onAnnotationsChangeRef.current(Array.isArray(state.snapshot)?state.snapshot:[]);setHydrated(true);setReadySessionId(sessionId);setOperationConflict(false);setNotice("Operation journal is unavailable · legacy snapshot compatibility mode is active.");}else{const raw=window.localStorage.getItem(recoveryStorageKey);const saved=raw?JSON.parse(raw):null;if(saved?.generation===generation&&Array.isArray(saved.annotations)){suppressAnnotationEffectRef.current=true;onAnnotationsChangeRef.current(saved.annotations);}}}catch{}}});
+    void sync().then(()=>{if(hasUnparsedPendingRecovery){operationConflictRef.current=true;setOperationConflict(true);setOperationReady(false);setNotice("Some saved pending edits need manual recovery. The original browser data is preserved; automatic replay is paused.");return;}void drain();}).catch(async error=>{if(!disposed){setNotice(error instanceof Error?error.message:"Operation hydration failed; local recovery is preserved.");setOperationConflict(true);setOperationReady(false);try{const state=await loadStratMeetState(client,sessionId);const generation=Number(state.board_generation)||1;const checkpoint=Number(state.checkpoint_operation_sequence)||0;const target=Number(state.operation_sequence_number)||checkpoint;if(target===checkpoint){suppressAnnotationEffectRef.current=true;onAnnotationsChangeRef.current(Array.isArray(state.snapshot)?state.snapshot:[]);setHydrated(true);setReadySessionId(sessionId);setOperationConflict(false);setNotice("Operation journal is unavailable · legacy snapshot compatibility mode is active.");}else{const raw=window.localStorage.getItem(recoveryStorageKey);const saved=raw?JSON.parse(raw):null;if(saved?.generation===generation&&Array.isArray(saved.annotations)){suppressAnnotationEffectRef.current=true;onAnnotationsChangeRef.current(saved.annotations);}}}catch{}}});
     return()=>{
       disposed=true;if(commitTimerRef.current)window.clearTimeout(commitTimerRef.current);
       if(operationRetryTimerRef.current)window.clearTimeout(operationRetryTimerRef.current);
