@@ -537,6 +537,7 @@ export default function StratMeetLiveControls(props: Props) {
     lastRemoteFocusAtRef.current=0;
     lastRemoteFocusSequenceRef.current=0;
     const refreshOwnBoardPermission=async()=>{
+      const wasAllowed=boardEditAllowedRef.current;
       const allowed=await canEditStratMeetBoard(client,sessionId);
       boardEditAllowedRef.current=allowed;
       setBoardEditAllowed(allowed);
@@ -545,10 +546,10 @@ export default function StratMeetLiveControls(props: Props) {
         if(pendingOperationsRef.current.length){
           try{window.localStorage.setItem(recoveryStorageKey,JSON.stringify({sessionId,generation:boardGenerationRef.current,baseAnnotations:confirmedProjectionRef.current?.objects??[],annotations:visibleProjectionRef.current?.objects??confirmedProjectionRef.current?.objects??[]}));}catch{}
           operationConflictRef.current=true;setOperationConflict(true);
-          setNotice("Tool Access was revoked. Unsent edits are preserved for recovery and will not be replayed.");
+          setNotice(wasAllowed?"Tool Access was revoked. Unsent edits are preserved for recovery and will not be replayed.":"Board editing is unavailable. Unsent edits are preserved and will not be replayed without access.");
         }else{
           operationConflictRef.current=false;setOperationConflict(false);
-          setNotice("Tool Access was revoked. The shared board is now read-only.");
+          setNotice(wasAllowed?"Tool Access was revoked. The shared board is now read-only.":"The shared board is read-only. Ask the Owner or assigned IGL for Tool Access.");
         }
       }else if(!operationConflictRef.current){
         setOperationReady(hydratedOnce);setReadySessionId(sessionId);
@@ -651,6 +652,11 @@ export default function StratMeetLiveControls(props: Props) {
       });
     });
     channelRef.current=channel;
+    const permissionPollTimer=window.setInterval(()=>{
+      if(!disposed&&connectionRef.current==="online"){
+        void refreshOwnBoardPermission().then(()=>refreshControllerToolAccess()).catch(()=>{});
+      }
+    },5000);
     const operationPollTimer=window.setInterval(()=>{
       if(!disposed&&hydratedOnce&&connectionRef.current==="online")void sync().then(()=>void drain()).catch(error=>{
         if(!disposed){setOperationConflict(true);setNotice(error instanceof Error?error.message:"Operation journal refresh failed; local recovery is preserved.");}
@@ -678,9 +684,10 @@ export default function StratMeetLiveControls(props: Props) {
       if(operationRetryTimerRef.current)window.clearTimeout(operationRetryTimerRef.current);
       if(operationDebounceTimerRef.current)window.clearTimeout(operationDebounceTimerRef.current);
       window.clearInterval(operationPollTimer);
+      window.clearInterval(permissionPollTimer);
       channelRef.current=null;historyActionRef.current=null;onRegisterHistoryActions(null);void client.removeChannel(channel);
     };
-  },[session?.id,session?.current_presenter_id,session?.map_id,mapId,operationStorageKey,recoveryStorageKey,onCameraChange,canEditBoard,onRegisterHistoryActions]);
+  },[session?.id,session?.current_presenter_id,session?.map_id,mapId,operationStorageKey,recoveryStorageKey,onCameraChange,canEditBoard,isController,onRegisterHistoryActions]);
   useEffect(()=>{
     if(!session||session.map_id!==mapId||connection!=="online"||!channelRef.current)return;
     void trackStratMeetPresence(channelRef.current,{
@@ -976,10 +983,13 @@ export default function StratMeetLiveControls(props: Props) {
     setToolAccessBusy(true);
     try{
       await setStratMeetToolAccess(supabase,session.id,targetUserId,grant);
-      // Render the persisted grant list, not a client-invented timestamp or grantor.
-      setToolAccessGrants(await listStratMeetToolAccess(supabase,session.id));
-      if(channelRef.current)try{await broadcastStratMeetAccessChange(channelRef.current,{session_id:session.id,actor_id:userId,user_id:targetUserId,granted:grant,sent_at:new Date().toISOString()});}catch{}
-      setNotice(grant?"Tool Access granted. The player can now edit the shared board.":"Tool Access revoked. Committed work remains; new operations are blocked.");
+      let rosterRefreshed=true;
+      try{setToolAccessGrants(await listStratMeetToolAccess(supabase,session.id));}catch{rosterRefreshed=false;}
+      let liveNotified=true;
+      if(channelRef.current)try{await broadcastStratMeetAccessChange(channelRef.current,{session_id:session.id,actor_id:userId,user_id:targetUserId,granted:grant,sent_at:new Date().toISOString()});}catch{liveNotified=false;}
+      if(!rosterRefreshed)setNotice("Permission saved, but the access list could not be refreshed. It will retry automatically.");
+      else if(!liveNotified)setNotice("Permission saved, but the live notification could not be delivered. Connected clients will refresh their server permissions.");
+      else setNotice(grant?"Tool Access granted. The player can now edit the shared board.":"Tool Access revoked. Committed work remains; new operations are blocked.");
     }catch(error){setNotice(error instanceof Error?error.message:"Tool Access could not be updated.");}
     finally{setToolAccessBusy(false);}
   };
