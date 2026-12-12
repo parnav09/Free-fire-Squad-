@@ -209,46 +209,45 @@ export function rebaseBoardObjects(baseObjects:BoardObject[],localObjects:BoardO
 
 export interface KeyValueStorage { getItem(key:string):string|null; setItem(key:string,value:string):void; removeItem(key:string):void }
 export function readPendingOperationQueue(storage:KeyValueStorage,key:string):PendingOperation[] {
-  try {
-    const parsed:unknown=JSON.parse(storage.getItem(key)??"[]");
-    if(!Array.isArray(parsed)){storage.setItem(key+":corrupt",storage.getItem(key)??"");incrementStratMeetCounter("dropped_operations");return [];}
+  const read=(candidate:string):{queue:PendingOperation[];valid:boolean}=>{
+    const raw=storage.getItem(candidate);
+    if(raw===null)return {queue:[],valid:true};
+    const parsed:unknown=JSON.parse(raw);
+    if(!Array.isArray(parsed))return {queue:[],valid:false};
     const valid=parsed.filter((item):item is PendingOperation => !!item && typeof item==="object" &&
       typeof (item as PendingOperation).created_at==="number" &&
       typeof (item as PendingOperation).operation?.op_id==="string" &&
       Number.isSafeInteger((item as PendingOperation).operation?.client_sequence));
-    if(valid.length!==parsed.length){storage.setItem(key+":invalid",JSON.stringify(parsed.filter(item=>!valid.includes(item as PendingOperation))));incrementStratMeetCounter("dropped_operations",parsed.length-valid.length);}
-    return valid;
-  } catch { try{const raw=storage.getItem(key);if(raw)storage.setItem(key+":corrupt",raw);}catch{} return []; }
-}
-export const PENDING_QUEUE_LIMITS = Object.freeze({ maxOperations: 500, maxSerializedBytes: 2 * 1024 * 1024 });
-export class PendingQueueCapacityError extends Error {
-  readonly code = "pending_queue_capacity_exceeded";
-  constructor(readonly operationCount:number,readonly serializedBytes:number) {
-    super(`Pending edit queue is full (${operationCount} operations, ${serializedBytes} bytes). Existing edits were preserved; sync or export recovery before continuing.`);
-    this.name="PendingQueueCapacityError";
+    if(valid.length!==parsed.length)return {queue:valid,valid:false};
+    return {queue:valid,valid:true};
+  };
+  let primary:{queue:PendingOperation[];valid:boolean};
+  try{primary=read(key);}catch{primary={queue:[],valid:false};}
+  if(primary.valid){
+    const size=pendingQueueSize(primary.queue);
+    if(size.operationCount<=PENDING_QUEUE_LIMITS.maxOperations&&size.serializedBytes<=PENDING_QUEUE_LIMITS.maxSerializedBytes)return primary.queue;
+    try{storage.setItem(key+":overflow",storage.getItem(key)??"");}catch{}
+    incrementStratMeetCounter("dropped_operations",primary.queue.length);
+  }else{
+    try{storage.setItem(key+":corrupt",storage.getItem(key)??"");}catch{}
+    incrementStratMeetCounter("dropped_operations");
   }
-}
-export function pendingQueueSize(queue:PendingOperation[]):{operationCount:number;serializedBytes:number} {
-  const serialized=JSON.stringify(queue);
-  return {operationCount:queue.length,serializedBytes:new TextEncoder().encode(serialized).byteLength};
-}
-/** Admission never drops work. Only never-submitted adjacent geometry patches may be consolidated. */
-export function admitPendingOperations(existing:PendingOperation[],incoming:PendingOperation[],inFlightIds:Set<string>=new Set()):{accepted:boolean;queue:PendingOperation[];reason?:"capacity"} {
-  const merged=consolidatePendingOperations([...existing,...incoming],inFlightIds);
-  const size=pendingQueueSize(merged);
-  return size.operationCount>PENDING_QUEUE_LIMITS.maxOperations||size.serializedBytes>PENDING_QUEUE_LIMITS.maxSerializedBytes
-    ? {accepted:false,queue:existing,reason:"capacity"} : {accepted:true,queue:merged};
-}
-export function writePendingOperationQueue(storage:KeyValueStorage,key:string,queue:PendingOperation[]):void {
-  const {operationCount,serializedBytes}=pendingQueueSize(queue);
-  if(operationCount>PENDING_QUEUE_LIMITS.maxOperations||serializedBytes>PENDING_QUEUE_LIMITS.maxSerializedBytes)
-    throw new PendingQueueCapacityError(operationCount,serializedBytes);
-  const serialized=JSON.stringify(queue), previous=storage.getItem(key);
-  // localStorage setItem is atomic per key. Keep the previous committed value as a
-  // recovery checkpoint before replacing the primary; if either write fails the
-  // caller retains its in-memory queue and the old primary remains intact.
-  if(previous!==null)storage.setItem(key+":last-known-good",previous);
-  storage.setItem(key,serialized);
+  // Recover from the last committed checkpoint when the primary is corrupt,
+  // partially invalid, or exceeds the admission limits. Never delete either copy.
+  try{
+    const backup=read(key+":last-known-good");
+    if(backup.valid){
+      const size=pendingQueueSize(backup.queue);
+      if(size.operationCount<=PENDING_QUEUE_LIMITS.maxOperations&&size.serializedBytes<=PENDING_QUEUE_LIMITS.maxSerializedBytes){
+        try{storage.setItem(key,JSON.stringify(backup.queue));}catch{}
+        return backup.queue;
+      }
+    }
+    if(!backup.valid)try{storage.setItem(key+":last-known-good:corrupt",storage.getItem(key+":last-known-good")??"");}catch{}
+  }catch{
+    try{storage.setItem(key+":last-known-good:corrupt",storage.getItem(key+":last-known-good")??"");}catch{}
+  }
+  return primary.queue;
 }
 export function removeAcceptedPendingOperations(queue:PendingOperation[],acceptedIds:Set<string>):PendingOperation[] {
   return queue.filter(item=>!acceptedIds.has(item.operation.op_id));
