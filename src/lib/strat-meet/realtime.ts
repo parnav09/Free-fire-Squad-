@@ -292,7 +292,7 @@ export async function appendStratMeetOperation(
 
 export type StratMeetHistoryStatus={can_undo:boolean;undo_op_id:string|null;can_redo:boolean;redo_op_id:string|null};
 export async function appendStratMeetOperationWithHistory(client:SupabaseClient,input:{
- sessionId:string;opId:string;clientId:string;clientSequence:number;boardGeneration:number;
+ sessionId:string;opId:string;clientId:string;clientSequence:number;createdAt:number;boardGeneration:number;
  operationType:StratMeetOperation["operation_type"];objectId:string;baseRevision:number;
  payload:Record<string,unknown>;beforePayload:Record<string,unknown>|null;beforeIndex?:number;
 }):Promise<StratMeetOperationAck>{
