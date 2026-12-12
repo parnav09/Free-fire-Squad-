@@ -1,3 +1,4 @@
+import { incrementStratMeetCounter } from "./performance";
 export type BoardObject = { id: string; [key: string]: unknown };
 export type OperationType = "create"|"update"|"move"|"resize"|"rotate"|"delete"|"restore"|"reorder"|"group"|"ungroup"|"lock"|"unlock";
 export type BoardOperation = {
@@ -168,12 +169,12 @@ export interface KeyValueStorage { getItem(key:string):string|null; setItem(key:
 export function readPendingOperationQueue(storage:KeyValueStorage,key:string):PendingOperation[] {
   try {
     const parsed:unknown=JSON.parse(storage.getItem(key)??"[]");
-    if(!Array.isArray(parsed)){storage.setItem(key+":corrupt",storage.getItem(key)??"");return [];}
+    if(!Array.isArray(parsed)){storage.setItem(key+":corrupt",storage.getItem(key)??"");incrementStratMeetCounter("dropped_operations");return [];}
     const valid=parsed.filter((item):item is PendingOperation => !!item && typeof item==="object" &&
       typeof (item as PendingOperation).created_at==="number" &&
       typeof (item as PendingOperation).operation?.op_id==="string" &&
       Number.isSafeInteger((item as PendingOperation).operation?.client_sequence));
-    if(valid.length!==parsed.length)storage.setItem(key+":invalid",JSON.stringify(parsed.filter(item=>!valid.includes(item as PendingOperation))));
+    if(valid.length!==parsed.length){storage.setItem(key+":invalid",JSON.stringify(parsed.filter(item=>!valid.includes(item as PendingOperation))));incrementStratMeetCounter("dropped_operations",parsed.length-valid.length);}
     return valid;
   } catch { try{const raw=storage.getItem(key);if(raw)storage.setItem(key+":corrupt",raw);}catch{} return []; }
 }
