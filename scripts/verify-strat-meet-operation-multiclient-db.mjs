@@ -85,7 +85,7 @@ try{
   const deleteFirst=mkOp(session,owner,clientA,8,1,1,"delete","delete-first",{});
   const staleUpdate=mkOp(session,igl,clientB,3,1,1,"update","delete-first",{label:"must not resurrect"});
   await pageA.evaluate(op=>window.appendToPostgres(op),deleteFirst);
-  await assert.rejects(pageB.evaluate(op=>window.appendToPostgres(op),staleUpdate),/object_revision_conflict/);
+  await assert.rejects(pageB.evaluate(op=>window.appendToPostgres(op),staleUpdate),/object_missing_conflict/);
   const updateFirst=mkOp(session,owner,clientA,9,1,1,"update","update-first",{label:"updated first"});
   const staleDelete=mkOp(session,igl,clientB,4,1,1,"delete","update-first",{});
   await pageA.evaluate(op=>window.appendToPostgres(op),updateFirst);
