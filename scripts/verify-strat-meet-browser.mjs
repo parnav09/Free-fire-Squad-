@@ -256,7 +256,7 @@ try {
   await desktop.mouse.move(zoomedBounds.x+zoomedBounds.width/2+5000,zoomedBounds.y+zoomedBounds.height/2+5000,{steps:4});
   await desktop.mouse.up({button:"middle"});
   const boundedCamera=await zoomedStage.evaluate(node=>{
-    const viewport=node.parentElement,matrix=new DOMMatrixReadOnly(getComputedStyle(node).transform);
+    const viewport=node.closest(".strat-map-viewport"),matrix=new DOMMatrixReadOnly(getComputedStyle(node).transform);
     const stageRect=node.getBoundingClientRect(),viewportRect=viewport.getBoundingClientRect();
     const scaledWidth=node.clientWidth*matrix.a,scaledHeight=node.clientHeight*matrix.a;
     // Match the production camera contract: a zoomed square map may be smaller
@@ -304,7 +304,7 @@ try {
   // fixed screen direction that may already be clamped after an earlier gesture.
   const panEndFrom=async(start,dx=24,dy=16)=>{
     const delta=await lifecycleStage.evaluate(node=>{
-      const viewport=node.parentElement,matrix=new DOMMatrixReadOnly(getComputedStyle(node).transform);
+      const viewport=node.closest(".strat-map-viewport"),matrix=new DOMMatrixReadOnly(getComputedStyle(node).transform);
       const stageRect=node.getBoundingClientRect(),viewportRect=viewport.getBoundingClientRect();
       const travelX=matrix.a>1.001&&node.clientWidth*matrix.a<viewport.clientWidth?(viewport.clientWidth-node.clientWidth*matrix.a)/2:Math.max(0,(node.clientWidth*matrix.a-viewport.clientWidth)/2);
       const travelY=matrix.a>1.001&&node.clientHeight*matrix.a<viewport.clientHeight?(viewport.clientHeight-node.clientHeight*matrix.a)/2:Math.max(0,(node.clientHeight*matrix.a-viewport.clientHeight)/2);
@@ -317,16 +317,6 @@ try {
     return {x:start.x+(delta.x?delta.x*dx:0),y:start.y+(delta.y?delta.y*dy:0)};
   };
   const beforeMiddlePan=await lifecycleStage.getAttribute("style");
-  const firstPanDelta=await lifecycleStage.evaluate(node=>{
-    const viewport=node.parentElement,matrix=new DOMMatrixReadOnly(getComputedStyle(node).transform);
-    const stageRect=node.getBoundingClientRect(),viewportRect=viewport.getBoundingClientRect();
-    const scaledWidth=node.clientWidth*matrix.a,scaledHeight=node.clientHeight*matrix.a;
-    const travelX=scaledWidth<viewport.clientWidth&&matrix.a>1.001?(viewport.clientWidth-scaledWidth)/2:Math.max(0,(scaledWidth-viewport.clientWidth)/2);
-    const travelY=scaledHeight<viewport.clientHeight&&matrix.a>1.001?(viewport.clientHeight-scaledHeight)/2:Math.max(0,(scaledHeight-viewport.clientHeight)/2);
-    const centerX=stageRect.left-matrix.e+node.clientWidth*matrix.a/2-(viewportRect.left+viewport.clientWidth/2);
-    const centerY=stageRect.top-matrix.f+node.clientHeight*matrix.a/2-(viewportRect.top+viewport.clientHeight/2);
-    return {x:matrix.e>=-centerX?-38:38,y:matrix.f>=-centerY?-24:24,travelX,travelY};
-  });
   const firstPanEnd=await panEndFrom(lifecycleOrigin,38,24);
   await dispatchStagePointer("pointerdown",801,lifecycleOrigin);
   await dispatchStagePointer("pointermove",801,firstPanEnd);
@@ -335,13 +325,6 @@ try {
   const afterPanCancel=await lifecycleStage.getAttribute("style");
   await dispatchStagePointer("pointermove",801,{x:firstPanEnd.x+180,y:firstPanEnd.y+120});
   assert.equal(await lifecycleStage.getAttribute("style"),afterPanCancel,"A cancelled pointer must not continue moving the camera.");
-  const reuseDelta=await lifecycleStage.evaluate(node=>{
-    const viewport=node.parentElement,matrix=new DOMMatrixReadOnly(getComputedStyle(node).transform);
-    const stageRect=node.getBoundingClientRect(),viewportRect=viewport.getBoundingClientRect();
-    const centerX=stageRect.left-matrix.e+node.clientWidth*matrix.a/2-(viewportRect.left+viewport.clientWidth/2);
-    const centerY=stageRect.top-matrix.f+node.clientHeight*matrix.a/2-(viewportRect.top+viewport.clientHeight/2);
-    return {x:matrix.e>=-centerX?-30:30,y:matrix.f>=-centerY?-18:18};
-  });
   const reuseStart={x:lifecycleOrigin.x+8,y:lifecycleOrigin.y+8};
   const reuseEnd=await panEndFrom(reuseStart,30,18);
   await dispatchStagePointer("pointerdown",801,reuseStart);
@@ -368,7 +351,7 @@ try {
   // at both fit zoom and enlarged zoom, regardless of prior pan history.
   const beforePointerLeave=await lifecycleStage.getAttribute("style");
   const leaveDelta=await lifecycleStage.evaluate(node=>{
-    const viewport=node.parentElement,matrix=new DOMMatrixReadOnly(getComputedStyle(node).transform);
+    const viewport=node.closest(".strat-map-viewport"),matrix=new DOMMatrixReadOnly(getComputedStyle(node).transform);
     const stageRect=node.getBoundingClientRect(),viewportRect=viewport.getBoundingClientRect();
     const centerX=stageRect.left-matrix.e+node.clientWidth*matrix.a/2-(viewportRect.left+viewport.clientWidth/2);
     const centerY=stageRect.top-matrix.f+node.clientHeight*matrix.a/2-(viewportRect.top+viewport.clientHeight/2);
@@ -385,7 +368,7 @@ try {
   assert.equal(await lifecycleStage.getAttribute("style"),afterPointerLeave,"Leaving the board without capture must invalidate the pending gesture.");
   const leaveReuseStart={x:lifecycleOrigin.x+5,y:lifecycleOrigin.y+5};
   const leaveReuseDelta=await lifecycleStage.evaluate(node=>{
-    const viewport=node.parentElement,matrix=new DOMMatrixReadOnly(getComputedStyle(node).transform);
+    const viewport=node.closest(".strat-map-viewport"),matrix=new DOMMatrixReadOnly(getComputedStyle(node).transform);
     const stageRect=node.getBoundingClientRect(),viewportRect=viewport.getBoundingClientRect();
     const centerX=stageRect.left-matrix.e+node.clientWidth*matrix.a/2-(viewportRect.left+viewport.clientWidth/2);
     const centerY=stageRect.top-matrix.f+node.clientHeight*matrix.a/2-(viewportRect.top+viewport.clientHeight/2);
