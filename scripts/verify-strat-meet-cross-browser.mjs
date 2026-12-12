@@ -88,6 +88,132 @@ for (const [name, engine] of engines) {
     await page.mouse.up({button:"middle"});
     assert.notEqual(await camera(),afterLostCapture,name+": a new gesture after native lost pointer capture must use a fresh baseline.");
 
+    // Cross-browser cancellation fallbacks use untrusted PointerEvents by design;
+    // the native capture/lost-capture assertions above remain real browser input.
+    const dispatchLifecyclePointer=async(type,id,x,y,button=1)=>stage.evaluate((node,args)=>{
+      node.dispatchEvent(new PointerEvent(args.type,{
+        bubbles:true,cancelable:true,pointerId:args.id,pointerType:"mouse",button:args.button,
+        buttons:["pointerup","pointercancel","lostpointercapture"].includes(args.type)?0:args.button===1?4:1,
+        clientX:args.x,clientY:args.y,relatedTarget:args.type==="pointerout"?document.body:null,
+      }));
+    },{type,id,x,y,button});
+    const waitForCameraChange=async(previous,message)=>page.waitForFunction(
+      value=>document.querySelector(".strat-map-stage")?.getAttribute("style")!==value,
+      previous,{timeout:3000},
+    ).catch(()=>{throw new Error(name+": "+message);});
+
+    let lifecyclePoint=await center();
+    let lifecycleBefore=await camera();
+    await dispatchLifecyclePointer("pointerdown",701,lifecyclePoint.x,lifecyclePoint.y);
+    await dispatchLifecyclePointer("pointermove",701,lifecyclePoint.x+24,lifecyclePoint.y+16);
+    await waitForCameraChange(lifecycleBefore,"pointercancel setup did not pan.");
+    await dispatchLifecyclePointer("pointercancel",701,lifecyclePoint.x+24,lifecyclePoint.y+16);
+    let lifecycleAfter=await camera();
+    await dispatchLifecyclePointer("pointermove",701,lifecyclePoint.x+160,lifecyclePoint.y+100);
+    assert.equal(await camera(),lifecycleAfter,name+": pointercancel must invalidate the old pan baseline.");
+    await dispatchLifecyclePointer("pointerdown",701,lifecyclePoint.x+4,lifecyclePoint.y+4);
+    await dispatchLifecyclePointer("pointermove",701,lifecyclePoint.x-18,lifecyclePoint.y-12);
+    await waitForCameraChange(lifecycleAfter,"reused pointer ID after cancellation did not establish a fresh pan.");
+    await dispatchLifecyclePointer("pointerup",701,lifecyclePoint.x-18,lifecyclePoint.y-12);
+
+    // Uncaptured pointerleave, blur and hidden-tab transitions must all abort.
+    lifecyclePoint=await center();
+    lifecycleBefore=await camera();
+    await dispatchLifecyclePointer("pointerdown",702,lifecyclePoint.x,lifecyclePoint.y);
+    await dispatchLifecyclePointer("pointermove",702,lifecyclePoint.x+20,lifecyclePoint.y+12);
+    await waitForCameraChange(lifecycleBefore,"pointerleave setup did not pan.");
+    await dispatchLifecyclePointer("pointerout",702,lifecyclePoint.x+180,lifecyclePoint.y+120);
+    lifecycleAfter=await camera();
+    await dispatchLifecyclePointer("pointermove",702,lifecyclePoint.x+220,lifecyclePoint.y+150);
+    assert.equal(await camera(),lifecycleAfter,name+": uncaptured pointerleave must cancel the gesture.");
+
+    lifecyclePoint=await center();
+    lifecycleBefore=await camera();
+    await dispatchLifecyclePointer("pointerdown",703,lifecyclePoint.x,lifecyclePoint.y);
+    await dispatchLifecyclePointer("pointermove",703,lifecyclePoint.x+20,lifecyclePoint.y+12);
+    await waitForCameraChange(lifecycleBefore,"window-blur setup did not pan.");
+    await page.evaluate(()=>window.dispatchEvent(new Event("blur")));
+    lifecycleAfter=await camera();
+    await dispatchLifecyclePointer("pointermove",703,lifecyclePoint.x+180,lifecyclePoint.y+120);
+    assert.equal(await camera(),lifecycleAfter,name+": window blur must cancel the gesture.");
+
+    lifecyclePoint=await center();
+    lifecycleBefore=await camera();
+    await dispatchLifecyclePointer("pointerdown",704,lifecyclePoint.x,lifecyclePoint.y);
+    await dispatchLifecyclePointer("pointermove",704,lifecyclePoint.x+20,lifecyclePoint.y+12);
+    await waitForCameraChange(lifecycleBefore,"visibility-change setup did not pan.");
+    await page.evaluate(()=>{
+      Object.defineProperty(document,"visibilityState",{configurable:true,value:"hidden"});
+      document.dispatchEvent(new Event("visibilitychange"));
+    });
+    lifecycleAfter=await camera();
+    await dispatchLifecyclePointer("pointermove",704,lifecyclePoint.x+180,lifecyclePoint.y+120);
+    assert.equal(await camera(),lifecycleAfter,name+": hidden-tab transition must cancel the gesture.");
+    await page.evaluate(()=>{
+      delete document.visibilityState;
+      document.dispatchEvent(new Event("visibilitychange"));
+    });
+
+    // ResizeObserver must invalidate an in-flight baseline after its geometry frame.
+    lifecyclePoint=await center();
+    await dispatchLifecyclePointer("pointerdown",705,lifecyclePoint.x,lifecyclePoint.y);
+    await page.setViewportSize({width:1280,height:800});
+    await page.evaluate(()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve))));
+    lifecycleAfter=await camera();
+    await dispatchLifecyclePointer("pointermove",705,lifecyclePoint.x+180,lifecyclePoint.y+120);
+    assert.equal(await camera(),lifecycleAfter,name+": resize must invalidate the active pointer baseline.");
+    await page.setViewportSize({width:1440,height:900});
+    await page.evaluate(()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve))));
+
+    // A tool transition during a live pointer sequence must not leak the old pan.
+    lifecyclePoint=await center();
+    lifecycleBefore=await camera();
+    await dispatchLifecyclePointer("pointerdown",706,lifecyclePoint.x,lifecyclePoint.y);
+    await dispatchLifecyclePointer("pointermove",706,lifecyclePoint.x+20,lifecyclePoint.y+12);
+    await waitForCameraChange(lifecycleBefore,"tool-change setup did not pan.");
+    await page.locator('.strat-tool-rail button[title="Add pin"]').click();
+    lifecycleAfter=await camera();
+    await dispatchLifecyclePointer("pointermove",706,lifecyclePoint.x+180,lifecyclePoint.y+120);
+    assert.equal(await camera(),lifecycleAfter,name+": changing tools must invalidate the old pan sequence.");
+    await page.locator('.strat-tool-rail button[title="Select and move"]').click();
+
+    // Space keyup does not reinterpret or prematurely terminate the active drag.
+    await viewport.focus();
+    lifecyclePoint=await center();
+    await page.keyboard.down("Space");
+    await page.mouse.move(lifecyclePoint.x,lifecyclePoint.y);
+    await page.mouse.down();
+    await page.mouse.move(lifecyclePoint.x+18,lifecyclePoint.y+12,{steps:2});
+    const afterSpaceStart=await camera();
+    await page.keyboard.up("Space");
+    await page.mouse.move(lifecyclePoint.x+34,lifecyclePoint.y+24,{steps:2});
+    assert.notEqual(await camera(),afterSpaceStart,name+": Space release while the pointer is down must preserve the active gesture baseline.");
+    await page.mouse.up();
+
+    // Blur while Space is held cancels the active camera gesture.
+    lifecyclePoint=await center();
+    await page.keyboard.down("Space");
+    await page.mouse.move(lifecyclePoint.x,lifecyclePoint.y);
+    await page.mouse.down();
+    await page.mouse.move(lifecyclePoint.x+18,lifecyclePoint.y+12,{steps:2});
+    await page.evaluate(()=>window.dispatchEvent(new Event("blur")));
+    lifecycleAfter=await camera();
+    await page.mouse.move(lifecyclePoint.x+100,lifecyclePoint.y+80);
+    assert.equal(await camera(),lifecycleAfter,name+": blur while Space is held must cancel the gesture.");
+    await page.mouse.up();
+    await page.keyboard.up("Space");
+
+    // Escape cancels a real middle-button pan without a later move continuing it.
+    lifecyclePoint=await center();
+    await page.mouse.move(lifecyclePoint.x,lifecyclePoint.y);
+    await page.mouse.down({button:"middle"});
+    await page.mouse.move(lifecyclePoint.x+20,lifecyclePoint.y+12,{steps:2});
+    await page.keyboard.press("Escape");
+    lifecycleAfter=await camera();
+    await page.mouse.move(lifecyclePoint.x+120,lifecyclePoint.y+90);
+    assert.equal(await camera(),lifecycleAfter,name+": Escape must cancel the active pan.");
+    await page.mouse.up({button:"middle"});
+
     await fit.click();
     await zoomIn.click();
     const beforeSpace = await camera();
