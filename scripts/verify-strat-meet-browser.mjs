@@ -243,8 +243,8 @@ try {
   const beforeSpacePan = await stage.getAttribute("style");
   const spaceBox = await stage.boundingBox();
   assert.ok(spaceBox);
-  await desktop.keyboard.down("Space");
   await desktop.mouse.move(spaceBox.x + spaceBox.width / 2, spaceBox.y + spaceBox.height / 2);
+  await desktop.keyboard.down("Space");
   await desktop.mouse.down();
   await desktop.mouse.move(spaceBox.x + spaceBox.width / 2 + 31, spaceBox.y + spaceBox.height / 2 + 21, { steps: 3 });
   await desktop.mouse.up();
