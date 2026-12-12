@@ -133,6 +133,10 @@ begin
   select * into v_state from public.strat_meet_live_state
     where session_id=p_session_id for update;
   if v_state.session_id is null then raise exception 'board_state_missing' using errcode='P0002'; end if;
+  if v_state.operation_sequence_number=0
+    and v_state.sequence_number>v_state.checkpoint_snapshot_sequence_number then
+    raise exception 'legacy_checkpoint_required' using errcode='55000';
+  end if;
   if p_board_generation<>v_state.board_generation then
     raise exception 'board_generation_conflict' using errcode='40001';
   end if;
