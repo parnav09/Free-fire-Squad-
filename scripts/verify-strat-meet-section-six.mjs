@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import {classifyStratMeetPointerInput,getStratMeetWheelZoomFactor,normalizeStratMeetWheelDelta} from "../src/lib/strat-meet/camera-gestures.ts";
+import {classifyStratMeetPointerInput,createStratMeetFrameCoalescer,getStratMeetWheelZoomFactor,normalizeStratMeetWheelDelta} from "../src/lib/strat-meet/camera-gestures.ts";
 
 test("desktop pointer input has one unambiguous owner",()=>{
  assert.equal(classifyStratMeetPointerInput({pointerType:"mouse",button:0,spaceKey:false}),"primary");
@@ -23,4 +23,18 @@ test("wheel zoom is smooth for small samples and bounded for spikes",()=>{
  assert.equal(getStratMeetWheelZoomFactor(-2400),getStratMeetWheelZoomFactor(-240));
  assert.equal(getStratMeetWheelZoomFactor(2400),getStratMeetWheelZoomFactor(240));
  assert.ok(getStratMeetWheelZoomFactor(-240)<1.5);
+});
+
+test("camera paints coalesce high-frequency input and cancel stale frames",()=>{
+ const frames=new Map(),cancelled=new Set();let nextId=0,paints=0;
+ const scheduler=createStratMeetFrameCoalescer(callback=>{const id=++nextId;frames.set(id,callback);return id;},id=>{cancelled.add(id);frames.delete(id);},()=>{paints++;});
+ scheduler.schedule();scheduler.schedule();scheduler.schedule();
+ assert.equal(frames.size,1,"many camera inputs in one frame must schedule only one paint");
+ const [id,callback]=frames.entries().next().value;
+ frames.delete(id);callback();
+ assert.equal(paints,1);
+ scheduler.schedule();const pending=[...frames.keys()][0];scheduler.cancel();
+ assert.equal(frames.size,0,"cancel must remove the pending frame");
+ assert.ok(cancelled.has(pending));
+ assert.equal(paints,1,"cancelled stale frames must not paint");
 });
