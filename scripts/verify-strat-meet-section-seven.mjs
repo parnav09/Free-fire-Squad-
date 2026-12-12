@@ -153,5 +153,6 @@ test("pending reconciliation quarantines old-generation entries instead of repla
   const current=pending("current",2,"pin",2,0),stale=pending("stale",1,"pin",1,0),accepted=pending("accepted",3,"pin",2,0);
   const result=reconcilePendingOperations([current,stale,accepted],new Set(["accepted"]),2);
   assert.deepEqual(result.ready.map(item=>item.operation.op_id),["current"]);
-  assert.deepEqual(result.stale.map(item=>item.operation.op_id),["stale"]);\n  assert.equal(result.ready.some(item=>item.operation.op_id==="accepted"),false);
+  assert.deepEqual(result.stale.map(item=>item.operation.op_id),["stale"]);
+  assert.equal(result.ready.some(item=>item.operation.op_id==="accepted"),false);
 });
