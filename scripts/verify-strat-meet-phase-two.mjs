@@ -131,13 +131,16 @@ test("object drags use transient previews and persist only after gesture complet
   const boardObjectDrag = await read("../src/components/StratMeet.tsx");
   const live = await read("../src/components/StratMeetLiveControls.tsx");
   const realtime = await read("../src/lib/strat-meet/realtime.ts");
+  const ephemeral = await read("../src/lib/strat-meet/ephemeral.ts");
   assert.ok(boardObjectDrag.includes('event_type:"object-preview"'));
   assert.ok(boardObjectDrag.includes("boardGestureActive={boardGestureActive}"));
   assert.ok(boardObjectDrag.includes("setBoardGestureActive(false)"));
   assert.ok(live.includes("if(boardGestureActive||!operationReady"));
   assert.ok(live.includes('event_type==="object-preview"'));
   assert.ok(realtime.includes('"board_object_preview"'));
-  assert.ok(realtime.includes("expectedEvent!==channelEvent"));
+  assert.ok(realtime.includes("isValidStratMeetEphemeralChannelEvent"));
+  assert.ok(ephemeral.includes('"object-preview":"board_object_preview"'));
+  assert.ok(ephemeral.includes("CHANNEL_EVENT[event.event_type]!==channelEvent"));
 });
 
 test("durable operations are bounded, ordered, atomic batches", async () => {
@@ -182,10 +185,10 @@ test("desktop cursor uses stable normalized map coordinates across transformed v
 
 test("desktop cursor broadcasts coalesce to the latest point at a bounded 20Hz rate", async () => {
   const live = await read("../src/components/StratMeetLiveControls.tsx");
+  const ephemeral = await read("../src/lib/strat-meet/ephemeral.ts");
   const metrics = await read("../src/lib/strat-meet/performance.ts");
-  assert.match(live, /pendingCursorDraftRef/);
-  assert.match(live, /cursorPublishTimerRef/);
-  assert.match(live, /Math\.max\(0,interval-elapsed\)/);
+  assert.match(live, /createStratMeetEphemeralCoalescer/);
+  assert.match(live, /cursorCoalescerRef\.current\?\.push\(draft,getEphemeralPublishIntervalMs\(\)\)/);
   assert.match(live, /getEphemeralPublishIntervalMs/);
   assert.match(live, /network\?\.saveData===true/);
   assert.match(live, /return constrained\?100:50/);
@@ -193,8 +196,10 @@ test("desktop cursor broadcasts coalesce to the latest point at a bounded 20Hz r
   assert.match(live, /draft\.event_type!==\"cursor\"&&draft\.event_type!==\"object-preview\"/);
   assert.match(live, /object_preview_broadcasts_coalesced/);
   assert.match(live, /cursor_broadcasts_sent/);
-  assert.match(live, /sendEphemeralRef\.current\(latest\)/);
-  assert.match(live, /cursor_broadcast_payload_bytes/);
+  assert.match(live, /sendEphemeralRef\.current\(draft\)/);
+  assert.match(ephemeral, /export function createStratMeetEphemeralCoalescer/);
+  assert.match(ephemeral, /pending=value;onCoalesced\?\.\(value\)/);
+  assert.match(ephemeral, /lastSentAt=-Infinity/);
   assert.match(metrics, /cursor_receive_to_paint_ms/);
   assert.match(metrics, /cursor_sender_to_remote_ms/);
   assert.match(metrics, /cursor_stale_events_dropped/);
