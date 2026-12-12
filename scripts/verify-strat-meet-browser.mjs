@@ -331,10 +331,10 @@ try {
 
   // A late image-load event must invalidate active pointer state and retain a
   // centered/clamped camera; the next pointer sequence starts from that camera.
+  const beforeLateImageLoad=await lifecycleStage.getAttribute("style");
   await dispatchStagePointer("pointerdown",806,lifecycleOrigin);
   await dispatchStagePointer("pointermove",806,{x:lifecycleOrigin.x+24,y:lifecycleOrigin.y+16});
-  const beforeLateImageLoad=await lifecycleStage.getAttribute("style");
-  await waitForCameraChange(afterResizeCamera,"Image-load regression did not establish an active pan.");
+  await waitForCameraChange(beforeLateImageLoad,"Image-load regression did not establish an active pan.");
   await desktop.locator('img[alt="Solara original full map"]').evaluate(node=>node.dispatchEvent(new Event("load")));
   const afterLateImageLoad=await lifecycleStage.getAttribute("style");
   await dispatchStagePointer("pointermove",806,{x:lifecycleOrigin.x+180,y:lifecycleOrigin.y+120});
