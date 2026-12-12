@@ -607,8 +607,7 @@ export default function StratMeet({ teamId, userId, members, canEdit, isOwner, a
         setImageUploadRetry(true);setStatus((error instanceof Error?error.message:"The team image could not be uploaded.")+" The image is still ready; retry is available.");
       }
     }finally{
-      if(imageUploadControllerRef.current===controller)imageUploadControllerRef.current=null;
-      setImageUploadBusy(false);
+      if(imageUploadControllerRef.current===controller){imageUploadControllerRef.current=null;setImageUploadBusy(false);}
     }
   };
   const cancelImageUpload = () => {
@@ -1427,7 +1426,7 @@ export default function StratMeet({ teamId, userId, members, canEdit, isOwner, a
           if(controller.signal.aborted){await uploaded.cleanup?.();throw new DOMException("Image replacement cancelled.","AbortError");}
           setImageAssetUrls(current=>({...current,[uploaded.asset_path]:uploaded.signed_url}));
           commitAnnotations(items=>items.map(item=>{if(item.id!==selected.id)return item;const next={...item,asset_path:uploaded.asset_path,label:file.name.slice(0,48),imageAlt:file.name.slice(0,100)};delete next.imageData;return next;}));
-        }finally{if(imageUploadControllerRef.current===controller)imageUploadControllerRef.current=null;setImageUploadBusy(false);}
+        }finally{if(imageUploadControllerRef.current===controller){imageUploadControllerRef.current=null;setImageUploadBusy(false);}}
       }else{
         const bitmap=await createImageBitmap(file),scale=Math.min(1,1200/Math.max(bitmap.width,bitmap.height));
         const canvas=document.createElement("canvas");canvas.width=Math.max(1,Math.round(bitmap.width*scale));canvas.height=Math.max(1,Math.round(bitmap.height*scale));

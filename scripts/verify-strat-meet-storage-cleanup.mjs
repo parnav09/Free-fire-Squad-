@@ -62,8 +62,8 @@ test("replaced and deleted image assets enter cleanup only after no board or und
  assert.match(migration,/for update skip locked/);
  assert.match(migration,/strat_meet_append_operation_legacy/);
  assert.match(migration,/strat_meet_register_asset_cleanup_candidate/);
- assert.match(migration,/grace_seconds',3600/);
- assert.match(migration,/now\(\)\+interval '1 hour'/);
+ assert.match(migration,/grace_seconds',86400/);
+ assert.match(migration,/now\(\)\+interval '24 hours'/);
  for(const field of ["cropX","cropY","cropZoom","flipX","flipY","imageWidth","imageHeight","aspectRatioLocked"])assert.ok(migration.includes(field),"Missing persisted image field "+field);
 });
 
