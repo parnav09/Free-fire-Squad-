@@ -116,7 +116,7 @@ export function consolidatePendingOperations(queue:PendingOperation[], acceptedI
       isGeometryPatch(previous)&&isGeometryPatch(current)&&
       a.session_id===b.session_id&&a.actor_id===b.actor_id&&a.client_id===b.client_id&&
       a.board_generation===b.board_generation&&a.object_id===b.object_id&&
-      a.operation_type===b.operation_type&&a.base_revision===b.base_revision&&
+      a.operation_type===b.operation_type&&
       b.client_sequence>a.client_sequence&&
       (previous.attempts??0)===0&&(current.attempts??0)===0&&
       b.base_revision===(previous.coalesced_through_revision??a.base_revision)+1;
