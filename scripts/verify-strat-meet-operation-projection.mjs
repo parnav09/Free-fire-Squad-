@@ -181,3 +181,20 @@ test("reversible patches preserve added and removed property presence",()=>{
  assert.deepEqual(item.operation.payload,{label:"After",__unset:["obsolete"],added:"new-value"});
  assert.deepEqual(item.operation.history_before_payload,{label:"Before",obsolete:"remove-me",__unset:["added"]});
 });
+
+
+test("multiline labels and descriptions survive optimistic diff, journal replay and reload projection",()=>{
+ const text="First line\nSecond line\n  indented line\n";
+ const before=[{id:"text-1",kind:"text",label:"Old",description:"Old description"}];
+ const after=[{id:"text-1",kind:"text",label:text,description:"Line one\nLine two"}];
+ const base=projectionFromSnapshot(before,0,1,{"text-1":0});
+ const pending=diffBoardObjects(before,after,base.revisions,{sessionId:"s",actorId:"u",clientId:"c",firstClientSequence:1,boardGeneration:1,createdAt:1});
+ const operation={...pending[0].operation,operation_sequence:1,object_revision:1,accepted_at:"2026-12-12T00:00:00Z"};
+ const replay=replayBoardOperations(base,[operation]);
+ assert.equal(replay.status,"complete");
+ assert.equal(replay.projection.objects[0].label,text);
+ assert.equal(replay.projection.objects[0].description,"Line one\nLine two");
+ const reloaded=projectionFromSnapshot(JSON.parse(JSON.stringify(replay.projection.objects)),1,1,replay.projection.revisions);
+ assert.equal(reloaded.objects[0].label,text);
+ assert.equal(reloaded.objects[0].description,"Line one\nLine two");
+});
