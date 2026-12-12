@@ -569,7 +569,7 @@ export default function StratMeet({ teamId, userId, members, canEdit, isOwner, a
       if(followAnimationRef.current!==undefined)cancelAnimationFrame(followAnimationRef.current);
       followAnimationRef.current=undefined;followTargetRef.current=null;followFrameTimeRef.current=undefined;
     };
-  },[map?.id,getNormalizedViewport]);
+  },[map?.id,liveMeetingActive,getNormalizedViewport]);
   useEffect(()=>{
     const viewport=viewportRef.current,stage=stageRef.current;
     if(!viewport||typeof ResizeObserver==="undefined")return;
