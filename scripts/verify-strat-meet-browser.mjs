@@ -675,7 +675,7 @@ try {
   await desktop.mouse.down();
   await desktop.mouse.move(multiDragBox.x+multiDragBox.width/2+24,multiDragBox.y+multiDragBox.height/2+16,{steps:3});
   await desktop.mouse.up();
-  const afterMultiMove=await desktop.locator(".strat-annotation.is-selected").evaluateAll(nodes=>({x:parseFloat(node.style.left),y:parseFloat(node.style.top)})));
+  const afterMultiMove=await desktop.locator(".strat-annotation.is-selected").evaluateAll(nodes=>nodes.map(node=>({x:parseFloat(node.style.left),y:parseFloat(node.style.top)})));
   assert.equal(afterMultiMove.length,3);
   const multiMoveDeltas=afterMultiMove.map((point,index)=>({x:point.x-beforeMultiMove[index].x,y:point.y-beforeMultiMove[index].y}));
   const referenceMultiDelta=multiMoveDeltas[0];
