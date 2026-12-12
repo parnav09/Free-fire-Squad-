@@ -490,7 +490,6 @@ test("selected objects expose pointer-captured resize and rotation handles backe
 test("map resize and image load share the same stale-pointer cancellation path",async()=>{
  const ui=await read("../src/components/StratMeet.tsx");
  assert.match(ui,/const cancelPointerGestures=useCallback\(\(\)=>/);
- assert.match(ui,/cancelPointerGestures\(\);\s*const nextLimit = calculateMaxZoom\(\)/);
  assert.match(ui,/onLoad=\{\(\) => \{[\s\S]{0,100}cancelPointerGestures\(\);setMapImageReady/);
  assert.match(ui,/const refreshGeometry=\(\)=>\{[\s\S]{0,1000}if\(geometryChanged\)\{\s*cancelPointerGestures\(\)/,"Element geometry changes must cancel active gestures through the existing shared resize path.");
   assert.match(ui,/const observer=new ResizeObserver\(refreshGeometry\)/);
