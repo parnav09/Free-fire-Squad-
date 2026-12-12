@@ -469,10 +469,17 @@ export default function StratMeetLiveControls(props: Props) {
       try{
         while(pendingOperationsRef.current.length&&!disposed&&boardEditAllowedRef.current&&!operationConflictRef.current){
           const firstClientId=pendingOperationsRef.current.find(row=>row.operation.board_generation===boardGenerationRef.current)?.operation.client_id;
-          const batchItems=pendingOperationsRef.current
+          const orderedPending=pendingOperationsRef.current
             .filter(row=>row.operation.board_generation===boardGenerationRef.current&&row.operation.client_id===firstClientId)
-            .sort((a,b)=>a.operation.client_sequence-b.operation.client_sequence)
-            .slice(0,10);
+            .sort((a,b)=>a.operation.client_sequence-b.operation.client_sequence);
+          const batchItems:PendingOperation[]=[];
+          let batchPayloadBytes=0;
+          for(const row of orderedPending){
+            const operationBytes=new TextEncoder().encode(JSON.stringify(row.operation)).length;
+            if(batchItems.length&&batchPayloadBytes+operationBytes>650000)break;
+            batchItems.push(row);batchPayloadBytes+=operationBytes;
+            if(batchItems.length===10)break;
+          }
           if(!batchItems.length)break;
           const batchIds=new Set(batchItems.map(item=>item.operation.op_id));
           try{
