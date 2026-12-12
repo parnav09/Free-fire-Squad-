@@ -265,4 +265,48 @@ then
   exit 1
 fi
 
-echo "Server-backed PostgreSQL collaboration concurrency passed: operation conflicts, independent editors, atomic batches, duplicate replay, concurrent Owner/IGL grant/revoke serialization, idempotency and controller-only administration."
+# A concurrent membership deactivation and grant must resolve to no surviving authority.
+grant_during_departure() {
+  psql "$DATABASE_URL" -XqAt -v ON_ERROR_STOP=1 >"$tmpdir/grant-departure.out" 2>&1 <<SQL
+SET ROLE authenticated;
+SELECT set_config('request.jwt.claim.sub','$OWNER',false);
+SELECT public.strat_meet_set_tool_access('$SESSION','$PLAYER',true);
+SQL
+}
+deactivate_player() {
+  psql "$DATABASE_URL" -Xq -v ON_ERROR_STOP=1 >"$tmpdir/deactivate-player.out" 2>&1 <<SQL
+UPDATE public.team_members SET status='inactive'
+WHERE team_id='$TEAM' AND user_id='$PLAYER';
+SQL
+}
+set +e
+grant_during_departure & grant_departure_pid=$!
+deactivate_player & deactivate_player_pid=$!
+wait "$grant_departure_pid"; grant_departure_status=$?
+wait "$deactivate_player_pid"; deactivate_player_status=$?
+set -e
+if [[ "$deactivate_player_status" -ne 0 ]]; then
+  cat "$tmpdir/deactivate-player.out" >&2
+  echo "Concurrent member deactivation failed." >&2
+  exit 1
+fi
+if [[ "$grant_departure_status" -ne 0 ]] && ! grep -q "tool_access_target_not_active" "$tmpdir/grant-departure.out"; then
+  cat "$tmpdir/grant-departure.out" >&2
+  echo "Concurrent grant failed for an unexpected reason." >&2
+  exit 1
+fi
+MEMBERSHIP_GRANT_STATE="$(psql "$DATABASE_URL" -XqAt -v ON_ERROR_STOP=1 -c "SELECT tm.status||':'||(SELECT count(*) FROM public.strat_meet_tool_access a WHERE a.session_id='$SESSION' AND a.user_id='$PLAYER') FROM public.team_members tm WHERE tm.team_id='$TEAM' AND tm.user_id='$PLAYER';")"
+if [[ "$MEMBERSHIP_GRANT_STATE" != "inactive:0" ]]; then
+  echo "Concurrent membership deactivation and Tool Access grant left stale authority: $MEMBERSHIP_GRANT_STATE" >&2
+  exit 1
+fi
+psql "$DATABASE_URL" -Xq -v ON_ERROR_STOP=1 <<SQL
+UPDATE public.team_members SET status='active'
+WHERE team_id='$TEAM' AND user_id='$PLAYER';
+SQL
+REACTIVATED_GRANT_ROWS="$(psql "$DATABASE_URL" -XqAt -v ON_ERROR_STOP=1 -c "SELECT count(*) FROM public.strat_meet_tool_access WHERE session_id='$SESSION' AND user_id='$PLAYER';")"
+if [[ "$REACTIVATED_GRANT_ROWS" != "0" ]]; then
+  echo "Reactivation silently restored a grant after the membership race: $REACTIVATED_GRANT_ROWS" >&2
+  exit 1
+fi
+echo "Server-backed PostgreSQL collaboration concurrency passed: operation conflicts, independent editors, atomic batches, duplicate replay, concurrent Owner/IGL grant/revoke serialization, idempotency and controller-only administration and membership/grant race safety."
