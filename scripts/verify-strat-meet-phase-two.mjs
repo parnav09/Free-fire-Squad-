@@ -128,10 +128,10 @@ test("Presenter selection, live-viewer locking, camera following and QA map work
 // Trigger the Strat Meet-only CI after updating the legacy Phase 1 regression assertion.
 
 test("object drags use transient previews and persist only after gesture completion", async () => {
-  const board = await read("../src/components/StratMeet.tsx");
+  const boardObjectDrag = await read("../src/components/StratMeet.tsx");
   const live = await read("../src/components/StratMeetLiveControls.tsx");
   const realtime = await read("../src/lib/strat-meet/realtime.ts");
-  assert.ok(board.includes('event_type:"object-preview"'));
+  assert.ok(boardObjectDrag.includes('event_type:"object-preview"'));
   assert.ok(board.includes("boardGestureActive={boardGestureActive}"));
   assert.ok(board.includes("setBoardGestureActive(false)"));
   assert.ok(live.includes("if(boardGestureActive||!operationReady"));
@@ -169,14 +169,14 @@ test("ephemeral object previews are authorized only for active editors", async (
 
 test("desktop cursor uses stable normalized map coordinates across transformed viewports", async () => {
   const realtime = await read("../src/lib/strat-meet/realtime.ts");
-  const board = await read("../src/components/StratMeet.tsx");
+  const boardCursorCoordinates = await read("../src/components/StratMeet.tsx");
   assert.match(realtime, /export function normalizeStratMeetPointer/);
   assert.match(realtime, /bounds\.width<=0\|\|bounds\.height<=0/);
   assert.match(realtime, /Math\.max\(0,Math\.min\(1,\(clientX-bounds\.left\)\/bounds\.width\)\)/);
   assert.match(realtime, /Math\.max\(0,Math\.min\(1,\(clientY-bounds\.top\)\/bounds\.height\)\)/);
-  assert.match(board, /normalizeStratMeetPointer\(event\.clientX,event\.clientY,bounds\)/);
+  assert.match(boardCursorCoordinates, /normalizeStratMeetPointer\(event\.clientX,event\.clientY,bounds\)/);
   assert.match(board, /event\.pointerType==="mouse"&&liveMeetingActive&&canEditCanvas/);
-  assert.doesNotMatch(board, /lastCursorPublishRef/);
+  assert.doesNotMatch(boardCursorCoordinates, /lastCursorPublishRef/);
 });
 
 test("desktop cursor broadcasts coalesce to the latest point at a bounded 20Hz rate", async () => {
@@ -207,16 +207,16 @@ test("desktop cursor lifecycle clears on disconnect, presence departure, permiss
 });
 
 test("remote desktop crosshairs interpolate smoothly without changing local camera and honor reduced motion", async () => {
-  const board = await read("../src/components/StratMeet.tsx");
+  const boardCrosshair = await read("../src/components/StratMeet.tsx");
   const css = await read("../src/components/StratMeet.css");
-  assert.match(board, /className=\{"strat-live-pointer strat-live-pointer-"\+event\.event_type\}/);
-  assert.match(board, /left:String\(event\.x\*100\)\+"%"/);
-  assert.match(board, /top:String\(event\.y\*100\)\+"%"/);
-  assert.match(board, /1\/Math\.max\(1,zoom\)/);
+  assert.match(boardCrosshair, /className=\{"strat-live-pointer strat-live-pointer-"\+event\.event_type\}/);
+  assert.match(boardCrosshair, /left:String\(event\.x\*100\)\+"%"/);
+  assert.match(boardCrosshair, /top:String\(event\.y\*100\)\+"%"/);
+  assert.match(boardCrosshair, /1\/Math\.max\(1,zoom\)/);
   assert.match(css, /transition:left 70ms linear,top 70ms linear/);
   assert.match(css, /strat-cursor-attention-ping/);
   assert.match(css, /prefers-reduced-motion:reduce\).*strat-live-pointer-cursor/);
-  assert.match(board, /ephemeralEvents\.filter\(event=>event\.event_type==="cursor"\|\|event\.event_type==="focus"\)/);
+  assert.match(boardCrosshair, /ephemeralEvents\.filter\(event=>event\.event_type==="cursor"\|\|event\.event_type==="focus"\)/);
 });
 
 test("normalized desktop cursor coordinates are accurate, bounded and reject invalid viewport geometry", () => {
@@ -258,16 +258,16 @@ test("first-use focus coach mark appears only for touch editors and is persisted
   assert.notEqual(getStratMeetFocusCoachStorageKey("user-a"),getStratMeetFocusCoachStorageKey("user-b"));
 });
 test("focus gesture lifecycle cancels pending presses on tool changes, orientation, visibility and pointer loss", async () => {
-  const board=await read("../src/components/StratMeet.tsx");
-  assert.match(board,/window\.addEventListener\("orientationchange",cancelForViewportChange\)/);
-  assert.match(board,/document\.addEventListener\("visibilitychange",cancelWhenHidden\)/);
-  assert.match(board,/tool!=="select"&&tool!=="pan"\)\)cancelFocusPress\(\)/);
-  assert.match(board,/onPointerCancel=\{\(event\)\s*=>\s*\{/);
-  assert.match(board,/onLostPointerCapture=\{\(event\)\s*=>\s*\{/);
-  assert.match(board,/pointersRef\.current\.size!==1/);
-  assert.match(board,/publishFocusMarker\(pending\)/);
-  assert.match(board,/dismissFocusCoachMark\("presented"\)/);
-  assert.match(board,/STRAT_MEET_FOCUS_COACH_AUTO_DISMISS_MS/);
+  const boardFocusLifecycle=await read("../src/components/StratMeet.tsx");
+  assert.match(boardFocusLifecycle,/window\.addEventListener\("orientationchange",cancelForViewportChange\)/);
+  assert.match(boardFocusLifecycle,/document\.addEventListener\("visibilitychange",cancelWhenHidden\)/);
+  assert.match(boardFocusLifecycle,/tool!=="select"&&tool!=="pan"\)\)cancelFocusPress\(\)/);
+  assert.match(boardFocusLifecycle,/onPointerCancel=\{\(event\)\s*=>\s*\{/);
+  assert.match(boardFocusLifecycle,/onLostPointerCapture=\{\(event\)\s*=>\s*\{/);
+  assert.match(boardFocusLifecycle,/pointersRef\.current\.size!==1/);
+  assert.match(boardFocusLifecycle,/publishFocusMarker\(pending\)/);
+  assert.match(boardFocusLifecycle,/dismissFocusCoachMark\("presented"\)/);
+  assert.match(boardFocusLifecycle,/STRAT_MEET_FOCUS_COACH_AUTO_DISMISS_MS/);
   const css=await read("../src/components/StratMeet.css");
   assert.match(css,/safe-area-inset-top/);
   assert.match(css,/strat-focus-coach\{pointer-events:none/);
@@ -277,7 +277,7 @@ test("focus gesture lifecycle cancels pending presses on tool changes, orientati
 
 test("Session 1 Tool Access refreshes every connected controller and revalidates on reconnect", async () => {
   const live = await read("../src/components/StratMeetLiveControls.tsx");
-  const board = await read("../src/components/StratMeet.tsx");
+  const boardToolAccess = await read("../src/components/StratMeet.tsx");
   const migration = await read("../supabase/migrations/20261212014000_strat_meet_snapshot_permission_guard.sql");
   const idempotentMigration = await read("../supabase/migrations/20261212015000_strat_meet_idempotent_tool_access.sql");
   const authMigration = await read("../supabase/migrations/20261212016000_strat_meet_tool_access_list_auth_guard.sql");
@@ -322,7 +322,7 @@ test("Session 1 Tool Access refreshes every connected controller and revalidates
   assert.match(live, /annotations:localAnnotations/);
   assert.match(live, /Unsent local edits · saved for recovery, not synced/);
   assert.match(live, /operationConflict&&\(pendingOperationCount>0\|\|!!queuedSnapshotRef\.current\)/);
-  assert.match(board, /\[tool,map\?\.id,screen,canEditCanvas,cancelPointerGestures\]/);
+  assert.match(boardToolAccess, /\[tool,map\?\.id,screen,canEditCanvas,cancelPointerGestures\]/);
   assert.match(live, /unsynced local edits · not on shared board/);
   assert.match(live, /Unsent local edits · saved for recovery, not synced/);
   assert.doesNotMatch(live, /if\(session&&!canEditBoard\)\{queuedSnapshotRef\.current=null/);
