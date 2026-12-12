@@ -734,29 +734,41 @@ SELECT public.strat_meet_set_tool_access(current_setting('test.selected_session_
 -- Repeated grants do not create duplicate permission rows.
 SELECT public.strat_meet_set_tool_access(current_setting('test.selected_session_id')::uuid,'10000000-0000-0000-0000-000000000003'::uuid,true);
 SELECT public.strat_meet_assign_presenter(current_setting('test.selected_session_id')::uuid,'10000000-0000-0000-0000-000000000003'::uuid);
--- Snapshot writes are board edits, not Presenter-only meeting controls.
-SELECT sequence_number AS owner_snapshot_sequence
-FROM public.strat_meet_live_state
-WHERE session_id=current_setting('test.selected_session_id')::uuid \gset
-SELECT public.strat_meet_commit_board(
- current_setting('test.selected_session_id')::uuid,'[]'::jsonb, :'owner_snapshot_sequence'::bigint+1
-);
-SELECT set_config('request.jwt.claim.sub','10000000-0000-0000-0000-000000000002',false);
-SELECT sequence_number AS igl_snapshot_sequence
-FROM public.strat_meet_live_state
-WHERE session_id=current_setting('test.selected_session_id')::uuid \gset
-SELECT public.strat_meet_commit_board(
- current_setting('test.selected_session_id')::uuid,'[]'::jsonb, :'igl_snapshot_sequence'::bigint+1
-);
+-- Owner, assigned IGL and granted editors retain durable edit authority.
+-- Once a board has entered journal mode, none may bypass its accepted journal
+-- with a full-snapshot replacement.
 SELECT set_config('request.jwt.claim.sub','10000000-0000-0000-0000-000000000001',false);
-SELECT sequence_number AS tool_snapshot_sequence
-FROM public.strat_meet_live_state
-WHERE session_id=current_setting('test.selected_session_id')::uuid \gset
+DO $owner_legacy_guard$
+BEGIN
+  BEGIN
+    PERFORM public.strat_meet_commit_board(current_setting('test.selected_session_id')::uuid,'[]'::jsonb,99);
+    RAISE EXCEPTION 'Owner unexpectedly bypassed the operation journal with a snapshot';
+  EXCEPTION WHEN object_not_in_prerequisite_state THEN
+    IF SQLERRM NOT LIKE '%legacy_snapshot_writer_disabled%' THEN RAISE; END IF;
+  END;
+END $owner_legacy_guard$;
+SELECT set_config('request.jwt.claim.sub','10000000-0000-0000-0000-000000000002',false);
+DO $igl_legacy_guard$
+BEGIN
+  BEGIN
+    PERFORM public.strat_meet_commit_board(current_setting('test.selected_session_id')::uuid,'[]'::jsonb,99);
+    RAISE EXCEPTION 'assigned IGL unexpectedly bypassed the operation journal with a snapshot';
+  EXCEPTION WHEN object_not_in_prerequisite_state THEN
+    IF SQLERRM NOT LIKE '%legacy_snapshot_writer_disabled%' THEN RAISE; END IF;
+  END;
+END $igl_legacy_guard$;
+SELECT set_config('request.jwt.claim.sub','10000000-0000-0000-0000-000000000001',false);
+SELECT public.strat_meet_set_tool_access(current_setting('test.selected_session_id')::uuid,'10000000-0000-0000-0000-000000000003'::uuid,true);
 SELECT set_config('request.jwt.claim.sub','10000000-0000-0000-0000-000000000003',false);
--- A granted active player can use both durable operations and the legacy Presenter snapshot path.
-SELECT public.strat_meet_commit_board(
- current_setting('test.selected_session_id')::uuid,'[]'::jsonb, :'tool_snapshot_sequence'::bigint+1
-);
+DO $editor_legacy_guard$
+BEGIN
+  BEGIN
+    PERFORM public.strat_meet_commit_board(current_setting('test.selected_session_id')::uuid,'[]'::jsonb,99);
+    RAISE EXCEPTION 'granted editor unexpectedly bypassed the operation journal with a snapshot';
+  EXCEPTION WHEN object_not_in_prerequisite_state THEN
+    IF SQLERRM NOT LIKE '%legacy_snapshot_writer_disabled%' THEN RAISE; END IF;
+  END;
+END $editor_legacy_guard$;
 SELECT public.strat_meet_append_operation_v2(
  current_setting('test.selected_session_id')::uuid,
  '30000000-0000-0000-0000-000000000060'::uuid,
