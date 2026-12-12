@@ -442,6 +442,7 @@ test("tool, map and permission transitions invalidate captured pointer sequences
  const ui=await read("../src/components/StratMeet.tsx");
  assert.match(ui,/const gestureEpochRef=useRef\(0\)/);
  assert.match(ui,/gestureEpochByPointerRef\.current\.set\(event\.pointerId,gestureEpochRef\.current\)/);
+ assert.match(ui,/onPointerLeave=\{\(event\)=>\{[\s\S]{0,240}hasPointerCapture\(event\.pointerId\)[\s\S]{0,160}cancelPointerGestures\(\)/,"An uncaptured pointer leaving the board must not leave a stale gesture active.");
  assert.match(ui,/gestureEpoch!==undefined&&gestureEpoch!==gestureEpochRef\.current/);
  assert.match(ui,/gestureEpochRef\.current\+=1/);
  assert.match(ui,/\},\[tool,map\?\.id,screen,canEditCanvas,cancelPointerGestures\]\)/);
