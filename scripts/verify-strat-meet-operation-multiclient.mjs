@@ -9,9 +9,11 @@ const baseUrl="http://127.0.0.1:5173/tests/strat-meet-smoke.html";
 const browser=await chromium.launch({headless:true});
 const journal=[];
 const revisions=new Map();
+const revokedActors=new Set();
 let sequence=0;
 let pageA,pageB;
 const append=async(operation,notifyPage)=>{
+  if(revokedActors.has(operation.actor_id))throw new Error("board_edit_not_authorized");
   const duplicate=journal.find(row=>row.op_id===operation.op_id);
   if(duplicate)return duplicate;
   const revision=revisions.get(operation.object_id)??0;
@@ -170,6 +172,26 @@ try{
     return ops.replayBoardOperations(stale,[op]).status;
   });
   assert.equal(generation,"generation_mismatch");
-  console.log("SIMULATED TWO-BROWSER CHECKS PASSED (in-memory journal; not live Supabase): independent edits, event replay, duplicate idempotency, reordered/gap recovery, same-object conflict, offline queue reload, lost-ack retry, post-ack cleanup and checkpoint/generation guards.");
+
+  await pageB.waitForFunction(()=>window.__projection?.lastSequence===5);
+  const revokedPending=await pageB.evaluate(()=>{
+    const before=window.__projection.objects;
+    const after=before.map(item=>item.id==="pin-b"?{...item,label:"Pending after revoke"}:item);
+    const pending=window.__ops.diffBoardObjects(before,after,window.__projection.revisions,{sessionId:"s",actorId:"user-b",clientId:"client-b",firstClientSequence:3,boardGeneration:1});
+    window.__ops.writePendingOperationQueue(window.localStorage,"revoked-queue",pending);
+    return pending[0].operation;
+  });
+  revokedActors.add("user-b");
+  const revokedResult=await pageB.evaluate(async operation=>{
+    try{await window.appendOperation(operation);return "accepted";}
+    catch(error){return error.message;}
+  },revokedPending);
+  assert.equal(revokedResult,"board_edit_not_authorized","A revoked editor cannot submit a previously pending operation.");
+  const preservedAfterRevoke=await pageB.evaluate(async()=>{
+    const ops=await import("/src/lib/strat-meet/operations.ts");
+    return ops.readPendingOperationQueue(window.localStorage,"revoked-queue");
+  });
+  assert.equal(preservedAfterRevoke.length,1,"Access revocation must not silently discard unresolved pending work.");
+  console.log("SIMULATED TWO-BROWSER CHECKS PASSED (in-memory journal; not live Supabase): independent edits, event replay, duplicate idempotency, reordered/gap recovery, same-object conflict, offline queue reload, lost-ack retry, post-ack cleanup, checkpoint/generation guards and pending-work preservation after simulated access revocation.");
   await contextA.close();await contextB.close();
 }finally{await browser.close();}
