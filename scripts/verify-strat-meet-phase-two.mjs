@@ -186,6 +186,8 @@ test("desktop cursor broadcasts coalesce to the latest point at a bounded 20Hz r
   assert.match(live, /cursorPublishTimerRef/);
   assert.match(live, /Math\.max\(0,50-elapsed\)/);
   assert.match(live, /cursor_broadcasts_coalesced/);
+  assert.match(live, /draft\.event_type!==\"cursor\"&&draft\.event_type!==\"object-preview\"/);
+  assert.match(live, /object_preview_broadcasts_coalesced/);
   assert.match(live, /cursor_broadcasts_sent/);
   assert.match(live, /sendEphemeralRef\.current\(latest\)/);
   assert.match(live, /cursor_broadcast_payload_bytes/);
