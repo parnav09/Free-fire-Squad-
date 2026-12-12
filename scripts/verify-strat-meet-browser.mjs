@@ -79,7 +79,11 @@ try {
     const stage=node.getBoundingClientRect(),viewport=node.parentElement,view=viewport.getBoundingClientRect();
     return {x:stage.left+stage.width/2-(view.left+viewport.clientLeft+viewport.clientWidth/2),y:stage.top+stage.height/2-(view.top+viewport.clientTop+viewport.clientHeight/2)};
   });
-  assert.ok(Math.abs(fitCenter.x)<1&&Math.abs(fitCenter.y)<1,"Fit must center the actual map stage inside its viewport.");
+  const fitGeometry=await fitWheelStage.evaluate(node=>{
+    const rect=node.getBoundingClientRect(),viewport=node.parentElement,view=viewport.getBoundingClientRect(),matrix=new DOMMatrixReadOnly(getComputedStyle(node).transform),parent=node.offsetParent;
+    return {fitCenter:{x:rect.left+rect.width/2-(view.left+viewport.clientLeft+viewport.clientWidth/2),y:rect.top+rect.height/2-(view.top+viewport.clientTop+viewport.clientHeight/2)},offset:{x:matrix.e,y:matrix.f},layout:{left:node.offsetLeft,top:node.offsetTop,width:node.offsetWidth,height:node.offsetHeight},offsetParent:parent?.className,viewport:{left:view.left,top:view.top,clientLeft:viewport.clientLeft,clientTop:viewport.clientTop,width:viewport.clientWidth,height:viewport.clientHeight}};
+  });
+  assert.ok(Math.abs(fitCenter.x)<1&&Math.abs(fitCenter.y)<1,"Fit must center the actual map stage inside its viewport. "+JSON.stringify(fitGeometry));
   const fitWheelPrevented=await desktop.evaluate(({x,y})=>{
     const target=document.querySelector(".strat-map-viewport");
     const event=new WheelEvent("wheel",{deltaY:-360,bubbles:true,cancelable:true,clientX:x,clientY:y});
