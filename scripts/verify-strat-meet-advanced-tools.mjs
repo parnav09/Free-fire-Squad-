@@ -195,7 +195,7 @@ test("pinch pointer membership changes rebase the camera baseline without jumps"
 test("viewport resize clamps the camera and tool changes cancel stale gestures",async()=>{
  const ui=await read("../src/components/StratMeet.tsx");
  const resize=ui.slice(ui.indexOf("const updateZoomLimit"),ui.indexOf("const observer ="));
- assert.match(resize,/const current=cameraStateRef\.current,nextZoom=Math\.min\(current\.zoom,nextLimit\)/);
+ assert.match(resize,/const current=cameraStateRef\.current;[\s\S]{0,100}const nextZoom=Math\.min\(current\.zoom,nextLimit\)/);
  assert.match(resize,/cameraStateRef\.current=\{zoom:nextZoom,offset:nextOffset\}/);
  assert.match(ui,/const nextLimit=calculateMaxZoom\(\);setMaxZoom\(nextLimit\);[\s\S]{0,300}clampOffset\(current\.offset\.x,current\.offset\.y,nextZoom\)/,"Image load must clamp camera offset as well as zoom.");
  assert.match(ui,/observer\?\.observe\(stage\);[\s\S]{0,100}observer\?\.observe\(viewportRef\.current\)/);
@@ -441,7 +441,7 @@ test("map resize and image load share the same stale-pointer cancellation path",
  const ui=await read("../src/components/StratMeet.tsx");
  assert.match(ui,/const cancelPointerGestures=useCallback\(\(\)=>/);
  assert.match(ui,/cancelPointerGestures\(\);\s*const nextLimit = calculateMaxZoom\(\)/);
- assert.match(ui,/onLoad=\{\(\) => \{ cancelPointerGestures\(\);setMapImageReady/);
+ assert.match(ui,/onLoad=\{\(\) => \{[\s\S]{0,100}cancelPointerGestures\(\);setMapImageReady/);
  assert.match(ui,/\},\[tool,map\?\.id,screen,canEditCanvas,cancelPointerGestures\]\)/);
  assert.match(ui,/const onWindowBlur=\(\)=>\{cancelPointerGestures\(\);\}/);
 });
