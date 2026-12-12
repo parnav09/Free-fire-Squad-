@@ -308,7 +308,7 @@ test("two offline devices reconnect in either order and preserve independent obj
   assert.equal(secondHydration.status,"complete");
   assert.equal(secondHydration.projection.objects.find(item=>item.id==="pin-a").label,"A from device A");
   assert.equal(secondHydration.projection.objects.find(item=>item.id==="pin-b").label,"B from device B");
- });
+ }
 });
 test("owner clear generation rejects old offline operations without mutating the new empty board",()=>{
  const oldGeneration=projectionFromSnapshot([{id:"old-pin",label:"old plan"}],3,1,{"old-pin":2});
