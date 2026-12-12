@@ -760,10 +760,15 @@ export default function StratMeet({ teamId, userId, members, canEdit, isOwner, a
     const viewport = viewportRef.current;
     const stage = stageRef.current;
     if (!viewport || !stage) return { x, y };
-    // Clamp to the true map bounds. When the map is smaller than the viewport,
-    // keep it centered instead of allowing blank space to be dragged into view.
-    const maxX=Math.max(0,(stage.clientWidth*nextZoom-viewport.clientWidth)/2);
-    const maxY=Math.max(0,(stage.clientHeight*nextZoom-viewport.clientHeight)/2);
+    // Keep the map fully inside the viewport while allowing a zoom-anchored
+    // offset when a responsive square map is still smaller than a wide viewport.
+    // At fit zoom it remains centered; above fit, the available whitespace is
+    // the legal travel range, so cursor-anchored zoom does not snap back to center.
+    const scaledWidth=stage.clientWidth*nextZoom,scaledHeight=stage.clientHeight*nextZoom;
+    const maxX=scaledWidth<viewport.clientWidth&&nextZoom>1.001
+      ?(viewport.clientWidth-scaledWidth)/2:Math.max(0,(scaledWidth-viewport.clientWidth)/2);
+    const maxY=scaledHeight<viewport.clientHeight&&nextZoom>1.001
+      ?(viewport.clientHeight-scaledHeight)/2:Math.max(0,(scaledHeight-viewport.clientHeight)/2);
     const centerDelta=getStratMeetMapCenterDelta(viewport,stage);
     // Offset is relative to the stage's actual layout center, which can differ
     // from the viewport center when responsive sizing constrains its square height.
