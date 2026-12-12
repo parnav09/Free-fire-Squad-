@@ -118,6 +118,9 @@ assert.equal(stateB.find(event=>event.event_type==="cursor").x,.8,"Reordered sta
 
 const other=makeEvent("user-c","focus");
 stateB.push(other);
+const activePresence=bus.presence.get("meeting-live-a");
+activePresence.set("user-c",{user_id:"user-c",display_name:"Other member",player_number:3,joined_at:new Date().toISOString()});
+bus.presenceChanged("meeting-live-a");
 await channelA.unsubscribe();
 assert.ok(!stateB.some(event=>event.actor_id==="user-a"),"Disconnect/presence departure clears every event for A.");
 assert.ok(stateB.some(event=>event.actor_id==="user-c"),"Disconnect must preserve unrelated participants.");
