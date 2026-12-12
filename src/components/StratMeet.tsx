@@ -1817,7 +1817,7 @@ export default function StratMeet({ teamId, userId, members, canEdit, isOwner, a
                   const point=bounds?normalizeStratMeetFocusPoint(event.clientX,event.clientY,bounds):null;
                   if(point){
                     const pointerId=event.pointerId;
-                    const press:FocusMarkerPress={pointerId,x:event.clientX,y:event.clientY,mapX:point.x,mapY:point.y,startedAt:performance.now()};
+                    const press:FocusMarkerPress={pointerId,x:event.clientX,y:event.clientY,mapX:point.x,mapY:point.y,startedAt:event.timeStamp};
                     focusPressStartRef.current=press;
                     if(focusPressTimerRef.current!==undefined)window.clearTimeout(focusPressTimerRef.current);
                     focusPressTimerRef.current=window.setTimeout(()=>{
@@ -2040,7 +2040,7 @@ export default function StratMeet({ teamId, userId, members, canEdit, isOwner, a
                 if(vertexDragRef.current?.pointerId===event.pointerId){vertexDragRef.current=null;setBoardGestureActive(false);clearPointerTracking(event.pointerId);return;}
                 if(focusPressStartRef.current?.pointerId===event.pointerId){
                   const pending=focusPressStartRef.current;
-                  const elapsed=hasStratMeetFocusLongPressElapsed(pending.startedAt,performance.now());
+                  const elapsed=hasStratMeetFocusLongPressElapsed(pending.startedAt,event.timeStamp);
                   cancelFocusPress();
                   if(elapsed&&pointersRef.current.size===1)publishFocusMarker(pending);
                 }
