@@ -299,6 +299,10 @@ test("focus gesture lifecycle cancels pending presses on tool changes, orientati
   assert.match(boardFocusLifecycle,/try\{storedValue=window\.localStorage\.getItem\(key\);\}catch\{\}/);
   assert.match(boardFocusLifecycle,/onClick=\{\(\)=>dismissFocusCoachMark\("dismissed"\)\}/);
   assert.match(boardFocusLifecycle,/focusPressStartRef\.current\?\.pointerId===event\.pointerId\)return/,"pending long-press must suppress the smaller pan slop until it completes or movement cancels it");
+  assert.match(boardFocusLifecycle,/panRef\.current=null;touchTapRef\.current=null;\s*publishFocusMarker\(pending\)/,"completed long-press must not fall through to the normal touch-tap annotation action");
+  assert.match(boardFocusLifecycle,/if\(elapsed&&pointersRef\.current\.size===1\)\{touchTapRef\.current=null;publishFocusMarker\(pending\);\}/);
+  assert.match(boardFocusLifecycle,/shouldCancelStratMeetFocusPress\(focusPress,event\.pointerId,event\.clientX,event\.clientY\)\)\{cancelFocusPress\(\);touchTapRef\.current=null;\}/);
+  assert.match(boardFocusLifecycle,/pending\.pointerId!==event\.pointerId\)\{cancelFocusPress\(\);touchTapRef\.current=null;\}/);
   assert.match(boardFocusLifecycle,/dismissFocusCoachMark\("presented"\)/);
   assert.match(boardFocusLifecycle,/STRAT_MEET_FOCUS_COACH_AUTO_DISMISS_MS/);
   assert.match(boardFocusLifecycle,/focusCoachGenerationRef/);
