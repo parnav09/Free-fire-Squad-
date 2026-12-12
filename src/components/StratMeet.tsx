@@ -1969,7 +1969,7 @@ export default function StratMeet({ teamId, userId, members, canEdit, isOwner, a
                   pointersRef.current.set(event.pointerId, { ...tracked, x: event.clientX, y: event.clientY });
                 }
                 const focusPress=focusPressStartRef.current;
-                if(focusPress&&shouldCancelStratMeetFocusPress(focusPress,event.pointerId,event.clientX,event.clientY))cancelFocusPress();
+                if(focusPress&&shouldCancelStratMeetFocusPress(focusPress,event.pointerId,event.clientX,event.clientY)){cancelFocusPress();touchTapRef.current=null;}
                 if(event.pointerType==="mouse"&&liveMeetingActive&&canEditCanvas){
                   const bounds=stageRef.current?.getBoundingClientRect();
                   if(bounds){
