@@ -1844,6 +1844,9 @@ export default function StratMeet({ teamId, userId, members, canEdit, isOwner, a
                 if (activePan?.pointerId === event.pointerId) {
                   if(Math.hypot(event.clientX-activePan.x,event.clientY-activePan.y)>3)pauseSharedFollow();
                   const currentZoom=cameraStateRef.current.zoom;
+                  // Pointer client deltas and CSS translate offsets are both CSS pixels.
+                  // Do not divide by zoom or multiply by devicePixelRatio: doing so
+                  // makes pan speed change with magnification or high-DPI displays.
                   const nextOffset = clampOffset(activePan.offsetX + event.clientX - activePan.x, activePan.offsetY + event.clientY - activePan.y, currentZoom);
                   cameraStateRef.current={zoom:currentZoom,offset:nextOffset};
                   setOffset(nextOffset);
