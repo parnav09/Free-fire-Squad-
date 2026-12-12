@@ -151,7 +151,8 @@ test("durable operations are bounded, ordered, atomic batches", async () => {
   assert.ok(migration.includes("revoke all on function public.strat_meet_append_operations_batch"));
   assert.ok(realtime.includes('client.rpc("strat_meet_append_operations_batch"'));
   assert.ok(live.includes("appendStratMeetOperationsBatch"));
-  assert.ok(live.includes(".slice(0,10)"));
+  assert.ok(live.includes("batchItems.length===10"));
+  assert.ok(live.includes("batchPayloadBytes+operationBytes>650000"));
   assert.ok(live.includes('recordStratMeetMetric("operations_per_batch"'));
   assert.ok(serverTest.includes("atomic-batch"));
   assert.ok(serverTest.includes("DUPLICATE_BATCH"));
