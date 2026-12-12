@@ -724,6 +724,35 @@ BEGIN
  RAISE EXCEPTION 'Revoked member operation replay was unexpectedly accepted';
 EXCEPTION WHEN insufficient_privilege THEN NULL;
 END $revoked_operation$;
+DO $revoked_checkpoint$
+BEGIN
+ PERFORM public.strat_meet_checkpoint_board(
+  current_setting('test.selected_session_id')::uuid,'[]'::jsonb,1,1,'{}'::jsonb
+ );
+ RAISE EXCEPTION 'revoked editor unexpectedly committed an operation checkpoint';
+EXCEPTION WHEN insufficient_privilege THEN NULL;
+END $revoked_checkpoint$;
+DO $revoked_history$
+BEGIN
+ PERFORM public.strat_meet_history_action(
+  current_setting('test.selected_session_id')::uuid,'undo',
+  '30000000-0000-0000-0000-000000000063'::uuid,
+  '30000000-0000-0000-0000-000000000064'::uuid,
+  '40000000-0000-0000-0000-000000000063'::uuid,1,1
+ );
+ RAISE EXCEPTION 'revoked editor unexpectedly invoked collaborative undo';
+EXCEPTION WHEN insufficient_privilege THEN NULL;
+END $revoked_history$;
+DO $revoked_focus_commit$
+BEGIN
+ PERFORM public.strat_meet_commit_focus(
+  current_setting('test.selected_session_id')::uuid,
+  jsonb_build_object('actor_id',auth.uid()::text,'intent','settled-camera',
+   'region',jsonb_build_object('x',0.2,'y',0.2,'width',0.3,'height',0.3),'sent_at',now()),99
+ );
+ RAISE EXCEPTION 'revoked editor unexpectedly committed shared focus';
+EXCEPTION WHEN insufficient_privilege THEN NULL;
+END $revoked_focus_commit$;
 
 -- Return Presenter to the IGL; Presenter status does not replace the editor grant.
 SELECT set_config('request.jwt.claim.sub','10000000-0000-0000-0000-000000000001',false);
