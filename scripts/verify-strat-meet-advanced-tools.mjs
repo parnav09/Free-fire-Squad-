@@ -248,7 +248,9 @@ test("desktop wheel zoom is opt-in and right-click opens an in-board context men
  assert.match(ui,/pointerInsideViewportRef\.current/,"Space-pan must work while the pointer is over the board without requiring an extra focus click.");
  assert.match(ui,/onPointerEnter=\{\(\)=>\{pointerInsideViewportRef\.current=true;\}\}/);
  assert.match(ui,/onPointerLeave=\{\(\)=>\{pointerInsideViewportRef\.current=false;\}\}/);
-  assert.match(ui,/Math\.hypot\(event\.clientX-activePan\.x,event\.clientY-activePan\.y\)>3\)pauseSharedFollow/);
+  assert.match(ui,/trackedPointer\?\.pointerType==="mouse"&&activePan\.buttonMask&&\(event\.buttons&activePan\.buttonMask\)===0/,"A mouse click released before pointermove must cancel its pan candidate.");
+   assert.match(ui,/if\(!activePan\.moved&&Math\.hypot\(deltaX,deltaY\)<=3\)return/,"A press must cross the drag threshold before it can move the camera.");
+   assert.match(ui,/activePan\.moved=true;\s*pauseSharedFollow\(\)/,"Follow Focus pauses only after an actual pan drag begins.");
   assert.match(ui,/const activeTouchPointers=\[\.\.\.pointersRef\.current\.values\(\)\]\.filter\(point=>point\.pointerType==="touch"\);[\s\S]{0,600}if \(event\.pointerType==="touch" && activeTouchPointers\.length >= 2\) \{[\s\S]{0,300}pauseSharedFollow\(\)/,"Only two active touch pointers may enter pinch mode.");
   assert.match(ui,/if\(event\.pointerType==="mouse"\)\{[\s\S]{0,1000}stalePointer\.pointerType!=="mouse"/,"A fresh mouse gesture must retire stale mouse pointer membership before pinch classification.");
   assert.match(ui,/onPointerOut=\{\(event\)=>\{[\s\S]{0,1000}cancelPointerGestures\(\)/,"An uncaptured pointer leaving the board must invalidate stale gesture state.");
@@ -292,7 +294,9 @@ test("shared viewport focus reports the visible map intersection and keeps manua
  assert.match(ui,/if\(region&&!followPausedRef\.current\)applySharedFocusRef\.current\(region,"settled-camera",true\)/);
  assert.match(ui,/pauseSharedFollow\(\);[\s\S]{0,180}const factor\s*=\s*Math\.exp/);
  assert.match(ui,/if\(forcePan\|\|\(tool==="pan"&&event\.pointerType==="mouse"\)\)pauseSharedFollow\(\)/);
- assert.match(ui,/if\(Math\.hypot\(event\.clientX-activePan\.x,event\.clientY-activePan\.y\)>3\)pauseSharedFollow\(\)/);
+ assert.match(ui,/trackedPointer\?\.pointerType==="mouse"&&activePan\.buttonMask&&\(event\.buttons&activePan\.buttonMask\)===0/);
+  assert.match(ui,/if\(!activePan\.moved&&Math\.hypot\(deltaX,deltaY\)<=3\)return/);
+  assert.match(ui,/activePan\.moved=true;\s*pauseSharedFollow\(\)/);
  assert.match(live,/if\(event\.event_type==="preview"&&event\.region/);
  assert.match(live,/lastRemoteFocusSequenceRef\.current/);
 });
