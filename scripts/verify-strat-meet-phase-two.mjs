@@ -197,7 +197,7 @@ test("desktop cursor broadcasts coalesce to the latest point at a bounded 20Hz r
 test("desktop cursor lifecycle clears on disconnect, presence departure, permission revoke and expiry", async () => {
   const live = await read("../src/components/StratMeetLiveControls.tsx");
   const realtime = await read("../src/lib/strat-meet/realtime.ts");
-  assert.match(live, /if\(status!=="online"\)\{\s*\+\+permissionRefreshSequenceRef\.current;\s*boardEditAllowedRef\.current=false;setBoardEditAllowed\(false\);setOperationReady\(false\);\s*setEphemeralEvents\(current=>current\.filter\(event=>event\.event_type!=="cursor"\)\)/);
+  assert.match(live, /if\(status!=="online"\)\{\s*const previouslyAuthorized=boardEditAllowedRef\.current;\s*const canKeepOfflineDraft=previouslyAuthorized&&hydratedOnce;\s*setOfflineDraftAllowed\(canKeepOfflineDraft\);\s*\+\+permissionRefreshSequenceRef\.current;\s*boardEditAllowedRef\.current=false;setBoardEditAllowed\(false\);setOperationReady\(canKeepOfflineDraft\);\s*setEphemeralEvents\(current=>current\.filter\(event=>event\.event_type!=="cursor"\)\)/);
   assert.match(live, /activeIds=new Set\(rows\.map\(row=>row\.user_id\)\)/);
   assert.match(live, /event\.event_type!=="cursor"\|\|activeIds\.has\(event\.actor_id\)/);
   assert.match(live, /if\(!event\.granted\)setEphemeralEvents/);
