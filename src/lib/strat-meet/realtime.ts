@@ -1,4 +1,5 @@
 import type { RealtimeChannel, SupabaseClient } from "@supabase/supabase-js";
+import { isValidStratMeetEphemeralChannelEvent } from "./ephemeral";
 
 export type StratMeetSession = {
   id: string;
@@ -478,16 +479,7 @@ export function createStratMeetChannel(
     for(const channelEvent of ["board_cursor","board_focus","board_preview","board_object_preview"] as const){
       channel.on("broadcast",{event:channelEvent},({payload})=>{
         const event=payload as StratMeetEphemeralEvent;
-        const expiry=Date.parse(event?.expires_at??"");
-        const expectedEvent=event?.event_type==="cursor"?"board_cursor":event?.event_type==="focus"?"board_focus":event?.event_type==="object-preview"?"board_object_preview":event?.event_type==="preview"?"board_preview":"";
-        if(event?.session_id!==sessionId||!event.event_id||!event.actor_id||!event.user_id||
-          !["cursor","focus","preview","object-preview"].includes(event.event_type)||expectedEvent!==channelEvent||
-          (event.event_type==="object-preview"&&(typeof event.object_id!=="string"||event.object_id.length>128||typeof event.label!=="string"||event.label.length>80))||
-          !Number.isFinite(event.x)||!Number.isFinite(event.y)||event.x<0||event.x>1||event.y<0||event.y>1||
-          !Number.isFinite(expiry)||expiry<=Date.now())return;
-        if(event.region&&(![event.region.x,event.region.y,event.region.width,event.region.height].every(Number.isFinite)||
-          event.region.x<0||event.region.y<0||event.region.width<=0||event.region.height<=0||
-          event.region.x+event.region.width>1.001||event.region.y+event.region.height>1.001))return;
+        if(!isValidStratMeetEphemeralChannelEvent(event,channelEvent,sessionId))return;
         onEphemeralEvent(event);
       });
     }

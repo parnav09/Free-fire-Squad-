@@ -9,7 +9,7 @@ import {
 } from "../lib/strat-meet/realtime";
 import { applyOptimisticOperations, diffBoardObjects, partitionPendingOperationsBySession, projectionFromSnapshot, readPendingOperationQueue, admitPendingOperations, rebaseBoardObjects, removeAcceptedPendingOperations, replayBoardOperations, retryDelayMs, writePendingOperationQueue, type BoardObject, type BoardOperation, type PendingOperation, type Projection } from "../lib/strat-meet/operations";
 import { incrementStratMeetCounter, recordStratMeetMetric } from "../lib/strat-meet/performance";
-import { isFreshStratMeetEphemeralEvent, pruneStratMeetEphemeralEvents, removeStratMeetEphemeralActor, retainPresentStratMeetEphemeralEvents, retainStratMeetEphemeralSession } from "../lib/strat-meet/ephemeral";
+import { createStratMeetEphemeralCoalescer, pruneStratMeetEphemeralEvents, removeStratMeetEphemeralActor, retainPresentStratMeetEphemeralEvents, retainStratMeetEphemeralSession, upsertStratMeetEphemeralEvent } from "../lib/strat-meet/ephemeral";
 import "./StratMeetLiveControls.css";
 
 type Member = { user_id: string; display_name: string; player_number: number | null };
@@ -83,9 +83,7 @@ export default function StratMeetLiveControls(props: Props) {
   const [ephemeralEvents,setEphemeralEvents]=useState<StratMeetEphemeralEvent[]>([]);
   const lastPreviewPublishRef=useRef(0);
   const lastObjectPreviewPublishRef=useRef(0);
-  const lastCursorPublishAtRef=useRef(0);
-  const cursorPublishTimerRef=useRef<number|undefined>(undefined);
-  const pendingCursorDraftRef=useRef<StratMeetEphemeralDraft|null>(null);
+
   const boardGestureActiveRef=useRef(boardGestureActive);
   const cameraSequenceRef=useRef(0);
   const focusSequenceRef=useRef(0);
@@ -219,31 +217,20 @@ export default function StratMeetLiveControls(props: Props) {
     void broadcastStratMeetEphemeral(channel,event).catch(()=>{});
   },[session?.id,canEditBoard,connection,userId,displayName,members]);
   const sendEphemeralRef=useRef(sendEphemeral);sendEphemeralRef.current=sendEphemeral;
+  const cursorCoalescerRef=useRef<ReturnType<typeof createStratMeetEphemeralCoalescer<StratMeetEphemeralDraft>>|null>(null);
+  if(!cursorCoalescerRef.current)cursorCoalescerRef.current=createStratMeetEphemeralCoalescer(
+    draft=>sendEphemeralRef.current(draft),
+    draft=>incrementStratMeetCounter(draft.event_type==="cursor"?"cursor_broadcasts_coalesced":"object_preview_broadcasts_coalesced"),
+  );
   const publishEphemeral=useCallback((draft:StratMeetEphemeralDraft)=>{
     if(draft.event_type!=="cursor"&&draft.event_type!=="object-preview"){sendEphemeralRef.current(draft);return;}
-    pendingCursorDraftRef.current=draft;
-    const interval=getEphemeralPublishIntervalMs();
-    const now=performance.now(),elapsed=now-lastCursorPublishAtRef.current;
-    if(elapsed>=interval&&cursorPublishTimerRef.current===undefined){
-      const latest=pendingCursorDraftRef.current;pendingCursorDraftRef.current=null;
-      if(latest){lastCursorPublishAtRef.current=now;sendEphemeralRef.current(latest);}
-      return;
-    }
-    incrementStratMeetCounter(draft.event_type==="cursor"?"cursor_broadcasts_coalesced":"object_preview_broadcasts_coalesced");
-    if(cursorPublishTimerRef.current===undefined){
-      cursorPublishTimerRef.current=window.setTimeout(()=>{
-        cursorPublishTimerRef.current=undefined;
-        const latest=pendingCursorDraftRef.current;pendingCursorDraftRef.current=null;
-        if(latest){lastCursorPublishAtRef.current=performance.now();sendEphemeralRef.current(latest);}
-      },Math.max(0,interval-elapsed));
-    }
+    cursorCoalescerRef.current?.push(draft,getEphemeralPublishIntervalMs());
   },[]);
   useEffect(()=>{
     if(session&&canEditBoard&&connection==="online")return;
-    if(cursorPublishTimerRef.current!==undefined)window.clearTimeout(cursorPublishTimerRef.current);
-    cursorPublishTimerRef.current=undefined;pendingCursorDraftRef.current=null;
+    cursorCoalescerRef.current?.cancel();
   },[session?.id,canEditBoard,connection]);
-  useEffect(()=>()=>{if(cursorPublishTimerRef.current!==undefined)window.clearTimeout(cursorPublishTimerRef.current);pendingCursorDraftRef.current=null;},[]);
+  useEffect(()=>()=>cursorCoalescerRef.current?.cancel(),[]);
   useEffect(()=>{onRegisterEphemeralPublisher(publishEphemeral);return()=>onRegisterEphemeralPublisher(()=>{});},[publishEphemeral,onRegisterEphemeralPublisher]);
   const uploadBoardAsset=useCallback(async(file:File,signal?:AbortSignal)=>{
     if(!supabase)throw new Error("Supabase is not configured. Shared image upload is unavailable.");
@@ -761,11 +748,7 @@ export default function StratMeetLiveControls(props: Props) {
           requestAnimationFrame(()=>requestAnimationFrame(()=>recordStratMeetMetric("shared_focus_receive_to_frame_ms",performance.now()-receivedAt)));
         }else incrementStratMeetCounter("shared_focus_preview_stale_drops");
       }
-      setEphemeralEvents(current=>{
-        const previous=current.find(row=>row.actor_id===event.actor_id&&row.event_type===event.event_type);
-        if(previous&&Date.parse(previous.sent_at)>=Date.parse(event.sent_at))return current;
-        return [...current.filter(row=>row.actor_id!==event.actor_id||row.event_type!==event.event_type),event].slice(-24);
-      });
+      setEphemeralEvents(current=>upsertStratMeetEphemeralEvent(current,event,userId,sessionId));
     },(event:StratMeetAccessEvent)=>{
       if(!event.granted)setEphemeralEvents(current=>removeStratMeetEphemeralActor(current,event.user_id));
       // The changed member rechecks their own server authority; every controller refreshes

@@ -63,7 +63,8 @@
     "test:strat-meet-operation-multiclient": "node scripts/verify-strat-meet-operation-multiclient.mjs && node scripts/verify-strat-meet-operation-multiclient-db.mjs",
     "test:strat-meet-performance": "node --experimental-strip-types --test scripts/verify-strat-meet-performance.mjs",
     "test:strat-meet-section-seven": "node --experimental-strip-types --test scripts/verify-strat-meet-section-seven.mjs",
-    "test:strat-meet-section-three": "node --experimental-strip-types --test scripts/verify-strat-meet-section-three.mjs"
+    "test:strat-meet-section-three": "node --experimental-strip-types --test scripts/verify-strat-meet-section-three.mjs",
+    "test:strat-meet-ephemeral-multiclient": "node --experimental-strip-types scripts/verify-strat-meet-ephemeral-multiclient.mjs"
   },
   "dependencies": {
     "@supabase/supabase-js": "2.117.1",

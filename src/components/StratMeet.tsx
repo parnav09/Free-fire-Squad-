@@ -7,6 +7,7 @@ import StratMeetLiveControls from "./StratMeetLiveControls";
 import { normalizeStratMeetPointer, type StratMeetEphemeralDraft, type StratMeetEphemeralEvent, type StratMeetSession } from "../lib/strat-meet/realtime";
 import { TACTICAL_LEGEND_DEFAULTS, detectZoneOverlaps, duplicateTacticalObjects, eraseStrokeAlongPath, findTopmostHit, reconcileHistorySnapshot, focusCameraForRegion, interpolateFocusCamera, focusCameraOffset, insertPolygonVertex, removePolygonVertex, simplifyStrokePoints, validatePolygonGeometry, type TacticalLegendItem, type TacticalObject, type TacticalPoint } from "../lib/strat-meet/advanced-engine";
 import { recordStratMeetMetric } from "../lib/strat-meet/performance";
+import { getStratMeetParticipantHueMap } from "../lib/strat-meet/ephemeral";
 import { createStratMeetPinchBaseline } from "../lib/strat-meet/camera-gestures";
 import { canStartStratMeetFocusMarker, getStratMeetFocusCoachStorageKey, hasStratMeetFocusLongPressElapsed, normalizeStratMeetFocusPoint, shouldCancelStratMeetFocusPress, shouldShowStratMeetFocusCoach, STRAT_MEET_FOCUS_COACH_AUTO_DISMISS_MS, STRAT_MEET_FOCUS_LONG_PRESS_MS, type FocusMarkerPress } from "../lib/strat-meet/focus-marker";
 
@@ -587,16 +588,7 @@ export default function StratMeet({ teamId, userId, members, canEdit, isOwner, a
     event.stopPropagation();event.preventDefault();
     try{event.currentTarget.setPointerCapture(event.pointerId);}catch{}
   };
-  const livePointerHueByActor=useMemo(()=>{
-    const participants=[...new Map(ephemeralEvents.map(event=>[event.actor_id,event])).values()].sort((a,b)=>a.actor_id.localeCompare(b.actor_id));
-    const used=new Set<number>(),colors=new Map<string,number>();
-    for(const participant of participants){
-      let hue=participant.player_number?((participant.player_number*67)%360):stableParticipantHue(participant.actor_id||participant.user_id);
-      while(used.has(hue))hue=(hue+47)%360;
-      used.add(hue);colors.set(participant.actor_id,hue);
-    }
-    return colors;
-  },[ephemeralEvents]);
+  const livePointerHueByActor=useMemo(()=>getStratMeetParticipantHueMap(ephemeralEvents),[ephemeralEvents]);
   const contextMenuObject=contextMenu?.targetId?annotations.find(item=>item.id===contextMenu.targetId)??null:null;
   const annotationsRef = useRef<Annotation[]>(annotations);
   useEffect(()=>{annotationsRef.current=annotations;},[annotations]);

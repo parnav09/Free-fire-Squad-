@@ -1,3 +1,5 @@
+import type { StratMeetEphemeralEvent } from "./realtime";
+
 export type StratMeetEphemeralPointerEvent = {
   session_id: string; actor_id: string;
   event_type: "cursor" | "focus" | "preview" | "object-preview";
@@ -5,6 +7,9 @@ export type StratMeetEphemeralPointerEvent = {
 };
 const MAX_AGE_MS: Record<StratMeetEphemeralPointerEvent["event_type"], number> = {
   cursor: 1600, focus: 4500, preview: 2200, "object-preview": 700,
+};
+const CHANNEL_EVENT: Record<StratMeetEphemeralPointerEvent["event_type"],string> = {
+  cursor:"board_cursor",focus:"board_focus",preview:"board_preview","object-preview":"board_object_preview",
 };
 export function isStratMeetEphemeralPointerEvent(event: Pick<StratMeetEphemeralPointerEvent,"event_type">): boolean {
   return event.event_type==="cursor"||event.event_type==="focus"||event.event_type==="preview"||event.event_type==="object-preview";
@@ -14,15 +19,76 @@ export function isFreshStratMeetEphemeralEvent(event: StratMeetEphemeralPointerE
   const sentAt=Date.parse(event.sent_at),expiresAt=Date.parse(event.expires_at),maxAge=MAX_AGE_MS[event.event_type];
   return Number.isFinite(sentAt)&&Number.isFinite(expiresAt)&&sentAt<=now+500&&now-sentAt<=maxAge&&expiresAt>now&&expiresAt<=sentAt+maxAge+250;
 }
-export function retainPresentStratMeetEphemeralEvents<T extends StratMeetEphemeralPointerEvent>(events:T[],activeActorIds:ReadonlySet<string>,sessionId:string):T[]{
+export function isValidStratMeetEphemeralChannelEvent(event:StratMeetEphemeralEvent,channelEvent:string,sessionId:string,now=Date.now()):boolean {
+  if(!event||event.session_id!==sessionId||!event.event_id||!event.actor_id||!event.user_id||
+    event.actor_id!==event.user_id||typeof event.display_name!=="string"||
+    !isStratMeetEphemeralPointerEvent(event)||CHANNEL_EVENT[event.event_type]!==channelEvent||
+    (event.player_number!==null&&(!Number.isSafeInteger(event.player_number)||event.player_number<1))||
+    !Number.isFinite(event.x)||!Number.isFinite(event.y)||event.x<0||event.x>1||event.y<0||event.y>1||
+    !isFreshStratMeetEphemeralEvent(event,now))return false;
+  if(event.event_type==="object-preview"&&(typeof event.object_id!=="string"||event.object_id.length>128||typeof event.label!=="string"||event.label.length>80))return false;
+  if(event.region&&(![event.region.x,event.region.y,event.region.width,event.region.height].every(Number.isFinite)||
+    event.region.x<0||event.region.y<0||event.region.width<=0||event.region.height<=0||
+    event.region.x+event.region.width>1.001||event.region.y+event.region.height>1.001))return false;
+  return true;
+}
+export function upsertStratMeetEphemeralEvent<T extends StratMeetEphemeralEvent>(events:T[],event:T,localActorId:string,sessionId:string,now=Date.now()):T[] {
+  if(event.actor_id===localActorId||event.session_id!==sessionId||!isFreshStratMeetEphemeralEvent(event,now))return events;
+  const previous=events.find(row=>row.actor_id===event.actor_id&&row.event_type===event.event_type);
+  if(previous&&Date.parse(previous.sent_at)>=Date.parse(event.sent_at))return events;
+  return [...events.filter(row=>row.actor_id!==event.actor_id||row.event_type!==event.event_type),event].slice(-24);
+}
+export function retainPresentStratMeetEphemeralEvents<T extends StratMeetEphemeralEvent>(events:T[],activeActorIds:ReadonlySet<string>,sessionId:string):T[]{
   return events.filter(event=>event.session_id===sessionId&&activeActorIds.has(event.actor_id));
 }
-export function removeStratMeetEphemeralActor<T extends StratMeetEphemeralPointerEvent>(events:T[],actorId:string):T[]{
+export function removeStratMeetEphemeralActor<T extends StratMeetEphemeralEvent>(events:T[],actorId:string):T[]{
   return events.filter(event=>event.actor_id!==actorId);
 }
-export function retainStratMeetEphemeralSession<T extends StratMeetEphemeralPointerEvent>(events:T[],sessionId:string):T[]{
+export function retainStratMeetEphemeralSession<T extends StratMeetEphemeralEvent>(events:T[],sessionId:string):T[]{
   return events.filter(event=>event.session_id===sessionId);
 }
-export function pruneStratMeetEphemeralEvents<T extends StratMeetEphemeralPointerEvent>(events:T[],now=Date.now()):T[]{
+export function pruneStratMeetEphemeralEvents<T extends StratMeetEphemeralEvent>(events:T[],now=Date.now()):T[]{
   return events.filter(event=>isFreshStratMeetEphemeralEvent(event,now));
+}
+export function stableStratMeetParticipantHue(identity:string):number {
+  let hash=2166136261;
+  for(let index=0;index<identity.length;index++)hash=Math.imul(hash^identity.charCodeAt(index),16777619);
+  return (hash>>>0)%360;
+}
+export function getStratMeetParticipantHueMap(events:readonly Pick<StratMeetEphemeralEvent,"actor_id"|"user_id"|"player_number">[]):Map<string,number> {
+  const participants=[...new Map(events.map(event=>[event.actor_id,event])).values()].sort((a,b)=>a.actor_id.localeCompare(b.actor_id));
+  const used=new Set<number>(),colors=new Map<string,number>();
+  for(const participant of participants){
+    let hue=participant.player_number?((participant.player_number*67)%360):stableStratMeetParticipantHue(participant.actor_id||participant.user_id);
+    while(used.has(hue))hue=(hue+47)%360;
+    used.add(hue);colors.set(participant.actor_id,hue);
+  }
+  return colors;
+}
+export type StratMeetEphemeralCoalescer<T>={push:(value:T,intervalMs:number)=>void;cancel:()=>void;flush:()=>void};
+export function createStratMeetEphemeralCoalescer<T>(
+  send:(value:T)=>void,
+  onCoalesced?:(value:T)=>void,
+  clock:()=>number=()=>performance.now(),
+  schedule:(callback:()=>void,delay:number)=>unknown=(callback,delay)=>setTimeout(callback,delay),
+  cancelTimer:(handle:unknown)=>void=handle=>clearTimeout(handle as ReturnType<typeof setTimeout>),
+):StratMeetEphemeralCoalescer<T>{
+  let lastSentAt=-Infinity,pending:T|null=null,timer:unknown=null;
+  const flush=()=>{
+    if(timer!==null){cancelTimer(timer);timer=null;}
+    const value=pending;pending=null;
+    if(value!==null){lastSentAt=clock();send(value);}
+  };
+  return {
+    push(value,intervalMs){
+      const interval=Math.max(0,intervalMs);
+      if(timer!==null){pending=value;onCoalesced?.(value);return;}
+      const elapsed=clock()-lastSentAt;
+      if(elapsed>=interval){lastSentAt=clock();send(value);return;}
+      pending=value;onCoalesced?.(value);
+      timer=schedule(()=>{timer=null;const latest=pending;pending=null;if(latest!==null){lastSentAt=clock();send(latest);}},Math.max(0,interval-elapsed));
+    },
+    cancel(){if(timer!==null)cancelTimer(timer);timer=null;pending=null;},
+    flush,
+  };
 }
