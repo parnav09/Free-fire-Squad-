@@ -211,7 +211,7 @@ export default function StratMeetLiveControls(props: Props) {
   },[session?.id,canEditBoard,connection,userId,displayName,members]);
   const sendEphemeralRef=useRef(sendEphemeral);sendEphemeralRef.current=sendEphemeral;
   const publishEphemeral=useCallback((draft:StratMeetEphemeralDraft)=>{
-    if(draft.event_type!=="cursor"){sendEphemeralRef.current(draft);return;}
+    if(draft.event_type!=="cursor"&&draft.event_type!=="object-preview"){sendEphemeralRef.current(draft);return;}
     pendingCursorDraftRef.current=draft;
     const now=performance.now(),elapsed=now-lastCursorPublishAtRef.current;
     if(elapsed>=50&&cursorPublishTimerRef.current===undefined){
@@ -219,7 +219,7 @@ export default function StratMeetLiveControls(props: Props) {
       if(latest){lastCursorPublishAtRef.current=now;sendEphemeralRef.current(latest);}
       return;
     }
-    incrementStratMeetCounter("cursor_broadcasts_coalesced");
+    incrementStratMeetCounter(draft.event_type==="cursor"?"cursor_broadcasts_coalesced":"object_preview_broadcasts_coalesced");
     if(cursorPublishTimerRef.current===undefined){
       cursorPublishTimerRef.current=window.setTimeout(()=>{
         cursorPublishTimerRef.current=undefined;
