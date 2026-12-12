@@ -187,6 +187,38 @@ if [[ "$GRANT_ROWS" != "1" ]]; then
   echo "Concurrent Owner/IGL grants produced an inconsistent permission set: $GRANT_ROWS" >&2
   exit 1
 fi
+# A newly granted player and the Owner can commit separate board objects concurrently.
+append_granted_player() {
+  psql "$DATABASE_URL" -XqAt -v ON_ERROR_STOP=1 <<SQL
+SET ROLE authenticated;
+SELECT set_config('request.jwt.claim.sub','$PLAYER',false);
+SELECT public.strat_meet_append_operation_v2(
+ '$SESSION','31000000-0000-0000-0000-000000000009','41000000-0000-0000-0000-000000000003',
+ 1,1,0,'create','granted-player-object',
+ jsonb_build_object('id','granted-player-object','kind','pin','x',0.2,'y',0.6,'label','granted-player')
+);
+SQL
+}
+append_owner_after_grant() {
+  psql "$DATABASE_URL" -XqAt -v ON_ERROR_STOP=1 <<SQL
+SET ROLE authenticated;
+SELECT set_config('request.jwt.claim.sub','$OWNER',false);
+SELECT public.strat_meet_append_operation_v2(
+ '$SESSION','31000000-0000-0000-0000-000000000010','41000000-0000-0000-0000-000000000001',
+ 6,1,0,'create','owner-after-grant-object',
+ jsonb_build_object('id','owner-after-grant-object','kind':'pin','x':0.8,'y':0.6,'label':'owner-after-grant')
+);
+SQL
+}
+append_granted_player >"$tmpdir/granted-player.out" & granted_player_pid=$!
+append_owner_after_grant >"$tmpdir/owner-after-grant.out" & owner_after_grant_pid=$!
+wait "$granted_player_pid"
+wait "$owner_after_grant_pid"
+GRANTED_MULTI_EDIT="$(psql "$DATABASE_URL" -XqAt -v ON_ERROR_STOP=1 -c "SELECT count(DISTINCT actor_id)||':'||count(*) FROM public.strat_meet_operations WHERE session_id='$SESSION' AND object_id IN ('granted-player-object','owner-after-grant-object');")"
+if [[ "$GRANTED_MULTI_EDIT" != "2:2" ]]; then
+  echo "Owner and granted player could not commit concurrently: $GRANTED_MULTI_EDIT" >&2
+  exit 1
+fi
 # Duplicate grant calls are safe and preserve the original grant metadata.
 GRANT_METADATA_BEFORE="$(psql "$DATABASE_URL" -XqAt -v ON_ERROR_STOP=1 -c "SELECT granted_by::text||':'||granted_at::text FROM public.strat_meet_tool_access WHERE session_id='$SESSION' AND user_id='$PLAYER';")"
 psql "$DATABASE_URL" -Xq -v ON_ERROR_STOP=1 <<SQL
