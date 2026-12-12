@@ -1,4 +1,4 @@
-import { incrementStratMeetCounter } from "./performance";
+import { incrementStratMeetCounter } from "./performance.ts";
 export type BoardObject = { id: string; [key: string]: unknown };
 export type OperationType = "create"|"update"|"move"|"resize"|"rotate"|"delete"|"restore"|"reorder"|"group"|"ungroup"|"lock"|"unlock";
 export type BoardOperation = {
