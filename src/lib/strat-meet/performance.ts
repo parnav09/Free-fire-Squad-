@@ -36,6 +36,7 @@ export type StratMeetCounterName =
   | "operation_batches"
   | "operation_retry_attempts"
   | "operation_retry_exhausted"
+  | "dropped_operations"
   | "out_of_order_operation_events"
   | "durable_operation_broadcasts"
   | "durable_operation_broadcast_payload_bytes"
