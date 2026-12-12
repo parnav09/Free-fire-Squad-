@@ -479,6 +479,20 @@ BEGIN
   IF v_count <> 8 OR v_seq <> 8 THEN RAISE EXCEPTION 'Owner permanent edit permission failed'; END IF;
 END $verify$;
 
+-- A Tool Access editor cannot promote a forged client snapshot into a checkpoint.
+DO $checkpoint_forgery$
+BEGIN
+  PERFORM public.strat_meet_checkpoint_board(
+    current_setting('test.selected_session_id')::uuid,
+    '[{"id":"forged-object","kind":"pin","x":0.9,"y":0.9,"label":"FORGED"}]'::jsonb,
+    8, 1,
+    '{"op-pin-1":1,"revision-pin":3,"owner-object":1,"igl-object":1,"owner-pin":1}'::jsonb
+  );
+  RAISE EXCEPTION 'arbitrary checkpoint snapshot unexpectedly accepted';
+EXCEPTION WHEN serialization_failure THEN
+  IF SQLERRM NOT LIKE '%checkpoint_snapshot_mismatch%' THEN RAISE; END IF;
+END $checkpoint_forgery$;
+
 -- Atomic checkpoint stores the snapshot and matching object revisions together.
 SELECT public.strat_meet_checkpoint_board(
   current_setting('test.selected_session_id')::uuid,
@@ -497,6 +511,29 @@ BEGIN
     RAISE EXCEPTION 'atomic operation checkpoint failed';
   END IF;
 END $verify$;
+
+-- Repeating the exact checkpoint is idempotent; stale and ahead sequences fail closed.
+SELECT public.strat_meet_checkpoint_board(
+  current_setting('test.selected_session_id')::uuid,
+  '[{"id":"op-pin-1","kind":"pin","x":0.45,"y":0.65,"label":"PLAN"},{"id":"revision-pin","kind":"pin","x":0.1,"y":0.2,"label":"OWNER EDIT"},{"id":"owner-object","kind":"pin","label":"OWNER"},{"id":"igl-object","kind":"pin","label":"IGL"},{"id":"owner-pin","kind":"pin","x":0.2,"y":0.3,"label":"HOLD"}]'::jsonb,
+  8, 1,
+  '{"op-pin-1":1,"revision-pin":3,"owner-object":1,"igl-object":1,"owner-pin":1}'::jsonb
+);
+DO $checkpoint_bounds$
+BEGIN
+  BEGIN
+    PERFORM public.strat_meet_checkpoint_board(current_setting('test.selected_session_id')::uuid,'[]'::jsonb,7,1,'{}'::jsonb);
+    RAISE EXCEPTION 'stale checkpoint unexpectedly accepted';
+  EXCEPTION WHEN serialization_failure THEN
+    IF SQLERRM NOT LIKE '%checkpoint_sequence_conflict%' THEN RAISE; END IF;
+  END;
+  BEGIN
+    PERFORM public.strat_meet_checkpoint_board(current_setting('test.selected_session_id')::uuid,'[]'::jsonb,9,1,'{}'::jsonb);
+    RAISE EXCEPTION 'checkpoint ahead of journal unexpectedly accepted';
+  EXCEPTION WHEN serialization_failure THEN
+    IF SQLERRM NOT LIKE '%checkpoint_sequence_conflict%' THEN RAISE; END IF;
+  END;
+END $checkpoint_bounds$;
 
 -- Explicitly establish the selected IGL as Presenter, then verify the legacy snapshot path remains usable.
 SELECT set_config('request.jwt.claim.sub','10000000-0000-0000-0000-000000000001',false);
