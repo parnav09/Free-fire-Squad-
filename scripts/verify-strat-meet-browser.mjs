@@ -357,17 +357,21 @@ try {
   const cancelStart=await pinMarker.boundingBox();
   assert.ok(cancelStart);
   const cancelCenter={x:cancelStart.x+cancelStart.width/2,y:cancelStart.y+cancelStart.height/2};
-  const dispatchPointer=(type,point,id=731)=>pinMarker.evaluate((node,{type,point,id})=>{
-    node.dispatchEvent(new PointerEvent(type,{bubbles:true,cancelable:true,pointerId:id,pointerType:"mouse",button:0,buttons:type==="pointerup"||type==="pointercancel"?0:1,clientX:point.x,clientY:point.y}));
-  },{type,point,id});
-  await dispatchPointer("pointerdown",cancelCenter);
-  await dispatchPointer("pointermove",{x:cancelCenter.x+54,y:cancelCenter.y+32});
+  await pinMarker.evaluate(node=>{
+    node.addEventListener("pointerdown",event=>{window.__stratMeetCancelPointerId=event.pointerId;},{capture:true,once:true});
+  });
+  await desktop.mouse.move(cancelCenter.x,cancelCenter.y);
+  await desktop.mouse.down();
+  await desktop.mouse.move(cancelCenter.x+54,cancelCenter.y+32,{steps:4});
   await desktop.waitForFunction(({x,y})=>{
     const node=document.querySelector(".strat-annotation-pin");
     if(!node)return false;const rect=node.getBoundingClientRect();
     return Math.abs(rect.x-x)>20||Math.abs(rect.y-y)>15;
   },{x:cancelStart.x,y:cancelStart.y});
-  await dispatchPointer("pointercancel",{x:cancelCenter.x+54,y:cancelCenter.y+32});
+  const cancelledPointerId=await desktop.evaluate(()=>window.__stratMeetCancelPointerId);
+  assert.equal(typeof cancelledPointerId,"number","The real pointer ID must be captured for cancellation recovery.");
+  await pinMarker.evaluate((node,{pointerId,x,y})=>node.dispatchEvent(new PointerEvent("pointercancel",{bubbles:true,cancelable:true,pointerId,pointerType:"mouse",button:0,buttons:0,clientX:x,clientY:y})),{pointerId:cancelledPointerId,x:cancelCenter.x+54,y:cancelCenter.y+32});
+  await desktop.mouse.up();
   await desktop.waitForFunction(({x,y})=>{
     const node=document.querySelector(".strat-annotation-pin");
     if(!node)return false;const rect=node.getBoundingClientRect();
