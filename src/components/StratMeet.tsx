@@ -712,6 +712,13 @@ export default function StratMeet({ teamId, userId, members, canEdit, isOwner, a
     };
   }, []);
 
+  const getCenteredMapOffset=useCallback((nextZoom:number)=>{
+    const viewport=viewportRef.current,stage=stageRef.current;
+    if(!viewport||!stage)return {x:0,y:0};
+    const delta=getStratMeetMapCenterDelta(viewport,stage);
+    return clampOffset(-delta.x,-delta.y,nextZoom);
+  },[clampOffset]);
+
   const handleStratMeetCameraChange = useCallback((nextCamera: { zoom: number; x: number; y: number }) => {
     const nextZoom=clamp(nextCamera.zoom,1,maxZoomRef.current);
     const nextOffset=clampOffset(nextCamera.x,nextCamera.y,nextZoom);
@@ -754,7 +761,7 @@ export default function StratMeet({ teamId, userId, members, canEdit, isOwner, a
       setMaxZoom(nextLimit);
       const current=cameraStateRef.current;
       const nextZoom=Math.min(current.zoom,nextLimit);
-      const nextOffset=clampOffset(current.offset.x,current.offset.y,nextZoom);
+      const nextOffset=current.zoom<=1.001?getCenteredMapOffset(nextZoom):clampOffset(current.offset.x,current.offset.y,nextZoom);
       cameraStateRef.current={zoom:nextZoom,offset:nextOffset};
       setZoom(nextZoom);setOffset(nextOffset);
     };
@@ -763,7 +770,7 @@ export default function StratMeet({ teamId, userId, members, canEdit, isOwner, a
     observer?.observe(stage);
     if(viewportRef.current)observer?.observe(viewportRef.current);
     return () => observer?.disconnect();
-  }, [calculateMaxZoom, map?.id, screen,cancelPointerGestures,clampOffset]);
+  }, [calculateMaxZoom, map?.id, screen,cancelPointerGestures,clampOffset,getCenteredMapOffset]);
 
   useEffect(() => {
     setMapImageReady(false);
@@ -793,7 +800,7 @@ export default function StratMeet({ teamId, userId, members, canEdit, isOwner, a
     const local = readLocal();
     setHydratedMapKey("");
     setSelectedId(null);
-    const fitOffset=clampOffset(0,0,1);
+    const fitOffset=getCenteredMapOffset(1);
     cameraStateRef.current={zoom:1,offset:fitOffset};
     setZoom(1);
     setOffset(fitOffset);
@@ -847,7 +854,7 @@ export default function StratMeet({ teamId, userId, members, canEdit, isOwner, a
       setHydratedMapKey(key);
     })();
     return () => { cancelled = true; };
-  }, [map?.id, teamId, userId, liveMeetingActive, endedBoard,clampOffset]);
+  }, [map?.id, teamId, userId, liveMeetingActive, endedBoard,getCenteredMapOffset]);
 
   useEffect(() => {
     if (isArchivedPreview) return;
@@ -944,11 +951,11 @@ export default function StratMeet({ teamId, userId, members, canEdit, isOwner, a
     setEndedBoard({session,snapshot:safeSnapshot});
     setEndedBoardDismissedId(null);
     setSelectedId(null);setSelectedIds([]);
-    const fitOffset=clampOffset(0,0,1);
+    const fitOffset=getCenteredMapOffset(1);
     cameraStateRef.current={zoom:1,offset:fitOffset};
     setZoom(1);setOffset(fitOffset);
     setStatus("Ended meeting plan · read-only · export available for 24 hours after the meeting.");
-  },[map?.id,openMap,clampOffset]);
+  },[map?.id,openMap,getCenteredMapOffset]);
 
   const addAnnotation = useCallback((event: React.PointerEvent<HTMLDivElement>) => {
     if (!canEditCanvas || !map || tool === "select" || tool === "pan") return;
@@ -1636,7 +1643,7 @@ export default function StratMeet({ teamId, userId, members, canEdit, isOwner, a
         <div className="strat-canvas-column">
           <div className="strat-canvas-toolbar">
             <span>{liveMeetingActive && !canEditLiveBoard ? "Following the active Presenter’s shared map view" : tool === "pan" ? "Drag to move the map" : tool === "select" ? "Select a marker to move or edit" : "Tap the map to place your item"}</span>
-            <div><button type="button" aria-label="Zoom out" disabled={zoom <= 1} onClick={() => zoomAt(clamp(Number((zoom - 0.2).toFixed(2)), 1, maxZoom))}><StratZoomGlyph mode="out" /></button><strong>{Math.round(zoom * 100)}%</strong><button type="button" aria-label="Zoom in" disabled={zoom >= maxZoom - 0.01} onClick={() => zoomAt(clamp(Number((zoom + 0.2).toFixed(2)), 1, maxZoom))}><StratZoomGlyph mode="in" /></button><button type="button" onClick={() => { pauseSharedFollow();followMapCenterRef.current={x:.5,y:.5};const fitOffset=clampOffset(0,0,1);cameraStateRef.current={zoom:1,offset:fitOffset};setZoom(1);setOffset(fitOffset);pinchRef.current=null; }}>Fit</button>{liveMeetingActive&&canEditCanvas&&<button type="button" onClick={()=>{const region=getNormalizedViewport();if(region)sharedFocusPublisherRef.current?.(region);}}>Share view</button>}{followPaused&&sharedFocus&&<button type="button" onClick={()=>{setFollowPaused(false);applySharedFocus(sharedFocus,"settled-camera",true);}}>Resume Follow</button>}</div>
+            <div><button type="button" aria-label="Zoom out" disabled={zoom <= 1} onClick={() => zoomAt(clamp(Number((zoom - 0.2).toFixed(2)), 1, maxZoom))}><StratZoomGlyph mode="out" /></button><strong>{Math.round(zoom * 100)}%</strong><button type="button" aria-label="Zoom in" disabled={zoom >= maxZoom - 0.01} onClick={() => zoomAt(clamp(Number((zoom + 0.2).toFixed(2)), 1, maxZoom))}><StratZoomGlyph mode="in" /></button><button type="button" onClick={() => { pauseSharedFollow();followMapCenterRef.current={x:.5,y:.5};const fitOffset=getCenteredMapOffset(1);cameraStateRef.current={zoom:1,offset:fitOffset};setZoom(1);setOffset(fitOffset);pinchRef.current=null; }}>Fit</button>{liveMeetingActive&&canEditCanvas&&<button type="button" onClick={()=>{const region=getNormalizedViewport();if(region)sharedFocusPublisherRef.current?.(region);}}>Share view</button>}{followPaused&&sharedFocus&&<button type="button" onClick={()=>{setFollowPaused(false);applySharedFocus(sharedFocus,"settled-camera",true);}}>Resume Follow</button>}</div>
           </div>
           <div
             className="strat-map-viewport"
@@ -2005,7 +2012,7 @@ export default function StratMeet({ teamId, userId, members, canEdit, isOwner, a
                 cancelPointerGestures();setMapImageReady(true);setStatus("");
                 const nextLimit=calculateMaxZoom();setMaxZoom(nextLimit);
                 const current=cameraStateRef.current,nextZoom=Math.min(current.zoom,nextLimit);
-                const nextOffset=clampOffset(current.offset.x,current.offset.y,nextZoom);
+                const nextOffset=current.zoom<=1.001?getCenteredMapOffset(nextZoom):clampOffset(current.offset.x,current.offset.y,nextZoom);
                 cameraStateRef.current={zoom:nextZoom,offset:nextOffset};
                 setZoom(nextZoom);setOffset(nextOffset);
               }} onError={() => { setMapImageReady(false); setStatus("This map image could not be loaded. Saved annotations are being kept safely."); }}/>
