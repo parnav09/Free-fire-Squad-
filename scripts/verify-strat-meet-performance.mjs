@@ -50,7 +50,7 @@ test("live board records input, server, remote, reconnect, replay and load metri
     assert.ok(live.includes(metric), "missing live collaboration metric: " + metric);
   }
   assert.ok(board.includes("local_input_to_paint_ms") && board.includes("canvas_frame_interval_ms"), "local canvas input frame latency is not instrumented");
-  for (const counter of ["durable_operation_writes", "durable_operation_payload_bytes", "realtime_operation_payload_bytes", "ephemeral_broadcasts", "ephemeral_payload_bytes", "operation_replay_rows", "operation_conflicts", "duplicate_or_gap_events", "realtime_reconnects", "checkpoint_writes", "operation_batches", "durable_operation_broadcasts", "durable_operation_broadcast_payload_bytes", "operation_retry_attempts", "operation_retry_exhausted", "out_of_order_operation_events"]) {
+  for (const counter of ["durable_operation_writes", "durable_operation_payload_bytes", "realtime_operation_payload_bytes", "ephemeral_broadcasts", "ephemeral_payload_bytes", "operation_replay_rows", "operation_conflicts", "duplicate_or_gap_events", "realtime_reconnects", "checkpoint_writes", "operation_batches", "durable_operation_broadcasts", "durable_operation_broadcast_payload_bytes", "operation_retry_attempts", "operation_retry_exhausted", "out_of_order_operation_events", "dropped_operations"]) {
     assert.ok(live.includes(counter), "missing collaboration load counter: " + counter);
   }
 });
