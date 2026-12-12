@@ -87,6 +87,42 @@ export function enqueuePendingOperation(queue:PendingOperation[], operation:Pend
   if(queue.some(item=>item.operation.op_id===operation.operation.op_id)) return queue;
   return [...queue,clone(operation)].sort((a,b)=>a.operation.client_sequence-b.operation.client_sequence);
 }
+
+/**
+ * Collapse only adjacent, unaccepted geometry patches for the same object and
+ * operation identity. Semantic edits (grouping, locks, labels, deletes, creates,
+ * reorder/history operations) are deliberately never coalesced.
+ *
+ * The first operation keeps its stable ID and client sequence; the latest
+ * geometry values win. Sequence gaps are valid and preserve ordering with later
+ * queued operations. Accepted IDs are immutable and excluded from consolidation.
+ */
+export function consolidatePendingOperations(queue:PendingOperation[], acceptedIds:Set<string>=new Set()):PendingOperation[] {
+  const result:PendingOperation[]=[];
+  const geometryKeys=new Set(["x","y","width","height","size","rotation"]);
+  const isGeometryPatch=(item:PendingOperation):boolean=>{
+    const op=item.operation;
+    if(!["update","move","resize"].includes(op.operation_type))return false;
+    const keys=Object.keys(op.payload).filter(key=>key!=="__unset");
+    if(!keys.length||keys.some(key=>!geometryKeys.has(key)))return false;
+    if(Array.isArray(op.payload.__unset)&&op.payload.__unset.length)return false;
+    return true;
+  };
+  for(const current of queue){
+    const previous=result[result.length-1];
+    const a=previous?.operation,b=current.operation;
+    const canMerge=!!previous&&!acceptedIds.has(a.op_id)&&!acceptedIds.has(b.op_id)&&
+      isGeometryPatch(previous)&&isGeometryPatch(current)&&
+      a.session_id===b.session_id&&a.actor_id===b.actor_id&&a.client_id===b.client_id&&
+      a.board_generation===b.board_generation&&a.object_id===b.object_id&&
+      a.operation_type===b.operation_type&&a.base_revision===b.base_revision&&
+      b.client_sequence>a.client_sequence;
+    if(!canMerge){result.push(clone(current));continue;}
+    previous.operation={...previous.operation,payload:{...previous.operation.payload,...clone(current.operation.payload)}};
+    previous.attempts=Math.max(previous.attempts??0,current.attempts??0);
+  }
+  return result;
+}
 export function reconcilePendingOperations(queue:PendingOperation[], acceptedIds:Set<string>, generation:number):{ready:PendingOperation[];stale:PendingOperation[]} {
   const ready:PendingOperation[]=[], stale:PendingOperation[]=[];
   for(const item of queue) (item.operation.board_generation===generation && !acceptedIds.has(item.operation.op_id)?ready:stale).push(item);
