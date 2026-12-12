@@ -656,8 +656,8 @@ test("drawing and eraser input are bounded, previews are visible, and polygon ed
  assert.match(ui,/insertPolygonVertex\(points,best\)/);
  assert.match(ui,/removePolygonVertex\(selected\.points\?\?\[\]/);
  assert.match(ui,/clearPointerTracking\(event\.pointerId\)/);
- assert.match(ui,/strat-eraser-preview/);
- assert.match(css,/\.strat-eraser-preview polyline/);
+ assert.match(ui,/data-eraser-preview=\{tool==="eraser"\}/);
+ assert.match(css,/\.strat-selection-lasso\[data-eraser-preview="true"\] polyline/);
  assert.match(engine,/export function validatePolygonGeometry/);
  assert.match(engine,/export function simplifyStrokePoints/);
 });
