@@ -1872,12 +1872,19 @@ export default function StratMeet({ teamId, userId, members, canEdit, isOwner, a
                 pointersRef.current.set(event.pointerId, { x: event.clientX, y: event.clientY, pointerType: event.pointerType });
                 gestureEpochByPointerRef.current.set(event.pointerId,gestureEpochRef.current);
                 try { event.currentTarget.setPointerCapture(event.pointerId); } catch { /* Synthetic events cannot establish native capture. */ }
-                const activeTouchPointers=[...pointersRef.current.values()].filter(point=>point.pointerType==="touch");
-                if (event.pointerType==="touch" && activeTouchPointers.length >= 2) {
-                  // A second pointer converts the gesture to pinch/pan and cancels any pending long-press focus.
-                  cancelFocusPress();touchTapRef.current=null;
+                const activeTouchEntries=[...pointersRef.current.entries()].filter(([,point])=>point.pointerType==="touch");
+                if (event.pointerType==="touch" && activeTouchEntries.length >= 2) {
+                  // Pinch becomes the sole owner of the board. Roll back any
+                  // one-pointer draw/transform/selection gesture before rebasing
+                  // the first two active touches against the current camera.
+                  const pinchPointers=activeTouchEntries.slice(0,2);
+                  cancelPointerGestures();
+                  for(const [pointerId,point] of pinchPointers){
+                    pointersRef.current.set(pointerId,point);
+                    gestureEpochByPointerRef.current.set(pointerId,gestureEpochRef.current);
+                  }
                   pauseSharedFollow();
-                  const points=activeTouchPointers.slice(0,2);
+                  const points=pinchPointers.map(([,point])=>point);
                   const camera=cameraStateRef.current,viewport=viewportRef.current,stage=stageRef.current;
                   const origin=viewport&&stage?getStratMeetMapLayoutCenter(viewport,stage):{x:0,y:0};
                   pinchRef.current=createStratMeetPinchBaseline(points,camera.zoom,camera.offset,origin);
