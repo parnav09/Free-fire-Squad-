@@ -342,7 +342,8 @@ export default function StratMeet({ teamId, userId, members, canEdit, isOwner, a
     const key=getStratMeetFocusCoachStorageKey(userId);
     let storedValue:string|null=null;
     try{storedValue=window.localStorage.getItem(key);}catch{}
-    if(!shouldShowStratMeetFocusCoach({liveMeetingActive,canEditBoard:canEditLiveBoard,coarsePointer,storedValue})||focusCoachShownKeyRef.current===key){
+    const hasToolAccess=canEditLiveBoard&&!isOwner&&assignedIglId!==userId;
+    if(!shouldShowStratMeetFocusCoach({liveMeetingActive,hasToolAccess,coarsePointer,storedValue})||focusCoachShownKeyRef.current===key){
       setFocusCoachMarkVisible(false);
       return;
     }
@@ -363,7 +364,7 @@ export default function StratMeet({ teamId, userId, members, canEdit, isOwner, a
       if(focusCoachGenerationRef.current===generation)focusCoachGenerationRef.current+=1;
       if(focusCoachKeyRef.current===key)focusCoachKeyRef.current="";
     };
-  },[liveMeetingActive,canEditLiveBoard,userId,dismissFocusCoachMark]);
+  },[liveMeetingActive,canEditLiveBoard,isOwner,assignedIglId,userId,dismissFocusCoachMark]);
   useEffect(()=>{
     const cancelForViewportChange=()=>cancelFocusPress();
     const cancelWhenHidden=()=>{if(document.visibilityState!=="visible")cancelFocusPress();};
