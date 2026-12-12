@@ -94,6 +94,18 @@ for(const type of ["preview","object-preview"]){
  await broadcastStratMeetEphemeral(channelA,event);
 }
 assert.ok(stateB.some(event=>event.event_type==="focus"));
+const initialFocus=stateB.find(event=>event.actor_id==="user-a"&&event.event_type==="focus");
+assert.ok(initialFocus);
+await broadcastStratMeetEphemeral(channelA,fresh);
+assert.equal(stateB.filter(event=>event.actor_id==="user-a"&&event.event_type==="focus").length,1,"duplicate Focus Marker broadcasts must be idempotently coalesced per actor");
+const newerFocus=makeEvent("user-a","focus",.8,.7,Date.now()+100);
+await broadcastStratMeetEphemeral(channelA,newerFocus);
+const olderFocus=makeEvent("user-a","focus",.1,.1,Date.now()+50);
+await broadcastStratMeetEphemeral(channelA,olderFocus);
+assert.equal(stateB.find(event=>event.actor_id==="user-a"&&event.event_type==="focus").x,.8,"delayed older Focus Marker events must not overwrite the latest marker");
+const expiredFocus=makeEvent("user-a","focus",.05,.05,Date.now()-5000);
+await channelA.send({type:"broadcast",event:"board_focus",payload:expiredFocus});
+assert.equal(stateB.find(event=>event.actor_id==="user-a"&&event.event_type==="focus").x,.8,"expired Focus Marker events must not restore stale state");
 assert.ok(stateB.some(event=>event.event_type==="preview"));
 assert.ok(stateB.some(event=>event.event_type==="object-preview"));
 const beforeBad=stateB.length;
