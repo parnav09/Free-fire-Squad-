@@ -229,7 +229,7 @@ $$;
 revoke all on function public.strat_meet_can_edit_board(uuid) from public, anon;
 revoke all on function public.strat_meet_append_operation(uuid,uuid,uuid,bigint,bigint,text,text,jsonb) from public, anon;
 grant execute on function public.strat_meet_can_edit_board(uuid) to authenticated;
-grant execute on function public.strat_meet_append_operation(uuid,uuid,uuid,bigint,bigint,text,text,jsonb) to authenticated;
+-- Direct legacy appends are intentionally not exposed; authenticated clients must use the revision-checked v2 RPC.
 
 -- Board-operation publishers are Owner, the currently assigned active IGL,
 -- or the currently leased Presenter. Existing Presenter/camera authority remains intact.
