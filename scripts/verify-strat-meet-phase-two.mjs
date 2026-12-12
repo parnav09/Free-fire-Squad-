@@ -295,7 +295,7 @@ test("Session 1 Tool Access refreshes every connected controller and revalidates
   assert.match(live, /permissionRefreshSequenceRef=useRef\(0\)/);
   assert.match(live, /requestId!==permissionRefreshSequenceRef\.current/);
   assert.match(live, /toolAccessRefreshSequenceRef=useRef\(0\)/);
-  assert.match(live, /requestId===toolAccessRefreshSequenceRef\.current\)setToolAccessGrants\(rows\)/);
+  assert.match(live, /requestId===toolAccessRefreshSequenceRef\.current\)\{setToolAccessGrants\(rows\);setToolAccessStatus\("ready"\);\}/);
   assert.match(live, /Permission could not be verified\. Editing and pending-operation replay are paused/);
   assert.match(live, /const allowed=await refreshOwnBoardPermission\(\)/);
   assert.match(live, /message\.includes\("board_edit_not_authorized"\)\|\|message\.includes\("meeting_not_active"\)/);
