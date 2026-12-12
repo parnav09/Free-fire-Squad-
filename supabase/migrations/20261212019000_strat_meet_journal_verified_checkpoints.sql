@@ -237,17 +237,17 @@ begin
           then (entry.value->>'x')::numeric not between 0 and 1 else true end)
       or (entry.value ? 'y' and case when jsonb_typeof(entry.value->'y')='number'
           then (entry.value->>'y')::numeric not between 0 and 1 else true end)
-      or (entry.value ? 'label' and (jsonb_typeof(entry.value->'label')<>'string'
-          or length(entry.value->>'label')>180))
+      or (entry.value ? 'label' and (jsonb_typeof(entry.value->'label') not in ('string','null')
+          or (jsonb_typeof(entry.value->'label')='string' and length(entry.value->>'label')>180)))
       or (entry.value ? 'points' and case when jsonb_typeof(entry.value->'points')='array'
           then jsonb_array_length(entry.value->'points')>100 or exists(
             select 1 from jsonb_array_elements(entry.value->'points') as point(value)
             where coalesce(jsonb_typeof(point.value),'')<>'object'
-              or case when jsonb_typeof(point.value->'x')='number'
-                 then (point.value->>'x')::numeric not between 0 and 1 else true end
-              or case when jsonb_typeof(point.value->'y')='number'
-                 then (point.value->>'y')::numeric not between 0 and 1 else true end
-          ) else true end)
+              or jsonb_typeof(point.value->'x')<>'number'
+              or jsonb_typeof(point.value->'y')<>'number'
+              or (point.value->>'x')::numeric not between 0 and 1
+              or (point.value->>'y')::numeric not between 0 and 1
+          ) when jsonb_typeof(entry.value->'points')='null' then false else true end)
   ) then
     raise exception 'checkpoint_projection_schema_invalid' using errcode='22023';
   end if;
