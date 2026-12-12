@@ -22,8 +22,8 @@ begin
  if p_payload is null or jsonb_typeof(p_payload)<>'object' then
   raise exception 'board_operation_invalid' using errcode='22023';
  end if;
- v_image_fields:=p_payload-array['cropX','cropY','cropZoom','flipX','flipY','imageWidth','imageHeight','aspectRatioLocked'];
  v_clean_payload:=p_payload-array['cropX','cropY','cropZoom','flipX','flipY','imageWidth','imageHeight','aspectRatioLocked'];
+ v_image_fields:=p_payload-v_clean_payload;
  v_asset_path:=p_payload->>'asset_path';
 
  if (p_payload ? 'cropX' and (jsonb_typeof(p_payload->'cropX')<>'number' or (p_payload->>'cropX')::numeric not between 0 and 1))

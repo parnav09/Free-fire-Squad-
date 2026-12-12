@@ -66,3 +66,10 @@ test("replaced and deleted image assets enter cleanup only after no board or und
  assert.match(migration,/now\(\)\+interval '1 hour'/);
  for(const field of ["cropX","cropY","cropZoom","flipX","flipY","imageWidth","imageHeight","aspectRatioLocked"])assert.ok(migration.includes(field),"Missing persisted image field "+field);
 });
+
+
+test("image metadata wrapper separates only extension fields from ordinary board patches",async()=>{
+ const migration=await read("../supabase/migrations/20261212013000_strat_meet_image_asset_lifecycle.sql");
+ assert.match(migration,/v_clean_payload:=p_payload-array\[/);
+ assert.match(migration,/v_image_fields:=p_payload-v_clean_payload/);
+});
