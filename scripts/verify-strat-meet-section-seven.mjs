@@ -87,6 +87,15 @@ test("duplicate delivery and reordered sequence events remain idempotent and buf
   assert.equal(server.journal.filter(row=>row.op_id==="first").length,1);
 });
 
+test("disconnect or validation failure during an atomic batch leaves no partial journal writes",async()=>{
+ const server=fakeServer(),first=pending("batch-first",1,"pin-a"),invalid=pending("batch-invalid",2,"pin-b",1,7);
+ await assert.rejects(server.append([first,invalid]),/object_revision_conflict/);
+ assert.equal(server.journal.length,0,"A rejected batch must not partially commit its first operation.");
+ const accepted=await server.append([first]);
+ assert.equal(accepted.length,1);
+ assert.equal(server.journal.length,1);
+});
+
 test("missing sequence remains a gap until authoritative catch-up arrives",()=>{
   const base=projectionFromSnapshot([{id:"pin",label:"base"}],0,1,{pin:0});
   const later={session_id:"session",operation_sequence:2,op_id:"later",actor_id:"editor",client_id:"device",client_sequence:2,board_generation:1,schema_version:1,operation_type:"update",object_id:"pin",object_revision:2,payload:{label:"later"},accepted_at:"2026-12-12T00:00:00Z"};
