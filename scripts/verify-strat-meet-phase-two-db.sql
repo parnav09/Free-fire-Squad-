@@ -804,6 +804,20 @@ SELECT public.strat_meet_append_operation_v2(
   '40000000-0000-0000-0000-000000000050'::uuid,
   2,1,1,'update','lock-object','{"locked":true}'::jsonb
 );
+SELECT set_config('request.jwt.claim.sub','10000000-0000-0000-0000-000000000002',false);
+DO $queued_lock_edit$
+BEGIN
+  -- This represents Editor B's operation queued before the lock and replayed after it.
+  PERFORM public.strat_meet_append_operation_v2(
+    current_setting('test.selected_session_id')::uuid,
+    '30000000-0000-0000-0000-000000000057'::uuid,
+    '40000000-0000-0000-0000-000000000057'::uuid,
+    1,1,2,'update','lock-object','{"label":"STALE OFFLINE EDIT"}'::jsonb
+  );
+  RAISE EXCEPTION 'stale queued editor update was accepted after object lock';
+EXCEPTION WHEN insufficient_privilege THEN
+  IF SQLERRM NOT LIKE '%board_object_locked%' THEN RAISE; END IF;
+END $queued_lock_edit$;
 SELECT set_config('request.jwt.claim.sub','10000000-0000-0000-0000-000000000001',false);
 DO $verify$
 BEGIN
@@ -1312,6 +1326,20 @@ BEGIN
  END IF;
  IF v_sequence<1 THEN RAISE EXCEPTION 'Atomic Clear did not return a server sequence checkpoint'; END IF;
 END $verify$;
+DO $offline_clear_replay$
+BEGIN
+  -- A previously queued generation-2 operation must fail after Owner Clear advanced to generation 3.
+  PERFORM public.strat_meet_append_operation_v2(
+    current_setting('test.selected_session_id')::uuid,
+    '30000000-0000-0000-0000-000000000058'::uuid,
+    '40000000-0000-0000-0000-000000000058'::uuid,
+    1,2,0,'create','stale-offline-plan',
+    '{"id":"stale-offline-plan","kind":"pin","label":"MUST NOT RESURRECT"}'::jsonb
+  );
+  RAISE EXCEPTION 'old-generation offline operation resurrected the cleared board';
+EXCEPTION WHEN serialization_failure THEN
+  IF SQLERRM NOT LIKE '%board_generation_conflict%' THEN RAISE; END IF;
+END $offline_clear_replay$;
 SET ROLE authenticated;
 SELECT set_config('request.jwt.claim.sub','10000000-0000-0000-0000-000000000001',false);
 DO $verify$
