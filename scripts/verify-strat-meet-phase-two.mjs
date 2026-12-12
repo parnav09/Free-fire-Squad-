@@ -202,7 +202,7 @@ test("desktop cursor lifecycle clears on disconnect, presence departure, permiss
   const realtime = await read("../src/lib/strat-meet/realtime.ts");
   assert.match(live, /if\(status!=="online"\)\{\s*const previouslyAuthorized=boardEditAllowedRef\.current;\s*const canKeepOfflineDraft=previouslyAuthorized&&hydratedOnce;\s*setOfflineDraftAllowed\(canKeepOfflineDraft\);\s*\+\+permissionRefreshSequenceRef\.current;\s*boardEditAllowedRef\.current=false;setBoardEditAllowed\(false\);setOperationReady\(canKeepOfflineDraft\);\s*setEphemeralEvents\(current=>current\.filter\(event=>event\.event_type!=="cursor"&&event\.event_type!=="object-preview"\)\)/);
   assert.match(live, /activeIds=new Set\(rows\.map\(row=>row\.user_id\)\)/);
-  assert.match(live, /(event\.event_type!=="cursor"&&event\.event_type!=="object-preview")\|\|activeIds\.has\(event\.actor_id\)/);
+  assert.match(live, /event\.event_type!=="cursor"&&event\.event_type!=="object-preview"\|\|activeIds\.has\(event\.actor_id\)/);
   assert.match(live, /if\(!event\.granted\)setEphemeralEvents/);
   assert.match(live, /draft\.event_type==="cursor"\?1600/);
   assert.match(live, /cursor_stale_events_dropped/);
