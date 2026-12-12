@@ -140,7 +140,12 @@ begin
     where session_id=p_session_id and op_id=p_op_id;
   if v_existing.op_id is not null then
     if v_existing.actor_id<>v_actor or v_existing.client_id<>p_client_id
-      or v_existing.client_sequence<>p_client_sequence then
+      or v_existing.client_sequence<>p_client_sequence
+      or v_existing.board_generation<>p_board_generation
+      or v_existing.base_revision is distinct from p_base_revision
+      or v_existing.operation_type is distinct from p_operation_type
+      or v_existing.object_id is distinct from p_object_id
+      or v_existing.payload is distinct from p_payload then
       raise exception 'operation_id_reuse' using errcode='22023';
     end if;
     return jsonb_build_object('accepted',true,'duplicate',true,
