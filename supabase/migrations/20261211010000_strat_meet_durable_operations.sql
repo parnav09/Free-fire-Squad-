@@ -158,7 +158,22 @@ begin
          jsonb_typeof(p_payload->'points') <> 'array'
          or jsonb_array_length(p_payload->'points') > 100
        ))
-       or (p_payload->>'kind'='image' and not ((p_payload ? 'imageData' and jsonb_typeof(p_payload->'imageData')='string') or (p_payload ? 'asset_path' and jsonb_typeof(p_payload->'asset_path')='string')))
+       or (p_payload ? 'points' and jsonb_typeof(p_payload->'points')='array' and exists(
+          select 1 from jsonb_array_elements(p_payload->'points') as point(value)
+          where coalesce(jsonb_typeof(point.value),'')<>'object'
+            or jsonb_typeof(point.value->'x')<>'number'
+            or jsonb_typeof(point.value->'y')<>'number'
+            or (point.value->>'x')::numeric not between 0 and 1
+            or (point.value->>'y')::numeric not between 0 and 1
+        ))
+        or (p_payload ? 'locked' and jsonb_typeof(p_payload->'locked')<>'boolean')
+        or (p_payload ? 'opacity' and (jsonb_typeof(p_payload->'opacity')<>'number' or (p_payload->>'opacity')::numeric not between 0 and 1))
+        or (p_payload ? 'width' and (jsonb_typeof(p_payload->'width')<>'number' or (p_payload->>'width')::numeric<=0 or (p_payload->>'width')::numeric>1))
+        or (p_payload ? 'rotation' and (jsonb_typeof(p_payload->'rotation')<>'number' or (p_payload->>'rotation')::numeric not between -360 and 360))
+        or (p_payload ? 'size' and (jsonb_typeof(p_payload->'size')<>'number' or (p_payload->>'size')::numeric<=0 or (p_payload->>'size')::numeric>1))
+        or (p_payload ? 'fontSize' and (jsonb_typeof(p_payload->'fontSize')<>'number' or (p_payload->>'fontSize')::numeric not between 4 and 120))
+        or (p_payload ? 'layerOrder' and (jsonb_typeof(p_payload->'layerOrder')<>'number' or (p_payload->>'layerOrder')::numeric<>trunc((p_payload->>'layerOrder')::numeric)))
+        or (p_payload->>'kind'='image' and not ((p_payload ? 'imageData' and jsonb_typeof(p_payload->'imageData')='string') or (p_payload ? 'asset_path' and jsonb_typeof(p_payload->'asset_path')='string')))
        or (p_payload ? 'imageData' and (jsonb_typeof(p_payload->'imageData') not in ('string','null') or (jsonb_typeof(p_payload->'imageData')='string' and length(p_payload->>'imageData') > 480000)))
        or (p_payload ? 'imageAlt' and (jsonb_typeof(p_payload->'imageAlt') not in ('string','null') or (jsonb_typeof(p_payload->'imageAlt')='string' and length(p_payload->>'imageAlt') > 100)))
        or (p_payload ? 'asset_path' and (jsonb_typeof(p_payload->'asset_path')<>'string' or length(p_payload->>'asset_path')>200 or p_payload->>'asset_path' not like 'strat-meet/'||p_session_id::text||'/'||auth.uid()::text||'/%'))
@@ -175,7 +190,23 @@ begin
     if (p_payload ? 'x' and (jsonb_typeof(p_payload->'x') <> 'number' or (p_payload->>'x')::numeric not between 0 and 1))
        or (p_payload ? 'y' and (jsonb_typeof(p_payload->'y') <> 'number' or (p_payload->>'y')::numeric not between 0 and 1))
        or (p_payload ? 'points' and (jsonb_typeof(p_payload->'points') not in ('array','null') or (jsonb_typeof(p_payload->'points')='array' and jsonb_array_length(p_payload->'points') > 100)))
-       or (p_payload ? 'label' and (jsonb_typeof(p_payload->'label') not in ('string','null') or (jsonb_typeof(p_payload->'label')='string' and length(p_payload->>'label') > 180)))
+       or (p_payload ? 'points' and jsonb_typeof(p_payload->'points')='array' and exists(
+          select 1 from jsonb_array_elements(p_payload->'points') as point(value)
+          where coalesce(jsonb_typeof(point.value),'')<>'object'
+            or jsonb_typeof(point.value->'x')<>'number'
+            or jsonb_typeof(point.value->'y')<>'number'
+            or (point.value->>'x')::numeric not between 0 and 1
+            or (point.value->>'y')::numeric not between 0 and 1
+        ))
+        or (p_payload ? 'locked' and jsonb_typeof(p_payload->'locked')<>'boolean')
+        or (p_payload ? 'visible' and jsonb_typeof(p_payload->'visible')<>'boolean')
+        or (p_payload ? 'opacity' and (jsonb_typeof(p_payload->'opacity')<>'number' or (p_payload->>'opacity')::numeric not between 0 and 1))
+        or (p_payload ? 'width' and (jsonb_typeof(p_payload->'width')<>'number' or (p_payload->>'width')::numeric<=0 or (p_payload->>'width')::numeric>1))
+        or (p_payload ? 'rotation' and (jsonb_typeof(p_payload->'rotation')<>'number' or (p_payload->>'rotation')::numeric not between -360 and 360))
+        or (p_payload ? 'size' and (jsonb_typeof(p_payload->'size')<>'number' or (p_payload->>'size')::numeric<=0 or (p_payload->>'size')::numeric>1))
+        or (p_payload ? 'fontSize' and (jsonb_typeof(p_payload->'fontSize')<>'number' or (p_payload->>'fontSize')::numeric not between 4 and 120))
+        or (p_payload ? 'layerOrder' and (jsonb_typeof(p_payload->'layerOrder')<>'number' or (p_payload->>'layerOrder')::numeric<>trunc((p_payload->>'layerOrder')::numeric)))
+        or (p_payload ? 'label' and (jsonb_typeof(p_payload->'label') not in ('string','null') or (jsonb_typeof(p_payload->'label')='string' and length(p_payload->>'label') > 180)))
        or (p_payload ? 'imageData' and (jsonb_typeof(p_payload->'imageData') <> 'string' or length(p_payload->>'imageData') > 480000))
        or (p_payload ? 'imageAlt' and (jsonb_typeof(p_payload->'imageAlt') <> 'string' or length(p_payload->>'imageAlt') > 100))
        or (p_payload ? 'asset_path' and (jsonb_typeof(p_payload->'asset_path') <> 'string' or length(p_payload->>'asset_path') > 200 or p_payload->>'asset_path' not like 'strat-meet/'||p_session_id::text||'/'||auth.uid()::text||'/%'))
