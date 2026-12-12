@@ -416,14 +416,14 @@ BEGIN
 EXCEPTION WHEN serialization_failure THEN NULL;
 END $verify$;
 DO $verify$
-DECLARE v_revision bigint; v_label text;
+DECLARE v_revision bigint; v_base_revision bigint; v_label text;
 BEGIN
-  SELECT o.object_revision,o.payload->>'label' INTO v_revision,v_label
+  SELECT o.object_revision,o.base_revision,o.payload->>'label' INTO v_revision,v_base_revision,v_label
   FROM public.strat_meet_operations o
   WHERE o.session_id=current_setting('test.selected_session_id')::uuid
     AND o.object_id='revision-pin'
   ORDER BY o.operation_sequence DESC LIMIT 1;
-  IF v_revision<>2 OR v_label<>'UPDATED' THEN
+  IF v_revision<>2 OR v_base_revision<>1 OR v_label<>'UPDATED' THEN
     RAISE EXCEPTION 'per-object revision did not advance deterministically';
   END IF;
   IF NOT EXISTS(SELECT 1 FROM public.strat_meet_operations WHERE session_id=current_setting('test.selected_session_id')::uuid AND object_id='revision-pin' AND operation_type='update' AND payload->'__unset'='["groupId"]'::jsonb) THEN
