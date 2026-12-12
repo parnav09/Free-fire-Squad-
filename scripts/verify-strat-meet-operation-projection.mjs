@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { projectionFromSnapshot, replayBoardOperations, enqueuePendingOperation, reconcilePendingOperations, readPendingOperationQueue, writePendingOperationQueue, removeAcceptedPendingOperations, partitionPendingOperationsBySession, rebaseBoardObjects, applyOptimisticOperation, diffBoardObjects, applyOptimisticOperations, retryDelayMs } from "../src/lib/strat-meet/operations.ts";
+import { projectionFromSnapshot, replayBoardOperations, enqueuePendingOperation, reconcilePendingOperations, readPendingOperationQueue, writePendingOperationQueue, removeAcceptedPendingOperations, partitionPendingOperationsBySession, rebaseBoardObjects, applyOptimisticOperation, diffBoardObjects, applyOptimisticOperations, retryDelayMs, consolidatePendingOperations } from "../src/lib/strat-meet/operations.ts";
 import { createStratMeetChannel } from "../src/lib/strat-meet/realtime.ts";
 const op=(sequence,revision,type,payload,id="obj")=>({session_id:"s",operation_sequence:sequence,op_id:"op"+sequence,actor_id:"u",client_id:"c",client_sequence:sequence,board_generation:1,schema_version:1,operation_type:type,object_id:id,object_revision:revision,payload,accepted_at:"2026-01-01T00:00:00Z"});
 test("legacy snapshot hydrates as checkpoint base",()=>{const snapshot=[{id:"a",kind:"pin",x:.2,y:.3,label:"A"}];const p=projectionFromSnapshot(snapshot,4,1,{a:3});assert.deepEqual(p.objects,snapshot);assert.equal(p.lastSequence,4);assert.equal(p.revisions.a,3);});
@@ -238,4 +238,85 @@ test("multiline labels and descriptions survive optimistic diff, journal replay 
  const reloaded=projectionFromSnapshot(JSON.parse(JSON.stringify(replay.projection.objects)),1,1,replay.projection.revisions);
  assert.equal(reloaded.objects[0].label,text);
  assert.equal(reloaded.objects[0].description,"Line one\nLine two");
+});
+
+test("safe queue consolidation keeps the first stable ID and latest movement values",()=>{
+ const make=(id,seq,payload,extra={})=>({created_at:seq,operation:{session_id:"s",actor_id:"u",client_id:"c",client_sequence:seq,board_generation:1,schema_version:1,operation_type:"update",object_id:"pin",base_revision:4,op_id:id,payload,...extra}});
+ const first=make("move-1",1,{x:.1,y:.2}),second=make("move-2",2,{x:.5,y:.6});
+ const merged=consolidatePendingOperations([first,second]);
+ assert.equal(merged.length,1);
+ assert.equal(merged[0].operation.op_id,"move-1");
+ assert.equal(merged[0].operation.client_sequence,1);
+ assert.deepEqual(merged[0].operation.payload,{x:.5,y:.6});
+});
+test("safe queue consolidation merges repeated resize patches but not accepted IDs",()=>{
+ const make=(id,seq,payload)=>({created_at:seq,operation:{session_id:"s",actor_id:"u",client_id:"c",client_sequence:seq,board_generation:1,schema_version:1,operation_type:"resize",object_id:"shape",base_revision:2,op_id:id,payload}});
+ const first=make("resize-1",1,{width:100,height:80}),second=make("resize-2",2,{width:140,height:90});
+ assert.equal(consolidatePendingOperations([first,second]).length,1);
+ assert.equal(consolidatePendingOperations([first,second],new Set(["resize-1"])).length,2);
+});
+test("queue consolidation preserves creates, deletes, groups, ungrouping, ordering, objects, sessions and generations",()=>{
+ const make=(id,seq,type,object,session="s",generation=1,payload={x:seq})=>({created_at:seq,operation:{session_id:session,actor_id:"u",client_id:"c",client_sequence:seq,board_generation:generation,schema_version:1,operation_type:type,object_id:object,base_revision:0,op_id:id,payload}});
+ const queue=[
+  make("a",1,"update","pin-a"),make("b",2,"update","pin-b"),
+  make("c",3,"create","pin-c"),make("d",4,"update","pin-c"),
+  make("e",5,"delete","pin-c"),make("f",6,"group","pin-a","s",1,{groupId:"g"}),
+  make("g",7,"ungroup","pin-a","s",1,{groupId:"g"}),
+  make("h",8,"update","pin-a","other-session",1),
+  make("i",9,"update","pin-a","s",2)
+ ];
+ const result=consolidatePendingOperations(queue);
+ assert.deepEqual(result.map(item=>item.operation.op_id),queue.map(item=>item.operation.op_id));
+ assert.deepEqual(result.map(item=>item.operation.client_sequence),[1,2,3,4,5,6,7,8,9]);
+});
+test("delete-versus-update and update-versus-delete preserve the confirmed remote board",()=>{
+ const base=[{id:"pin",label:"base"}];
+ const remoteDelete=rebaseBoardObjects(base,[{id:"pin",label:"local"}],[]);
+ assert.ok(remoteDelete.conflicts.includes("pin:update-vs-delete"));
+ assert.deepEqual(remoteDelete.objects,[]);
+ const remoteUpdate=rebaseBoardObjects(base,[],[{id:"pin",label:"remote"}]);
+ assert.ok(remoteUpdate.conflicts.includes("pin:delete-vs-update"));
+ assert.deepEqual(remoteUpdate.objects,[{id:"pin",label:"remote"}]);
+});
+test("group membership versus member deletion and group deletion versus membership change fail closed",()=>{
+ const base=[{id:"member-a",groupId:"group-a"},{id:"member-b",groupId:"group-a"}];
+ const localGroup=[{id:"member-a",groupId:"group-a"},{id:"member-b",groupId:"group-b"}];
+ const remoteDelete=[{id:"member-a",groupId:"group-a"}];
+ const memberDeleted=rebaseBoardObjects(base,localGroup,remoteDelete);
+ assert.ok(memberDeleted.conflicts.includes("member-b:update-vs-delete"));
+ assert.deepEqual(memberDeleted.objects,remoteDelete);
+ const localUngroup=[{id:"member-a"},{id:"member-b"}];
+ const remoteMembership=[{id:"member-a",groupId:"group-a"},{id:"member-b",groupId:"group-b"}];
+ const groupDeleted=rebaseBoardObjects(base,localUngroup,remoteMembership);
+ assert.ok(groupDeleted.conflicts.includes("member-b:groupId"));
+ assert.deepEqual(groupDeleted.objects,remoteMembership);
+});
+test("two offline devices reconnect in either order and preserve independent object edits",()=>{
+ const base=projectionFromSnapshot([{id:"pin-a",label:"A"},{id:"pin-b",label:"B"}],0,1,{ "pin-a":0,"pin-b":0 });
+ const makeAccepted=(pending,sequence)=>({...pending.operation,operation_sequence:sequence,object_revision:pending.operation.base_revision+1,accepted_at:"2026-12-12T00:00:00Z"});
+ const editA=diffBoardObjects(base.objects,[{id:"pin-a",label:"A from device A"},{id:"pin-b",label:"B"}],base.revisions,{sessionId:"s",actorId:"a",clientId:"device-a",firstClientSequence:1,boardGeneration:1,createdAt:1})[0];
+ const editB=diffBoardObjects(base.objects,[{id:"pin-a",label:"A"},{id:"pin-b",label:"B from device B"}],base.revisions,{sessionId:"s",actorId:"b",clientId:"device-b",firstClientSequence:1,boardGeneration:1,createdAt:1})[0];
+ for(const order of [[editA,editB],[editB,editA]]){
+  const accepted=order.map((item,index)=>makeAccepted(item,index+1));
+  const replay=replayBoardOperations(base,accepted);
+  assert.equal(replay.status,"complete");
+  assert.equal(replay.projection.objects.find(item=>item.id==="pin-a").label,"A from device A");
+  assert.equal(replay.projection.objects.find(item=>item.id==="pin-b").label,"B from device B");
+ });
+});
+test("owner clear generation rejects old offline operations without mutating the new empty board",()=>{
+ const oldGeneration=projectionFromSnapshot([{id:"old-pin",label:"old plan"}],3,1,{"old-pin":2});
+ const pending={created_at:1,operation:{...op(1,3,"update",{label:"offline old plan"},"old-pin"),operation_sequence:undefined,object_revision:undefined,accepted_at:undefined,base_revision:2,board_generation:1,session_id:"s",op_id:"offline-old"}};
+ const cleared=projectionFromSnapshot([],0,2,{});
+ const result=replayBoardOperations(cleared,[{...op(1,3,"update",{label:"offline old plan"},"old-pin"),board_generation:1,operation_sequence:1,op_id:"offline-old"}]);
+ assert.equal(result.status,"generation_mismatch");
+ assert.deepEqual(result.projection.objects,[]);
+ assert.equal(pending.operation.op_id,"offline-old","The local recovery item remains available for manual recovery.");
+});
+test("clear handler preserves the separate local recovery copy",async()=>{
+ const fs=await import("node:fs/promises");
+ const source=await fs.readFile(new URL("../src/components/StratMeetLiveControls.tsx",import.meta.url),"utf8");
+ const clear=source.slice(source.indexOf("const clearSharedBoard="),source.indexOf("const canEditBoard="));
+ assert.doesNotMatch(clear,/removeItem\(recoveryStorageKey\)/);
+ assert.match(clear,/removeItem\(operationStorageKey\)/);
 });
