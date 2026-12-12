@@ -43,6 +43,7 @@ export type StratMeetCounterName =
   | "shared_focus_checkpoint_restores"
   | "cursor_broadcasts_sent"
   | "cursor_broadcasts_coalesced"
+  | "object_preview_broadcasts_coalesced"
   | "cursor_broadcast_payload_bytes"
   | "cursor_stale_events_dropped";
 
