@@ -293,6 +293,29 @@ try {
   await waitForCameraChange(afterPanCancel,"Reusing a pointer ID after cancellation must start from a fresh pan baseline.");
   await dispatchStagePointer("pointerup",801,{x:lifecycleOrigin.x-22,y:lifecycleOrigin.y-12});
 
+  // Space+primary pan cancellation must clear its pointer baseline.
+  await desktop.mouse.move(lifecycleOrigin.x,lifecycleOrigin.y);
+  await desktop.keyboard.down("Space");
+  const beforeSpaceCancel=await lifecycleStage.getAttribute("style");
+  await dispatchStagePointer("pointerdown",807,lifecycleOrigin,0);
+  await dispatchStagePointer("pointermove",807,{x:lifecycleOrigin.x+24,y:lifecycleOrigin.y+16},0);
+  await waitForCameraChange(beforeSpaceCancel,"Space+primary drag did not begin a pan.");
+  await dispatchStagePointer("pointercancel",807,{x:lifecycleOrigin.x+24,y:lifecycleOrigin.y+16},0);
+  const afterSpaceCancel=await lifecycleStage.getAttribute("style");
+  await dispatchStagePointer("pointermove",807,{x:lifecycleOrigin.x+170,y:lifecycleOrigin.y+120},0);
+  assert.equal(await lifecycleStage.getAttribute("style"),afterSpaceCancel,"Pointer cancellation during Space-pan must clear the active pan baseline.");
+  await desktop.keyboard.up("Space");
+
+  // Leaving the board without capture invalidates the pending gesture.
+  const beforePointerLeave=await lifecycleStage.getAttribute("style");
+  await dispatchStagePointer("pointerdown",808,lifecycleOrigin);
+  await dispatchStagePointer("pointermove",808,{x:lifecycleOrigin.x+22,y:lifecycleOrigin.y+14});
+  await waitForCameraChange(beforePointerLeave,"Pointer-leave regression did not establish an active pan.");
+  await dispatchStagePointer("pointerleave",808,{x:lifecycleOrigin.x+200,y:lifecycleOrigin.y+150});
+  const afterPointerLeave=await lifecycleStage.getAttribute("style");
+  await dispatchStagePointer("pointermove",808,{x:lifecycleOrigin.x+240,y:lifecycleOrigin.y+190});
+  assert.equal(await lifecycleStage.getAttribute("style"),afterPointerLeave,"Leaving the board without capture must invalidate the pending gesture.");
+
   const beforeLostCapture=await lifecycleStage.getAttribute("style");
   await dispatchStagePointer("pointerdown",802,lifecycleOrigin);
   await dispatchStagePointer("pointermove",802,{x:lifecycleOrigin.x+29,y:lifecycleOrigin.y+18});
