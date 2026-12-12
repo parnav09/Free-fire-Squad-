@@ -20,6 +20,6 @@ export function hasStratMeetFocusLongPressElapsed(startedAt:number,now:number):b
 export function getStratMeetFocusCoachStorageKey(userId:string):string {
   return `squad-os:strat-meet:focus-coach:v1:${userId}`;
 }
-export function shouldShowStratMeetFocusCoach(input:{liveMeetingActive:boolean;canEditBoard:boolean;coarsePointer:boolean;storedValue:string|null}):boolean {
-  return input.liveMeetingActive&&input.canEditBoard&&input.coarsePointer&&!input.storedValue;
+export function shouldShowStratMeetFocusCoach(input:{liveMeetingActive:boolean;hasToolAccess:boolean;coarsePointer:boolean;storedValue:string|null}):boolean {
+  return input.liveMeetingActive&&input.hasToolAccess&&input.coarsePointer&&!input.storedValue;
 }
