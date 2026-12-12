@@ -7,7 +7,7 @@ import {
   findAcceptedStratMeetOperations, loadStratMeetOperations, loadStratMeetOperationCursor, trackStratMeetPresence, type StratMeetAccessEvent, type StratMeetBoardEvent, type StratMeetEphemeralDraft, type StratMeetEphemeralEvent, type StratMeetHandoverRequest, type StratMeetOperation, type StratMeetToolAccessGrant,
   type StratMeetPresence, type StratMeetSession, type StratMeetHistoryStatus, type StratMeetFocusState,
 } from "../lib/strat-meet/realtime";
-import { applyOptimisticOperations, consolidatePendingOperations, diffBoardObjects, partitionPendingOperationsBySession, projectionFromSnapshot, readPendingOperationQueue, rebaseBoardObjects, removeAcceptedPendingOperations, replayBoardOperations, retryDelayMs, writePendingOperationQueue, type BoardObject, type BoardOperation, type PendingOperation, type Projection } from "../lib/strat-meet/operations";
+import { applyOptimisticOperations, consolidatePendingOperations, diffBoardObjects, partitionPendingOperationsBySession, projectionFromSnapshot, readPendingOperationQueue, admitPendingOperations, rebaseBoardObjects, removeAcceptedPendingOperations, replayBoardOperations, retryDelayMs, writePendingOperationQueue, type BoardObject, type BoardOperation, type PendingOperation, type Projection } from "../lib/strat-meet/operations";
 import { incrementStratMeetCounter, recordStratMeetMetric } from "../lib/strat-meet/performance";
 import "./StratMeetLiveControls.css";
 
@@ -867,9 +867,15 @@ export default function StratMeetLiveControls(props: Props) {
       if(!drafts.length)return;
       clientSequenceRef.current+=drafts.length;
       try{window.localStorage.setItem(`squad-os:strat-meet:client-seq:v1:${session.id}:${clientIdRef.current}`,String(clientSequenceRef.current));window.localStorage.setItem(recoveryStorageKey,JSON.stringify({sessionId:session.id,generation:boardGenerationRef.current,requiresManualRecovery:connection!=="online",baseAnnotations:confirmedProjectionRef.current?.objects??current.objects,annotations:target}));}catch{}
-      pendingOperationsRef.current=operationSyncBusyRef.current?[...pendingOperationsRef.current,...drafts]:consolidatePendingOperations([...pendingOperationsRef.current,...drafts]);
-      try{writePendingOperationQueue(window.localStorage,operationStorageKey,pendingOperationsRef.current);}
-      catch{setNotice("Device storage is unavailable. Keep this meeting open until pending edits sync.");}
+      const admission=admitPendingOperations(pendingOperationsRef.current,drafts,new Set(operationSyncBusyRef.current?pendingOperationsRef.current.map(item=>item.operation.op_id):[]));
+      if(!admission.accepted){
+        setOperationConflict(true);setNotice("Pending edit storage limit reached. Existing queued edits and the recovery copy are preserved; sync or recover them before making more edits.");
+        suppressAnnotationEffectRef.current=true;onAnnotationsChangeRef.current(current.objects);return;
+      }
+      const nextQueue=admission.queue;
+      try{writePendingOperationQueue(window.localStorage,operationStorageKey,nextQueue);}
+      catch{setOperationConflict(true);setNotice("Device storage could not safely save these edits. The previous queue and recovery copy are preserved; editing is paused.");suppressAnnotationEffectRef.current=true;onAnnotationsChangeRef.current(current.objects);return;}
+      pendingOperationsRef.current=nextQueue;
       try{
         const optimistic=applyOptimisticOperations(current,drafts);
         visibleProjectionRef.current=optimistic;
