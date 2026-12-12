@@ -231,7 +231,7 @@ try {
   const dispatchStagePointer=(type,id,point,button=1)=>lifecycleStage.evaluate((node,args)=>{
     node.dispatchEvent(new PointerEvent(args.type,{bubbles:true,cancelable:true,pointerId:args.id,pointerType:"mouse",button:args.button,buttons:args.type==="pointerup"||args.type==="pointercancel"||args.type==="lostpointercapture"?0:args.button===1?4:1,clientX:args.point.x,clientY:args.point.y}));
   },{type,id,point,button});
-  const waitForCameraChange=async(previous,message)=>desktop.waitForFunction(value=>document.querySelector(".strat-map-stage")?.getAttribute("style")!==value,{timeout:3000},previous).catch(()=>{throw new Error(message);});
+  const waitForCameraChange=async(previous,message)=>desktop.waitForFunction(value=>document.querySelector(".strat-map-stage")?.getAttribute("style")!==value,previous,{timeout:3000}).catch(()=>{throw new Error(message);});
   await dispatchStagePointer("pointerdown",801,lifecycleOrigin);
   await dispatchStagePointer("pointermove",801,{x:lifecycleOrigin.x+38,y:lifecycleOrigin.y+24});
   await waitForCameraChange(rapidPointerStyle,"Middle-button pan did not move before pointer-cancel regression.");
