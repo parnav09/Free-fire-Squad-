@@ -175,7 +175,7 @@ test("pinch pointer membership changes rebase the camera baseline without jumps"
  const ui=await read("../src/components/StratMeet.tsx");
  const helper=await read("../src/lib/strat-meet/camera-gestures.ts");
  assert.match(helper,/createStratMeetPinchBaseline/);
- assert.match(helper,/Math\.max\(1,Math\.hypot\(dx,dy\)\)/);
+ assert.match(helper,/Math\.max\(1,\s*Math\.hypot\(dx,\s*dy\)\)/);
  assert.match(helper,/centerX:\s*\(first\.x\s*\+\s*second\.x\)\s*\/\s*2/);
  const clear=ui.slice(ui.indexOf("const clearPointerTracking"),ui.indexOf("const cancelPointerGestures"));
  assert.match(clear,/pointersRef\.current\.delete\(pointerId\)/);
