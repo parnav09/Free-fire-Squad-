@@ -142,7 +142,7 @@ for (const [name, engine] of engines) {
     await page.mouse.up({ button: "middle" });
     const middleCamera=await camera();
     const middleTrace=await page.evaluate(()=>window.__stratMeetMiddleButtonTrace);
-    assert.notEqual(middleCamera, zoomed, name + ": middle-button drag must pan at enlarged zoom. Trace: "+JSON.stringify(middleTrace));
+    assert.notEqual(middleCamera, zoomed, name + ": middle-button drag must pan at enlarged zoom. Delta: "+JSON.stringify(firstPanDelta)+" Trace: "+JSON.stringify(middleTrace));
 
     const beforeTrackpadPan=await camera();
     point=await center();
