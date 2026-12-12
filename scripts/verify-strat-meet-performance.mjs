@@ -42,6 +42,15 @@ test("sample retention is bounded to the most recent 512 measurements", () => {
   assert.equal(metric?.max, 600);
 });
 
+test("rolling counter event storage is bounded while lifetime totals remain exact",()=>{
+  resetStratMeetPerformanceMetrics();
+  for(let i=0;i<1100;i++)incrementStratMeetCounter("operation_conflicts");
+  const snapshot=getStratMeetPerformanceSnapshot();
+  assert.equal(snapshot.counters.operation_conflicts,1100);
+  assert.equal(snapshot.rates_per_minute.operation_conflicts,1024,
+    "The rolling rate sample retains at most 1024 events per counter.");
+});
+
 test("live board records input, server, remote, reconnect, replay and load metrics", async () => {
   const live = await readFile(new URL("../src/components/StratMeetLiveControls.tsx", import.meta.url), "utf8");
   const board = await readFile(new URL("../src/components/StratMeet.tsx", import.meta.url), "utf8");
