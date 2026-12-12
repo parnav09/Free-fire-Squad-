@@ -211,9 +211,13 @@ export interface KeyValueStorage { getItem(key:string):string|null; setItem(key:
 export const PENDING_QUEUE_LIMITS = Object.freeze({maxOperations:500,maxSerializedBytes:2*1024*1024});
 export class PendingQueueCapacityError extends Error {
   readonly code="pending_queue_capacity_exceeded";
-  constructor(readonly operationCount:number,readonly serializedBytes:number){
+  readonly operationCount:number;
+  readonly serializedBytes:number;
+  constructor(operationCount:number,serializedBytes:number){
     super(`Pending edit queue is full (${operationCount} operations, ${serializedBytes} bytes). Existing edits were preserved; sync or export recovery before continuing.`);
     this.name="PendingQueueCapacityError";
+    this.operationCount=operationCount;
+    this.serializedBytes=serializedBytes;
   }
 }
 export function pendingQueueSize(queue:PendingOperation[]):{operationCount:number;serializedBytes:number}{
