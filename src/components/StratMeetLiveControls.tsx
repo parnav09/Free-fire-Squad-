@@ -426,6 +426,7 @@ export default function StratMeetLiveControls(props: Props) {
         const hasStalePending=pendingOperationsRef.current.some(item=>item.operation.board_generation!==generation);
         if(hasStalePending){
           operationConflictRef.current=true;setOperationConflict(true);setOperationReady(false);
+          try{window.localStorage.setItem(recoveryStorageKey,JSON.stringify({sessionId,generation:boardGenerationRef.current,requiresManualRecovery:true,baseAnnotations:confirmed.objects,annotations:annotationsRef.current}));}catch{}
           setNotice("Board generation changed. Old-generation edits remain in local recovery and were not applied. Manual recovery is required before editing.");
         }
         confirmedProjectionRef.current=confirmed;boardGenerationRef.current=generation;checkpointSequenceRef.current=checkpoint;
@@ -449,10 +450,10 @@ export default function StratMeetLiveControls(props: Props) {
       }finally{syncing=false;}
     };
     const drain=async()=>{
-      if(operationSyncBusyRef.current||disposed||!hydratedOnce||!confirmedProjectionRef.current||!boardEditAllowedRef.current)return;
+      if(operationSyncBusyRef.current||disposed||!hydratedOnce||!confirmedProjectionRef.current||!boardEditAllowedRef.current||operationConflictRef.current)return;
       operationSyncBusyRef.current=true;
       try{
-        while(pendingOperationsRef.current.length&&!disposed&&boardEditAllowedRef.current){
+        while(pendingOperationsRef.current.length&&!disposed&&boardEditAllowedRef.current&&!operationConflictRef.current){
           const firstClientId=pendingOperationsRef.current.find(row=>row.operation.board_generation===boardGenerationRef.current)?.operation.client_id;
           const batchItems=pendingOperationsRef.current
             .filter(row=>row.operation.board_generation===boardGenerationRef.current&&row.operation.client_id===firstClientId)
@@ -510,7 +511,7 @@ export default function StratMeetLiveControls(props: Props) {
                 const localAnnotations=annotationsRef.current;
                 queuedSnapshotRef.current=localAnnotations;
                 try{window.localStorage.setItem(recoveryStorageKey,JSON.stringify({
-                  sessionId,generation:boardGenerationRef.current,
+                  sessionId,generation:boardGenerationRef.current,requiresManualRecovery:true,
                   baseAnnotations:confirmedProjectionRef.current?.objects??[],
                   annotations:localAnnotations,
                 }));}catch{}
@@ -593,7 +594,7 @@ export default function StratMeetLiveControls(props: Props) {
         if(hasLocalWork){
           queuedSnapshotRef.current=localAnnotations;
           try{window.localStorage.setItem(recoveryStorageKey,JSON.stringify({
-            sessionId,generation:boardGenerationRef.current,
+            sessionId,generation:boardGenerationRef.current,requiresManualRecovery:true,
             baseAnnotations:confirmedObjects??[],
             annotations:localAnnotations,
           }));}catch{}
@@ -734,6 +735,13 @@ export default function StratMeetLiveControls(props: Props) {
       const clientKey=`squad-os:strat-meet:client:v1:${teamId}:${userId}`;
       clientIdRef.current=window.localStorage.getItem(clientKey)??crypto.randomUUID();window.localStorage.setItem(clientKey,clientIdRef.current);
       const currentQueue=readPendingOperationQueue(window.localStorage,operationStorageKey);
+      const savedRecoveryRaw=window.localStorage.getItem(recoveryStorageKey);
+      const savedRecovery=savedRecoveryRaw?JSON.parse(savedRecoveryRaw):null;
+      if(savedRecovery?.sessionId===sessionId&&savedRecovery?.requiresManualRecovery===true&&Array.isArray(savedRecovery.annotations)){
+        queuedSnapshotRef.current=savedRecovery.annotations;
+        operationConflictRef.current=true;setOperationConflict(true);setOperationReady(false);
+        setNotice("Recovered edits need your review. They will not be submitted automatically, even if Tool Access is restored.");
+      }
       const legacyQueue=readPendingOperationQueue(window.localStorage,legacyOperationStorageKey);
       const {current:migrated,otherSessions}=partitionPendingOperationsBySession(legacyQueue,sessionId);
       const uniqueQueue=new Map([...currentQueue,...migrated].map(item=>[item.operation.op_id,item]));
@@ -1019,7 +1027,7 @@ export default function StratMeetLiveControls(props: Props) {
       window.localStorage.setItem(`squad-os:strat-meet:client-seq:v1:${session.id}:${clientIdRef.current}`,String(clientSequenceRef.current));
       if(drafts.length)writePendingOperationQueue(window.localStorage,operationStorageKey,drafts);
       else window.localStorage.removeItem(operationStorageKey);
-      window.localStorage.setItem(recoveryStorageKey,JSON.stringify({sessionId:session.id,generation:confirmed.generation,baseAnnotations:confirmed.objects,annotations:result.objects}));
+      window.localStorage.setItem(recoveryStorageKey,JSON.stringify({sessionId:session.id,generation:confirmed.generation,requiresManualRecovery:false,baseAnnotations:confirmed.objects,annotations:result.objects}));
     }catch{setNotice("Device storage is unavailable. Keep this meeting open while recovery syncs.");return;}
     pendingOperationsRef.current=drafts;
     visibleProjectionRef.current=applyOptimisticOperations(confirmed,drafts);
