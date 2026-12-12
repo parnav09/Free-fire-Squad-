@@ -393,7 +393,7 @@ export default function StratMeet({ teamId, userId, members, canEdit, isOwner, a
   },[liveMeetingActive,canEditCanvas,tool,cancelFocusPress]);
   useEffect(()=>()=>{cancelFocusPress();if(focusCoachTimerRef.current!==undefined)window.clearTimeout(focusCoachTimerRef.current);},[cancelFocusPress]);
 
-  const [drag, setDrag] = useState<{ id: string; pointerId: number } | null>(null);
+  const [, setDrag] = useState<{ id: string; pointerId: number } | null>(null);
   const [boardGestureActive,setBoardGestureActive]=useState(false);
 
   const vertexDragRef=useRef<{pointerId:number;objectId:string;vertexIndex:number;before:Annotation[];moved:boolean}|null>(null);
