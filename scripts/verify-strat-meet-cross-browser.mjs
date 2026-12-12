@@ -35,6 +35,33 @@ for (const [name, engine] of engines) {
     };
     const camera = () => stage.getAttribute("style");
 
+    const cursorStyle = await stage.evaluate(node => {
+      const pointer=document.createElement("div");
+      pointer.className="strat-live-pointer strat-live-pointer-cursor";
+      pointer.style.left="25%";pointer.style.top="40%";
+      const label=document.createElement("span");label.className="strat-live-pointer-name";label.textContent="P1 · Oscar";
+      pointer.append(label);node.append(pointer);
+      const style=getComputedStyle(pointer);
+      const result={transitionProperty:style.transitionProperty,transitionDuration:style.transitionDuration,label:label.textContent};
+      pointer.style.left="30%";pointer.style.top="45%";
+      const updated={left:pointer.style.left,top:pointer.style.top};
+      pointer.remove();return {...result,...updated};
+    });
+    assert.match(cursorStyle.transitionProperty,/left/ ,name+": remote cursor must interpolate horizontal position.");
+    assert.match(cursorStyle.transitionProperty,/top/,name+": remote cursor must interpolate vertical position.");
+    assert.match(cursorStyle.transitionDuration,/0\.07s/,name+": remote cursor interpolation remains bounded at 70ms.");
+    assert.equal(cursorStyle.label,"P1 · Oscar",name+": remote cursor exposes participant label.");
+    assert.equal(cursorStyle.left,"30%");
+    assert.equal(cursorStyle.top,"45%");
+    await page.emulateMedia({reducedMotion:"reduce"});
+    const reducedCursorMotion=await stage.evaluate(node=>{
+      const pointer=document.createElement("div");pointer.className="strat-live-pointer strat-live-pointer-cursor";node.append(pointer);
+      const style=getComputedStyle(pointer);const result={transition:style.transitionProperty,animation: getComputedStyle(pointer,"::before").animationName};pointer.remove();return result;
+    });
+    assert.equal(reducedCursorMotion.transition,"none",name+": reduced-motion disables cursor interpolation.");
+    assert.equal(reducedCursorMotion.animation,"none",name+": reduced-motion disables cursor attention animation.");
+    await page.emulateMedia({reducedMotion:"no-preference"});
+
     const initial = await camera();
     let point = await center();
     await page.mouse.click(point.x, point.y);

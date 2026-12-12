@@ -102,6 +102,7 @@ for(const bad of [
  {...makeEvent("user-a","cursor"),x:1.2},
  {...makeEvent("user-a","cursor"),sent_at:"not-a-date"},
  {...makeEvent("user-a","cursor"),expires_at:new Date(Date.now()-1).toISOString()},
+ {...makeEvent("user-a","cursor",.5,.5,Date.now()-1700),expires_at:new Date(Date.now()+50).toISOString()},
  {...makeEvent("user-a","cursor"),event_type:"focus"},
  {...makeEvent("user-a","cursor"),actor_id:"forged-user"},
  {...makeEvent("user-a","object-preview"),object_id:"x".repeat(129)},
