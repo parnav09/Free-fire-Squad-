@@ -298,6 +298,8 @@ test("Session 1 Tool Access refreshes every connected controller and revalidates
   assert.match(live, /requestId===toolAccessRefreshSequenceRef\.current\)setToolAccessGrants\(rows\)/);
   assert.match(live, /Permission could not be verified\. Editing and pending-operation replay are paused/);
   assert.match(live, /const allowed=await refreshOwnBoardPermission\(\)/);
+  assert.match(live, /message\.includes\("board_edit_not_authorized"\)\|\|message\.includes\("meeting_not_active"\)/);
+  assert.match(live, /boardEditAllowedRef\.current=false;setBoardEditAllowed\(false\);\s*const localAnnotations=annotationsRef\.current/);
   assert.match(live, /if\(!allowed\|\|disposed\)return;\s*await sync\(\);\s*if\(boardEditAllowedRef\.current&&!operationConflictRef\.current\)await drain\(\)/);
   assert.match(live, /if\(status!=="online"\)\{\s*\+\+permissionRefreshSequenceRef\.current;\s*boardEditAllowedRef\.current=false/);
   assert.doesNotMatch(live, /Promise\.all\(\[refreshOwnBoardPermission\(\),refreshControllerToolAccess\(\)\]\)/);
