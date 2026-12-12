@@ -734,6 +734,7 @@ SELECT public.strat_meet_set_tool_access(current_setting('test.selected_session_
 -- Repeated grants do not create duplicate permission rows.
 SELECT public.strat_meet_set_tool_access(current_setting('test.selected_session_id')::uuid,'10000000-0000-0000-0000-000000000003'::uuid,true);
 SELECT public.strat_meet_assign_presenter(current_setting('test.selected_session_id')::uuid,'10000000-0000-0000-0000-000000000003'::uuid);
+-- Snapshot writes are board edits, not Presenter-only meeting controls; journal-backed boards use durable operations only.
 -- Owner, assigned IGL and granted editors retain durable edit authority.
 -- Once a board has entered journal mode, none may bypass its accepted journal
 -- with a full-snapshot replacement.
