@@ -406,6 +406,9 @@ try {
   await dispatchStagePointer("pointermove",806,{x:lifecycleOrigin.x+24,y:lifecycleOrigin.y+16});
   await waitForCameraChange(beforeLateImageLoad,"Image-load regression did not establish an active pan.");
   await desktop.locator('img[alt="Solara original full map"]').evaluate(node=>node.dispatchEvent(new Event("load")));
+  // React schedules the image-load camera recalculation; observe the settled
+  // geometry/camera before taking the post-load cancellation baseline.
+  await desktop.evaluate(()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve))));
   const afterLateImageLoad=await lifecycleStage.getAttribute("style");
   await dispatchStagePointer("pointermove",806,{x:lifecycleOrigin.x+180,y:lifecycleOrigin.y+120});
   assert.equal(await lifecycleStage.getAttribute("style"),afterLateImageLoad,"Map image completion must invalidate the old pointer baseline.");
