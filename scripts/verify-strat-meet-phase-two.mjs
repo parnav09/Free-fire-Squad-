@@ -328,6 +328,8 @@ test("Session 1 Tool Access refreshes every connected controller and revalidates
   assert.match(live, /savedRecovery\?\.requiresManualRecovery===true/);
   assert.match(live, /connection!==\"online\"&&offlineDraftAllowed/);
   assert.match(live, /requiresManualRecovery:connection!==\"online\"/);
+  assert.match(live, /OFFLINE · LOCAL DRAFT/);
+  assert.match(live, /offline edits · saved for recovery, not synced/);
   assert.match(live, /Offline edits are preserved for recovery\. Review and rebase them deliberately/);
   assert.match(live, /const previouslyAuthorized=boardEditAllowedRef\.current/);
   assert.match(live, /requiresManualRecovery:false/);
