@@ -163,7 +163,7 @@ export default function StratMeetLiveControls(props: Props) {
     return()=>{active=false;};
   },[session?.id,session?.map_id,mapId,isController]);
   useEffect(()=>{const timer=window.setInterval(()=>setClockNow(Date.now()),1000);return()=>window.clearInterval(timer);},[]);
-  useEffect(()=>{if(session&&!isPresenter){queuedSnapshotRef.current=null;if(commitTimerRef.current)window.clearTimeout(commitTimerRef.current);}},[session?.id,session?.current_presenter_id,isPresenter]);
+  useEffect(()=>{if(session&&!canEditBoard){queuedSnapshotRef.current=null;if(commitTimerRef.current)window.clearTimeout(commitTimerRef.current);}},[session?.id,canEditBoard]);
   useEffect(()=>{onBoardAccessStateChange(!!session,canEditBoard,!!session&&session.map_id===mapId);},[session?.id,session?.map_id,mapId,canEditBoard,onBoardAccessStateChange]);
   const canRequestPresenter=!!session && session.map_id===mapId && !isPresenter && !isController && members.some(member=>member.user_id===userId);
   const sendEphemeral=useCallback((draft:StratMeetEphemeralDraft)=>{
@@ -777,7 +777,7 @@ export default function StratMeetLiveControls(props: Props) {
   },[annotations,boardGestureActive,operationReady,readySessionId,operationConflict,session?.id,session?.map_id,mapId,canEditBoard,userId,operationStorageKey,recoveryStorageKey]);
 
   const flushSnapshot=useCallback(async()=>{
-    if(!supabase||!session||session.map_id!==mapId||!isPresenter||!hydrated||operationReady||operationConflict||commitBusyRef.current)return;
+    if(!supabase||!session||session.map_id!==mapId||!canEditBoard||connection!=="online"||!hydrated||operationReady||operationConflict||commitBusyRef.current)return;
     const next=queuedSnapshotRef.current;
     if(!next)return;
     queuedSnapshotRef.current=null;commitBusyRef.current=true;
@@ -810,7 +810,7 @@ export default function StratMeetLiveControls(props: Props) {
       commitBusyRef.current=false;
       if(retryQueued&&queuedSnapshotRef.current)void flushSnapshot();
     }
-  },[session?.id,session?.map_id,mapId,isPresenter,hydrated,operationReady,operationConflict,userId,connection,onAnnotationsChange]);
+  },[session?.id,session?.map_id,mapId,canEditBoard,hydrated,operationReady,operationConflict,userId,connection,onAnnotationsChange]);
 
   activeFocusSessionRef.current=session?.id??"";
   const publishEphemeralRef=useRef(publishEphemeral);
