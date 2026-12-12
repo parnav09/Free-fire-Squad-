@@ -278,6 +278,7 @@ test("focus gesture lifecycle cancels pending presses on tool changes, orientati
 test("Session 1 Tool Access refreshes every connected controller and revalidates on reconnect", async () => {
   const live = await read("../src/components/StratMeetLiveControls.tsx");
   const migration = await read("../supabase/migrations/20261212014000_strat_meet_snapshot_permission_guard.sql");
+  const idempotentMigration = await read("../supabase/migrations/20261212015000_strat_meet_idempotent_tool_access.sql");
   const database = await read("../scripts/verify-strat-meet-phase-two-db.sql");
   const concurrency = await read("../scripts/verify-strat-meet-operation-concurrency.sh");
   assert.match(live, /const refreshOwnBoardPermission=async\(\)=>/);
@@ -291,6 +292,8 @@ test("Session 1 Tool Access refreshes every connected controller and revalidates
   assert.match(live, /role=\"status\" aria-live=\"polite\"/);
   assert.match(migration, /not public\.strat_meet_can_edit_board\(p_session_id\)/);
   assert.match(migration, /strat_meet_sync_active_session_igl/);
+  assert.match(migration, /strat_meet_revoke_inactive_member_tool_access/);
+  assert.match(idempotentMigration, /on conflict\(session_id,user_id\) do nothing/);
   assert.match(database, /revoked Presenter unexpectedly committed a stale legacy snapshot/);
   assert.match(database, /Assigned IGL grant did not authorize the player/);
   assert.match(database, /Previous IGL retained authority after reassignment/);
