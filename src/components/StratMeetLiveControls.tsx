@@ -20,7 +20,7 @@ type Props = {
   isOwner: boolean;
   assignedIglId: string | null;
   canPresent: boolean;
-  onBoardAccessStateChange: (active: boolean, editor: boolean, mapMatches: boolean) => void;
+  onBoardAccessStateChange: (active: boolean, editor: boolean, mapMatches: boolean, sessionId:string|null) => void;
   onEphemeralEventsChange: (events:StratMeetEphemeralEvent[])=>void;
   onRegisterEphemeralPublisher: (publish:(event:StratMeetEphemeralDraft)=>void)=>void;
   onRegisterSharedFocusPublisher:(publish:((region:{x:number;y:number;width:number;height:number})=>void)|null)=>void;
@@ -191,7 +191,7 @@ export default function StratMeetLiveControls(props: Props) {
       }
     }
   },[session?.id,canEditBoard,recoveryStorageKey]);
-  useEffect(()=>{onBoardAccessStateChange(!!session,canEditBoard,!!session&&session.map_id===mapId);},[session?.id,session?.map_id,mapId,canEditBoard,onBoardAccessStateChange]);
+  useEffect(()=>{onBoardAccessStateChange(!!session,canEditBoard,!!session&&session.map_id===mapId,session?.id??null);},[session?.id,session?.map_id,mapId,canEditBoard,onBoardAccessStateChange]);
   const canRequestPresenter=!!session && session.map_id===mapId && !isPresenter && !isController && members.some(member=>member.user_id===userId);
   const sendEphemeral=useCallback((draft:StratMeetEphemeralDraft)=>{
     const channel=channelRef.current;
