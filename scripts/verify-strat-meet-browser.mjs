@@ -88,6 +88,10 @@ try {
     return {x:(x-bounds.left-bounds.width/2)/matrix.a,y:(y-bounds.top-bounds.height/2)/matrix.a};
   },zoomAnchor);
   const anchorBefore=await mapPointAtAnchor();
+  const anchorBeforeCamera=await desktop.locator(".strat-map-stage").evaluate(node=>{
+    const rect=node.getBoundingClientRect(),matrix=new DOMMatrixReadOnly(getComputedStyle(node).transform),viewport=node.parentElement,view=viewport.getBoundingClientRect();
+    return {zoom:matrix.a,tx:matrix.e,ty:matrix.f,stageCenter:{x:rect.left+rect.width/2,y:rect.top+rect.height/2},viewportCenter:{x:view.left+viewport.clientLeft+viewport.clientWidth/2,y:view.top+viewport.clientTop+viewport.clientHeight/2},client:{width:viewport.clientWidth,height:viewport.clientHeight}};
+  });
   await desktop.keyboard.down("Control");
   await desktop.mouse.move(zoomAnchor.x,zoomAnchor.y);
   await desktop.mouse.wheel(0,-360);
@@ -96,7 +100,11 @@ try {
   const wheelZoom = Number((await desktop.locator(".strat-canvas-toolbar strong").textContent()).replace("%", "")) / 100;
   assert.ok(wheelZoom > 1.2, "Ctrl+wheel must zoom smoothly beyond the button's first step.");
   const anchorAfter=await mapPointAtAnchor();
-  assert.ok(Math.abs(anchorAfter.x-anchorBefore.x)<1.5&&Math.abs(anchorAfter.y-anchorBefore.y)<1.5,"Ctrl+wheel zoom must preserve the map point under the pointer. Before: "+JSON.stringify(anchorBefore)+" after: "+JSON.stringify(anchorAfter));
+  const anchorAfterCamera=await desktop.locator(".strat-map-stage").evaluate(node=>{
+    const rect=node.getBoundingClientRect(),matrix=new DOMMatrixReadOnly(getComputedStyle(node).transform),viewport=node.parentElement,view=viewport.getBoundingClientRect();
+    return {zoom:matrix.a,tx:matrix.e,ty:matrix.f,stageCenter:{x:rect.left+rect.width/2,y:rect.top+rect.height/2},viewportCenter:{x:view.left+viewport.clientLeft+viewport.clientWidth/2,y:view.top+viewport.clientTop+viewport.clientHeight/2},client:{width:viewport.clientWidth,height:viewport.clientHeight}};
+  });
+  assert.ok(Math.abs(anchorAfter.x-anchorBefore.x)<1.5&&Math.abs(anchorAfter.y-anchorBefore.y)<1.5,"Ctrl+wheel zoom must preserve the map point under the pointer. Before: "+JSON.stringify({point:anchorBefore,camera:anchorBeforeCamera})+" after: "+JSON.stringify({point:anchorAfter,camera:anchorAfterCamera})+" anchor: "+JSON.stringify(zoomAnchor));
   await desktop.locator(".strat-canvas-toolbar button").filter({ hasText: "Fit" }).click();
 
   // Crosshair-only movement is presence traffic, never a camera gesture.
