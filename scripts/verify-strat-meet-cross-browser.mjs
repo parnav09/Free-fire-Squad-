@@ -51,6 +51,13 @@ for (const [name, engine] of engines) {
     await page.mouse.up({ button: "middle" });
     assert.notEqual(await camera(), zoomed, name + ": middle-button drag must pan at enlarged zoom.");
 
+    const beforeTrackpadPan=await camera();
+    point=await center();
+    await page.mouse.move(point.x,point.y);
+    await page.mouse.wheel(24,32);
+    await page.waitForFunction(previous=>document.querySelector(".strat-map-stage")?.getAttribute("style")!==previous,beforeTrackpadPan);
+    assert.notEqual(await camera(),beforeTrackpadPan,name+": horizontal and vertical trackpad deltas must translate the enlarged map.");
+
     await fit.click();
     await zoomIn.click();
     const beforeSpace = await camera();
