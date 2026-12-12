@@ -423,7 +423,7 @@ test("authorized editor focus previews drive follower framing without self-follo
  assert.doesNotMatch(live,/event\.actor_id===session\?\.current_presenter_id/);
  assert.match(live,/event\.actor_id===userId\|\|event\.session_id!==sessionId/);
  assert.match(live,/acceptStratMeetSharedFocusPreview\(event,lastRemoteFocusAtRef\.current,lastRemoteFocusSequenceRef\.current\)/);
- assert.match(live,/onFollowFocus\(region,event\.intent==="settled-camera"\?"settled-camera":"gesture"\)/);
+ assert.match(live,/onFollowFocus\(accepted\.region,event\.intent==="settled-camera"\?"settled-camera":"gesture"\)/);
  assert.match(live,/metadata\.focus_state\?\.actor_id!==userId/);
  assert.match(policy,/board_preview/);
  assert.match(policy,/public\.strat_meet_can_edit_board/);
