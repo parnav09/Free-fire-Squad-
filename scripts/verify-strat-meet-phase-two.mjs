@@ -290,7 +290,7 @@ test("focus gesture lifecycle cancels pending presses on tool changes, orientati
   assert.match(boardFocusLifecycle,/onPointerCancel=\{\(event\)\s*=>\s*\{/);
   assert.match(boardFocusLifecycle,/onLostPointerCapture=\{\(event\)\s*=>\s*\{/);
   assert.match(boardFocusLifecycle,/pointersRef\.current\.size!==1/);
-  assert.match(boardFocusLifecycle,/onPointerDownCapture=\{\(event\)=>\{\s*const pending=focusPressStartRef\.current;\s*if\(event\.pointerType==="touch"&&pending&&pending\.pointerId!==event\.pointerId\)cancelFocusPress\(\)/);
+  assert.match(boardFocusLifecycle,/onPointerDownCapture=\{\(event\)=>\{\s*const pending=focusPressStartRef\.current;\s*if\(event\.pointerType==="touch"&&pending&&pending\.pointerId!==event\.pointerId\)\{cancelFocusPress\(\);touchTapRef\.current=null;\}/);
   assert.match(boardFocusLifecycle,/publishFocusMarker\(pending\)/);
   assert.match(boardFocusLifecycle,/startedAt:event\.timeStamp/);
   assert.match(boardFocusLifecycle,/hasStratMeetFocusLongPressElapsed\(pending\.startedAt,event\.timeStamp\)/);
