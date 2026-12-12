@@ -73,6 +73,8 @@ for (const [name, engine] of engines) {
     assert.equal(typeof capturedPointerId,"number",name+": browser pointer ID must be observable for capture recovery.");
     assert.equal(await stage.evaluate((node,id)=>node.hasPointerCapture(id),capturedPointerId),true,name+": middle-button pan must establish native pointer capture.");
     await stage.evaluate((node,id)=>node.releasePointerCapture(id),capturedPointerId);
+    // Force the UA to process the pending capture override before waiting.
+    await page.mouse.move(point.x+30,point.y+18);
     await page.waitForFunction(()=>window.__stratMeetCrossBrowserLostCapture?.isTrusted===true);
     assert.equal(await page.evaluate(()=>window.__stratMeetCrossBrowserLostCapture.pointerId),capturedPointerId,name+": native lostpointercapture must match the active pointer.");
     await page.mouse.up({button:"middle"});
