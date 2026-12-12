@@ -505,6 +505,7 @@ try {
   await desktop.mouse.down({button:"middle"});
   await desktop.mouse.move(escapeBox.x+escapeBox.width/2+20,escapeBox.y+escapeBox.height/2+12,{steps:2});
   await waitForCameraChange(beforeEscapePan,"Escape regression did not establish an active middle-button pan.");
+  await desktop.locator(".strat-map-viewport").focus();
   await desktop.keyboard.press("Escape");
   const afterEscapePan=await stage.getAttribute("style");
   await desktop.mouse.move(escapeBox.x+escapeBox.width/2+100,escapeBox.y+escapeBox.height/2+90);
