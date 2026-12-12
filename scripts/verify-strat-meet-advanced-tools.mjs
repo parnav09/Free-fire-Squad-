@@ -648,7 +648,7 @@ test("drawing and eraser input are bounded, previews are visible, and polygon ed
  const css=await read("../src/components/StratMeet.css");
  const engine=await read("../src/lib/strat-meet/advanced-engine.ts");
  assert.match(ui,/drawPointsRef\.current\.length<2048/);
- assert.match(ui,/simplifyStrokePoints\(drawPointsRef\.current,.0012,100\)/);
+ assert.match(ui,/simplifyStrokePoints\(rawPoints,.0012,100\)/);
  assert.match(ui,/eraserPointsRef\.current\.length<512/);
  assert.match(ui,/simplifyStrokePoints\(eraserPointsRef\.current,.001,100\)/);
  assert.match(ui,/path\.length<100\)path\.push\(point\);else path\[path\.length-1\]=point/);
@@ -670,7 +670,7 @@ test("lasso eraser removes intersecting drawing strokes only and cancels safely"
  const css=await read("../src/components/StratMeet.css");
  assert.match(ui,/const \[eraserMode,setEraserMode\]=useState<"stroke"\|"lasso">\("stroke"\)/);
  assert.match(ui,/value=\{eraserMode\} onChange=\{event=>setEraserMode/);
- assert.match(ui,/if\(eraserMode==="lasso"\)\{const validation=validatePolygonGeometry\(path,100\);if\(validation.valid\)/);
+ assert.match(ui,/const lassoPath=path\.length>3[^;]+;const validation=validatePolygonGeometry\(lassoPath,100\);if\(validation.valid\)/);
  assert.match(ui,/item=>item\.kind!=="draw"\|\|item\.locked\|\|!annotationIntersectsSelection\(item,path\)/);
  assert.match(ui,/tactical objects were protected/);
  assert.match(ui,/eraserPointsRef\.current=\[\];setSelectionLasso\(\[\]\)/);
