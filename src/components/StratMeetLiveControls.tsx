@@ -1030,7 +1030,11 @@ export default function StratMeetLiveControls(props: Props) {
     try{
       await setStratMeetToolAccess(supabase,session.id,targetUserId,grant);
       let rosterRefreshed=true;
-      try{await refreshControllerToolAccess();}catch{rosterRefreshed=false;}
+      try{
+        const requestId=++toolAccessRefreshSequenceRef.current;
+        const rows=await listStratMeetToolAccess(supabase,session.id);
+        if(requestId===toolAccessRefreshSequenceRef.current)setToolAccessGrants(rows);
+      }catch{rosterRefreshed=false;}
       let liveNotified=true;
       if(channelRef.current)try{await broadcastStratMeetAccessChange(channelRef.current,{session_id:session.id,actor_id:userId,user_id:targetUserId,granted:grant,sent_at:new Date().toISOString()});}catch{liveNotified=false;}
       if(!rosterRefreshed)setNotice("Permission saved, but the access list could not be refreshed. It will retry automatically.");
