@@ -293,6 +293,8 @@ test("Session 1 Tool Access refreshes every connected controller and revalidates
   assert.match(live, /Permission saved, but the live notification could not be delivered/);
   assert.match(live, /permissionRefreshSequenceRef=useRef\(0\)/);
   assert.match(live, /requestId!==permissionRefreshSequenceRef\.current/);
+  assert.match(live, /toolAccessRefreshSequenceRef=useRef\(0\)/);
+  assert.match(live, /requestId===toolAccessRefreshSequenceRef\.current\)setToolAccessGrants\(rows\)/);
   assert.match(live, /Permission could not be verified\. Editing and pending-operation replay are paused/);
   assert.match(live, /const allowed=await refreshOwnBoardPermission\(\)/);
   assert.match(live, /if\(!allowed\|\|disposed\)return;\s*await sync\(\);\s*if\(boardEditAllowedRef\.current&&!operationConflictRef\.current\)await drain\(\)/);
@@ -313,6 +315,8 @@ test("Session 1 Tool Access refreshes every connected controller and revalidates
   assert.match(live, /if\(session&&!canEditBoard\)/);
   assert.match(live, /session\.map_id!==mapId\|\|!canEditBoard\|\|connection!=="online"/);
   assert.match(live, /annotations:queuedSnapshotRef\.current/);
+  assert.match(live, /unsynced local edits · not on shared board/);
+  assert.match(live, /Unsent snapshot edits · saved locally, not synced/);
   assert.doesNotMatch(live, /if\(session&&!canEditBoard\)\{queuedSnapshotRef\.current=null/);
   assert.match(live, /queuedSnapshotRef\.current&&canEditBoard\)void flushSnapshot\(\)/);
   assert.match(database, /Snapshot writes are board edits, not Presenter-only meeting controls/);
