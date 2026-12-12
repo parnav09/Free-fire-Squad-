@@ -149,6 +149,10 @@ export default function StratMeetLiveControls(props: Props) {
     if(!supabase||!session||session.map_id!==mapId){boardEditAllowedRef.current=false;setBoardEditAllowed(false);setToolAccessGrants([]);return;}
     let active=true;
     const client=supabase,sessionId=session.id;
+    // A new meeting/session starts fail-closed; a previous session's cached grant
+    // must never authorize queue replay in this one.
+    ++permissionRefreshSequenceRef.current;
+    boardEditAllowedRef.current=false;setBoardEditAllowed(false);setOperationReady(false);
     const permissionRequestId=++permissionRefreshSequenceRef.current;
     void canEditStratMeetBoard(client,sessionId).then(allowed=>{
       if(active&&permissionRequestId===permissionRefreshSequenceRef.current){boardEditAllowedRef.current=allowed;setBoardEditAllowed(allowed);if(!allowed)setOperationReady(false);}
@@ -541,7 +545,15 @@ export default function StratMeetLiveControls(props: Props) {
     const refreshOwnBoardPermission=async()=>{
       const requestId=++permissionRefreshSequenceRef.current;
       const wasAllowed=boardEditAllowedRef.current;
-      const allowed=await canEditStratMeetBoard(client,sessionId);
+      let allowed=false;
+      try{allowed=await canEditStratMeetBoard(client,sessionId);}
+      catch(error){
+        if(!disposed&&requestId===permissionRefreshSequenceRef.current){
+          boardEditAllowedRef.current=false;setBoardEditAllowed(false);setOperationReady(false);
+          setNotice("Permission could not be verified. Editing and pending-operation replay are paused; local work remains preserved.");
+        }
+        return false;
+      }
       if(disposed||requestId!==permissionRefreshSequenceRef.current)return false;
       boardEditAllowedRef.current=allowed;
       setBoardEditAllowed(allowed);
