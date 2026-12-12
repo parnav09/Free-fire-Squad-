@@ -75,6 +75,7 @@ export type StratMeetOperation = {
   object_revision: number;
   payload: Record<string, unknown>;
   accepted_at: string;
+  client_created_at: string;
 };
 
 export type StratMeetOperationEvent = {
@@ -367,7 +368,7 @@ export async function findAcceptedStratMeetOperations(
     const ids=operationIds.slice(offset,offset+100);
     if(!ids.length)continue;
     const {data,error}=await client.from("strat_meet_operations")
-      .select("session_id,operation_sequence,op_id,actor_id,client_id,client_sequence,board_generation,schema_version,operation_type,object_id,object_revision,payload,accepted_at")
+      .select("session_id,operation_sequence,op_id,actor_id,client_id,client_sequence,board_generation,schema_version,operation_type,object_id,object_revision,payload,accepted_at,client_created_at")
       .eq("session_id",sessionId).in("op_id",ids);
     if(error)throw new Error(error.message);
     found.push(...((data??[]) as StratMeetOperation[]));
