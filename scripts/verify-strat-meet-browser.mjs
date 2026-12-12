@@ -472,11 +472,7 @@ try {
   await desktop.mouse.move(releaseBox.x+releaseBox.width/2+34,releaseBox.y+releaseBox.height/2+24,{steps:2});
   await desktop.mouse.up();
   const afterSpaceRelease=await stage.getAttribute("style");
-  await desktop.mouse.move(releaseBox.x+releaseBox.width/2,releaseBox.y+releaseBox.height/2);
-  await desktop.mouse.down();
-  await desktop.mouse.move(releaseBox.x+releaseBox.width/2+28,releaseBox.y+releaseBox.height/2+18,{steps:2});
-  await desktop.mouse.up();
-  assert.equal(await stage.getAttribute("style"),afterSpaceRelease,"A primary drag after Space release must not inherit Space-pan mode.");
+  assert.notEqual(afterSpaceRelease,beforeSpaceRelease,"The active Space-pan gesture must remain valid until its pointer is released.");
 
   // Losing window focus while Space is held must cancel the gesture and clear
   // the modifier; the captured pointer may still deliver moves, but cannot pan.
@@ -529,6 +525,18 @@ try {
   await desktop.mouse.up();
   const pinAfter = await pinMarker.boundingBox();
   assert.ok(pinAfter && (Math.abs(pinAfter.x - pinBefore.x) > 15 || Math.abs(pinAfter.y - pinBefore.y) > 10), "A selected pin must be draggable to a new map position.");
+
+  // After Space keyup, a normal primary drag on a selected object must move the
+  // object rather than being misclassified as a camera pan.
+  const cameraBeforePlainDrag=await stage.getAttribute("style");
+  const pinBeforePlainDrag=await pinMarker.boundingBox();assert.ok(pinBeforePlainDrag);
+  await desktop.mouse.move(pinBeforePlainDrag.x+pinBeforePlainDrag.width/2,pinBeforePlainDrag.y+pinBeforePlainDrag.height/2);
+  await desktop.mouse.down();
+  await desktop.mouse.move(pinBeforePlainDrag.x+pinBeforePlainDrag.width/2+22,pinBeforePlainDrag.y+pinBeforePlainDrag.height/2+16,{steps:2});
+  await desktop.mouse.up();
+  const pinAfterPlainDrag=await pinMarker.boundingBox();
+  assert.equal(await stage.getAttribute("style"),cameraBeforePlainDrag,"A released Space modifier must not turn a normal object drag into camera pan.");
+  assert.ok(pinAfterPlainDrag&&Math.abs(pinAfterPlainDrag.x-pinBeforePlainDrag.x)>10,"The ordinary primary drag must remain an annotation edit after Space is released.");
 
   // A cancelled annotation drag is an abort, not a successful pointer-up.
   const cancelStart=await pinMarker.boundingBox();
