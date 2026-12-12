@@ -379,13 +379,13 @@ SELECT public.strat_meet_append_operation_v2(
   '30000000-0000-0000-0000-000000000010'::uuid,
   '40000000-0000-0000-0000-000000000010'::uuid,
   1, 1, 0, 'create', 'revision-pin',
-  '{"id":"revision-pin","kind":"pin","x":0.1,"y":0.2,"label":"START"}'::jsonb
+  '{"id":"revision-pin","kind":"pin","x":0.1,"y":0.2,"label":"START","groupId":"group-1"}'::jsonb
 );
 SELECT public.strat_meet_append_operation_v2(
   current_setting('test.selected_session_id')::uuid,
   '30000000-0000-0000-0000-000000000011'::uuid,
   '40000000-0000-0000-0000-000000000010'::uuid,
-  2, 1, 1, 'update', 'revision-pin', '{"label":"UPDATED"}'::jsonb
+  2, 1, 1, 'update', 'revision-pin', '{"label":"UPDATED","__unset":["groupId"]}'::jsonb
 );
 DO $verify$
 BEGIN
@@ -408,6 +408,9 @@ BEGIN
   ORDER BY o.operation_sequence DESC LIMIT 1;
   IF v_revision<>2 OR v_label<>'UPDATED' THEN
     RAISE EXCEPTION 'per-object revision did not advance deterministically';
+  END IF;
+  IF NOT EXISTS(SELECT 1 FROM public.strat_meet_operations WHERE session_id=current_setting('test.selected_session_id')::uuid AND object_id='revision-pin' AND operation_type='update' AND payload->'__unset'='["groupId"]'::jsonb) THEN
+    RAISE EXCEPTION 'server rejected or failed to journal a reversible property-unset patch';
   END IF;
 END $verify$;
 
