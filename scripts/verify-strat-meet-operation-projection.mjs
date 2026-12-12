@@ -297,11 +297,17 @@ test("two offline devices reconnect in either order and preserve independent obj
  const editA=diffBoardObjects(base.objects,[{id:"pin-a",label:"A from device A"},{id:"pin-b",label:"B"}],base.revisions,{sessionId:"s",actorId:"a",clientId:"device-a",firstClientSequence:1,boardGeneration:1,createdAt:1})[0];
  const editB=diffBoardObjects(base.objects,[{id:"pin-a",label:"A"},{id:"pin-b",label:"B from device B"}],base.revisions,{sessionId:"s",actorId:"b",clientId:"device-b",firstClientSequence:1,boardGeneration:1,createdAt:1})[0];
  for(const order of [[editA,editB],[editB,editA]]){
-  const accepted=order.map((item,index)=>makeAccepted(item,index+1));
-  const replay=replayBoardOperations(base,accepted);
-  assert.equal(replay.status,"complete");
-  assert.equal(replay.projection.objects.find(item=>item.id==="pin-a").label,"A from device A");
-  assert.equal(replay.projection.objects.find(item=>item.id==="pin-b").label,"B from device B");
+  // First offline device reconnects and is accepted by the server.
+  const firstAccepted=makeAccepted(order[0],1);
+  const firstHydration=replayBoardOperations(base,[firstAccepted]);
+  assert.equal(firstHydration.status,"complete");
+  // The second device hydrates that authoritative projection before reconciling
+  // its still-pending independent edit against the new server sequence.
+  const secondAccepted=makeAccepted(order[1],2);
+  const secondHydration=replayBoardOperations(firstHydration.projection,[secondAccepted]);
+  assert.equal(secondHydration.status,"complete");
+  assert.equal(secondHydration.projection.objects.find(item=>item.id==="pin-a").label,"A from device A");
+  assert.equal(secondHydration.projection.objects.find(item=>item.id==="pin-b").label,"B from device B");
  });
 });
 test("owner clear generation rejects old offline operations without mutating the new empty board",()=>{
