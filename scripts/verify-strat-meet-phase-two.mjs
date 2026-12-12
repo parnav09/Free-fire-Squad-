@@ -285,6 +285,7 @@ test("Session 1 Tool Access refreshes every connected controller and revalidates
   assert.match(live, /!boardEditAllowedRef\.current\)return/);
   assert.match(live, /while\(pendingOperationsRef\.current\.length&&!disposed&&boardEditAllowedRef\.current\)/);
   assert.match(live, /const refreshControllerToolAccess=async\(\)=>/);
+  assert.match(live, /setToolAccessGrants\(await listStratMeetToolAccess\(supabase,session\.id\)\)/);
   assert.match(live, /Promise\.all\(\[refreshOwnBoardPermission\(\),refreshControllerToolAccess\(\)\]\)/);
   assert.match(live, /if\(event\.user_id===userId\)void refreshOwnBoardPermission\(\)/);
   assert.match(live, /void refreshControllerToolAccess\(\)\.catch/);
