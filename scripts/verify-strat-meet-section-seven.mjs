@@ -205,6 +205,7 @@ test("quarantined queue backups trigger the rendered manual-recovery state",asyn
   assert.match(live,/key\+":overflow"/);
   assert.match(live,/key\+":needs-manual-recovery"/);
   assert.match(live,/Some saved pending edits need manual recovery/);
+  assert.match(live,/queuedSnapshotRef\.current=savedRecovery\.annotations/,"Quarantined queue data must expose the saved snapshot for explicit safe rebase.");
 });
 
 test("group membership versus group deletion conflicts are never silently rebased",async()=>{
