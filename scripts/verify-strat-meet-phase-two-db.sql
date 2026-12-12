@@ -438,6 +438,20 @@ BEGIN
     RAISE EXCEPTION 'server rejected or failed to journal a reversible property-unset patch';
   END IF;
 END $verify$;
+DO $invalid_geometry$
+BEGIN
+  BEGIN
+    PERFORM public.strat_meet_append_operation_v2(
+      current_setting('test.selected_session_id')::uuid,
+      '30000000-0000-0000-0000-000000000099'::uuid,
+      '40000000-0000-0000-0000-000000000010'::uuid,
+      4, 1, 2, 'update', 'revision-pin', '{"points":[{"x":1.5,"y":0.5}]}'::jsonb
+    );
+    RAISE EXCEPTION 'out-of-bounds geometry was accepted into the operation journal';
+  EXCEPTION WHEN invalid_parameter_value THEN
+    IF SQLERRM NOT LIKE '%board_operation_patch_invalid%' THEN RAISE; END IF;
+  END;
+END $invalid_geometry$;
 
 
 -- Distinct users can append edits to different objects; same-object stale edits conflict.
