@@ -9,6 +9,7 @@ import {
 } from "../lib/strat-meet/realtime";
 import { applyOptimisticOperations, diffBoardObjects, partitionPendingOperationsBySession, projectionFromSnapshot, readPendingOperationQueue, admitPendingOperations, rebaseBoardObjects, removeAcceptedPendingOperations, replayBoardOperations, retryDelayMs, writePendingOperationQueue, type BoardObject, type BoardOperation, type PendingOperation, type Projection } from "../lib/strat-meet/operations";
 import { incrementStratMeetCounter, recordStratMeetMetric } from "../lib/strat-meet/performance";
+import { isFreshStratMeetEphemeralEvent, pruneStratMeetEphemeralEvents, removeStratMeetEphemeralActor, retainPresentStratMeetEphemeralEvents, retainStratMeetEphemeralSession } from "../lib/strat-meet/ephemeral";
 import "./StratMeetLiveControls.css";
 
 type Member = { user_id: string; display_name: string; player_number: number | null };
@@ -275,10 +276,8 @@ export default function StratMeetLiveControls(props: Props) {
   useEffect(()=>{onEphemeralEventsChange(ephemeralEvents);},[ephemeralEvents,onEphemeralEventsChange]);
   useEffect(()=>{
     if(!session){setEphemeralEvents([]);return;}
-    const timer=window.setInterval(()=>setEphemeralEvents(current=>{
-      const now=Date.now(),next=current.filter(event=>Date.parse(event.expires_at)>now);
-      return next.length===current.length?current:next;
-    }),500);
+    setEphemeralEvents(current=>retainStratMeetEphemeralSession(current,session.id));
+    const timer=window.setInterval(()=>setEphemeralEvents(current=>pruneStratMeetEphemeralEvents(current)),250);
     return()=>window.clearInterval(timer);
   },[session?.id]);
 
@@ -679,7 +678,7 @@ export default function StratMeetLiveControls(props: Props) {
     },(rows)=>{
       setPresence(rows);
       const activeIds=new Set(rows.map(row=>row.user_id));
-      setEphemeralEvents(current=>current.filter(event=>(event.event_type!=="cursor"&&event.event_type!=="object-preview")||activeIds.has(event.actor_id)));
+      setEphemeralEvents(current=>retainPresentStratMeetEphemeralEvents(current,activeIds,sessionId));
     },status=>{
       if(status!=="online"){
         const previouslyAuthorized=boardEditAllowedRef.current;
@@ -687,7 +686,8 @@ export default function StratMeetLiveControls(props: Props) {
         setOfflineDraftAllowed(canKeepOfflineDraft);
         ++permissionRefreshSequenceRef.current;
         boardEditAllowedRef.current=false;setBoardEditAllowed(false);setOperationReady(canKeepOfflineDraft);
-        setEphemeralEvents(current=>current.filter(event=>event.event_type!=="cursor"&&event.event_type!=="object-preview"));
+        // A disconnected/reconnecting channel cannot authoritatively sustain remote pointer or attention state.
+        setEphemeralEvents([]);
       }
       if(status==="online"){
         retryExhaustedRef.current=false;
@@ -730,7 +730,7 @@ export default function StratMeetLiveControls(props: Props) {
         void drain();
       }).catch(error=>{setOperationConflict(true);setNotice(error instanceof Error?error.message:"Operation event recovery failed; editing paused until recovery.");});
     },(event:StratMeetEphemeralEvent)=>{
-      if(event.actor_id===userId)return;
+      if(event.actor_id===userId||event.session_id!==sessionId||!isFreshStratMeetEphemeralEvent(event))return;
       if(event.event_type==="cursor"){
         const sentAt=Date.parse(event.sent_at),age=Date.now()-sentAt;
         if(!Number.isFinite(sentAt)||age>1600||age< -500){incrementStratMeetCounter("cursor_stale_events_dropped");return;}
@@ -762,14 +762,12 @@ export default function StratMeetLiveControls(props: Props) {
         }else incrementStratMeetCounter("shared_focus_preview_stale_drops");
       }
       setEphemeralEvents(current=>{
-        const previous=current.find(row=>row.actor_id===event.actor_id&&row.event_type==="cursor");
-        if(event.event_type==="cursor"&&previous&&Date.parse(previous.sent_at)>Date.parse(event.sent_at)){
-          return current;
-        }
-        return [...current.filter(row=>row.actor_id!==event.actor_id),event].slice(-12);
+        const previous=current.find(row=>row.actor_id===event.actor_id&&row.event_type===event.event_type);
+        if(previous&&Date.parse(previous.sent_at)>=Date.parse(event.sent_at))return current;
+        return [...current.filter(row=>row.actor_id!==event.actor_id||row.event_type!==event.event_type),event].slice(-24);
       });
     },(event:StratMeetAccessEvent)=>{
-      if(!event.granted)setEphemeralEvents(current=>current.filter(row=>row.actor_id!==event.user_id||row.event_type!=="cursor"));
+      if(!event.granted)setEphemeralEvents(current=>removeStratMeetEphemeralActor(current,event.user_id));
       // The changed member rechecks their own server authority; every controller refreshes
       // the authoritative grant list so Owner and IGL never display stale access state.
       if(event.user_id===userId)void refreshOwnBoardPermission().then(async allowed=>{

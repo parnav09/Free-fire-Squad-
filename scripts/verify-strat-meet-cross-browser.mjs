@@ -64,6 +64,38 @@ for (const [name, engine] of engines) {
     assert.equal(await camera(), initial, name + ": right click must not pan.");
     assert.equal(await page.locator(".strat-board-context-menu").count(), 1, name + ": right click must open the board menu.");
     await page.locator('.strat-board-context-menu [role="menuitem"]').filter({ hasText: "Cancel" }).click();
+    assert.equal(await page.locator(".strat-board-context-menu").count(),0,name+": closing the board menu must remove its stale menu surface.");
+    const outsideDefaultPrevented=await page.evaluate(()=>{
+      const outside=document.querySelector(".strat-canvas-toolbar");
+      if(!outside)return true;
+      const event=new MouseEvent("contextmenu",{bubbles:true,cancelable:true,button:2});
+      outside.dispatchEvent(event);return event.defaultPrevented;
+    });
+    assert.equal(outsideDefaultPrevented,false,name+": right-click outside the board must retain browser context-menu behavior.");
+    const afterMenuClose=await camera();
+    await page.mouse.move(point.x+24,point.y+18);
+    assert.equal(await camera(),afterMenuClose,name+": closing the menu must not leave a stale pan/pointer state.");
+
+    const viewer=await browser.newPage({viewport:{width:1024,height:768}});
+    await viewer.goto(baseUrl+"?user=readonly-viewer&readonly=1",{waitUntil:"networkidle"});
+    await viewer.locator(".strat-mode-full").click();
+    await viewer.locator(".strat-map-card").filter({hasText:"Solara"}).click();
+    await viewer.waitForFunction(()=>{
+      const image=document.querySelector('img[alt="Solara original full map"]');
+      return image instanceof HTMLImageElement&&image.complete&&image.naturalWidth>0;
+    });
+    const viewerStage=viewer.locator(".strat-map-stage"),viewerBounds=await viewerStage.boundingBox();
+    assert.ok(viewerBounds,name+": viewer map stage must be visible.");
+    await viewer.mouse.click(viewerBounds.x+viewerBounds.width/2,viewerBounds.y+viewerBounds.height/2,{button:"right"});
+    assert.equal(await viewer.locator(".strat-board-context-menu").count(),0,name+": viewers must never receive editor-only context actions.");
+    const viewerOutsideDefaultPrevented=await viewer.evaluate(()=>{
+      const outside=document.querySelector(".strat-canvas-toolbar");
+      if(!outside)return true;
+      const event=new MouseEvent("contextmenu",{bubbles:true,cancelable:true,button:2});
+      outside.dispatchEvent(event);return event.defaultPrevented;
+    });
+    assert.equal(viewerOutsideDefaultPrevented,false,name+": viewer right-click outside the board must retain browser context-menu behavior.");
+    await viewer.close();
 
     await zoomIn.click();
     const zoomed = await camera();
