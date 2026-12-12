@@ -303,6 +303,7 @@ test("focus gesture lifecycle cancels pending presses on tool changes, orientati
   assert.match(boardFocusLifecycle,/localStorage\.setItem\(key,"presented"\)/,"presentation is persisted before route or meeting remount");
   assert.match(boardFocusLifecycle,/focusCoachGenerationRef\.current!==generation\|\|focusCoachKeyRef\.current!==key/);
   assert.match(boardFocusLifecycle,/matchMedia\("\(pointer: coarse\)"\)/);
+  assert.match(boardFocusLifecycle,/const hasToolAccess=canEditLiveBoard&&!isOwner&&assignedIglId!==userId/,"Owner and assigned IGL do not masquerade as newly granted Tool Access members");
   assert.match(boardFocusLifecycle,/role="status" aria-live="polite"/);
   assert.match(boardFocusLifecycle,/role="group".*aria-label=\{event\.display_name\+" shared "/);
   assert.doesNotMatch(boardFocusLifecycle,/navigator\.maxTouchPoints|"maxTouchPoints"\s+in\s+navigator/);
