@@ -505,7 +505,19 @@ export default function StratMeetLiveControls(props: Props) {
               incrementStratMeetCounter("operation_conflicts");
               try{await sync();}catch{}
               operationConflictRef.current=true;setOperationConflict(true);setOperationReady(false);
-              setNotice("An edit needs conflict recovery. Your local operations remain queued; editing is paused. You can safely rebase non-conflicting changes.");
+              if(message.includes("board_edit_not_authorized")||message.includes("meeting_not_active")){
+                boardEditAllowedRef.current=false;setBoardEditAllowed(false);
+                const localAnnotations=annotationsRef.current;
+                queuedSnapshotRef.current=localAnnotations;
+                try{window.localStorage.setItem(recoveryStorageKey,JSON.stringify({
+                  sessionId,generation:boardGenerationRef.current,
+                  baseAnnotations:confirmedProjectionRef.current?.objects??[],
+                  annotations:localAnnotations,
+                }));}catch{}
+                setNotice("Board permission changed before sync completed. Editing is now read-only; unsent local work is preserved for recovery.");
+              }else{
+                setNotice("An edit needs conflict recovery. Your local operations remain queued; editing is paused. You can safely rebase non-conflicting changes.");
+              }
               break;
             }
             const attempts=Math.max(...batchItems.map(item=>item.attempts??0))+1;
