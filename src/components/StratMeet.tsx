@@ -1500,6 +1500,7 @@ export default function StratMeet({ teamId, userId, members, canEdit, isOwner, a
       if(target&&(target.tagName==="INPUT"||target.tagName==="TEXTAREA"||target.isContentEditable))return;
       const viewportActive=!!target?.closest(".strat-map-viewport")||!!document.activeElement?.closest(".strat-map-viewport")||pointerInsideViewportRef.current;
       if(event.code==="Space"&&viewportActive){event.preventDefault();spacePanRef.current=true;return;}
+      if(event.key==="Escape"&&viewportActive){event.preventDefault();cancelPointerGestures();setRouteDraft([]);setShapeDraft([]);setSelectedId(null);setSelectedIds([]);setMoreToolsOpen(false);setTool("select");return;}
       if(!target?.closest(".strat-map-viewport"))return;
       if((event.ctrlKey||event.metaKey)&&event.key.toLowerCase()==="z"){event.preventDefault();if(event.shiftKey)redoAnnotations();else undoAnnotations();return;}
       if((event.ctrlKey||event.metaKey)&&event.key.toLowerCase()==="y"){event.preventDefault();redoAnnotations();return;}
@@ -1507,7 +1508,6 @@ export default function StratMeet({ teamId, userId, members, canEdit, isOwner, a
       if((event.ctrlKey||event.metaKey)&&event.key.toLowerCase()==="v"){event.preventDefault();if(canEditCanvas&&clipboardRef.current.length){const copies=duplicateTacticalObjects(clipboardRef.current,clipboardRef.current.map(item=>item.id),makeId,.025) as Annotation[];if(copies.length){commitAnnotations((items)=>[...items,...copies]);setSelectedId(copies[0].id);setSelectedIds(copies.map(item=>item.id));}}return;}
       if((event.ctrlKey||event.metaKey)&&event.key.toLowerCase()==="d"){event.preventDefault();duplicateSelected();return;}
       if(event.key==="Delete"||event.key==="Backspace"){if(selectedIds.length&&canEditCanvas){event.preventDefault();removeSelected();}return;}
-      if(event.key==="Escape"){cancelPointerGestures();setRouteDraft([]);setShapeDraft([]);setSelectedId(null);setSelectedIds([]);setMoreToolsOpen(false);setTool("select");return;}
       const shortcuts:Record<string,Tool>={v:"select",h:"pan",r:"route",p:"draw",b:"brush",u:"highlighter",a:"arrow",s:"shape",z:"zone",m:"marker",i:"image",t:"text",e:"eraser"};
       const next=shortcuts[event.key.toLowerCase()];
       if(next&&!event.ctrlKey&&!event.metaKey&&canEditCanvas){setTool(next);if(next==="route")setRouteDraft([]);if(next==="shape"||next==="zone")setShapeDraft([]);}
