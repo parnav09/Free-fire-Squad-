@@ -111,6 +111,9 @@ try{
   console.log("PASS: two independent Playwright contexts used real PostgreSQL RPCs/journal; concurrent distinct/same-object writes, idempotent lost-ack retry, atomic Owner Clear, stale-generation rejection and local recovery preservation verified.");
 }finally{
   await contextA?.close();await contextB?.close();await browser.close();
-  psql(`DELETE FROM public.teams WHERE id=${quote(team)};`);
-  psql(`DELETE FROM auth.users WHERE id IN (${quote(owner)},${quote(igl)});`);
+  psql(`DELETE FROM public.strat_meet_sessions WHERE id=${quote(session)};
+DELETE FROM public.team_members WHERE team_id=${quote(team)};
+DELETE FROM public.team_settings WHERE team_id=${quote(team)};
+DELETE FROM public.teams WHERE id=${quote(team)};
+DELETE FROM auth.users WHERE id IN (${quote(owner)},${quote(igl)});`);
 }
