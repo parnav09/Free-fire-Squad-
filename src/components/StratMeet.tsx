@@ -8,7 +8,7 @@ import { normalizeStratMeetPointer, type StratMeetEphemeralDraft, type StratMeet
 import { TACTICAL_LEGEND_DEFAULTS, detectZoneOverlaps, duplicateTacticalObjects, eraseStrokeAlongPath, findTopmostHit, reconcileHistorySnapshot, focusCameraForRegion, interpolateFocusCamera, focusCameraOffset, insertPolygonVertex, removePolygonVertex, simplifyStrokePoints, validatePolygonGeometry, type TacticalLegendItem, type TacticalObject, type TacticalPoint } from "../lib/strat-meet/advanced-engine";
 import { recordStratMeetMetric } from "../lib/strat-meet/performance";
 import { getStratMeetParticipantHueMap } from "../lib/strat-meet/ephemeral";
-import { classifyStratMeetPointerInput, createStratMeetFrameCoalescer, createStratMeetPinchBaseline, getStratMeetWheelZoomFactor, normalizeStratMeetWheelDelta } from "../lib/strat-meet/camera-gestures";
+import { classifyStratMeetPointerInput, createStratMeetFrameCoalescer, createStratMeetPinchBaseline, getStratMeetWheelZoomFactor, normalizeStratMeetWheelDelta, shouldPublishStratMeetCursor } from "../lib/strat-meet/camera-gestures";
 import { canStartStratMeetFocusMarker, getStratMeetFocusCoachStorageKey, hasStratMeetFocusLongPressElapsed, normalizeStratMeetFocusPoint, shouldCancelStratMeetFocusPress, shouldShowStratMeetFocusCoach, STRAT_MEET_FOCUS_COACH_AUTO_DISMISS_MS, STRAT_MEET_FOCUS_LONG_PRESS_MS, type FocusMarkerPress } from "../lib/strat-meet/focus-marker";
 
 type Tool = "select" | "pan" | "pin" | "player" | "text" | "route" | "draw" | "highlighter" | "brush" | "arrow" | "shape" | "zone" | "marker" | "image" | "eraser";
@@ -1915,6 +1915,14 @@ export default function StratMeet({ teamId, userId, members, canEdit, isOwner, a
                 if (event.target === event.currentTarget || event.target === imageRef.current) addAnnotation(event);
               }}
               onPointerMove={(event) => {
+                // Publish the physical mouse location before tool-specific handlers
+                // return early (draw, lasso, eraser, vertex and transform gestures).
+                // Camera pan owns the pointer exclusively and must not emit a false
+                // moving crosshair trail.
+                if(shouldPublishStratMeetCursor({pointerType:event.pointerType,meetingActive:liveMeetingActive,canEdit:canEditCanvas,cameraPanActive:panRef.current?.pointerId===event.pointerId&&panRef.current.moved})){
+                  const bounds=stageRef.current?.getBoundingClientRect();
+                  if(bounds){const point=normalizeStratMeetPointer(event.clientX,event.clientY,bounds);if(point)ephemeralPublisherRef.current({event_type:"cursor",x:point.x,y:point.y});}
+                }
                 const box=selectionBoxRef.current;
                 if(box?.pointerId===event.pointerId){
                   const bounds=stageRef.current?.getBoundingClientRect();
@@ -1985,13 +1993,6 @@ export default function StratMeet({ teamId, userId, members, canEdit, isOwner, a
                 }
                 const focusPress=focusPressStartRef.current;
                 if(focusPress&&shouldCancelStratMeetFocusPress(focusPress,event.pointerId,event.clientX,event.clientY)){cancelFocusPress();touchTapRef.current=null;}
-                if(event.pointerType==="mouse"&&liveMeetingActive&&canEditCanvas&&!(panRef.current?.pointerId===event.pointerId&&panRef.current.moved)){
-                  const bounds=stageRef.current?.getBoundingClientRect();
-                  if(bounds){
-                    const point=normalizeStratMeetPointer(event.clientX,event.clientY,bounds);
-                    if(point)ephemeralPublisherRef.current({event_type:"cursor",x:point.x,y:point.y});
-                  }
-                }
                 const activeTouchPointers=[...pointersRef.current.values()].filter(point=>point.pointerType==="touch");
                 if (pinchRef.current && activeTouchPointers.length >= 2) {
                   const points = activeTouchPointers.slice(0, 2);
