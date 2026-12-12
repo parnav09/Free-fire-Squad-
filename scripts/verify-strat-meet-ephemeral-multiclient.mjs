@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { createStratMeetChannel, broadcastStratMeetEphemeral, broadcastStratMeetAccessChange, trackStratMeetPresence, normalizeStratMeetPointer } from "../src/lib/strat-meet/realtime.ts";
-import { createStratMeetEphemeralCoalescer, getStratMeetParticipantHueMap, removeStratMeetEphemeralActor, retainPresentStratMeetEphemeralEvents, retainStratMeetEphemeralSession, upsertStratMeetEphemeralEvent } from "../src/lib/strat-meet/ephemeral.ts";
+import { focusCameraForRegion } from "../src/lib/strat-meet/advanced-engine.ts";
+import { acceptStratMeetSharedFocusPreview, createStratMeetEphemeralCoalescer, getStratMeetParticipantHueMap, removeStratMeetEphemeralActor, retainPresentStratMeetEphemeralEvents, retainStratMeetEphemeralSession, upsertStratMeetEphemeralEvent } from "../src/lib/strat-meet/ephemeral.ts";
 
 const now=Date.now();
 const ttl={cursor:1600,focus:4500,preview:2200,"object-preview":700};
@@ -45,7 +46,16 @@ class FakeChannel {
 const bus=new RealtimeHarness();
 const clientA={channel:(name,options)=>bus.channel(name,options)},clientB={channel:(name,options)=>bus.channel(name,options)};
 const stateA=[],stateB=[];let cameraA={zoom:1,x:0,y:0},cameraB={zoom:2,x:80,y:-40};let receivedCursorCount=0;
-const applyB=event=>{if(event.event_type==="cursor")receivedCursorCount++;const next=upsertStratMeetEphemeralEvent(stateB,event,"user-b","meeting-live-a");stateB.splice(0,stateB.length,...next);};
+let lastFocusAt=0,lastFocusSequence=0,latestFollowerCamera=null;
+let followerViewport={mapWidth:1600,mapHeight:1200,viewWidth:390,viewHeight:844};
+const applyB=event=>{
+ if(event.event_type==="cursor")receivedCursorCount++;
+ if(event.event_type==="preview"&&event.actor_id==="user-a"){
+  const accepted=acceptStratMeetSharedFocusPreview(event,lastFocusAt,lastFocusSequence);
+  if(accepted){lastFocusAt=accepted.sentAt;if(accepted.sequence!==null)lastFocusSequence=accepted.sequence;latestFollowerCamera=focusCameraForRegion(accepted.region,followerViewport,4);}
+ }
+ const next=upsertStratMeetEphemeralEvent(stateB,event,"user-b","meeting-live-a");stateB.splice(0,stateB.length,...next);
+};
 const channelA=createStratMeetChannel(clientA,"meeting-live-a","user-a",()=>{},()=>{},()=>{},undefined,()=>{});
 const channelB=createStratMeetChannel(clientB,"meeting-live-a","user-b",()=>{},rows=>{
  const active=new Set(rows.map(row=>row.user_id));stateB.splice(0,stateB.length,...retainPresentStratMeetEphemeralEvents(stateB,active,"meeting-live-a"));
@@ -85,6 +95,24 @@ assert.equal(receivedCursorCount,deliveredBefore+2,"The coalescer sends one imme
 assert.equal(stateB.at(-1).x,29/30,"The coalescer must deliver the latest pointer sample, not every intermediate frame.");
 assert.equal(bus.durableOperations.length,0,"Cursor frames must never create durable board-operation rows.");
 coalescer.cancel();
+
+const sharedRegion={x:.28,y:.22,width:.34,height:.26};
+const previewAt=Date.now();
+const cameraPreview=makeEvent("user-a","preview",.45,.35,previewAt,{intent:"gesture",focus_sequence_number:1,region:sharedRegion});
+await broadcastStratMeetEphemeral(channelA,cameraPreview);
+assert.ok(latestFollowerCamera,"Client B must apply the Presenter camera preview through its real app-channel receiver.");
+assert.ok(Math.abs(latestFollowerCamera.center.x-(sharedRegion.x+sharedRegion.width/2))<1e-9);
+assert.ok(Math.abs(latestFollowerCamera.center.y-(sharedRegion.y+sharedRegion.height/2))<1e-9);
+const portraitZoom=latestFollowerCamera.zoom;
+followerViewport={...followerViewport,viewWidth:1280,viewHeight:800};
+const recomputed=focusCameraForRegion(sharedRegion,followerViewport,4);
+assert.ok(Math.abs(recomputed.center.x-latestFollowerCamera.center.x)<1e-9);
+assert.ok(Math.abs(recomputed.center.y-latestFollowerCamera.center.y)<1e-9);
+assert.notEqual(recomputed.zoom,portraitZoom,"The same map-space region must be framed with device-local zoom on a different aspect ratio.");
+const stalePreview=makeEvent("user-a","preview",.1,.1,previewAt-20,{intent:"gesture",focus_sequence_number:0,region:{x:.02,y:.02,width:.1,height:.1}});
+await broadcastStratMeetEphemeral(channelA,stalePreview);
+assert.ok(Math.abs(latestFollowerCamera.center.x-(sharedRegion.x+sharedRegion.width/2))<1e-9,"Stale preview must not move the follower backwards.");
+assert.equal(bus.durableOperations.length,0,"Transient camera previews must not create durable operation rows.");
 
 const t=Date.now();
 const fresh=makeEvent("user-a","focus",.2,.3,t);
@@ -148,4 +176,4 @@ assert.ok(stateB.some(event=>event.actor_id==="user-c"),"Revocation preserves ot
 stateB.splice(0,stateB.length,...retainStratMeetEphemeralSession(stateB,"meeting-live-b"));
 assert.equal(stateB.length,0,"Session switch/meeting end clears prior-session ephemeral state.");
 await channelB.unsubscribe();await channelAReconnected.unsubscribe();
-console.log("DETERMINISTIC TWO-CLIENT EPHEMERAL TRANSPORT HARNESS PASSED: actual application channel publisher/receiver, normalized coordinates, actor metadata, hue collisions, camera invariance, coalescing, no durable operation writes, stale/malformed/session rejection, presence departure, access revocation, reconnect and session teardown. This is not a live Supabase Realtime deployment test.");
+console.log("DETERMINISTIC TWO-CLIENT EPHEMERAL TRANSPORT HARNESS PASSED: actual application channel publisher/receiver, normalized cursor coordinates, shared camera preview delivery, per-device viewport framing, stale preview rejection, actor metadata, hue collisions, coalescing, no durable operation writes, stale/malformed/session rejection, presence departure, access revocation, reconnect and session teardown. This is not a live Supabase Realtime deployment test.");
