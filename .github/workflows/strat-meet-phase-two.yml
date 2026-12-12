@@ -115,6 +115,7 @@ jobs:
           npm run test:strat-meet-section-three
           echo "Section 5 — shared viewport and follow-focus verification"
           npm run test:strat-meet-section-five
+          npm run test:strat-meet-section-six
           npm run test:strat-meet-ephemeral-multiclient
           npm run test:strat-meet-performance
       - name: Production bundle
