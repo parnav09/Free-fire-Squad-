@@ -571,7 +571,7 @@ export default function StratMeetLiveControls(props: Props) {
               break;
             }
             setNotice("Operation batch retry scheduled. Local edits remain queued.");
-            operationRetryTimerRef.current=window.setTimeout(()=>void drain(),retryDelayMs(attempts));break;
+            operationRetryTimerRef.current=window.setTimeout(()=>{operationRetryTimerRef.current=undefined;void drain();},retryDelayMs(attempts));break;
           }
         }
       }finally{
