@@ -78,6 +78,7 @@ test("Players can request Presenter access and only Owner/assigned IGL can resol
 test("Premium Strat Meet controls use custom vector iconography on desktop and Android",async()=>{
  const ui=await read("../src/components/StratMeet.tsx");
  const css=await read("../src/components/StratMeet.css");
+  const camera=await read("../src/lib/strat-meet/camera-gestures.ts");
  const liveCss=await read("../src/components/StratMeetLiveControls.css");
  for(const name of ["select","pan","pin","player","text","route","draw","shape","zone","highlighter","brush","arrow","marker","image","eraser"]){
   assert.ok(ui.includes(name + ': "'),"Missing vector path for "+name);
@@ -100,6 +101,7 @@ test("Premium Strat Meet controls use custom vector iconography on desktop and A
 
 test("Strat Meet responsive CSS has one canonical breakpoint layer and premium map-card focus",async()=>{
  const css=await read("../src/components/StratMeet.css");
+  const camera=await read("../src/lib/strat-meet/camera-gestures.ts");
  const ui=await read("../src/components/StratMeet.tsx");
  for(const query of [
   "@media (min-width:1201px)",
@@ -148,6 +150,7 @@ test("Priority 1 editor workflows wire layer selection, hit-testing, locked guar
 test("mobile focus coach mark records first-use presentation separately from completion or dismissal",async()=>{
  const ui=await read("../src/components/StratMeet.tsx");
  const css=await read("../src/components/StratMeet.css");
+  const camera=await read("../src/lib/strat-meet/camera-gestures.ts");
  const helper=await read("../src/lib/strat-meet/focus-marker.ts");
  assert.match(ui,/dismissFocusCoachMark\("completed"\)/);
  assert.match(ui,/dismissFocusCoachMark\("dismissed"\)/);
@@ -214,6 +217,7 @@ test("viewport resize clamps the camera and tool changes cancel stale gestures",
 test("desktop wheel and trackpad navigation pan only when the zoomed map can move",async()=>{
  const ui=await read("../src/components/StratMeet.tsx");
  const css=await read("../src/components/StratMeet.css");
+  const camera=await read("../src/lib/strat-meet/camera-gestures.ts");
  assert.match(css,/\.strat-map-viewport\s*\{[^}]*place-items:\s*center/,"The map stage must use a stable centered viewport origin.");
  assert.match(css,/\.strat-map-stage\s*\{[^}]*transform-origin:\s*center center/,"Pan and zoom must share the stage's center transform origin.");
  assert.match(css,/\.strat-map-stage\s*\{[^}]*touch-action:\s*none/,"Touch gestures must be arbitrated by the board, not browser page zoom.");
@@ -222,7 +226,9 @@ test("desktop wheel and trackpad navigation pan only when the zoomed map can mov
  assert.match(wheel,/if\(event\.ctrlKey\|\|event\.metaKey\)/,"Ctrl/Meta+wheel must remain centroid-based zoom.");
  assert.match(wheel,/const current=cameraStateRef\.current/,"Wheel handling must read the authoritative camera ref.");
  assert.match(wheel,/if\(current\.zoom<=1\.001\)return/,"At fit zoom, wheel must remain available for page scrolling.");
- assert.match(wheel,/event\.deltaMode===1\?16:event\.deltaMode===2/,"Line/page wheel units must be normalized.");
+  assert.match(wheel,/normalizeStratMeetWheelDelta\(/,"Wheel handling must normalize browser delta modes through the shared camera utility.");
+  assert.match(camera,/deltaMode===1\?16:deltaMode===2\?Math\.max\(1,viewportHeight\):1/,"Pixel, line and page wheel units must normalize to CSS pixels.");
+  assert.match(camera,/Math\.max\(-240,Math\.min\(240,deltaY\)\)/,"A single wheel spike must be bounded before exponential zoom.");
  assert.match(wheel,/event\.shiftKey&&Math\.abs\(deltaX\)<\.5/,"Shift+wheel must support horizontal pan.");
  assert.match(wheel,/clampOffset\(current\.offset\.x-deltaX,current\.offset\.y-deltaY,current\.zoom\)/,"Trackpad pan must use the latest bounded camera offset.");
  assert.match(wheel,/if\(Math\.abs\(next\.x-current\.offset\.x\)<\.1&&Math\.abs\(next\.y-current\.offset\.y\)<\.1\)return/,"At map edges, native page scrolling must not be trapped.");
@@ -241,7 +247,9 @@ test("desktop wheel zoom is opt-in and right-click opens an in-board context men
  assert.match(ui,/onContextMenu=\{\(event\)=>\{/);
  assert.match(ui,/strat-board-context-menu/);
  assert.match(ui,/Add PLAN pin here/);
- assert.match(ui,/event\.button === 2\) \{ setContextMenu\(null\); return; \}/);
+  assert.match(ui,/inputMode==="context"\)\{setContextMenu\(null\);return;\}/,"Right-click must be classified as context input, not pan.");
+  assert.match(ui,/classifyStratMeetPointerInput\(\{pointerType:event\.pointerType,button:event\.button,spaceKey:spacePanRef\.current\}\)/);
+  assert.match(camera,/if \(input\.button === 2\) return "context"/);
 
   assert.match(ui,/onPointerDown=\{\(event\)\s*=>\s*\{\s*const isCanvasBackground/,"Pointer-down selection and context taps must not pause Follow Focus.");
   assert.match(ui,/if\(forcePan\|\|\(tool==="pan"&&event\.pointerType==="mouse"\)\)pauseSharedFollow/);
@@ -292,7 +300,10 @@ test("shared viewport focus reports the visible map intersection and keeps manua
  assert.match(follow,/setFollowPaused\(true\);followTargetRef\.current=null/);
  assert.match(ui,/applySharedFocus\(sharedFocus,"settled-camera",true\)/);
  assert.match(ui,/if\(region&&!followPausedRef\.current\)applySharedFocusRef\.current\(region,"settled-camera",true\)/);
- assert.match(ui,/pauseSharedFollow\(\);[\s\S]{0,180}const factor\s*=\s*Math\.exp/);
+  const zoomAt=ui.slice(ui.indexOf("const zoomAt"),ui.indexOf("const sortedMembers"));
+  assert.match(zoomAt,/pauseSharedFollow\(\)/,"Manual wheel zoom must pause local Follow Focus.");
+  assert.match(ui,/getStratMeetWheelZoomFactor\(normalized\.y\)/,"Ctrl/Meta wheel zoom must use normalized, bounded deltas.");
+  assert.match(camera,/Math\.exp\(-Math\.max\(-240,Math\.min\(240,deltaY\)\)\*0\.0015\)/);
  assert.match(ui,/if\(forcePan\|\|\(tool==="pan"&&event\.pointerType==="mouse"\)\)pauseSharedFollow\(\)/);
  assert.match(ui,/trackedPointer\?\.pointerType==="mouse"&&activePan\.buttonMask&&\(event\.buttons&activePan\.buttonMask\)===0/);
   assert.match(ui,/if\(!activePan\.moved&&Math\.hypot\(deltaX,deltaY\)<=3\)return/);
@@ -458,6 +469,7 @@ test("deleting a layer safely reassigns its objects through the durable annotati
 test("selected objects expose pointer-captured resize and rotation handles backed by annotation geometry",async()=>{
  const ui=await read("../src/components/StratMeet.tsx");
  const css=await read("../src/components/StratMeet.css");
+  const camera=await read("../src/lib/strat-meet/camera-gestures.ts");
  assert.match(ui,/annotationTransformHandlePoints/);
  assert.match(ui,/selectedTransformHandles&&/);
  assert.match(ui,/strat-transform-resize-handle/);
@@ -516,6 +528,7 @@ test("SVG route waypoint handles are selectable-only and retain pointer-capture 
 test("routes expose draggable waypoint handles, midpoint insertion, split and join actions",async()=>{
  const ui=await read("../src/components/StratMeet.tsx");
  const css=await read("../src/components/StratMeet.css");
+  const camera=await read("../src/lib/strat-meet/camera-gestures.ts");
  assert.match(ui,/strat-route-waypoint/);
  assert.match(ui,/vertexDragRef\.current=\{pointerId:event\.pointerId,objectId:item\.id,vertexIndex:index/);
  assert.match(ui,/const next=points\[best\+1\]/);
@@ -538,6 +551,7 @@ test("rectangle and lasso selection intersect full rotated object geometry, not 
 test("selected SVG routes expose pointer-enabled draggable waypoint handles",async()=>{
  const ui=await read("../src/components/StratMeet.tsx");
  const css=await read("../src/components/StratMeet.css");
+  const camera=await read("../src/lib/strat-meet/camera-gestures.ts");
  assert.match(ui,/<><path d=/);
  assert.match(ui,/item.kind==="route"&&tool==="select"&&selectedId===item.id&&!item.locked&&canEditCanvas/);
  assert.match(ui,/className="strat-route-waypoint"/);
@@ -562,6 +576,7 @@ test("route pattern builder creates grouped branching and parallel lanes plus re
 test("multi-select supports both normalized rectangle and freeform lasso gestures",async()=>{
  const ui=await read("../src/components/StratMeet.tsx");
  const css=await read("../src/components/StratMeet.css");
+  const camera=await read("../src/lib/strat-meet/camera-gestures.ts");
  assert.match(ui,/selectionMode/);
  assert.match(ui,/Selection shape/);
  assert.match(ui,/value="lasso">Lasso/);
@@ -575,6 +590,7 @@ test("multi-select supports both normalized rectangle and freeform lasso gesture
 test("selected polygons expose draggable vertex handles and add/remove vertex controls",async()=>{
  const ui=await read("../src/components/StratMeet.tsx");
  const css=await read("../src/components/StratMeet.css");
+  const camera=await read("../src/lib/strat-meet/camera-gestures.ts");
  assert.match(ui,/vertexDragRef/);
  assert.match(ui,/className="strat-polygon-vertex"/);
  assert.match(ui,/Remove vertex/);
@@ -604,6 +620,7 @@ test("layer management is persisted through board object operations, not compone
 test("tactical markers come from a named data-driven vector library with labels and descriptions",async()=>{
  const ui=await read("../src/components/StratMeet.tsx");
  const css=await read("../src/components/StratMeet.css");
+  const camera=await read("../src/lib/strat-meet/camera-gestures.ts");
  assert.match(ui,/const TACTICAL_MARKERS:TacticalMarkerDefinition\[\]/);
  assert.match(ui,/description:"Primary tactical objective"/);
  assert.match(ui,/<label>Custom tactical marker<\/label>/);
@@ -665,6 +682,7 @@ test("selecting and dragging one grouped object selects and moves the full group
 test("Shift or multi-select drag supports geometry-aware rectangle and lasso selection",async()=>{
  const ui=await read("../src/components/StratMeet.tsx");
  const css=await read("../src/components/StratMeet.css");
+  const camera=await read("../src/lib/strat-meet/camera-gestures.ts");
  assert.match(ui,/selectionBoxRef/);
  assert.match(ui,/if\(event\.shiftKey\|\|multiSelectMode\)/);
  assert.match(ui,/const selectionPolygon=box\.mode==="lasso"\?box\.points/);
@@ -681,6 +699,7 @@ test("semantic tactical legend is collaborative, editable, visible on-board and 
  const ui=await read("../src/components/StratMeet.tsx");
  const engine=await read("../src/lib/strat-meet/advanced-engine.ts");
  const css=await read("../src/components/StratMeet.css");
+  const camera=await read("../src/lib/strat-meet/camera-gestures.ts");
  assert.match(engine,/export type TacticalLegendItem\s*=\s*\{[^}]*includeInExport:\s*boolean[^}]*order:\s*number/s);
  assert.match(engine,/TACTICAL_LEGEND_DEFAULTS:TacticalLegendItem\[\]/);
  assert.match(ui,/STRAT_MEET_LEGEND_META_ID/);
@@ -699,6 +718,7 @@ test("overlapping tactical zones produce a visible warning and highlighted geome
  const ui=await read("../src/components/StratMeet.tsx");
  const engine=await read("../src/lib/strat-meet/advanced-engine.ts");
  const css=await read("../src/components/StratMeet.css");
+  const camera=await read("../src/lib/strat-meet/camera-gestures.ts");
  assert.match(engine,/export function detectZoneOverlaps/);
  assert.match(ui,/detectZoneOverlaps\(annotations\.filter\(item=>item\.kind==="zone"&&item\.visible!==false\)/);
  assert.match(ui,/overlappingZoneIds\.has\(item\.id\)/);
@@ -719,6 +739,7 @@ test("polygons expose resize handles and reject geometry-breaking resize preview
 test("drawing and eraser input are bounded, previews are visible, and polygon edits reject invalid geometry",async()=>{
  const ui=await read("../src/components/StratMeet.tsx");
  const css=await read("../src/components/StratMeet.css");
+  const camera=await read("../src/lib/strat-meet/camera-gestures.ts");
  const engine=await read("../src/lib/strat-meet/advanced-engine.ts");
  assert.match(ui,/drawPointsRef\.current\.length<2048/);
  assert.match(ui,/simplifyStrokePoints\(rawPoints,.0012,100\)/);
@@ -741,6 +762,7 @@ test("drawing and eraser input are bounded, previews are visible, and polygon ed
 test("lasso eraser removes intersecting drawing strokes only and cancels safely",async()=>{
  const ui=await read("../src/components/StratMeet.tsx");
  const css=await read("../src/components/StratMeet.css");
+  const camera=await read("../src/lib/strat-meet/camera-gestures.ts");
  assert.match(ui,/const \[eraserMode,setEraserMode\]=useState<"stroke"\|"lasso">\("stroke"\)/);
  assert.match(ui,/value=\{eraserMode\} onChange=\{event=>setEraserMode/);
  assert.match(ui,/const lassoPath=path\.length>3[^;]+;const validation=validatePolygonGeometry\(lassoPath,100\);if\(validation.valid\)/);
@@ -760,6 +782,7 @@ test("brush pressure is captured when supported and safely defaults for ordinary
 
 test("mobile context actions use a safe-area-aware touch bottom sheet",async()=>{
  const css=await read("../src/components/StratMeet.css");
+  const camera=await read("../src/lib/strat-meet/camera-gestures.ts");
  const ui=await read("../src/components/StratMeet.tsx");
  assert.match(ui,/aria-label="Map context actions"/);
  assert.match(css,/@media\(max-width:760px\) and \(pointer:coarse\)/);
@@ -776,6 +799,7 @@ test("tactical legend metadata edits are denied to viewers",async()=>{
 test("mobile first-use focus coach has a non-blocking animated marker and reduced-motion fallback",async()=>{
  const ui=await read("../src/components/StratMeet.tsx");
  const css=await read("../src/components/StratMeet.css");
+  const camera=await read("../src/lib/strat-meet/camera-gestures.ts");
  assert.match(ui,/focusCoachMarkVisible&&<><div className="strat-focus-coach-scrim"/);
  assert.match(ui,/dismissFocusCoachMark\("completed"\)/);
  assert.match(ui,/dismissFocusCoachMark\("dismissed"\)/);
@@ -790,6 +814,7 @@ test("Owner can reopen an ended board read-only for export during the 24-hour gr
  const client=await read("../src/lib/strat-meet/realtime.ts");
  const migration=await read("../supabase/migrations/20261212012000_strat_meet_expired_board_cleanup.sql");
  const css=await read("../src/components/StratMeet.css");
+  const camera=await read("../src/lib/strat-meet/camera-gestures.ts");
  assert.match(css,/\.strat-ended-board-banner/);
  assert.match(migration,/strat_meet_live_state_owner_recent_ended_read/);
  assert.match(migration,/strat_meet_asset_owner_recent_ended_select/);
