@@ -268,6 +268,7 @@ test("desktop wheel zoom is opt-in and right-click opens an in-board context men
   const blur=ui.slice(ui.indexOf("const onWindowBlur"),ui.indexOf('window.addEventListener("keydown",onKeyDown)'));
   assert.match(blur,/cancelPointerGestures\(\)/,"Window blur must use the shared pointer cancellation path.");
   assert.match(ui,/const onVisibilityChange=\(\)=>\{if\(document\.visibilityState!=="visible"\)\{pointerInsideViewportRef\.current=false;cancelPointerGestures\(\);\}\}/,"A hidden tab must invalidate pointer and Space-pan state.");
+  assert.match(ui,/const clearPointerTracking=\(pointerId:number\)=>\{\s*pointersRef\.current\.delete\(pointerId\);\s*gestureEpochByPointerRef\.current\.delete\(pointerId\);/,"Pointer exit, cancellation and completion must clear both pointer and gesture-epoch ownership.");
   const cancellation=ui.slice(ui.indexOf("const cancelPointerGestures"),ui.indexOf("const stageRef"));
   const focusCancellation=ui.slice(ui.indexOf("const cancelFocusPress"),ui.indexOf("const publishFocusMarker"));
   assert.match(focusCancellation,/focusPressTimerRef\.current!==undefined/);
