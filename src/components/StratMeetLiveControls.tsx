@@ -493,6 +493,8 @@ export default function StratMeetLiveControls(props: Props) {
               beforePayload:item.operation.history_before_payload??null,beforeIndex:item.operation.history_before_index,
             })));
             recordStratMeetMetric("operation_rpc_ms",performance.now()-rpcStartedAt);
+             recordStratMeetMetric("database_write_rpcs_per_active_user",1/presenceCountRef.current);
+             recordStratMeetMetric("database_operation_rows_per_active_user",acknowledgements.filter(ack=>!ack.duplicate).length/presenceCountRef.current);
             recordStratMeetMetric("operations_per_batch",batchItems.length);
             incrementStratMeetCounter("operation_batches");
             for(let index=0;index<batchItems.length;index++){
@@ -692,6 +694,8 @@ export default function StratMeetLiveControls(props: Props) {
     },(event)=>{
       const receivedAt=performance.now();
       incrementStratMeetCounter("realtime_operation_payload_bytes",new TextEncoder().encode(JSON.stringify(event.operation)).length);
+      const confirmedSequence=confirmedProjectionRef.current?.lastSequence??0;
+      if(event.operation.operation_sequence>confirmedSequence+1)incrementStratMeetCounter("out_of_order_operation_events");
       const confirmedSequence=confirmedProjectionRef.current?.lastSequence??0;
       if(event.operation.operation_sequence>confirmedSequence+1)incrementStratMeetCounter("out_of_order_operation_events");
       const acceptedAt=Date.parse(event.operation.accepted_at);
