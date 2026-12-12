@@ -179,10 +179,9 @@ begin
        or (p_payload ? 'imageData' and (jsonb_typeof(p_payload->'imageData') <> 'string' or length(p_payload->>'imageData') > 480000))
        or (p_payload ? 'imageAlt' and (jsonb_typeof(p_payload->'imageAlt') <> 'string' or length(p_payload->>'imageAlt') > 100))
        or (p_payload ? 'asset_path' and (jsonb_typeof(p_payload->'asset_path') <> 'string' or length(p_payload->>'asset_path') > 200 or p_payload->>'asset_path' not like 'strat-meet/'||p_session_id::text||'/'||auth.uid()::text||'/%'))
-       or (p_payload ? '__unset' and (
-         jsonb_typeof(p_payload->'__unset')<>'array'
-         or jsonb_array_length(p_payload->'__unset')>30
-         or exists(
+       or (p_payload ? '__unset' and case
+         when jsonb_typeof(p_payload->'__unset')<>'array' then true
+         else jsonb_array_length(p_payload->'__unset')>30 or exists(
            select 1 from jsonb_array_elements(p_payload->'__unset') as unset_key(value)
            where jsonb_typeof(unset_key.value)<>'string'
              or unset_key.value #>> '{}' not in (
@@ -190,8 +189,7 @@ begin
                'arrowhead','layer','groupId','rotation','size','fontSize','pinType','layerOrder',
                'locked','imageData','imageAlt','asset_path','playerId','visible'
              )
-         )
-       ))
+         ) end)
        or (p_operation_type='reorder' and (not (p_payload ? 'index') or jsonb_typeof(p_payload->'index') <> 'number' or (p_payload->>'index')::numeric <> trunc((p_payload->>'index')::numeric) or (p_payload->>'index')::numeric not between 0 and 249))
        or (p_operation_type<>'reorder' and p_payload ? 'index') then
       raise exception 'board_operation_patch_invalid' using errcode='22023';
