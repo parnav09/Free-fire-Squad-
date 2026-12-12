@@ -283,6 +283,10 @@ try {
     await desktop.mouse.up();
   }
   assert.equal(await rapidPointerStage.getAttribute("style"),rapidPointerStyle,"Rapid down/up sequences must not leave stale pan state or shift the camera.");
+  // Lifecycle cancellation assertions require real legal camera travel. Fit zoom
+  // intentionally clamps all pan deltas to zero, so start this matrix slightly enlarged.
+  await desktop.locator('.strat-canvas-toolbar button[aria-label="Zoom in"]').click();
+  await desktop.locator('.strat-canvas-toolbar button[aria-label="Zoom in"]').click();
 
   // Explicit cancellation/lost-capture recovery, including pointer-ID reuse.
   const lifecycleStage=desktop.locator(".strat-map-stage");
@@ -296,6 +300,22 @@ try {
     node.dispatchEvent(new PointerEvent(args.type,{bubbles:true,cancelable:true,pointerId:args.id,pointerType:"mouse",button:args.button,buttons:args.type==="pointerup"||args.type==="pointercancel"||args.type==="lostpointercapture"?0:args.button===1?4:1,clientX:args.point.x,clientY:args.point.y,relatedTarget:args.type==="pointerout"?document.body:null}));
   },{type,id,point,button});
   const waitForCameraChange=async(previous,message)=>desktop.waitForFunction(value=>document.querySelector(".strat-map-stage")?.getAttribute("style")!==value,previous,{timeout:3000}).catch(()=>{throw new Error(message);});
+  // Camera-lifecycle tests must move toward legal camera travel, not assume a
+  // fixed screen direction that may already be clamped after an earlier gesture.
+  const panEndFrom=async(start,dx=24,dy=16)=>{
+    const delta=await lifecycleStage.evaluate(node=>{
+      const viewport=node.parentElement,matrix=new DOMMatrixReadOnly(getComputedStyle(node).transform);
+      const stageRect=node.getBoundingClientRect(),viewportRect=viewport.getBoundingClientRect();
+      const travelX=matrix.a>1.001&&node.clientWidth*matrix.a<viewport.clientWidth?(viewport.clientWidth-node.clientWidth*matrix.a)/2:Math.max(0,(node.clientWidth*matrix.a-viewport.clientWidth)/2);
+      const travelY=matrix.a>1.001&&node.clientHeight*matrix.a<viewport.clientHeight?(viewport.clientHeight-node.clientHeight*matrix.a)/2:Math.max(0,(node.clientHeight*matrix.a-viewport.clientHeight)/2);
+      const centerX=stageRect.left-matrix.e+node.clientWidth*matrix.a/2-(viewportRect.left+viewport.clientWidth/2);
+      const centerY=stageRect.top-matrix.f+node.clientHeight*matrix.a/2-(viewportRect.top+viewport.clientHeight/2);
+      const minX=-travelX-centerX,maxX=travelX-centerX,minY=-travelY-centerY,maxY=travelY-centerY;
+      return {x:matrix.e>minX+1?-1:matrix.e<maxX-1?1:0,y:matrix.f>minY+1?-1:matrix.f<maxY-1?1:0};
+    });
+    if(!delta.x&&!delta.y)throw new Error("Camera has no legal pan travel; lifecycle regression must start above fit zoom.");
+    return {x:start.x+(delta.x?delta.x*dx:0),y:start.y+(delta.y?delta.y*dy:0)};
+  };
   const beforeMiddlePan=await lifecycleStage.getAttribute("style");
   const firstPanDelta=await lifecycleStage.evaluate(node=>{
     const viewport=node.parentElement,matrix=new DOMMatrixReadOnly(getComputedStyle(node).transform);
@@ -307,7 +327,7 @@ try {
     const centerY=stageRect.top-matrix.f+node.clientHeight*matrix.a/2-(viewportRect.top+viewport.clientHeight/2);
     return {x:matrix.e>=-centerX?-38:38,y:matrix.f>=-centerY?-24:24,travelX,travelY};
   });
-  const firstPanEnd={x:lifecycleOrigin.x+firstPanDelta.x,y:lifecycleOrigin.y+firstPanDelta.y};
+  const firstPanEnd=await panEndFrom(lifecycleOrigin,38,24);
   await dispatchStagePointer("pointerdown",801,lifecycleOrigin);
   await dispatchStagePointer("pointermove",801,firstPanEnd);
   await waitForCameraChange(beforeMiddlePan,"Middle-button pan did not move before pointer-cancel regression.");
@@ -323,7 +343,7 @@ try {
     return {x:matrix.e>=-centerX?-30:30,y:matrix.f>=-centerY?-18:18};
   });
   const reuseStart={x:lifecycleOrigin.x+8,y:lifecycleOrigin.y+8};
-  const reuseEnd={x:reuseStart.x+reuseDelta.x,y:reuseStart.y+reuseDelta.y};
+  const reuseEnd=await panEndFrom(reuseStart,30,18);
   await dispatchStagePointer("pointerdown",801,reuseStart);
   await dispatchStagePointer("pointermove",801,reuseEnd);
   await waitForCameraChange(afterPanCancel,"Reusing a pointer ID after cancellation must start from a fresh pan baseline.");
@@ -334,9 +354,10 @@ try {
   await desktop.keyboard.down("Space");
   const beforeSpaceCancel=await lifecycleStage.getAttribute("style");
   await dispatchStagePointer("pointerdown",807,lifecycleOrigin,0);
-  await dispatchStagePointer("pointermove",807,{x:lifecycleOrigin.x+24,y:lifecycleOrigin.y+16},0);
+  const spacePanEnd=await panEndFrom(lifecycleOrigin,24,16);
+  await dispatchStagePointer("pointermove",807,spacePanEnd,0);
   await waitForCameraChange(beforeSpaceCancel,"Space+primary drag did not begin a pan.");
-  await dispatchStagePointer("pointercancel",807,{x:lifecycleOrigin.x+24,y:lifecycleOrigin.y+16},0);
+  await dispatchStagePointer("pointercancel",807,spacePanEnd,0);
   const afterSpaceCancel=await lifecycleStage.getAttribute("style");
   await dispatchStagePointer("pointermove",807,{x:lifecycleOrigin.x+170,y:lifecycleOrigin.y+120},0);
   assert.equal(await lifecycleStage.getAttribute("style"),afterSpaceCancel,"Pointer cancellation during Space-pan must clear the active pan baseline.");
@@ -408,7 +429,8 @@ try {
 
   const beforeBlur=await lifecycleStage.getAttribute("style");
   await dispatchStagePointer("pointerdown",803,lifecycleOrigin);
-  await dispatchStagePointer("pointermove",803,{x:lifecycleOrigin.x+24,y:lifecycleOrigin.y+15});
+  const blurPanEnd=await panEndFrom(lifecycleOrigin,24,15);
+  await dispatchStagePointer("pointermove",803,blurPanEnd);
   await waitForCameraChange(beforeBlur,"Window-blur regression did not establish an active pan.");
   await desktop.evaluate(()=>window.dispatchEvent(new Event("blur")));
   const afterBlur=await lifecycleStage.getAttribute("style");
@@ -421,7 +443,8 @@ try {
 
   const beforeHidden=await lifecycleStage.getAttribute("style");
   await dispatchStagePointer("pointerdown",805,lifecycleOrigin);
-  await dispatchStagePointer("pointermove",805,{x:lifecycleOrigin.x+22,y:lifecycleOrigin.y+14});
+  const hiddenPanEnd=await panEndFrom(lifecycleOrigin,22,14);
+  await dispatchStagePointer("pointermove",805,hiddenPanEnd);
   await waitForCameraChange(beforeHidden,"Visibility regression did not establish an active pan.");
   await desktop.evaluate(()=>{
     Object.defineProperty(document,"visibilityState",{configurable:true,value:"hidden"});
@@ -457,7 +480,8 @@ try {
   // centered/clamped camera; the next pointer sequence starts from that camera.
   const beforeLateImageLoad=await lifecycleStage.getAttribute("style");
   await dispatchStagePointer("pointerdown",806,lifecycleOrigin);
-  await dispatchStagePointer("pointermove",806,{x:lifecycleOrigin.x+24,y:lifecycleOrigin.y+16});
+  const imageLoadPanEnd=await panEndFrom(lifecycleOrigin,24,16);
+  await dispatchStagePointer("pointermove",806,imageLoadPanEnd);
   await waitForCameraChange(beforeLateImageLoad,"Image-load regression did not establish an active pan.");
   await desktop.locator('img[alt="Solara original full map"]').evaluate(node=>node.dispatchEvent(new Event("load")));
   // React schedules the image-load camera recalculation; observe the settled
