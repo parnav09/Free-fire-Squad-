@@ -249,7 +249,7 @@ test("desktop wheel zoom is opt-in and right-click opens an in-board context men
  assert.match(ui,/Add PLAN pin here/);
   assert.match(ui,/inputMode==="context"\)\{setContextMenu\(null\);return;\}/,"Right-click must be classified as context input, not pan.");
   assert.match(ui,/classifyStratMeetPointerInput\(\{pointerType:event\.pointerType,button:event\.button,spaceKey:spacePanRef\.current\}\)/);
-  assert.match(camera,/if \(input\.button === 2\) return "context"/);
+  assert.match(await read("../src/lib/strat-meet/camera-gestures.ts"),/if \(input\.button === 2\) return "context"/);
 
   assert.match(ui,/onPointerDown=\{\(event\)\s*=>\s*\{\s*const isCanvasBackground/,"Pointer-down selection and context taps must not pause Follow Focus.");
   assert.match(ui,/if\(forcePan\|\|\(tool==="pan"&&event\.pointerType==="mouse"\)\)pauseSharedFollow/);
