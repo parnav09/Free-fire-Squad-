@@ -40,6 +40,12 @@ type Props = {
   onEndedBoardAvailable:(session:StratMeetSession,snapshot:unknown[])=>void;
 };
 
+function getEphemeralPublishIntervalMs():number {
+  const network=(navigator as Navigator & {connection?:{effectiveType?:string;saveData?:boolean}}).connection;
+  const constrained=network?.saveData===true||["slow-2g","2g","3g"].includes(network?.effectiveType??"");
+  return constrained?100:50;
+}
+
 export default function StratMeetLiveControls(props: Props) {
   const { teamId,userId,displayName,isOwner,assignedIglId,canPresent,onBoardAccessStateChange,onEphemeralEventsChange,onRegisterEphemeralPublisher,onRegisterSharedFocusPublisher,onRegisterAssetUploader,onRegisterHistoryActions,onRegisterClearBoard,getNormalizedViewport,onFollowFocus,onOpenMap,mapId,members,annotations,onAnnotationsChange,camera,onCameraChange,boardGestureActive,endedBoardDismissedId,onEndedBoardAvailable }=props;
   const onAnnotationsChangeRef=useRef(onAnnotationsChange);
@@ -214,8 +220,9 @@ export default function StratMeetLiveControls(props: Props) {
   const publishEphemeral=useCallback((draft:StratMeetEphemeralDraft)=>{
     if(draft.event_type!=="cursor"&&draft.event_type!=="object-preview"){sendEphemeralRef.current(draft);return;}
     pendingCursorDraftRef.current=draft;
+    const interval=getEphemeralPublishIntervalMs();
     const now=performance.now(),elapsed=now-lastCursorPublishAtRef.current;
-    if(elapsed>=50&&cursorPublishTimerRef.current===undefined){
+    if(elapsed>=interval&&cursorPublishTimerRef.current===undefined){
       const latest=pendingCursorDraftRef.current;pendingCursorDraftRef.current=null;
       if(latest){lastCursorPublishAtRef.current=now;sendEphemeralRef.current(latest);}
       return;
@@ -226,7 +233,7 @@ export default function StratMeetLiveControls(props: Props) {
         cursorPublishTimerRef.current=undefined;
         const latest=pendingCursorDraftRef.current;pendingCursorDraftRef.current=null;
         if(latest){lastCursorPublishAtRef.current=performance.now();sendEphemeralRef.current(latest);}
-      },Math.max(0,50-elapsed));
+      },Math.max(0,interval-elapsed));
     }
   },[]);
   useEffect(()=>{
