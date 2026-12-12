@@ -67,6 +67,7 @@ export default function StratMeetLiveControls(props: Props) {
   const [toolAccessGrants,setToolAccessGrants]=useState<StratMeetToolAccessGrant[]>([]);
   const [toolAccessStatus,setToolAccessStatus]=useState<"loading"|"ready"|"error">("loading");
   const [boardEditAllowed,setBoardEditAllowed]=useState(false);
+  const [offlineDraftAllowed,setOfflineDraftAllowed]=useState(false);
   const boardEditAllowedRef=useRef(false);
   const permissionRefreshSequenceRef=useRef(0);
   const toolAccessRefreshSequenceRef=useRef(0);
@@ -146,16 +147,16 @@ export default function StratMeetLiveControls(props: Props) {
     setNotice("Shared board cleared by Owner. Old-generation operations can no longer replay.");
   },[session?.id,session?.map_id,isOwner,userId,operationStorageKey,recoveryStorageKey]);
   useEffect(()=>{onRegisterClearBoard(clearSharedBoard);return()=>onRegisterClearBoard(null);},[onRegisterClearBoard,clearSharedBoard]);
-  const canEditBoard=!!session&&session.map_id===mapId&&boardEditAllowed;
+  const canEditBoard=!!session&&session.map_id===mapId&&(boardEditAllowed||(connection==="offline"&&offlineDraftAllowed));
   const presenterLeaseExpired=!!session&&new Date(session.presenter_lease_expires_at).getTime()<=clockNow;
   useEffect(()=>{
-    if(!supabase||!session||session.map_id!==mapId){boardEditAllowedRef.current=false;setBoardEditAllowed(false);setToolAccessGrants([]);setToolAccessStatus("loading");return;}
+    if(!supabase||!session||session.map_id!==mapId){boardEditAllowedRef.current=false;setBoardEditAllowed(false);setOfflineDraftAllowed(false);setToolAccessGrants([]);setToolAccessStatus("loading");return;}
     let active=true;
     const client=supabase,sessionId=session.id;
     // A new meeting/session starts fail-closed; a previous session's cached grant
     // must never authorize queue replay in this one.
     ++permissionRefreshSequenceRef.current;
-    boardEditAllowedRef.current=false;setBoardEditAllowed(false);setOperationReady(false);
+    boardEditAllowedRef.current=false;setBoardEditAllowed(false);setOfflineDraftAllowed(false);setOperationReady(false);
     const permissionRequestId=++permissionRefreshSequenceRef.current;
     void canEditStratMeetBoard(client,sessionId).then(allowed=>{
       if(active&&permissionRequestId===permissionRefreshSequenceRef.current){boardEditAllowedRef.current=allowed;setBoardEditAllowed(allowed);if(!allowed)setOperationReady(false);}
@@ -585,7 +586,7 @@ export default function StratMeetLiveControls(props: Props) {
       try{allowed=await canEditStratMeetBoard(client,sessionId);}
       catch{
         if(!disposed&&requestId===permissionRefreshSequenceRef.current){
-          boardEditAllowedRef.current=false;setBoardEditAllowed(false);setOperationReady(false);
+          boardEditAllowedRef.current=false;setBoardEditAllowed(false);setOfflineDraftAllowed(false);setOperationReady(false);
           setNotice("Permission could not be verified. Editing and pending-operation replay are paused; local work remains preserved.");
         }
         return false;
@@ -593,6 +594,7 @@ export default function StratMeetLiveControls(props: Props) {
       if(disposed||requestId!==permissionRefreshSequenceRef.current)return false;
       boardEditAllowedRef.current=allowed;
       setBoardEditAllowed(allowed);
+      setOfflineDraftAllowed(false);
       if(!allowed){
         setOperationReady(false);
         const confirmedObjects=confirmedProjectionRef.current?.objects;
@@ -608,8 +610,13 @@ export default function StratMeetLiveControls(props: Props) {
           operationConflictRef.current=false;setOperationConflict(false);
           setNotice(wasAllowed?"Tool Access was revoked. The shared board is now read-only.":"The shared board is read-only. Ask the Owner or assigned IGL for Tool Access.");
         }
-      }else if(!operationConflictRef.current){
-        setOperationReady(hydratedOnce);setReadySessionId(sessionId);
+      }else{
+        let requiresManualRecovery=false;
+        try{const raw=window.localStorage.getItem(recoveryStorageKey);const saved=raw?JSON.parse(raw):null;requiresManualRecovery=saved?.sessionId===sessionId&&saved?.requiresManualRecovery===true;}catch{}
+        if(requiresManualRecovery){
+          operationConflictRef.current=true;setOperationConflict(true);setOperationReady(false);
+          setNotice("Offline edits are preserved for recovery. Review and rebase them deliberately before they can sync.");
+        }else if(!operationConflictRef.current){setOperationReady(hydratedOnce);setReadySessionId(sessionId);}
       }
       return allowed;
     };
@@ -633,11 +640,15 @@ export default function StratMeetLiveControls(props: Props) {
       setEphemeralEvents(current=>current.filter(event=>event.event_type!=="cursor"||activeIds.has(event.actor_id)));
     },status=>{
       if(status!=="online"){
+        const previouslyAuthorized=boardEditAllowedRef.current;
+        const canKeepOfflineDraft=status==="offline"&&previouslyAuthorized&&hydratedOnce;
+        setOfflineDraftAllowed(canKeepOfflineDraft);
         ++permissionRefreshSequenceRef.current;
-        boardEditAllowedRef.current=false;setBoardEditAllowed(false);setOperationReady(false);
+        boardEditAllowedRef.current=false;setBoardEditAllowed(false);setOperationReady(canKeepOfflineDraft);
         setEphemeralEvents(current=>current.filter(event=>event.event_type!=="cursor"));
       }
       if(status==="online"){
+        setOfflineDraftAllowed(false);setOperationReady(false);
         if(hasConnectedOnceRef.current&&reconnectStartedAtRef.current!==null){
           recordStratMeetMetric("realtime_reconnect_ms",performance.now()-reconnectStartedAtRef.current);
           incrementStratMeetCounter("realtime_reconnects");
@@ -808,7 +819,7 @@ export default function StratMeetLiveControls(props: Props) {
       });
       if(!drafts.length)return;
       clientSequenceRef.current+=drafts.length;
-      try{window.localStorage.setItem(`squad-os:strat-meet:client-seq:v1:${session.id}:${clientIdRef.current}`,String(clientSequenceRef.current));window.localStorage.setItem(recoveryStorageKey,JSON.stringify({sessionId:session.id,generation:boardGenerationRef.current,baseAnnotations:confirmedProjectionRef.current?.objects??current.objects,annotations:target}));}catch{}
+      try{window.localStorage.setItem(`squad-os:strat-meet:client-seq:v1:${session.id}:${clientIdRef.current}`,String(clientSequenceRef.current));window.localStorage.setItem(recoveryStorageKey,JSON.stringify({sessionId:session.id,generation:boardGenerationRef.current,requiresManualRecovery:connection!=="online",baseAnnotations:confirmedProjectionRef.current?.objects??current.objects,annotations:target}));}catch{}
       pendingOperationsRef.current=[...pendingOperationsRef.current,...drafts];
       try{writePendingOperationQueue(window.localStorage,operationStorageKey,pendingOperationsRef.current);}
       catch{setNotice("Device storage is unavailable. Keep this meeting open until pending edits sync.");}
