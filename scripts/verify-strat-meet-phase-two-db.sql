@@ -849,6 +849,17 @@ BEGIN
   RAISE EXCEPTION 'Previous IGL retained authority after reassignment without a player grant';
  END IF;
 END $previous_igl$;
+SELECT set_config('request.jwt.claim.sub','10000000-0000-0000-0000-000000000001',false);
+SELECT public.strat_meet_set_tool_access(current_setting('test.selected_session_id')::uuid,'10000000-0000-0000-0000-000000000002'::uuid,true);
+SELECT set_config('request.jwt.claim.sub','10000000-0000-0000-0000-000000000002',false);
+DO $previous_igl_independent_grant$
+BEGIN
+ IF NOT public.strat_meet_can_edit_board(current_setting('test.selected_session_id')::uuid) THEN
+  RAISE EXCEPTION 'Previous IGL lost an independent valid Tool Access grant after reassignment';
+ END IF;
+END $previous_igl_independent_grant$;
+SELECT set_config('request.jwt.claim.sub','10000000-0000-0000-0000-000000000001',false);
+SELECT public.strat_meet_set_tool_access(current_setting('test.selected_session_id')::uuid,'10000000-0000-0000-0000-000000000002'::uuid,false);
 SELECT set_config('request.jwt.claim.sub','10000000-0000-0000-0000-000000000005',false);
 DO $new_igl$
 BEGIN
@@ -925,6 +936,38 @@ BEGIN
   RAISE EXCEPTION 'Reactivated member silently regained a revoked Tool Access grant';
  END IF;
 END $reactivated_member$;
+
+-- A departed member loses both effective authority and the durable explicit grant row.
+SELECT set_config('request.jwt.claim.sub','10000000-0000-0000-0000-000000000001',false);
+SELECT public.strat_meet_set_tool_access(current_setting('test.selected_session_id')::uuid,'10000000-0000-0000-0000-000000000005'::uuid,true);
+RESET ROLE;
+DELETE FROM public.team_members
+WHERE team_id='20000000-0000-0000-0000-000000000001' AND user_id='10000000-0000-0000-0000-000000000005';
+DO $departed_grant_removed$
+BEGIN
+ IF EXISTS(SELECT 1 FROM public.strat_meet_tool_access
+   WHERE session_id=current_setting('test.selected_session_id')::uuid
+     AND user_id='10000000-0000-0000-0000-000000000005') THEN
+  RAISE EXCEPTION 'Departed member retained a Tool Access grant row';
+ END IF;
+END $departed_grant_removed$;
+SET ROLE authenticated;
+SELECT set_config('request.jwt.claim.sub','10000000-0000-0000-0000-000000000005',false);
+DO $departed_member$
+BEGIN
+ IF public.strat_meet_can_edit_board(current_setting('test.selected_session_id')::uuid) THEN
+  RAISE EXCEPTION 'Departed member retained board edit authority';
+ END IF;
+ PERFORM public.strat_meet_append_operation_v2(
+  current_setting('test.selected_session_id')::uuid,
+  '30000000-0000-0000-0000-000000000063'::uuid,
+  '40000000-0000-0000-0000-000000000063'::uuid,
+  1,1,0,'create','departed-member-object','{"id":"departed-member-object","kind":"pin"}'::jsonb
+ );
+ RAISE EXCEPTION 'Departed member operation replay was unexpectedly accepted';
+EXCEPTION WHEN insufficient_privilege THEN NULL;
+END $departed_member$;
+SELECT set_config('request.jwt.claim.sub','10000000-0000-0000-0000-000000000001',false);
 SELECT set_config('request.jwt.claim.sub','10000000-0000-0000-0000-000000000001',false);
 SELECT public.strat_meet_set_tool_access(current_setting('test.selected_session_id')::uuid,'10000000-0000-0000-0000-000000000005'::uuid,false);
 SELECT set_config('request.jwt.claim.sub','10000000-0000-0000-0000-000000000002',false);
