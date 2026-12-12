@@ -535,16 +535,25 @@ BEGIN
   END;
 END $checkpoint_bounds$;
 
--- Explicitly establish the selected IGL as Presenter, then verify the legacy snapshot path remains usable.
+-- Presenter remains a controller, but a journal-backed board cannot accept
+-- legacy full-snapshot replacement after operation mode has started.
 SELECT set_config('request.jwt.claim.sub','10000000-0000-0000-0000-000000000001',false);
 SELECT public.strat_meet_assign_presenter(current_setting('test.selected_session_id')::uuid,'10000000-0000-0000-0000-000000000002'::uuid);
 SELECT set_config('request.jwt.claim.sub','10000000-0000-0000-0000-000000000002',false);
 SELECT public.strat_meet_heartbeat(current_setting('test.selected_session_id')::uuid);
-SELECT public.strat_meet_commit_board(
-  current_setting('test.selected_session_id')::uuid,
-  '[{"id":"legacy-pin","kind":"pin","x":0.3,"y":0.4,"label":"LEGACY","pinType":"PLAN"}]'::jsonb,
-  2
-);
+DO $legacy_writer_guard$
+BEGIN
+  BEGIN
+    PERFORM public.strat_meet_commit_board(
+      current_setting('test.selected_session_id')::uuid,
+      '[{"id":"legacy-pin","kind":"pin","x":0.3,"y":0.4,"label":"LEGACY","pinType":"PLAN"}]'::jsonb,
+      2
+    );
+    RAISE EXCEPTION 'legacy snapshot writer unexpectedly replaced journal-backed state';
+  EXCEPTION WHEN object_not_in_prerequisite_state THEN
+    IF SQLERRM NOT LIKE '%legacy_snapshot_writer_disabled%' THEN RAISE; END IF;
+  END;
+END $legacy_writer_guard$;
 DO $verify$
 DECLARE v_checkpoint_snapshot jsonb; v_snapshot jsonb; v_checkpoint_version bigint; v_snapshot_version bigint;
 BEGIN
@@ -552,9 +561,9 @@ BEGIN
     INTO v_checkpoint_snapshot,v_snapshot,v_checkpoint_version,v_snapshot_version
     FROM public.strat_meet_live_state
     WHERE session_id=current_setting('test.selected_session_id')::uuid;
-  IF jsonb_array_length(v_checkpoint_snapshot)<>5 OR jsonb_array_length(v_snapshot)<>1
-     OR v_checkpoint_version<>1 OR v_snapshot_version<>2 THEN
-    RAISE EXCEPTION 'legacy snapshot write overwrote or failed to identify the immutable operation checkpoint';
+  IF jsonb_array_length(v_checkpoint_snapshot)<>5 OR jsonb_array_length(v_snapshot)<>5
+     OR v_checkpoint_version<>1 OR v_snapshot_version<>1 THEN
+    RAISE EXCEPTION 'legacy snapshot writer altered journal-backed checkpoint state';
   END IF;
 END $verify$;
 
