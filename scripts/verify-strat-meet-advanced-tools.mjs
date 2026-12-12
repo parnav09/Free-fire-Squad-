@@ -177,6 +177,9 @@ test("pinch pointer membership changes rebase the camera baseline without jumps"
  assert.match(helper,/createStratMeetPinchBaseline/);
  assert.match(helper,/Math\.max\(1,\s*Math\.hypot\(dx,\s*dy\)\)/);
  assert.match(helper,/centerX:\s*\(first\.x\s*\+\s*second\.x\)\s*\/\s*2/);
+ assert.match(helper,/originX:\s*mapOrigin\.x/,"Pinch baselines must retain the actual untransformed map origin.");
+ assert.match(ui,/base\.centerX-base\.originX-base\.offsetX/,"Pinch zoom must use the same real map coordinate origin as wheel zoom.");
+ assert.match(ui,/const currentCenterX=stageBounds\.left\+stageBounds\.width\/2/,"Pointer-anchored zoom must use the actual map-stage center.");
  const clear=ui.slice(ui.indexOf("const clearPointerTracking"),ui.indexOf("const cancelPointerGestures"));
  assert.match(clear,/pointersRef\.current\.delete\(pointerId\)/);
  assert.match(clear,/createStratMeetPinchBaseline\(\[\.\.\.pointersRef\.current\.values\(\)\]/);
