@@ -67,6 +67,7 @@ export default function StratMeetLiveControls(props: Props) {
   const [boardEditAllowed,setBoardEditAllowed]=useState(false);
   const boardEditAllowedRef=useRef(false);
   const permissionRefreshSequenceRef=useRef(0);
+  const toolAccessRefreshSequenceRef=useRef(0);
   const [toolAccessBusy,setToolAccessBusy]=useState(false);
   const [ephemeralEvents,setEphemeralEvents]=useState<StratMeetEphemeralEvent[]>([]);
   const lastPreviewPublishRef=useRef(0);
@@ -157,8 +158,9 @@ export default function StratMeetLiveControls(props: Props) {
     void canEditStratMeetBoard(client,sessionId).then(allowed=>{
       if(active&&permissionRequestId===permissionRefreshSequenceRef.current){boardEditAllowedRef.current=allowed;setBoardEditAllowed(allowed);if(!allowed)setOperationReady(false);}
     }).catch(()=>{if(active&&permissionRequestId===permissionRefreshSequenceRef.current){boardEditAllowedRef.current=false;setBoardEditAllowed(false);setOperationReady(false);}});
-    if(isController)void listStratMeetToolAccess(client,sessionId).then(rows=>{if(active)setToolAccessGrants(rows);})
-      .catch(error=>{if(active)setNotice(error instanceof Error?error.message:"Tool Access list could not be loaded.");});
+    const toolAccessRequestId=++toolAccessRefreshSequenceRef.current;
+    if(isController)void listStratMeetToolAccess(client,sessionId).then(rows=>{if(active&&toolAccessRequestId===toolAccessRefreshSequenceRef.current)setToolAccessGrants(rows);})
+      .catch(error=>{if(active&&toolAccessRequestId===toolAccessRefreshSequenceRef.current)setNotice(error instanceof Error?error.message:"Tool Access list could not be loaded.");});
     else setToolAccessGrants([]);
     return()=>{active=false;};
   },[session?.id,session?.map_id,mapId,isController]);
@@ -586,8 +588,9 @@ export default function StratMeetLiveControls(props: Props) {
     };
     const refreshControllerToolAccess=async()=>{
       if(!isController)return;
+      const requestId=++toolAccessRefreshSequenceRef.current;
       const rows=await listStratMeetToolAccess(client,sessionId);
-      setToolAccessGrants(rows);
+      if(!disposed&&requestId===toolAccessRefreshSequenceRef.current)setToolAccessGrants(rows);
     };
     const channel=createStratMeetChannel(client,sessionId,userId,(event:StratMeetBoardEvent)=>{
       if(event.camera&&Number.isSafeInteger(event.camera_sequence_number)&&(event.camera_sequence_number as number)>cameraSequenceRef.current){
@@ -1027,7 +1030,7 @@ export default function StratMeetLiveControls(props: Props) {
     try{
       await setStratMeetToolAccess(supabase,session.id,targetUserId,grant);
       let rosterRefreshed=true;
-      try{setToolAccessGrants(await listStratMeetToolAccess(supabase,session.id));}catch{rosterRefreshed=false;}
+      try{await refreshControllerToolAccess();}catch{rosterRefreshed=false;}
       let liveNotified=true;
       if(channelRef.current)try{await broadcastStratMeetAccessChange(channelRef.current,{session_id:session.id,actor_id:userId,user_id:targetUserId,granted:grant,sent_at:new Date().toISOString()});}catch{liveNotified=false;}
       if(!rosterRefreshed)setNotice("Permission saved, but the access list could not be refreshed. It will retry automatically.");
