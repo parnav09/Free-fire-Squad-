@@ -7,6 +7,9 @@ export type StratMeetPinchBaseline = {
   offsetY: number;
   centerX: number;
   centerY: number;
+  /** Untransformed map-stage center in client CSS pixels. */
+  originX: number;
+  originY: number;
 };
 
 /**
@@ -18,6 +21,7 @@ export function createStratMeetPinchBaseline(
   pointers: readonly StratMeetPointerPoint[],
   zoom: number,
   offset: StratMeetCameraOffset,
+  mapOrigin: StratMeetPointerPoint = {x:0,y:0},
 ): StratMeetPinchBaseline | null {
   if (pointers.length < 2 || !Number.isFinite(zoom) || zoom <= 0) return null;
   const [first, second] = pointers;
@@ -30,5 +34,7 @@ export function createStratMeetPinchBaseline(
     offsetY: offset.y,
     centerX: (first.x + second.x) / 2,
     centerY: (first.y + second.y) / 2,
+    originX: mapOrigin.x,
+    originY: mapOrigin.y,
   };
 }
