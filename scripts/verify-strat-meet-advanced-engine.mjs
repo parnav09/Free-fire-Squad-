@@ -1,6 +1,7 @@
 import test from "node:test"; import assert from "node:assert/strict";
 import {eraseStrokeAlongPath,findTopmostDrawingHit,findTopmostHit,pointInPolygon,pointInTriangle,pointOnObject,snapCoordinate,applyOperation,OperationHistory,groupObjects,ungroupObjects,alignObjects,distributeObjects,reorderLayer,validateImageUpload,detectZoneOverlaps,duplicateTacticalObjects,reconcileHistorySnapshot,TEAM_PALETTES,TACTICAL_LEGEND_DEFAULTS,focusCameraForRegion,interpolateFocusCamera,focusCameraOffset,validatePolygonGeometry,insertPolygonVertex,removePolygonVertex,simplifyStrokePoints} from "../src/lib/strat-meet/advanced-engine.ts";
 import {diffBoardObjects,applyOptimisticOperation,projectionFromSnapshot} from "../src/lib/strat-meet/operations.ts";
+import {createStratMeetPinchBaseline} from "../src/lib/strat-meet/camera-gestures.ts";
 const base=(id,kind="draw",extra={})=>({id,kind,x:.2,y:.2,label:id,points:[{x:.1,y:.1},{x:.3,y:.3}],...extra});
 test("eraser only selects unlocked drawing strokes",()=>{const a=[base("pin","pin"),base("player","player"),base("route","route"),base("zone","zone"),base("stroke","draw")];assert.equal(findTopmostDrawingHit(a,{x:.2,y:.2})?.id,"stroke");assert.equal(findTopmostDrawingHit(a.slice(0,4),{x:.2,y:.2}),null);assert.equal(findTopmostDrawingHit([base("locked","draw",{locked:true})],{x:.2,y:.2}),null);});
 test("polygon hit testing uses real vertices",()=>{const v=[{x:.1,y:.1},{x:.8,y:.1},{x:.45,y:.8}];assert.equal(pointInPolygon({x:.45,y:.3},v),true);assert.equal(pointInPolygon({x:.9,y:.9},v),false);assert.equal(pointOnObject({x:.45,y:.3},base("poly","shape",{shape:"polygon",points:v})),true);});
@@ -180,4 +181,16 @@ test("shared focus framing clamps edge regions and respects device zoom ceilings
  assert.equal(wide.zoom,1);
  const capped=focusCameraForRegion({x:.49,y:.49,width:.02,height:.02},portrait,2);
  assert.equal(capped.zoom,2);
+});
+
+test("pinch baseline preserves the actual untransformed map origin across pointer rebases",()=>{
+ const baseline=createStratMeetPinchBaseline([{x:420,y:300},{x:620,y:300}],2,{x:40,y:-20},{x:200,y:160});
+ assert.ok(baseline);
+ assert.equal(baseline.originX,200);
+ assert.equal(baseline.originY,160);
+ assert.equal(baseline.centerX,520);
+ assert.equal(baseline.distance,200);
+ const mapPointX=(baseline.centerX-baseline.originX-baseline.offsetX)/baseline.zoom;
+ assert.equal(mapPointX,140);
+ assert.equal(createStratMeetPinchBaseline([{x:1,y:1}],2,{x:0,y:0},{x:0,y:0}),null);
 });
