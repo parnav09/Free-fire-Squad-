@@ -99,7 +99,7 @@ begin
   end if;
 
   if p_operation_type='create' and (v_object_exists or v_current_revision>0) then
-    raise exception 'object_already_exists' using errcode='40001';
+    raise exception 'object_revision_conflict' using errcode='40001';
   elsif p_operation_type='restore' and (v_last_operation_type is distinct from 'delete' or v_object_exists) then
     raise exception 'object_restore_not_allowed' using errcode='40001';
   elsif p_operation_type not in ('create','restore') and not v_object_exists then
