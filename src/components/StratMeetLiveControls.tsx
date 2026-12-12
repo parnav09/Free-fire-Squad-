@@ -7,7 +7,7 @@ import {
   findAcceptedStratMeetOperations, loadStratMeetOperations, loadStratMeetOperationCursor, trackStratMeetPresence, type StratMeetAccessEvent, type StratMeetBoardEvent, type StratMeetEphemeralDraft, type StratMeetEphemeralEvent, type StratMeetHandoverRequest, type StratMeetOperation, type StratMeetToolAccessGrant,
   type StratMeetPresence, type StratMeetSession, type StratMeetHistoryStatus, type StratMeetFocusState,
 } from "../lib/strat-meet/realtime";
-import { applyOptimisticOperations, diffBoardObjects, partitionPendingOperationsBySession, projectionFromSnapshot, readPendingOperationQueue, rebaseBoardObjects, removeAcceptedPendingOperations, replayBoardOperations, retryDelayMs, writePendingOperationQueue, type BoardObject, type BoardOperation, type PendingOperation, type Projection } from "../lib/strat-meet/operations";
+import { applyOptimisticOperations, consolidatePendingOperations, diffBoardObjects, partitionPendingOperationsBySession, projectionFromSnapshot, readPendingOperationQueue, rebaseBoardObjects, removeAcceptedPendingOperations, replayBoardOperations, retryDelayMs, writePendingOperationQueue, type BoardObject, type BoardOperation, type PendingOperation, type Projection } from "../lib/strat-meet/operations";
 import { incrementStratMeetCounter, recordStratMeetMetric } from "../lib/strat-meet/performance";
 import "./StratMeetLiveControls.css";
 
@@ -145,7 +145,8 @@ export default function StratMeetLiveControls(props: Props) {
     pendingOperationsRef.current=[];setPendingOperationCount(0);
     operationConflictRef.current=false;setOperationConflict(false);setOperationReady(true);setReadySessionId(session.id);
     lastRemoteRef.current="[]";
-    try{window.localStorage.removeItem(operationStorageKey);window.localStorage.removeItem(recoveryStorageKey);}catch{}
+    // Keep local recovery copies across the shared-board generation reset.
+    try{window.localStorage.removeItem(operationStorageKey);}catch{}
     onAnnotationsChangeRef.current([]);
     setHistoryStatus({can_undo:false,undo_op_id:null,can_redo:false,redo_op_id:null});
     if(channelRef.current&&connectionRef.current==="online"){
@@ -866,7 +867,7 @@ export default function StratMeetLiveControls(props: Props) {
       if(!drafts.length)return;
       clientSequenceRef.current+=drafts.length;
       try{window.localStorage.setItem(`squad-os:strat-meet:client-seq:v1:${session.id}:${clientIdRef.current}`,String(clientSequenceRef.current));window.localStorage.setItem(recoveryStorageKey,JSON.stringify({sessionId:session.id,generation:boardGenerationRef.current,requiresManualRecovery:connection!=="online",baseAnnotations:confirmedProjectionRef.current?.objects??current.objects,annotations:target}));}catch{}
-      pendingOperationsRef.current=[...pendingOperationsRef.current,...drafts];
+      pendingOperationsRef.current=consolidatePendingOperations([...pendingOperationsRef.current,...drafts]);
       try{writePendingOperationQueue(window.localStorage,operationStorageKey,pendingOperationsRef.current);}
       catch{setNotice("Device storage is unavailable. Keep this meeting open until pending edits sync.");}
       try{
