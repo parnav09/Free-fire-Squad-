@@ -391,6 +391,8 @@ try {
   await dispatchStagePointer("pointerdown",804,lifecycleOrigin);
   await desktop.setViewportSize({width:1280,height:800});
   await desktop.waitForFunction(()=>document.querySelector(".strat-map-viewport")?.clientWidth>0&&window.innerWidth===1280);
+  // ResizeObserver updates camera bounds asynchronously; sample after its frame commits.
+  await desktop.evaluate(()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve))));
   const afterResizeCamera=await lifecycleStage.getAttribute("style");
   await dispatchStagePointer("pointermove",804,{x:lifecycleOrigin.x+150,y:lifecycleOrigin.y+90});
   assert.equal(await lifecycleStage.getAttribute("style"),afterResizeCamera,"A resize must invalidate an in-flight pointer baseline.");
