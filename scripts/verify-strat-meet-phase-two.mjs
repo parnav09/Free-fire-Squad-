@@ -280,6 +280,7 @@ test("Session 1 Tool Access refreshes every connected controller and revalidates
   const migration = await read("../supabase/migrations/20261212014000_strat_meet_snapshot_permission_guard.sql");
   const idempotentMigration = await read("../supabase/migrations/20261212015000_strat_meet_idempotent_tool_access.sql");
   const authMigration = await read("../supabase/migrations/20261212016000_strat_meet_tool_access_list_auth_guard.sql");
+  const snapshotEditorMigration = await read("../supabase/migrations/20261212017000_strat_meet_snapshot_editor_authority.sql");
   const database = await read("../scripts/verify-strat-meet-phase-two-db.sql");
   const concurrency = await read("../scripts/verify-strat-meet-operation-concurrency.sh");
   assert.match(live, /const refreshOwnBoardPermission=async\(\)=>/);
@@ -307,6 +308,11 @@ test("Session 1 Tool Access refreshes every connected controller and revalidates
   assert.match(idempotentMigration, /on conflict\(session_id,user_id\) do nothing/);
   assert.match(authMigration, /if v_actor is null then\s*raise exception 'authentication_required' using errcode='28000'/);
   assert.match(authMigration, /v_actor is distinct from v_owner/);
+  assert.match(snapshotEditorMigration, /not public\.strat_meet_can_edit_board\(p_session_id\)/);
+  assert.doesNotMatch(snapshotEditorMigration, /current_presenter_id<>auth\.uid\(\)/);
+  assert.match(live, /if\(session&&!canEditBoard\)/);
+  assert.match(live, /session\.map_id!==mapId\|\|!canEditBoard\|\|connection!=="online"/);
+  assert.match(database, /Snapshot writes are board edits, not Presenter-only meeting controls/);
   assert.match(database, /revoked Presenter unexpectedly committed a stale legacy snapshot/);
   assert.match(database, /revoked editor unexpectedly committed an operation checkpoint/);
   assert.match(database, /revoked editor unexpectedly invoked collaborative undo/);
