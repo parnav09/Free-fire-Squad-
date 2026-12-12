@@ -478,8 +478,8 @@ export default function StratMeet({ teamId, userId, members, canEdit, isOwner, a
     setFollowPaused(true);followTargetRef.current=null;
     if(followAnimationRef.current!==undefined)cancelAnimationFrame(followAnimationRef.current);
     followAnimationRef.current=undefined;followFrameTimeRef.current=undefined;
-    followCameraRef.current={zoom,offset};
-  },[zoom,offset,getNormalizedViewport]);
+    followCameraRef.current={...cameraStateRef.current,offset:{...cameraStateRef.current.offset}};
+  },[getNormalizedViewport]);
   useEffect(()=>{
     setFollowPaused(false);setSharedFocus(null);followTargetRef.current=null;
     if(followAnimationRef.current!==undefined)cancelAnimationFrame(followAnimationRef.current);
@@ -674,7 +674,12 @@ export default function StratMeet({ teamId, userId, members, canEdit, isOwner, a
     return { x: clamp(x, -maxX, maxX), y: clamp(y, -maxY, maxY) };
   }, []);
 
-  const handleStratMeetCameraChange = useCallback((nextCamera: { zoom: number; x: number; y: number }) => { setZoom(clamp(nextCamera.zoom, 1, maxZoom)); setOffset(clampOffset(nextCamera.x, nextCamera.y, nextCamera.zoom)); }, [maxZoom, clampOffset]);
+  const handleStratMeetCameraChange = useCallback((nextCamera: { zoom: number; x: number; y: number }) => {
+    const nextZoom=clamp(nextCamera.zoom,1,maxZoomRef.current);
+    const nextOffset=clampOffset(nextCamera.x,nextCamera.y,nextZoom);
+    cameraStateRef.current={zoom:nextZoom,offset:nextOffset};
+    setZoom(nextZoom);setOffset(nextOffset);
+  },[clampOffset]);
 
   const zoomAt = useCallback((nextZoom: number, clientX?: number, clientY?: number) => {
     pauseSharedFollow();
@@ -685,13 +690,15 @@ export default function StratMeet({ teamId, userId, members, canEdit, isOwner, a
     const focusY = clientY ?? bounds.top + bounds.height / 2;
     const centerX = bounds.left + bounds.width / 2;
     const centerY = bounds.top + bounds.height / 2;
-    const mapX = (focusX - centerX - offset.x) / zoom;
-    const mapY = (focusY - centerY - offset.y) / zoom;
-    const nextOffset = clampOffset(focusX - centerX - mapX * nextZoom, focusY - centerY - mapY * nextZoom, nextZoom);
-    cameraStateRef.current={zoom:nextZoom,offset:nextOffset};
-    setZoom(nextZoom);
+    const current=cameraStateRef.current;
+    const mapX = (focusX - centerX - current.offset.x) / current.zoom;
+    const mapY = (focusY - centerY - current.offset.y) / current.zoom;
+    const boundedZoom=clamp(nextZoom,1,maxZoomRef.current);
+    const nextOffset = clampOffset(focusX - centerX - mapX * boundedZoom, focusY - centerY - mapY * boundedZoom, boundedZoom);
+    cameraStateRef.current={zoom:boundedZoom,offset:nextOffset};
+    setZoom(boundedZoom);
     setOffset(nextOffset);
-  }, [clampOffset, offset.x, offset.y, zoom,pauseSharedFollow]);
+  }, [clampOffset,pauseSharedFollow]);
 
   const sortedMembers = useMemo(
     () => [...members].sort((a, b) => (a.player_number ?? 99) - (b.player_number ?? 99)),
@@ -706,8 +713,11 @@ export default function StratMeet({ teamId, userId, members, canEdit, isOwner, a
       cancelPointerGestures();
       const nextLimit = calculateMaxZoom();
       setMaxZoom(nextLimit);
-      setZoom((current) => Math.min(current, nextLimit));
-      setOffset((current)=>clampOffset(current.x,current.y,Math.min(cameraStateRef.current.zoom,nextLimit)));
+      const current=cameraStateRef.current;
+      const nextZoom=Math.min(current.zoom,nextLimit);
+      const nextOffset=clampOffset(current.offset.x,current.offset.y,nextZoom);
+      cameraStateRef.current={zoom:nextZoom,offset:nextOffset};
+      setZoom(nextZoom);setOffset(nextOffset);
     };
     updateZoomLimit();
     const observer = typeof ResizeObserver !== "undefined" ? new ResizeObserver(updateZoomLimit) : null;
@@ -1593,20 +1603,22 @@ export default function StratMeet({ teamId, userId, members, canEdit, isOwner, a
               // Ctrl/Meta+wheel is browser/trackpad pinch: zoom around its centroid.
               if(event.ctrlKey||event.metaKey){
                 event.preventDefault();pauseSharedFollow();
+                const current=cameraStateRef.current;
                 const factor=Math.exp(-event.deltaY*0.0015);
-                zoomAt(clamp(zoom*factor,1,maxZoom),event.clientX,event.clientY);
+                zoomAt(clamp(current.zoom*factor,1,maxZoomRef.current),event.clientX,event.clientY);
                 return;
               }
               // Two-finger trackpad and wheel input pan an enlarged map. Keep normal
               // page scrolling available at 1x and when the map has reached an edge.
-              if(zoom<=1.001)return;
+              const current=cameraStateRef.current;
+              if(current.zoom<=1.001)return;
               const unit=event.deltaMode===1?16:event.deltaMode===2?Math.max(1,viewportRef.current?.clientHeight??1):1;
               let deltaX=event.deltaX*unit,deltaY=event.deltaY*unit;
               if(event.shiftKey&&Math.abs(deltaX)<.5){deltaX=deltaY;deltaY=0;}
               if(!Number.isFinite(deltaX)||!Number.isFinite(deltaY))return;
-              const next=clampOffset(offset.x-deltaX,offset.y-deltaY,zoom);
-              if(Math.abs(next.x-offset.x)<.1&&Math.abs(next.y-offset.y)<.1)return;
-              event.preventDefault();pauseSharedFollow();cameraStateRef.current={zoom,offset:next};setOffset(next);
+              const next=clampOffset(current.offset.x-deltaX,current.offset.y-deltaY,current.zoom);
+              if(Math.abs(next.x-current.offset.x)<.1&&Math.abs(next.y-current.offset.y)<.1)return;
+              event.preventDefault();pauseSharedFollow();cameraStateRef.current={zoom:current.zoom,offset:next};setOffset(next);
             }}
           >
             <div
@@ -1701,7 +1713,8 @@ export default function StratMeet({ teamId, userId, members, canEdit, isOwner, a
                 if (forcePan || tool === "pan" || (tool === "select" && isCanvasBackground)) {
                   if(forcePan||(tool==="pan"&&event.pointerType==="mouse"))pauseSharedFollow();
                   event.preventDefault();
-                  const nextPan = { pointerId: event.pointerId, x: event.clientX, y: event.clientY, offsetX: offset.x, offsetY: offset.y };
+                  const camera=cameraStateRef.current;
+                  const nextPan = { pointerId: event.pointerId, x: event.clientX, y: event.clientY, offsetX: camera.offset.x, offsetY: camera.offset.y };
                   panRef.current = nextPan;
                   return;
                 }
@@ -1806,7 +1819,7 @@ export default function StratMeet({ teamId, userId, members, canEdit, isOwner, a
                   const viewport = viewportRef.current?.getBoundingClientRect();
                   if (viewport) {
                     const base = pinchRef.current;
-                    const nextZoom = clamp(base.zoom * distance / base.distance, 1, maxZoom);
+                    const nextZoom = clamp(base.zoom * distance / base.distance, 1, maxZoomRef.current);
                     const viewportCenterX = viewport.left + viewport.width / 2;
                     const viewportCenterY = viewport.top + viewport.height / 2;
                     const mapX = (base.centerX - viewportCenterX - base.offsetX) / base.zoom;
@@ -1830,8 +1843,9 @@ export default function StratMeet({ teamId, userId, members, canEdit, isOwner, a
                 const activePan = panRef.current;
                 if (activePan?.pointerId === event.pointerId) {
                   if(Math.hypot(event.clientX-activePan.x,event.clientY-activePan.y)>3)pauseSharedFollow();
-                  const nextOffset = clampOffset(activePan.offsetX + event.clientX - activePan.x, activePan.offsetY + event.clientY - activePan.y, zoom);
-                  cameraStateRef.current={zoom,offset:nextOffset};
+                  const currentZoom=cameraStateRef.current.zoom;
+                  const nextOffset = clampOffset(activePan.offsetX + event.clientX - activePan.x, activePan.offsetY + event.clientY - activePan.y, currentZoom);
+                  cameraStateRef.current={zoom:currentZoom,offset:nextOffset};
                   setOffset(nextOffset);
                 }
               }}
