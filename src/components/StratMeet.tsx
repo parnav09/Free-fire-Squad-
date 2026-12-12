@@ -410,6 +410,16 @@ export default function StratMeet({ teamId, userId, members, canEdit, isOwner, a
   const touchTapRef = useRef<{ pointerId: number; x: number; y: number } | null>(null);
   const spacePanRef = useRef(false);
   const pointerInsideViewportRef=useRef(false);
+  const cameraPaintFrameRef=useRef<number|undefined>(undefined);
+  const scheduleCameraPaint=useCallback(()=>{
+    if(cameraPaintFrameRef.current!==undefined)return;
+    cameraPaintFrameRef.current=window.requestAnimationFrame(()=>{
+      cameraPaintFrameRef.current=undefined;
+      const latest=cameraStateRef.current;
+      setZoom(latest.zoom);setOffset(latest.offset);
+    });
+  },[]);
+  useEffect(()=>()=>{if(cameraPaintFrameRef.current!==undefined){window.cancelAnimationFrame(cameraPaintFrameRef.current);cameraPaintFrameRef.current=undefined;}},[map?.id,screen]);
   const clearPointerTracking=(pointerId:number)=>{
     pointersRef.current.delete(pointerId);
     if(touchTapRef.current?.pointerId===pointerId)touchTapRef.current=null;
@@ -792,7 +802,7 @@ export default function StratMeet({ teamId, userId, members, canEdit, isOwner, a
     setZoom(nextZoom);setOffset(nextOffset);
   },[clampOffset]);
 
-  const zoomAt = useCallback((nextZoom: number, clientX?: number, clientY?: number) => {
+  const zoomAt = useCallback((nextZoom: number, clientX?: number, clientY?: number, deferPaint=false) => {
     pauseSharedFollow();
     const viewport=viewportRef.current;
     if(!viewport)return;
@@ -809,8 +819,9 @@ export default function StratMeet({ teamId, userId, members, canEdit, isOwner, a
     const boundedZoom=clamp(nextZoom,1,maxZoomRef.current);
     const nextOffset=clampOffset(focusX-layoutCenterX-mapX*boundedZoom,focusY-layoutCenterY-mapY*boundedZoom,boundedZoom);
     cameraStateRef.current={zoom:boundedZoom,offset:nextOffset};
-    setZoom(boundedZoom);setOffset(nextOffset);
-  },[clampOffset,pauseSharedFollow]);
+    if(deferPaint)scheduleCameraPaint();
+    else{setZoom(boundedZoom);setOffset(nextOffset);}
+  },[clampOffset,pauseSharedFollow,scheduleCameraPaint]);
 
   const sortedMembers = useMemo(
     () => [...members].sort((a, b) => (a.player_number ?? 99) - (b.player_number ?? 99)),
@@ -1745,7 +1756,7 @@ export default function StratMeet({ teamId, userId, members, canEdit, isOwner, a
                 event.preventDefault();
                 const current=cameraStateRef.current;
                 const factor=getStratMeetWheelZoomFactor(normalized.y);
-                zoomAt(clamp(current.zoom*factor,1,maxZoomRef.current),event.clientX,event.clientY);
+                zoomAt(clamp(current.zoom*factor,1,maxZoomRef.current),event.clientX,event.clientY,true);
                 return;
               }
               // Ordinary wheel / two-finger scrolling pans only an enlarged map.
@@ -1756,7 +1767,7 @@ export default function StratMeet({ teamId, userId, members, canEdit, isOwner, a
               if(event.shiftKey&&Math.abs(deltaX)<.5){deltaX=deltaY;deltaY=0;}
               const next=clampOffset(current.offset.x-deltaX,current.offset.y-deltaY,current.zoom);
               if(Math.abs(next.x-current.offset.x)<.1&&Math.abs(next.y-current.offset.y)<.1)return;
-              event.preventDefault();pauseSharedFollow();cameraStateRef.current={zoom:current.zoom,offset:next};setOffset(next);
+              event.preventDefault();pauseSharedFollow();cameraStateRef.current={zoom:current.zoom,offset:next};scheduleCameraPaint();
             }}
           >
             <div
@@ -1976,7 +1987,7 @@ export default function StratMeet({ teamId, userId, members, canEdit, isOwner, a
                 }
                 const focusPress=focusPressStartRef.current;
                 if(focusPress&&shouldCancelStratMeetFocusPress(focusPress,event.pointerId,event.clientX,event.clientY)){cancelFocusPress();touchTapRef.current=null;}
-                if(event.pointerType==="mouse"&&liveMeetingActive&&canEditCanvas){
+                if(event.pointerType==="mouse"&&liveMeetingActive&&canEditCanvas&&!(panRef.current?.pointerId===event.pointerId&&panRef.current.moved)){
                   const bounds=stageRef.current?.getBoundingClientRect();
                   if(bounds){
                     const point=normalizeStratMeetPointer(event.clientX,event.clientY,bounds);
@@ -1999,8 +2010,7 @@ export default function StratMeet({ teamId, userId, members, canEdit, isOwner, a
                     const mapY=(base.centerY-base.originY-base.offsetY)/base.zoom;
                     const nextOffset=clampOffset(centerX-base.originX-mapX*nextZoom,centerY-base.originY-mapY*nextZoom,nextZoom);
                     cameraStateRef.current={zoom:nextZoom,offset:nextOffset};
-                    setZoom(nextZoom);
-                    setOffset(nextOffset);
+                    scheduleCameraPaint();
                   }
                   return;
                 }
@@ -2039,7 +2049,7 @@ export default function StratMeet({ teamId, userId, members, canEdit, isOwner, a
                   // makes pan speed change with magnification or high-DPI displays.
                   const nextOffset = clampOffset(activePan.offsetX + deltaX, activePan.offsetY + deltaY, currentZoom);
                   cameraStateRef.current={zoom:currentZoom,offset:nextOffset};
-                  setOffset(nextOffset);
+                  scheduleCameraPaint();
                 }
               }}
               onPointerUp={(event) => {
