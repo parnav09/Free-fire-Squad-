@@ -195,7 +195,8 @@ begin
     p_operation_type,p_object_id,p_payload
   );
   v_sequence:=(v_result->>'operation_sequence')::bigint;
-  update public.strat_meet_operations set object_revision=v_current_revision+1
+  update public.strat_meet_operations
+  set object_revision=v_current_revision+1,base_revision=p_base_revision
   where session_id=p_session_id and operation_sequence=v_sequence;
   return v_result||jsonb_build_object('object_revision',v_current_revision+1);
 end;
