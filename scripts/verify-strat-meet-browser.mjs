@@ -452,6 +452,19 @@ try {
   await desktop.keyboard.up("Space");
   assert.notEqual(await stage.getAttribute("style"), beforeSpacePan, "Space + primary drag must pan the map.");
 
+  // Escape must abort an active pan even when Select is already the current tool.
+  const beforeEscapePan=await stage.getAttribute("style");
+  const escapeBox=await stage.boundingBox();assert.ok(escapeBox);
+  await desktop.mouse.move(escapeBox.x+escapeBox.width/2,escapeBox.y+escapeBox.height/2);
+  await desktop.mouse.down({button:"middle"});
+  await desktop.mouse.move(escapeBox.x+escapeBox.width/2+20,escapeBox.y+escapeBox.height/2+12,{steps:2});
+  await waitForCameraChange(beforeEscapePan,"Escape regression did not establish an active middle-button pan.");
+  await desktop.keyboard.press("Escape");
+  const afterEscapePan=await stage.getAttribute("style");
+  await desktop.mouse.move(escapeBox.x+escapeBox.width/2+100,escapeBox.y+escapeBox.height/2+90);
+  assert.equal(await stage.getAttribute("style"),afterEscapePan,"Escape must terminate an active pan immediately.");
+  await desktop.mouse.up({button:"middle"});
+
 
   const pinTool = desktop.locator('.strat-tool-rail button[title="Add pin"]');
   const pinToolHitTest = await pinTool.evaluate((button) => {
