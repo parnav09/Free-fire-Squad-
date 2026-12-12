@@ -534,15 +534,18 @@ export default function StratMeet({ teamId, userId, members, canEdit, isOwner, a
   useEffect(()=>{
     const viewport=viewportRef.current,stage=stageRef.current;
     if(!viewport||typeof ResizeObserver==="undefined")return;
-    let previousWidth=viewport.clientWidth,previousHeight=viewport.clientHeight;
-    let previousStageWidth=stage?.clientWidth??0,previousStageHeight=stage?.clientHeight??0;
-    const observer=new ResizeObserver(()=>{
-      const width=viewport.clientWidth,height=viewport.clientHeight;
-      const stageWidth=stage?.clientWidth??0,stageHeight=stage?.clientHeight??0;
-      const geometryChanged=width!==previousWidth||height!==previousHeight||stageWidth!==previousStageWidth||stageHeight!==previousStageHeight;
-      previousWidth=width;previousHeight=height;previousStageWidth=stageWidth;previousStageHeight=stageHeight;
+    let previousViewportRect=viewport.getBoundingClientRect();
+    let previousStageRect=stage?.getBoundingClientRect()??null;
+    const refreshGeometry=()=>{
+      const viewportRect=viewport.getBoundingClientRect(),stageRect=stage?.getBoundingClientRect()??null;
+      const geometryChanged=viewportRect.left!==previousViewportRect.left||viewportRect.top!==previousViewportRect.top
+        ||viewportRect.width!==previousViewportRect.width||viewportRect.height!==previousViewportRect.height
+        ||stageRect?.left!==previousStageRect?.left||stageRect?.top!==previousStageRect?.top
+        ||stageRect?.width!==previousStageRect?.width||stageRect?.height!==previousStageRect?.height;
+      previousViewportRect=viewportRect;previousStageRect=stageRect;
       if(geometryChanged){
         cancelPointerGestures();
+        const width=viewport.clientWidth,height=viewport.clientHeight,stageWidth=stage?.clientWidth??0,stageHeight=stage?.clientHeight??0;
         if(stage&&width>0&&height>0&&stageWidth>0&&stageHeight>0){
           const current=cameraStateRef.current,nextZoom=current.zoom;
           const maxX=Math.max(0,(stageWidth*nextZoom-width)/2),maxY=Math.max(0,(stageHeight*nextZoom-height)/2);
@@ -556,9 +559,11 @@ export default function StratMeet({ teamId, userId, members, canEdit, isOwner, a
       }
       const region=sharedFocusRef.current;
       if(region&&!followPausedRef.current)applySharedFocusRef.current(region,"settled-camera",true);
-    });
+    };
+    const observer=new ResizeObserver(refreshGeometry);
     observer.observe(viewport);if(stage)observer.observe(stage);
-    return()=>observer.disconnect();
+    window.addEventListener("resize",refreshGeometry);
+    return()=>{observer.disconnect();window.removeEventListener("resize",refreshGeometry);};
   },[map?.id,cancelPointerGestures]);
 
 
