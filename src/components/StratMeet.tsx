@@ -402,6 +402,12 @@ export default function StratMeet({ teamId, userId, members, canEdit, isOwner, a
   const followPausedRef=useRef(followPaused);followPausedRef.current=followPaused;
   const sharedFocusRef=useRef(sharedFocus);sharedFocusRef.current=sharedFocus;
   const maxZoomRef=useRef(maxZoom);maxZoomRef.current=maxZoom;
+  const getFocusOffset=useCallback((camera:{center:{x:number;y:number};zoom:number},dimensions:{mapWidth:number;mapHeight:number;viewWidth:number;viewHeight:number})=>{
+    const offset=focusCameraOffset(camera,dimensions),viewport=viewportRef.current,stage=stageRef.current;
+    if(!viewport||!stage)return offset;
+    const delta=getStratMeetMapCenterDelta(viewport,stage);
+    return {x:offset.x-delta.x,y:offset.y-delta.y};
+  },[]);
   const followAnimationRef=useRef<number|undefined>(undefined);
   const followCameraRef=useRef({zoom,offset});
   const followMapCenterRef=useRef<TacticalPoint>({x:.5,y:.5});
@@ -440,7 +446,7 @@ export default function StratMeet({ teamId, userId, members, canEdit, isOwner, a
     followTargetRef.current={region,intent:intent??"settled-camera"};
     if(window.matchMedia("(prefers-reduced-motion: reduce)").matches){
       if(followAnimationRef.current!==undefined)cancelAnimationFrame(followAnimationRef.current);
-      const targetOffset=focusCameraOffset(target,dimensions);
+      const targetOffset=getFocusOffset(target,dimensions);
       followAnimationRef.current=undefined;followFrameTimeRef.current=undefined;followTargetRef.current=null;
       followMapCenterRef.current=target.center;
       followCameraRef.current={zoom:target.zoom,offset:targetOffset};
@@ -459,7 +465,7 @@ export default function StratMeet({ teamId, userId, members, canEdit, isOwner, a
       if(!activeDimensions.mapWidth||!activeDimensions.mapHeight||!activeDimensions.viewWidth||!activeDimensions.viewHeight){followAnimationRef.current=undefined;followFrameTimeRef.current=undefined;return;}
       const targetCamera=focusCameraForRegion(nextTarget.region,activeDimensions,maxZoomRef.current);
       if(window.matchMedia("(prefers-reduced-motion: reduce)").matches){
-        const finalOffset=focusCameraOffset(targetCamera,activeDimensions);
+        const finalOffset=getFocusOffset(targetCamera,activeDimensions);
         followMapCenterRef.current=targetCamera.center;
         followCameraRef.current={zoom:targetCamera.zoom,offset:finalOffset};
         cameraStateRef.current={zoom:targetCamera.zoom,offset:finalOffset};
@@ -472,12 +478,12 @@ export default function StratMeet({ teamId, userId, members, canEdit, isOwner, a
       const smoothingMs=nextTarget.intent==="gesture"?34:72;
       const current={center:followMapCenterRef.current,zoom:followCameraRef.current.zoom};
       const next=interpolateFocusCamera(current,targetCamera,delta,smoothingMs);
-      const nextOffset=focusCameraOffset(next,activeDimensions);
+      const nextOffset=getFocusOffset(next,activeDimensions);
       const settled=Math.abs(targetCamera.center.x-next.center.x)<0.0005
         &&Math.abs(targetCamera.center.y-next.center.y)<0.0005
         &&Math.abs(targetCamera.zoom-next.zoom)<0.001;
       if(settled){
-        const finalOffset=focusCameraOffset(targetCamera,activeDimensions);
+        const finalOffset=getFocusOffset(targetCamera,activeDimensions);
         followMapCenterRef.current=targetCamera.center;
         followCameraRef.current={zoom:targetCamera.zoom,offset:finalOffset};
         cameraStateRef.current={zoom:targetCamera.zoom,offset:finalOffset};
@@ -491,7 +497,7 @@ export default function StratMeet({ teamId, userId, members, canEdit, isOwner, a
       followAnimationRef.current=requestAnimationFrame(animate);
     };
     followAnimationRef.current=requestAnimationFrame(animate);
-  },[followPaused,getNormalizedViewport]);
+  },[followPaused,getNormalizedViewport,getFocusOffset]);
   const applySharedFocusRef=useRef(applySharedFocus);applySharedFocusRef.current=applySharedFocus;
   const pauseSharedFollow=useCallback(()=>{
     const visible=getNormalizedViewport();
