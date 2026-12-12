@@ -1628,6 +1628,11 @@ export default function StratMeet({ teamId, userId, members, canEdit, isOwner, a
                 if(hit){setSelectedId(hit.id);setSelectedIds([hit.id]);}
                 setContextMenu({left:clamp(event.clientX-viewBounds.left,8,Math.max(8,viewBounds.width-184)),top:clamp(event.clientY-viewBounds.top,8,Math.max(8,viewBounds.height-190)),mapX,mapY,targetId:hit?.id??null});
               }}
+              onPointerLeave={(event)=>{
+                // Captured drags are allowed to continue outside the stage. If capture
+                // was unavailable, leaving the board invalidates the stale gesture.
+                if(!event.currentTarget.hasPointerCapture(event.pointerId)&&pointersRef.current.has(event.pointerId))cancelPointerGestures();
+              }}
               onPointerDown={(event) => {
                 const isCanvasBackground = event.target === event.currentTarget || event.target === imageRef.current;
                 const forcePan = event.pointerType === "mouse" &&
