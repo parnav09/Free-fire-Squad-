@@ -206,3 +206,12 @@ test("quarantined queue backups trigger the rendered manual-recovery state",asyn
   assert.match(live,/key\+":needs-manual-recovery"/);
   assert.match(live,/Some saved pending edits need manual recovery/);
 });
+
+test("group membership versus group deletion conflicts are never silently rebased",async()=>{
+  const {rebaseBoardObjects}=await import("../src/lib/strat-meet/operations.ts");
+  const base=[{id:"squad-group",members:["p1","p2"],locked:false}];
+  const deleteGroup=rebaseBoardObjects(base,[],[{id:"squad-group",members:["p1"],locked:false}]);
+  assert.ok(deleteGroup.conflicts.includes("squad-group:delete-vs-update"));
+  const editMembership=rebaseBoardObjects(base,[{id:"squad-group",members:["p1"],locked:false}],[]);
+  assert.ok(editMembership.conflicts.includes("squad-group:update-vs-delete"));
+});
