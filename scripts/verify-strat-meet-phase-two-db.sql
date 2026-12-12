@@ -645,6 +645,19 @@ BEGIN
   END IF;
 END $verify$;
 
+-- Anonymous callers cannot invoke the board authorization RPC or gain editor access.
+RESET ROLE;
+SET ROLE anon;
+SELECT set_config('request.jwt.claim.sub','',false);
+DO $unauthenticated_editor$
+BEGIN
+ PERFORM public.strat_meet_can_edit_board(current_setting('test.selected_session_id')::uuid);
+ RAISE EXCEPTION 'Unauthenticated caller unexpectedly executed board authorization';
+EXCEPTION WHEN insufficient_privilege THEN NULL;
+END $unauthenticated_editor$;
+RESET ROLE;
+SET ROLE authenticated;
+
 -- Tool Access is independent of the single Presenter lease and supports multiple editors.
 SELECT set_config('request.jwt.claim.sub','10000000-0000-0000-0000-000000000001',false);
 SELECT public.strat_meet_set_tool_access(current_setting('test.selected_session_id')::uuid,'10000000-0000-0000-0000-000000000003'::uuid,true);
