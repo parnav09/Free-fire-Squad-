@@ -156,3 +156,21 @@ test("pending reconciliation quarantines old-generation entries instead of repla
   assert.deepEqual(result.stale.map(item=>item.operation.op_id),["stale"]);
   assert.equal(result.ready.some(item=>item.operation.op_id==="accepted"),false);
 });
+
+
+test("pending queue admission enforces count and byte caps without dropping prior work",async()=>{
+  const {admitPendingOperations,PENDING_QUEUE_LIMITS,PendingQueueCapacityError,pendingQueueSize}=await import("../src/lib/strat-meet/operations.ts");
+  const existing=Array.from({length:PENDING_QUEUE_LIMITS.maxOperations},(_,i)=>pending("cap-"+i,i+1));
+  const rejected=admitPendingOperations(existing,[pending("overflow",999)]);
+  assert.equal(rejected.accepted,false);
+  assert.equal(rejected.queue.length,existing.length);
+  const oversized=pending("oversized",1);oversized.operation.payload={blob:"x".repeat(PENDING_QUEUE_LIMITS.maxSerializedBytes)};
+  const bytes=pendingQueueSize([oversized]).serializedBytes;
+  assert.throws(()=>writePendingOperationQueue(memory(),"queue",[oversized]),error=>error instanceof PendingQueueCapacityError&&error.serializedBytes===bytes);
+});
+test("queue write retains last-known-good checkpoint and leaves primary unchanged on storage failure",()=>{
+  const store={value:"old",backup:null,getItem(key){return key==="queue"?this.value:this.backup;},setItem(key,value){if(key==="queue")throw new Error("quota");if(key==="queue:last-known-good")this.backup=value;},removeItem(){}};
+  assert.throws(()=>writePendingOperationQueue(store,"queue",[pending("new",1)]),/quota/);
+  assert.equal(store.value,"old");
+  assert.equal(store.backup,"old");
+});
