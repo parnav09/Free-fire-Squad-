@@ -16,6 +16,9 @@ alter table public.strat_meet_operations
 comment on column public.strat_meet_operations.client_created_at is
   'Client action creation timestamp; accepted_at remains the server-authoritative acceptance timestamp.';
 
+-- The unversioned legacy append is only an internal implementation detail of v2.
+revoke all on function public.strat_meet_append_operation(uuid,uuid,uuid,bigint,bigint,text,text,jsonb) from public,anon,authenticated;
+
 create or replace function public.strat_meet_append_operations_batch(
   p_session_id uuid,
   p_operations jsonb
