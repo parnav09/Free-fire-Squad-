@@ -367,7 +367,7 @@ export default function StratMeet({ teamId, userId, members, canEdit, isOwner, a
   const dragRef = useRef<{ pointerId:number; anchorId:string; startClientX:number; startClientY:number; ids:string[]; before:Annotation[]; startItems:Annotation[]; moved:boolean } | null>(null);
   const clipboardRef = useRef<Annotation[]>([]);
   const panRef = useRef<{ pointerId: number; x: number; y: number; offsetX: number; offsetY: number } | null>(null);
-  const pointersRef = useRef(new Map<number, { x: number; y: number }>());
+  const pointersRef = useRef(new Map<number, { x: number; y: number; pointerType: string }>());
   const gestureEpochRef=useRef(0);
   const gestureEpochByPointerRef=useRef(new Map<number,number>());
   const drawPointerRef = useRef<number | null>(null);
@@ -382,10 +382,17 @@ export default function StratMeet({ teamId, userId, members, canEdit, isOwner, a
     pointersRef.current.delete(pointerId);
     if(touchTapRef.current?.pointerId===pointerId)touchTapRef.current=null;
     if(panRef.current?.pointerId===pointerId)panRef.current=null;
-    // Rebase against the surviving pair and the actual untransformed map center.
+    // Rebase from the current camera whenever pointer membership changes. If a
+    // pinch drops to one remaining touch, that finger gets a fresh single-pointer
+    // pan baseline rather than inheriting a stale pinch distance or offset.
     const camera=cameraStateRef.current,viewport=viewportRef.current,stage=stageRef.current;
     const origin=viewport&&stage?getStratMeetMapLayoutCenter(viewport,stage):{x:0,y:0};
-    pinchRef.current=createStratMeetPinchBaseline([...pointersRef.current.values()],camera.zoom,camera.offset,origin);
+    const remaining=[...pointersRef.current.entries()];
+    pinchRef.current=createStratMeetPinchBaseline(remaining.map(([,point])=>point),camera.zoom,camera.offset,origin);
+    if(remaining.length===1&&remaining[0][1].pointerType==="touch"){
+      const [remainingId,point]=remaining[0];
+      panRef.current={pointerId:remainingId,x:point.x,y:point.y,offsetX:camera.offset.x,offsetY:camera.offset.y};
+    }
   };
   const cancelPointerGestures=useCallback(()=>{
     gestureEpochRef.current+=1;
@@ -1759,7 +1766,7 @@ export default function StratMeet({ teamId, userId, members, canEdit, isOwner, a
                 if (event.pointerType === "mouse" && event.button !== 0 && event.button !== 1) return;
                 const inputFrameStartedAt=performance.now();
                 requestAnimationFrame(()=>recordStratMeetMetric("local_input_to_paint_ms",performance.now()-inputFrameStartedAt));
-                pointersRef.current.set(event.pointerId, { x: event.clientX, y: event.clientY });
+                pointersRef.current.set(event.pointerId, { x: event.clientX, y: event.clientY, pointerType: event.pointerType });
                 gestureEpochByPointerRef.current.set(event.pointerId,gestureEpochRef.current);
                 try { event.currentTarget.setPointerCapture(event.pointerId); } catch { /* Browser may already own the pointer. */ }
                 if (pointersRef.current.size >= 2) {
@@ -1903,7 +1910,10 @@ export default function StratMeet({ teamId, userId, members, canEdit, isOwner, a
                   return;
                 }
                 if (drag && drag.pointerId===event.pointerId) moveAnnotation(drag.id,event);
-                if (pointersRef.current.has(event.pointerId)) pointersRef.current.set(event.pointerId, { x: event.clientX, y: event.clientY });
+                if (pointersRef.current.has(event.pointerId)) {
+                  const tracked=pointersRef.current.get(event.pointerId)!;
+                  pointersRef.current.set(event.pointerId, { ...tracked, x: event.clientX, y: event.clientY });
+                }
                 const focusPress=focusPressStartRef.current;
                 if(focusPress&&shouldCancelStratMeetFocusPress(focusPress,event.pointerId,event.clientX,event.clientY))cancelFocusPress();
                 if(event.pointerType==="mouse"&&liveMeetingActive&&canEditCanvas){
