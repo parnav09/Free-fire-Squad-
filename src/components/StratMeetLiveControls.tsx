@@ -811,8 +811,12 @@ export default function StratMeetLiveControls(props: Props) {
         [key+":corrupt",key+":invalid",key+":overflow",key+":needs-manual-recovery",key+":last-known-good:corrupt"].filter(backupKey=>!!window.localStorage.getItem(backupKey)));
       hasUnparsedPendingRecovery=queueRecoveryBackups.length>0;
       if(hasUnparsedPendingRecovery){
+        if(savedRecovery?.sessionId===sessionId&&Array.isArray(savedRecovery.annotations)){
+          queuedSnapshotRef.current=savedRecovery.annotations;
+          try{window.localStorage.setItem(recoveryStorageKey,JSON.stringify({...savedRecovery,requiresManualRecovery:true}));}catch{}
+        }
         operationConflictRef.current=true;setOperationConflict(true);setOperationReady(false);
-        setNotice("Some saved pending edits need manual recovery. The original browser data is preserved; automatic replay is paused.");
+        setNotice("Some saved pending edits need manual recovery. The original browser data is preserved; automatic replay is paused. Review and rebase safe edits to continue.");
       }
       const {current:migrated,otherSessions}=partitionPendingOperationsBySession(legacyQueue,sessionId);
       const uniqueQueue=new Map([...currentQueue,...migrated].map(item=>[item.operation.op_id,item]));
