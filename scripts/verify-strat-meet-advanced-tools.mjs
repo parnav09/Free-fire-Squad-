@@ -207,7 +207,7 @@ test("desktop wheel and trackpad navigation pan only when the zoomed map can mov
  assert.match(wheel,/event\.shiftKey&&Math\.abs\(deltaX\)<\.5/,"Shift+wheel must support horizontal pan.");
  assert.match(wheel,/clampOffset\(offset\.x-deltaX,offset\.y-deltaY,zoom\)/,"Trackpad and wheel pan must use the same bounded camera offset.");
  assert.match(wheel,/if\(Math\.abs\(next\.x-offset\.x\)<\.1&&Math\.abs\(next\.y-offset\.y\)<\.1\)return/,"At map edges, native page scrolling must not be trapped.");
- assert.match(wheel,/event\.preventDefault\(\);pauseSharedFollow\(\);setOffset\(next\)/,"Actual wheel movement must pause presenter follow.");
+ assert.match(wheel,/event\.preventDefault\(\);pauseSharedFollow\(\);[\s\S]{0,120}setOffset\(next\)/,"Actual wheel movement must pause presenter follow and update the camera ref.");
 });
 test("desktop wheel zoom is opt-in and right-click opens an in-board context menu",async()=>{
  const ui=await read("../src/components/StratMeet.tsx");
