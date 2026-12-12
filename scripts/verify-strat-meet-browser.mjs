@@ -194,7 +194,19 @@ try {
   },{previous:beforeTwoFingerPanStyle,zoom:rebasedZoom});
   const twoFingerPanZoom=Number((await desktop.locator(".strat-canvas-toolbar strong").textContent()).replace("%",""))/100;
   assert.ok(Math.abs(twoFingerPanZoom-rebasedZoom)<.02,"Two-finger translation must pan without changing pinch scale.");
-  await pinchSession.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
+  // When a pinch drops to one surviving touch, it must become a fresh one-finger
+  // pan baseline at the current camera, with no inherited pinch jump.
+  const beforeSingleTouchCamera=await pinchStage.evaluate(node=>{const m=new DOMMatrixReadOnly(getComputedStyle(node).transform);return{x:m.e,y:m.f,zoom:m.a};});
+  await pinchSession.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [touch(42,pinchCenterX+190)] });
+  await pinchSession.send("Input.dispatchTouchEvent", { type: "touchMove", touchPoints: [touch(43,pinchCenterX+300)] });
+  await desktop.waitForFunction(({x,y})=>{
+    const node=document.querySelector(".strat-map-stage"),m=new DOMMatrixReadOnly(getComputedStyle(node).transform);
+    return Math.abs(m.e-x)>8||Math.abs(m.f-y)>8;
+  },{x:beforeSingleTouchCamera.x,y:beforeSingleTouchCamera.y});
+  const afterSingleTouchCamera=await pinchStage.evaluate(node=>{const m=new DOMMatrixReadOnly(getComputedStyle(node).transform);return{x:m.e,y:m.f,zoom:m.a};});
+  assert.ok(Math.abs(afterSingleTouchCamera.zoom-beforeSingleTouchCamera.zoom)<.02,"A surviving single touch must pan without changing pinch zoom.");
+  assert.ok(Math.abs(Math.hypot(afterSingleTouchCamera.x-beforeSingleTouchCamera.x,afterSingleTouchCamera.y-beforeSingleTouchCamera.y)-20)<4,"A surviving touch must continue from a fresh baseline without a camera jump.");
+  await pinchSession.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [touch(43,pinchCenterX+300)] });
   await pinchSession.send("Emulation.setTouchEmulationEnabled", { enabled: false });
   await pinchSession.detach();
   // At an enlarged zoom, mouse pan must stay inside the map's true bounds.
