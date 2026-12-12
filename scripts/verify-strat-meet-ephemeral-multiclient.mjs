@@ -44,8 +44,8 @@ class FakeChannel {
 }
 const bus=new RealtimeHarness();
 const clientA={channel:(name,options)=>bus.channel(name,options)},clientB={channel:(name,options)=>bus.channel(name,options)};
-const stateA=[],stateB=[];let cameraA={zoom:1,x:0,y:0},cameraB={zoom:2,x:80,y:-40};let followCalls=0;
-const applyB=event=>{const next=upsertStratMeetEphemeralEvent(stateB,event,"user-b","meeting-live-a");stateB.splice(0,stateB.length,...next);};
+const stateA=[],stateB=[];let cameraA={zoom:1,x:0,y:0},cameraB={zoom:2,x:80,y:-40};let receivedCursorCount=0;
+const applyB=event=>{if(event.event_type==="cursor")receivedCursorCount++;const next=upsertStratMeetEphemeralEvent(stateB,event,"user-b","meeting-live-a");stateB.splice(0,stateB.length,...next);};
 const channelA=createStratMeetChannel(clientA,"meeting-live-a","user-a",()=>{},()=>{},()=>{},undefined,()=>{});
 const channelB=createStratMeetChannel(clientB,"meeting-live-a","user-b",()=>{},rows=>{
  const active=new Set(rows.map(row=>row.user_id));stateB.splice(0,stateB.length,...retainPresentStratMeetEphemeralEvents(stateB,active,"meeting-live-a"));
@@ -75,13 +75,13 @@ assert.deepEqual(hues,getStratMeetParticipantHueMap([stateB[0],makeEvent("user-c
 
 let clock=1000;const scheduled=[];
 const coalescer=createStratMeetEphemeralCoalescer(value=>{void broadcastStratMeetEphemeral(channelA,value);},()=>{},()=>clock,(callback,delay)=>{const item={callback,at:clock+delay};scheduled.push(item);return item;},handle=>{const index=scheduled.indexOf(handle);if(index>=0)scheduled.splice(index,1);});
-const deliveredBefore=stateB.length;
+const deliveredBefore=receivedCursorCount;
 coalescer.push(makeEvent("user-a","cursor",.1,.1,Date.now()+10),50);
 for(let n=0;n<30;n++)coalescer.push(makeEvent("user-a","cursor",n/30,.5,Date.now()+20+n),50);
 assert.equal(scheduled.length,1,"Rapid movement must schedule one trailing broadcast.");
 clock=1050;scheduled.shift().callback();
 await new Promise(resolve=>setImmediate(resolve));
-assert.equal(stateB.length,deliveredBefore+1);
+assert.equal(receivedCursorCount,deliveredBefore+2,"The coalescer sends one immediate and one latest trailing sample, not all intermediate frames.");
 assert.equal(stateB.at(-1).x,29/30,"The coalescer must deliver the latest pointer sample, not every intermediate frame.");
 assert.equal(bus.durableOperations.length,0,"Cursor frames must never create durable board-operation rows.");
 coalescer.cancel();
@@ -110,9 +110,10 @@ for(const bad of [
  await channelA.send({type:"broadcast",event:"board_cursor",payload:bad});
 }
 assert.equal(stateB.length,beforeBad,"Malformed, expired, misrouted and out-of-session events must be rejected by the real receiver.");
-const newer=makeEvent("user-a","cursor",.8,.8,Date.now());
+const reorderBase=Date.now();
+const newer=makeEvent("user-a","cursor",.8,.8,reorderBase+100);
 await broadcastStratMeetEphemeral(channelA,newer);
-const old=makeEvent("user-a","cursor",.1,.1,Date.now()-50);
+const old=makeEvent("user-a","cursor",.1,.1,reorderBase+50);
 await broadcastStratMeetEphemeral(channelA,old);
 assert.equal(stateB.find(event=>event.event_type==="cursor").x,.8,"Reordered stale cursor events must not overwrite newer state.");
 
