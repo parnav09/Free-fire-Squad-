@@ -147,7 +147,7 @@ export default function StratMeetLiveControls(props: Props) {
     setNotice("Shared board cleared by Owner. Old-generation operations can no longer replay.");
   },[session?.id,session?.map_id,isOwner,userId,operationStorageKey,recoveryStorageKey]);
   useEffect(()=>{onRegisterClearBoard(clearSharedBoard);return()=>onRegisterClearBoard(null);},[onRegisterClearBoard,clearSharedBoard]);
-  const canEditBoard=!!session&&session.map_id===mapId&&(boardEditAllowed||(connection==="offline"&&offlineDraftAllowed));
+  const canEditBoard=!!session&&session.map_id===mapId&&(boardEditAllowed||(connection!=="online"&&offlineDraftAllowed));
   const presenterLeaseExpired=!!session&&new Date(session.presenter_lease_expires_at).getTime()<=clockNow;
   useEffect(()=>{
     if(!supabase||!session||session.map_id!==mapId){boardEditAllowedRef.current=false;setBoardEditAllowed(false);setOfflineDraftAllowed(false);setToolAccessGrants([]);setToolAccessStatus("loading");return;}
@@ -641,7 +641,7 @@ export default function StratMeetLiveControls(props: Props) {
     },status=>{
       if(status!=="online"){
         const previouslyAuthorized=boardEditAllowedRef.current;
-        const canKeepOfflineDraft=status==="offline"&&previouslyAuthorized&&hydratedOnce;
+        const canKeepOfflineDraft=previouslyAuthorized&&hydratedOnce;
         setOfflineDraftAllowed(canKeepOfflineDraft);
         ++permissionRefreshSequenceRef.current;
         boardEditAllowedRef.current=false;setBoardEditAllowed(false);setOperationReady(canKeepOfflineDraft);
