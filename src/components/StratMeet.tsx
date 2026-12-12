@@ -1738,7 +1738,7 @@ export default function StratMeet({ teamId, userId, members, canEdit, isOwner, a
             onPointerLeave={()=>{pointerInsideViewportRef.current=false;}}
             onWheel={(event) => {
               const viewport=viewportRef.current;
-              const normalized=normalizeStratMeetWheelDelta(event.deltaX,event.deltaY,event.deltaMode,viewport?.clientHeight??1);
+              const normalized=normalizeStratMeetWheelDelta(event.deltaX,event.deltaY,event.deltaMode,viewport?.clientWidth??1,viewport?.clientHeight??1);
               // Ctrl/Meta+wheel is the browser-standard trackpad pinch path. Normalize
               // line/page deltas and bound each sample so one spike cannot jump zoom.
               if(event.ctrlKey||event.metaKey){
