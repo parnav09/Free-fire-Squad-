@@ -257,8 +257,12 @@ test("desktop wheel zoom is opt-in and right-click opens an in-board context men
   const lostStart=ui.indexOf("onLostPointerCapture={(event)");
   const lostEnd=ui.indexOf(String.fromCharCode(10)+"              }}",lostStart);
   const lost=ui.slice(lostStart,lostEnd);
-  assert.match(lost,/endAnnotationDrag\(event\.pointerId\)/,"Lost pointer capture must finish the active object drag.");
-  assert.match(ui,/if\(dragRef\.current\?\.pointerId===event\.pointerId\)endAnnotationDrag\(event\.pointerId\)/,"Pointer cancellation must use the live drag ref.");
+  assert.match(lost,/cancelAnnotationGesture\(event\.pointerId\)/,"Lost pointer capture must abort and roll back the active object drag.");
+  assert.doesNotMatch(lost,/endAnnotationDrag\(event\.pointerId\)/,"Lost pointer capture must never commit an interrupted object drag.");
+  assert.match(ui,/if\(dragRef\.current\?\.pointerId===event\.pointerId\)cancelAnnotationGesture\(event\.pointerId\)/,"Pointer cancellation must use the live drag ref and abort its preview.");
+  const cancelledAnnotation=ui.slice(ui.indexOf("const cancelAnnotationGesture"),ui.indexOf("useEffect(()=>{",ui.indexOf("const cancelAnnotationGesture")));
+  assert.match(cancelledAnnotation,/annotationsRef\.current=before;\s*setAnnotations\(before\)/,"Cancelled annotation gestures must restore the pre-gesture snapshot.");
+  assert.match(cancelledAnnotation,/if\(last\?\.before===before\)undoStackRef\.current\.pop\(\)/,"Cancelled annotation gestures must remove their uncommitted undo entry.");
 });
 
 test("shared viewport focus reports the visible map intersection and keeps manual navigation paused",async()=>{
@@ -422,7 +426,9 @@ test("authorized editor focus previews drive follower framing without self-follo
  assert.match(ui,/getFocusOffset\(next,activeDimensions\)/);
  assert.match(ui,/followMapCenterRef\.current=next\.center/);
  assert.match(ui,/setFollowPaused\(false\);setSharedFocus\(null\)/,"A new map must not inherit a paused or stale focus state.");
- assert.match(ui,/new ResizeObserver\(\(\)=>\{[\s\S]{0,240}applySharedFocusRef\.current\(region,"settled-camera",true\)/,"An orientation or viewport resize must refit the latest shared focus unless the user paused following.");
+ assert.match(ui,/const refreshGeometry=\(\)=>\{[\s\S]{0,2200}applySharedFocusRef\.current\(region,"settled-camera",true\)/,"A viewport or stage geometry change must refresh camera bounds and refit the latest shared focus unless following is paused.");
+ assert.match(ui,/new ResizeObserver\(refreshGeometry\)/,"Element size changes must use the same geometry refresh path.");
+ assert.match(ui,/window\.addEventListener\("resize",refreshGeometry\)/,"Viewport bounding-box changes must also refresh camera geometry.");
  assert.match(ui,/window\.matchMedia\("\(prefers-reduced-motion: reduce\)"\)/);
  assert.match(ui,/const animate=\(now:number\)=>\{[\s\S]{0,900}if\(window\.matchMedia\("\(prefers-reduced-motion: reduce\)"\)\.matches\)/,"A live OS motion-preference change must stop an active camera interpolation.");
  assert.match(ui,/followMapCenterRef\.current=target\.center/);
