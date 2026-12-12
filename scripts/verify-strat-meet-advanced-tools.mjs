@@ -263,7 +263,8 @@ test("desktop wheel zoom is opt-in and right-click opens an in-board context men
   const lost=ui.slice(lostStart,lostEnd);
   assert.match(lost,/cancelAnnotationGesture\(event\.pointerId\)/,"Lost pointer capture must abort and roll back the active object drag.");
   assert.doesNotMatch(lost,/endAnnotationDrag\(event\.pointerId\)/,"Lost pointer capture must never commit an interrupted object drag.");
-  assert.match(ui,/onPointerCancel=\{\(event\) => \{\s*gestureEpochByPointerRef\.current\.delete\(event\.pointerId\);\s*cancelAnnotationGesture\(event\.pointerId\)/,"Pointer cancellation must abort the active annotation preview.");
+  assert.match(ui,/onPointerCancel=\{\(event\) => \{\s*gestureEpochByPointerRef\.current\.delete\(event\.pointerId\);\s*spacePanRef\.current=false;\s*cancelAnnotationGesture\(event\.pointerId\)/,"Pointer cancellation must abort the active annotation preview and reset Space-pan.");
+  assert.match(ui,/onLostPointerCapture=\{\(event\) => \{\s*gestureEpochByPointerRef\.current\.delete\(event\.pointerId\);\s*spacePanRef\.current=false;\s*cancelAnnotationGesture\(event\.pointerId\)/,"Lost capture must abort the active annotation preview and reset Space-pan.");
   const cancelledAnnotation=ui.slice(ui.indexOf("const cancelAnnotationGesture"),ui.indexOf("useEffect(()=>{",ui.indexOf("const cancelAnnotationGesture")));
   assert.match(cancelledAnnotation,/annotationsRef\.current=before;\s*setAnnotations\(before\)/,"Cancelled annotation gestures must restore the pre-gesture snapshot.");
   assert.match(cancelledAnnotation,/if\(last\?\.before===before\)undoStackRef\.current\.pop\(\)/,"Cancelled annotation gestures must remove their uncommitted undo entry.");
