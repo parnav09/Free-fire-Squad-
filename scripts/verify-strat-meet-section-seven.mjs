@@ -174,3 +174,15 @@ test("queue write retains last-known-good checkpoint and leaves primary unchange
   assert.equal(store.value,"old");
   assert.equal(store.backup,"old");
 });
+
+test("corrupt primary queue recovers from last-known-good without deleting either source",()=>{
+  const item=pending("backup-recovery",1);
+  const raw=JSON.stringify([item]);
+  const store={values:new Map([["queue","{broken"],["queue:last-known-good",raw]]),
+    getItem(key){return this.values.get(key)??null;},
+    setItem(key,value){this.values.set(key,value);},removeItem(key){this.values.delete(key);}};
+  const recovered=readPendingOperationQueue(store,"queue");
+  assert.equal(recovered[0].operation.op_id,"backup-recovery");
+  assert.equal(store.getItem("queue:last-known-good"),raw);
+  assert.equal(store.getItem("queue:corrupt"),"{broken");
+});
