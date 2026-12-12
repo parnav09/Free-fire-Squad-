@@ -130,9 +130,12 @@ try {
     type: "touchStart",
     touchPoints: [touch(41, pinchCenterX - 60), touch(42, pinchCenterX + 180), touch(43, pinchCenterX + 260)],
   });
+  // CDP touchEnd receives the contact(s) being lifted, not the contacts that remain.
+  // Passing the survivors here would end both fingers and make the following touchMove
+  // synthesize two new pointerdowns, invalidating the rebase regression.
   await pinchSession.send("Input.dispatchTouchEvent", {
     type: "touchEnd",
-    touchPoints: [touch(42, pinchCenterX + 180), touch(43, pinchCenterX + 260)],
+    touchPoints: [touch(41, pinchCenterX - 60)],
   });
   await pinchSession.send("Input.dispatchTouchEvent", {
     type: "touchMove",
