@@ -260,21 +260,30 @@ export function readPendingOperationQueue(storage:KeyValueStorage,key:string):Pe
     try{storage.setItem(key+":overflow",storage.getItem(key)??"");storage.setItem(key+":needs-manual-recovery","queue-capacity-exceeded");}catch{}
     incrementStratMeetCounter("dropped_operations",primary.queue.length);
   }else{
-    try{storage.setItem(key+":corrupt",storage.getItem(key)??"");}catch{}
+    try{
+      const raw=storage.getItem(key)??"";
+      const parsed:unknown=JSON.parse(raw);
+      if(Array.isArray(parsed)){
+        const invalid=parsed.filter(item=>!primary.queue.includes(item as PendingOperation));
+        if(invalid.length)storage.setItem(key+":invalid",JSON.stringify(invalid));
+      }else storage.setItem(key+":corrupt",raw);
+    }catch{try{storage.setItem(key+":corrupt",storage.getItem(key)??"");}catch{}}
     incrementStratMeetCounter("dropped_operations");
   }
-  // Recover from the last committed checkpoint when the primary is corrupt,
-  // partially invalid, or exceeds the admission limits. Never delete either copy.
+  // Recover from the last committed checkpoint only when one actually exists.
+  // Never replace an original corrupt queue with an empty synthetic checkpoint.
   try{
-    const backup=read(key+":last-known-good");
-    if(backup.valid){
-      const size=pendingQueueSize(backup.queue);
-      if(size.operationCount<=PENDING_QUEUE_LIMITS.maxOperations&&size.serializedBytes<=PENDING_QUEUE_LIMITS.maxSerializedBytes){
-        try{storage.setItem(key,JSON.stringify(backup.queue));}catch{}
-        return backup.queue;
+    if(storage.getItem(key+":last-known-good")!==null){
+      const backup=read(key+":last-known-good");
+      if(backup.valid){
+        const size=pendingQueueSize(backup.queue);
+        if(size.operationCount<=PENDING_QUEUE_LIMITS.maxOperations&&size.serializedBytes<=PENDING_QUEUE_LIMITS.maxSerializedBytes){
+          try{storage.setItem(key,JSON.stringify(backup.queue));}catch{}
+          return backup.queue;
+        }
       }
+      if(!backup.valid)try{storage.setItem(key+":last-known-good:corrupt",storage.getItem(key+":last-known-good")??"");}catch{}
     }
-    if(!backup.valid)try{storage.setItem(key+":last-known-good:corrupt",storage.getItem(key+":last-known-good")??"");}catch{}
   }catch{
     try{storage.setItem(key+":last-known-good:corrupt",storage.getItem(key+":last-known-good")??"");}catch{}
   }
