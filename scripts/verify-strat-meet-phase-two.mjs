@@ -324,7 +324,7 @@ test("Session 1 Tool Access refreshes every connected controller and revalidates
   assert.match(live, /operationConflict&&\(pendingOperationCount>0\|\|!!queuedSnapshotRef\.current\)/);
   assert.match(board, /\[tool,map\?\.id,screen,canEditCanvas,cancelPointerGestures\]/);
   assert.match(live, /unsynced local edits · not on shared board/);
-  assert.match(live, /Unsent snapshot edits · saved locally, not synced/);
+  assert.match(live, /Unsent local edits · saved for recovery, not synced/);
   assert.doesNotMatch(live, /if\(session&&!canEditBoard\)\{queuedSnapshotRef\.current=null/);
   assert.match(live, /queuedSnapshotRef\.current&&canEditBoard\)void flushSnapshot\(\)/);
   assert.match(database, /Snapshot writes are board edits, not Presenter-only meeting controls/);
