@@ -279,7 +279,7 @@ try {
   assert.ok(lifecycleBox);
   const lifecycleOrigin={x:lifecycleBox.x+lifecycleBox.width/2,y:lifecycleBox.y+lifecycleBox.height/2};
   const dispatchStagePointer=(type,id,point,button=1)=>lifecycleStage.evaluate((node,args)=>{
-    node.dispatchEvent(new PointerEvent(args.type,{bubbles:true,cancelable:true,pointerId:args.id,pointerType:"mouse",button:args.button,buttons:args.type==="pointerup"||args.type==="pointercancel"||args.type==="lostpointercapture"?0:args.button===1?4:1,clientX:args.point.x,clientY:args.point.y}));
+    node.dispatchEvent(new PointerEvent(args.type,{bubbles:true,cancelable:true,pointerId:args.id,pointerType:"mouse",button:args.button,buttons:args.type==="pointerup"||args.type==="pointercancel"||args.type==="lostpointercapture"?0:args.button===1?4:1,clientX:args.point.x,clientY:args.point.y,relatedTarget:args.type==="pointerout"?document.body:null}));
   },{type,id,point,button});
   const waitForCameraChange=async(previous,message)=>desktop.waitForFunction(value=>document.querySelector(".strat-map-stage")?.getAttribute("style")!==value,previous,{timeout:3000}).catch(()=>{throw new Error(message);});
   await dispatchStagePointer("pointerdown",801,lifecycleOrigin);
@@ -318,17 +318,32 @@ try {
   assert.equal(await lifecycleStage.getAttribute("style"),afterPointerLeave,"Leaving the board without capture must invalidate the pending gesture.");
 
   const beforeLostCapture=await lifecycleStage.getAttribute("style");
-  await dispatchStagePointer("pointerdown",802,lifecycleOrigin);
-  await dispatchStagePointer("pointermove",802,{x:lifecycleOrigin.x+29,y:lifecycleOrigin.y+18});
-  await waitForCameraChange(beforeLostCapture,"Lost-capture regression did not establish an active pan.");
-  await dispatchStagePointer("lostpointercapture",802,{x:lifecycleOrigin.x+29,y:lifecycleOrigin.y+18});
+  await lifecycleStage.evaluate(node=>{
+    window.__stratMeetLostCapturePointer=null;
+    node.addEventListener("pointerdown",event=>{window.__stratMeetLostCapturePointer=event.pointerId;},{capture:true,once:true});
+    node.addEventListener("lostpointercapture",event=>{window.__stratMeetLostCaptureEvent={pointerId:event.pointerId,isTrusted:event.isTrusted};},{capture:true});
+  });
+  await desktop.mouse.move(lifecycleOrigin.x,lifecycleOrigin.y);
+  await desktop.mouse.down({button:"middle"});
+  await desktop.mouse.move(lifecycleOrigin.x+29,lifecycleOrigin.y+18,{steps:2});
+  await waitForCameraChange(beforeLostCapture,"A real middle-button pointer sequence did not establish an active pan.");
+  const capturedPointerId=await desktop.evaluate(()=>window.__stratMeetLostCapturePointer);
+  assert.equal(typeof capturedPointerId,"number","The browser must expose the real mouse pointer ID.");
+  assert.equal(await lifecycleStage.evaluate((node,id)=>node.hasPointerCapture(id),capturedPointerId),true,"The browser must establish native pointer capture for the active pan.");
+  await lifecycleStage.evaluate((node,id)=>node.releasePointerCapture(id),capturedPointerId);
+  await desktop.waitForFunction(()=>window.__stratMeetLostCaptureEvent?.isTrusted===true);
+  assert.equal(await desktop.evaluate(()=>window.__stratMeetLostCaptureEvent.pointerId),capturedPointerId,"Native lostpointercapture must belong to the active pointer.");
+  await desktop.mouse.up({button:"middle"});
   const afterLostCapture=await lifecycleStage.getAttribute("style");
-  await dispatchStagePointer("pointermove",802,{x:lifecycleOrigin.x+160,y:lifecycleOrigin.y+100});
+  await desktop.mouse.move(lifecycleOrigin.x+160,lifecycleOrigin.y+100);
   assert.equal(await lifecycleStage.getAttribute("style"),afterLostCapture,"Lost pointer capture must clear the old pan baseline.");
-  await dispatchStagePointer("pointerdown",802,{x:lifecycleOrigin.x+4,y:lifecycleOrigin.y+4});
-  await dispatchStagePointer("pointermove",802,{x:lifecycleOrigin.x-22,y:lifecycleOrigin.y-12});
-  await waitForCameraChange(afterLostCapture,"A new pan after lost capture must use a fresh baseline.");
-  await dispatchStagePointer("pointerup",802,{x:lifecycleOrigin.x-22,y:lifecycleOrigin.y-12});
+  await desktop.mouse.move(lifecycleOrigin.x+4,lifecycleOrigin.y+4);
+  await desktop.mouse.down({button:"middle"});
+  await desktop.mouse.move(lifecycleOrigin.x-22,lifecycleOrigin.y-12,{steps:2});
+  await waitForCameraChange(afterLostCapture,"A new real pan after lost capture must use a fresh baseline.");
+  const reusedPointerId=await desktop.evaluate(()=>window.__stratMeetLostCapturePointer);
+  assert.equal(reusedPointerId,capturedPointerId,"The browser mouse pointer ID must be reused for the fresh gesture.");
+  await desktop.mouse.up({button:"middle"});
 
   const beforeBlur=await lifecycleStage.getAttribute("style");
   await dispatchStagePointer("pointerdown",803,lifecycleOrigin);
