@@ -239,6 +239,7 @@ try {
     await pinchStage.evaluate((node,args)=>node.dispatchEvent(new PointerEvent("pointermove",{bubbles:true,pointerId:args.id,pointerType:"touch",button:0,buttons:0,clientX:args.x,clientY:args.y})),{id:pointerId,x:pinchCenterX,y:pinchCenterY});
   }
   assert.equal(await pinchStage.getAttribute("style"),afterPinchCancelStyle,"A cancelled pinch must not continue responding to orphaned pointer moves.");
+  await desktop.locator(".strat-canvas-toolbar button").filter({ hasText: "Fit" }).click();
   const afterPinchCancelZoom=Number((await desktop.locator(".strat-canvas-toolbar strong").textContent()).replace("%",""))/100;
   await pinchSession.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [touch(51,pinchCenterX-48),touch(52,pinchCenterX+48)] });
   await pinchSession.send("Input.dispatchTouchEvent", { type: "touchMove", touchPoints: [touch(51,pinchCenterX-78),touch(52,pinchCenterX+78)] });
