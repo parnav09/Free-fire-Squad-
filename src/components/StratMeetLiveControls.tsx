@@ -163,7 +163,19 @@ export default function StratMeetLiveControls(props: Props) {
     return()=>{active=false;};
   },[session?.id,session?.map_id,mapId,isController]);
   useEffect(()=>{const timer=window.setInterval(()=>setClockNow(Date.now()),1000);return()=>window.clearInterval(timer);},[]);
-  useEffect(()=>{if(session&&!canEditBoard){queuedSnapshotRef.current=null;if(commitTimerRef.current)window.clearTimeout(commitTimerRef.current);}},[session?.id,canEditBoard]);
+  useEffect(()=>{
+    if(session&&!canEditBoard){
+      if(commitTimerRef.current)window.clearTimeout(commitTimerRef.current);
+      if(queuedSnapshotRef.current){
+        try{window.localStorage.setItem(recoveryStorageKey,JSON.stringify({
+          sessionId:session.id,generation:boardGenerationRef.current,
+          baseAnnotations:confirmedProjectionRef.current?.objects??[],
+          annotations:queuedSnapshotRef.current,
+        }));}catch{}
+        setNotice("Board access is unavailable. Unsent snapshot edits are preserved locally and will not be submitted.");
+      }
+    }
+  },[session?.id,canEditBoard,recoveryStorageKey]);
   useEffect(()=>{onBoardAccessStateChange(!!session,canEditBoard,!!session&&session.map_id===mapId);},[session?.id,session?.map_id,mapId,canEditBoard,onBoardAccessStateChange]);
   const canRequestPresenter=!!session && session.map_id===mapId && !isPresenter && !isController && members.some(member=>member.user_id===userId);
   const sendEphemeral=useCallback((draft:StratMeetEphemeralDraft)=>{
@@ -940,13 +952,13 @@ export default function StratMeetLiveControls(props: Props) {
   },[session?.id,session?.map_id,session?.presenter_lease_expires_at,mapId,isPresenter]);
 
   useEffect(()=>{
-    if(!session||session.map_id!==mapId||!isPresenter||!hydrated||operationReady||operationConflict)return;
+    if(!session||session.map_id!==mapId||!canEditBoard||!hydrated||operationReady||operationConflict)return;
     const serialized=JSON.stringify(annotations);
     if(serialized===lastRemoteRef.current)return;
     queuedSnapshotRef.current=annotations;
     if(commitTimerRef.current)window.clearTimeout(commitTimerRef.current);
     commitTimerRef.current=window.setTimeout(()=>void flushSnapshot(),180);
-  },[annotations,session?.id,session?.map_id,mapId,isPresenter,hydrated,operationReady,operationConflict,flushSnapshot]);
+  },[annotations,session?.id,session?.map_id,mapId,canEditBoard,hydrated,operationReady,operationConflict,flushSnapshot]);
 
   useEffect(()=>{
     if(!session||session.map_id!==mapId||!isController)return;
@@ -955,7 +967,7 @@ export default function StratMeetLiveControls(props: Props) {
     return()=>window.clearInterval(timer);
   },[session?.id,session?.map_id,mapId,isController,refreshPending]);
 
-  useEffect(()=>{if(!operationReady&&!operationConflict&&connection==="online"&&session?.map_id===mapId&&queuedSnapshotRef.current&&isPresenter)void flushSnapshot();},[connection,isPresenter,operationReady,operationConflict,session?.map_id,mapId,flushSnapshot]);
+  useEffect(()=>{if(!operationReady&&!operationConflict&&connection==="online"&&session?.map_id===mapId&&queuedSnapshotRef.current&&canEditBoard)void flushSnapshot();},[connection,canEditBoard,operationReady,operationConflict,session?.map_id,mapId,flushSnapshot]);
 
   const rebaseLocalEdits=async()=>{
     if(!session||!confirmedProjectionRef.current){setNotice("The latest board is not ready for recovery.");return;}
@@ -1061,6 +1073,6 @@ export default function StratMeetLiveControls(props: Props) {
       {presence.map(p=><span key={p.user_id} title={p.display_name} className="strat-live-avatar">{(p.display_name||"P").slice(0,1).toUpperCase()}</span>)}
     </div>}
     {notice&&<p className="strat-live-notice" role="status">{notice}</p>}
-    {session&&(isPresenter&&queuedSnapshotRef.current&&!operationReady||canEditBoard&&operationReady||canEditBoard&&operationConflict&&pendingOperationCount>0||operationReady&&pendingOperationCount>0)&&<div className="strat-live-utility-actions" aria-label="Board recovery and history controls">{isPresenter&&queuedSnapshotRef.current&&!operationReady&&<button type="button" className="strat-live-retry" disabled={busy} onClick={()=>void flushSnapshot()}>Retry Sync</button>}{canEditBoard&&operationReady&&<><button type="button" className="strat-live-history-button" disabled={!historyStatus.can_undo||pendingOperationCount>0||busy} onClick={()=>historyActionRef.current?.undo()}>Undo</button><button type="button" className="strat-live-history-button" disabled={!historyStatus.can_redo||pendingOperationCount>0||busy} onClick={()=>historyActionRef.current?.redo()}>Redo</button></>}{canEditBoard&&operationConflict&&pendingOperationCount>0&&<button type="button" className="strat-live-retry" disabled={busy} onClick={()=>void rebaseLocalEdits()}>Rebase Safe Edits</button>}{operationReady&&pendingOperationCount>0&&<span className="strat-live-pending" role="status">{pendingOperationCount} pending board edits</span>}</div>}
+    {session&&(isPresenter&&queuedSnapshotRef.current&&!operationReady||canEditBoard&&operationReady||canEditBoard&&operationConflict&&pendingOperationCount>0||operationReady&&pendingOperationCount>0)&&<div className="strat-live-utility-actions" aria-label="Board recovery and history controls">{canEditBoard&&queuedSnapshotRef.current&&!operationReady&&<button type="button" className="strat-live-retry" disabled={busy} onClick={()=>void flushSnapshot()}>Retry Sync</button>}{canEditBoard&&operationReady&&<><button type="button" className="strat-live-history-button" disabled={!historyStatus.can_undo||pendingOperationCount>0||busy} onClick={()=>historyActionRef.current?.undo()}>Undo</button><button type="button" className="strat-live-history-button" disabled={!historyStatus.can_redo||pendingOperationCount>0||busy} onClick={()=>historyActionRef.current?.redo()}>Redo</button></>}{canEditBoard&&operationConflict&&pendingOperationCount>0&&<button type="button" className="strat-live-retry" disabled={busy} onClick={()=>void rebaseLocalEdits()}>Rebase Safe Edits</button>}{operationReady&&pendingOperationCount>0&&<span className="strat-live-pending" role="status">{pendingOperationCount} pending board edits</span>}</div>}
   </section>;
 }
