@@ -56,7 +56,7 @@ await trackStratMeetPresence(channelA,{user_id:"user-a",display_name:"Oscar",pla
 await trackStratMeetPresence(channelB,{user_id:"user-b",display_name:"Riya",player_number:2,joined_at:new Date().toISOString()});
 
 const boundsA={left:100,top:80,width:800,height:500},boundsB={left:30,top:50,width:1200,height:760};
-const pointA=normalizeStratMeetPointer(420,280,boundsA),pointB=normalizeStratMeetPointer(510,430,boundsB);
+const pointA=normalizeStratMeetPointer(420,280,boundsA),pointB=normalizeStratMeetPointer(510,354,boundsB);
 assert.ok(pointA&&pointB);
 assert.ok(Math.abs(pointA.x-pointB.x)<.001&&Math.abs(pointA.y-pointB.y)<.001,"Different viewports/zoom must use normalized map-relative coordinates.");
 const cursor=makeEvent("user-a","cursor",pointA.x,pointA.y);
