@@ -251,6 +251,23 @@ SELECT public.strat_meet_commit_board(
   '[{"id":"pin-2","kind":"pin","x":0.7,"y":0.3,"label":"HOLD","pinType":"HOLD"}]'::jsonb,
   2
 );
+SELECT public.strat_meet_checkpoint_board(
+  current_setting('test.session_id')::uuid,
+  '[{"id":"pin-2","kind":"pin","x":0.7,"y":0.3,"label":"HOLD","pinType":"HOLD"}]'::jsonb,
+  0, 1, '{"pin-2":0}'::jsonb
+);
+DO $legacy_checkpoint_adoption$
+DECLARE v_checkpoint jsonb; v_version bigint; v_revisions jsonb;
+BEGIN
+  SELECT operation_checkpoint_snapshot,checkpoint_snapshot_sequence_number,object_revisions
+    INTO v_checkpoint,v_version,v_revisions
+  FROM public.strat_meet_live_state
+  WHERE session_id=current_setting('test.session_id')::uuid;
+  IF v_checkpoint<>'[{"id":"pin-2","kind":"pin","x":0.7,"y":0.3,"label":"HOLD","pinType":"HOLD"}]'::jsonb
+     OR v_version<>2 OR v_revisions->>'pin-2'<>'0' THEN
+    RAISE EXCEPTION 'legacy snapshot was not safely adopted as the initial journal checkpoint';
+  END IF;
+END $legacy_checkpoint_adoption$;
 INSERT INTO realtime.messages(extension,topic)
 VALUES ('broadcast','strat-meet:' || current_setting('test.session_id')::uuid);
 
