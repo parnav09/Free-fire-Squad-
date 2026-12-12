@@ -534,6 +534,28 @@ export default function StratMeetLiveControls(props: Props) {
     drainPendingRef.current=()=>{void drain();};
     lastRemoteFocusAtRef.current=0;
     lastRemoteFocusSequenceRef.current=0;
+    const refreshOwnBoardPermission=async()=>{
+      const allowed=await canEditStratMeetBoard(client,sessionId);
+      setBoardEditAllowed(allowed);
+      if(!allowed){
+        setOperationReady(false);
+        if(pendingOperationsRef.current.length){
+          try{window.localStorage.setItem(recoveryStorageKey,JSON.stringify({sessionId,generation:boardGenerationRef.current,baseAnnotations:confirmedProjectionRef.current?.objects??[],annotations:visibleProjectionRef.current?.objects??confirmedProjectionRef.current?.objects??[]}));}catch{}
+          operationConflictRef.current=true;setOperationConflict(true);
+          setNotice("Tool Access was revoked. Unsent edits are preserved for recovery and will not be replayed.");
+        }else{
+          operationConflictRef.current=false;setOperationConflict(false);
+          setNotice("Tool Access was revoked. The shared board is now read-only.");
+        }
+      }else if(!operationConflictRef.current){
+        setOperationReady(hydratedOnce);setReadySessionId(sessionId);
+      }
+    };
+    const refreshControllerToolAccess=async()=>{
+      if(!isController)return;
+      const rows=await listStratMeetToolAccess(client,sessionId);
+      setToolAccessGrants(rows);
+    };
     const channel=createStratMeetChannel(client,sessionId,userId,(event:StratMeetBoardEvent)=>{
       if(event.camera&&Number.isSafeInteger(event.camera_sequence_number)&&(event.camera_sequence_number as number)>cameraSequenceRef.current){
         cameraSequenceRef.current=event.camera_sequence_number as number;lastRemoteCameraRef.current=JSON.stringify(event.camera);onCameraChange(event.camera);
@@ -556,7 +578,13 @@ export default function StratMeetLiveControls(props: Props) {
         reconnectStartedAtRef.current=performance.now();
       }
       setConnection(status);
-      if(status==="online")void sync().then(()=>void drain()).catch(error=>{setOperationConflict(true);setNotice(error instanceof Error?error.message:"Operation recovery failed; editing paused until recovery.");});
+      if(status==="online"){
+        void Promise.all([refreshOwnBoardPermission(),refreshControllerToolAccess()]).catch(error=>{
+          setBoardEditAllowed(false);setOperationReady(false);
+          setNotice(error instanceof Error?error.message:"Tool Access could not be refreshed after reconnect.");
+        });
+        void sync().then(()=>void drain()).catch(error=>{setOperationConflict(true);setNotice(error instanceof Error?error.message:"Operation recovery failed; editing paused until recovery.");});
+      }
     },(event)=>{
       const receivedAt=performance.now();
       incrementStratMeetCounter("realtime_operation_payload_bytes",new TextEncoder().encode(JSON.stringify(event.operation)).length);
@@ -609,21 +637,14 @@ export default function StratMeetLiveControls(props: Props) {
       });
     },(event:StratMeetAccessEvent)=>{
       if(!event.granted)setEphemeralEvents(current=>current.filter(row=>row.actor_id!==event.user_id||row.event_type!=="cursor"));
-      if(event.user_id!==userId)return;
-      void canEditStratMeetBoard(client,sessionId).then(allowed=>{
-        setBoardEditAllowed(allowed);
-        if(!allowed){
-          setOperationReady(false);
-          if(pendingOperationsRef.current.length){
-            try{window.localStorage.setItem(recoveryStorageKey,JSON.stringify({sessionId,generation:boardGenerationRef.current,baseAnnotations:confirmedProjectionRef.current?.objects??[],annotations:visibleProjectionRef.current?.objects??confirmedProjectionRef.current?.objects??[]}));}catch{}
-            operationConflictRef.current=true;setOperationConflict(true);
-            setNotice("Tool Access was revoked. Unsent edits are preserved for recovery and will not be replayed.");
-          }else{setOperationConflict(false);setNotice("Tool Access was revoked. The shared board is now read-only.");}
-        }else if(!operationConflictRef.current){
-          setOperationReady(hydratedOnce);setReadySessionId(sessionId);
-          setNotice("Tool Access confirmed. Shared-board editing is enabled.");
-        }
+      // The changed member rechecks their own server authority; every controller refreshes
+      // the authoritative grant list so Owner and IGL never display stale access state.
+      if(event.user_id===userId)void refreshOwnBoardPermission().then(()=>{
+        if(boardEditAllowed||event.granted)setNotice(event.granted?"Tool Access confirmed. Shared-board editing is enabled.":"Tool Access revoked. The shared board is now read-only.");
       }).catch(error=>setNotice(error instanceof Error?error.message:"Tool Access status could not be refreshed."));
+      void refreshControllerToolAccess().catch(error=>{
+        if(isController)setNotice(error instanceof Error?error.message:"Tool Access roster could not be refreshed.");
+      });
     });
     channelRef.current=channel;
     const operationPollTimer=window.setInterval(()=>{
@@ -970,14 +991,14 @@ export default function StratMeetLiveControls(props: Props) {
     <div className="strat-live-actions">
       {!session&&canPresent&&<>{isOwner&&assignedIglId&&assignedIglId!==userId&&<label className="strat-presenter-select">Presenter<select value={selectedPresenterId} onChange={event=>setSelectedPresenterId(event.target.value)}><option value={userId}>Owner · You</option><option value={assignedIglId}>Assigned IGL</option></select></label>}<button type="button" disabled={busy} onClick={start}>Create Meeting</button></>}
       {session&&isController&&<details className="strat-tool-access">
-        <summary>Tool Access <span>{toolAccessGrants.length?toolAccessGrants.length+" granted":"No Access"}</span></summary>
+        <summary>Tool Access <span>{toolAccessBusy?"Updating…":toolAccessGrants.length?toolAccessGrants.length+" granted":"No Access"}</span></summary>
         <div className="strat-tool-access-list">
           {members.filter(member=>member.user_id!==session.owner_id&&member.user_id!==session.assigned_igl_id).map(member=><label key={member.user_id}>
             <input type="checkbox" checked={toolAccessGrants.some(row=>row.user_id===member.user_id)} disabled={toolAccessBusy} onChange={event=>void toggleToolAccess(member.user_id,event.target.checked)}/>
             <span>{member.player_number?"P"+member.player_number+" · ":""}{member.display_name}</span>
           </label>)}
           {!members.some(member=>member.user_id!==session.owner_id&&member.user_id!==session.assigned_igl_id)&&<small>No additional active members are available.</small>}
-          <small>Owner and assigned IGL always retain edit access. Grants allow multiple players to edit concurrently.</small>
+          <small role="status" aria-live="polite">{toolAccessBusy?"Updating player permissions…":"Owner and assigned IGL always retain edit access. Grants allow multiple players to edit concurrently."}</small>
         </div>
       </details>}
       {session&&isController&&<label className="strat-presenter-select">Presenter / Focus Lead<select value={selectedPresenterId} onChange={event=>setSelectedPresenterId(event.target.value)}><option value={userId}>You · {displayName}</option>{members.filter(m=>m.user_id!==userId).map(m=><option key={m.user_id} value={m.user_id}>{m.player_number ? "P"+m.player_number+" · " : ""}{m.display_name}</option>)}</select></label>}
