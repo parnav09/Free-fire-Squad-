@@ -303,7 +303,7 @@ test("shared viewport focus reports the visible map intersection and keeps manua
   const zoomAt=ui.slice(ui.indexOf("const zoomAt"),ui.indexOf("const sortedMembers"));
   assert.match(zoomAt,/pauseSharedFollow\(\)/,"Manual wheel zoom must pause local Follow Focus.");
   assert.match(ui,/getStratMeetWheelZoomFactor\(normalized\.y\)/,"Ctrl/Meta wheel zoom must use normalized, bounded deltas.");
-  assert.match(camera,/Math\.exp\(-Math\.max\(-240,Math\.min\(240,deltaY\)\)\*0\.0015\)/);
+  assert.match(await read("../src/lib/strat-meet/camera-gestures.ts"),/Math\.exp\(-Math\.max\(-240,Math\.min\(240,deltaY\)\)\*0\.0015\)/);
  assert.match(ui,/if\(forcePan\|\|\(tool==="pan"&&event\.pointerType==="mouse"\)\)pauseSharedFollow\(\)/);
  assert.match(ui,/trackedPointer\?\.pointerType==="mouse"&&activePan\.buttonMask&&\(event\.buttons&activePan\.buttonMask\)===0/);
   assert.match(ui,/if\(!activePan\.moved&&Math\.hypot\(deltaX,deltaY\)<=3\)return/);
