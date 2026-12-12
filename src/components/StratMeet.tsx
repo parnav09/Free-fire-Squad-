@@ -393,7 +393,6 @@ export default function StratMeet({ teamId, userId, members, canEdit, isOwner, a
   },[liveMeetingActive,canEditCanvas,tool,cancelFocusPress]);
   useEffect(()=>()=>{cancelFocusPress();if(focusCoachTimerRef.current!==undefined)window.clearTimeout(focusCoachTimerRef.current);},[cancelFocusPress]);
 
-  const [, setDrag] = useState<{ id: string; pointerId: number } | null>(null);
   const [boardGestureActive,setBoardGestureActive]=useState(false);
 
   const vertexDragRef=useRef<{pointerId:number;objectId:string;vertexIndex:number;before:Annotation[];moved:boolean}|null>(null);
@@ -452,7 +451,7 @@ export default function StratMeet({ teamId, userId, members, canEdit, isOwner, a
     selectionBoxRef.current=null;setSelectionBox(null);setSelectionLasso([]);
     drawPointerRef.current=null;drawPointsRef.current=[];
     eraserPointerRef.current=null;eraserPointsRef.current=[];
-    vertexDragRef.current=null;transformDragRef.current=null;dragRef.current=null;setDrag(null);setBoardGestureActive(false);
+    vertexDragRef.current=null;transformDragRef.current=null;dragRef.current=null;setBoardGestureActive(false);
   },[cancelFocusPress]);
   useEffect(()=>{
     const viewport=viewportRef.current,stage=stageRef.current;
@@ -1229,7 +1228,6 @@ export default function StratMeet({ teamId, userId, members, canEdit, isOwner, a
     if (!startItems.some((item)=>item.id===id)) {setStatus("Object selected · unlock it before moving.");return;}
     dragRef.current = { pointerId:event.pointerId,anchorId:id,startClientX:event.clientX,startClientY:event.clientY,ids:startItems.map((item)=>item.id),before:annotations,startItems,moved:false };
     setBoardGestureActive(true);
-    setDrag({id,pointerId:event.pointerId});
   };
   const moveAnnotation = useCallback((_id: string, event: React.PointerEvent<Element>) => {
     const activeDrag = dragRef.current;
@@ -1269,7 +1267,7 @@ export default function StratMeet({ teamId, userId, members, canEdit, isOwner, a
     const activeDrag=dragRef.current;
     if(activeDrag?.pointerId!==pointerId)return;
     dragRef.current=null;
-    setDrag(null);setBoardGestureActive(false);
+    setBoardGestureActive(false);
     if(activeDrag.moved&&liveMeetingActive){
       const region=focusRegionForAnnotations(annotationsRef.current.filter(item=>activeDrag.ids.includes(item.id)));
       if(region)sharedFocusPublisherRef.current?.(region);
@@ -1280,7 +1278,7 @@ export default function StratMeet({ teamId, userId, members, canEdit, isOwner, a
     const activeTransform=transformDragRef.current?.pointerId===pointerId?transformDragRef.current:null;
     const activeVertex=vertexDragRef.current?.pointerId===pointerId?vertexDragRef.current:null;
     const before=activeDrag?.before??activeTransform?.before??activeVertex?.before;
-    if(activeDrag){dragRef.current=null;setDrag(null);}
+    if(activeDrag){dragRef.current=null;}
     if(activeTransform)transformDragRef.current=null;
     if(activeVertex)vertexDragRef.current=null;
     if(before){
