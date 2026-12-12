@@ -9,7 +9,7 @@ import {
 } from "../lib/strat-meet/realtime";
 import { applyOptimisticOperations, diffBoardObjects, partitionPendingOperationsBySession, projectionFromSnapshot, readPendingOperationQueue, admitPendingOperations, rebaseBoardObjects, removeAcceptedPendingOperations, replayBoardOperations, retryDelayMs, writePendingOperationQueue, type BoardObject, type BoardOperation, type PendingOperation, type Projection } from "../lib/strat-meet/operations";
 import { incrementStratMeetCounter, recordStratMeetMetric } from "../lib/strat-meet/performance";
-import { createStratMeetEphemeralCoalescer, isFreshStratMeetEphemeralEvent, pruneStratMeetEphemeralEvents, removeStratMeetEphemeralActor, retainPresentStratMeetEphemeralEvents, retainStratMeetEphemeralSession, upsertStratMeetEphemeralEvent } from "../lib/strat-meet/ephemeral";
+import { acceptStratMeetSharedFocusPreview, createStratMeetEphemeralCoalescer, isFreshStratMeetEphemeralEvent, pruneStratMeetEphemeralEvents, removeStratMeetEphemeralActor, retainPresentStratMeetEphemeralEvents, retainStratMeetEphemeralSession, upsertStratMeetEphemeralEvent } from "../lib/strat-meet/ephemeral";
 import "./StratMeetLiveControls.css";
 
 type Member = { user_id: string; display_name: string; player_number: number | null };
@@ -728,23 +728,15 @@ export default function StratMeetLiveControls(props: Props) {
         });
       }
       // The private session channel's Realtime INSERT policy enforces the live editor grant.
-       if(event.event_type==="preview"&&event.region&&event.actor_id!==userId&&event.session_id===session?.id){
-        const sentAt=Date.parse(event.sent_at);
-        const region=event.region;
-        const focusSequence=Number(event.focus_sequence_number);
-        const hasFocusSequence=Number.isSafeInteger(focusSequence)&&focusSequence>0;
-        const newerFocusSequence=!hasFocusSequence||focusSequence>lastRemoteFocusSequenceRef.current;
-        const valid=Number.isFinite(sentAt)&&sentAt>lastRemoteFocusAtRef.current&&newerFocusSequence
-          &&[region.x,region.y,region.width,region.height].every(Number.isFinite)
-          &&region.x>=0&&region.y>=0&&region.width>0&&region.height>0
-          &&region.x+region.width<=1.000001&&region.y+region.height<=1.000001;
-        if(valid){
-          lastRemoteFocusAtRef.current=sentAt;
-          if(hasFocusSequence)lastRemoteFocusSequenceRef.current=focusSequence;
+       if(event.event_type==="preview"&&event.actor_id!==userId&&event.session_id===session?.id){
+        const accepted=acceptStratMeetSharedFocusPreview(event,lastRemoteFocusAtRef.current,lastRemoteFocusSequenceRef.current);
+        if(accepted){
+          lastRemoteFocusAtRef.current=accepted.sentAt;
+          if(accepted.sequence!==null)lastRemoteFocusSequenceRef.current=accepted.sequence;
           incrementStratMeetCounter("shared_focus_preview_received");
-          recordStratMeetMetric("shared_focus_presenter_to_follower_ms",Math.max(0,Date.now()-sentAt));
+          recordStratMeetMetric("shared_focus_presenter_to_follower_ms",Math.max(0,Date.now()-accepted.sentAt));
           const receivedAt=performance.now();
-          onFollowFocus(region,event.intent==="settled-camera"?"settled-camera":"gesture");
+          onFollowFocus(accepted.region,event.intent==="settled-camera"?"settled-camera":"gesture");
           requestAnimationFrame(()=>requestAnimationFrame(()=>recordStratMeetMetric("shared_focus_receive_to_frame_ms",performance.now()-receivedAt)));
         }else incrementStratMeetCounter("shared_focus_preview_stale_drops");
       }
