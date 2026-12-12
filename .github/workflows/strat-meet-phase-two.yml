@@ -112,7 +112,7 @@ jobs:
           npm run test:strat-meet-performance
       - name: Production bundle
         run: npx vite build
-      - name: Install Chromium for Phase 1 browser regression
+      - name: Install Chromium, Firefox and WebKit for browser regression
         run: npx playwright install --with-deps chromium firefox webkit
       - name: Start Vite smoke harness
         run: |
