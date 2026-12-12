@@ -304,7 +304,7 @@ export async function appendStratMeetOperationWithHistory(client:SupabaseClient,
  return unwrap({data:data as StratMeetOperationAck|null,error});
 }
 export type StratMeetBatchOperationInput={
- sessionId:string;opId:string;clientId:string;clientSequence:number;boardGeneration:number;
+ sessionId:string;opId:string;clientId:string;clientSequence:number;createdAt:number;boardGeneration:number;
  operationType:StratMeetOperation["operation_type"];objectId:string;baseRevision:number;
  payload:Record<string,unknown>;hasHistory:boolean;beforePayload?:Record<string,unknown>|null;beforeIndex?:number;
 };
