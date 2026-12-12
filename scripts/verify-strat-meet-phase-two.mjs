@@ -312,6 +312,9 @@ test("Session 1 Tool Access refreshes every connected controller and revalidates
   assert.doesNotMatch(snapshotEditorMigration, /current_presenter_id<>auth\.uid\(\)/);
   assert.match(live, /if\(session&&!canEditBoard\)/);
   assert.match(live, /session\.map_id!==mapId\|\|!canEditBoard\|\|connection!=="online"/);
+  assert.match(live, /annotations:queuedSnapshotRef\.current/);
+  assert.doesNotMatch(live, /if\(session&&!canEditBoard\)\{queuedSnapshotRef\.current=null/);
+  assert.match(live, /queuedSnapshotRef\.current&&canEditBoard\)void flushSnapshot\(\)/);
   assert.match(database, /Snapshot writes are board edits, not Presenter-only meeting controls/);
   assert.match(database, /revoked Presenter unexpectedly committed a stale legacy snapshot/);
   assert.match(database, /revoked editor unexpectedly committed an operation checkpoint/);
