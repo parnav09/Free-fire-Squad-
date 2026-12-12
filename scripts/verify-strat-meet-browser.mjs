@@ -342,19 +342,39 @@ try {
   assert.equal(await lifecycleStage.getAttribute("style"),afterSpaceCancel,"Pointer cancellation during Space-pan must clear the active pan baseline.");
   await desktop.keyboard.up("Space");
 
-  // Leaving the board without capture invalidates the pending gesture.
+  // Leaving the board without capture invalidates the pending gesture. Choose
+  // deltas toward the current camera-bounds midpoint so the test remains valid
+  // at both fit zoom and enlarged zoom, regardless of prior pan history.
   const beforePointerLeave=await lifecycleStage.getAttribute("style");
-  await dispatchStagePointer("pointerdown",808,lifecycleOrigin);
-  await dispatchStagePointer("pointermove",808,{x:lifecycleOrigin.x+22,y:lifecycleOrigin.y+14});
+  const leaveDelta=await lifecycleStage.evaluate(node=>{
+    const viewport=node.parentElement,matrix=new DOMMatrixReadOnly(getComputedStyle(node).transform);
+    const stageRect=node.getBoundingClientRect(),viewportRect=viewport.getBoundingClientRect();
+    const centerX=stageRect.left-matrix.e+node.clientWidth*matrix.a/2-(viewportRect.left+viewport.clientWidth/2);
+    const centerY=stageRect.top-matrix.f+node.clientHeight*matrix.a/2-(viewportRect.top+viewport.clientHeight/2);
+    return {x:matrix.e>=-centerX?-22:22,y:matrix.f>=-centerY?-14:14};
+  });
+  const leaveStart={x:lifecycleOrigin.x,y:lifecycleOrigin.y};
+  const leaveEnd={x:leaveStart.x+leaveDelta.x,y:leaveStart.y+leaveDelta.y};
+  await dispatchStagePointer("pointerdown",808,leaveStart);
+  await dispatchStagePointer("pointermove",808,leaveEnd);
   await waitForCameraChange(beforePointerLeave,"Pointer-leave regression did not establish an active pan.");
-  await dispatchStagePointer("pointerout",808,{x:lifecycleOrigin.x+200,y:lifecycleOrigin.y+150});
+  await dispatchStagePointer("pointerout",808,{x:leaveEnd.x+200,y:leaveEnd.y+150});
   const afterPointerLeave=await lifecycleStage.getAttribute("style");
-  await dispatchStagePointer("pointermove",808,{x:lifecycleOrigin.x+240,y:lifecycleOrigin.y+190});
+  await dispatchStagePointer("pointermove",808,{x:leaveEnd.x+240,y:leaveEnd.y+190});
   assert.equal(await lifecycleStage.getAttribute("style"),afterPointerLeave,"Leaving the board without capture must invalidate the pending gesture.");
-  await dispatchStagePointer("pointerdown",808,{x:lifecycleOrigin.x+5,y:lifecycleOrigin.y+5});
-  await dispatchStagePointer("pointermove",808,{x:lifecycleOrigin.x-22,y:lifecycleOrigin.y-12});
+  const leaveReuseStart={x:lifecycleOrigin.x+5,y:lifecycleOrigin.y+5};
+  const leaveReuseDelta=await lifecycleStage.evaluate(node=>{
+    const viewport=node.parentElement,matrix=new DOMMatrixReadOnly(getComputedStyle(node).transform);
+    const stageRect=node.getBoundingClientRect(),viewportRect=viewport.getBoundingClientRect();
+    const centerX=stageRect.left-matrix.e+node.clientWidth*matrix.a/2-(viewportRect.left+viewport.clientWidth/2);
+    const centerY=stageRect.top-matrix.f+node.clientHeight*matrix.a/2-(viewportRect.top+viewport.clientHeight/2);
+    return {x:matrix.e>=-centerX?-22:22,y:matrix.f>=-centerY?-12:12};
+  });
+  const leaveReuseEnd={x:leaveReuseStart.x+leaveReuseDelta.x,y:leaveReuseStart.y+leaveReuseDelta.y};
+  await dispatchStagePointer("pointerdown",808,leaveReuseStart);
+  await dispatchStagePointer("pointermove",808,leaveReuseEnd);
   await waitForCameraChange(afterPointerLeave,"Reusing a pointer ID after uncaptured pointerleave must start a fresh pan.");
-  await dispatchStagePointer("pointerup",808,{x:lifecycleOrigin.x-22,y:lifecycleOrigin.y-12});
+  await dispatchStagePointer("pointerup",808,leaveReuseEnd);
 
   const beforeLostCapture=await lifecycleStage.getAttribute("style");
   await lifecycleStage.evaluate(node=>{
