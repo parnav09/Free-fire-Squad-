@@ -285,8 +285,8 @@ test("Session 1 Tool Access refreshes every connected controller and revalidates
   const database = await read("../scripts/verify-strat-meet-phase-two-db.sql");
   const concurrency = await read("../scripts/verify-strat-meet-operation-concurrency.sh");
   assert.match(live, /const refreshOwnBoardPermission=async\(\)=>/);
-  assert.match(live, /!boardEditAllowedRef\.current\)return/);
-  assert.match(live, /while\(pendingOperationsRef\.current\.length&&!disposed&&boardEditAllowedRef\.current\)/);
+  assert.match(live, /!boardEditAllowedRef\.current\|\|operationConflictRef\.current\)return/);
+  assert.match(live, /while\(pendingOperationsRef\.current\.length&&!disposed&&boardEditAllowedRef\.current&&!operationConflictRef\.current\)/);
   assert.match(live, /const refreshControllerToolAccess=async\(\)=>/);
   assert.match(live, /const rows=await listStratMeetToolAccess\(client,sessionId\);\s*if\(!disposed&&requestId===toolAccessRefreshSequenceRef\.current\)setToolAccessGrants\(rows\)/);
   assert.match(live, /const permissionPollTimer=window\.setInterval/);
@@ -321,6 +321,9 @@ test("Session 1 Tool Access refreshes every connected controller and revalidates
   assert.match(live, /const hasLocalWork=pendingOperationsRef\.current\.length>0\|\|!!queuedSnapshotRef\.current\|\|hasChangedSnapshot/);
   assert.match(live, /annotations:localAnnotations/);
   assert.match(live, /Unsent local edits · saved for recovery, not synced/);
+  assert.match(live, /requiresManualRecovery:true/);
+  assert.match(live, /savedRecovery\?\.requiresManualRecovery===true/);
+  assert.match(live, /requiresManualRecovery:false/);
   assert.match(live, /operationConflict&&\(pendingOperationCount>0\|\|!!queuedSnapshotRef\.current\)/);
   assert.match(boardToolAccess, /\[tool,map\?\.id,screen,canEditCanvas,cancelPointerGestures\]/);
   assert.match(live, /unsynced local edits · not on shared board/);
