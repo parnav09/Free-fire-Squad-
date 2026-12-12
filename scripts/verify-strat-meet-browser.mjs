@@ -87,7 +87,7 @@ try {
   },wheelPoint);
   assert.equal(fitWheelPrevented,false,"At 1x zoom, ordinary wheel must remain page scrolling.");
   assert.equal(await desktop.locator(".strat-map-stage").getAttribute("style"),fitWheelStyle,"At 1x zoom, ordinary wheel must not move the map.");
-  const zoomAnchor={x:wheelPoint.x+10,y:wheelPoint.y+3};
+  const zoomAnchor={x:wheelPoint.x+10,y:wheelPoint.y+23};
   const mapPointAtAnchor=()=>desktop.evaluate(({x,y})=>{
     const stage=document.querySelector(".strat-map-stage"),bounds=stage.getBoundingClientRect();
     const matrix=new DOMMatrixReadOnly(getComputedStyle(stage).transform);
