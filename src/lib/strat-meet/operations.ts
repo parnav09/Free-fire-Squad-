@@ -251,11 +251,13 @@ export function readPendingOperationQueue(storage:KeyValueStorage,key:string):Pe
     return {queue:valid,valid:true};
   };
   let primary:{queue:PendingOperation[];valid:boolean};
+  let primaryOverflow=false;
   try{primary=read(key);}catch{primary={queue:[],valid:false};}
   if(primary.valid){
     const size=pendingQueueSize(primary.queue);
     if(size.operationCount<=PENDING_QUEUE_LIMITS.maxOperations&&size.serializedBytes<=PENDING_QUEUE_LIMITS.maxSerializedBytes)return primary.queue;
-    try{storage.setItem(key+":overflow",storage.getItem(key)??"");}catch{}
+    primaryOverflow=true;
+    try{storage.setItem(key+":overflow",storage.getItem(key)??"");storage.setItem(key+":needs-manual-recovery","queue-capacity-exceeded");}catch{}
     incrementStratMeetCounter("dropped_operations",primary.queue.length);
   }else{
     try{storage.setItem(key+":corrupt",storage.getItem(key)??"");}catch{}
@@ -276,7 +278,7 @@ export function readPendingOperationQueue(storage:KeyValueStorage,key:string):Pe
   }catch{
     try{storage.setItem(key+":last-known-good:corrupt",storage.getItem(key+":last-known-good")??"");}catch{}
   }
-  return primary.queue;
+  return primaryOverflow?[]:primary.queue;
 }
 export function removeAcceptedPendingOperations(queue:PendingOperation[],acceptedIds:Set<string>):PendingOperation[] {
   return queue.filter(item=>!acceptedIds.has(item.operation.op_id));
