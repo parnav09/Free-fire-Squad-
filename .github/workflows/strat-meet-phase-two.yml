@@ -90,6 +90,7 @@ jobs:
           psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f supabase/migrations/20261212017000_strat_meet_snapshot_editor_authority.sql
           psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f supabase/migrations/20261212018000_strat_meet_tool_access_membership_lock.sql
           psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f supabase/migrations/20261212019000_strat_meet_journal_verified_checkpoints.sql
+          psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f supabase/migrations/20261212020000_strat_meet_operation_client_timestamps.sql
       - name: Verify database RPC, RLS, Presenter handover and Realtime policies
         run: psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f scripts/verify-strat-meet-phase-two-db.sql
       - name: Server-backed multi-editor concurrency and idempotency
