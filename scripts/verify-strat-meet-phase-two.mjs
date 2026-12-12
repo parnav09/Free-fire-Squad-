@@ -361,6 +361,8 @@ test("Session 1 Tool Access refreshes every connected controller and revalidates
   assert.match(database, /Reactivated configured IGL did not regain assigned IGL authority/);
   assert.match(database, /Unauthenticated caller unexpectedly executed board authorization/);
   assert.match(concurrency, /Concurrent Owner\/IGL grants produced an inconsistent permission set/);
+  assert.match(concurrency, /Concurrent membership deactivation and Tool Access grant left stale authority/);
+  assert.match(concurrency, /Reactivation silently restored a grant after the membership race/);
   assert.match(concurrency, /Concurrent revocations left an inconsistent permission row/);
   assert.match(concurrency, /Owner and granted player could not commit concurrently/);
 });
