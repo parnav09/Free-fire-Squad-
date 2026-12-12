@@ -306,6 +306,9 @@ test("Session 1 Tool Access refreshes every connected controller and revalidates
   assert.match(live, /if\(event\.user_id===userId\)void refreshOwnBoardPermission\(\)/);
   assert.match(live, /void refreshControllerToolAccess\(\)\.catch/);
   assert.match(live, /toolAccessBusy\?\"Updating…\"/);
+  assert.match(live, /toolAccessStatus==="loading"\?\"Loading…\"/);
+  assert.match(live, /toolAccessStatus==="error"\?\"Unavailable\"/);
+  assert.match(live, /Access list could not be verified/);
   assert.match(live, /role=\"status\" aria-live=\"polite\"/);
   assert.match(migration, /not public\.strat_meet_can_edit_board\(p_session_id\)/);
   assert.match(migration, /strat_meet_sync_active_session_igl/);
