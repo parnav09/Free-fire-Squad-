@@ -688,6 +688,21 @@ SELECT public.strat_meet_set_tool_access(current_setting('test.selected_session_
 -- Repeated grants do not create duplicate permission rows.
 SELECT public.strat_meet_set_tool_access(current_setting('test.selected_session_id')::uuid,'10000000-0000-0000-0000-000000000003'::uuid,true);
 SELECT public.strat_meet_assign_presenter(current_setting('test.selected_session_id')::uuid,'10000000-0000-0000-0000-000000000003'::uuid);
+-- Snapshot writes are board edits, not Presenter-only meeting controls.
+SELECT sequence_number AS owner_snapshot_sequence
+FROM public.strat_meet_live_state
+WHERE session_id=current_setting('test.selected_session_id')::uuid \gset
+SELECT public.strat_meet_commit_board(
+ current_setting('test.selected_session_id')::uuid,'[]'::jsonb, :'owner_snapshot_sequence'::bigint+1
+);
+SELECT set_config('request.jwt.claim.sub','10000000-0000-0000-0000-000000000002',false);
+SELECT sequence_number AS igl_snapshot_sequence
+FROM public.strat_meet_live_state
+WHERE session_id=current_setting('test.selected_session_id')::uuid \gset
+SELECT public.strat_meet_commit_board(
+ current_setting('test.selected_session_id')::uuid,'[]'::jsonb, :'igl_snapshot_sequence'::bigint+1
+);
+SELECT set_config('request.jwt.claim.sub','10000000-0000-0000-0000-000000000001',false);
 SELECT sequence_number AS tool_snapshot_sequence
 FROM public.strat_meet_live_state
 WHERE session_id=current_setting('test.selected_session_id')::uuid \gset
