@@ -307,11 +307,13 @@ export default function StratMeet({ teamId, userId, members, canEdit, isOwner, a
   const focusCoachKeyRef=useRef("");
   const focusCoachTimerRef=useRef<number|undefined>(undefined);
   const focusCoachShownRef=useRef(false);
+  const focusCoachGenerationRef=useRef(0);
   const focusPressTimerRef=useRef<number|undefined>(undefined);
   const focusPressStartRef=useRef<FocusMarkerPress|null>(null);
   const canEditCanvas = !isArchivedPreview && (canEdit || (liveMeetingActive && canEditLiveBoard)) && (!liveMeetingActive || (canEditLiveBoard && liveMapMatches));
   const handleStratMeetBoardAccessState = useCallback((active: boolean, editor: boolean, mapMatches: boolean) => { setLiveMeetingActive(active); setCanEditLiveBoard(editor); setLiveMapMatches(mapMatches); if(active){setEndedBoard(null);setEndedBoardDismissedId(null);} }, []);
   const dismissFocusCoachMark=useCallback((result:"completed"|"dismissed"|"presented"="dismissed")=>{
+    focusCoachGenerationRef.current+=1;
     const key=focusCoachKeyRef.current;
     if(focusCoachTimerRef.current!==undefined)window.clearTimeout(focusCoachTimerRef.current);
     focusCoachTimerRef.current=undefined;
@@ -334,7 +336,9 @@ export default function StratMeet({ teamId, userId, members, canEdit, isOwner, a
     setStatus("Focus point shared with the meeting.");
   },[dismissFocusCoachMark,members,userId]);
   useEffect(()=>{
-    const coarsePointer=window.matchMedia("(pointer: coarse)").matches||("maxTouchPoints" in navigator&&navigator.maxTouchPoints>0);
+    // A coarse primary pointer identifies a touch-first device; maxTouchPoints alone
+    // would incorrectly show the mobile tutorial on touchscreen laptops/desktops.
+    const coarsePointer=window.matchMedia("(pointer: coarse)").matches;
     const key=getStratMeetFocusCoachStorageKey(userId);
     let storedValue:string|null=null;
     try{storedValue=window.localStorage.getItem(key);}catch{}
@@ -342,11 +346,20 @@ export default function StratMeet({ teamId, userId, members, canEdit, isOwner, a
       if(!liveMeetingActive||!canEditLiveBoard)setFocusCoachMarkVisible(false);
       return;
     }
+    const generation=++focusCoachGenerationRef.current;
     focusCoachShownRef.current=true;
     focusCoachKeyRef.current=key;
     setFocusCoachMarkVisible(true);
-    focusCoachTimerRef.current=window.setTimeout(()=>dismissFocusCoachMark("presented"),STRAT_MEET_FOCUS_COACH_AUTO_DISMISS_MS);
-    return()=>{if(focusCoachTimerRef.current!==undefined)window.clearTimeout(focusCoachTimerRef.current);focusCoachTimerRef.current=undefined;};
+    focusCoachTimerRef.current=window.setTimeout(()=>{
+      if(focusCoachGenerationRef.current!==generation||focusCoachKeyRef.current!==key)return;
+      dismissFocusCoachMark("presented");
+    },STRAT_MEET_FOCUS_COACH_AUTO_DISMISS_MS);
+    return()=>{
+      if(focusCoachTimerRef.current!==undefined)window.clearTimeout(focusCoachTimerRef.current);
+      focusCoachTimerRef.current=undefined;
+      if(focusCoachGenerationRef.current===generation)focusCoachGenerationRef.current+=1;
+      if(focusCoachKeyRef.current===key)focusCoachKeyRef.current="";
+    };
   },[liveMeetingActive,canEditLiveBoard,userId,dismissFocusCoachMark]);
   useEffect(()=>{
     const cancelForViewportChange=()=>cancelFocusPress();
