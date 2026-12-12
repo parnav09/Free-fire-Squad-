@@ -261,7 +261,13 @@ begin
     select 1 from jsonb_each(v_revisions) as revision(key,value)
     where length(revision.key) not between 1 and 100
       or jsonb_typeof(revision.value)<>'number'
-      or (revision.value #>> '{}') !~ '^[0-9]+     or p_object_revisions is distinct from v_revisions then
+      or (revision.value #>> '{}')::numeric<0
+      or (revision.value #>> '{}')::numeric<>trunc((revision.value #>> '{}')::numeric)
+  ) then
+    raise exception 'checkpoint_revision_schema_invalid' using errcode='22023';
+  end if;
+  if p_snapshot is distinct from v_snapshot
+     or p_object_revisions is distinct from v_revisions then
     raise exception 'checkpoint_snapshot_mismatch snapshot_match=% revision_match=% derived_snapshot=% derived_revisions=%',
       p_snapshot is not distinct from v_snapshot,
       p_object_revisions is not distinct from v_revisions,
