@@ -317,6 +317,11 @@ export default function StratMeet({ teamId, userId, members, canEdit, isOwner, a
     if(focusPressTimerRef.current!==undefined)window.clearTimeout(focusPressTimerRef.current);
     focusPressTimerRef.current=undefined;
     focusPressStartRef.current=null;
+    if(focusCoachTimerRef.current!==undefined)window.clearTimeout(focusCoachTimerRef.current);
+    focusCoachTimerRef.current=undefined;
+    focusCoachGenerationRef.current+=1;
+    focusCoachKeyRef.current="";
+    setFocusCoachMarkVisible(false);
     setLiveMeetingActive(active);setCanEditLiveBoard(editor);setLiveMapMatches(mapMatches);
     if(active){setEndedBoard(null);setEndedBoardDismissedId(null);}
   }, []);
@@ -350,7 +355,7 @@ export default function StratMeet({ teamId, userId, members, canEdit, isOwner, a
     const key=getStratMeetFocusCoachStorageKey(userId);
     let storedValue:string|null=null;
     try{storedValue=window.localStorage.getItem(key);}catch{}
-    const hasToolAccess=canEditLiveBoard&&!isOwner&&assignedIglId!==userId;
+    const hasToolAccess=canEditLiveBoard&&liveMapMatches&&!isOwner&&assignedIglId!==userId;
     if(!shouldShowStratMeetFocusCoach({liveMeetingActive,hasToolAccess,coarsePointer,storedValue})||focusCoachShownKeyRef.current===key){
       setFocusCoachMarkVisible(false);
       return;
@@ -372,7 +377,7 @@ export default function StratMeet({ teamId, userId, members, canEdit, isOwner, a
       if(focusCoachGenerationRef.current===generation)focusCoachGenerationRef.current+=1;
       if(focusCoachKeyRef.current===key)focusCoachKeyRef.current="";
     };
-  },[liveMeetingActive,canEditLiveBoard,isOwner,assignedIglId,userId,dismissFocusCoachMark]);
+  },[liveMeetingActive,canEditLiveBoard,liveMapMatches,isOwner,assignedIglId,userId,dismissFocusCoachMark]);
   useEffect(()=>{
     const cancelForViewportChange=()=>cancelFocusPress();
     const cancelWhenHidden=()=>{if(document.visibilityState!=="visible")cancelFocusPress();};
