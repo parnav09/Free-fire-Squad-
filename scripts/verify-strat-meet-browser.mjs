@@ -987,6 +987,32 @@ try {
   assert.doesNotMatch(await readOnlyPage.locator(".strat-map-stage").getAttribute("style"), /translate\(0px, 0px\)/, "Read-only members must still be able to pan the map.");
   await readOnlyContext.close();
 
+  // Mouse pan deltas are CSS-pixel based and must not be multiplied by DPR.
+  const highDpiPanDeltas=[];
+  for(const deviceScaleFactor of [1,3]){
+    const context=await browser.newContext({viewport:{width:1440,height:900},deviceScaleFactor});
+    const page=await context.newPage();
+    page.on("pageerror",error=>pageErrors.push(error.message));
+    await openGallery(page);
+    await page.locator(".strat-map-card").filter({hasText:"Solara"}).click();
+    await page.waitForFunction(()=>{
+      const image=document.querySelector('img[alt="Solara original full map"]');
+      return image instanceof HTMLImageElement&&image.complete&&image.naturalWidth>0;
+    });
+    await page.locator('[aria-label="Zoom in"]').click();
+    const box=await page.locator(".strat-map-stage").boundingBox();assert.ok(box);
+    const start={x:box.x+box.width/2,y:box.y+box.height/2};
+    const before=await page.locator(".strat-map-stage").evaluate(node=>{const matrix=new DOMMatrixReadOnly(getComputedStyle(node).transform);return{x:matrix.e,y:matrix.f};});
+    await page.mouse.move(start.x,start.y);
+    await page.mouse.down({button:"middle"});
+    await page.mouse.move(start.x+32,start.y+24,{steps:2});
+    await page.mouse.up({button:"middle"});
+    const after=await page.locator(".strat-map-stage").evaluate(node=>{const matrix=new DOMMatrixReadOnly(getComputedStyle(node).transform);return{x:matrix.e,y:matrix.f};});
+    highDpiPanDeltas.push({deviceScaleFactor,x:after.x-before.x,y:after.y-before.y});
+    await context.close();
+  }
+  assert.ok(Math.abs(highDpiPanDeltas[0].x-highDpiPanDeltas[1].x)<1.5&&Math.abs(highDpiPanDeltas[0].y-highDpiPanDeltas[1].y)<1.5,"The same mouse movement must produce the same CSS-pixel pan at DPR 1 and DPR 3.");
+
   assert.deepEqual(pageErrors, [], "Browser pages should not throw runtime errors.");
   console.log("Strat Meet browser checks passed: entry, seven originals, mouse wheel zoom, select-mode drag pan, 400% zoom, local draft privacy, full-frame PNG, read-only access, tablet and phone touch layout.");
 } finally {
