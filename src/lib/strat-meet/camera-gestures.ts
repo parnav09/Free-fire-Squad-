@@ -56,10 +56,11 @@ export function classifyStratMeetPointerInput(input: {
 }
 
 /** Convert WheelEvent deltas to CSS pixels across DOM_DELTA_PIXEL/LINE/PAGE. */
-export function normalizeStratMeetWheelDelta(deltaX:number,deltaY:number,deltaMode:number,viewportHeight:number):{x:number;y:number} {
+export function normalizeStratMeetWheelDelta(deltaX:number,deltaY:number,deltaMode:number,viewportWidth:number,viewportHeight=viewportWidth):{x:number;y:number} {
   if (!Number.isFinite(deltaX) || !Number.isFinite(deltaY)) return {x:0,y:0};
-  const unit=deltaMode===1?16:deltaMode===2?Math.max(1,viewportHeight):1;
-  return {x:deltaX*unit,y:deltaY*unit};
+  const unitX=deltaMode===1?16:deltaMode===2?Math.max(1,viewportWidth):1;
+  const unitY=deltaMode===1?16:deltaMode===2?Math.max(1,viewportHeight):1;
+  return {x:deltaX*unitX,y:deltaY*unitY};
 }
 
 /** Bound a single high-magnitude sample; subsequent trackpad samples stay smooth. */
