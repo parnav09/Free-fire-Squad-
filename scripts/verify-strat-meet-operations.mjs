@@ -172,9 +172,15 @@ test("Tool Access grants are controller-managed, active-member-only and independ
  assert.match(ui,/toggleToolAccess/);assert.match(ui,/publishEphemeral/);assert.match(ui,/expires_at/);
  assert.match(ui,/member\.user_id!==session\.owner_id&&member\.user_id!==session\.assigned_igl_id/);
  assert.match(editor,/onBoardAccessStateChange/);
- assert.match(db,/Explicitly granted active member did not receive board edit access/);
+ assert.match(db,/Assigned IGL grant did not authorize the player/);
  assert.match(db,/Revoked member retained board edit access/);
- assert.match(db,/Revoked member operation was unexpectedly accepted/);
+ assert.match(db,/Revoked member operation replay was unexpectedly accepted/);
+ assert.match(db,/revoked Presenter unexpectedly committed a stale legacy snapshot/);
+ assert.match(db,/revoked editor unexpectedly committed an operation checkpoint/);
+ assert.match(db,/revoked editor unexpectedly invoked collaborative undo/);
+ assert.match(db,/revoked editor unexpectedly committed shared focus/);
+ assert.match(db,/Previous IGL retained authority after reassignment/);
+ assert.match(db,/Inactive team member retained Tool Access/);
 });
 
 test("collaborative history is persisted, actor-scoped, revision-checked and wired to live undo/redo",async()=>{
