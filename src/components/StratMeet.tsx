@@ -355,15 +355,17 @@ export default function StratMeet({ teamId, userId, members, canEdit, isOwner, a
   const eraserPointerRef=useRef<number|null>(null);
   const eraserPointsRef=useRef<{x:number;y:number}[]>([]);
   const drawPointsRef = useRef<{x:number;y:number;pressure?:number}[]>([]);
-  const pinchRef = useRef<{ distance: number; zoom: number; offsetX: number; offsetY: number; centerX: number; centerY: number } | null>(null);
+  const pinchRef = useRef<{ distance: number; zoom: number; offsetX: number; offsetY: number; centerX: number; centerY: number; originX:number; originY:number } | null>(null);
   const touchTapRef = useRef<{ pointerId: number; x: number; y: number } | null>(null);
   const spacePanRef = useRef(false);
   const clearPointerTracking=(pointerId:number)=>{
     pointersRef.current.delete(pointerId);
     if(touchTapRef.current?.pointerId===pointerId)touchTapRef.current=null;
     if(panRef.current?.pointerId===pointerId)panRef.current=null;
-    // Rebase against the surviving pair to avoid stale pinch distance/centroid.
-    pinchRef.current=createStratMeetPinchBaseline([...pointersRef.current.values()],cameraStateRef.current.zoom,cameraStateRef.current.offset);
+    // Rebase against the surviving pair and the actual untransformed map center.
+    const camera=cameraStateRef.current,stage=stageRef.current,bounds=stage?.getBoundingClientRect();
+    const origin=bounds?{x:bounds.left+bounds.width/2-camera.offset.x,y:bounds.top+bounds.height/2-camera.offset.y}:{x:0,y:0};
+    pinchRef.current=createStratMeetPinchBaseline([...pointersRef.current.values()],camera.zoom,camera.offset,origin);
   };
   const cancelPointerGestures=useCallback(()=>{
     gestureEpochRef.current+=1;
@@ -687,22 +689,26 @@ export default function StratMeet({ teamId, userId, members, canEdit, isOwner, a
 
   const zoomAt = useCallback((nextZoom: number, clientX?: number, clientY?: number) => {
     pauseSharedFollow();
-    const viewport = viewportRef.current;
-    if (!viewport) return;
-    const bounds = viewport.getBoundingClientRect();
-    const focusX = clientX ?? bounds.left + bounds.width / 2;
-    const focusY = clientY ?? bounds.top + bounds.height / 2;
-    const centerX = bounds.left + bounds.width / 2;
-    const centerY = bounds.top + bounds.height / 2;
+    const viewport=viewportRef.current,stage=stageRef.current;
+    if(!viewport||!stage)return;
+    const viewBounds=viewport.getBoundingClientRect(),stageBounds=stage.getBoundingClientRect();
+    const focusX=clientX??viewBounds.left+viewBounds.width/2;
+    const focusY=clientY??viewBounds.top+viewBounds.height/2;
     const current=cameraStateRef.current;
-    const mapX = (focusX - centerX - current.offset.x) / current.zoom;
-    const mapY = (focusY - centerY - current.offset.y) / current.zoom;
+    // Use the actual transformed map center, not an assumed viewport center.
+    // This remains correct when the canvas column, borders, or responsive padding
+    // leave the square map stage slightly offset inside its viewport.
+    const currentCenterX=stageBounds.left+stageBounds.width/2;
+    const currentCenterY=stageBounds.top+stageBounds.height/2;
+    const layoutCenterX=currentCenterX-current.offset.x;
+    const layoutCenterY=currentCenterY-current.offset.y;
+    const mapX=(focusX-currentCenterX)/current.zoom;
+    const mapY=(focusY-currentCenterY)/current.zoom;
     const boundedZoom=clamp(nextZoom,1,maxZoomRef.current);
-    const nextOffset = clampOffset(focusX - centerX - mapX * boundedZoom, focusY - centerY - mapY * boundedZoom, boundedZoom);
+    const nextOffset=clampOffset(focusX-layoutCenterX-mapX*boundedZoom,focusY-layoutCenterY-mapY*boundedZoom,boundedZoom);
     cameraStateRef.current={zoom:boundedZoom,offset:nextOffset};
-    setZoom(boundedZoom);
-    setOffset(nextOffset);
-  }, [clampOffset,pauseSharedFollow]);
+    setZoom(boundedZoom);setOffset(nextOffset);
+  },[clampOffset,pauseSharedFollow]);
 
   const sortedMembers = useMemo(
     () => [...members].sort((a, b) => (a.player_number ?? 99) - (b.player_number ?? 99)),
@@ -1670,9 +1676,11 @@ export default function StratMeet({ teamId, userId, members, canEdit, isOwner, a
                   // A second pointer converts the gesture to pinch/pan and cancels any pending long-press focus.
                   cancelFocusPress();touchTapRef.current=null;
                   pauseSharedFollow();
-                  const points = [...pointersRef.current.values()].slice(0, 2);
-                  pinchRef.current = createStratMeetPinchBaseline(points,cameraStateRef.current.zoom,cameraStateRef.current.offset);
-                  panRef.current = null;
+                  const points=[...pointersRef.current.values()].slice(0,2);
+                  const camera=cameraStateRef.current,stageBounds=stageRef.current?.getBoundingClientRect();
+                  const origin=stageBounds?{x:stageBounds.left+stageBounds.width/2-camera.offset.x,y:stageBounds.top+stageBounds.height/2-camera.offset.y}:{x:0,y:0};
+                  pinchRef.current=createStratMeetPinchBaseline(points,camera.zoom,camera.offset,origin);
+                  panRef.current=null;
                   return;
                 }
                 if(canStartStratMeetFocusMarker({pointerType:event.pointerType,button:event.button,pointerCount:pointersRef.current.size,tool,liveMeetingActive,canEditCanvas,isCanvasBackground})){
@@ -1826,11 +1834,9 @@ export default function StratMeet({ teamId, userId, members, canEdit, isOwner, a
                   if (viewport) {
                     const base = pinchRef.current;
                     const nextZoom = clamp(base.zoom * distance / base.distance, 1, maxZoomRef.current);
-                    const viewportCenterX = viewport.left + viewport.width / 2;
-                    const viewportCenterY = viewport.top + viewport.height / 2;
-                    const mapX = (base.centerX - viewportCenterX - base.offsetX) / base.zoom;
-                    const mapY = (base.centerY - viewportCenterY - base.offsetY) / base.zoom;
-                    const nextOffset = clampOffset(centerX - viewportCenterX - mapX * nextZoom, centerY - viewportCenterY - mapY * nextZoom, nextZoom);
+                    const mapX=(base.centerX-base.originX-base.offsetX)/base.zoom;
+                    const mapY=(base.centerY-base.originY-base.offsetY)/base.zoom;
+                    const nextOffset=clampOffset(centerX-base.originX-mapX*nextZoom,centerY-base.originY-mapY*nextZoom,nextZoom);
                     cameraStateRef.current={zoom:nextZoom,offset:nextOffset};
                     setZoom(nextZoom);
                     setOffset(nextOffset);
