@@ -180,6 +180,8 @@ test("pinch pointer membership changes rebase the camera baseline without jumps"
  const clear=ui.slice(ui.indexOf("const clearPointerTracking"),ui.indexOf("const cancelPointerGestures"));
  assert.match(clear,/pointersRef\.current\.delete\(pointerId\)/);
  assert.match(clear,/createStratMeetPinchBaseline\(\[\.\.\.pointersRef\.current\.values\(\)\]/);
+ assert.match(ui,/cameraStateRef\.current=\{zoom:nextZoom,offset:nextOffset\}/,"Pinch state must be synchronously available before another pointer transition.");
+ assert.match(ui,/cameraStateRef\.current=\{zoom,offset:nextOffset\}/,"Pan state must be synchronously available before another pointer transition.");
  const up=ui.slice(ui.indexOf("onPointerUp={(event) => {"),ui.indexOf("onPointerCancel={(event) => {"));
  const cancel=ui.slice(ui.indexOf("onPointerCancel={(event) => {"),ui.indexOf("onLostPointerCapture={(event) => {"));
  const lost=ui.slice(ui.indexOf("onLostPointerCapture={(event) => {"),ui.indexOf("\n            >",ui.indexOf("onLostPointerCapture={(event) => {")));
