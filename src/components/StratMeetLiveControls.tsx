@@ -65,6 +65,7 @@ export default function StratMeetLiveControls(props: Props) {
   const [selectedPresenterId,setSelectedPresenterId]=useState(userId);
   const [toolAccessGrants,setToolAccessGrants]=useState<StratMeetToolAccessGrant[]>([]);
   const [boardEditAllowed,setBoardEditAllowed]=useState(false);
+  const boardEditAllowedRef=useRef(false);
   const [toolAccessBusy,setToolAccessBusy]=useState(false);
   const [ephemeralEvents,setEphemeralEvents]=useState<StratMeetEphemeralEvent[]>([]);
   const lastPreviewPublishRef=useRef(0);
@@ -144,11 +145,12 @@ export default function StratMeetLiveControls(props: Props) {
   const canEditBoard=!!session&&session.map_id===mapId&&boardEditAllowed;
   const presenterLeaseExpired=!!session&&new Date(session.presenter_lease_expires_at).getTime()<=clockNow;
   useEffect(()=>{
-    if(!supabase||!session||session.map_id!==mapId){setBoardEditAllowed(false);setToolAccessGrants([]);return;}
+    if(!supabase||!session||session.map_id!==mapId){boardEditAllowedRef.current=false;setBoardEditAllowed(false);setToolAccessGrants([]);return;}
     let active=true;
     const client=supabase,sessionId=session.id;
-    void canEditStratMeetBoard(client,sessionId).then(allowed=>{if(active)setBoardEditAllowed(allowed);})
-      .catch(()=>{if(active)setBoardEditAllowed(false);});
+    void canEditStratMeetBoard(client,sessionId).then(allowed=>{
+      if(active){boardEditAllowedRef.current=allowed;setBoardEditAllowed(allowed);if(allowed)drainPendingRef.current();}
+    }).catch(()=>{if(active){boardEditAllowedRef.current=false;setBoardEditAllowed(false);}});
     if(isController)void listStratMeetToolAccess(client,sessionId).then(rows=>{if(active)setToolAccessGrants(rows);})
       .catch(error=>{if(active)setNotice(error instanceof Error?error.message:"Tool Access list could not be loaded.");});
     else setToolAccessGrants([]);
@@ -426,10 +428,10 @@ export default function StratMeetLiveControls(props: Props) {
       }finally{syncing=false;}
     };
     const drain=async()=>{
-      if(operationSyncBusyRef.current||disposed||!hydratedOnce||!confirmedProjectionRef.current)return;
+      if(operationSyncBusyRef.current||disposed||!hydratedOnce||!confirmedProjectionRef.current||!boardEditAllowedRef.current)return;
       operationSyncBusyRef.current=true;
       try{
-        while(pendingOperationsRef.current.length&&!disposed){
+        while(pendingOperationsRef.current.length&&!disposed&&boardEditAllowedRef.current){
           const firstClientId=pendingOperationsRef.current.find(row=>row.operation.board_generation===boardGenerationRef.current)?.operation.client_id;
           const batchItems=pendingOperationsRef.current
             .filter(row=>row.operation.board_generation===boardGenerationRef.current&&row.operation.client_id===firstClientId)
@@ -536,6 +538,7 @@ export default function StratMeetLiveControls(props: Props) {
     lastRemoteFocusSequenceRef.current=0;
     const refreshOwnBoardPermission=async()=>{
       const allowed=await canEditStratMeetBoard(client,sessionId);
+      boardEditAllowedRef.current=allowed;
       setBoardEditAllowed(allowed);
       if(!allowed){
         setOperationReady(false);
@@ -549,6 +552,7 @@ export default function StratMeetLiveControls(props: Props) {
         }
       }else if(!operationConflictRef.current){
         setOperationReady(hydratedOnce);setReadySessionId(sessionId);
+        drainPendingRef.current();
       }
     };
     const refreshControllerToolAccess=async()=>{
@@ -580,7 +584,7 @@ export default function StratMeetLiveControls(props: Props) {
       setConnection(status);
       if(status==="online"){
         void Promise.all([refreshOwnBoardPermission(),refreshControllerToolAccess()]).catch(error=>{
-          setBoardEditAllowed(false);setOperationReady(false);
+          boardEditAllowedRef.current=false;setBoardEditAllowed(false);setOperationReady(false);
           setNotice(error instanceof Error?error.message:"Tool Access could not be refreshed after reconnect.");
         });
         void sync().then(()=>void drain()).catch(error=>{setOperationConflict(true);setNotice(error instanceof Error?error.message:"Operation recovery failed; editing paused until recovery.");});
