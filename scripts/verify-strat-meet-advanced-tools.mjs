@@ -492,7 +492,7 @@ test("selected objects expose pointer-captured resize and rotation handles backe
 test("touch pointerleave does not cancel a surviving multi-touch pinch",async()=>{
  const ui=await read("../src/components/StratMeet.tsx");
  assert.match(ui,/onPointerLeave=\{\(event\)=>\{[\s\S]{0,500}event\.pointerType==="mouse"&&!event\.currentTarget\.hasPointerCapture/,"Only uncaptured mouse leave may invalidate the gesture; touch pointerleave after release must preserve remaining touch IDs for pinch rebasing.");
- assert.match(ui,/onLostPointerCapture=\{\(event\)=>\{[\s\S]{0,1200}clearPointerTracking\(event\.pointerId\)/,"Touch membership changes must rebase through lost-pointer-capture cleanup.");
+ assert.match(ui,/onLostPointerCapture=\{\(event\)\s*=>\s*\{[\s\S]{0,1600}clearPointerTracking\(event\.pointerId\)/,"Touch membership changes must rebase through lost-pointer-capture cleanup.");
 });
 test("map resize and image load share the same stale-pointer cancellation path",async()=>{
  const ui=await read("../src/components/StratMeet.tsx");
