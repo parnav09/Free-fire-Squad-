@@ -117,7 +117,7 @@ export function consolidatePendingOperations(queue:PendingOperation[], acceptedI
       a.board_generation===b.board_generation&&a.object_id===b.object_id&&
       a.operation_type===b.operation_type&&a.base_revision===b.base_revision&&
       b.client_sequence>a.client_sequence;
-    if(!canMerge){result.push(clone(current));continue;}
+    if(!previous||!canMerge){result.push(clone(current));continue;}
     previous.operation={...previous.operation,payload:{...previous.operation.payload,...clone(current.operation.payload)}};
     previous.attempts=Math.max(previous.attempts??0,current.attempts??0);
   }
