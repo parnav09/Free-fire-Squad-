@@ -242,7 +242,7 @@ test("multiline labels and descriptions survive optimistic diff, journal replay 
 
 test("safe queue consolidation keeps the first stable ID and latest movement values",()=>{
  const make=(id,seq,payload,extra={})=>({created_at:seq,operation:{session_id:"s",actor_id:"u",client_id:"c",client_sequence:seq,board_generation:1,schema_version:1,operation_type:"update",object_id:"pin",base_revision:4,op_id:id,payload,...extra}});
- const first=make("move-1",1,{x:.1,y:.2}),second=make("move-2",2,{x:.5,y:.6});
+ const first=make("move-1",1,{x:.1,y:.2}),second=make("move-2",2,{x:.5,y:.6},{base_revision:5});
  const merged=consolidatePendingOperations([first,second]);
  assert.equal(merged.length,1);
  assert.equal(merged[0].operation.op_id,"move-1");
@@ -251,7 +251,7 @@ test("safe queue consolidation keeps the first stable ID and latest movement val
 });
 test("safe queue consolidation merges repeated resize patches but not accepted IDs",()=>{
  const make=(id,seq,payload)=>({created_at:seq,operation:{session_id:"s",actor_id:"u",client_id:"c",client_sequence:seq,board_generation:1,schema_version:1,operation_type:"resize",object_id:"shape",base_revision:2,op_id:id,payload}});
- const first=make("resize-1",1,{width:100,height:80}),second=make("resize-2",2,{width:140,height:90});
+ const first=make("resize-1",1,{width:100,height:80}),second=make("resize-2",2,{width:140,height:90});second.operation.base_revision=3;
  assert.equal(consolidatePendingOperations([first,second]).length,1);
  assert.equal(consolidatePendingOperations([first,second],new Set(["resize-1"])).length,2);
 });
@@ -328,4 +328,10 @@ test("sync indicator never reports Synced while pending, hydrating, or conflicte
  assert.match(source,/operationReady\?\(pendingOperationCount>0\?"SYNCING · "/);
  assert.match(source,/pendingOperationCount>0\?"SYNCING · "/);
  assert.match(source,/:"SYNCED"/);
+});
+
+test("queue consolidation never mutates an operation that may already have been submitted",()=>{
+ const first={created_at:1,attempts:1,operation:{session_id:"s",actor_id:"u",client_id:"c",client_sequence:1,board_generation:1,schema_version:1,operation_type:"update",object_id:"pin",base_revision:0,op_id:"sent",payload:{x:.2}}};
+ const second={created_at:2,operation:{...first.operation,client_sequence:2,base_revision:1,op_id:"next",payload:{x:.4}}};
+ assert.equal(consolidatePendingOperations([first,second]).length,2);
 });
