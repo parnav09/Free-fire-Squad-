@@ -408,7 +408,9 @@ test("Session 1 Tool Access refreshes every connected controller and revalidates
   assert.match(live, /requiresManualRecovery:false/);
   assert.match(live, /if\(!boardEditAllowedRef\.current\|\|connectionRef\.current!==\"online\"\)\{setNotice\(\"Reconnect and verify current Tool Access before rebasing recovered work\./);
   assert.match(live, /operationConflict&&\(pendingOperationCount>0\|\|!!queuedSnapshotRef\.current\)/);
-  assert.match(boardToolAccess, /\[tool,map\?\.id,screen,canEditCanvas,cancelPointerGestures\]/);
+  assert.match(boardToolAccess, /\[tool,map\?\.id,screen,canEditCanvas,liveSessionId,cancelPointerGestures\]/);
+  assert.match(boardToolAccess, /setLiveSessionId\(sessionId\)/);
+  assert.match(live, /onBoardAccessStateChange\(!!session,canEditBoard,!!session&&session\.map_id===mapId,session\?\.id\?\?null\)/);
   const boardDrag=await read("../src/components/StratMeet.tsx");
   assert.match(boardDrag, /anchorId:string/);
   assert.match(boardDrag, /anchorId:id,startClientX:event\.clientX/);
