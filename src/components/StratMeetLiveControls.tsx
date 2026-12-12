@@ -559,7 +559,7 @@ export default function StratMeetLiveControls(props: Props) {
       const wasAllowed=boardEditAllowedRef.current;
       let allowed=false;
       try{allowed=await canEditStratMeetBoard(client,sessionId);}
-      catch(error){
+      catch{
         if(!disposed&&requestId===permissionRefreshSequenceRef.current){
           boardEditAllowedRef.current=false;setBoardEditAllowed(false);setOperationReady(false);
           setNotice("Permission could not be verified. Editing and pending-operation replay are paused; local work remains preserved.");
