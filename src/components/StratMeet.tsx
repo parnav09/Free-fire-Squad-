@@ -2046,6 +2046,7 @@ export default function StratMeet({ teamId, userId, members, canEdit, isOwner, a
               }}
               onPointerCancel={(event) => {
                 gestureEpochByPointerRef.current.delete(event.pointerId);
+                spacePanRef.current=false;
                 cancelAnnotationGesture(event.pointerId);
                 if(selectionBoxRef.current?.pointerId===event.pointerId){selectionBoxRef.current=null;setSelectionBox(null);setSelectionLasso([]);}
                 if(eraserPointerRef.current===event.pointerId){eraserPointerRef.current=null;eraserPointsRef.current=[];setSelectionLasso([]);}
@@ -2055,6 +2056,7 @@ export default function StratMeet({ teamId, userId, members, canEdit, isOwner, a
               }}
               onLostPointerCapture={(event) => {
                 gestureEpochByPointerRef.current.delete(event.pointerId);
+                spacePanRef.current=false;
                 cancelAnnotationGesture(event.pointerId);
                 if(selectionBoxRef.current?.pointerId===event.pointerId){selectionBoxRef.current=null;setSelectionBox(null);setSelectionLasso([]);}
                 if(eraserPointerRef.current===event.pointerId){eraserPointerRef.current=null;eraserPointsRef.current=[];setSelectionLasso([]);}
