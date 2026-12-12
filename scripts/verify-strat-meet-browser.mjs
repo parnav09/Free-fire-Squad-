@@ -81,13 +81,22 @@ try {
   },wheelPoint);
   assert.equal(fitWheelPrevented,false,"At 1x zoom, ordinary wheel must remain page scrolling.");
   assert.equal(await desktop.locator(".strat-map-stage").getAttribute("style"),fitWheelStyle,"At 1x zoom, ordinary wheel must not move the map.");
+  const zoomAnchor={x:wheelPoint.x+36,y:wheelPoint.y-24};
+  const mapPointAtAnchor=()=>desktop.evaluate(({x,y})=>{
+    const stage=document.querySelector(".strat-map-stage"),viewport=document.querySelector(".strat-map-viewport");
+    const matrix=new DOMMatrixReadOnly(getComputedStyle(stage).transform),bounds=viewport.getBoundingClientRect();
+    return {x:(x-bounds.left-bounds.width/2-matrix.e)/matrix.a,y:(y-bounds.top-bounds.height/2-matrix.f)/matrix.a};
+  },zoomAnchor);
+  const anchorBefore=await mapPointAtAnchor();
   await desktop.keyboard.down("Control");
-  await desktop.mouse.move(wheelPoint.x,wheelPoint.y);
+  await desktop.mouse.move(zoomAnchor.x,zoomAnchor.y);
   await desktop.mouse.wheel(0,-360);
   await desktop.keyboard.up("Control");
   await desktop.waitForFunction(() => Number(document.querySelector(".strat-canvas-toolbar strong")?.textContent?.replace("%", "")) > 120, { timeout: 3000 });
   const wheelZoom = Number((await desktop.locator(".strat-canvas-toolbar strong").textContent()).replace("%", "")) / 100;
   assert.ok(wheelZoom > 1.2, "Ctrl+wheel must zoom smoothly beyond the button's first step.");
+  const anchorAfter=await mapPointAtAnchor();
+  assert.ok(Math.abs(anchorAfter.x-anchorBefore.x)<1.5&&Math.abs(anchorAfter.y-anchorBefore.y)<1.5,"Ctrl+wheel zoom must preserve the map point under the pointer.");
   await desktop.locator(".strat-canvas-toolbar button").filter({ hasText: "Fit" }).click();
 
   // Crosshair-only movement is presence traffic, never a camera gesture.
@@ -195,6 +204,8 @@ try {
   const fitStyle = await stage.getAttribute("style");
   const gestureBox = await stage.boundingBox();
   assert.ok(gestureBox);
+  await desktop.mouse.click(gestureBox.x+gestureBox.width/2,gestureBox.y+gestureBox.height/2);
+  assert.equal(await stage.getAttribute("style"),fitStyle,"A normal left click in Select mode must not move the camera.");
 
   // Right-click must not be interpreted as a pan gesture.
   await desktop.mouse.move(gestureBox.x + gestureBox.width / 2, gestureBox.y + gestureBox.height / 2);
