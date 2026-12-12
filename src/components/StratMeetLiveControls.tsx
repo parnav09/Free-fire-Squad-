@@ -1020,6 +1020,7 @@ export default function StratMeetLiveControls(props: Props) {
   useEffect(()=>{if(!operationReady&&!operationConflict&&connection==="online"&&session?.map_id===mapId&&queuedSnapshotRef.current&&canEditBoard)void flushSnapshot();},[connection,canEditBoard,operationReady,operationConflict,session?.map_id,mapId,flushSnapshot]);
 
   const rebaseLocalEdits=async()=>{
+    if(!boardEditAllowedRef.current||connectionRef.current!=="online"){setNotice("Reconnect and verify current Tool Access before rebasing recovered work.");return;}
     if(!session||!confirmedProjectionRef.current){setNotice("The latest board is not ready for recovery.");return;}
     let saved:{sessionId?:string;generation?:number;baseAnnotations?:BoardObject[];annotations?:BoardObject[]}|null=null;
     try{const raw=window.localStorage.getItem(recoveryStorageKey);saved=raw?JSON.parse(raw):null;}catch{}
