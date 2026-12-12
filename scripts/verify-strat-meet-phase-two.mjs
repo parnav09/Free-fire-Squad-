@@ -200,13 +200,20 @@ test("desktop cursor broadcasts coalesce to the latest point at a bounded 20Hz r
   assert.match(metrics, /cursor_stale_events_dropped/);
 });
 
-test("desktop cursor lifecycle clears on disconnect, presence departure, permission revoke and expiry", async () => {
+test("desktop cursor lifecycle clears every pointer and attention event on disconnect, departure, revoke, session change and expiry", async () => {
   const live = await read("../src/components/StratMeetLiveControls.tsx");
+  const ephemeral = await read("../src/lib/strat-meet/ephemeral.ts");
   const realtime = await read("../src/lib/strat-meet/realtime.ts");
-  assert.match(live, /if\(status!=="online"\)\{\s*const previouslyAuthorized=boardEditAllowedRef\.current;\s*const canKeepOfflineDraft=previouslyAuthorized&&hydratedOnce;\s*setOfflineDraftAllowed\(canKeepOfflineDraft\);\s*\+\+permissionRefreshSequenceRef\.current;\s*boardEditAllowedRef\.current=false;setBoardEditAllowed\(false\);setOperationReady\(canKeepOfflineDraft\);\s*setEphemeralEvents\(current=>current\.filter\(event=>event\.event_type!=="cursor"&&event\.event_type!=="object-preview"\)\)/);
-  assert.match(live, /activeIds=new Set\(rows\.map\(row=>row\.user_id\)\)/);
-  assert.match(live, /event=>\(event\.event_type!=="cursor"&&event\.event_type!=="object-preview"\)\|\|activeIds\.has\(event\.actor_id\)/);
-  assert.match(live, /if\(!event\.granted\)setEphemeralEvents/);
+  assert.match(live, /setEphemeralEvents\(\[\]\)/);
+  assert.match(live, /retainPresentStratMeetEphemeralEvents\(current,activeIds,sessionId\)/);
+  assert.match(live, /removeStratMeetEphemeralActor\(current,event\.user_id\)/);
+  assert.match(live, /retainStratMeetEphemeralSession\(current,session\.id\)/);
+  assert.match(live, /pruneStratMeetEphemeralEvents\(current\)/);
+  assert.match(live, /isFreshStratMeetEphemeralEvent\(event\)/);
+  assert.match(ephemeral, /event_type: "cursor" \| "focus" \| "preview" \| "object-preview"/);
+  assert.match(ephemeral, /MAX_AGE_MS/);
+  assert.match(ephemeral, /activeActorIds\.has\(event\.actor_id\)/);
+  assert.match(ephemeral, /event\.actor_id!==actorId/);
   assert.match(live, /draft\.event_type==="cursor"\?1600/);
   assert.match(live, /cursor_stale_events_dropped/);
   assert.match(realtime, /expires_at/);
