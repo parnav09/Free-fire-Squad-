@@ -185,7 +185,10 @@ test("desktop cursor broadcasts coalesce to the latest point at a bounded 20Hz r
   const metrics = await read("../src/lib/strat-meet/performance.ts");
   assert.match(live, /pendingCursorDraftRef/);
   assert.match(live, /cursorPublishTimerRef/);
-  assert.match(live, /Math\.max\(0,50-elapsed\)/);
+  assert.match(live, /Math\.max\(0,interval-elapsed\)/);
+  assert.match(live, /getEphemeralPublishIntervalMs/);
+  assert.match(live, /network\?\.saveData===true/);
+  assert.match(live, /return constrained\?100:50/);
   assert.match(live, /cursor_broadcasts_coalesced/);
   assert.match(live, /draft\.event_type!==\"cursor\"&&draft\.event_type!==\"object-preview\"/);
   assert.match(live, /object_preview_broadcasts_coalesced/);
