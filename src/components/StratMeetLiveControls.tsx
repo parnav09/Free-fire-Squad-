@@ -976,9 +976,8 @@ export default function StratMeetLiveControls(props: Props) {
     setToolAccessBusy(true);
     try{
       await setStratMeetToolAccess(supabase,session.id,targetUserId,grant);
-      setToolAccessGrants(current=>grant
-        ?[...current.filter(row=>row.user_id!==targetUserId),{user_id:targetUserId,granted_by:userId,granted_at:new Date().toISOString()}]
-        :current.filter(row=>row.user_id!==targetUserId));
+      // Render the persisted grant list, not a client-invented timestamp or grantor.
+      setToolAccessGrants(await listStratMeetToolAccess(supabase,session.id));
       if(channelRef.current)try{await broadcastStratMeetAccessChange(channelRef.current,{session_id:session.id,actor_id:userId,user_id:targetUserId,granted:grant,sent_at:new Date().toISOString()});}catch{}
       setNotice(grant?"Tool Access granted. The player can now edit the shared board.":"Tool Access revoked. Committed work remains; new operations are blocked.");
     }catch(error){setNotice(error instanceof Error?error.message:"Tool Access could not be updated.");}
