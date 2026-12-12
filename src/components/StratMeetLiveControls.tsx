@@ -23,7 +23,7 @@ type Props = {
   onEphemeralEventsChange: (events:StratMeetEphemeralEvent[])=>void;
   onRegisterEphemeralPublisher: (publish:(event:StratMeetEphemeralDraft)=>void)=>void;
   onRegisterSharedFocusPublisher:(publish:((region:{x:number;y:number;width:number;height:number})=>void)|null)=>void;
-  onRegisterAssetUploader:(upload:((file:File)=>Promise<{asset_path:string;signed_url:string}>)|null)=>void;
+  onRegisterAssetUploader:(upload:((file:File,signal?:AbortSignal)=>Promise<{asset_path:string;signed_url:string;cleanup?:()=>Promise<void>}>)|null)=>void;
   onRegisterHistoryActions: (actions:{undo:()=>void;redo:()=>void}|null)=>void;
   onRegisterClearBoard: (clear:(()=>Promise<void>)|null)=>void;
   getNormalizedViewport:()=>{x:number;y:number;width:number;height:number}|null;
@@ -207,20 +207,29 @@ export default function StratMeetLiveControls(props: Props) {
   },[session?.id,canEditBoard,connection]);
   useEffect(()=>()=>{if(cursorPublishTimerRef.current!==undefined)window.clearTimeout(cursorPublishTimerRef.current);pendingCursorDraftRef.current=null;},[]);
   useEffect(()=>{onRegisterEphemeralPublisher(publishEphemeral);return()=>onRegisterEphemeralPublisher(()=>{});},[publishEphemeral,onRegisterEphemeralPublisher]);
-  const uploadBoardAsset=useCallback(async(file:File)=>{
+  const uploadBoardAsset=useCallback(async(file:File,signal?:AbortSignal)=>{
     if(!supabase)throw new Error("Supabase is not configured. Shared image upload is unavailable.");
     const client=supabase;
     if(!session||!canEditBoard||connection!=="online")throw new Error("Reconnect and confirm Tool Access before uploading a shared image.");
+    if(signal?.aborted)throw new DOMException("Image upload cancelled.","AbortError");
     const extension=file.type==="image/png"?"png":file.type==="image/jpeg"?"jpg":"webp";
     const path="strat-meet/"+session.id+"/"+userId+"/"+crypto.randomUUID()+"."+extension;
-    const {error:uploadError}=await client.storage.from("strat-meet-assets").upload(path,file,{contentType:file.type,upsert:false});
-    if(uploadError)throw new Error(uploadError.message);
-    const {data,error}=await client.storage.from("strat-meet-assets").createSignedUrl(path,86400);
-    if(error||!data?.signedUrl){
-      await client.storage.from("strat-meet-assets").remove([path]);
-      throw new Error(error?.message??"A secure image preview could not be created.");
-    }
-    return {asset_path:path,signed_url:data.signedUrl};
+    const bucket=client.storage.from("strat-meet-assets");
+    const uploadRequest=bucket.upload(path,file,{contentType:file.type,upsert:false});
+    const uploadResult=signal?await Promise.race([
+      uploadRequest,
+      new Promise<never>((_,reject)=>signal.addEventListener("abort",()=>reject(new DOMException("Image upload cancelled.","AbortError")),{once:true}))
+    ]).catch(error=>{
+      if(signal.aborted)void uploadRequest.then(({error:lateError})=>{if(!lateError)return bucket.remove([path]);}).catch(()=>{});
+      throw error;
+    }):await uploadRequest;
+    if(uploadResult.error)throw new Error(uploadResult.error.message);
+    const cleanup=async()=>{const {error}=await bucket.remove([path]);if(error)throw new Error(error.message);};
+    if(signal?.aborted){await cleanup();throw new DOMException("Image upload cancelled.","AbortError");}
+    const {data,error}=await bucket.createSignedUrl(path,86400);
+    if(error||!data?.signedUrl){await cleanup();throw new Error(error?.message??"A secure image preview could not be created.");}
+    if(signal?.aborted){await cleanup();throw new DOMException("Image upload cancelled.","AbortError");}
+    return {asset_path:path,signed_url:data.signedUrl,cleanup};
   },[session?.id,canEditBoard,connection,userId]);
   useEffect(()=>{onRegisterAssetUploader(uploadBoardAsset);return()=>onRegisterAssetUploader(null);},[uploadBoardAsset,onRegisterAssetUploader]);
 

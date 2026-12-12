@@ -745,3 +745,39 @@ test("live history and recovery actions are grouped into compact accessible cont
  assert.match(css,/@media\(max-width:700px\)\{\.strat-live-utility-actions/);
  assert.match(css,/@media\(prefers-reduced-motion:reduce\)\{\.strat-live-utility-actions/);
 });
+
+
+test("image editing exposes crop position, aspect-ratio locking, safe replacement and cancellable retryable uploads",async()=>{
+ const ui=await read("../src/components/StratMeet.tsx");
+ const live=await read("../src/components/StratMeetLiveControls.tsx");
+ assert.match(ui,/cropX\?\?\.5/);
+ assert.match(ui,/cropY\?\?\.5/);
+ assert.match(ui,/Crop horizontal/);
+ assert.match(ui,/Crop vertical/);
+ assert.match(ui,/Lock aspect ratio/);
+ assert.match(ui,/disabled=\{selected\.aspectRatioLocked!==false\}/);
+ assert.match(ui,/imageWidth/);
+ assert.match(ui,/imageHeight/);
+ assert.match(ui,/Reset crop/);
+ assert.match(ui,/const replaceSelectedImage=async/);
+ assert.match(ui,/imageUploadControllerRef\.current\?\.abort\(\)/);
+ assert.match(ui,/const retryImageUpload = \(\)/);
+ assert.match(ui,/Retry upload/);
+ assert.match(live,/signal\?:AbortSignal/);
+ assert.match(live,/new Promise<never>/);
+ assert.match(live,/uploadRequest\.then/);
+ assert.match(live,/const cleanup=async\(\)/);
+});
+
+test("image export matches crop framing and independently verifies each decoded asset before PNG handoff",async()=>{
+ const ui=await read("../src/components/StratMeet.tsx");
+ const exportStart=ui.indexOf("const exportPng");
+ const exportEnd=ui.indexOf("}, [annotations, map, imageAssetUrls, legendItems]);",exportStart);
+ assert.ok(exportStart>=0&&exportEnd>exportStart);
+ const block=ui.slice(exportStart,exportEnd);
+ assert.match(block,/const baseDrawWidth=image\.naturalWidth\*fitScale/);
+ assert.match(block,/cropX\*cropZoom/);
+ assert.match(block,/verificationCanvas\.toBlob/);
+ assert.match(block,/createImageBitmap\(verificationBlob\)/);
+ assert.match(block,/context\.drawImage\(image,drawX,drawY,drawWidth,drawHeight\)/);
+});

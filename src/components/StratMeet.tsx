@@ -24,7 +24,7 @@ type Annotation = {
   points?: { x: number; y: number; pressure?: number }[];
   color?: string; fill?: string; opacity?: number; width?: number;
   variant?: string; shape?: string; dash?: string; arrowhead?: boolean; locked?: boolean; layer?: string; groupId?: string; rotation?: number; visible?: boolean;
-  imageData?: string; imageAlt?: string; asset_path?: string; flipX?: boolean; flipY?: boolean; cropZoom?: number;
+  imageData?: string; imageAlt?: string; asset_path?: string; flipX?: boolean; flipY?: boolean; cropZoom?: number; cropX?: number; cropY?: number; imageWidth?: number; imageHeight?: number; aspectRatioLocked?: boolean;
 };
 const STRAT_MEET_LEGEND_META_ID = "__strat_meet_legend_meta__";
 type CloudDraftRow = { snapshot: unknown; client_updated_at: string; deleted_at: string | null };
@@ -208,6 +208,8 @@ export default function StratMeet({ teamId, userId, members, canEdit, isOwner, a
   const [imageDraft, setImageDraft] = useState<string | null>(null);
   const [imageDraftName, setImageDraftName] = useState("");
   const [imageAssetUrls,setImageAssetUrls]=useState<Record<string,string>>({});
+  const [imageUploadBusy,setImageUploadBusy]=useState(false);
+  const [imageUploadRetry,setImageUploadRetry]=useState(false);
   const [markerType, setMarkerType] = useState("checkpoint");
   const [routeStyle, setRouteStyle] = useState("straight");
   const [routePattern,setRoutePattern]=useState<"single"|"branch"|"parallel"|"retreat">("single");
@@ -271,8 +273,10 @@ export default function StratMeet({ teamId, userId, members, canEdit, isOwner, a
   useEffect(()=>{const timer=window.setInterval(()=>setEphemeralEvents(current=>current.filter(event=>Date.parse(event.expires_at)>Date.now())),250);return()=>window.clearInterval(timer);},[]);
   const ephemeralPublisherRef=useRef<(event:StratMeetEphemeralDraft)=>void>(()=>{});
   const sharedFocusPublisherRef=useRef<((region:NormalizedFocusRegion)=>void)|null>(null);
-  const assetUploaderRef=useRef<((file:File)=>Promise<{asset_path:string;signed_url:string}>)|null>(null);
-  const registerAssetUploader=useCallback((upload:((file:File)=>Promise<{asset_path:string;signed_url:string}>)|null)=>{assetUploaderRef.current=upload;},[]);
+  const assetUploaderRef=useRef<((file:File,signal?:AbortSignal)=>Promise<{asset_path:string;signed_url:string;cleanup?:()=>Promise<void>}>)|null>(null);
+  const imageUploadControllerRef=useRef<AbortController|null>(null);
+  const imageUploadRetryRef=useRef<{source:string;label:string;x:number;y:number}|null>(null);
+  const registerAssetUploader=useCallback((upload:((file:File,signal?:AbortSignal)=>Promise<{asset_path:string;signed_url:string;cleanup?:()=>Promise<void>}>)|null)=>{assetUploaderRef.current=upload;},[]);
   const registerEphemeralPublisher=useCallback((publish:(event:StratMeetEphemeralDraft)=>void)=>{ephemeralPublisherRef.current=publish;},[]);
   const registerSharedFocusPublisher=useCallback((publish:((region:NormalizedFocusRegion)=>void)|null)=>{sharedFocusPublisherRef.current=publish;},[]);
   const historyActionsRef=useRef<{undo:()=>void;redo:()=>void}|null>(null);
@@ -575,6 +579,49 @@ export default function StratMeet({ teamId, userId, members, canEdit, isOwner, a
   };
 
   const selectedPlayer = members.find((member) => member.user_id === selectedPlayerId) ?? null;
+  const startSharedImageUpload = async (source:string,label:string,x:number,y:number) => {
+    const uploader=assetUploaderRef.current;
+    if(!uploader){setStatus("Reconnect to the meeting before adding a shared image.");return;}
+    if(imageUploadControllerRef.current){setStatus("An image upload is already running.");return;}
+    const controller=new AbortController();
+    imageUploadControllerRef.current=controller;
+    imageUploadRetryRef.current={source,label,x,y};
+    setImageUploadBusy(true);setImageUploadRetry(false);
+    try{
+      const response=await fetch(source,{signal:controller.signal});
+      if(!response.ok)throw new Error("The prepared image could not be read. Choose it again and retry.");
+      const blob=await response.blob();
+      if(controller.signal.aborted)throw new DOMException("Image upload cancelled.","AbortError");
+      const file=new File([blob],label+".webp",{type:"image/webp"});
+      const uploaded=await uploader(file,controller.signal);
+      if(controller.signal.aborted){await uploaded.cleanup?.();throw new DOMException("Image upload cancelled.","AbortError");}
+      setImageAssetUrls(current=>({...current,[uploaded.asset_path]:uploaded.signed_url}));
+      const item:Annotation={id:makeId(),kind:"image",x,y,label,imageAlt:label,asset_path:uploaded.asset_path,size:1,imageWidth:1,imageHeight:1,aspectRatioLocked:true,cropX:.5,cropY:.5,rotation:0,layer:"Images"};
+      commitAnnotations(items=>[...items,item]);setSelectedId(item.id);setSelectedIds([item.id]);setImageDraft(null);setImageUploadRetry(false);imageUploadRetryRef.current=null;
+      setStatus("Private team image uploaded and added to the shared board.");
+      const region=focusRegionForAnnotations([item]);if(region)sharedFocusPublisherRef.current?.(region);
+    }catch(error){
+      if(controller.signal.aborted||(error instanceof DOMException&&error.name==="AbortError")){
+        setImageUploadRetry(false);setStatus("Image upload cancelled. The board was not changed.");
+      }else{
+        setImageUploadRetry(true);setStatus((error instanceof Error?error.message:"The team image could not be uploaded.")+" The image is still ready; retry is available.");
+      }
+    }finally{
+      if(imageUploadControllerRef.current===controller)imageUploadControllerRef.current=null;
+      setImageUploadBusy(false);
+    }
+  };
+  const cancelImageUpload = () => {
+    imageUploadControllerRef.current?.abort();
+    imageUploadControllerRef.current=null;
+    imageUploadRetryRef.current=null;
+    setImageUploadBusy(false);setImageUploadRetry(false);setImageDraft(null);
+    setStatus("Image upload cancelled.");
+  };
+  const retryImageUpload = () => {
+    const pending=imageUploadRetryRef.current;
+    if(pending)void startSharedImageUpload(pending.source,pending.label,pending.x,pending.y);
+  };
   const handleImageUpload = async (file?: File) => {
     if (!file) return;
     if (!["image/png","image/jpeg","image/webp"].includes(file.type) || file.size > 4 * 1024 * 1024) {
@@ -885,23 +932,10 @@ export default function StratMeet({ teamId, userId, members, canEdit, isOwner, a
       const imageCount = annotations.filter((item)=>item.kind==="image").length;
       if (imageCount >= 8) { setStatus("Image limit reached · remove an image before adding another."); return; }
       if(liveMeetingActive){
-        const uploader=assetUploaderRef.current;
-        if(!uploader){setStatus("Reconnect to the meeting before adding a shared image.");return;}
-        const source=imageDraft,label=imageDraftName||"Team image";
-        void (async()=>{
-          try{
-            const blob=await(await fetch(source)).blob();
-            const file=new File([blob],label+".webp",{type:"image/webp"});
-            const uploaded=await uploader(file);
-            setImageAssetUrls(current=>({...current,[uploaded.asset_path]:uploaded.signed_url}));
-            const item:Annotation={id:makeId(),kind:"image",x,y,label,imageAlt:label,asset_path:uploaded.asset_path,size:1,rotation:0,layer:"Images"};
-            commitAnnotations(items=>[...items,item]);setSelectedId(item.id);setSelectedIds([item.id]);setImageDraft(null);setStatus("Private team image uploaded and added to the shared board.");
-            const region=focusRegionForAnnotations([item]);if(region)sharedFocusPublisherRef.current?.(region);
-          }catch(error){setStatus(error instanceof Error?error.message:"The team image could not be uploaded.");}
-        })();
+        void startSharedImageUpload(imageDraft,imageDraftName||"Team image",x,y);
         return;
       }
-      next = { id:makeId(),kind:"image",x,y,label:imageDraftName || "Team image",imageData:imageDraft,imageAlt:imageDraftName || "Team image",size:1,rotation:0,layer:"Images" };
+      next = { id:makeId(),kind:"image",x,y,label:imageDraftName || "Team image",imageData:imageDraft,imageAlt:imageDraftName || "Team image",size:1,imageWidth:1,imageHeight:1,aspectRatioLocked:true,cropX:.5,cropY:.5,rotation:0,layer:"Images" };
       setImageDraft(null);
     } else if (tool === "player") {
       if (!selectedPlayer) {
@@ -1115,15 +1149,31 @@ export default function StratMeet({ teamId, userId, members, canEdit, isOwner, a
           return;
         }
         if(!image.naturalWidth||!image.naturalHeight){setStatus("A board image is unavailable for export. Your board is unchanged; retry after reconnecting.");return;}
-        const width = canvas.width * .12 * (item.size ?? 1);
-        const height = width * image.naturalHeight / Math.max(1,image.naturalWidth);
+        const width = canvas.width * .12 * (item.size ?? 1) * (item.imageWidth??1);
+        const height = canvas.height * .12 * (item.size ?? 1) * (item.imageHeight??1);
         context.save();
         context.translate(x,y);
         context.rotate((item.rotation ?? 0) * Math.PI / 180);
         context.scale(item.flipX?-1:1,item.flipY?-1:1);
         const cropZoom=Math.max(1,Math.min(3,item.cropZoom??1));
+        const fitScale=cropZoom>1?Math.max(width/image.naturalWidth,height/image.naturalHeight):Math.min(width/image.naturalWidth,height/image.naturalHeight);
+        const baseDrawWidth=image.naturalWidth*fitScale,baseDrawHeight=image.naturalHeight*fitScale;
+        const drawWidth=baseDrawWidth*cropZoom,drawHeight=baseDrawHeight*cropZoom;
+        const cropX=clamp(item.cropX??.5,0,1),cropY=clamp(item.cropY??.5,0,1);
+        const drawX=-width/2+(width-baseDrawWidth)*cropX*cropZoom,drawY=-height/2+(height-baseDrawHeight)*cropY*cropZoom;
+        const verificationCanvas=document.createElement("canvas");verificationCanvas.width=32;verificationCanvas.height=32;
+        const verificationContext=verificationCanvas.getContext("2d");
+        if(!verificationContext){setStatus("Image export verification is unavailable. Your board is unchanged.");return;}
+        try{
+          verificationContext.drawImage(image,0,0,32,32);
+          const verificationBlob=await new Promise<Blob|null>(resolve=>verificationCanvas.toBlob(resolve,"image/png"));
+          if(!verificationBlob||verificationBlob.size<=0){setStatus("A board image failed raster verification. Export stopped; your board is unchanged.");return;}
+          const verifiedBitmap=await createImageBitmap(verificationBlob);
+          const verified=verifiedBitmap.width===32&&verifiedBitmap.height===32;verifiedBitmap.close();
+          if(!verified){setStatus("A board image failed raster verification. Export stopped; your board is unchanged.");return;}
+        }catch{setStatus("A board image failed raster verification. Export stopped; your board is unchanged.");return;}
         context.beginPath();context.rect(-width/2,-height/2,width,height);context.clip();
-        context.drawImage(image,-width*cropZoom/2,-height*cropZoom/2,width*cropZoom,height*cropZoom);
+        context.drawImage(image,drawX,drawY,drawWidth,drawHeight);
         context.restore();
         continue;
       }
@@ -1369,8 +1419,13 @@ export default function StratMeet({ teamId, userId, members, canEdit, isOwner, a
     try{
       if(liveMeetingActive){
         const uploader=assetUploaderRef.current;if(!uploader)throw new Error("Reconnect to replace a shared image.");
-        const uploaded=await uploader(file);setImageAssetUrls(current=>({...current,[uploaded.asset_path]:uploaded.signed_url}));
-        commitAnnotations(items=>items.map(item=>{if(item.id!==selected.id)return item;const next={...item,asset_path:uploaded.asset_path,label:file.name.slice(0,48),imageAlt:file.name.slice(0,100)};delete next.imageData;return next;}));
+        const controller=new AbortController();imageUploadControllerRef.current=controller;setImageUploadBusy(true);
+        try{
+          const uploaded=await uploader(file,controller.signal);
+          if(controller.signal.aborted){await uploaded.cleanup?.();throw new DOMException("Image replacement cancelled.","AbortError");}
+          setImageAssetUrls(current=>({...current,[uploaded.asset_path]:uploaded.signed_url}));
+          commitAnnotations(items=>items.map(item=>{if(item.id!==selected.id)return item;const next={...item,asset_path:uploaded.asset_path,label:file.name.slice(0,48),imageAlt:file.name.slice(0,100)};delete next.imageData;return next;}));
+        }finally{if(imageUploadControllerRef.current===controller)imageUploadControllerRef.current=null;setImageUploadBusy(false);}
       }else{
         const bitmap=await createImageBitmap(file),scale=Math.min(1,1200/Math.max(bitmap.width,bitmap.height));
         const canvas=document.createElement("canvas");canvas.width=Math.max(1,Math.round(bitmap.width*scale));canvas.height=Math.max(1,Math.round(bitmap.height*scale));
@@ -1912,7 +1967,7 @@ export default function StratMeet({ teamId, userId, members, canEdit, isOwner, a
                     onPointerCancel={(event) => endAnnotationDrag(event.pointerId)}
                     onClick={(event) => { if(event.detail===0){setSelectedId(item.id);setSelectedIds([item.id]);if (item.kind === "player") setPlayerLabelVisibleId(item.id);} }}
                   >
-                    {item.kind === "image" ? <img className="strat-image-marker" src={item.imageData??(item.asset_path?imageAssetUrls[item.asset_path]??"": "")} alt={item.imageAlt ?? item.label} draggable={false} style={{objectFit:(item.cropZoom??1)>1?"cover":"contain",transform:"scaleX("+(item.flipX?-1:1)+") scaleY("+(item.flipY?-1:1)+") scale("+(item.cropZoom??1)+")"}}/> : item.kind === "text" ? <span className={`strat-text-marker strat-text-${item.variant??"plain"}`} style={{ fontSize: `${item.fontSize ?? 14}px`, color:item.color??"#f4fbff", background:item.variant==="plain"||item.variant==="heading"?"transparent":item.fill??"rgba(7,16,28,.88)" }}>{item.label}</span> : item.kind === "player" ? (() => { const member = members.find((candidate) => candidate.user_id === item.playerId); const playerTag = member?.player_number ? `P${member.player_number}` : item.label.slice(0, 1).toUpperCase(); return <><i className="strat-player-token">{playerTag}</i>{playerLabelVisibleId === item.id && <span className="strat-player-name" title={item.label}>{item.label}</span>}</>; })() : <>{item.kind==="marker"?<TacticalMarkerGlyph type={item.variant??"checkpoint"}/>:<i className={`strat-pin-symbol pin-symbol-${(item.pinType??"PLAN").toLowerCase()}`} aria-hidden="true">{item.pinType==="HOLD"?"⬟":item.pinType==="DANGER"?"⚠":"⚑"}</i>}<span className="strat-pin-caption">{item.kind==="marker"?item.label:item.pinType==="HOLD"?"Hold":item.pinType==="DANGER"?"Danger":"Plan"}</span></>}
+                    {item.kind === "image" ? <img className="strat-image-marker" src={item.imageData??(item.asset_path?imageAssetUrls[item.asset_path]??"": "")} alt={item.imageAlt ?? item.label} draggable={false} style={{width:112*(item.imageWidth??1),height:112*(item.imageHeight??1),maxWidth:"none",maxHeight:"none",objectFit:(item.cropZoom??1)>1?"cover":"contain",objectPosition:(clamp(item.cropX??.5,0,1)*100)+"% "+(clamp(item.cropY??.5,0,1)*100)+"%",transform:"scaleX("+(item.flipX?-1:1)+") scaleY("+(item.flipY?-1:1)+") scale("+(item.cropZoom??1)+")"}}/> : item.kind === "text" ? <span className={`strat-text-marker strat-text-${item.variant??"plain"}`} style={{ fontSize: `${item.fontSize ?? 14}px`, color:item.color??"#f4fbff", background:item.variant==="plain"||item.variant==="heading"?"transparent":item.fill??"rgba(7,16,28,.88)" }}>{item.label}</span> : item.kind === "player" ? (() => { const member = members.find((candidate) => candidate.user_id === item.playerId); const playerTag = member?.player_number ? `P${member.player_number}` : item.label.slice(0, 1).toUpperCase(); return <><i className="strat-player-token">{playerTag}</i>{playerLabelVisibleId === item.id && <span className="strat-player-name" title={item.label}>{item.label}</span>}</>; })() : <>{item.kind==="marker"?<TacticalMarkerGlyph type={item.variant??"checkpoint"}/>:<i className={`strat-pin-symbol pin-symbol-${(item.pinType??"PLAN").toLowerCase()}`} aria-hidden="true">{item.pinType==="HOLD"?"⬟":item.pinType==="DANGER"?"⚠":"⚑"}</i>}<span className="strat-pin-caption">{item.kind==="marker"?item.label:item.pinType==="HOLD"?"Hold":item.pinType==="DANGER"?"Danger":"Plan"}</span></>}
                   </button>
                 ))}
                 {ephemeralEvents.filter(event=>event.event_type==="cursor"||event.event_type==="focus").map(event=>{
@@ -1989,10 +2044,11 @@ export default function StratMeet({ teamId, userId, members, canEdit, isOwner, a
             </>}
             {selectedIds.length===2&&annotations.filter(item=>selectedIds.includes(item.id)&&item.kind==="route").length===2&&<button type="button" onClick={()=>{const routes=annotations.filter(item=>selectedIds.includes(item.id)&&item.kind==="route");const first=routes[0],second=routes[1],a=first.points??[],b=second.points??[];if(a.length<2||b.length<2){setStatus("Both routes need at least two waypoints.");return;}const end=a[a.length-1],start=b[0];if(Math.hypot(end.x-start.x,end.y-start.y)>.04){setStatus("Move the first route end and second route start closer before joining.");return;}const joined:Annotation={...first,id:makeId(),x:a[0].x,y:a[0].y,points:[...a,...b.slice(1)],label:"Joined route",groupId:undefined};commitAnnotations(items=>[...items.filter(item=>!selectedIds.includes(item.id)),joined]);setSelectedId(joined.id);setSelectedIds([joined.id]);setStatus("Routes joined.");}}>Join routes</button>}
             <div className="strat-object-actions"><button type="button" onClick={duplicateSelected}>Duplicate</button><button type="button" onClick={()=>updateSelected({locked:!selected.locked})}>{selected.locked?"Unlock":"Lock"}</button><button type="button" onClick={()=>moveSelectedStack(-1)}>Send back</button><button type="button" onClick={()=>moveSelectedStack(1)}>Bring forward</button><button type="button" onClick={()=>rotateSelected(-15)}><StratActionGlyph name="rotate-left" /> 15°</button><button type="button" onClick={()=>rotateSelected(15)}><StratActionGlyph name="rotate-right" /> 15°</button></div>
-            {selected.kind === "image" ? <><label>Image label<input value={selected.label} maxLength={48} onChange={(event)=>updateSelected({label:event.target.value,imageAlt:event.target.value})}/></label><label>Image scale<input type="range" min=".25" max="2.5" step=".05" value={selected.size??1} onChange={(event)=>updateSelected({size:Number(event.target.value)})}/><small>{Math.round((selected.size??1)*100)}%</small></label><label>Rotation<input type="range" min="-180" max="180" value={selected.rotation??0} onChange={(event)=>updateSelected({rotation:Number(event.target.value)})}/></label><label>Crop zoom<input type="range" min="1" max="3" step=".1" value={selected.cropZoom??1} onChange={event=>updateSelected({cropZoom:Number(event.target.value)})}/></label><label><input type="checkbox" checked={!!selected.flipX} onChange={event=>updateSelected({flipX:event.target.checked})}/> Flip horizontal</label><label><input type="checkbox" checked={!!selected.flipY} onChange={event=>updateSelected({flipY:event.target.checked})}/> Flip vertical</label><label>Replace image<input type="file" accept="image/png,image/jpeg,image/webp" onChange={event=>void replaceSelectedImage(event.target.files?.[0])}/></label></> : selected.kind === "text" ? <><label>Label<textarea value={selected.label} maxLength={180} rows={3} onChange={(event) => updateSelected({ label: event.target.value })}/></label><label>Text size<input aria-label="Text size" type="range" min="10" max="28" step="1" value={selected.fontSize ?? 14} onChange={(event) => updateSelected({ fontSize: Number(event.target.value) })}/><small>{selected.fontSize ?? 14}px</small></label><label>Text style<select value={selected.variant??"plain"} onChange={(event)=>updateSelected({variant:event.target.value})}><option value="plain">Plain</option><option value="heading">Heading</option><option value="instruction">Instruction</option><option value="callout">Callout</option><option value="sticky">Sticky note</option></select></label><label>Text color<input type="color" value={selected.color??"#f4fbff"} onChange={(event)=>updateSelected({color:event.target.value})}/></label><label>Background<input type="color" value={selected.fill??"#07101c"} onChange={(event)=>updateSelected({fill:event.target.value})}/></label></> : selected.kind === "pin" ? <label>Pin type<select value={selected.pinType ?? "PLAN"} onChange={(event) => updateSelected({ pinType: event.target.value as Annotation["pinType"], label: event.target.value })}><option value="PLAN">Plan</option><option value="HOLD">Hold</option><option value="DANGER">Danger</option></select></label> : selected.kind === "player" ? <><label>Player<select value={selected.playerId ?? ""} onChange={(event) => { const member = members.find((item) => item.user_id === event.target.value); updateSelected({ playerId: member?.user_id, label: member?.display_name ?? selected.label }); }}><option value="">Choose player</option>{sortedMembers.map((member) => <option key={member.user_id} value={member.user_id}>{member.display_name}</option>)}</select></label><label>Marker size<input aria-label="Player marker size" type="range" min="0.6" max="1.6" step="0.1" value={selected.size ?? 1} onChange={(event) => updateSelected({ size: Number(event.target.value) })}/><small>{Math.round((selected.size ?? 1) * 100)}%</small></label></> : null}
+            {selected.kind === "image" ? <><label>Image label<input value={selected.label} maxLength={48} onChange={(event)=>updateSelected({label:event.target.value,imageAlt:event.target.value})}/></label><label>Image scale<input type="range" min=".25" max="2.5" step=".05" value={selected.size??1} onChange={(event)=>updateSelected({size:Number(event.target.value)})}/><small>{Math.round((selected.size??1)*100)}%</small></label><label>Rotation<input type="range" min="-180" max="180" value={selected.rotation??0} onChange={(event)=>updateSelected({rotation:Number(event.target.value)})}/></label><label><input type="checkbox" checked={selected.aspectRatioLocked!==false} onChange={event=>updateSelected({aspectRatioLocked:event.target.checked,...(event.target.checked?{imageHeight:selected.imageWidth??1}:{})})}/> Lock aspect ratio</label><label>Image width<input type="range" min=".25" max="2.5" step=".05" value={selected.imageWidth??1} onChange={event=>{const value=Number(event.target.value);updateSelected({imageWidth:value,...(selected.aspectRatioLocked!==false?{imageHeight:value}:{})});}}/><small>{Math.round((selected.imageWidth??1)*100)}%</small></label><label>Image height<input type="range" min=".25" max="2.5" step=".05" disabled={selected.aspectRatioLocked!==false} value={selected.imageHeight??1} onChange={event=>updateSelected({imageHeight:Number(event.target.value)})}/><small>{Math.round((selected.imageHeight??1)*100)}%</small></label><label>Crop zoom<input type="range" min="1" max="3" step=".1" value={selected.cropZoom??1} onChange={event=>updateSelected({cropZoom:Number(event.target.value)})}/></label><label>Crop horizontal<input type="range" min="0" max="1" step=".01" value={selected.cropX??.5} onChange={event=>updateSelected({cropX:Number(event.target.value)})}/></label><label>Crop vertical<input type="range" min="0" max="1" step=".01" value={selected.cropY??.5} onChange={event=>updateSelected({cropY:Number(event.target.value)})}/></label><div className="strat-object-actions"><button type="button" onClick={()=>updateSelected({cropZoom:1,cropX:.5,cropY:.5})}>Reset crop</button><button type="button" onClick={()=>updateSelected({flipX:!selected.flipX})}>Flip horizontal</button><button type="button" onClick={()=>updateSelected({flipY:!selected.flipY})}>Flip vertical</button></div><label>Replace image<input type="file" accept="image/png,image/jpeg,image/webp" disabled={imageUploadBusy} onChange={event=>{void replaceSelectedImage(event.target.files?.[0]);event.currentTarget.value="";}}/></label>{imageUploadBusy&&<button type="button" onClick={cancelImageUpload}>Cancel replacement upload</button>}</> : selected.kind === "text" ? <><label>Label<textarea value={selected.label} maxLength={180} rows={3} onChange={(event) => updateSelected({ label: event.target.value })}/></label><label>Text size<input aria-label="Text size" type="range" min="10" max="28" step="1" value={selected.fontSize ?? 14} onChange={(event) => updateSelected({ fontSize: Number(event.target.value) })}/><small>{selected.fontSize ?? 14}px</small></label><label>Text style<select value={selected.variant??"plain"} onChange={(event)=>updateSelected({variant:event.target.value})}><option value="plain">Plain</option><option value="heading">Heading</option><option value="instruction">Instruction</option><option value="callout">Callout</option><option value="sticky">Sticky note</option></select></label><label>Text color<input type="color" value={selected.color??"#f4fbff"} onChange={(event)=>updateSelected({color:event.target.value})}/></label><label>Background<input type="color" value={selected.fill??"#07101c"} onChange={(event)=>updateSelected({fill:event.target.value})}/></label></> : selected.kind === "pin" ? <label>Pin type<select value={selected.pinType ?? "PLAN"} onChange={(event) => updateSelected({ pinType: event.target.value as Annotation["pinType"], label: event.target.value })}><option value="PLAN">Plan</option><option value="HOLD">Hold</option><option value="DANGER">Danger</option></select></label> : selected.kind === "player" ? <><label>Player<select value={selected.playerId ?? ""} onChange={(event) => { const member = members.find((item) => item.user_id === event.target.value); updateSelected({ playerId: member?.user_id, label: member?.display_name ?? selected.label }); }}><option value="">Choose player</option>{sortedMembers.map((member) => <option key={member.user_id} value={member.user_id}>{member.display_name}</option>)}</select></label><label>Marker size<input aria-label="Player marker size" type="range" min="0.6" max="1.6" step="0.1" value={selected.size ?? 1} onChange={(event) => updateSelected({ size: Number(event.target.value) })}/><small>{Math.round((selected.size ?? 1) * 100)}%</small></label></> : null}
             <button type="button" className="strat-delete-button" onClick={removeSelected}>Remove item</button>
           </div>}
           {!selected && <div className="strat-empty-properties"><span>⌖</span><p>Select a tool, then tap the map to add a marker.</p></div>}
+          {tool==="image"&&imageDraft&&<div className="strat-image-upload-state"><strong>{imageUploadBusy?"UPLOADING TEAM IMAGE":imageUploadRetry?"UPLOAD FAILED · RETRY READY":"IMAGE READY"}</strong><small>{imageUploadBusy?"Cancel stops this placement and removes the uploaded asset when the request settles.":imageUploadRetry?"Retry the same placement, or cancel it.":"Tap the map to place the image."}</small><div>{imageUploadBusy?<button type="button" onClick={cancelImageUpload}>Cancel upload</button>:<><button type="button" onClick={()=>{setTool("select");setImageDraft(null);setImageUploadRetry(false);imageUploadRetryRef.current=null;}}>Cancel image</button>{imageUploadRetry&&<button type="button" onClick={retryImageUpload}>Retry upload</button>}</>}</div></div>}
           {overlappingZoneIds.size>0&&<p className="strat-zone-overlap-warning" role="status">Zone overlap warning · {overlappingZoneIds.size} zone boundaries intersect. Review the highlighted areas.</p>}
           {tool==="eraser"&&<div className="strat-eraser-mode"><label>Erase mode<select aria-label="Erase mode" value={eraserMode} onChange={event=>setEraserMode(event.target.value as "stroke"|"lasso")}><option value="stroke">Partial stroke</option><option value="lasso">Lasso erase</option></select></label><small>{eraserMode==="stroke"?"Erase only the stroke segments under your path.":"Draw a closed loop to remove intersecting drawing strokes only."}</small></div>}
           <div className="strat-legend-manager">

@@ -49,3 +49,17 @@ test("scheduled cleanup workflow calls the secret-gated worker every 15 minutes 
   assert.match(docs,/24-hour export grace period/);
   assert.match(docs,/atomically clears board content/);
 });
+
+
+test("replaced and deleted image assets enter cleanup only after no board or undo history reference remains",async()=>{
+ const migration=await read("../supabase/migrations/20261212013000_strat_meet_image_asset_lifecycle.sql");
+ assert.match(migration,/create trigger strat_meet_queue_replaced_image_asset/);
+ assert.match(migration,/new\.before_payload->>'asset_path'/);
+ assert.match(migration,/strat_meet_storage_cleanup_outbox/);
+ assert.match(migration,/operation_checkpoint_snapshot/);
+ assert.match(migration,/checkpoint_operation_sequence/);
+ assert.match(migration,/history_state in \('applied','undone'\)/);
+ assert.match(migration,/for update skip locked/);
+ assert.match(migration,/strat_meet_append_operation_legacy/);
+ for(const field of ["cropX","cropY","cropZoom","flipX","flipY","imageWidth","imageHeight","aspectRatioLocked"])assert.ok(migration.includes(field),"Missing persisted image field "+field);
+});
