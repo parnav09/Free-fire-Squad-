@@ -42,7 +42,8 @@ export function acceptStratMeetSharedFocusPreview(
   const sentAt=Date.parse(event.sent_at),region=event.region;
   const sequence=Number(event.focus_sequence_number);
   const hasSequence=Number.isSafeInteger(sequence)&&sequence>0;
-  if(!Number.isFinite(sentAt)||sentAt<=lastSentAt||(hasSequence&&sequence<=lastSequence)
+  const newer=hasSequence?sequence>lastSequence:sentAt>lastSentAt;
+  if(!Number.isFinite(sentAt)||!newer
     ||![region.x,region.y,region.width,region.height].every(Number.isFinite)
     ||region.x<0||region.y<0||region.width<=0||region.height<=0
     ||region.x+region.width>1.000001||region.y+region.height>1.000001)return null;
