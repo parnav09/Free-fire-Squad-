@@ -179,7 +179,7 @@ test("pinch pointer membership changes rebase the camera baseline without jumps"
  assert.match(helper,/centerX:\s*\(first\.x\s*\+\s*second\.x\)\s*\/\s*2/);
  assert.match(helper,/originX:\s*mapOrigin\.x/,"Pinch baselines must retain the actual untransformed map origin.");
  assert.match(ui,/base\.centerX-base\.originX-base\.offsetX/,"Pinch zoom must use the same real map coordinate origin as wheel zoom.");
- assert.match(ui,/const layoutCenterX=viewBounds\.left\+viewport\.clientLeft\+viewport\.clientWidth\/2/,"Pointer-anchored zoom must use the stable untransformed viewport layout center.");
+ assert.match(ui,/getStratMeetMapLayoutCenter\(viewport,stage\)/,"Camera calculations must use the stage actual layout center, not assume the viewport center.");
  assert.match(ui,/base\.centerX-base\.originX-base\.offsetX/,"Pinch zoom must use the stable untransformed map origin.");
  const clear=ui.slice(ui.indexOf("const clearPointerTracking"),ui.indexOf("const cancelPointerGestures"));
  assert.match(clear,/pointersRef\.current\.delete\(pointerId\)/);
@@ -222,8 +222,10 @@ test("desktop wheel and trackpad navigation pan only when the zoomed map can mov
  assert.match(wheel,/clampOffset\(current\.offset\.x-deltaX,current\.offset\.y-deltaY,current\.zoom\)/,"Trackpad pan must use the latest bounded camera offset.");
  assert.match(wheel,/if\(Math\.abs\(next\.x-current\.offset\.x\)<\.1&&Math\.abs\(next\.y-current\.offset\.y\)<\.1\)return/,"At map edges, native page scrolling must not be trapped.");
  assert.match(wheel,/cameraStateRef\.current=\{zoom:current\.zoom,offset:next\}/,"Wheel pan must synchronously update the camera ref.");
- assert.match(ui,/const layoutCenterX=viewBounds\.left\+viewport\.clientLeft\+viewport\.clientWidth\/2/,"Pointer-anchored zoom must use the stable untransformed viewport layout center.");
+ assert.match(ui,/getStratMeetMapLayoutCenter\(viewport,stage\)/,"Camera calculations must use the stage actual layout center, not assume the viewport center.");
  assert.match(ui,/const mapX=\(focusX-layoutCenterX-current\.offset\.x\)\/current\.zoom/,"Pointer-anchored zoom must use the latest camera and stable layout origin.");
+ assert.match(ui,/const centerDelta=getStratMeetMapCenterDelta\(viewport,stage\)/,"Map bounds must compensate for the real layout-center offset.");
+ assert.match(ui,/x:clamp\(x,-maxX-centerDelta\.x,maxX-centerDelta\.x\)/,"Camera clamping must preserve the actual centered map bounds.");
  assert.match(ui,/base\.centerX-base\.originX-base\.offsetX/,"Pinch zoom must use the same stable untransformed map origin.");
  assert.match(ui,/const boundedZoom=clamp\(nextZoom,1,maxZoomRef\.current\)/,"Zoom must use the live zoom ceiling.");
 });
@@ -290,9 +292,9 @@ test("shared viewport focus uses normalized map coordinates, bounded ephemeral p
  assert.match(ui,/focusCameraForRegion\(region,dimensions,maxZoomRef\.current\)/);
  assert.match(ui,/maxZoomRef\.current=maxZoom/);
  assert.match(ui,/focusCameraForRegion\(nextTarget\.region,activeDimensions,maxZoomRef\.current\)/);
- assert.match(ui,/focusCameraOffset\(target,dimensions\)/);
+ assert.match(ui,/getFocusOffset\(target,dimensions\)/);
  assert.match(ui,/interpolateFocusCamera\(current,targetCamera,delta,smoothingMs\)/);
- assert.match(ui,/focusCameraOffset\(next,activeDimensions\)/);
+ assert.match(ui,/getFocusOffset\(next,activeDimensions\)/);
  assert.match(ui,/activeStage\.offsetWidth/);
  assert.match(ui,/activeViewport\.clientWidth/);
  assert.match(ui,/requestAnimationFrame\(animate\)/);
