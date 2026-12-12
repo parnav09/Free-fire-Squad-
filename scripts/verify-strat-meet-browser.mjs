@@ -240,7 +240,6 @@ try {
   assert.notEqual(await stage.getAttribute("style"), fitStyle, "Middle-button drag must pan the map.");
 
   await desktop.locator(".strat-canvas-toolbar button").filter({ hasText: "Fit" }).click();
-  await viewport.focus();
   const beforeSpacePan = await stage.getAttribute("style");
   const spaceBox = await stage.boundingBox();
   assert.ok(spaceBox);
