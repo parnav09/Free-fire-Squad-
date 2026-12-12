@@ -1,6 +1,6 @@
 export const STRAT_MEET_FOCUS_LONG_PRESS_MS = 450;
 export const STRAT_MEET_FOCUS_MOVE_CANCEL_PX = 10;
-export const STRAT_MEET_FOCUS_COACH_AUTO_DISMISS_MS = 5000;
+export const STRAT_MEET_FOCUS_COACH_AUTO_DISMISS_MS = 3500;
 export type FocusMarkerPress = { pointerId:number; x:number; y:number; mapX:number; mapY:number; startedAt:number };
 export function canStartStratMeetFocusMarker(input:{pointerType:string;button:number;pointerCount:number;tool:string;liveMeetingActive:boolean;canEditCanvas:boolean;isCanvasBackground:boolean}):boolean {
   return input.pointerType==="touch"&&input.button===0&&input.pointerCount===1&&input.liveMeetingActive&&input.canEditCanvas&&input.isCanvasBackground&&(input.tool==="select"||input.tool==="pan");
