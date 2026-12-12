@@ -164,8 +164,8 @@ test("mobile focus coach mark records first-use presentation separately from com
  assert.match(helper,/STRAT_MEET_FOCUS_LONG_PRESS_MS = 450/);
  assert.match(ui,/STRAT_MEET_FOCUS_LONG_PRESS_MS/);
  assert.doesNotMatch(ui,/\},450\);/);
- assert.match(ui,/A second pointer converts the gesture to pinch\/pan/);
- assert.match(ui,/cancelFocusPress\(\);touchTapRef\.current=null/);
+ assert.match(ui,/Pinch becomes the sole owner of the board/);
+ assert.match(ui,/cancelPointerGestures\(\);[\s\S]{0,300}pinchRef\.current=createStratMeetPinchBaseline/);
  assert.match(ui,/if\(event\.shiftKey\|\|multiSelectMode\)[\s\S]{0,300}cancelFocusPress\(\)/);
  assert.match(ui,/window\.addEventListener\("orientationchange"/);
  assert.match(css,/\.strat-focus-coach\{[^}]*pointer-events:none/);
@@ -227,7 +227,8 @@ test("desktop wheel and trackpad navigation pan only when the zoomed map can mov
  assert.match(wheel,/const current=cameraStateRef\.current/,"Wheel handling must read the authoritative camera ref.");
  assert.match(wheel,/if\(current\.zoom<=1\.001\)return/,"At fit zoom, wheel must remain available for page scrolling.");
   assert.match(wheel,/normalizeStratMeetWheelDelta\(/,"Wheel handling must normalize browser delta modes through the shared camera utility.");
-  assert.match(camera,/deltaMode===1\?16:deltaMode===2\?Math\.max\(1,viewportHeight\):1/,"Pixel, line and page wheel units must normalize to CSS pixels.");
+  assert.match(camera,/const unitX=deltaMode===1\?16:deltaMode===2\?Math\.max\(1,viewportWidth\):1/,"Horizontal page deltas must use viewport width.");
+   assert.match(camera,/const unitY=deltaMode===1\?16:deltaMode===2\?Math\.max\(1,viewportHeight\):1/,"Vertical page deltas must use viewport height.");
   assert.match(camera,/Math\.max\(-240,Math\.min\(240,deltaY\)\)/,"A single wheel spike must be bounded before exponential zoom.");
  assert.match(wheel,/event\.shiftKey&&Math\.abs\(deltaX\)<\.5/,"Shift+wheel must support horizontal pan.");
  assert.match(wheel,/clampOffset\(current\.offset\.x-deltaX,current\.offset\.y-deltaY,current\.zoom\)/,"Trackpad pan must use the latest bounded camera offset.");
@@ -259,7 +260,7 @@ test("desktop wheel zoom is opt-in and right-click opens an in-board context men
   assert.match(ui,/trackedPointer\?\.pointerType==="mouse"&&activePan\.buttonMask&&\(event\.buttons&activePan\.buttonMask\)===0/,"A mouse click released before pointermove must cancel its pan candidate.");
    assert.match(ui,/if\(!activePan\.moved&&Math\.hypot\(deltaX,deltaY\)<=3\)return/,"A press must cross the drag threshold before it can move the camera.");
    assert.match(ui,/activePan\.moved=true;\s*pauseSharedFollow\(\)/,"Follow Focus pauses only after an actual pan drag begins.");
-  assert.match(ui,/const activeTouchPointers=\[\.\.\.pointersRef\.current\.values\(\)\]\.filter\(point=>point\.pointerType==="touch"\);[\s\S]{0,600}if \(event\.pointerType==="touch" && activeTouchPointers\.length >= 2\) \{[\s\S]{0,300}pauseSharedFollow\(\)/,"Only two active touch pointers may enter pinch mode.");
+  assert.match(ui,/const activeTouchEntries=\[\.\.\.pointersRef\.current\.entries\(\)\]\.filter\(\(\[,point\]\)=>point\.pointerType==="touch"\);[\s\S]{0,700}if \(event\.pointerType==="touch" && activeTouchEntries\.length >= 2\) \{[\s\S]{0,500}cancelPointerGestures\(\)[\s\S]{0,500}pinchRef\.current=createStratMeetPinchBaseline/,"Pinch must become exclusive and rebase after rolling back any conflicting one-pointer gesture.");
   assert.match(ui,/if\(event\.pointerType==="mouse"\)\{[\s\S]{0,1000}stalePointer\.pointerType!=="mouse"/,"A fresh mouse gesture must retire stale mouse pointer membership before pinch classification.");
   assert.match(ui,/onPointerOut=\{\(event\)=>\{[\s\S]{0,1000}cancelPointerGestures\(\)/,"An uncaptured pointer leaving the board must invalidate stale gesture state.");
   assert.match(ui,/if\(event\.key==="Escape"&&viewportActive\)\{event\.preventDefault\(\);cancelPointerGestures\(\)/,"Escape must cancel an active gesture whenever the pointer or focus is inside the viewport.");
@@ -270,7 +271,7 @@ test("desktop wheel zoom is opt-in and right-click opens an in-board context men
   const focusCancellation=ui.slice(ui.indexOf("const cancelFocusPress"),ui.indexOf("const publishFocusMarker"));
   assert.match(focusCancellation,/focusPressTimerRef\.current!==undefined/);
   assert.match(focusCancellation,/focusPressStartRef\.current=null/);
-  for(const token of ["cancelFocusPress","selectionBoxRef","vertexDragRef","eraserPointerRef","setDrag(null)"])assert.ok(cancellation.includes(token),"Shared pointer cancellation must clear "+token);
+  for(const token of ["cancelFocusPress","selectionBoxRef","vertexDragRef","eraserPointerRef","dragRef.current=null"])assert.ok(cancellation.includes(token),"Shared pointer cancellation must clear "+token);
   const lostStart=ui.indexOf("onLostPointerCapture={(event)");
   const lostEnd=ui.indexOf(String.fromCharCode(10)+"              }}",lostStart);
   const lost=ui.slice(lostStart,lostEnd);
@@ -491,7 +492,9 @@ test("map resize and image load share the same stale-pointer cancellation path",
  assert.match(ui,/const cancelPointerGestures=useCallback\(\(\)=>/);
  assert.match(ui,/cancelPointerGestures\(\);\s*const nextLimit = calculateMaxZoom\(\)/);
  assert.match(ui,/onLoad=\{\(\) => \{[\s\S]{0,100}cancelPointerGestures\(\);setMapImageReady/);
- assert.match(ui,/\},\[tool,map\?\.id,screen,canEditCanvas,cancelPointerGestures\]\)/);
+ assert.match(ui,/new ResizeObserver\(\(\)=>\{/,"Viewport and stage resizing must invalidate active gestures even when the window size is unchanged.");
+  assert.match(ui,/observer\.observe\(viewport\);observer\.observe\(stage\)/);
+  assert.match(ui,/\},\[cancelPointerGestures,map\?\.id,screen\]\)/);
  assert.match(ui,/const onWindowBlur=\(\)=>\{pointerInsideViewportRef\.current=false;cancelPointerGestures\(\);\}/);
 });
 
@@ -502,7 +505,9 @@ test("tool, map and permission transitions invalidate captured pointer sequences
  assert.match(ui,/onPointerLeave=\{\(event\)=>\{[\s\S]{0,400}hasPointerCapture\(event\.pointerId\)[\s\S]{0,160}cancelPointerGestures\(\)/,"An uncaptured pointer leaving the board must not leave a stale gesture active.");
  assert.match(ui,/gestureEpoch!==undefined&&gestureEpoch!==gestureEpochRef\.current/);
  assert.match(ui,/gestureEpochRef\.current\+=1/);
- assert.match(ui,/\},\[tool,map\?\.id,screen,canEditCanvas,cancelPointerGestures\]\)/);
+ assert.match(ui,/\},\[tool,map\?\.id,screen,canEditCanvas,liveSessionId,cancelPointerGestures\]\)/);
+  assert.match(ui,/setLiveSessionId\(sessionId\)/,"A replacement live meeting session must invalidate the old gesture epoch.");
+  assert.match(ui,/localStorage\.setItem\(draftKey\(teamId,userId,map\.id\),JSON\.stringify\(\{annotations:cancelledBefore/,"Unmount must restore a safe pre-gesture local draft snapshot.");
  assert.match(ui,/gestureEpochByPointerRef\.current\.delete\(event\.pointerId\)/);
 });
 
