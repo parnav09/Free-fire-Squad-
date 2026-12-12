@@ -459,6 +459,40 @@ try {
   await desktop.keyboard.up("Space");
   assert.notEqual(await stage.getAttribute("style"), beforeSpacePan, "Space + primary drag must pan the map.");
 
+  // Releasing Space while the primary pointer remains down must not leave the
+  // modifier latched for the next, ordinary primary-button gesture.
+  const beforeSpaceRelease=await stage.getAttribute("style");
+  const releaseBox=await stage.boundingBox();assert.ok(releaseBox);
+  await desktop.mouse.move(releaseBox.x+releaseBox.width/2,releaseBox.y+releaseBox.height/2);
+  await desktop.keyboard.down("Space");
+  await desktop.mouse.down();
+  await desktop.mouse.move(releaseBox.x+releaseBox.width/2+18,releaseBox.y+releaseBox.height/2+12,{steps:2});
+  await waitForCameraChange(beforeSpaceRelease,"Space-release regression did not establish an active pan.");
+  await desktop.keyboard.up("Space");
+  await desktop.mouse.move(releaseBox.x+releaseBox.width/2+34,releaseBox.y+releaseBox.height/2+24,{steps:2});
+  await desktop.mouse.up();
+  const afterSpaceRelease=await stage.getAttribute("style");
+  await desktop.mouse.move(releaseBox.x+releaseBox.width/2,releaseBox.y+releaseBox.height/2);
+  await desktop.mouse.down();
+  await desktop.mouse.move(releaseBox.x+releaseBox.width/2+28,releaseBox.y+releaseBox.height/2+18,{steps:2});
+  await desktop.mouse.up();
+  assert.equal(await stage.getAttribute("style"),afterSpaceRelease,"A primary drag after Space release must not inherit Space-pan mode.");
+
+  // Losing window focus while Space is held must cancel the gesture and clear
+  // the modifier; the captured pointer may still deliver moves, but cannot pan.
+  const beforeSpaceBlur=await stage.getAttribute("style");
+  await desktop.mouse.move(releaseBox.x+releaseBox.width/2,releaseBox.y+releaseBox.height/2);
+  await desktop.keyboard.down("Space");
+  await desktop.mouse.down();
+  await desktop.mouse.move(releaseBox.x+releaseBox.width/2+20,releaseBox.y+releaseBox.height/2+14,{steps:2});
+  await waitForCameraChange(beforeSpaceBlur,"Space-blur regression did not establish an active pan.");
+  await desktop.evaluate(()=>window.dispatchEvent(new Event("blur")));
+  const afterSpaceBlur=await stage.getAttribute("style");
+  await desktop.mouse.move(releaseBox.x+releaseBox.width/2+110,releaseBox.y+releaseBox.height/2+100);
+  assert.equal(await stage.getAttribute("style"),afterSpaceBlur,"Window blur while Space is held must terminate the active pan.");
+  await desktop.mouse.up();
+  await desktop.keyboard.up("Space");
+
   // Escape must abort an active pan even when Select is already the current tool.
   const beforeEscapePan=await stage.getAttribute("style");
   const escapeBox=await stage.boundingBox();assert.ok(escapeBox);
