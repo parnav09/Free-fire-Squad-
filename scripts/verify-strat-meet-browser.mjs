@@ -257,9 +257,20 @@ try {
   await desktop.mouse.up({button:"middle"});
   const boundedCamera=await zoomedStage.evaluate(node=>{
     const viewport=node.parentElement,matrix=new DOMMatrixReadOnly(getComputedStyle(node).transform);
-    return {x:matrix.e,y:matrix.f,maxX:Math.max(0,(node.clientWidth*matrix.a-viewport.clientWidth)/2),maxY:Math.max(0,(node.clientHeight*matrix.a-viewport.clientHeight)/2)};
+    const stageRect=node.getBoundingClientRect(),viewportRect=viewport.getBoundingClientRect();
+    const scaledWidth=node.clientWidth*matrix.a,scaledHeight=node.clientHeight*matrix.a;
+    // Match the production camera contract: a zoomed square map may be smaller
+    // than a wide viewport, in which case the remaining whitespace is a valid
+    // bounded travel range. Include the stage's responsive layout-center delta.
+    const travelX=scaledWidth<viewport.clientWidth&&matrix.a>1.001
+      ?(viewport.clientWidth-scaledWidth)/2:Math.max(0,(scaledWidth-viewport.clientWidth)/2);
+    const travelY=scaledHeight<viewport.clientHeight&&matrix.a>1.001
+      ?(viewport.clientHeight-scaledHeight)/2:Math.max(0,(scaledHeight-viewport.clientHeight)/2);
+    const centerDeltaX=stageRect.left-matrix.e+node.clientWidth*matrix.a/2-(viewportRect.left+viewport.clientWidth/2);
+    const centerDeltaY=stageRect.top-matrix.f+node.clientHeight*matrix.a/2-(viewportRect.top+viewport.clientHeight/2);
+    return {x:matrix.e,y:matrix.f,minX:-travelX-centerDeltaX,maxX:travelX-centerDeltaX,minY:-travelY-centerDeltaY,maxY:travelY-centerDeltaY};
   });
-  assert.ok(Math.abs(boundedCamera.x)<=boundedCamera.maxX+1&&Math.abs(boundedCamera.y)<=boundedCamera.maxY+1,"Repeated pan must never fling the map beyond its clamped bounds.");
+  assert.ok(boundedCamera.x>=boundedCamera.minX-1&&boundedCamera.x<=boundedCamera.maxX+1&&boundedCamera.y>=boundedCamera.minY-1&&boundedCamera.y<=boundedCamera.maxY+1,"Repeated pan must never fling the map beyond its responsive, zoom-aware clamped bounds.");
   await desktop.locator(".strat-canvas-toolbar button").filter({ hasText: "Fit" }).click();
 
   const rapidPointerStage=desktop.locator(".strat-map-stage");
