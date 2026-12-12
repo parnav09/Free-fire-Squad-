@@ -106,7 +106,7 @@ begin
       );
     end if;
 
-    if v_operation ? 'created_at' then
+    if v_operation ? 'created_at' and not coalesce((v_ack->>'duplicate')::boolean,false) then
       begin
         v_created_at := (v_operation->>'created_at')::timestamptz;
       exception when others then
