@@ -1742,6 +1742,10 @@ export default function StratMeet({ teamId, userId, members, canEdit, isOwner, a
               className={"strat-map-stage" + (tool === "pan" || tool === "select" ? " is-panning" : "")}
               ref={stageRef}
               style={{ transform: `translate(${offset.x}px, ${offset.y}px) scale(${zoom})` }}
+              onPointerDownCapture={(event)=>{
+                const pending=focusPressStartRef.current;
+                if(event.pointerType==="touch"&&pending&&pending.pointerId!==event.pointerId)cancelFocusPress();
+              }}
               onContextMenu={(event)=>{
                 // Suppress the browser menu inside the board for every role; only
                 // editors receive the in-board tactical action menu.
