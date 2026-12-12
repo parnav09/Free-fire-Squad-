@@ -297,7 +297,7 @@ test("shared viewport focus reports the visible map intersection and keeps manua
  assert.match(ui,/trackedPointer\?\.pointerType==="mouse"&&activePan\.buttonMask&&\(event\.buttons&activePan\.buttonMask\)===0/);
   assert.match(ui,/if\(!activePan\.moved&&Math\.hypot\(deltaX,deltaY\)<=3\)return/);
   assert.match(ui,/activePan\.moved=true;\s*pauseSharedFollow\(\)/);
- assert.match(live,/if\(event\.event_type==="preview"&&event\.region/);
+ assert.match(live,/if\(event\.event_type==="preview"&&event\.actor_id!==userId/);
  assert.match(live,/lastRemoteFocusSequenceRef\.current/);
 });
 test("shared viewport focus uses normalized map coordinates, bounded ephemeral previews and settled persistence",async()=>{
@@ -332,7 +332,7 @@ test("shared viewport focus uses normalized map coordinates, bounded ephemeral p
  assert.match(live,/const persistedFocusAt=Date\.parse\(metadata\.focus_state\?\.sent_at\?\?""\)/,"Reconnect must seed stale-preview rejection from the durable focus checkpoint.");
  assert.match(live,/lastRemoteFocusSequenceRef\.current=Math\.max\(lastRemoteFocusSequenceRef\.current,Number\(metadata\.focus_sequence_number\)\|\|0\)/);
  assert.match(live,/lastRemoteFocusAtRef\.current=Math\.max\(lastRemoteFocusAtRef\.current,persistedFocusAt\)/,"A reconnect sync must never lower the stale-preview watermark.");
- assert.match(live,/focusSequence>lastRemoteFocusSequenceRef\.current/,"Settled focus events must be ordered by their own focus sequence, not board operations.");
+ assert.match(live,/acceptStratMeetSharedFocusPreview\(event,lastRemoteFocusAtRef\.current,lastRemoteFocusSequenceRef\.current\)/,"Settled focus events must be ordered by their own focus sequence, not board operations.");
  assert.match(live,/focus_sequence_number:Number\(acceptedState\.focus_sequence_number\)\|\|nextSequence/);
  assert.match(live,/focus=\{\.\.\.focus,sent_at:new Date\(\)\.toISOString\(\)\}/,"Sequence-conflict retries must get a fresh monotonic timestamp.");
  assert.match(client,/focus_sequence_number\?:number/);
@@ -422,7 +422,7 @@ test("authorized editor focus previews drive follower framing without self-follo
  assert.match(live,/event\.actor_id!==userId&&event\.session_id===session\?\.id/);
  assert.doesNotMatch(live,/event\.actor_id===session\?\.current_presenter_id/);
  assert.match(live,/event\.actor_id===userId\|\|event\.session_id!==sessionId/);
- assert.match(live,/sentAt>lastRemoteFocusAtRef\.current/);
+ assert.match(live,/acceptStratMeetSharedFocusPreview\(event,lastRemoteFocusAtRef\.current,lastRemoteFocusSequenceRef\.current\)/);
  assert.match(live,/onFollowFocus\(region,event\.intent==="settled-camera"\?"settled-camera":"gesture"\)/);
  assert.match(live,/metadata\.focus_state\?\.actor_id!==userId/);
  assert.match(policy,/board_preview/);
