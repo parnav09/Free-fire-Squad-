@@ -338,6 +338,8 @@ try {
   assert.equal(typeof capturedPointerId,"number","The browser must expose the real mouse pointer ID.");
   assert.equal(await lifecycleStage.evaluate((node,id)=>node.hasPointerCapture(id),capturedPointerId),true,"The browser must establish native pointer capture for the active pan.");
   await lifecycleStage.evaluate((node,id)=>node.releasePointerCapture(id),capturedPointerId);
+  // Pointer-capture override changes are processed before the next pointer event.
+  await desktop.mouse.move(lifecycleOrigin.x+36,lifecycleOrigin.y+24);
   await desktop.waitForFunction(()=>window.__stratMeetLostCaptureEvent?.isTrusted===true);
   assert.equal(await desktop.evaluate(()=>window.__stratMeetLostCaptureEvent.pointerId),capturedPointerId,"Native lostpointercapture must belong to the active pointer.");
   await desktop.mouse.up({button:"middle"});
