@@ -264,7 +264,11 @@ export function readPendingOperationQueue(storage:KeyValueStorage,key:string):Pe
       const raw=storage.getItem(key)??"";
       const parsed:unknown=JSON.parse(raw);
       if(Array.isArray(parsed)){
-        const invalid=parsed.filter(item=>!primary.queue.includes(item as PendingOperation));
+        const invalid=parsed.filter(item=>{
+          const candidate=item as PendingOperation;
+          return !item||typeof item!=="object"||typeof candidate.created_at!=="number"||
+            typeof candidate.operation?.op_id!=="string"||!Number.isSafeInteger(candidate.operation?.client_sequence);
+        });
         if(invalid.length)storage.setItem(key+":invalid",JSON.stringify(invalid));
       }else storage.setItem(key+":corrupt",raw);
     }catch{try{storage.setItem(key+":corrupt",storage.getItem(key)??"");}catch{}}
