@@ -178,17 +178,14 @@ begin
       detail=jsonb_build_object('expected',p_base_revision,'current',v_current_revision)::text;
   end if;
 
-  -- The base validator does not know about __unset; strip it for validation, then
-  -- restore the marker on the journal row in the same transaction.
+  -- The base append validator already accepts and validates the bounded __unset
+  -- marker. Pass it through on the original INSERT so the append-only journal is
+  -- never mutated afterward merely to restore property-removal metadata.
   v_result:=public.strat_meet_append_operation(
     p_session_id,p_op_id,p_client_id,p_client_sequence,p_board_generation,
-    p_operation_type,p_object_id,p_payload-'__unset'
+    p_operation_type,p_object_id,p_payload
   );
   v_sequence:=(v_result->>'operation_sequence')::bigint;
-  if p_payload ? '__unset' then
-    update public.strat_meet_operations set payload=p_payload
-    where session_id=p_session_id and operation_sequence=v_sequence and op_id=p_op_id;
-  end if;
   update public.strat_meet_operations set object_revision=v_current_revision+1
   where session_id=p_session_id and operation_sequence=v_sequence;
   return v_result||jsonb_build_object('object_revision',v_current_revision+1);
