@@ -55,14 +55,15 @@ export type StratMeetCounterName =
   | "cursor_stale_events_dropped";
 
 const SAMPLE_LIMIT = 512;
-const samples = new Map<StratMeetMetricName, number[]>();
+type TimedSample = { value: number; at: number };
+const samples = new Map<StratMeetMetricName, TimedSample[]>();
 const counters = new Map<StratMeetCounterName, number>();
 const counterEvents = new Map<StratMeetCounterName, Array<{ at: number; amount: number }>>();
 
 export function recordStratMeetMetric(name: StratMeetMetricName, value: number): void {
   if (!Number.isFinite(value) || value < 0) return;
   const bucket = samples.get(name) ?? [];
-  bucket.push(value);
+  bucket.push({ value, at: Date.now() });
   if (bucket.length > SAMPLE_LIMIT) bucket.splice(0, bucket.length - SAMPLE_LIMIT);
   samples.set(name, bucket);
 }
@@ -83,19 +84,42 @@ function percentile(sorted: number[], fraction: number): number | null {
 
 export function getStratMeetPerformanceSnapshot(): {
   generated_at: string;
-  metrics: Partial<Record<StratMeetMetricName, { count: number; p50: number; p95: number; p99: number; max: number }>>;
+  metrics: Partial<Record<StratMeetMetricName, {
+    count: number; p50: number; p95: number; p99: number; max: number;
+    scenario: string; measurement_source: "browser-local" | "network-backed";
+    measurement_window: { started_at: string; ended_at: string; duration_ms: number };
+  }>>;
   counters: Partial<Record<StratMeetCounterName, number>>;
   rates_per_minute: Partial<Record<StratMeetCounterName, number>>;
 } {
-  const metrics: Partial<Record<StratMeetMetricName, { count: number; p50: number; p95: number; p99: number; max: number }>> = {};
-  for (const [name, values] of samples) {
-    const sorted = [...values].sort((a, b) => a - b);
+  const metrics: Partial<Record<StratMeetMetricName, {
+    count: number; p50: number; p95: number; p99: number; max: number;
+    scenario: string; measurement_source: "browser-local" | "network-backed";
+    measurement_window: { started_at: string; ended_at: string; duration_ms: number };
+  }>> = {};
+  const networkMetrics = new Set<StratMeetMetricName>([
+    "sender_action_to_server_ack_ms", "operation_rpc_ms", "checkpoint_rpc_ms",
+    "server_accepted_to_remote_projection_ms", "realtime_reconnect_ms",
+    "shared_focus_commit_rpc_ms", "shared_focus_presenter_to_follower_ms",
+    "cursor_sender_to_remote_ms",
+  ]);
+  for (const [name, timedValues] of samples) {
+    const sorted = timedValues.map(sample => sample.value).sort((a, b) => a - b);
+    const startedAt = Math.min(...timedValues.map(sample => sample.at));
+    const endedAt = Math.max(...timedValues.map(sample => sample.at));
     metrics[name] = {
       count: sorted.length,
       p50: percentile(sorted, 0.5)!,
       p95: percentile(sorted, 0.95)!,
       p99: percentile(sorted, 0.99)!,
       max: sorted[sorted.length - 1],
+      scenario: name,
+      measurement_source: networkMetrics.has(name) ? "network-backed" : "browser-local",
+      measurement_window: {
+        started_at: new Date(startedAt).toISOString(),
+        ended_at: new Date(endedAt).toISOString(),
+        duration_ms: Math.max(0, endedAt - startedAt),
+      },
     };
   }
   const counterSnapshot: Partial<Record<StratMeetCounterName, number>> = {};
