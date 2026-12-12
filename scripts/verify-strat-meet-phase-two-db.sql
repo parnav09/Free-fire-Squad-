@@ -535,6 +535,45 @@ BEGIN
   END;
 END $checkpoint_bounds$;
 
+-- Client-created and server-accepted timestamps remain distinct and retries retain
+-- the original client timestamp rather than replacing it with retry metadata.
+SELECT public.strat_meet_append_operations_batch(
+  current_setting('test.selected_session_id')::uuid,
+  jsonb_build_array(jsonb_build_object(
+    'session_id',current_setting('test.selected_session_id'),
+    'op_id','30000000-0000-0000-0000-000000000090'::uuid,
+    'client_id','40000000-0000-0000-0000-000000000090'::uuid,
+    'client_sequence',1,'board_generation',1,'base_revision',0,
+    'operation_type','create','object_id','timestamp-pin',
+    'payload',jsonb_build_object('id','timestamp-pin','kind','pin','x',0.2,'y',0.3,'label','Timestamp'),
+    'created_at','2026-01-02T03:04:05Z'
+  ))
+);
+SELECT public.strat_meet_append_operations_batch(
+  current_setting('test.selected_session_id')::uuid,
+  jsonb_build_array(jsonb_build_object(
+    'session_id',current_setting('test.selected_session_id'),
+    'op_id','30000000-0000-0000-0000-000000000090'::uuid,
+    'client_id','40000000-0000-0000-0000-000000000090'::uuid,
+    'client_sequence',1,'board_generation',1,'base_revision',0,
+    'operation_type','create','object_id','timestamp-pin',
+    'payload',jsonb_build_object('id','timestamp-pin','kind','pin','x',0.2,'y',0.3,'label','Timestamp'),
+    'created_at','2026-01-03T03:04:05Z'
+  ))
+);
+DO $operation_timestamps$
+DECLARE v_created timestamptz; v_accepted timestamptz;
+BEGIN
+  SELECT client_created_at,accepted_at INTO v_created,v_accepted
+  FROM public.strat_meet_operations
+  WHERE session_id=current_setting('test.selected_session_id')::uuid
+    AND op_id='30000000-0000-0000-0000-000000000090'::uuid;
+  IF v_created<>'2026-01-02T03:04:05Z'::timestamptz OR v_accepted IS NULL OR v_created=v_accepted THEN
+    RAISE EXCEPTION 'client-created timestamp was not preserved separately from server acceptance';
+  END IF;
+END $operation_timestamps$;
+
+
 -- Presenter remains a controller, but a journal-backed board cannot accept
 -- legacy full-snapshot replacement after operation mode has started.
 SELECT set_config('request.jwt.claim.sub','10000000-0000-0000-0000-000000000001',false);
