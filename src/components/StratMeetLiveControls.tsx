@@ -1106,6 +1106,8 @@ export default function StratMeetLiveControls(props: Props) {
       if(drafts.length)writePendingOperationQueue(window.localStorage,operationStorageKey,drafts);
       else window.localStorage.removeItem(operationStorageKey);
       window.localStorage.setItem(recoveryStorageKey,JSON.stringify({sessionId:session.id,generation:confirmed.generation,requiresManualRecovery:false,baseAnnotations:confirmed.objects,annotations:result.objects}));
+      // The user explicitly completed a safe rebase; quarantine copies are no longer unresolved.
+      for(const suffix of [":needs-manual-recovery",":overflow",":corrupt",":invalid",":last-known-good:corrupt"])window.localStorage.removeItem(operationStorageKey+suffix);
     }catch{setNotice("Device storage is unavailable. Keep this meeting open while recovery syncs.");return;}
     pendingOperationsRef.current=drafts;
     visibleProjectionRef.current=applyOptimisticOperations(confirmed,drafts);
