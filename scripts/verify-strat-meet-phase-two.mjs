@@ -278,6 +278,15 @@ test("focus gesture lifecycle cancels pending presses on tool changes, orientati
 });
 
 
+test("operation retries are bounded and manual recovery preserves queued edits", async () => {
+  const live = await read("../src/components/StratMeetLiveControls.tsx");
+  assert.match(live, /if\(attempts>=8\)/);
+  assert.match(live, /Automatic retries paused after 8 attempts/);
+  assert.match(live, /retryExhaustedRef\.current=false/);
+  assert.match(live, /Retry Sync/);
+  assert.match(live, /writePendingOperationQueue\(window\.localStorage,operationStorageKey,pendingOperationsRef\.current\)/);
+});
+
 test("Session 1 Tool Access refreshes every connected controller and revalidates on reconnect", async () => {
   const live = await read("../src/components/StratMeetLiveControls.tsx");
   const boardToolAccess = await read("../src/components/StratMeet.tsx");
