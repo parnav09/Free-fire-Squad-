@@ -278,6 +278,9 @@ try {
   const lifecycleBox=await lifecycleStage.boundingBox();
   assert.ok(lifecycleBox);
   const lifecycleOrigin={x:lifecycleBox.x+lifecycleBox.width/2,y:lifecycleBox.y+lifecycleBox.height/2};
+  // These manually dispatched events exercise React cleanup fallbacks only.
+  // They are untrusted and cannot create a browser active-pointer state or native capture;
+  // the separate lost-capture test below uses real Playwright mouse input and UA capture.
   const dispatchStagePointer=(type,id,point,button=1)=>lifecycleStage.evaluate((node,args)=>{
     node.dispatchEvent(new PointerEvent(args.type,{bubbles:true,cancelable:true,pointerId:args.id,pointerType:"mouse",button:args.button,buttons:args.type==="pointerup"||args.type==="pointercancel"||args.type==="lostpointercapture"?0:args.button===1?4:1,clientX:args.point.x,clientY:args.point.y,relatedTarget:args.type==="pointerout"?document.body:null}));
   },{type,id,point,button});
@@ -316,6 +319,10 @@ try {
   const afterPointerLeave=await lifecycleStage.getAttribute("style");
   await dispatchStagePointer("pointermove",808,{x:lifecycleOrigin.x+240,y:lifecycleOrigin.y+190});
   assert.equal(await lifecycleStage.getAttribute("style"),afterPointerLeave,"Leaving the board without capture must invalidate the pending gesture.");
+  await dispatchStagePointer("pointerdown",808,{x:lifecycleOrigin.x+5,y:lifecycleOrigin.y+5});
+  await dispatchStagePointer("pointermove",808,{x:lifecycleOrigin.x-22,y:lifecycleOrigin.y-12});
+  await waitForCameraChange(afterPointerLeave,"Reusing a pointer ID after uncaptured pointerleave must start a fresh pan.");
+  await dispatchStagePointer("pointerup",808,{x:lifecycleOrigin.x-22,y:lifecycleOrigin.y-12});
 
   const beforeLostCapture=await lifecycleStage.getAttribute("style");
   await lifecycleStage.evaluate(node=>{
