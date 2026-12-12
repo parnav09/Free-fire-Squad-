@@ -73,7 +73,13 @@ try {
   const afterTrackpadPan=await desktop.locator(".strat-map-stage").getAttribute("style");
   assert.notEqual(afterTrackpadPan,beforeTrackpadPan,"Real wheel/trackpad input must translate the enlarged map.");
   await desktop.locator(".strat-canvas-toolbar button").filter({ hasText: "Fit" }).click();
-  const fitWheelStyle=await desktop.locator(".strat-map-stage").getAttribute("style");
+  const fitWheelStage=desktop.locator(".strat-map-stage");
+  const fitWheelStyle=await fitWheelStage.getAttribute("style");
+  const fitCenter=await fitWheelStage.evaluate(node=>{
+    const stage=node.getBoundingClientRect(),viewport=node.parentElement,view=viewport.getBoundingClientRect();
+    return {x:stage.left+stage.width/2-(view.left+viewport.clientLeft+viewport.clientWidth/2),y:stage.top+stage.height/2-(view.top+viewport.clientTop+viewport.clientHeight/2)};
+  });
+  assert.ok(Math.abs(fitCenter.x)<1&&Math.abs(fitCenter.y)<1,"Fit must center the actual map stage inside its viewport.");
   const fitWheelPrevented=await desktop.evaluate(({x,y})=>{
     const target=document.querySelector(".strat-map-viewport");
     const event=new WheelEvent("wheel",{deltaY:-360,bubbles:true,cancelable:true,clientX:x,clientY:y});
