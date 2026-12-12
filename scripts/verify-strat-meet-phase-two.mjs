@@ -174,12 +174,15 @@ test("ephemeral object previews are authorized only for active editors", async (
 test("desktop cursor uses stable normalized map coordinates across transformed viewports", async () => {
   const realtime = await read("../src/lib/strat-meet/realtime.ts");
   const boardCursorCoordinates = await read("../src/components/StratMeet.tsx");
+  const cameraGestures = await read("../src/lib/strat-meet/camera-gestures.ts");
   assert.match(realtime, /export function normalizeStratMeetPointer/);
   assert.match(realtime, /bounds\.width<=0\|\|bounds\.height<=0/);
   assert.match(realtime, /Math\.max\(0,Math\.min\(1,\(clientX-bounds\.left\)\/bounds\.width\)\)/);
   assert.match(realtime, /Math\.max\(0,Math\.min\(1,\(clientY-bounds\.top\)\/bounds\.height\)\)/);
+  assert.match(cameraGestures, /export function shouldPublishStratMeetCursor/);
+  assert.match(boardCursorCoordinates, /shouldPublishStratMeetCursor\(\{pointerType:event\.pointerType,meetingActive:liveMeetingActive,canEdit:canEditCanvas,cameraPanActive:!!\(/);
   assert.match(boardCursorCoordinates, /normalizeStratMeetPointer\(event\.clientX,event\.clientY,bounds\)/);
-  assert.match(boardCursorCoordinates, /event\.pointerType==="mouse"&&liveMeetingActive&&canEditCanvas/);
+  assert.ok(boardCursorCoordinates.indexOf("shouldPublishStratMeetCursor(")<boardCursorCoordinates.indexOf("const box=selectionBoxRef.current"),"Cursor publication must run before tool-specific pointermove early returns.");
   assert.doesNotMatch(boardCursorCoordinates, /lastCursorPublishRef/);
 });
 
