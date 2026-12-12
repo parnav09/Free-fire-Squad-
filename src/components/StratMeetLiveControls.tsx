@@ -867,7 +867,7 @@ export default function StratMeetLiveControls(props: Props) {
       if(!drafts.length)return;
       clientSequenceRef.current+=drafts.length;
       try{window.localStorage.setItem(`squad-os:strat-meet:client-seq:v1:${session.id}:${clientIdRef.current}`,String(clientSequenceRef.current));window.localStorage.setItem(recoveryStorageKey,JSON.stringify({sessionId:session.id,generation:boardGenerationRef.current,requiresManualRecovery:connection!=="online",baseAnnotations:confirmedProjectionRef.current?.objects??current.objects,annotations:target}));}catch{}
-      pendingOperationsRef.current=consolidatePendingOperations([...pendingOperationsRef.current,...drafts]);
+      pendingOperationsRef.current=operationSyncBusyRef.current?[...pendingOperationsRef.current,...drafts]:consolidatePendingOperations([...pendingOperationsRef.current,...drafts]);
       try{writePendingOperationQueue(window.localStorage,operationStorageKey,pendingOperationsRef.current);}
       catch{setNotice("Device storage is unavailable. Keep this meeting open until pending edits sync.");}
       try{
