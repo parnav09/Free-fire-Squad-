@@ -1124,6 +1124,8 @@ export default function StratMeet({ teamId, userId, members, canEdit, isOwner, a
     }
     context.drawImage(source, 0, 0, canvas.width, canvas.height);
     const scale = canvas.width / 1000;
+    const previewStageWidth=Math.max(1,stageRef.current?.clientWidth??1000);
+    const previewStageHeight=Math.max(1,stageRef.current?.clientHeight??1000);
     for (const item of annotations) {
       if(item.visible===false||item.id===STRAT_MEET_LEGEND_META_ID)continue;
       const x = item.x * canvas.width;
@@ -1149,8 +1151,8 @@ export default function StratMeet({ teamId, userId, members, canEdit, isOwner, a
           return;
         }
         if(!image.naturalWidth||!image.naturalHeight){setStatus("A board image is unavailable for export. Your board is unchanged; retry after reconnecting.");return;}
-        const width = canvas.width * .12 * (item.size ?? 1) * (item.imageWidth??1);
-        const height = canvas.height * .12 * (item.size ?? 1) * (item.imageHeight??1);
+        const width = canvas.width * 112 / previewStageWidth * (item.size ?? 1) * (item.imageWidth??1);
+        const height = canvas.height * 112 / previewStageHeight * (item.size ?? 1) * (item.imageHeight??1);
         context.save();
         context.translate(x,y);
         context.rotate((item.rotation ?? 0) * Math.PI / 180);
@@ -1967,7 +1969,7 @@ export default function StratMeet({ teamId, userId, members, canEdit, isOwner, a
                     onPointerCancel={(event) => endAnnotationDrag(event.pointerId)}
                     onClick={(event) => { if(event.detail===0){setSelectedId(item.id);setSelectedIds([item.id]);if (item.kind === "player") setPlayerLabelVisibleId(item.id);} }}
                   >
-                    {item.kind === "image" ? <img className="strat-image-marker" src={item.imageData??(item.asset_path?imageAssetUrls[item.asset_path]??"": "")} alt={item.imageAlt ?? item.label} draggable={false} style={{width:112*(item.imageWidth??1),height:112*(item.imageHeight??1),maxWidth:"none",maxHeight:"none",objectFit:(item.cropZoom??1)>1?"cover":"contain",objectPosition:(clamp(item.cropX??.5,0,1)*100)+"% "+(clamp(item.cropY??.5,0,1)*100)+"%",transform:"scaleX("+(item.flipX?-1:1)+") scaleY("+(item.flipY?-1:1)+") scale("+(item.cropZoom??1)+")"}}/> : item.kind === "text" ? <span className={`strat-text-marker strat-text-${item.variant??"plain"}`} style={{ fontSize: `${item.fontSize ?? 14}px`, color:item.color??"#f4fbff", background:item.variant==="plain"||item.variant==="heading"?"transparent":item.fill??"rgba(7,16,28,.88)" }}>{item.label}</span> : item.kind === "player" ? (() => { const member = members.find((candidate) => candidate.user_id === item.playerId); const playerTag = member?.player_number ? `P${member.player_number}` : item.label.slice(0, 1).toUpperCase(); return <><i className="strat-player-token">{playerTag}</i>{playerLabelVisibleId === item.id && <span className="strat-player-name" title={item.label}>{item.label}</span>}</>; })() : <>{item.kind==="marker"?<TacticalMarkerGlyph type={item.variant??"checkpoint"}/>:<i className={`strat-pin-symbol pin-symbol-${(item.pinType??"PLAN").toLowerCase()}`} aria-hidden="true">{item.pinType==="HOLD"?"⬟":item.pinType==="DANGER"?"⚠":"⚑"}</i>}<span className="strat-pin-caption">{item.kind==="marker"?item.label:item.pinType==="HOLD"?"Hold":item.pinType==="DANGER"?"Danger":"Plan"}</span></>}
+                    {item.kind === "image" ? <img className="strat-image-marker" src={item.imageData??(item.asset_path?imageAssetUrls[item.asset_path]??"": "")} alt={item.imageAlt ?? item.label} draggable={false} style={{width:112*(item.imageWidth??1),height:112*(item.imageHeight??1),maxWidth:"min(90vw,280px)",maxHeight:"min(90vw,280px)",objectFit:(item.cropZoom??1)>1?"cover":"contain",objectPosition:(clamp(item.cropX??.5,0,1)*100)+"% "+(clamp(item.cropY??.5,0,1)*100)+"%",transform:"scaleX("+(item.flipX?-1:1)+") scaleY("+(item.flipY?-1:1)+") scale("+(item.cropZoom??1)+")"}}/> : item.kind === "text" ? <span className={`strat-text-marker strat-text-${item.variant??"plain"}`} style={{ fontSize: `${item.fontSize ?? 14}px`, color:item.color??"#f4fbff", background:item.variant==="plain"||item.variant==="heading"?"transparent":item.fill??"rgba(7,16,28,.88)" }}>{item.label}</span> : item.kind === "player" ? (() => { const member = members.find((candidate) => candidate.user_id === item.playerId); const playerTag = member?.player_number ? `P${member.player_number}` : item.label.slice(0, 1).toUpperCase(); return <><i className="strat-player-token">{playerTag}</i>{playerLabelVisibleId === item.id && <span className="strat-player-name" title={item.label}>{item.label}</span>}</>; })() : <>{item.kind==="marker"?<TacticalMarkerGlyph type={item.variant??"checkpoint"}/>:<i className={`strat-pin-symbol pin-symbol-${(item.pinType??"PLAN").toLowerCase()}`} aria-hidden="true">{item.pinType==="HOLD"?"⬟":item.pinType==="DANGER"?"⚠":"⚑"}</i>}<span className="strat-pin-caption">{item.kind==="marker"?item.label:item.pinType==="HOLD"?"Hold":item.pinType==="DANGER"?"Danger":"Plan"}</span></>}
                   </button>
                 ))}
                 {ephemeralEvents.filter(event=>event.event_type==="cursor"||event.event_type==="focus").map(event=>{

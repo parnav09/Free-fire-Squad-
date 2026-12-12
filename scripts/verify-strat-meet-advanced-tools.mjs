@@ -781,3 +781,15 @@ test("image export matches crop framing and independently verifies each decoded 
  assert.match(block,/createImageBitmap\(verificationBlob\)/);
  assert.match(block,/context\.drawImage\(image,drawX,drawY,drawWidth,drawHeight\)/);
 });
+
+
+test("image export preserves the 112px preview frame at the source map aspect ratio",async()=>{
+ const ui=await read("../src/components/StratMeet.tsx");
+ const exportStart=ui.indexOf("const exportPng");
+ const exportEnd=ui.indexOf("}, [annotations, map, imageAssetUrls, legendItems]);",exportStart);
+ const block=ui.slice(exportStart,exportEnd);
+ assert.match(block,/previewStageWidth=Math\.max\(1,stageRef\.current\?\.clientWidth\?\?1000\)/);
+ assert.match(block,/previewStageHeight=Math\.max\(1,stageRef\.current\?\.clientHeight\?\?1000\)/);
+ assert.match(block,/canvas\.width \* 112 \/ previewStageWidth/);
+ assert.match(block,/canvas\.height \* 112 \/ previewStageHeight/);
+});

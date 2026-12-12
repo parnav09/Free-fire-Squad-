@@ -37,7 +37,7 @@ begin
   raise exception 'board_image_edit_metadata_invalid' using errcode='22023';
  end if;
 
- if jsonb_object_length(v_image_fields)>0 then
+ if v_image_fields<>'{}'::jsonb then
   if p_operation_type in ('create','restore') then
    if coalesce(p_payload->>'kind','')<>'image' then
     raise exception 'board_image_edit_requires_image_object' using errcode='22023';
@@ -74,7 +74,7 @@ begin
   p_session_id,p_op_id,p_client_id,p_client_sequence,p_board_generation,
   p_operation_type,p_object_id,v_clean_payload
  );
- if (jsonb_object_length(v_image_fields)>0 or v_reapply_asset_path is not null)
+ if (v_image_fields<>'{}'::jsonb or v_reapply_asset_path is not null)
   and not coalesce((v_result->>'duplicate')::boolean,false) then
   update public.strat_meet_operations
    set payload=(payload-'imageData')
