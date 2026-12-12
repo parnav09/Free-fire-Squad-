@@ -72,6 +72,7 @@ export type StratMeetOperation = {
   schema_version: 1;
   operation_type: "create" | "update" | "move" | "resize" | "rotate" | "delete" | "restore" | "reorder" | "group" | "ungroup" | "lock" | "unlock";
   object_id: string;
+  base_revision: number;
   object_revision: number;
   payload: Record<string, unknown>;
   accepted_at: string;
@@ -349,7 +350,7 @@ export async function loadStratMeetOperations(
   const boundedLimit = Math.max(1, Math.min(500, Math.floor(limit)));
   let query = client
     .from("strat_meet_operations")
-    .select("session_id,operation_sequence,op_id,actor_id,client_id,client_sequence,board_generation,schema_version,operation_type,object_id,object_revision,payload,accepted_at,client_created_at")
+    .select("session_id,operation_sequence,op_id,actor_id,client_id,client_sequence,board_generation,schema_version,operation_type,object_id,base_revision,object_revision,payload,accepted_at,client_created_at")
     .eq("session_id", sessionId)
     .gt("operation_sequence", Math.max(0, Math.floor(afterSequence)));
   if (Number.isSafeInteger(boardGeneration)) query = query.eq("board_generation", boardGeneration);
@@ -368,7 +369,7 @@ export async function findAcceptedStratMeetOperations(
     const ids=operationIds.slice(offset,offset+100);
     if(!ids.length)continue;
     const {data,error}=await client.from("strat_meet_operations")
-      .select("session_id,operation_sequence,op_id,actor_id,client_id,client_sequence,board_generation,schema_version,operation_type,object_id,object_revision,payload,accepted_at,client_created_at")
+      .select("session_id,operation_sequence,op_id,actor_id,client_id,client_sequence,board_generation,schema_version,operation_type,object_id,base_revision,object_revision,payload,accepted_at,client_created_at")
       .eq("session_id",sessionId).in("op_id",ids);
     if(error)throw new Error(error.message);
     found.push(...((data??[]) as StratMeetOperation[]));
