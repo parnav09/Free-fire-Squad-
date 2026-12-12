@@ -44,6 +44,9 @@ declare
   v_result jsonb;
   v_sequence bigint;
   v_baseline_snapshot jsonb := '[]'::jsonb;
+  v_live_sequence bigint := 0;
+  v_checkpoint_snapshot_sequence bigint := 0;
+  v_operation_sequence bigint := 0;
   v_last_operation_type text;
   v_object_exists boolean := false;
 begin
@@ -82,10 +85,14 @@ begin
     from public.strat_meet_operations
     where session_id=p_session_id and board_generation=p_board_generation and object_id=p_object_id;
 
-  select coalesce(operation_checkpoint_snapshot,snapshot,'[]'::jsonb)
-    into v_baseline_snapshot
+  select coalesce(operation_checkpoint_snapshot,snapshot,'[]'::jsonb),
+         sequence_number,checkpoint_snapshot_sequence_number,operation_sequence_number
+    into v_baseline_snapshot,v_live_sequence,v_checkpoint_snapshot_sequence,v_operation_sequence
     from public.strat_meet_live_state
     where session_id=p_session_id;
+  if v_operation_sequence=0 and v_live_sequence>v_checkpoint_snapshot_sequence then
+    raise exception 'legacy_checkpoint_required' using errcode='55000';
+  end if;
   select operation_type into v_last_operation_type
     from public.strat_meet_operations
     where session_id=p_session_id and board_generation=p_board_generation and object_id=p_object_id
