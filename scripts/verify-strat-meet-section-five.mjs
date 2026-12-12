@@ -2,7 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import { focusCameraForRegion, focusCameraOffset, interpolateFocusCamera } from "../src/lib/strat-meet/advanced-engine.ts";
-import { createStratMeetEphemeralCoalescer, upsertStratMeetEphemeralEvent } from "../src/lib/strat-meet/ephemeral.ts";
+import { acceptStratMeetSharedFocusPreview, createStratMeetEphemeralCoalescer, upsertStratMeetEphemeralEvent } from "../src/lib/strat-meet/ephemeral.ts";
 
 const sizes = [
   [360,800],[390,844],[412,915],[768,1024],[1280,800],[1440,900],[1920,1080],
@@ -81,6 +81,27 @@ test("transient coalescing publishes the newest camera preview once and cancels 
   coalescer.cancel();
   now=120;scheduled?.();
   assert.deepEqual(sent,[{revision:1},{revision:3}]);
+});
+
+test("the live receiver accepts only fresh, monotonic shared viewport previews", () => {
+  const now=Date.now();
+  const make=(id,at,sequence,x)=>({
+    session_id:"section-five-session",event_id:id,actor_id:"presenter",user_id:"presenter",
+    display_name:"Presenter",player_number:1,event_type:"preview",intent:"gesture",
+    x:x+.1,y:.5,region:{x,y:.4,width:.2,height:.2},
+    focus_sequence_number:sequence,sent_at:new Date(at).toISOString(),
+    expires_at:new Date(at+2200).toISOString(),
+  });
+  const first=acceptStratMeetSharedFocusPreview(make("first",now,4,.2),0,3,now);
+  assert.ok(first);
+  assert.equal(first.sequence,4);
+  assert.equal(acceptStratMeetSharedFocusPreview(make("duplicate",now+1,4,.3),first.sentAt,4,now+1),null);
+  assert.equal(acceptStratMeetSharedFocusPreview(make("older-seq",now+2,3,.3),first.sentAt,4,now+2),null);
+  assert.equal(acceptStratMeetSharedFocusPreview(make("older-time",now-10,5,.3),first.sentAt,4,now),null);
+  assert.equal(acceptStratMeetSharedFocusPreview(make("outside",now+3,5,.9),first.sentAt,4,now+3),null);
+  const settled=acceptStratMeetSharedFocusPreview({...make("settled",now+4,5,.4),intent:"settled-camera"},first.sentAt,4,now+4);
+  assert.ok(settled);
+  assert.equal(settled.sequence,5);
 });
 
 test("older camera preview timestamps cannot replace the latest actor state", () => {
