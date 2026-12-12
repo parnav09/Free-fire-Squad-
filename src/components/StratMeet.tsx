@@ -311,7 +311,15 @@ export default function StratMeet({ teamId, userId, members, canEdit, isOwner, a
   const focusPressTimerRef=useRef<number|undefined>(undefined);
   const focusPressStartRef=useRef<FocusMarkerPress|null>(null);
   const canEditCanvas = !isArchivedPreview && (canEdit || (liveMeetingActive && canEditLiveBoard)) && (!liveMeetingActive || (canEditLiveBoard && liveMapMatches));
-  const handleStratMeetBoardAccessState = useCallback((active: boolean, editor: boolean, mapMatches: boolean) => { setLiveMeetingActive(active); setCanEditLiveBoard(editor); setLiveMapMatches(mapMatches); if(active){setEndedBoard(null);setEndedBoardDismissedId(null);} }, []);
+  const handleStratMeetBoardAccessState = useCallback((active: boolean, editor: boolean, mapMatches: boolean) => {
+    // The child invokes this when its session, map, or authorization changes.
+    // Retire a pending touch so it cannot publish into a replacement meeting.
+    if(focusPressTimerRef.current!==undefined)window.clearTimeout(focusPressTimerRef.current);
+    focusPressTimerRef.current=undefined;
+    focusPressStartRef.current=null;
+    setLiveMeetingActive(active);setCanEditLiveBoard(editor);setLiveMapMatches(mapMatches);
+    if(active){setEndedBoard(null);setEndedBoardDismissedId(null);}
+  }, []);
   const dismissFocusCoachMark=useCallback((result:"completed"|"dismissed"|"presented"="dismissed")=>{
     focusCoachGenerationRef.current+=1;
     const key=focusCoachKeyRef.current;
