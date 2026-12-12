@@ -93,3 +93,11 @@ export function createStratMeetFrameCoalescer(
     flush,
   };
 }
+
+
+/** Cursor publication is ephemeral and independent of camera-pan ownership. */
+export function shouldPublishStratMeetCursor(input:{
+  pointerType:string;meetingActive:boolean;canEdit:boolean;cameraPanActive:boolean;
+}):boolean{
+  return input.pointerType==="mouse"&&input.meetingActive&&input.canEdit&&!input.cameraPanActive;
+}
