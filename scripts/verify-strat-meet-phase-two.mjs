@@ -130,6 +130,7 @@ test("Presenter selection, live-viewer locking, camera following and QA map work
 test("object drags use transient previews and persist only after gesture completion", async () => {
   const board = await read("../src/components/StratMeet.tsx");
   const live = await read("../src/components/StratMeetLiveControls.tsx");
+  const board = await read("../src/components/StratMeet.tsx");
   const realtime = await read("../src/lib/strat-meet/realtime.ts");
   assert.ok(board.includes('event_type:"object-preview"'));
   assert.ok(board.includes("boardGestureActive={boardGestureActive}"));
@@ -315,6 +316,11 @@ test("Session 1 Tool Access refreshes every connected controller and revalidates
   assert.match(live, /if\(session&&!canEditBoard\)/);
   assert.match(live, /session\.map_id!==mapId\|\|!canEditBoard\|\|connection!=="online"/);
   assert.match(live, /annotations:queuedSnapshotRef\.current/);
+  assert.match(live, /const hasLocalWork=pendingOperationsRef\.current\.length>0\|\|!!queuedSnapshotRef\.current\|\|hasChangedSnapshot/);
+  assert.match(live, /annotations:localAnnotations/);
+  assert.match(live, /Unsent local edits · saved for recovery, not synced/);
+  assert.match(live, /operationConflict&&\(pendingOperationCount>0\|\|!!queuedSnapshotRef\.current\)/);
+  assert.match(board, /\[tool,map\?\.id,screen,canEditCanvas,cancelPointerGestures\]/);
   assert.match(live, /unsynced local edits · not on shared board/);
   assert.match(live, /Unsent snapshot edits · saved locally, not synced/);
   assert.doesNotMatch(live, /if\(session&&!canEditBoard\)\{queuedSnapshotRef\.current=null/);
