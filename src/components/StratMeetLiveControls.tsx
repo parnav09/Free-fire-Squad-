@@ -476,12 +476,12 @@ export default function StratMeetLiveControls(props: Props) {
           const batchIds=new Set(batchItems.map(item=>item.operation.op_id));
           try{
             const rpcStartedAt=performance.now();
-            const acknowledgements=await appendStratMeetOperationsBatch(client,sessionId,batchItems.map(({operation:op})=>({
-              sessionId,opId:op.op_id,clientId:op.client_id,clientSequence:op.client_sequence,createdAt:item.created_at,
-              boardGeneration:op.board_generation,operationType:op.operation_type,objectId:op.object_id,
-              baseRevision:op.base_revision,payload:op.payload,
-              hasHistory:Object.prototype.hasOwnProperty.call(op,"history_before_payload"),
-              beforePayload:op.history_before_payload??null,beforeIndex:op.history_before_index,
+            const acknowledgements=await appendStratMeetOperationsBatch(client,sessionId,batchItems.map(item=>({
+              sessionId,opId:item.operation.op_id,clientId:item.operation.client_id,clientSequence:item.operation.client_sequence,
+              createdAt:item.created_at,boardGeneration:item.operation.board_generation,operationType:item.operation.operation_type,
+              objectId:item.operation.object_id,baseRevision:item.operation.base_revision,payload:item.operation.payload,
+              hasHistory:Object.prototype.hasOwnProperty.call(item.operation,"history_before_payload"),
+              beforePayload:item.operation.history_before_payload??null,beforeIndex:item.operation.history_before_index,
             })));
             recordStratMeetMetric("operation_rpc_ms",performance.now()-rpcStartedAt);
             recordStratMeetMetric("operations_per_batch",batchItems.length);
@@ -504,7 +504,7 @@ export default function StratMeetLiveControls(props: Props) {
               for(let index=0;index<batchItems.length;index++){
                 const op=batchItems[index].operation,ack=acknowledgements[index];
                 if(ack.duplicate)continue;
-                const eventOperation:StratMeetOperation={session_id:sessionId,operation_sequence:ack.operation_sequence,op_id:ack.op_id,actor_id:userId,client_id:op.client_id,client_sequence:op.client_sequence,board_generation:ack.board_generation,schema_version:1,operation_type:op.operation_type,object_id:op.object_id,object_revision:ack.object_revision,payload:op.payload,accepted_at:ack.accepted_at??new Date().toISOString()};
+                const eventOperation:StratMeetOperation={session_id:sessionId,operation_sequence:ack.operation_sequence,op_id:ack.op_id,actor_id:userId,client_id:op.client_id,client_sequence:op.client_sequence,board_generation:ack.board_generation,schema_version:1,operation_type:op.operation_type,object_id:op.object_id,object_revision:ack.object_revision,payload:op.payload,accepted_at:ack.accepted_at??new Date().toISOString(),client_created_at:new Date(batchItems[index].created_at).toISOString()};
                 try{
                   const broadcastEvent={session_id:sessionId,event_id:crypto.randomUUID(),actor_id:userId,event_type:"operation" as const,operation:eventOperation,sent_at:new Date().toISOString()};
                   await broadcastStratMeetOperation(channelRef.current,broadcastEvent);
