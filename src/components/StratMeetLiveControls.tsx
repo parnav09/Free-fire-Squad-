@@ -384,6 +384,7 @@ export default function StratMeetLiveControls(props: Props) {
       while(syncing&&!disposed)await new Promise(resolve=>window.setTimeout(resolve,20));
       if(disposed)return null;
       syncing=true;
+       const hydrationStartedAt=performance.now(),wasHydrated=hydratedOnce;
       try{
         // Read only the sequence/camera/focus cursor on ordinary edits. The full
         // board snapshot is fetched only for first hydration, a new generation,
@@ -694,8 +695,6 @@ export default function StratMeetLiveControls(props: Props) {
     },(event)=>{
       const receivedAt=performance.now();
       incrementStratMeetCounter("realtime_operation_payload_bytes",new TextEncoder().encode(JSON.stringify(event.operation)).length);
-      const confirmedSequence=confirmedProjectionRef.current?.lastSequence??0;
-      if(event.operation.operation_sequence>confirmedSequence+1)incrementStratMeetCounter("out_of_order_operation_events");
       const confirmedSequence=confirmedProjectionRef.current?.lastSequence??0;
       if(event.operation.operation_sequence>confirmedSequence+1)incrementStratMeetCounter("out_of_order_operation_events");
       const acceptedAt=Date.parse(event.operation.accepted_at);
