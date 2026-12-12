@@ -273,3 +273,26 @@ test("focus gesture lifecycle cancels pending presses on tool changes, orientati
   assert.match(css,/strat-focus-coach\{pointer-events:none/);
   assert.match(css,/strat-focus-coach button\{pointer-events:auto/);
 });
+
+
+test("Session 1 Tool Access refreshes every connected controller and revalidates on reconnect", async () => {
+  const live = await read("../src/components/StratMeetLiveControls.tsx");
+  const migration = await read("../supabase/migrations/20261212014000_strat_meet_snapshot_permission_guard.sql");
+  const database = await read("../scripts/verify-strat-meet-phase-two-db.sql");
+  const concurrency = await read("../scripts/verify-strat-meet-operation-concurrency.sh");
+  assert.match(live, /const refreshOwnBoardPermission=async\(\)=>/);
+  assert.match(live, /const refreshControllerToolAccess=async\(\)=>/);
+  assert.match(live, /Promise\.all\(\[refreshOwnBoardPermission\(\),refreshControllerToolAccess\(\)\]\)/);
+  assert.match(live, /if\(event\.user_id===userId\)void refreshOwnBoardPermission\(\)/);
+  assert.match(live, /void refreshControllerToolAccess\(\)\.catch/);
+  assert.match(live, /toolAccessBusy\?\"Updating…\"/);
+  assert.match(live, /role=\"status\" aria-live=\"polite\"/);
+  assert.match(migration, /not public\.strat_meet_can_edit_board\(p_session_id\)/);
+  assert.match(migration, /strat_meet_sync_active_session_igl/);
+  assert.match(database, /revoked Presenter unexpectedly committed a stale legacy snapshot/);
+  assert.match(database, /Assigned IGL grant did not authorize the player/);
+  assert.match(database, /Previous IGL retained authority after reassignment/);
+  assert.match(database, /Inactive team member retained Tool Access/);
+  assert.match(concurrency, /Concurrent Owner\/IGL grants produced an inconsistent permission set/);
+  assert.match(concurrency, /Concurrent revocations left an inconsistent permission row/);
+});
