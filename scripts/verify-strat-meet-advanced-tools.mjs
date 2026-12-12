@@ -186,7 +186,7 @@ test("pinch pointer membership changes rebase the camera baseline without jumps"
  assert.match(ui,/const currentZoom=cameraStateRef\.current\.zoom/,"Pan movement must use the current zoom.");
  const up=ui.slice(ui.indexOf("onPointerUp={(event) => {"),ui.indexOf("onPointerCancel={(event) => {"));
  const cancel=ui.slice(ui.indexOf("onPointerCancel={(event) => {"),ui.indexOf("onLostPointerCapture={(event) => {"));
- const lost=ui.slice(ui.indexOf("onLostPointerCapture={(event) => {"),ui.indexOf("\\n            >",ui.indexOf("onLostPointerCapture={(event) => {")));
+ const lost=ui.slice(ui.indexOf("onLostPointerCapture={(event) => {"),ui.indexOf("\n            >",ui.indexOf("onLostPointerCapture={(event) => {")));
  assert.match(up,/clearPointerTracking\(event\.pointerId\)/);
  assert.match(cancel,/clearPointerTracking\(event\.pointerId\)/);
  assert.match(lost,/clearPointerTracking\(event\.pointerId\)/);
@@ -204,7 +204,7 @@ test("viewport resize clamps the camera and tool changes cancel stale gestures",
 
 test("desktop wheel and trackpad navigation pan only when the zoomed map can move",async()=>{
  const ui=await read("../src/components/StratMeet.tsx");
- const wheel=ui.slice(ui.indexOf("onWheel={(event) => {",ui.indexOf('className="strat-map-viewport"')),ui.indexOf("\\n            }}",ui.indexOf("onWheel={(event) => {",ui.indexOf('className="strat-map-viewport"'))));
+ const wheel=ui.slice(ui.indexOf("onWheel={(event) => {",ui.indexOf('className="strat-map-viewport"')),ui.indexOf("\n            }}",ui.indexOf("onWheel={(event) => {",ui.indexOf('className="strat-map-viewport"'))));
  assert.match(wheel,/if\(event\.ctrlKey\|\|event\.metaKey\)/,"Ctrl/Meta+wheel must remain centroid-based zoom.");
  assert.match(wheel,/const current=cameraStateRef\.current/,"Wheel handling must read the authoritative camera ref.");
  assert.match(wheel,/if\(current\.zoom<=1\.001\)return/,"At fit zoom, wheel must remain available for page scrolling.");
