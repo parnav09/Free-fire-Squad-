@@ -232,9 +232,12 @@ try {
   await pinchSession.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [touch(51,pinchCenterX-48),touch(52,pinchCenterX+48)] });
   await pinchSession.send("Input.dispatchTouchEvent", { type: "touchMove", touchPoints: [touch(51,pinchCenterX-82),touch(52,pinchCenterX+82)] });
   await desktop.waitForFunction(value=>Number(document.querySelector(".strat-canvas-toolbar strong")?.textContent?.replace("%",""))/100>value+.15,beforePinchCancelZoom);
+  const cancelledTouchPointerIds=await pinchStage.evaluate(node=>(node.__pinchTrace??[]).filter(event=>event.type==="pointerdown").slice(-2).map(event=>event.id));
   await pinchSession.send("Input.dispatchTouchEvent", { type: "touchCancel", touchPoints: [] });
   const afterPinchCancelStyle=await pinchStage.getAttribute("style");
-  await pinchSession.send("Input.dispatchTouchEvent", { type: "touchMove", touchPoints: [touch(51,pinchCenterX-100),touch(52,pinchCenterX+100)] });
+  for(const pointerId of cancelledTouchPointerIds){
+    await pinchStage.evaluate((node,id)=>node.dispatchEvent(new PointerEvent("pointermove",{bubbles:true,pointerId,pointerType:"touch",button:0,buttons:0,clientX:pinchCenterX,clientY:pinchCenterY})),pointerId);
+  }
   assert.equal(await pinchStage.getAttribute("style"),afterPinchCancelStyle,"A cancelled pinch must not continue responding to orphaned pointer moves.");
   const afterPinchCancelZoom=Number((await desktop.locator(".strat-canvas-toolbar strong").textContent()).replace("%",""))/100;
   await pinchSession.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [touch(51,pinchCenterX-48),touch(52,pinchCenterX+48)] });
