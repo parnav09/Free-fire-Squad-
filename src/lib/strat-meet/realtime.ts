@@ -1,5 +1,5 @@
 import type { RealtimeChannel, SupabaseClient } from "@supabase/supabase-js";
-import { isValidStratMeetEphemeralChannelEvent } from "./ephemeral";
+import { isValidStratMeetEphemeralChannelEvent } from "./ephemeral.ts";
 
 export type StratMeetSession = {
   id: string;
