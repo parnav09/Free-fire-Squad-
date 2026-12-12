@@ -201,7 +201,9 @@ test("viewport resize clamps the camera and tool changes cancel stale gestures",
  const resize=ui.slice(ui.indexOf("const updateZoomLimit"),ui.indexOf("const observer ="));
  assert.match(resize,/const current=cameraStateRef\.current;[\s\S]{0,100}const nextZoom=Math\.min\(current\.zoom,nextLimit\)/);
  assert.match(resize,/cameraStateRef\.current=\{zoom:nextZoom,offset:nextOffset\}/);
- assert.match(ui,/const nextLimit=calculateMaxZoom\(\);setMaxZoom\(nextLimit\);[\s\S]{0,300}clampOffset\(current\.offset\.x,current\.offset\.y,nextZoom\)/,"Image load must clamp camera offset as well as zoom.");
+ assert.match(resize,/current\.zoom<=1\.001\?getCenteredMapOffset\(nextZoom\):clampOffset\(current\.offset\.x,current\.offset\.y,nextZoom\)/,"Resize at fit zoom must re-center the map while preserving a zoomed camera.");
+ assert.match(ui,/onLoad=\{\(\) => \{[\s\S]{0,300}current\.zoom<=1\.001\?getCenteredMapOffset\(nextZoom\):clampOffset\(current\.offset\.x,current\.offset\.y,nextZoom\)/,"Image load must center the fit camera and clamp a zoomed camera.");
+ assert.match(ui,/const fitOffset=getCenteredMapOffset\(1\)/,"Fit and map resets must use the true centered stage offset.");
  assert.match(ui,/observer\?\.observe\(stage\);[\s\S]{0,100}observer\?\.observe\(viewportRef\.current\)/);
  assert.match(ui,/useEffect\(\(\)=>\{cancelPointerGestures\(\);setContextMenu\(null\);\},\[tool,cancelPointerGestures\]\)/);
 });
