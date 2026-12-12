@@ -368,8 +368,9 @@ export default function StratMeet({ teamId, userId, members, canEdit, isOwner, a
     const cancelForViewportChange=()=>cancelFocusPress();
     const cancelWhenHidden=()=>{if(document.visibilityState!=="visible")cancelFocusPress();};
     window.addEventListener("orientationchange",cancelForViewportChange);
+    window.addEventListener("resize",cancelForViewportChange);
     document.addEventListener("visibilitychange",cancelWhenHidden);
-    return()=>{window.removeEventListener("orientationchange",cancelForViewportChange);document.removeEventListener("visibilitychange",cancelWhenHidden);};
+    return()=>{window.removeEventListener("orientationchange",cancelForViewportChange);window.removeEventListener("resize",cancelForViewportChange);document.removeEventListener("visibilitychange",cancelWhenHidden);};
   },[cancelFocusPress]);
   useEffect(()=>{
     if(!liveMeetingActive||!canEditCanvas||(tool!=="select"&&tool!=="pan"))cancelFocusPress();
