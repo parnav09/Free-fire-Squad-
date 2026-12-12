@@ -7,7 +7,7 @@ import {
   findAcceptedStratMeetOperations, loadStratMeetOperations, loadStratMeetOperationCursor, trackStratMeetPresence, type StratMeetAccessEvent, type StratMeetBoardEvent, type StratMeetEphemeralDraft, type StratMeetEphemeralEvent, type StratMeetHandoverRequest, type StratMeetOperation, type StratMeetToolAccessGrant,
   type StratMeetPresence, type StratMeetSession, type StratMeetHistoryStatus, type StratMeetFocusState,
 } from "../lib/strat-meet/realtime";
-import { applyOptimisticOperations, consolidatePendingOperations, diffBoardObjects, partitionPendingOperationsBySession, projectionFromSnapshot, readPendingOperationQueue, admitPendingOperations, rebaseBoardObjects, removeAcceptedPendingOperations, replayBoardOperations, retryDelayMs, writePendingOperationQueue, type BoardObject, type BoardOperation, type PendingOperation, type Projection } from "../lib/strat-meet/operations";
+import { applyOptimisticOperations, diffBoardObjects, partitionPendingOperationsBySession, projectionFromSnapshot, readPendingOperationQueue, admitPendingOperations, rebaseBoardObjects, removeAcceptedPendingOperations, replayBoardOperations, retryDelayMs, writePendingOperationQueue, type BoardObject, type BoardOperation, type PendingOperation, type Projection } from "../lib/strat-meet/operations";
 import { incrementStratMeetCounter, recordStratMeetMetric } from "../lib/strat-meet/performance";
 import "./StratMeetLiveControls.css";
 
