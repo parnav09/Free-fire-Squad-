@@ -474,7 +474,6 @@ export default function StratMeet({ teamId, userId, members, canEdit, isOwner, a
     if(focusPressTimerRef.current!==undefined)window.clearTimeout(focusPressTimerRef.current);
     focusPressTimerRef.current=undefined;focusPressStartRef.current=null;
   },[map?.id,teamId,userId]);
-  useEffect(()=>{cancelPointerGestures();setContextMenu(null);},[tool,cancelPointerGestures]);
   const stageRef = useRef<HTMLDivElement>(null);
   const imageRef = useRef<HTMLImageElement>(null);
   const viewportRef = useRef<HTMLDivElement>(null);
@@ -1281,6 +1280,7 @@ export default function StratMeet({ teamId, userId, members, canEdit, isOwner, a
     // The epoch check on pointer-up prevents the old gesture being reinterpreted
     // by the newly selected tool.
     cancelPointerGestures();
+    setContextMenu(null);
   },[tool,map?.id,screen,canEditCanvas,liveSessionId,cancelPointerGestures]);
 
   const exportPng = useCallback(async () => {
