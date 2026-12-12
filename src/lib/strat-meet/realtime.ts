@@ -348,7 +348,7 @@ export async function loadStratMeetOperations(
   const boundedLimit = Math.max(1, Math.min(500, Math.floor(limit)));
   let query = client
     .from("strat_meet_operations")
-    .select("session_id,operation_sequence,op_id,actor_id,client_id,client_sequence,board_generation,schema_version,operation_type,object_id,object_revision,payload,accepted_at")
+    .select("session_id,operation_sequence,op_id,actor_id,client_id,client_sequence,board_generation,schema_version,operation_type,object_id,object_revision,payload,accepted_at,client_created_at")
     .eq("session_id", sessionId)
     .gt("operation_sequence", Math.max(0, Math.floor(afterSequence)));
   if (Number.isSafeInteger(boardGeneration)) query = query.eq("board_generation", boardGeneration);
