@@ -187,7 +187,8 @@ if [[ "$GRANT_ROWS" != "1" ]]; then
   echo "Concurrent Owner/IGL grants produced an inconsistent permission set: $GRANT_ROWS" >&2
   exit 1
 fi
-# Duplicate grant calls are safe and preserve one effective permission row.
+# Duplicate grant calls are safe and preserve the original grant metadata.
+GRANT_METADATA_BEFORE="$(psql "$DATABASE_URL" -XqAt -v ON_ERROR_STOP=1 -c "SELECT granted_by::text||':'||granted_at::text FROM public.strat_meet_tool_access WHERE session_id='$SESSION' AND user_id='$PLAYER';")"
 psql "$DATABASE_URL" -Xq -v ON_ERROR_STOP=1 <<SQL
 SET ROLE authenticated;
 SELECT set_config('request.jwt.claim.sub','$OWNER',false);
@@ -195,8 +196,9 @@ SELECT public.strat_meet_set_tool_access('$SESSION','$PLAYER',true);
 SELECT public.strat_meet_set_tool_access('$SESSION','$PLAYER',true);
 SQL
 GRANT_ROWS="$(psql "$DATABASE_URL" -XqAt -v ON_ERROR_STOP=1 -c "SELECT count(*) FROM public.strat_meet_tool_access WHERE session_id='$SESSION' AND user_id='$PLAYER';")"
-if [[ "$GRANT_ROWS" != "1" ]]; then
-  echo "Repeated grants created duplicate permission rows: $GRANT_ROWS" >&2
+GRANT_METADATA_AFTER="$(psql "$DATABASE_URL" -XqAt -v ON_ERROR_STOP=1 -c "SELECT granted_by::text||':'||granted_at::text FROM public.strat_meet_tool_access WHERE session_id='$SESSION' AND user_id='$PLAYER';")"
+if [[ "$GRANT_ROWS" != "1" || "$GRANT_METADATA_BEFORE" != "$GRANT_METADATA_AFTER" ]]; then
+  echo "Repeated grants changed the original permission metadata or created duplicate rows." >&2
   exit 1
 fi
 revoke_race "$OWNER" "$tmpdir/revoke-owner.out" & revoke_owner_pid=$!
