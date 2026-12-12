@@ -283,6 +283,8 @@ test("focus gesture lifecycle cancels pending presses on tool changes, orientati
   assert.match(boardFocusLifecycle,/window\.addEventListener\("orientationchange",cancelForViewportChange\)/);
   assert.match(boardFocusLifecycle,/window\.addEventListener\("resize",cancelForViewportChange\)/);
   assert.match(boardFocusLifecycle,/handleStratMeetBoardAccessState[\s\S]*?focusPressStartRef\.current=null/,"session, map and permission changes must retire pending focus gestures");
+  assert.match(boardFocusLifecycle,/focusCoachGenerationRef\.current\+=1;\s*focusCoachKeyRef\.current="";\s*setFocusCoachMarkVisible\(false\)/,"session and map transitions must clear stale coach timers and overlays");
+  assert.match(boardFocusLifecycle,/const hasToolAccess=canEditLiveBoard&&liveMapMatches&&!isOwner&&assignedIglId!==userId/);
   assert.match(boardFocusLifecycle,/document\.addEventListener\("visibilitychange",cancelWhenHidden\)/);
   assert.match(boardFocusLifecycle,/tool!=="select"&&tool!=="pan"\)\)cancelFocusPress\(\)/);
   assert.match(boardFocusLifecycle,/onPointerCancel=\{\(event\)\s*=>\s*\{/);
@@ -304,7 +306,7 @@ test("focus gesture lifecycle cancels pending presses on tool changes, orientati
   assert.match(boardFocusLifecycle,/localStorage\.setItem\(key,"presented"\)/,"presentation is persisted before route or meeting remount");
   assert.match(boardFocusLifecycle,/focusCoachGenerationRef\.current!==generation\|\|focusCoachKeyRef\.current!==key/);
   assert.match(boardFocusLifecycle,/matchMedia\("\(pointer: coarse\)"\)/);
-  assert.match(boardFocusLifecycle,/const hasToolAccess=canEditLiveBoard&&!isOwner&&assignedIglId!==userId/,"Owner and assigned IGL do not masquerade as newly granted Tool Access members");
+  assert.match(boardFocusLifecycle,/const hasToolAccess=canEditLiveBoard&&liveMapMatches&&!isOwner&&assignedIglId!==userId/,"Owner and assigned IGL do not masquerade as newly granted Tool Access members");
   assert.match(boardFocusLifecycle,/role="status" aria-live="polite"/);
   assert.match(boardFocusLifecycle,/role="group".*aria-label=\{event\.display_name\+" shared "/);
   assert.doesNotMatch(boardFocusLifecycle,/navigator\.maxTouchPoints|"maxTouchPoints"\s+in\s+navigator/);
