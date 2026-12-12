@@ -188,3 +188,13 @@ test("corrupt primary queue recovers from last-known-good without deleting eithe
   assert.equal(store.getItem("queue:last-known-good"),raw);
   assert.equal(store.getItem("queue:corrupt"),"{broken");
 });
+
+test("oversized recovered queue is quarantined and never replayed above configured limits",async()=>{
+  const {PENDING_QUEUE_LIMITS}=await import("../src/lib/strat-meet/operations.ts");
+  const oversized=pending("too-large",1);oversized.operation.payload={blob:"x".repeat(PENDING_QUEUE_LIMITS.maxSerializedBytes)};
+  const raw=JSON.stringify([oversized]);
+  const store={values:new Map([["queue",raw]]),getItem(key){return this.values.get(key)??null;},setItem(key,value){this.values.set(key,value);},removeItem(key){this.values.delete(key);}};
+  assert.deepEqual(readPendingOperationQueue(store,"queue"),[]);
+  assert.equal(store.getItem("queue:overflow"),raw);
+  assert.equal(store.getItem("queue:needs-manual-recovery"),"queue-capacity-exceeded");
+});
