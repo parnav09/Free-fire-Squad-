@@ -266,6 +266,7 @@ export default function StratMeet({ teamId, userId, members, canEdit, isOwner, a
   const [mapImageReady, setMapImageReady] = useState(false);
   const [playerLabelVisibleId, setPlayerLabelVisibleId] = useState<string | null>(null);
   const [liveMeetingActive, setLiveMeetingActive] = useState(false);
+  const [liveSessionId,setLiveSessionId]=useState<string|null>(null);
   const liveMeetingTouchedRef = useRef(false);
   const liveMeetingActiveRef = useRef(liveMeetingActive);
   liveMeetingActiveRef.current = liveMeetingActive;
@@ -311,7 +312,8 @@ export default function StratMeet({ teamId, userId, members, canEdit, isOwner, a
   const focusPressTimerRef=useRef<number|undefined>(undefined);
   const focusPressStartRef=useRef<FocusMarkerPress|null>(null);
   const canEditCanvas = !isArchivedPreview && (canEdit || (liveMeetingActive && canEditLiveBoard)) && (!liveMeetingActive || (canEditLiveBoard && liveMapMatches));
-  const handleStratMeetBoardAccessState = useCallback((active: boolean, editor: boolean, mapMatches: boolean) => {
+  const handleStratMeetBoardAccessState = useCallback((active: boolean, editor: boolean, mapMatches: boolean, sessionId:string|null) => {
+    setLiveSessionId(sessionId);
     // The child invokes this when its session, map, or authorization changes.
     // Retire a pending touch so it cannot publish into a replacement meeting.
     if(focusPressTimerRef.current!==undefined)window.clearTimeout(focusPressTimerRef.current);
@@ -1295,7 +1297,7 @@ export default function StratMeet({ teamId, userId, members, canEdit, isOwner, a
     // The epoch check on pointer-up prevents the old gesture being reinterpreted
     // by the newly selected tool.
     cancelPointerGestures();
-  },[tool,map?.id,screen,canEditCanvas,cancelPointerGestures]);
+  },[tool,map?.id,screen,canEditCanvas,liveSessionId,cancelPointerGestures]);
 
   const exportPng = useCallback(async () => {
     if (!map) return;
