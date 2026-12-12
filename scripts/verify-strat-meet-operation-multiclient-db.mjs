@@ -11,8 +11,9 @@ const owner=randomUUID(),igl=randomUUID(),team=randomUUID(),clientA=randomUUID()
 const sessionName="section-seven-"+randomUUID().slice(0,8);
 const baseUrl="http://127.0.0.1:5173/tests/strat-meet-smoke.html";
 const runAs=(actor,sql)=>psql(`SET ROLE authenticated; SELECT set_config('request.jwt.claim.sub',${quote(actor)},false); ${sql}`);
-const rpcAppend=(actor,op)=>JSON.parse(runAs(actor,`SELECT public.strat_meet_append_operation_v2(${quote(op.session_id)},${quote(op.op_id)},${quote(op.client_id)},${op.client_sequence},${op.board_generation},${op.base_revision},${quote(op.operation_type)},${quote(op.object_id)},${quote(JSON.stringify(op.payload))}::jsonb);`));
-const readJournal=(actor,session)=>JSON.parse(runAs(actor,`SELECT COALESCE(jsonb_agg(to_jsonb(o) ORDER BY operation_sequence),'[]'::jsonb) FROM public.strat_meet_operations o WHERE session_id=${quote(session)};`));
+const lastJson=output=>JSON.parse(output.split("\\n").at(-1));
+const rpcAppend=(actor,op)=>lastJson(runAs(actor,`SELECT public.strat_meet_append_operation_v2(${quote(op.session_id)},${quote(op.op_id)},${quote(op.client_id)},${op.client_sequence},${op.board_generation},${op.base_revision},${quote(op.operation_type)},${quote(op.object_id)},${quote(JSON.stringify(op.payload))}::jsonb);`));
+const readJournal=(actor,session)=>lastJson(runAs(actor,`SELECT COALESCE(jsonb_agg(to_jsonb(o) ORDER BY operation_sequence),'[]'::jsonb) FROM public.strat_meet_operations o WHERE session_id=${quote(session)};`));
 const mkOp=(session,actor,client,sequence,generation,revision,type,object,payload)=>({session_id:session,op_id:randomUUID(),actor_id:actor,client_id:client,client_sequence:sequence,board_generation:generation,base_revision:revision,operation_type:type,object_id:object,payload});
 psql(`INSERT INTO auth.users(id) VALUES (${quote(owner)}),(${quote(igl)}) ON CONFLICT(id) DO NOTHING;
 INSERT INTO public.teams(id,owner_id) VALUES (${quote(team)},${quote(owner)});
@@ -80,14 +81,14 @@ try{
   // Both clients keep local recovery data. Owner Clear advances the server epoch atomically.
   const oldGenerationOp=mkOp(session,igl,clientB,3,1,0,"create","offline-old-epoch",{id:"offline-old-epoch",kind:"pin"});
   await pageB.evaluate(op=>localStorage.setItem("section-seven-recovery",JSON.stringify([op])),oldGenerationOp);
-  const clear=JSON.parse(runAs(owner,`SELECT public.strat_meet_clear_board(${quote(session)},'bermuda',1);`));
+  const clear=lastJson(runAs(owner,`SELECT public.strat_meet_clear_board(${quote(session)},'bermuda',1);`));
   assert.equal(Number(clear.board_generation),2);
   await assert.rejects(pageB.evaluate(op=>window.appendToPostgres(op),oldGenerationOp),/board_generation_conflict/);
   assert.equal(await pageB.evaluate(()=>JSON.parse(localStorage.getItem("section-seven-recovery")).length),1,
     "A stale operation is rejected without deleting its local recovery copy.");
   const afterClear=readJournal(owner,session);
   assert.equal(afterClear.length,0,"Atomic clear must leave the shared operation journal empty.");
-  const state=JSON.parse(runAs(owner,`SELECT to_jsonb(s) FROM public.strat_meet_live_state s WHERE session_id=${quote(session)};`));
+  const state=lastJson(runAs(owner,`SELECT to_jsonb(s) FROM public.strat_meet_live_state s WHERE session_id=${quote(session)};`));
   assert.equal(Number(state.board_generation),2);
   assert.deepEqual(state.snapshot,[]);
 
