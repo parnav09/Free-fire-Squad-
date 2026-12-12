@@ -75,6 +75,7 @@ export function incrementStratMeetCounter(name: StratMeetCounterName, amount = 1
   const now = Date.now();
   const events = (counterEvents.get(name) ?? []).filter(event => now - event.at < 60_000);
   events.push({ at: now, amount });
+  if(events.length>1024)events.splice(0,events.length-1024);
   counterEvents.set(name, events);
 }
 
