@@ -48,6 +48,7 @@ export default function StratMeetLiveControls(props: Props) {
   const [session,setSession]=useState<StratMeetSession|null>(null);
   const lastEndedBoardIdRef=useRef("");
   const [presence,setPresence]=useState<StratMeetPresence[]>([]);
+  const presenceCountRef=useRef(1);presenceCountRef.current=Math.max(1,presence.length);
   const [connection,setConnection]=useState<"online"|"offline"|"reconnecting">("offline");
   const [notice,setNotice]=useState("");
   const [busy,setBusy]=useState(false);
@@ -539,9 +540,10 @@ export default function StratMeetLiveControls(props: Props) {
               break;
             }
             const attempts=Math.max(...batchItems.map(item=>item.attempts??0))+1;
+            incrementStratMeetCounter("operation_retry_attempts");
             pendingOperationsRef.current=pendingOperationsRef.current.map(row=>batchIds.has(row.operation.op_id)?{...row,attempts}:row);
             if(attempts>=8){
-              retryExhaustedRef.current=true;
+              retryExhaustedRef.current=true;incrementStratMeetCounter("operation_retry_exhausted");
               setNotice("Automatic retries paused after 8 attempts. Your queued edits are preserved; use Retry Sync after checking the connection.");
               break;
             }
@@ -690,6 +692,8 @@ export default function StratMeetLiveControls(props: Props) {
     },(event)=>{
       const receivedAt=performance.now();
       incrementStratMeetCounter("realtime_operation_payload_bytes",new TextEncoder().encode(JSON.stringify(event.operation)).length);
+      const confirmedSequence=confirmedProjectionRef.current?.lastSequence??0;
+      if(event.operation.operation_sequence>confirmedSequence+1)incrementStratMeetCounter("out_of_order_operation_events");
       const acceptedAt=Date.parse(event.operation.accepted_at);
       void sync().then(()=>{
         requestAnimationFrame(()=>{
