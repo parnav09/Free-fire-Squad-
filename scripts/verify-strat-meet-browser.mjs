@@ -296,17 +296,29 @@ try {
     node.dispatchEvent(new PointerEvent(args.type,{bubbles:true,cancelable:true,pointerId:args.id,pointerType:"mouse",button:args.button,buttons:args.type==="pointerup"||args.type==="pointercancel"||args.type==="lostpointercapture"?0:args.button===1?4:1,clientX:args.point.x,clientY:args.point.y,relatedTarget:args.type==="pointerout"?document.body:null}));
   },{type,id,point,button});
   const waitForCameraChange=async(previous,message)=>desktop.waitForFunction(value=>document.querySelector(".strat-map-stage")?.getAttribute("style")!==value,previous,{timeout:3000}).catch(()=>{throw new Error(message);});
+  const beforeMiddlePan=await lifecycleStage.getAttribute("style");
+  const firstPanDelta=await lifecycleStage.evaluate(node=>{
+    const matrix=new DOMMatrixReadOnly(getComputedStyle(node).transform);
+    return {x:matrix.e>0?-38:38,y:matrix.f>0?-24:24};
+  });
+  const firstPanEnd={x:lifecycleOrigin.x+firstPanDelta.x,y:lifecycleOrigin.y+firstPanDelta.y};
   await dispatchStagePointer("pointerdown",801,lifecycleOrigin);
-  await dispatchStagePointer("pointermove",801,{x:lifecycleOrigin.x+38,y:lifecycleOrigin.y+24});
-  await waitForCameraChange(rapidPointerStyle,"Middle-button pan did not move before pointer-cancel regression.");
-  await dispatchStagePointer("pointercancel",801,{x:lifecycleOrigin.x+38,y:lifecycleOrigin.y+24});
+  await dispatchStagePointer("pointermove",801,firstPanEnd);
+  await waitForCameraChange(beforeMiddlePan,"Middle-button pan did not move before pointer-cancel regression.");
+  await dispatchStagePointer("pointercancel",801,firstPanEnd);
   const afterPanCancel=await lifecycleStage.getAttribute("style");
-  await dispatchStagePointer("pointermove",801,{x:lifecycleOrigin.x+180,y:lifecycleOrigin.y+120});
+  await dispatchStagePointer("pointermove",801,{x:firstPanEnd.x+180,y:firstPanEnd.y+120});
   assert.equal(await lifecycleStage.getAttribute("style"),afterPanCancel,"A cancelled pointer must not continue moving the camera.");
-  await dispatchStagePointer("pointerdown",801,{x:lifecycleOrigin.x+8,y:lifecycleOrigin.y+8});
-  await dispatchStagePointer("pointermove",801,{x:lifecycleOrigin.x-22,y:lifecycleOrigin.y-12});
+  const reuseDelta=await lifecycleStage.evaluate(node=>{
+    const matrix=new DOMMatrixReadOnly(getComputedStyle(node).transform);
+    return {x:matrix.e>0?-30:30,y:matrix.f>0?-18:18};
+  });
+  const reuseStart={x:lifecycleOrigin.x+8,y:lifecycleOrigin.y+8};
+  const reuseEnd={x:reuseStart.x+reuseDelta.x,y:reuseStart.y+reuseDelta.y};
+  await dispatchStagePointer("pointerdown",801,reuseStart);
+  await dispatchStagePointer("pointermove",801,reuseEnd);
   await waitForCameraChange(afterPanCancel,"Reusing a pointer ID after cancellation must start from a fresh pan baseline.");
-  await dispatchStagePointer("pointerup",801,{x:lifecycleOrigin.x-22,y:lifecycleOrigin.y-12});
+  await dispatchStagePointer("pointerup",801,reuseEnd);
 
   // Space+primary pan cancellation must clear its pointer baseline.
   await desktop.mouse.move(lifecycleOrigin.x,lifecycleOrigin.y);
