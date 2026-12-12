@@ -15,7 +15,8 @@ const viewports = [
 for (const engine of engines) {
   const browser = await engine.launch({ headless: true });
   try {
-    const page = await browser.newPage({ viewport: viewports[0] });
+    const context = await browser.newContext({ viewport: viewports[0] });
+    const page = await context.newPage();
     await page.goto("http://127.0.0.1:5173/tests/strat-meet-smoke.html");
     for (const viewport of viewports) {
       await page.setViewportSize(viewport);
@@ -72,8 +73,86 @@ for (const engine of engines) {
       assert.equal(result.withinSlop, false);
       assert.equal(result.beyondSlop, true);
     }
-    await page.close();
-    process.stdout.write(engine.name() + ": Focus Marker checks passed at all eight responsive viewport sizes.\\n");
+    const peer = await context.newPage();
+    await peer.goto("http://127.0.0.1:5173/tests/strat-meet-smoke.html");
+    const setupClient = async (clientPage, actorId) => clientPage.evaluate(async ({ actorId }) => {
+      const realtime = await import("/src/lib/strat-meet/realtime.ts");
+      const ephemeral = await import("/src/lib/strat-meet/ephemeral.ts");
+      const sessionId = "browser-focus-session";
+      const bus = new BroadcastChannel("strat-meet:" + sessionId);
+      const handlers = new Map();
+      const fakeChannel = {
+        on(type, filter, callback) {
+          handlers.set(filter.event, callback);
+          return this;
+        },
+        subscribe(callback) {
+          callback("SUBSCRIBED");
+          return this;
+        },
+        async send(message) {
+          bus.postMessage({ event: message.event, payload: message.payload });
+          return "ok";
+        },
+        presenceState() { return {}; },
+        async unsubscribe() { bus.close(); return "ok"; },
+      };
+      bus.onmessage = message => handlers.get(message.data.event)?.({ payload: message.data.payload });
+      const client = { channel: () => fakeChannel };
+      window.__focusReceived = [];
+      window.__focusChannel = realtime.createStratMeetChannel(
+        client, sessionId, actorId, () => {}, () => {}, () => {}, undefined,
+        event => { window.__focusReceived = ephemeral.upsertStratMeetEphemeralEvent(window.__focusReceived, event, actorId, sessionId); },
+      );
+      window.__focusSend = event => realtime.broadcastStratMeetEphemeral(window.__focusChannel, event);
+    }, { actorId });
+    await setupClient(page, "browser-owner");
+    await setupClient(peer, "browser-viewer");
+    const event = await page.evaluate(async () => {
+      const now = Date.now();
+      const focusEvent = {
+        session_id: "browser-focus-session", event_id: "focus-event-1",
+        actor_id: "browser-owner", user_id: "browser-owner",
+        display_name: "Owner", player_number: 1, event_type: "focus",
+        x: 0.35, y: 0.65, sent_at: new Date(now).toISOString(),
+        expires_at: new Date(now + 4500).toISOString(),
+      };
+      await window.__focusSend(focusEvent);
+      return focusEvent;
+    });
+    await peer.waitForFunction(() => window.__focusReceived?.length === 1);
+    const received = await peer.evaluate(() => window.__focusReceived[0]);
+    assert.equal(received.event_id, event.event_id, engine.name() + ": peer browser must receive the app's Focus Marker broadcast");
+    assert.equal(received.x, 0.35);
+    await page.evaluate(async focusEvent => window.__focusSend(focusEvent), event);
+    await peer.waitForTimeout(50);
+    const duplicateCount = await peer.evaluate(() => window.__focusReceived.length);
+    assert.equal(duplicateCount, 1, engine.name() + ": duplicate Focus Marker delivery must not duplicate peer state");
+    const staleAndExpired = await page.evaluate(async () => {
+      const now = Date.now();
+      const stale = {
+        session_id: "browser-focus-session", event_id: "focus-event-old",
+        actor_id: "browser-owner", user_id: "browser-owner",
+        display_name: "Owner", player_number: 1, event_type: "focus",
+        x: 0.1, y: 0.1, sent_at: new Date(now - 100).toISOString(),
+        expires_at: new Date(now + 4400).toISOString(),
+      };
+      const expired = {
+        ...stale, event_id: "focus-event-expired", x: 0.05, y: 0.05,
+        sent_at: new Date(now - 5000).toISOString(),
+        expires_at: new Date(now - 500).toISOString(),
+      };
+      await window.__focusSend(stale);
+      await window.__focusSend(expired);
+      return true;
+    });
+    assert.equal(staleAndExpired, true);
+    await peer.waitForTimeout(50);
+    const retained = await peer.evaluate(() => window.__focusReceived);
+    assert.equal(retained.length, 1, engine.name() + ": stale and expired markers must not restore or replace the latest focus");
+    assert.equal(retained[0].x, 0.35);
+    await context.close();
+    process.stdout.write(engine.name() + ": Focus Marker checks passed across eight viewports and two independent browser pages.\\n");
   } finally {
     await browser.close();
   }
