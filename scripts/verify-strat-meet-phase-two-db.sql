@@ -648,6 +648,18 @@ END $verify$;
 -- Tool Access is independent of the single Presenter lease and supports multiple editors.
 SELECT set_config('request.jwt.claim.sub','10000000-0000-0000-0000-000000000001',false);
 SELECT public.strat_meet_set_tool_access(current_setting('test.selected_session_id')::uuid,'10000000-0000-0000-0000-000000000003'::uuid,true);
+-- Repeated grants are safe and do not create duplicate rows.
+SELECT public.strat_meet_set_tool_access(current_setting('test.selected_session_id')::uuid,'10000000-0000-0000-0000-000000000003'::uuid,true);
+-- A granted Presenter may use the legacy snapshot path only while the grant remains active.
+SELECT public.strat_meet_assign_presenter(current_setting('test.selected_session_id')::uuid,'10000000-0000-0000-0000-000000000003'::uuid);
+SELECT sequence_number AS tool_snapshot_sequence
+FROM public.strat_meet_live_state
+WHERE session_id=current_setting('test.selected_session_id')::uuid \gset
+SELECT set_config('request.jwt.claim.sub','10000000-0000-0000-0000-000000000003',false);
+SELECT public.strat_meet_commit_board(
+ current_setting('test.selected_session_id')::uuid,'[]'::jsonb, :'tool_snapshot_sequence'::bigint+1
+);
+SELECT set_config('request.jwt.claim.sub','10000000-0000-0000-0000-000000000001',false);
 DO $verify$
 DECLARE v_count integer;
 BEGIN
@@ -693,6 +705,16 @@ BEGIN
   RAISE EXCEPTION 'revoked editor object preview broadcast was unexpectedly accepted';
 EXCEPTION WHEN insufficient_privilege THEN NULL;
 END $verify$;
+DO $revoked_snapshot$
+DECLARE v_next_sequence bigint;
+BEGIN
+  SELECT sequence_number+1 INTO v_next_sequence
+  FROM public.strat_meet_live_state
+  WHERE session_id=current_setting('test.selected_session_id')::uuid;
+  PERFORM public.strat_meet_commit_board(current_setting('test.selected_session_id')::uuid,'[]'::jsonb,v_next_sequence);
+  RAISE EXCEPTION 'revoked Presenter unexpectedly committed a stale legacy snapshot';
+EXCEPTION WHEN insufficient_privilege THEN NULL;
+END $revoked_snapshot$;
 DO $verify$
 BEGIN
   IF public.strat_meet_can_edit_board(current_setting('test.selected_session_id')::uuid) THEN
@@ -708,10 +730,35 @@ BEGIN
 EXCEPTION WHEN insufficient_privilege THEN NULL;
 END $verify$;
 SELECT set_config('request.jwt.claim.sub','10000000-0000-0000-0000-000000000002',false);
+-- Assigned IGL independently has Tool Access administration authority.
+SELECT public.strat_meet_set_tool_access(current_setting('test.selected_session_id')::uuid,'10000000-0000-0000-0000-000000000003'::uuid,true);
 DO $verify$
 BEGIN
   IF NOT public.strat_meet_can_edit_board(current_setting('test.selected_session_id')::uuid) THEN
-    RAISE EXCEPTION 'Assigned IGL lost permanent board edit access after revocation';
+    RAISE EXCEPTION 'Assigned IGL lost permanent board edit access after Owner revocation';
+  END IF;
+END $verify$;
+SELECT set_config('request.jwt.claim.sub','10000000-0000-0000-0000-000000000003',false);
+DO $verify$
+BEGIN
+  IF NOT public.strat_meet_can_edit_board(current_setting('test.selected_session_id')::uuid) THEN
+    RAISE EXCEPTION 'Assigned IGL grant did not restore the additional player's edit access';
+  END IF;
+END $verify$;
+SELECT set_config('request.jwt.claim.sub','10000000-0000-0000-0000-000000000002',false);
+SELECT public.strat_meet_set_tool_access(current_setting('test.selected_session_id')::uuid,'10000000-0000-0000-0000-000000000003'::uuid,false);
+SELECT set_config('request.jwt.claim.sub','10000000-0000-0000-0000-000000000003',false);
+DO $verify$
+BEGIN
+  IF public.strat_meet_can_edit_board(current_setting('test.selected_session_id')::uuid) THEN
+    RAISE EXCEPTION 'Assigned IGL revocation did not remove additional player edit access';
+  END IF;
+END $verify$;
+SELECT set_config('request.jwt.claim.sub','10000000-0000-0000-0000-000000000001',false);
+DO $verify$
+BEGIN
+  IF NOT public.strat_meet_can_edit_board(current_setting('test.selected_session_id')::uuid) THEN
+    RAISE EXCEPTION 'Owner lost permanent board edit authority after IGL revocation';
   END IF;
 END $verify$;
 
