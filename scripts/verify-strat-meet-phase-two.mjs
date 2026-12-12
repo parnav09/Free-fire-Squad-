@@ -305,6 +305,8 @@ test("Session 1 Tool Access refreshes every connected controller and revalidates
   assert.match(database, /Assigned IGL grant did not authorize the player/);
   assert.match(database, /Previous IGL retained authority after reassignment/);
   assert.match(database, /Inactive team member retained Tool Access/);
+  assert.match(database, /Inactive assigned IGL retained permanent edit authority/);
+  assert.match(database, /Reactivated configured IGL did not regain assigned IGL authority/);
   assert.match(concurrency, /Concurrent Owner\/IGL grants produced an inconsistent permission set/);
   assert.match(concurrency, /Concurrent revocations left an inconsistent permission row/);
 });
