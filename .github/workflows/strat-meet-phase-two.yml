@@ -125,5 +125,5 @@ jobs:
           exit 1
       - name: Phase 1 browser and responsive regression
         run: node scripts/verify-strat-meet-browser.mjs
-      - name: SIMULATED two-browser operation replay and offline recovery (in-memory journal; not live Supabase)
+      - name: PostgreSQL-backed two-browser operation replay, reconnect and Owner Clear integration
         run: npm run test:strat-meet-operation-multiclient
