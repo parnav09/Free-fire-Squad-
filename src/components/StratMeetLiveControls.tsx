@@ -103,6 +103,7 @@ export default function StratMeetLiveControls(props: Props) {
   const suppressAnnotationEffectRef=useRef(false);
   const operationSyncBusyRef=useRef(false);
   const operationRetryTimerRef=useRef<number|undefined>(undefined);
+  const retryExhaustedRef=useRef(false);
   const operationDebounceTimerRef=useRef<number|undefined>(undefined);
   const clientIdRef=useRef("");
   const clientSequenceRef=useRef(0);
@@ -463,7 +464,7 @@ export default function StratMeetLiveControls(props: Props) {
       }finally{syncing=false;}
     };
     const drain=async()=>{
-      if(operationSyncBusyRef.current||disposed||!hydratedOnce||!confirmedProjectionRef.current||!boardEditAllowedRef.current||operationConflictRef.current)return;
+      if(operationSyncBusyRef.current||disposed||!hydratedOnce||!confirmedProjectionRef.current||!boardEditAllowedRef.current||operationConflictRef.current||retryExhaustedRef.current)return;
       operationSyncBusyRef.current=true;
       try{
         while(pendingOperationsRef.current.length&&!disposed&&boardEditAllowedRef.current&&!operationConflictRef.current){
@@ -532,6 +533,11 @@ export default function StratMeetLiveControls(props: Props) {
             }
             const attempts=Math.max(...batchItems.map(item=>item.attempts??0))+1;
             pendingOperationsRef.current=pendingOperationsRef.current.map(row=>batchIds.has(row.operation.op_id)?{...row,attempts}:row);
+            if(attempts>=8){
+              retryExhaustedRef.current=true;
+              setNotice("Automatic retries paused after 8 attempts. Your queued edits are preserved; use Retry Sync after checking the connection.");
+              break;
+            }
             setNotice("Operation batch retry scheduled. Local edits remain queued.");
             operationRetryTimerRef.current=window.setTimeout(()=>void drain(),retryDelayMs(attempts));break;
           }
@@ -648,6 +654,8 @@ export default function StratMeetLiveControls(props: Props) {
         setEphemeralEvents(current=>current.filter(event=>event.event_type!=="cursor"));
       }
       if(status==="online"){
+        retryExhaustedRef.current=false;
+        pendingOperationsRef.current=pendingOperationsRef.current.map(item=>({...item,attempts:0}));
         setOfflineDraftAllowed(false);setOperationReady(false);
         if(hasConnectedOnceRef.current&&reconnectStartedAtRef.current!==null){
           recordStratMeetMetric("realtime_reconnect_ms",performance.now()-reconnectStartedAtRef.current);
@@ -1128,6 +1136,6 @@ export default function StratMeetLiveControls(props: Props) {
       {presence.map(p=><span key={p.user_id} title={p.display_name} className="strat-live-avatar">{(p.display_name||"P").slice(0,1).toUpperCase()}</span>)}
     </div>}
     {notice&&<p className="strat-live-notice" role="status">{notice}</p>}
-    {session&&(canEditBoard&&queuedSnapshotRef.current&&!operationReady||canEditBoard&&operationReady||canEditBoard&&operationConflict&&pendingOperationCount>0||operationReady&&pendingOperationCount>0||!canEditBoard&&(pendingOperationCount>0||!!queuedSnapshotRef.current))&&<div className="strat-live-utility-actions" aria-label="Board recovery and history controls">{canEditBoard&&queuedSnapshotRef.current&&!operationReady&&<button type="button" className="strat-live-retry" disabled={busy} onClick={()=>void flushSnapshot()}>Retry Sync</button>}{canEditBoard&&operationReady&&<><button type="button" className="strat-live-history-button" disabled={!historyStatus.can_undo||pendingOperationCount>0||busy} onClick={()=>historyActionRef.current?.undo()}>Undo</button><button type="button" className="strat-live-history-button" disabled={!historyStatus.can_redo||pendingOperationCount>0||busy} onClick={()=>historyActionRef.current?.redo()}>Redo</button></>}{boardEditAllowed&&connection==="online"&&operationConflict&&(pendingOperationCount>0||!!queuedSnapshotRef.current)&&<button type="button" className="strat-live-retry" disabled={busy} onClick={()=>void rebaseLocalEdits()}>Rebase Safe Edits</button>}{canEditBoard&&connection!=="online"&&pendingOperationCount>0&&<span className="strat-live-pending" role="status">{pendingOperationCount} offline edits · saved for recovery, not synced</span>}{!canEditBoard&&pendingOperationCount>0&&<span className="strat-live-pending" role="status">{pendingOperationCount} unsynced local edits · not on shared board</span>}{!canEditBoard&&queuedSnapshotRef.current&&<span className="strat-live-pending" role="status">Unsent local edits · saved for recovery, not synced</span>}{operationReady&&pendingOperationCount>0&&<span className="strat-live-pending" role="status">{pendingOperationCount} pending board edits</span>}</div>}
+    {session&&(canEditBoard&&queuedSnapshotRef.current&&!operationReady||canEditBoard&&operationReady||canEditBoard&&operationConflict&&pendingOperationCount>0||operationReady&&pendingOperationCount>0||!canEditBoard&&(pendingOperationCount>0||!!queuedSnapshotRef.current))&&<div className="strat-live-utility-actions" aria-label="Board recovery and history controls">{canEditBoard&&queuedSnapshotRef.current&&!operationReady&&<button type="button" className="strat-live-retry" disabled={busy} onClick={()=>void flushSnapshot()}>Retry Sync</button>}{canEditBoard&&operationReady&&<><button type="button" className="strat-live-history-button" disabled={!historyStatus.can_undo||pendingOperationCount>0||busy} onClick={()=>historyActionRef.current?.undo()}>Undo</button><button type="button" className="strat-live-history-button" disabled={!historyStatus.can_redo||pendingOperationCount>0||busy} onClick={()=>historyActionRef.current?.redo()}>Redo</button></>}{boardEditAllowed&&connection==="online"&&operationConflict&&(pendingOperationCount>0||!!queuedSnapshotRef.current)&&<button type="button" className="strat-live-retry" disabled={busy} onClick={()=>void rebaseLocalEdits()}>Rebase Safe Edits</button>}{canEditBoard&&connection!=="online"&&pendingOperationCount>0&&<span className="strat-live-pending" role="status">{pendingOperationCount} offline edits · saved for recovery, not synced</span>}{!canEditBoard&&pendingOperationCount>0&&<span className="strat-live-pending" role="status">{pendingOperationCount} unsynced local edits · not on shared board</span>}{!canEditBoard&&queuedSnapshotRef.current&&<span className="strat-live-pending" role="status">Unsent local edits · saved for recovery, not synced</span>}{operationReady&&pendingOperationCount>0&&<><span className="strat-live-pending" role="status">{pendingOperationCount} pending board edits</span>{connection==="online"&&<button type="button" className="strat-live-retry" disabled={busy} onClick={()=>{retryExhaustedRef.current=false;pendingOperationsRef.current=pendingOperationsRef.current.map(item=>({...item,attempts:0}));try{writePendingOperationQueue(window.localStorage,operationStorageKey,pendingOperationsRef.current);}catch{}void drainPendingRef.current();}}>Retry Sync</button>}</>}</div>}
   </section>;
 }
