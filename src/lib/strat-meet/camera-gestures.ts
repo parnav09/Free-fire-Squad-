@@ -38,3 +38,32 @@ export function createStratMeetPinchBaseline(
     originY: mapOrigin.y,
   };
 }
+
+
+export type StratMeetPointerInputMode = "primary" | "pan" | "context" | "ignore";
+
+/** Classify pointer-down exactly once so one physical input has one gesture owner. */
+export function classifyStratMeetPointerInput(input: {
+  pointerType: string; button: number; spaceKey: boolean;
+}): StratMeetPointerInputMode {
+  if (input.pointerType === "mouse") {
+    if (input.button === 2) return "context";
+    if (input.button === 1 || (input.button === 0 && input.spaceKey)) return "pan";
+    if (input.button === 0) return "primary";
+    return "ignore";
+  }
+  return input.button === 0 ? "primary" : "ignore";
+}
+
+/** Convert WheelEvent deltas to CSS pixels across DOM_DELTA_PIXEL/LINE/PAGE. */
+export function normalizeStratMeetWheelDelta(deltaX:number,deltaY:number,deltaMode:number,viewportHeight:number):{x:number;y:number} {
+  if (!Number.isFinite(deltaX) || !Number.isFinite(deltaY)) return {x:0,y:0};
+  const unit=deltaMode===1?16:deltaMode===2?Math.max(1,viewportHeight):1;
+  return {x:deltaX*unit,y:deltaY*unit};
+}
+
+/** Bound a single high-magnitude sample; subsequent trackpad samples stay smooth. */
+export function getStratMeetWheelZoomFactor(deltaY:number):number {
+  if(!Number.isFinite(deltaY))return 1;
+  return Math.exp(-Math.max(-240,Math.min(240,deltaY))*0.0015);
+}
