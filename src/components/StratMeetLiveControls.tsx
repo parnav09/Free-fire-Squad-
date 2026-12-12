@@ -370,7 +370,12 @@ export default function StratMeetLiveControls(props: Props) {
         if(!rows.length)break;
         incrementStratMeetCounter("operation_replay_rows",rows.length);
         const replay=replayBoardOperations(current,rows as BoardOperation[]);
-        if(replay.status==="gap"||replay.ignored>0)incrementStratMeetCounter("duplicate_or_gap_events");
+        if(replay.status==="gap")incrementStratMeetCounter("duplicate_or_gap_events");
+        if(replay.ignored>0){
+          incrementStratMeetCounter("duplicate_or_gap_events");
+          // Already-accepted or duplicate journal rows are intentionally excluded from replay.
+          incrementStratMeetCounter("dropped_operations",replay.ignored);
+        }
         if(replay.status==="generation_mismatch"||replay.status==="revision_conflict")throw new Error(replay.status);
         if(!replay.applied)throw new Error("operation_sequence_gap");
         current=replay.projection;
