@@ -208,6 +208,24 @@ try {
   assert.ok(Math.abs(Math.hypot(afterSingleTouchCamera.x-beforeSingleTouchCamera.x,afterSingleTouchCamera.y-beforeSingleTouchCamera.y)-20)<4,"A surviving touch must continue from a fresh baseline without a camera jump.");
   await pinchSession.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [touch(43,pinchCenterX+300)] });
 
+  // Losing capture from one pinch contact must rebase the remaining touch into
+  // a single-pointer pan without retaining the old pinch baseline.
+  await pinchSession.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [touch(61,pinchCenterX-50),touch(62,pinchCenterX+50)] });
+  await pinchSession.send("Input.dispatchTouchEvent", { type: "touchMove", touchPoints: [touch(61,pinchCenterX-78),touch(62,pinchCenterX+78)] });
+  const capturePointerIds=await pinchStage.evaluate(node=>(node.__pinchTrace??[]).filter(event=>event.type==="pointerdown").slice(-2).map(event=>event.id));
+  assert.equal(capturePointerIds.length,2,"The active pinch must expose both browser pointer IDs.");
+  const beforePinchCaptureLoss=await pinchStage.evaluate(node=>{const m=new DOMMatrixReadOnly(getComputedStyle(node).transform);return{x:m.e,y:m.f,zoom:m.a};});
+  await pinchStage.evaluate((node,pointerId)=>node.dispatchEvent(new PointerEvent("lostpointercapture",{bubbles:true,cancelable:false,pointerId,pointerType:"touch",button:0,buttons:0})),capturePointerIds[0]);
+  await pinchSession.send("Input.dispatchTouchEvent", { type: "touchMove", touchPoints: [touch(62,pinchCenterX+98)] });
+  await desktop.waitForFunction(({x,y})=>{
+    const node=document.querySelector(".strat-map-stage"),m=new DOMMatrixReadOnly(getComputedStyle(node).transform);
+    return Math.abs(m.e-x)>8||Math.abs(m.f-y)>8;
+  },{x:beforePinchCaptureLoss.x,y:beforePinchCaptureLoss.y});
+  const afterPinchCaptureLoss=await pinchStage.evaluate(node=>{const m=new DOMMatrixReadOnly(getComputedStyle(node).transform);return{x:m.e,y:m.f,zoom:m.a};});
+  assert.ok(Math.abs(afterPinchCaptureLoss.zoom-beforePinchCaptureLoss.zoom)<.02,"Lost capture during pinch must not leave a stale pinch scale baseline.");
+  assert.ok(Math.abs(Math.hypot(afterPinchCaptureLoss.x-beforePinchCaptureLoss.x,afterPinchCaptureLoss.y-beforePinchCaptureLoss.y)-20)<4,"The remaining touch must continue with a fresh pan baseline after lost capture.");
+  await pinchSession.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [touch(62,pinchCenterX+98)] });
+
   // Cancel an active pinch, then reuse both pointer IDs for a fresh pinch.
   const beforePinchCancelZoom=Number((await desktop.locator(".strat-canvas-toolbar strong").textContent()).replace("%",""))/100;
   await pinchSession.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [touch(51,pinchCenterX-48),touch(52,pinchCenterX+48)] });
