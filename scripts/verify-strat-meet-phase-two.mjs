@@ -331,6 +331,7 @@ test("Session 1 Tool Access refreshes every connected controller and revalidates
   assert.match(live, /Offline edits are preserved for recovery\. Review and rebase them deliberately/);
   assert.match(live, /const previouslyAuthorized=boardEditAllowedRef\.current/);
   assert.match(live, /requiresManualRecovery:false/);
+  assert.match(live, /if\(!boardEditAllowedRef\.current\|\|connectionRef\.current!==\"online\"\)\{setNotice\(\"Reconnect and verify current Tool Access before rebasing recovered work\./);
   assert.match(live, /operationConflict&&\(pendingOperationCount>0\|\|!!queuedSnapshotRef\.current\)/);
   assert.match(boardToolAccess, /\[tool,map\?\.id,screen,canEditCanvas,cancelPointerGestures\]/);
   const boardDrag=await read("../src/components/StratMeet.tsx");
