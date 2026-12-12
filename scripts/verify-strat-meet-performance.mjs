@@ -88,9 +88,11 @@ test("reproducible synthetic collaboration workload benchmarks", () => {
   const repeated=measure("repeated same-object serialized updates",()=>replayBoardOperations(projectionFromSnapshot([{id:"same",label:"base"}],0,1,{same:0}),sameObjectOps));
   assert.equal(repeated.result.status,"complete");
   scenarios.push({...repeated,name:repeated.name,operation_count:sameObjectOps.length,payload_bytes:Buffer.byteLength(JSON.stringify(sameObjectOps)),synthetic_database_writes:sameObjectOps.length});
-  const burst=measure("duplicate realtime burst",()=>replayBoardOperations(projectionFromSnapshot([{id:"burst",label:"base"}],0,1,{burst:0}),[sameObjectOps[0],sameObjectOps[0],sameObjectOps[0]]));
+  const burstOperation={...sameObjectOps[0],operation_sequence:1,op_id:"burst-op",object_id:"burst",object_revision:1};
+  const burstEvents=[burstOperation,burstOperation,burstOperation];
+  const burst=measure("duplicate realtime burst",()=>replayBoardOperations(projectionFromSnapshot([{id:"burst",label:"base"}],0,1,{burst:0}),burstEvents));
   assert.equal(burst.result.status,"complete");assert.equal(burst.result.ignored,2);
-  scenarios.push({...burst,name:burst.name,operation_count:3,payload_bytes:Buffer.byteLength(JSON.stringify([sameObjectOps[0],sameObjectOps[0],sameObjectOps[0]])),synthetic_database_writes:1});
+  scenarios.push({...burst,name:burst.name,operation_count:3,payload_bytes:Buffer.byteLength(JSON.stringify(burstEvents)),synthetic_database_writes:1});
   const missing=measure("missing event journal catch-up",()=>replayBoardOperations(projectionFromSnapshot([{id:"same",label:"base"}],0,1,{same:0}),[sameObjectOps[1],sameObjectOps[2]]));
   assert.equal(missing.result.status,"gap");
   const catchup=measure("journal catch-up after missing event",()=>replayBoardOperations(projectionFromSnapshot([{id:"same",label:"base"}],0,1,{same:0}),sameObjectOps.slice(0,3)));
