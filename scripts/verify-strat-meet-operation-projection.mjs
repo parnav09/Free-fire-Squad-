@@ -160,6 +160,35 @@ test("three-way rebase detects delete-versus-update and create collisions",()=>{
  assert.ok(collision.conflicts.includes("new:create-collision"));
 });
 
+test("three-way rebase detects local update versus remote delete",()=>{
+ const result=rebaseBoardObjects([{id:"a",label:"Base"}],[{id:"a",label:"Local update"}],[]);
+ assert.ok(result.conflicts.includes("a:update-vs-delete"));
+ assert.deepEqual(result.objects,[],"The confirmed remote deletion must remain authoritative on conflict.");
+});
+
+test("three-way rebase rejects incompatible concurrent reorder operations",()=>{
+ const base=[{id:"a"},{id:"b"},{id:"c"}];
+ const local=[{id:"b"},{id:"a"},{id:"c"}];
+ const remote=[{id:"a"},{id:"c"},{id:"b"}];
+ const result=rebaseBoardObjects(base,local,remote);
+ assert.ok(result.conflicts.includes("board:order"));
+ assert.deepEqual(result.objects,remote,"A reorder conflict must preserve the confirmed remote order.");
+});
+
+test("three-way rebase preserves independent property removal but rejects removal versus remote edit",()=>{
+ const base=[{id:"a",label:"Base",obsolete:"old",stable:"same"}];
+ const local=[{id:"a",label:"Base",stable:"same"}];
+ const remote=[{id:"a",label:"Remote label",obsolete:"old",stable:"same",remoteOnly:"kept"}];
+ const merged=rebaseBoardObjects(base,local,remote);
+ assert.deepEqual(merged.conflicts,[]);
+ assert.deepEqual(merged.objects[0],{id:"a",label:"Remote label",stable:"same",remoteOnly:"kept"});
+
+ const conflict=rebaseBoardObjects(base,local,[{id:"a",label:"Base",obsolete:"remote edit",stable:"same"}]);
+ assert.ok(conflict.conflicts.includes("a:obsolete"));
+ assert.deepEqual(conflict.objects,[{id:"a",label:"Base",obsolete:"remote edit",stable:"same"}],
+  "An explicit local property removal must not overwrite a concurrent remote field edit.");
+});
+
 test("diff metadata captures reversible before-state for create, delete, update and reorder",()=>{
  const before=[{id:"a",kind:"pin",label:"A",x:.1},{id:"b",kind:"pin",label:"B",x:.2}];
  const after=[{id:"b",kind:"pin",label:"B2",x:.3},{id:"c",kind:"pin",label:"C",x:.4}];
