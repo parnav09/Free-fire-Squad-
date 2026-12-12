@@ -130,7 +130,6 @@ test("Presenter selection, live-viewer locking, camera following and QA map work
 test("object drags use transient previews and persist only after gesture completion", async () => {
   const board = await read("../src/components/StratMeet.tsx");
   const live = await read("../src/components/StratMeetLiveControls.tsx");
-  const board = await read("../src/components/StratMeet.tsx");
   const realtime = await read("../src/lib/strat-meet/realtime.ts");
   assert.ok(board.includes('event_type:"object-preview"'));
   assert.ok(board.includes("boardGestureActive={boardGestureActive}"));
@@ -278,6 +277,7 @@ test("focus gesture lifecycle cancels pending presses on tool changes, orientati
 
 test("Session 1 Tool Access refreshes every connected controller and revalidates on reconnect", async () => {
   const live = await read("../src/components/StratMeetLiveControls.tsx");
+  const board = await read("../src/components/StratMeet.tsx");
   const migration = await read("../supabase/migrations/20261212014000_strat_meet_snapshot_permission_guard.sql");
   const idempotentMigration = await read("../supabase/migrations/20261212015000_strat_meet_idempotent_tool_access.sql");
   const authMigration = await read("../supabase/migrations/20261212016000_strat_meet_tool_access_list_auth_guard.sql");
