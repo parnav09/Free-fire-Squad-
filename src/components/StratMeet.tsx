@@ -452,6 +452,35 @@ export default function StratMeet({ teamId, userId, members, canEdit, isOwner, a
     eraserPointerRef.current=null;eraserPointsRef.current=[];
     vertexDragRef.current=null;transformDragRef.current=null;dragRef.current=null;setDrag(null);setBoardGestureActive(false);
   },[cancelFocusPress]);
+  useEffect(()=>{
+    const viewport=viewportRef.current,stage=stageRef.current;
+    if(!viewport||!stage||typeof ResizeObserver==="undefined")return;
+    let previous:{viewportWidth:number;viewportHeight:number;stageWidth:number;stageHeight:number}|null=null;
+    const observer=new ResizeObserver(()=>{
+      const current={viewportWidth:viewport.clientWidth,viewportHeight:viewport.clientHeight,stageWidth:stage.clientWidth,stageHeight:stage.clientHeight};
+      if(previous&&pointersRef.current.size>0&&(
+        Math.abs(current.viewportWidth-previous.viewportWidth)>.5||
+        Math.abs(current.viewportHeight-previous.viewportHeight)>.5||
+        Math.abs(current.stageWidth-previous.stageWidth)>.5||
+        Math.abs(current.stageHeight-previous.stageHeight)>.5
+      ))cancelPointerGestures();
+      previous=current;
+    });
+    observer.observe(viewport);observer.observe(stage);
+    return()=>observer.disconnect();
+  },[cancelPointerGestures,map?.id,screen]);
+  useEffect(()=>()=> {
+    // Unmount cleanup is ref-only: never schedule React state updates while the
+    // workspace is being removed. Browser removal releases native pointer capture.
+    gestureEpochRef.current+=1;
+    pointersRef.current.clear();gestureEpochByPointerRef.current.clear();
+    panRef.current=null;pinchRef.current=null;touchTapRef.current=null;
+    drawPointerRef.current=null;drawPointsRef.current=[];
+    eraserPointerRef.current=null;eraserPointsRef.current=[];
+    selectionBoxRef.current=null;vertexDragRef.current=null;transformDragRef.current=null;dragRef.current=null;
+    if(focusPressTimerRef.current!==undefined)window.clearTimeout(focusPressTimerRef.current);
+    focusPressTimerRef.current=undefined;focusPressStartRef.current=null;
+  },[]);
   useEffect(()=>{cancelPointerGestures();setContextMenu(null);},[tool,cancelPointerGestures]);
   const stageRef = useRef<HTMLDivElement>(null);
   const imageRef = useRef<HTMLImageElement>(null);
