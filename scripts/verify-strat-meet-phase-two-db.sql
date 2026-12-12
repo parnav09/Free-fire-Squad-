@@ -967,9 +967,6 @@ BEGIN
  RAISE EXCEPTION 'Departed member operation replay was unexpectedly accepted';
 EXCEPTION WHEN insufficient_privilege THEN NULL;
 END $departed_member$;
-SELECT set_config('request.jwt.claim.sub','10000000-0000-0000-0000-000000000001',false);
-SELECT set_config('request.jwt.claim.sub','10000000-0000-0000-0000-000000000001',false);
-SELECT public.strat_meet_set_tool_access(current_setting('test.selected_session_id')::uuid,'10000000-0000-0000-0000-000000000005'::uuid,false);
 SELECT set_config('request.jwt.claim.sub','10000000-0000-0000-0000-000000000002',false);
 
 -- Shared focus stores normalized map-space regions with its own sequence, separate from camera and operations.
