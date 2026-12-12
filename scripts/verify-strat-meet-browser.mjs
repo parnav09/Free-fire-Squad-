@@ -194,6 +194,17 @@ try {
   assert.ok(Math.abs(boundedCamera.x)<=boundedCamera.maxX+1&&Math.abs(boundedCamera.y)<=boundedCamera.maxY+1,"Repeated pan must never fling the map beyond its clamped bounds.");
   await desktop.locator(".strat-canvas-toolbar button").filter({ hasText: "Fit" }).click();
 
+  const rapidPointerStage=desktop.locator(".strat-map-stage");
+  const rapidPointerBounds=await rapidPointerStage.boundingBox();
+  assert.ok(rapidPointerBounds);
+  const rapidPointerStyle=await rapidPointerStage.getAttribute("style");
+  for(let index=0;index<5;index++){
+    await desktop.mouse.move(rapidPointerBounds.x+rapidPointerBounds.width/2,rapidPointerBounds.y+rapidPointerBounds.height/2);
+    await desktop.mouse.down();
+    await desktop.mouse.up();
+  }
+  assert.equal(await rapidPointerStage.getAttribute("style"),rapidPointerStyle,"Rapid down/up sequences must not leave stale pan state or shift the camera.");
+
   const stageBox = await desktop.locator(".strat-map-stage").boundingBox();
   assert.ok(stageBox);
   await desktop.mouse.move(stageBox.x + stageBox.width / 2, stageBox.y + stageBox.height / 2);
