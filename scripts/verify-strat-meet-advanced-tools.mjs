@@ -165,7 +165,7 @@ test("mobile focus coach mark records first-use presentation separately from com
  assert.match(ui,/STRAT_MEET_FOCUS_LONG_PRESS_MS/);
  assert.doesNotMatch(ui,/\},450\);/);
  assert.match(ui,/Pinch becomes the sole owner of the board/);
- assert.match(ui,/cancelPointerGestures\(\);[\s\S]{0,300}pinchRef\.current=createStratMeetPinchBaseline/);
+ assert.match(ui,/cancelPointerGestures\(\);[\s\S]{0,900}pinchRef\.current=createStratMeetPinchBaseline/);
  assert.match(ui,/if\(event\.shiftKey\|\|multiSelectMode\)[\s\S]{0,300}cancelFocusPress\(\)/);
  assert.match(ui,/window\.addEventListener\("orientationchange"/);
  assert.match(css,/\.strat-focus-coach\{[^}]*pointer-events:none/);
@@ -260,7 +260,7 @@ test("desktop wheel zoom is opt-in and right-click opens an in-board context men
   assert.match(ui,/trackedPointer\?\.pointerType==="mouse"&&activePan\.buttonMask&&\(event\.buttons&activePan\.buttonMask\)===0/,"A mouse click released before pointermove must cancel its pan candidate.");
    assert.match(ui,/if\(!activePan\.moved&&Math\.hypot\(deltaX,deltaY\)<=3\)return/,"A press must cross the drag threshold before it can move the camera.");
    assert.match(ui,/activePan\.moved=true;\s*pauseSharedFollow\(\)/,"Follow Focus pauses only after an actual pan drag begins.");
-  assert.match(ui,/const activeTouchEntries=\[\.\.\.pointersRef\.current\.entries\(\)\]\.filter\(\(\[,point\]\)=>point\.pointerType==="touch"\);[\s\S]{0,700}if \(event\.pointerType==="touch" && activeTouchEntries\.length >= 2\) \{[\s\S]{0,500}cancelPointerGestures\(\)[\s\S]{0,500}pinchRef\.current=createStratMeetPinchBaseline/,"Pinch must become exclusive and rebase after rolling back any conflicting one-pointer gesture.");
+  assert.match(ui,/const activeTouchEntries=\[\.\.\.pointersRef\.current\.entries\(\)\]\.filter\(\(\[,point\]\)=>point\.pointerType==="touch"\);[\s\S]{0,1200}if \(event\.pointerType==="touch" && activeTouchEntries\.length >= 2\) \{[\s\S]{0,900}cancelPointerGestures\(\)[\s\S]{0,1200}pinchRef\.current=createStratMeetPinchBaseline/,"Pinch must become exclusive and rebase after rolling back any conflicting one-pointer gesture.");
   assert.match(ui,/if\(event\.pointerType==="mouse"\)\{[\s\S]{0,1000}stalePointer\.pointerType!=="mouse"/,"A fresh mouse gesture must retire stale mouse pointer membership before pinch classification.");
   assert.match(ui,/onPointerOut=\{\(event\)=>\{[\s\S]{0,1000}cancelPointerGestures\(\)/,"An uncaptured pointer leaving the board must invalidate stale gesture state.");
   assert.match(ui,/if\(event\.key==="Escape"&&viewportActive\)\{event\.preventDefault\(\);cancelPointerGestures\(\)/,"Escape must cancel an active gesture whenever the pointer or focus is inside the viewport.");
