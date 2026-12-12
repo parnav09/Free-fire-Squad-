@@ -328,6 +328,21 @@ try {
   await dispatchStagePointer("pointermove",804,{x:lifecycleOrigin.x-22,y:lifecycleOrigin.y-12});
   await waitForCameraChange(afterResizeCamera,"A gesture after resize must use refreshed viewport geometry.");
   await dispatchStagePointer("pointerup",804,{x:lifecycleOrigin.x-22,y:lifecycleOrigin.y-12});
+
+  // A late image-load event must invalidate active pointer state and retain a
+  // centered/clamped camera; the next pointer sequence starts from that camera.
+  await dispatchStagePointer("pointerdown",806,lifecycleOrigin);
+  await dispatchStagePointer("pointermove",806,{x:lifecycleOrigin.x+24,y:lifecycleOrigin.y+16});
+  const beforeLateImageLoad=await lifecycleStage.getAttribute("style");
+  await waitForCameraChange(afterResizeCamera,"Image-load regression did not establish an active pan.");
+  await desktop.locator('img[alt="Solara original full map"]').evaluate(node=>node.dispatchEvent(new Event("load")));
+  const afterLateImageLoad=await lifecycleStage.getAttribute("style");
+  await dispatchStagePointer("pointermove",806,{x:lifecycleOrigin.x+180,y:lifecycleOrigin.y+120});
+  assert.equal(await lifecycleStage.getAttribute("style"),afterLateImageLoad,"Map image completion must invalidate the old pointer baseline.");
+  await dispatchStagePointer("pointerdown",806,{x:lifecycleOrigin.x+5,y:lifecycleOrigin.y+5});
+  await dispatchStagePointer("pointermove",806,{x:lifecycleOrigin.x-22,y:lifecycleOrigin.y-12});
+  await waitForCameraChange(afterLateImageLoad,"A new gesture after image load must start from the refreshed camera.");
+  await dispatchStagePointer("pointerup",806,{x:lifecycleOrigin.x-22,y:lifecycleOrigin.y-12});
   await desktop.setViewportSize({width:1440,height:900});
 
   const stageBox = await desktop.locator(".strat-map-stage").boundingBox();
