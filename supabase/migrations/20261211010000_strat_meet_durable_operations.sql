@@ -168,23 +168,32 @@ begin
         ))
         or (p_payload ? 'locked' and jsonb_typeof(p_payload->'locked')<>'boolean')
         or (p_payload ? 'opacity' and (jsonb_typeof(p_payload->'opacity')<>'number' or (p_payload->>'opacity')::numeric not between 0 and 1))
-        or (p_payload ? 'width' and (jsonb_typeof(p_payload->'width')<>'number' or (p_payload->>'width')::numeric<=0 or (p_payload->>'width')::numeric>1))
+        or (p_payload ? 'width' and (jsonb_typeof(p_payload->'width')<>'number' or (p_payload->>'width')::numeric<=0 or (p_payload->>'width')::numeric>40))
         or (p_payload ? 'rotation' and (jsonb_typeof(p_payload->'rotation')<>'number' or (p_payload->>'rotation')::numeric not between -360 and 360))
-        or (p_payload ? 'size' and (jsonb_typeof(p_payload->'size')<>'number' or (p_payload->>'size')::numeric<=0 or (p_payload->>'size')::numeric>1))
+        or (p_payload ? 'size' and (jsonb_typeof(p_payload->'size')<>'number' or (p_payload->>'size')::numeric<=0 or (p_payload->>'size')::numeric>4))
         or (p_payload ? 'fontSize' and (jsonb_typeof(p_payload->'fontSize')<>'number' or (p_payload->>'fontSize')::numeric not between 4 and 120))
         or (p_payload ? 'layerOrder' and (jsonb_typeof(p_payload->'layerOrder')<>'number' or (p_payload->>'layerOrder')::numeric<>trunc((p_payload->>'layerOrder')::numeric)))
         or (p_payload->>'kind'='image' and not ((p_payload ? 'imageData' and jsonb_typeof(p_payload->'imageData')='string') or (p_payload ? 'asset_path' and jsonb_typeof(p_payload->'asset_path')='string')))
        or (p_payload ? 'imageData' and (jsonb_typeof(p_payload->'imageData') not in ('string','null') or (jsonb_typeof(p_payload->'imageData')='string' and length(p_payload->>'imageData') > 480000)))
        or (p_payload ? 'imageAlt' and (jsonb_typeof(p_payload->'imageAlt') not in ('string','null') or (jsonb_typeof(p_payload->'imageAlt')='string' and length(p_payload->>'imageAlt') > 100)))
        or (p_payload ? 'asset_path' and (jsonb_typeof(p_payload->'asset_path')<>'string' or length(p_payload->>'asset_path')>200 or p_payload->>'asset_path' not like 'strat-meet/'||p_session_id::text||'/'||auth.uid()::text||'/%'))
-       or (p_payload ? 'visible' and jsonb_typeof(p_payload->'visible') <> 'boolean')
+       or (p_payload ? 'arrowhead' and jsonb_typeof(p_payload->'arrowhead')<>'boolean')
+        or (p_payload ? 'flipX' and jsonb_typeof(p_payload->'flipX')<>'boolean')
+        or (p_payload ? 'flipY' and jsonb_typeof(p_payload->'flipY')<>'boolean')
+        or (p_payload ? 'aspectRatioLocked' and jsonb_typeof(p_payload->'aspectRatioLocked')<>'boolean')
+        or (p_payload ? 'cropZoom' and (jsonb_typeof(p_payload->'cropZoom')<>'number' or (p_payload->>'cropZoom')::numeric not between 1 and 3))
+        or (p_payload ? 'cropX' and (jsonb_typeof(p_payload->'cropX')<>'number' or (p_payload->>'cropX')::numeric not between 0 and 1))
+        or (p_payload ? 'cropY' and (jsonb_typeof(p_payload->'cropY')<>'number' or (p_payload->>'cropY')::numeric not between 0 and 1))
+        or (p_payload ? 'imageWidth' and (jsonb_typeof(p_payload->'imageWidth')<>'number' or (p_payload->>'imageWidth')::numeric not between 0.25 and 2.5))
+        or (p_payload ? 'imageHeight' and (jsonb_typeof(p_payload->'imageHeight')<>'number' or (p_payload->>'imageHeight')::numeric not between 0.25 and 2.5))
+        or (p_payload ? 'visible' and jsonb_typeof(p_payload->'visible') <> 'boolean')
  then
       raise exception 'board_operation_payload_invalid' using errcode='22023';
     end if;
   elsif p_operation_type in ('update','move','resize','rotate','reorder','group','ungroup','lock','unlock') then
     if exists(select 1 from jsonb_object_keys(p_payload) k
       where k not in ('x','y','label','points','color','fill','opacity','width','variant','shape','dash',
-        'arrowhead','layer','groupId','rotation','size','fontSize','pinType','layerOrder','locked','imageData','imageAlt','asset_path','playerId','visible','index','__unset')) then
+        'arrowhead','layer','groupId','rotation','size','fontSize','pinType','layerOrder','locked','imageData','imageAlt','asset_path','playerId','visible','index','__unset','flipX','flipY','cropZoom','cropX','cropY','imageWidth','imageHeight','aspectRatioLocked')) then
       raise exception 'board_operation_patch_invalid' using errcode='22023';
     end if;
     if (p_payload ? 'x' and (jsonb_typeof(p_payload->'x') <> 'number' or (p_payload->>'x')::numeric not between 0 and 1))
@@ -206,6 +215,15 @@ begin
         or (p_payload ? 'size' and (jsonb_typeof(p_payload->'size')<>'number' or (p_payload->>'size')::numeric<=0 or (p_payload->>'size')::numeric>1))
         or (p_payload ? 'fontSize' and (jsonb_typeof(p_payload->'fontSize')<>'number' or (p_payload->>'fontSize')::numeric not between 4 and 120))
         or (p_payload ? 'layerOrder' and (jsonb_typeof(p_payload->'layerOrder')<>'number' or (p_payload->>'layerOrder')::numeric<>trunc((p_payload->>'layerOrder')::numeric)))
+        or (p_payload ? 'arrowhead' and jsonb_typeof(p_payload->'arrowhead')<>'boolean')
+        or (p_payload ? 'flipX' and jsonb_typeof(p_payload->'flipX')<>'boolean')
+        or (p_payload ? 'flipY' and jsonb_typeof(p_payload->'flipY')<>'boolean')
+        or (p_payload ? 'aspectRatioLocked' and jsonb_typeof(p_payload->'aspectRatioLocked')<>'boolean')
+        or (p_payload ? 'cropZoom' and (jsonb_typeof(p_payload->'cropZoom')<>'number' or (p_payload->>'cropZoom')::numeric not between 1 and 3))
+        or (p_payload ? 'cropX' and (jsonb_typeof(p_payload->'cropX')<>'number' or (p_payload->>'cropX')::numeric not between 0 and 1))
+        or (p_payload ? 'cropY' and (jsonb_typeof(p_payload->'cropY')<>'number' or (p_payload->>'cropY')::numeric not between 0 and 1))
+        or (p_payload ? 'imageWidth' and (jsonb_typeof(p_payload->'imageWidth')<>'number' or (p_payload->>'imageWidth')::numeric not between 0.25 and 2.5))
+        or (p_payload ? 'imageHeight' and (jsonb_typeof(p_payload->'imageHeight')<>'number' or (p_payload->>'imageHeight')::numeric not between 0.25 and 2.5))
         or (p_payload ? 'label' and (jsonb_typeof(p_payload->'label') not in ('string','null') or (jsonb_typeof(p_payload->'label')='string' and length(p_payload->>'label') > 180)))
        or (p_payload ? 'imageData' and (jsonb_typeof(p_payload->'imageData') <> 'string' or length(p_payload->>'imageData') > 480000))
        or (p_payload ? 'imageAlt' and (jsonb_typeof(p_payload->'imageAlt') <> 'string' or length(p_payload->>'imageAlt') > 100))
@@ -218,7 +236,7 @@ begin
              or unset_key.value #>> '{}' not in (
                'x','y','label','points','color','fill','opacity','width','variant','shape','dash',
                'arrowhead','layer','groupId','rotation','size','fontSize','pinType','layerOrder',
-               'locked','imageData','imageAlt','asset_path','playerId','visible'
+               'locked','imageData','imageAlt','asset_path','playerId','visible','flipX','flipY','cropZoom','cropX','cropY','imageWidth','imageHeight','aspectRatioLocked'
              )
          ) end)
        or (p_operation_type='reorder' and (not (p_payload ? 'index') or jsonb_typeof(p_payload->'index') <> 'number' or (p_payload->>'index')::numeric <> trunc((p_payload->>'index')::numeric) or (p_payload->>'index')::numeric not between 0 and 249))
