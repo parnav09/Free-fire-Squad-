@@ -35,7 +35,7 @@ for (const [name, engine] of engines) {
     };
     const camera = () => stage.getAttribute("style");
     const panDirection=async(dx=24,dy=16)=>stage.evaluate(node=>{
-      const viewport=node.parentElement,matrix=new DOMMatrixReadOnly(getComputedStyle(node).transform);
+      const viewport=node.closest(".strat-map-viewport"),matrix=new DOMMatrixReadOnly(getComputedStyle(node).transform);
       const rect=node.getBoundingClientRect(),view=viewport.getBoundingClientRect();
       const travelX=matrix.a>1.001&&node.clientWidth*matrix.a<viewport.clientWidth?(viewport.clientWidth-node.clientWidth*matrix.a)/2:Math.max(0,(node.clientWidth*matrix.a-viewport.clientWidth)/2);
       const travelY=matrix.a>1.001&&node.clientHeight*matrix.a<viewport.clientHeight?(viewport.clientHeight-node.clientHeight*matrix.a)/2:Math.max(0,(node.clientHeight*matrix.a-viewport.clientHeight)/2);
