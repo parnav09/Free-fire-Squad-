@@ -86,7 +86,7 @@ test("reproducible synthetic collaboration workload benchmarks", () => {
     }));
     const run=measure(name+" board replay",()=>replayBoardOperations(projectionFromSnapshot(base,0,1,revisions),operations));
     assert.equal(run.result.status,"complete",name+" replay must be contiguous and deterministic");
-    scenarios.push({...run.result,name:run.name,operation_count:opCount,payload_bytes:Buffer.byteLength(JSON.stringify(operations)),synthetic_database_writes:opCount,error_count:0,conflict_count:0,duplicate_count:0,gap_count:0});
+    scenarios.push({...run,name:run.name,operation_count:opCount,payload_bytes:Buffer.byteLength(JSON.stringify(operations)),synthetic_database_writes:opCount,error_count:0,conflict_count:0,duplicate_count:0,gap_count:0});
   }
   const independentBase=Array.from({length:20},(_,i)=>({id:"ind-"+i,label:"base"}));
   const independentOps=independentBase.map((item,i)=>({session_id:"s",operation_sequence:i+1,op_id:"ind-op-"+i,actor_id:"editor-"+(i%5),client_id:"client-"+(i%5),client_sequence:Math.floor(i/5)+1,board_generation:1,schema_version:1,operation_type:"update",object_id:item.id,object_revision:1,payload:{label:"editor update"},accepted_at:"2026-12-12T00:00:00.000Z"}));
