@@ -228,6 +228,8 @@ export default function StratMeetLiveControls(props: Props) {
     if(signal?.aborted){await cleanup();throw new DOMException("Image upload cancelled.","AbortError");}
     const {data,error}=await bucket.createSignedUrl(path,86400);
     if(error||!data?.signedUrl){await cleanup();throw new Error(error?.message??"A secure image preview could not be created.");}
+    const {error:registryError}=await client.rpc("strat_meet_register_asset_cleanup_candidate",{p_session_id:session.id,p_object_path:path});
+    if(registryError){await cleanup();throw new Error(registryError.message);}
     if(signal?.aborted){await cleanup();throw new DOMException("Image upload cancelled.","AbortError");}
     return {asset_path:path,signed_url:data.signedUrl,cleanup};
   },[session?.id,canEditBoard,connection,userId]);
