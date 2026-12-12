@@ -113,7 +113,7 @@ jobs:
       - name: Production bundle
         run: npx vite build
       - name: Install Chromium for Phase 1 browser regression
-        run: npx playwright install --with-deps chromium
+        run: npx playwright install --with-deps chromium firefox webkit
       - name: Start Vite smoke harness
         run: |
           npm run dev -- --host 127.0.0.1 > /tmp/strat-meet-vite.log 2>&1 &
@@ -125,5 +125,7 @@ jobs:
           exit 1
       - name: Phase 1 browser and responsive regression
         run: node scripts/verify-strat-meet-browser.mjs
+      - name: Desktop gesture cross-browser regression (Chromium, Firefox, WebKit)
+        run: node scripts/verify-strat-meet-cross-browser.mjs
       - name: PostgreSQL-backed two-browser operation replay, reconnect and Owner Clear integration
         run: npm run test:strat-meet-operation-multiclient
