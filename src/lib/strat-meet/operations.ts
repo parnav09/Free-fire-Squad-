@@ -110,14 +110,15 @@ export function consolidatePendingOperations(queue:PendingOperation[], acceptedI
   };
   for(const current of queue){
     const previous=result[result.length-1];
-    const a=previous?.operation,b=current.operation;
-    const canMerge=!!previous&&!acceptedIds.has(a.op_id)&&!acceptedIds.has(b.op_id)&&
+    if(!previous){result.push(clone(current));continue;}
+    const a=previous.operation,b=current.operation;
+    const canMerge=!acceptedIds.has(a.op_id)&&!acceptedIds.has(b.op_id)&&
       isGeometryPatch(previous)&&isGeometryPatch(current)&&
       a.session_id===b.session_id&&a.actor_id===b.actor_id&&a.client_id===b.client_id&&
       a.board_generation===b.board_generation&&a.object_id===b.object_id&&
       a.operation_type===b.operation_type&&a.base_revision===b.base_revision&&
       b.client_sequence>a.client_sequence;
-    if(!previous||!canMerge){result.push(clone(current));continue;}
+    if(!canMerge){result.push(clone(current));continue;}
     previous.operation={...previous.operation,payload:{...previous.operation.payload,...clone(current.operation.payload)}};
     previous.attempts=Math.max(previous.attempts??0,current.attempts??0);
   }
