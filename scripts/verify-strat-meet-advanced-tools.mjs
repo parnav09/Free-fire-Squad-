@@ -583,7 +583,8 @@ test("multi-select supports both normalized rectangle and freeform lasso gesture
  assert.match(ui,/pointInPolygon/);
  assert.match(ui,/box\.mode==="lasso"/);
  assert.match(ui,/selectionLasso\.map\(point/);
- assert.match(ui,/dragRef\.current\?\.pointerId === event\.pointerId && dragRef\.current\.ids\.includes\(item\.id\)/,"Multi-object pointer movement must use the authoritative drag ref, not a potentially stale React render.");
+ assert.match(ui,/const activeAnnotationDrag=dragRef\.current;\s*if\(activeAnnotationDrag\?\.pointerId===event\.pointerId\)moveAnnotation\(activeAnnotationDrag\.anchorId,event\)/,"The stage must process annotation movement once through the authoritative drag ref.");
+ assert.doesNotMatch(ui,/onPointerMove=\{\(event\) => \{\s*if \(dragRef\.current\?\.pointerId === event\.pointerId && dragRef\.current\.ids\.includes\(item\.id\)\)/,"Annotation children must not duplicate the stage pointer-move handler.");
  assert.match(css,/\.strat-selection-lasso\{[^}]*pointer-events:none/);
 });
 
