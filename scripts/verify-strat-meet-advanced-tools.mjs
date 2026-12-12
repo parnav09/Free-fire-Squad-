@@ -222,8 +222,9 @@ test("desktop wheel and trackpad navigation pan only when the zoomed map can mov
  assert.match(wheel,/clampOffset\(current\.offset\.x-deltaX,current\.offset\.y-deltaY,current\.zoom\)/,"Trackpad pan must use the latest bounded camera offset.");
  assert.match(wheel,/if\(Math\.abs\(next\.x-current\.offset\.x\)<\.1&&Math\.abs\(next\.y-current\.offset\.y\)<\.1\)return/,"At map edges, native page scrolling must not be trapped.");
  assert.match(wheel,/cameraStateRef\.current=\{zoom:current\.zoom,offset:next\}/,"Wheel pan must synchronously update the camera ref.");
- assert.match(ui,/const mapX=\(focusX-currentCenterX\)\/current\.zoom/,"Pointer-anchored zoom must use the actual transformed map center.");
- assert.match(ui,/const layoutCenterX=currentCenterX-current\.offset\.x/,"Pointer zoom must recover the untransformed map origin before calculating the new offset.");
+ assert.match(ui,/const layoutCenterX=viewBounds\.left\+viewport\.clientLeft\+viewport\.clientWidth\/2/,"Pointer-anchored zoom must use the stable untransformed viewport layout center.");
+ assert.match(ui,/const mapX=\(focusX-layoutCenterX-current\.offset\.x\)\/current\.zoom/,"Pointer-anchored zoom must use the latest camera and stable layout origin.");
+ assert.match(ui,/base\.centerX-base\.originX-base\.offsetX/,"Pinch zoom must use the same stable untransformed map origin.");
  assert.match(ui,/const boundedZoom=clamp\(nextZoom,1,maxZoomRef\.current\)/,"Zoom must use the live zoom ceiling.");
 });
 
