@@ -13,7 +13,7 @@ test("desktop pointer input has one unambiguous owner",()=>{
 test("wheel deltas normalize pixel, line and page modes",()=>{
  assert.deepEqual(normalizeStratMeetWheelDelta(3,-4,0,800),{x:3,y:-4});
  assert.deepEqual(normalizeStratMeetWheelDelta(3,-4,1,800),{x:48,y:-64});
- assert.deepEqual(normalizeStratMeetWheelDelta(3,-1,2,800),{x:240,y:-800});
+ assert.deepEqual(normalizeStratMeetWheelDelta(3,-1,2,800),{x:2400,y:-800});
  assert.deepEqual(normalizeStratMeetWheelDelta(Number.NaN,4,0,800),{x:0,y:0});
 });
 test("wheel zoom is smooth for small samples and bounded for spikes",()=>{
