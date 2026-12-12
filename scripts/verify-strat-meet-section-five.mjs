@@ -135,3 +135,14 @@ test("meeting start/end transitions reset paused Follow Focus and cancel stale R
   assert.match(controls,/clearTimeout\(focusPreviewTimerRef\.current\)/);
   assert.match(controls,/clearTimeout\(focusCommitTimerRef\.current\)/);
 });
+
+test("active meetings expose keyboard-accessible Pause and Resume Follow Focus controls", async () => {
+  const component=await readFile(new URL("../src/components/StratMeet.tsx",import.meta.url),"utf8");
+  assert.match(component,/liveMeetingActive&&\(followPaused\?/);
+  assert.match(component,/aria-label="Pause Follow Focus"/);
+  assert.match(component,/aria-label="Resume Follow Focus"/);
+  assert.match(component,/onClick=\{pauseSharedFollow\}/);
+  // Resume must remain available even before the first shared focus arrives.
+  assert.match(component,/if\(sharedFocus\)applySharedFocus\(sharedFocus,"settled-camera",true\)/);
+  assert.doesNotMatch(component,/followPaused&&sharedFocus&&<button[^>]*>Resume Follow/);
+});
