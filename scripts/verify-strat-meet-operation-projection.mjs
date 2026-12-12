@@ -320,3 +320,12 @@ test("clear handler preserves the separate local recovery copy",async()=>{
  assert.doesNotMatch(clear,/removeItem\(recoveryStorageKey\)/);
  assert.match(clear,/removeItem\(operationStorageKey\)/);
 });
+
+test("sync indicator never reports Synced while pending, hydrating, or conflicted",async()=>{
+ const fs=await import("node:fs/promises");
+ const source=await fs.readFile(new URL("../src/components/StratMeetLiveControls.tsx",import.meta.url),"utf8");
+ assert.match(source,/operationConflict\?"CONFLICT · NEEDS ATTENTION"/);
+ assert.match(source,/operationReady\?\(pendingOperationCount>0\?"SYNCING · "/);
+ assert.match(source,/pendingOperationCount>0\?"SYNCING · "/);
+ assert.match(source,/:"SYNCED"/);
+});
