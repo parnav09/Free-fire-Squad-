@@ -1,11 +1,17 @@
 -- Persist the originating client creation time separately from the server acceptance time.
 -- Existing journal rows are backfilled to their server acceptance timestamp.
 alter table public.strat_meet_operations
-  add column if not exists client_created_at timestamptz not null default now();
+  add column if not exists client_created_at timestamptz;
 
+-- Preserve historical acceptance time as the best available creation-time
+-- compatibility value for operations written before this column existed.
 update public.strat_meet_operations
   set client_created_at=accepted_at
   where client_created_at is null;
+
+alter table public.strat_meet_operations
+  alter column client_created_at set default now(),
+  alter column client_created_at set not null;
 
 comment on column public.strat_meet_operations.client_created_at is
   'Client action creation timestamp; accepted_at remains the server-authoritative acceptance timestamp.';
