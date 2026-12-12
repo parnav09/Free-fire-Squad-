@@ -60,6 +60,20 @@ type Props = {
 
 const draftKey = (teamId: string, userId: string, mapId: string) => `squad-os:strat-meet:draft:v1:${teamId}:${userId}:${mapId}`;
 const clamp = (value: number, min: number, max: number) => Math.min(max, Math.max(min, value));
+const getStratMeetMapLayoutCenter=(viewport:HTMLElement,stage:HTMLElement)=>{
+  const bounds=viewport.getBoundingClientRect();
+  return {
+    x:bounds.left+viewport.clientLeft+stage.offsetLeft+stage.offsetWidth/2,
+    y:bounds.top+viewport.clientTop+stage.offsetTop+stage.offsetHeight/2,
+  };
+};
+const getStratMeetMapCenterDelta=(viewport:HTMLElement,stage:HTMLElement)=>{
+  const bounds=viewport.getBoundingClientRect(),center=getStratMeetMapLayoutCenter(viewport,stage);
+  return {
+    x:center.x-(bounds.left+viewport.clientLeft+viewport.clientWidth/2),
+    y:center.y-(bounds.top+viewport.clientTop+viewport.clientHeight/2),
+  };
+};
 const stableParticipantHue = (identity: string): number => {
   let hash = 2166136261;
   for (let index = 0; index < identity.length; index++) hash = Math.imul(hash ^ identity.charCodeAt(index), 16777619);
@@ -364,8 +378,8 @@ export default function StratMeet({ teamId, userId, members, canEdit, isOwner, a
     if(touchTapRef.current?.pointerId===pointerId)touchTapRef.current=null;
     if(panRef.current?.pointerId===pointerId)panRef.current=null;
     // Rebase against the surviving pair and the actual untransformed map center.
-    const camera=cameraStateRef.current,viewport=viewportRef.current,bounds=viewport?.getBoundingClientRect();
-    const origin=viewport&&bounds?{x:bounds.left+viewport.clientLeft+viewport.clientWidth/2,y:bounds.top+viewport.clientTop+viewport.clientHeight/2}:{x:0,y:0};
+    const camera=cameraStateRef.current,viewport=viewportRef.current,stage=stageRef.current;
+    const origin=viewport&&stage?getStratMeetMapLayoutCenter(viewport,stage):{x:0,y:0};
     pinchRef.current=createStratMeetPinchBaseline([...pointersRef.current.values()],camera.zoom,camera.offset,origin);
   };
   const cancelPointerGestures=useCallback(()=>{
@@ -676,9 +690,15 @@ export default function StratMeet({ teamId, userId, members, canEdit, isOwner, a
     if (!viewport || !stage) return { x, y };
     // Clamp to the true map bounds. When the map is smaller than the viewport,
     // keep it centered instead of allowing blank space to be dragged into view.
-    const maxX = Math.max(0, (stage.clientWidth * nextZoom - viewport.clientWidth) / 2);
-    const maxY = Math.max(0, (stage.clientHeight * nextZoom - viewport.clientHeight) / 2);
-    return { x: clamp(x, -maxX, maxX), y: clamp(y, -maxY, maxY) };
+    const maxX=Math.max(0,(stage.clientWidth*nextZoom-viewport.clientWidth)/2);
+    const maxY=Math.max(0,(stage.clientHeight*nextZoom-viewport.clientHeight)/2);
+    const centerDelta=getStratMeetMapCenterDelta(viewport,stage);
+    // Offset is relative to the stage's actual layout center, which can differ
+    // from the viewport center when responsive sizing constrains its square height.
+    return {
+      x:clamp(x,-maxX-centerDelta.x,maxX-centerDelta.x),
+      y:clamp(y,-maxY-centerDelta.y,maxY-centerDelta.y),
+    };
   }, []);
 
   const handleStratMeetCameraChange = useCallback((nextCamera: { zoom: number; x: number; y: number }) => {
@@ -692,9 +712,9 @@ export default function StratMeet({ teamId, userId, members, canEdit, isOwner, a
     pauseSharedFollow();
     const viewport=viewportRef.current;
     if(!viewport)return;
-    const viewBounds=viewport.getBoundingClientRect();
-    const layoutCenterX=viewBounds.left+viewport.clientLeft+viewport.clientWidth/2;
-    const layoutCenterY=viewBounds.top+viewport.clientTop+viewport.clientHeight/2;
+    const stage=stageRef.current;
+    if(!stage)return;
+    const {x:layoutCenterX,y:layoutCenterY}=getStratMeetMapLayoutCenter(viewport,stage);
     const focusX=clientX??layoutCenterX;
     const focusY=clientY??layoutCenterY;
     const current=cameraStateRef.current;
@@ -1677,8 +1697,8 @@ export default function StratMeet({ teamId, userId, members, canEdit, isOwner, a
                   cancelFocusPress();touchTapRef.current=null;
                   pauseSharedFollow();
                   const points=[...pointersRef.current.values()].slice(0,2);
-                  const camera=cameraStateRef.current,viewport=viewportRef.current,viewBounds=viewport?.getBoundingClientRect();
-                  const origin=viewport&&viewBounds?{x:viewBounds.left+viewport.clientLeft+viewport.clientWidth/2,y:viewBounds.top+viewport.clientTop+viewport.clientHeight/2}:{x:0,y:0};
+                  const camera=cameraStateRef.current,viewport=viewportRef.current,stage=stageRef.current;
+                  const origin=viewport&&stage?getStratMeetMapLayoutCenter(viewport,stage):{x:0,y:0};
                   pinchRef.current=createStratMeetPinchBaseline(points,camera.zoom,camera.offset,origin);
                   panRef.current=null;
                   return;
