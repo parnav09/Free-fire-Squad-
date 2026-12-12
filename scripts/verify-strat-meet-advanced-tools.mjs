@@ -208,6 +208,11 @@ test("viewport resize clamps the camera and tool changes cancel stale gestures",
 
 test("desktop wheel and trackpad navigation pan only when the zoomed map can move",async()=>{
  const ui=await read("../src/components/StratMeet.tsx");
+ const css=await read("../src/components/StratMeet.css");
+ assert.match(css,/\.strat-map-viewport\s*\{[^}]*place-items:\s*center/,"The map stage must use a stable centered viewport origin.");
+ assert.match(css,/\.strat-map-stage\s*\{[^}]*transform-origin:\s*center center/,"Pan and zoom must share the stage's center transform origin.");
+ assert.match(css,/\.strat-map-stage\s*\{[^}]*touch-action:\s*none/,"Touch gestures must be arbitrated by the board, not browser page zoom.");
+ assert.match(css,/\.strat-map-stage\s*\{[^}]*transition:\s*none !important/,"Direct manipulation must not wait on CSS transform transitions.");
  const wheel=ui.slice(ui.indexOf("onWheel={(event) => {",ui.indexOf('className="strat-map-viewport"')),ui.indexOf("\n            }}",ui.indexOf("onWheel={(event) => {",ui.indexOf('className="strat-map-viewport"'))));
  assert.match(wheel,/if\(event\.ctrlKey\|\|event\.metaKey\)/,"Ctrl/Meta+wheel must remain centroid-based zoom.");
  assert.match(wheel,/const current=cameraStateRef\.current/,"Wheel handling must read the authoritative camera ref.");
