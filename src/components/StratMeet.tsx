@@ -61,11 +61,16 @@ type Props = {
 const draftKey = (teamId: string, userId: string, mapId: string) => `squad-os:strat-meet:draft:v1:${teamId}:${userId}:${mapId}`;
 const clamp = (value: number, min: number, max: number) => Math.min(max, Math.max(min, value));
 const getStratMeetMapLayoutCenter=(viewport:HTMLElement,stage:HTMLElement)=>{
-  const bounds=viewport.getBoundingClientRect();
-  return {
-    x:bounds.left+viewport.clientLeft+stage.offsetLeft+stage.offsetWidth/2,
-    y:bounds.top+viewport.clientTop+stage.offsetTop+stage.offsetHeight/2,
-  };
+  const bounds=stage.getBoundingClientRect();
+  if(!bounds.width||!bounds.height){
+    const view=viewport.getBoundingClientRect();
+    return {x:view.left+viewport.clientLeft+viewport.clientWidth/2,y:view.top+viewport.clientTop+viewport.clientHeight/2};
+  }
+  // Remove the currently rendered CSS translation from the transformed stage
+  // center. Both values come from the same layout frame, so this stays stable
+  // even when several wheel events arrive before React paints the next frame.
+  const matrix=new DOMMatrixReadOnly(getComputedStyle(stage).transform);
+  return {x:bounds.left+bounds.width/2-matrix.e,y:bounds.top+bounds.height/2-matrix.f};
 };
 const getStratMeetMapCenterDelta=(viewport:HTMLElement,stage:HTMLElement)=>{
   const bounds=viewport.getBoundingClientRect(),center=getStratMeetMapLayoutCenter(viewport,stage);
