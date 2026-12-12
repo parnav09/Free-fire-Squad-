@@ -505,7 +505,7 @@ export default function StratMeetLiveControls(props: Props) {
               for(let index=0;index<batchItems.length;index++){
                 const op=batchItems[index].operation,ack=acknowledgements[index];
                 if(ack.duplicate)continue;
-                const eventOperation:StratMeetOperation={session_id:sessionId,operation_sequence:ack.operation_sequence,op_id:ack.op_id,actor_id:userId,client_id:op.client_id,client_sequence:op.client_sequence,board_generation:ack.board_generation,schema_version:1,operation_type:op.operation_type,object_id:op.object_id,object_revision:ack.object_revision,payload:op.payload,accepted_at:ack.accepted_at??new Date().toISOString(),client_created_at:new Date(batchItems[index].created_at).toISOString()};
+                const eventOperation:StratMeetOperation={session_id:sessionId,operation_sequence:ack.operation_sequence,op_id:ack.op_id,actor_id:userId,client_id:op.client_id,client_sequence:op.client_sequence,board_generation:ack.board_generation,schema_version:1,operation_type:op.operation_type,object_id:op.object_id,base_revision:op.base_revision,object_revision:ack.object_revision,payload:op.payload,accepted_at:ack.accepted_at??new Date().toISOString(),client_created_at:new Date(batchItems[index].created_at).toISOString()};
                 try{
                   const broadcastEvent={session_id:sessionId,event_id:crypto.randomUUID(),actor_id:userId,event_type:"operation" as const,operation:eventOperation,sent_at:new Date().toISOString()};
                   await broadcastStratMeetOperation(channelRef.current,broadcastEvent);
