@@ -96,6 +96,9 @@ try{
   await pageB.evaluate(op=>localStorage.setItem("section-seven-recovery",JSON.stringify([op])),oldGenerationOp);
   const clear=lastJson(runAs(owner,`SELECT public.strat_meet_clear_board(${quote(session)},'bermuda',1);`));
   assert.equal(Number(clear.board_generation),2);
+  const clearRetry=lastJson(runAs(owner,`SELECT public.strat_meet_clear_board(${quote(session)},'bermuda',1);`));
+  assert.equal(clearRetry.duplicate,true,"Retrying the same clear generation must be idempotent.");
+  assert.equal(Number(clearRetry.board_generation),2);
   await assert.rejects(pageB.evaluate(op=>window.appendToPostgres(op),oldGenerationOp),/board_generation_conflict/);
   assert.equal(await pageB.evaluate(()=>JSON.parse(localStorage.getItem("section-seven-recovery")).length),1,
     "A stale operation is rejected without deleting its local recovery copy.");
