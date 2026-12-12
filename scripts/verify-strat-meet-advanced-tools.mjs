@@ -211,7 +211,7 @@ test("viewport resize clamps the camera and tool changes cancel stale gestures",
  assert.match(ui,/onLoad=\{\(\) => \{[\s\S]{0,300}current\.zoom<=1\.001\?getCenteredMapOffset\(nextZoom\):clampOffset\(current\.offset\.x,current\.offset\.y,nextZoom\)/,"Image load must center the fit camera and clamp a zoomed camera.");
  assert.match(ui,/const fitOffset=getCenteredMapOffset\(1\)/,"Fit and map resets must use the true centered stage offset.");
  assert.match(ui,/observer\?\.observe\(stage\);[\s\S]{0,100}observer\?\.observe\(viewportRef\.current\)/);
- assert.match(ui,/useEffect\(\(\)=>\{cancelPointerGestures\(\);setContextMenu\(null\);\},\[tool,cancelPointerGestures\]\)/);
+ assert.match(ui,/cancelPointerGestures\(\);\s*setContextMenu\(null\);\s*\},\[tool,map\?\.id,screen,canEditCanvas,liveSessionId,cancelPointerGestures\]\)/,"One canonical lifecycle effect must cancel gestures and close context menus on tool, map, session and permission transitions.");
 });
 
 test("desktop wheel and trackpad navigation pan only when the zoomed map can move",async()=>{
