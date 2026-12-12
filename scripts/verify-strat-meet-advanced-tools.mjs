@@ -183,7 +183,10 @@ test("pinch pointer membership changes rebase the camera baseline without jumps"
  assert.match(ui,/base\.centerX-base\.originX-base\.offsetX/,"Pinch zoom must use the stable untransformed map origin.");
  const clear=ui.slice(ui.indexOf("const clearPointerTracking"),ui.indexOf("const cancelPointerGestures"));
  assert.match(clear,/pointersRef\.current\.delete\(pointerId\)/);
- assert.match(clear,/createStratMeetPinchBaseline\(\[\.\.\.pointersRef\.current\.values\(\)\]/);
+ assert.match(clear,/const remaining=\[\.\.\.pointersRef\.current\.entries\(\)\]/,"Pointer membership changes must be reconciled from the surviving pointer set.");
+ assert.match(clear,/createStratMeetPinchBaseline\(remaining\.map\(\(\[,point\]\)=>point\)/,"A surviving pinch pair must receive a fresh centroid and distance baseline.");
+ assert.match(clear,/remaining\.length===1&&remaining\[0\]\[1\]\.pointerType==="touch"/,"A pinch that drops to one touch must switch to a single-pointer pan baseline.");
+ assert.match(clear,/panRef\.current=\{pointerId:remainingId,x:point\.x,y:point\.y,offsetX:camera\.offset\.x,offsetY:camera\.offset\.y\}/,"The surviving touch must continue from the current camera without a jump.");
  assert.match(ui,/cameraStateRef\.current=\{zoom:nextZoom,offset:nextOffset\}/,"Pinch state must be synchronously available before another pointer transition.");
  assert.match(ui,/cameraStateRef\.current=\{zoom:currentZoom,offset:nextOffset\}/,"Pan state must be synchronously available before another pointer transition.");
  assert.match(ui,/offsetX: camera\.offset\.x, offsetY: camera\.offset\.y/,"A new pan must start from the latest committed camera.");
