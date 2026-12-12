@@ -1863,7 +1863,10 @@ export default function StratMeet({ teamId, userId, members, canEdit, isOwner, a
                   // the first two active touches against the current camera.
                   const pinchPointers=activeTouchEntries.slice(0,2);
                   cancelPointerGestures();
-                  for(const [pointerId,point] of pinchPointers){
+                  // Keep every active touch tracked, not just the baseline pair.
+                  // If one finger leaves, the next two surviving IDs can become
+                  // the new pinch pair instead of silently degrading to one-finger pan.
+                  for(const [pointerId,point] of activeTouchEntries){
                     pointersRef.current.set(pointerId,point);
                     gestureEpochByPointerRef.current.set(pointerId,gestureEpochRef.current);
                   }
