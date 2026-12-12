@@ -238,7 +238,7 @@ declare
  v_ack jsonb;v_actor uuid:=auth.uid();v_sequence bigint;v_revision bigint;
  v_current jsonb;v_before jsonb;v_after jsonb;v_current_index integer;
  v_key text;v_unset jsonb:='[]'::jsonb;v_expected_unset jsonb:='[]'::jsonb;
- v_history_state text;
+ v_history_state text;v_existing_history public.strat_meet_operation_history;
 begin
  if v_actor is null then raise exception 'authentication_required' using errcode='28000'; end if;
  if p_before_index is not null and p_before_index not between 0 and 249 then
@@ -246,6 +246,16 @@ begin
  end if;
  -- Idempotent retries must not attempt to reconstruct history against a later board state.
  if exists(select 1 from public.strat_meet_operations where session_id=p_session_id and op_id=p_op_id) then
+  select * into v_existing_history from public.strat_meet_operation_history
+   where session_id=p_session_id and op_id=p_op_id;
+  if v_existing_history.op_id is null
+    or v_existing_history.actor_id<>v_actor
+    or v_existing_history.operation_type is distinct from p_operation_type
+    or v_existing_history.object_id is distinct from p_object_id
+    or v_existing_history.before_payload is distinct from p_before_payload
+    or v_existing_history.before_index is distinct from p_before_index then
+   raise exception 'operation_id_reuse' using errcode='22023';
+  end if;
   return public.strat_meet_append_operation_v2(p_session_id,p_op_id,p_client_id,p_client_sequence,
    p_board_generation,p_base_revision,p_operation_type,p_object_id,p_payload);
  end if;
