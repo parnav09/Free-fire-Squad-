@@ -77,6 +77,20 @@ try{
   assert.equal(retry.operation_sequence,firstAck.operation_sequence);
   assert.equal(readJournal(owner,session).filter(x=>x.op_id===lostAck.op_id).length,1);
 
+  // Delete/update conflict is checked in both arrival orders against real object revisions.
+  const deleteFirstSeed=mkOp(session,owner,clientA,6,1,0,"create","delete-first",{id:"delete-first",kind:"pin",label:"base"});
+  const updateFirstSeed=mkOp(session,owner,clientA,7,1,0,"create","update-first",{id:"update-first",kind:"pin",label:"base"});
+  await pageA.evaluate(op=>window.appendToPostgres(op),deleteFirstSeed);
+  await pageA.evaluate(op=>window.appendToPostgres(op),updateFirstSeed);
+  const deleteFirst=mkOp(session,owner,clientA,8,1,1,"delete","delete-first",{});
+  const staleUpdate=mkOp(session,igl,clientB,3,1,1,"update","delete-first",{label:"must not resurrect"});
+  await pageA.evaluate(op=>window.appendToPostgres(op),deleteFirst);
+  await assert.rejects(pageB.evaluate(op=>window.appendToPostgres(op),staleUpdate),/object_revision_conflict/);
+  const updateFirst=mkOp(session,owner,clientA,9,1,1,"update","update-first",{label:"updated first"});
+  const staleDelete=mkOp(session,igl,clientB,4,1,1,"delete","update-first",{});
+  await pageA.evaluate(op=>window.appendToPostgres(op),updateFirst);
+  await assert.rejects(pageB.evaluate(op=>window.appendToPostgres(op),staleDelete),/object_revision_conflict/);
+
   // Both clients keep local recovery data. Owner Clear advances the server epoch atomically.
   const oldGenerationOp=mkOp(session,igl,clientB,3,1,0,"create","offline-old-epoch",{id:"offline-old-epoch",kind:"pin"});
   await pageB.evaluate(op=>localStorage.setItem("section-seven-recovery",JSON.stringify([op])),oldGenerationOp);
