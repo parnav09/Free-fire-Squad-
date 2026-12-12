@@ -16,6 +16,9 @@ update public.strat_meet_operations o
   from ranked
   where o.session_id=ranked.session_id and o.operation_sequence=ranked.operation_sequence;
 
+update public.strat_meet_operations
+  set base_revision=greatest(0,object_revision-1);
+
 create index if not exists strat_meet_operations_object_revision_idx
   on public.strat_meet_operations(session_id, board_generation, object_id, object_revision desc);
 
