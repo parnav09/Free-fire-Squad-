@@ -90,6 +90,35 @@ try {
   assert.ok(wheelZoom > 1.2, "Ctrl+wheel must zoom smoothly beyond the button's first step.");
   await desktop.locator(".strat-canvas-toolbar button").filter({ hasText: "Fit" }).click();
 
+  // A third pointer entering/leaving a live pinch must rebase the surviving pair.
+  // Without rebasing, the old pair's distance/centroid can cause a sudden zoom jump.
+  const pinchRecovery = await desktop.locator(".strat-map-stage").evaluate((stage) => {
+    const viewport = stage.parentElement;
+    const rect = viewport.getBoundingClientRect();
+    const centerX = rect.left + rect.width / 2;
+    const centerY = rect.top + rect.height / 2;
+    const send = (type, pointerId, x, y) => stage.dispatchEvent(new PointerEvent(type, {
+      bubbles: true, cancelable: true, pointerId, pointerType: "touch",
+      button: 0, buttons: type === "pointerup" ? 0 : 1, clientX: x, clientY: y,
+    }));
+    send("pointerdown", 41, centerX - 60, centerY);
+    send("pointerdown", 42, centerX + 60, centerY);
+    send("pointermove", 42, centerX + 180, centerY);
+    const zoomAfterInitialPinch = Number(stage.parentElement.parentElement.querySelector(".strat-canvas-toolbar strong")?.textContent?.replace("%", "")) / 100;
+    send("pointerdown", 43, centerX + 260, centerY);
+    send("pointerup", 41, centerX - 60, centerY);
+    send("pointermove", 42, centerX + 190, centerY);
+    const zoomAfterRebase = Number(stage.parentElement.parentElement.querySelector(".strat-canvas-toolbar strong")?.textContent?.replace("%", "")) / 100;
+    send("pointerup", 42, centerX + 190, centerY);
+    send("pointerup", 43, centerX + 260, centerY);
+    return { zoomAfterInitialPinch, zoomAfterRebase };
+  });
+  await desktop.waitForFunction(() => Number(document.querySelector(".strat-canvas-toolbar strong")?.textContent?.replace("%", "")) > 200, { timeout: 3000 });
+  const rebasedZoom = Number((await desktop.locator(".strat-canvas-toolbar strong").textContent()).replace("%", "")) / 100;
+  assert.ok(pinchRecovery.zoomAfterInitialPinch >= 1.9, "Two touch pointers must establish a pinch zoom.");
+  assert.ok(rebasedZoom > 2.05 && rebasedZoom < 2.4, "A small movement after one of three pointers leaves must continue from the rebased camera, not jump.");
+  await desktop.locator(".strat-canvas-toolbar button").filter({ hasText: "Fit" }).click();
+
   const stageBox = await desktop.locator(".strat-map-stage").boundingBox();
   assert.ok(stageBox);
   await desktop.mouse.move(stageBox.x + stageBox.width / 2, stageBox.y + stageBox.height / 2);
