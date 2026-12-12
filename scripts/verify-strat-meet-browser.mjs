@@ -100,30 +100,45 @@ try {
   assert.equal(await cursorStage.getAttribute("style"), beforeCursorOnly, "Crosshair movement must never pan or zoom the map.");
 
   // A third pointer entering/leaving a live pinch must rebase the surviving pair.
-  // Without rebasing, the old pair's distance/centroid can cause a sudden zoom jump.
-  const pinchRecovery = await desktop.locator(".strat-map-stage").evaluate((stage) => {
-    const viewport = stage.parentElement;
-    const rect = viewport.getBoundingClientRect();
-    const centerX = rect.left + rect.width / 2;
-    const centerY = rect.top + rect.height / 2;
-    const send = (type, pointerId, x, y) => stage.dispatchEvent(new PointerEvent(type, {
-      bubbles: true, cancelable: true, pointerId, pointerType: "touch",
-      button: 0, buttons: type === "pointerup" ? 0 : 1, clientX: x, clientY: y,
-    }));
-    send("pointerdown", 41, centerX - 60, centerY);
-    send("pointerdown", 42, centerX + 60, centerY);
-    send("pointermove", 42, centerX + 180, centerY);
-    send("pointerdown", 43, centerX + 260, centerY);
-    send("pointerup", 41, centerX - 60, centerY);
-    send("pointermove", 42, centerX + 170, centerY);
-    send("pointerup", 42, centerX + 170, centerY);
-    send("pointerup", 43, centerX + 260, centerY);
-    return true;
+  // Use Chromium's touch input pipeline so React receives trusted pointer sequences.
+  const pinchStage = desktop.locator(".strat-map-stage");
+  const pinchBounds = await pinchStage.boundingBox();
+  assert.ok(pinchBounds);
+  const pinchSession = await desktop.context().newCDPSession(desktop);
+  await pinchSession.send("Emulation.setTouchEmulationEnabled", { enabled: true });
+  const pinchCenterX = pinchBounds.x + pinchBounds.width / 2;
+  const pinchCenterY = pinchBounds.y + pinchBounds.height / 2;
+  const touch = (id, x) => ({ id, x, y: pinchCenterY, radiusX: 2, radiusY: 2, force: 1 });
+  await pinchSession.send("Input.dispatchTouchEvent", {
+    type: "touchStart",
+    touchPoints: [touch(41, pinchCenterX - 60), touch(42, pinchCenterX + 60)],
   });
-  await desktop.waitForFunction(() => Number(document.querySelector(".strat-canvas-toolbar strong")?.textContent?.replace("%", "")) > 200, { timeout: 3000 });
+  await pinchSession.send("Input.dispatchTouchEvent", {
+    type: "touchMove",
+    touchPoints: [touch(41, pinchCenterX - 60), touch(42, pinchCenterX + 180)],
+  });
+  await desktop.waitForFunction(() => Number(document.querySelector(".strat-canvas-toolbar strong")?.textContent?.replace("%", "")) > 190, { timeout: 3000 });
+  await pinchSession.send("Input.dispatchTouchEvent", {
+    type: "touchStart",
+    touchPoints: [touch(41, pinchCenterX - 60), touch(42, pinchCenterX + 180), touch(43, pinchCenterX + 260)],
+  });
+  await pinchSession.send("Input.dispatchTouchEvent", {
+    type: "touchEnd",
+    touchPoints: [touch(42, pinchCenterX + 180), touch(43, pinchCenterX + 260)],
+  });
+  await pinchSession.send("Input.dispatchTouchEvent", {
+    type: "touchMove",
+    touchPoints: [touch(42, pinchCenterX + 170), touch(43, pinchCenterX + 260)],
+  });
+  await desktop.waitForFunction(() => {
+    const zoom = Number(document.querySelector(".strat-canvas-toolbar strong")?.textContent?.replace("%", "")) / 100;
+    return zoom > 2.05 && zoom < 2.4;
+  }, { timeout: 3000 });
   const rebasedZoom = Number((await desktop.locator(".strat-canvas-toolbar strong").textContent()).replace("%", "")) / 100;
-  assert.equal(pinchRecovery, true);
   assert.ok(rebasedZoom > 2.05 && rebasedZoom < 2.4, "A small movement after one of three pointers leaves must continue from the rebased camera, not jump.");
+  await pinchSession.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
+  await pinchSession.send("Emulation.setTouchEmulationEnabled", { enabled: false });
+  await pinchSession.detach();
   await desktop.locator(".strat-canvas-toolbar button").filter({ hasText: "Fit" }).click();
 
   const stageBox = await desktop.locator(".strat-map-stage").boundingBox();
