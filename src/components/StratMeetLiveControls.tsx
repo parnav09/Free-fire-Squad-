@@ -651,7 +651,7 @@ export default function StratMeetLiveControls(props: Props) {
         setOfflineDraftAllowed(canKeepOfflineDraft);
         ++permissionRefreshSequenceRef.current;
         boardEditAllowedRef.current=false;setBoardEditAllowed(false);setOperationReady(canKeepOfflineDraft);
-        setEphemeralEvents(current=>current.filter(event=>event.event_type!=="cursor"));
+        setEphemeralEvents(current=>current.filter(event=>event.event_type!=="cursor"&&event.event_type!=="object-preview"));
       }
       if(status==="online"){
         retryExhaustedRef.current=false;
