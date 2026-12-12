@@ -1,11 +1,18 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import { STRAT_MEET_MAPS, type StratMeetMap } from "../data/stratMeetMaps";
 import { supabase } from "../lib/supabase/client";
 import "./StratMeet.css";
 import StratMeetLiveControls from "./StratMeetLiveControls";
+import { normalizeStratMeetPointer, type StratMeetEphemeralDraft, type StratMeetEphemeralEvent, type StratMeetSession } from "../lib/strat-meet/realtime";
+import { TACTICAL_LEGEND_DEFAULTS, detectZoneOverlaps, duplicateTacticalObjects, eraseStrokeAlongPath, findTopmostHit, reconcileHistorySnapshot, focusCameraForRegion, interpolateFocusCamera, focusCameraOffset, insertPolygonVertex, removePolygonVertex, simplifyStrokePoints, validatePolygonGeometry, type TacticalLegendItem, type TacticalObject, type TacticalPoint } from "../lib/strat-meet/advanced-engine";
+import { recordStratMeetMetric } from "../lib/strat-meet/performance";
+import { getStratMeetParticipantHueMap } from "../lib/strat-meet/ephemeral";
+import { createStratMeetPinchBaseline } from "../lib/strat-meet/camera-gestures";
+import { canStartStratMeetFocusMarker, getStratMeetFocusCoachStorageKey, hasStratMeetFocusLongPressElapsed, normalizeStratMeetFocusPoint, shouldCancelStratMeetFocusPress, shouldShowStratMeetFocusCoach, STRAT_MEET_FOCUS_COACH_AUTO_DISMISS_MS, STRAT_MEET_FOCUS_LONG_PRESS_MS, type FocusMarkerPress } from "../lib/strat-meet/focus-marker";
 
-type Tool = "select" | "pan" | "pin" | "player" | "text";
-type AnnotationKind = "pin" | "player" | "text";
+type Tool = "select" | "pan" | "pin" | "player" | "text" | "route" | "draw" | "highlighter" | "brush" | "arrow" | "shape" | "zone" | "marker" | "image" | "eraser";
+type AnnotationKind = "pin" | "player" | "text" | "route" | "draw" | "shape" | "zone" | "marker" | "image";
 type Annotation = {
   id: string;
   kind: AnnotationKind;
@@ -16,7 +23,12 @@ type Annotation = {
   pinType?: "PLAN" | "HOLD" | "DANGER";
   size?: number;
   fontSize?: number;
+  points?: { x: number; y: number; pressure?: number }[];
+  color?: string; fill?: string; opacity?: number; width?: number;
+  variant?: string; shape?: string; dash?: string; arrowhead?: boolean; locked?: boolean; layer?: string; groupId?: string; rotation?: number; visible?: boolean;
+  imageData?: string; imageAlt?: string; asset_path?: string; flipX?: boolean; flipY?: boolean; cropZoom?: number; cropX?: number; cropY?: number; imageWidth?: number; imageHeight?: number; aspectRatioLocked?: boolean;
 };
+const STRAT_MEET_LEGEND_META_ID = "__strat_meet_legend_meta__";
 type CloudDraftRow = { snapshot: unknown; client_updated_at: string; deleted_at: string | null };
 type CloudDraftQuery = {
   select(columns: string): {
@@ -49,42 +61,664 @@ type Props = {
 
 const draftKey = (teamId: string, userId: string, mapId: string) => `squad-os:strat-meet:draft:v1:${teamId}:${userId}:${mapId}`;
 const clamp = (value: number, min: number, max: number) => Math.min(max, Math.max(min, value));
+const getStratMeetMapLayoutCenter=(viewport:HTMLElement,stage:HTMLElement)=>{
+  const bounds=stage.getBoundingClientRect();
+  if(!bounds.width||!bounds.height){
+    const view=viewport.getBoundingClientRect();
+    return {x:view.left+viewport.clientLeft+viewport.clientWidth/2,y:view.top+viewport.clientTop+viewport.clientHeight/2};
+  }
+  // Remove the currently rendered CSS translation from the transformed stage
+  // center. Both values come from the same layout frame, so this stays stable
+  // even when several wheel events arrive before React paints the next frame.
+  const matrix=new DOMMatrixReadOnly(getComputedStyle(stage).transform);
+  return {x:bounds.left+bounds.width/2-matrix.e,y:bounds.top+bounds.height/2-matrix.f};
+};
+const getStratMeetMapCenterDelta=(viewport:HTMLElement,stage:HTMLElement)=>{
+  const bounds=viewport.getBoundingClientRect(),center=getStratMeetMapLayoutCenter(viewport,stage);
+  return {
+    x:center.x-(bounds.left+viewport.clientLeft+viewport.clientWidth/2),
+    y:center.y-(bounds.top+viewport.clientTop+viewport.clientHeight/2),
+  };
+};
+const stableParticipantHue = (identity: string): number => {
+  let hash = 2166136261;
+  for (let index = 0; index < identity.length; index++) hash = Math.imul(hash ^ identity.charCodeAt(index), 16777619);
+  return (hash >>> 0) % 360;
+};
 const makeId = () => `mark-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`;
+type NormalizedFocusRegion={x:number;y:number;width:number;height:number};
+const focusRegionForAnnotations=(items:readonly Annotation[]):NormalizedFocusRegion|null=>{
+  if(!items.length)return null;
+  const points=items.flatMap(item=>[{x:item.x,y:item.y},...(item.points??[])]);
+  if(!points.length)return null;
+  const minX=Math.min(...points.map(point=>point.x)),maxX=Math.max(...points.map(point=>point.x));
+  const minY=Math.min(...points.map(point=>point.y)),maxY=Math.max(...points.map(point=>point.y));
+  const spanX=maxX-minX,spanY=maxY-minY;
+  const width=clamp(spanX+Math.max(.14,spanX*.18),.18,1);
+  const height=clamp(spanY+Math.max(.14,spanY*.18),.18,1);
+  const centerX=(minX+maxX)/2,centerY=(minY+maxY)/2;
+  return{x:clamp(centerX-width/2,0,1-width),y:clamp(centerY-height/2,0,1-height),width,height};
+};
+const pointInPolygon=(point:{x:number;y:number},polygon:{x:number;y:number}[])=>{
+  let inside=false;
+  for(let i=0,j=polygon.length-1;i<polygon.length;j=i++){
+    const a=polygon[i],b=polygon[j];
+    const crosses=(a.y>point.y)!==(b.y>point.y)
+      &&point.x<(b.x-a.x)*(point.y-a.y)/((b.y-a.y)||Number.EPSILON)+a.x;
+    if(crosses)inside=!inside;
+  }
+  return inside;
+};
+const selectionSegmentsIntersect=(a:{x:number;y:number},b:{x:number;y:number},c:{x:number;y:number},d:{x:number;y:number})=>{
+  const orient=(p:{x:number;y:number},q:{x:number;y:number},r:{x:number;y:number})=>(q.x-p.x)*(r.y-p.y)-(q.y-p.y)*(r.x-p.x);
+  const onSegment=(p:{x:number;y:number},q:{x:number;y:number},r:{x:number;y:number})=>q.x>=Math.min(p.x,r.x)-1e-8&&q.x<=Math.max(p.x,r.x)+1e-8&&q.y>=Math.min(p.y,r.y)-1e-8&&q.y<=Math.max(p.y,r.y)+1e-8;
+  const o1=orient(a,b,c),o2=orient(a,b,d),o3=orient(c,d,a),o4=orient(c,d,b);
+  if(((o1>0&&o2<0)||(o1<0&&o2>0))&&((o3>0&&o4<0)||(o3<0&&o4>0)))return true;
+  return(Math.abs(o1)<1e-8&&onSegment(a,c,b))||(Math.abs(o2)<1e-8&&onSegment(a,d,b))||(Math.abs(o3)<1e-8&&onSegment(c,a,d))||(Math.abs(o4)<1e-8&&onSegment(c,b,d));
+};
+const annotationSelectionOutline=(item:Annotation)=>{
+  let points=item.points?.length?[...item.points]:[{x:item.x,y:item.y}];
+  if(["rectangle","rounded-rectangle","ellipse","triangle"].includes(item.shape??"")&&points.length>=2){
+    const a=points[0],b=points[1],left=Math.min(a.x,b.x),right=Math.max(a.x,b.x),top=Math.min(a.y,b.y),bottom=Math.max(a.y,b.y);
+    if(item.shape==="triangle")points=[{x:(left+right)/2,y:top},{x:right,y:bottom},{x:left,y:bottom}];
+    else if(item.shape==="ellipse")points=Array.from({length:24},(_,index)=>{const angle=index*Math.PI/12;return{x:(left+right)/2+Math.cos(angle)*(right-left)/2,y:(top+bottom)/2+Math.sin(angle)*(bottom-top)/2};});
+    else points=[{x:left,y:top},{x:right,y:top},{x:right,y:bottom},{x:left,y:bottom}];
+  }
+  const radians=Number(item.rotation??0)*Math.PI/180;
+  if(!radians)return points;
+  return points.map(point=>{const dx=point.x-item.x,dy=point.y-item.y;return{x:item.x+dx*Math.cos(radians)-dy*Math.sin(radians),y:item.y+dx*Math.sin(radians)+dy*Math.cos(radians)};});
+};
+const annotationTransformHandlePoints=(item:Annotation)=>{
+  const pivot={x:item.x,y:item.y},outline=annotationSelectionOutline(item);
+  let farthest=outline[0]??pivot,maxDistance=0;
+  for(const point of outline){const distance=Math.hypot(point.x-pivot.x,point.y-pivot.y);if(distance>maxDistance){maxDistance=distance;farthest=point;}}
+  const radius=Math.max(maxDistance,.035*(item.size??1));
+  const resizePoint=maxDistance>.004?farthest:{x:clamp(pivot.x+radius*.72,0,1),y:clamp(pivot.y+radius*.72,0,1)};
+  const direction=Math.atan2(resizePoint.y-pivot.y,resizePoint.x-pivot.x)-Math.PI/2;
+  const rotatePoint={x:clamp(pivot.x+(radius+.045)*Math.cos(direction),0,1),y:clamp(pivot.y+(radius+.045)*Math.sin(direction),0,1)};
+  return{pivot,resizePoint,rotatePoint};
+};
+const annotationIntersectsSelection=(item:Annotation,selection:{x:number;y:number}[])=>{
+  if(selection.length<3)return false;
+  const outline=annotationSelectionOutline(item);
+  if(outline.some(point=>pointInPolygon(point,selection)))return true;
+  if((item.shape==="polygon"||item.kind==="zone")&&selection.some(point=>pointInPolygon(point,outline)))return true;
+  const objectClosed=item.shape==="polygon"||item.kind==="zone"||["rectangle","rounded-rectangle","ellipse","triangle"].includes(item.shape??"");
+  const objectEdges=outline.slice(1).map((point,index)=>[outline[index],point] as const);
+  if(objectClosed&&outline.length>2)objectEdges.push([outline[outline.length-1],outline[0]]);
+  const selectionEdges=selection.slice(1).map((point,index)=>[selection[index],point] as const);
+  selectionEdges.push([selection[selection.length-1],selection[0]]);
+  return objectEdges.some(([a,b])=>selectionEdges.some(([c,d])=>selectionSegmentsIntersect(a,b,c,d)));
+};
+type AnnotationHistoryEntry = { before: Annotation[]; after: Annotation[] };
+
+type TacticalMarkerDefinition={id:string;label:string;symbol:string;description:string;fill:string;stroke:string};
+const TACTICAL_MARKERS:TacticalMarkerDefinition[]=[
+ {id:"start",label:"Start",symbol:"S",description:"Squad starting point",fill:"#163c32",stroke:"#6be0a8"},
+ {id:"checkpoint",label:"Checkpoint",symbol:"C",description:"Route checkpoint",fill:"#18384a",stroke:"#72d8ee"},
+ {id:"destination",label:"Destination",symbol:"D",description:"Planned destination",fill:"#45351a",stroke:"#f4c66d"},
+ {id:"objective",label:"Objective",symbol:"O",description:"Primary tactical objective",fill:"#42243e",stroke:"#ed91d7"},
+ {id:"loot",label:"Loot",symbol:"L",description:"Loot or resource location",fill:"#3e381b",stroke:"#e8d66c"},
+ {id:"numbered",label:"Numbered",symbol:"1",description:"Numbered tactical callout",fill:"#26364e",stroke:"#9db9f5"},
+ {id:"custom",label:"Custom",symbol:"+",description:"Custom team-defined marker",fill:"#303745",stroke:"#c5d2e7"}
+];
+function TacticalMarkerGlyph({type}:{type:string}){
+ const marker=TACTICAL_MARKERS.find(item=>item.id===type)??TACTICAL_MARKERS[1];
+ return <svg className="strat-tactical-marker-glyph" viewBox="0 0 32 32" role="img" aria-label={marker.description}><path d="M16 2.5 27.5 9v14L16 29.5 4.5 23V9L16 2.5Z" fill={marker.fill} stroke={marker.stroke} strokeWidth="1.8"/><circle cx="16" cy="16" r="8.2" fill="none" stroke={marker.stroke} strokeOpacity=".55"/><text x="16" y="20" textAnchor="middle" fill="#f4fbff" fontSize="11" fontWeight="800">{marker.symbol}</text></svg>;
+}
+
+
+const TOOL_ICON_PATHS: Record<Tool, string> = {
+  select: "M5 3.5v16l4.2-4.2 3 6 2.4-1.2-3-6h6.2L5 3.5Z",
+  pan: "M12 3v18M3 12h18M12 3l-3 3m3-3 3 3M12 21l-3-3m3 3 3-3M3 12l3-3m-3 3 3 3M21 12l-3-3m3 3-3 3",
+  pin: "M19 10.2c0 5-7 10.1-7 10.1S5 15.2 5 10.2a7 7 0 1 1 14 0Z M12 10.2h.01",
+  player: "M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8ZM4.5 20a7.5 7.5 0 0 1 15 0",
+  text: "M5 5h14M12 5v14M8 19h8",
+  route: "M4 18 9 13l4 2 7-9M15 6h5v5",
+  draw: "m4 17 9.8-9.8 3 3L7 20H4v-3ZM12.8 8.2l3 3M17 5l2 2",
+  shape: "m12 3 8 4.5v9L12 21l-8-4.5v-9L12 3Z",
+  zone: "M12 3 20 6v6c0 4.8-3.2 7.5-8 9-4.8-1.5-8-4.2-8-9V6l8-3Z",
+  highlighter: "m4 15 8.5-8.5 5 5L9 20H4v-5ZM14 5l5 5M4 21h16",
+  brush: "M14 4 20 10 10 20H4v-6L14 4ZM12 6l6 6",
+  arrow: "M4 12h15M13 5l7 7-7 7",
+  marker: "M12 3 19 10l-7 11L5 10l7-7Z M12 9v5",
+  image: "M4 5h16v14H4z M4 15l4-4 4 4 3-3 5 5M15.5 9h.01",
+  eraser: "m4 15 9-10 7 7-8 8H7l-3-3ZM10 20h10",
+};
+function StratToolIcon({ tool }: { tool: Tool }) {
+  return <svg className="strat-tool-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d={TOOL_ICON_PATHS[tool]} /></svg>;
+}
+function StratBackGlyph() {
+  return <svg className="strat-back-glyph" viewBox="0 0 28 28" aria-hidden="true" focusable="false"><path d="M15.8 5.5 8.2 13.8l7.6 8.1" /><path d="M8.8 13.8h11.1" /><path d="M5.5 7.2v13.6" /></svg>;
+}
+function StratMoreGlyph() {
+  return <svg className="strat-more-glyph" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="5" cy="12" r="1.35"/><circle cx="12" cy="12" r="1.35"/><circle cx="19" cy="12" r="1.35"/></svg>;
+}
+function StratZoomGlyph({ mode }: { mode: "in" | "out" }) {
+  return <svg className="strat-zoom-glyph" viewBox="0 0 20 20" aria-hidden="true" focusable="false"><path d="M4 10h12" />{mode === "in" && <path d="M10 4v12" />}</svg>;
+}
+
+function StratActionGlyph({ name }: { name: "layer-visible" | "layer-hidden" | "up" | "down" | "rotate-left" | "rotate-right" | "close" }) {
+  const paths = {
+    "layer-visible": "M2.5 12s3.3-5.5 9.5-5.5 9.5 5.5 9.5 5.5-3.3 5.5-9.5 5.5S2.5 12 2.5 12Z M12 9a3 3 0 1 0 0 6 3 3 0 0 0 0-6Z",
+    "layer-hidden": "M3 3l18 18M10.6 6.7A10.7 10.7 0 0 1 12 6.5c6.2 0 9.5 5.5 9.5 5.5a15 15 0 0 1-3 3.4M6.2 7.6C3.8 9.1 2.5 12 2.5 12s3.3 5.5 9.5 5.5c.8 0 1.6-.1 2.3-.3",
+    up: "M12 19V5M6 11l6-6 6 6",
+    down: "M12 5v14M6 13l6 6 6-6",
+    "rotate-left": "M7 8H3V4M3.5 8a8 8 0 1 1-.1 8",
+    "rotate-right": "M17 8h4V4M20.5 8a8 8 0 1 0 .1 8",
+    close: "M6 6l12 12M18 6 6 18",
+  };
+  return <svg className="strat-action-glyph" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d={paths[name]} /></svg>;
+}
 
 export default function StratMeet({ teamId, userId, members, canEdit, isOwner, assignedIglId }: Props) {
   const [screen, setScreen] = useState<"entry" | "gallery" | "workstation">("entry");
   const [map, setMap] = useState<StratMeetMap | null>(null);
   const [tool, setTool] = useState<Tool>("select");
+  const [moreToolsOpen, setMoreToolsOpen] = useState(false);
   const [pinType, setPinType] = useState<"PLAN" | "HOLD" | "DANGER">("PLAN");
   const [selectedPlayerId, setSelectedPlayerId] = useState("");
   const [textDraft, setTextDraft] = useState("");
+  const [textVariant, setTextVariant] = useState("plain");
+  const [routeDraft, setRouteDraft] = useState<{x:number;y:number}[]>([]);
+  const [shapeDraft, setShapeDraft] = useState<{x:number;y:number}[]>([]);
+  const [objectColor, setObjectColor] = useState("#72d8ee");
+  const [shapeType, setShapeType] = useState("circle");
+  const [zoneType, setZoneType] = useState("hold");
+  const [zoneBoundary, setZoneBoundary] = useState("ellipse");
+  const [imageDraft, setImageDraft] = useState<string | null>(null);
+  const [imageDraftName, setImageDraftName] = useState("");
+  const [imageAssetUrls,setImageAssetUrls]=useState<Record<string,string>>({});
+  const [imageUploadBusy,setImageUploadBusy]=useState(false);
+  const [imageUploadRetry,setImageUploadRetry]=useState(false);
+  const [markerType, setMarkerType] = useState("checkpoint");
+  const [routeStyle, setRouteStyle] = useState("straight");
+  const [routePattern,setRoutePattern]=useState<"single"|"branch"|"parallel"|"retreat">("single");
+  const [routeDash, setRouteDash] = useState("solid");
+  const [routeArrow, setRouteArrow] = useState(true);
+  const [strokeWidth, setStrokeWidth] = useState(3);
+  const [fillColor, setFillColor] = useState("#72d8ee");
+  const [layerSearch,setLayerSearch]=useState("");
+  const [editingLayer,setEditingLayer]=useState<string|null>(null);
+  const [layerNameDraft,setLayerNameDraft]=useState("");
+  const [newLayerName,setNewLayerName]=useState("");
   const [annotations, setAnnotations] = useState<Annotation[]>([]);
   const [syncRetryToken, setSyncRetryToken] = useState(0);
   const [hydratedMapKey, setHydratedMapKey] = useState("");
   const [selectedId, setSelectedId] = useState<string | null>(null);
+  const [selectedIds, setSelectedIds] = useState<string[]>([]);
+  const [multiSelectMode, setMultiSelectMode] = useState(false);
+  const [snapToGrid,setSnapToGrid]=useState(true);
+  const [selectionMode,setSelectionMode]=useState<"box"|"lasso">("box");
+  const [eraserMode,setEraserMode]=useState<"stroke"|"lasso">("stroke");
   const [zoom, setZoom] = useState(1);
   const [maxZoom, setMaxZoom] = useState(1.5);
   const [offset, setOffset] = useState({ x: 0, y: 0 });
+  const cameraStateRef=useRef({zoom,offset});cameraStateRef.current={zoom,offset};
   const [status, setStatus] = useState("");
   const [clearConfirmOpen, setClearConfirmOpen] = useState(false);
+  const clearSharedBoardRef=useRef<(()=>Promise<void>)|null>(null);
+  const registerClearSharedBoard=useCallback((clear:(()=>Promise<void>)|null)=>{clearSharedBoardRef.current=clear;},[]);
+  const [contextMenu,setContextMenu]=useState<{left:number;top:number;mapX:number;mapY:number;targetId:string|null}|null>(null);
+  const [selectionBox,setSelectionBox]=useState<{left:number;top:number;right:number;bottom:number}|null>(null);
+  const [selectionLasso,setSelectionLasso]=useState<{x:number;y:number}[]>([]);
+  const selectionBoxRef=useRef<{pointerId:number;startX:number;startY:number;x:number;y:number;baseIds:string[];mode:"box"|"lasso";points:{x:number;y:number}[]}|null>(null);
   const [mapImageReady, setMapImageReady] = useState(false);
   const [playerLabelVisibleId, setPlayerLabelVisibleId] = useState<string | null>(null);
   const [liveMeetingActive, setLiveMeetingActive] = useState(false);
-  const [isLivePresenter, setIsLivePresenter] = useState(false);
+  const liveMeetingTouchedRef = useRef(false);
+  const liveMeetingActiveRef = useRef(liveMeetingActive);
+  liveMeetingActiveRef.current = liveMeetingActive;
+  const [canEditLiveBoard, setCanEditLiveBoard] = useState(false);
   const [liveMapMatches, setLiveMapMatches] = useState(true);
-  const canEditCanvas = canEdit && (!liveMeetingActive || (isLivePresenter && liveMapMatches));
-  const handleStratMeetPresenterState = useCallback((active: boolean, presenter: boolean, mapMatches: boolean) => { setLiveMeetingActive(active); setIsLivePresenter(presenter); setLiveMapMatches(mapMatches); }, []);
+  const [endedBoard,setEndedBoard]=useState<{session:StratMeetSession;snapshot:Annotation[]}|null>(null);
+  const [endedBoardDismissedId,setEndedBoardDismissedId]=useState<string|null>(null);
+  const isArchivedPreview=!!endedBoard&&endedBoard.session.map_id===map?.id;
+  useEffect(()=>{
+    let frameId=0;
+    let previousFrame:number|null=null;
+    const sampleFrame=(timestamp:number)=>{
+      if(previousFrame!==null)recordStratMeetMetric("canvas_frame_interval_ms",timestamp-previousFrame);
+      previousFrame=timestamp;
+      frameId=window.requestAnimationFrame(sampleFrame);
+    };
+    const updateVisibility=()=>{
+      window.cancelAnimationFrame(frameId);
+      previousFrame=null;
+      if(document.visibilityState==="visible")frameId=window.requestAnimationFrame(sampleFrame);
+    };
+    if(document.visibilityState==="visible")frameId=window.requestAnimationFrame(sampleFrame);
+    document.addEventListener("visibilitychange",updateVisibility);
+    return()=>{window.cancelAnimationFrame(frameId);document.removeEventListener("visibilitychange",updateVisibility);};
+  },[]);
+  const [ephemeralEvents,setEphemeralEvents]=useState<StratMeetEphemeralEvent[]>([]);
+  useEffect(()=>{const timer=window.setInterval(()=>setEphemeralEvents(current=>current.filter(event=>Date.parse(event.expires_at)>Date.now())),250);return()=>window.clearInterval(timer);},[]);
+  const ephemeralPublisherRef=useRef<(event:StratMeetEphemeralDraft)=>void>(()=>{});
+  const sharedFocusPublisherRef=useRef<((region:NormalizedFocusRegion)=>void)|null>(null);
+  const assetUploaderRef=useRef<((file:File,signal?:AbortSignal)=>Promise<{asset_path:string;signed_url:string;cleanup?:()=>Promise<void>}>)|null>(null);
+  const imageUploadControllerRef=useRef<AbortController|null>(null);
+  const imageUploadRetryRef=useRef<{source:string;label:string;x:number;y:number}|null>(null);
+  const registerAssetUploader=useCallback((upload:((file:File,signal?:AbortSignal)=>Promise<{asset_path:string;signed_url:string;cleanup?:()=>Promise<void>}>)|null)=>{assetUploaderRef.current=upload;},[]);
+  const registerEphemeralPublisher=useCallback((publish:(event:StratMeetEphemeralDraft)=>void)=>{ephemeralPublisherRef.current=publish;},[]);
+  const registerSharedFocusPublisher=useCallback((publish:((region:NormalizedFocusRegion)=>void)|null)=>{sharedFocusPublisherRef.current=publish;},[]);
+  const historyActionsRef=useRef<{undo:()=>void;redo:()=>void}|null>(null);
+  const registerHistoryActions=useCallback((actions:{undo:()=>void;redo:()=>void}|null)=>{historyActionsRef.current=actions;},[]);
+  const [focusCoachMarkVisible,setFocusCoachMarkVisible]=useState(false);
+  const focusCoachKeyRef=useRef("");
+  const focusCoachTimerRef=useRef<number|undefined>(undefined);
+  const focusCoachShownRef=useRef(false);
+  const focusPressTimerRef=useRef<number|undefined>(undefined);
+  const focusPressStartRef=useRef<FocusMarkerPress|null>(null);
+  const canEditCanvas = !isArchivedPreview && (canEdit || (liveMeetingActive && canEditLiveBoard)) && (!liveMeetingActive || (canEditLiveBoard && liveMapMatches));
+  const handleStratMeetBoardAccessState = useCallback((active: boolean, editor: boolean, mapMatches: boolean) => { setLiveMeetingActive(active); setCanEditLiveBoard(editor); setLiveMapMatches(mapMatches); if(active){setEndedBoard(null);setEndedBoardDismissedId(null);} }, []);
+  const dismissFocusCoachMark=useCallback((result:"completed"|"dismissed"|"presented"="dismissed")=>{
+    const key=focusCoachKeyRef.current;
+    if(focusCoachTimerRef.current!==undefined)window.clearTimeout(focusCoachTimerRef.current);
+    focusCoachTimerRef.current=undefined;
+    if(key){try{window.localStorage.setItem(key,result);}catch{}}
+    focusCoachKeyRef.current="";
+    setFocusCoachMarkVisible(false);
+  },[]);
+  const cancelFocusPress=useCallback(()=>{
+    if(focusPressTimerRef.current!==undefined)window.clearTimeout(focusPressTimerRef.current);
+    focusPressTimerRef.current=undefined;
+    focusPressStartRef.current=null;
+  },[]);
+  const publishFocusMarker=useCallback((press:FocusMarkerPress)=>{
+    dismissFocusCoachMark("completed");
+    const sentAt=new Date().toISOString(),expiresAt=new Date(Date.now()+4500).toISOString();
+    const member=members.find(row=>row.user_id===userId);
+    const localFocus:StratMeetEphemeralEvent={session_id:"local",event_id:makeId(),actor_id:userId,user_id:userId,display_name:member?.display_name??"Team member",player_number:member?.player_number??null,event_type:"focus",x:press.mapX,y:press.mapY,sent_at:sentAt,expires_at:expiresAt};
+    setEphemeralEvents(current=>[...current.filter(row=>row.actor_id!==userId),localFocus].slice(-12));
+    ephemeralPublisherRef.current({event_type:"focus",x:press.mapX,y:press.mapY});
+    setStatus("Focus point shared with the meeting.");
+  },[dismissFocusCoachMark,members,userId]);
+  useEffect(()=>{
+    const coarsePointer=window.matchMedia("(pointer: coarse)").matches||("maxTouchPoints" in navigator&&navigator.maxTouchPoints>0);
+    const key=getStratMeetFocusCoachStorageKey(userId);
+    let storedValue:string|null=null;
+    try{storedValue=window.localStorage.getItem(key);}catch{}
+    if(!shouldShowStratMeetFocusCoach({liveMeetingActive,canEditBoard:canEditLiveBoard,coarsePointer,storedValue})||focusCoachShownRef.current){
+      if(!liveMeetingActive||!canEditLiveBoard)setFocusCoachMarkVisible(false);
+      return;
+    }
+    focusCoachShownRef.current=true;
+    focusCoachKeyRef.current=key;
+    setFocusCoachMarkVisible(true);
+    focusCoachTimerRef.current=window.setTimeout(()=>dismissFocusCoachMark("presented"),STRAT_MEET_FOCUS_COACH_AUTO_DISMISS_MS);
+    return()=>{if(focusCoachTimerRef.current!==undefined)window.clearTimeout(focusCoachTimerRef.current);focusCoachTimerRef.current=undefined;};
+  },[liveMeetingActive,canEditLiveBoard,userId,dismissFocusCoachMark]);
+  useEffect(()=>{
+    const cancelForViewportChange=()=>cancelFocusPress();
+    const cancelWhenHidden=()=>{if(document.visibilityState!=="visible")cancelFocusPress();};
+    window.addEventListener("orientationchange",cancelForViewportChange);
+    document.addEventListener("visibilitychange",cancelWhenHidden);
+    return()=>{window.removeEventListener("orientationchange",cancelForViewportChange);document.removeEventListener("visibilitychange",cancelWhenHidden);};
+  },[cancelFocusPress]);
+  useEffect(()=>{
+    if(!liveMeetingActive||!canEditCanvas||(tool!=="select"&&tool!=="pan"))cancelFocusPress();
+  },[liveMeetingActive,canEditCanvas,tool,cancelFocusPress]);
+  useEffect(()=>()=>{cancelFocusPress();if(focusCoachTimerRef.current!==undefined)window.clearTimeout(focusCoachTimerRef.current);},[cancelFocusPress]);
+
   const [drag, setDrag] = useState<{ id: string; pointerId: number } | null>(null);
-  const panRef = useRef<{ pointerId: number; x: number; y: number; offsetX: number; offsetY: number } | null>(null);
-  const pointersRef = useRef(new Map<number, { x: number; y: number }>());
-  const pinchRef = useRef<{ distance: number; zoom: number; offsetX: number; offsetY: number; centerX: number; centerY: number } | null>(null);
+  const [boardGestureActive,setBoardGestureActive]=useState(false);
+
+  const vertexDragRef=useRef<{pointerId:number;objectId:string;vertexIndex:number;before:Annotation[];moved:boolean}|null>(null);
+  const transformDragRef=useRef<{pointerId:number;objectId:string;mode:"resize"|"rotate";before:Annotation[];startItem:Annotation;startDistance:number;startAngle:number;moved:boolean}|null>(null);
+  const dragRef = useRef<{ pointerId:number; anchorId:string; startClientX:number; startClientY:number; ids:string[]; before:Annotation[]; startItems:Annotation[]; moved:boolean } | null>(null);
+  const clipboardRef = useRef<Annotation[]>([]);
+  const panRef = useRef<{ pointerId: number; x: number; y: number; offsetX: number; offsetY: number; buttonMask?: number; moved?: boolean } | null>(null);
+  const pointersRef = useRef(new Map<number, { x: number; y: number; pointerType: string }>());
+  const gestureEpochRef=useRef(0);
+  const gestureEpochByPointerRef=useRef(new Map<number,number>());
+  const drawPointerRef = useRef<number | null>(null);
+  const eraserPointerRef=useRef<number|null>(null);
+  const eraserPointsRef=useRef<{x:number;y:number}[]>([]);
+  const drawPointsRef = useRef<{x:number;y:number;pressure?:number}[]>([]);
+  const pinchRef = useRef<{ distance: number; zoom: number; offsetX: number; offsetY: number; centerX: number; centerY: number; originX:number; originY:number } | null>(null);
   const touchTapRef = useRef<{ pointerId: number; x: number; y: number } | null>(null);
+  const spacePanRef = useRef(false);
+  const pointerInsideViewportRef=useRef(false);
+  const clearPointerTracking=(pointerId:number)=>{
+    pointersRef.current.delete(pointerId);
+    if(touchTapRef.current?.pointerId===pointerId)touchTapRef.current=null;
+    if(panRef.current?.pointerId===pointerId)panRef.current=null;
+    // Rebase from the current camera whenever pointer membership changes. If a
+    // pinch drops to one remaining touch, that finger gets a fresh single-pointer
+    // pan baseline rather than inheriting a stale pinch distance or offset.
+    const camera=cameraStateRef.current,viewport=viewportRef.current,stage=stageRef.current;
+    const origin=viewport&&stage?getStratMeetMapLayoutCenter(viewport,stage):{x:0,y:0};
+    const remainingTouchPointers=[...pointersRef.current.entries()].filter(([,point])=>point.pointerType==="touch");
+    pinchRef.current=createStratMeetPinchBaseline(remainingTouchPointers.map(([,point])=>point),camera.zoom,camera.offset,origin);
+    if(remainingTouchPointers.length===1){
+      const [remainingId,point]=remainingTouchPointers[0];
+      panRef.current={pointerId:remainingId,x:point.x,y:point.y,offsetX:camera.offset.x,offsetY:camera.offset.y};
+    }
+  };
+  const cancelPointerGestures=useCallback(()=>{
+    gestureEpochRef.current+=1;
+    spacePanRef.current=false;
+    const cancelledBefore=dragRef.current?.before??transformDragRef.current?.before??vertexDragRef.current?.before;
+    if(cancelledBefore){
+      annotationsRef.current=cancelledBefore;
+      setAnnotations(cancelledBefore);
+      const last=undoStackRef.current.at(-1);
+      if(last?.before===cancelledBefore)undoStackRef.current.pop();
+    }
+    panRef.current=null;pinchRef.current=null;touchTapRef.current=null;
+    pointersRef.current.clear();gestureEpochByPointerRef.current.clear();
+    cancelFocusPress();
+    selectionBoxRef.current=null;setSelectionBox(null);setSelectionLasso([]);
+    drawPointerRef.current=null;drawPointsRef.current=[];
+    eraserPointerRef.current=null;eraserPointsRef.current=[];
+    vertexDragRef.current=null;transformDragRef.current=null;dragRef.current=null;setDrag(null);setBoardGestureActive(false);
+  },[cancelFocusPress]);
+  useEffect(()=>{cancelPointerGestures();setContextMenu(null);},[tool,cancelPointerGestures]);
   const stageRef = useRef<HTMLDivElement>(null);
   const imageRef = useRef<HTMLImageElement>(null);
   const viewportRef = useRef<HTMLDivElement>(null);
+  const [followPaused,setFollowPaused]=useState(false);
+  const [sharedFocus,setSharedFocus]=useState<{x:number;y:number;width:number;height:number}|null>(null);
+  const followPausedRef=useRef(followPaused);followPausedRef.current=followPaused;
+  const sharedFocusRef=useRef(sharedFocus);sharedFocusRef.current=sharedFocus;
+  const maxZoomRef=useRef(maxZoom);maxZoomRef.current=maxZoom;
+  const getFocusOffset=useCallback((camera:{center:{x:number;y:number};zoom:number},dimensions:{mapWidth:number;mapHeight:number;viewWidth:number;viewHeight:number})=>{
+    const offset=focusCameraOffset(camera,dimensions),viewport=viewportRef.current,stage=stageRef.current;
+    if(!viewport||!stage)return offset;
+    const delta=getStratMeetMapCenterDelta(viewport,stage);
+    return {x:offset.x-delta.x,y:offset.y-delta.y};
+  },[]);
+  const followAnimationRef=useRef<number|undefined>(undefined);
+  const followCameraRef=useRef({zoom,offset});
+  const followMapCenterRef=useRef<TacticalPoint>({x:.5,y:.5});
+  const followTargetRef=useRef<{region:{x:number;y:number;width:number;height:number};intent:"gesture"|"settled-camera"}|null>(null);
+  const followFrameTimeRef=useRef<number|undefined>(undefined);
+  useEffect(()=>{followCameraRef.current={zoom,offset};},[zoom,offset]);
+  const getNormalizedViewport=useCallback(()=>{
+    const stage=stageRef.current,viewport=viewportRef.current;
+    if(!stage||!viewport)return null;
+    const map=stage.getBoundingClientRect(),view=viewport.getBoundingClientRect();
+    if(map.width<=0||map.height<=0)return null;
+    // Share only the map area that is actually visible inside this device's viewport.
+    // Using the full viewport size overstates the region when the map is edge-clipped
+    // or smaller than the viewport, which makes followers frame the wrong tactical area.
+    const left=Math.max(map.left,view.left),right=Math.min(map.right,view.right);
+    const top=Math.max(map.top,view.top),bottom=Math.min(map.bottom,view.bottom);
+    if(right<=left||bottom<=top)return null;
+    const x=clamp((left-map.left)/map.width,0,1),y=clamp((top-map.top)/map.height,0,1);
+    const width=clamp((right-left)/map.width,.001,1-x),height=clamp((bottom-top)/map.height,.001,1-y);
+    return {x,y,width,height};
+  },[]);
+  const applySharedFocus=useCallback((region:{x:number;y:number;width:number;height:number}|null,intent?:"gesture"|"settled-camera",force=false)=>{
+    if(!region||![region.x,region.y,region.width,region.height].every(Number.isFinite)
+      ||region.width<=0||region.height<=0||region.x<0||region.y<0||region.x+region.width>1.000001||region.y+region.height>1.000001)return;
+    setSharedFocus(region);
+    if(followPaused&&!force)return;
+    const stage=stageRef.current,viewport=viewportRef.current;
+    if(!stage||!viewport)return;
+    const dimensions={mapWidth:stage.offsetWidth,mapHeight:stage.offsetHeight,viewWidth:viewport.clientWidth,viewHeight:viewport.clientHeight};
+    if(!dimensions.mapWidth||!dimensions.mapHeight||!dimensions.viewWidth||!dimensions.viewHeight)return;
+    const target=focusCameraForRegion(region,dimensions,maxZoomRef.current);
+    const visible=getNormalizedViewport();
+    if(followAnimationRef.current===undefined&&visible){
+      followMapCenterRef.current={x:visible.x+visible.width/2,y:visible.y+visible.height/2};
+    }
+    followTargetRef.current={region,intent:intent??"settled-camera"};
+    if(window.matchMedia("(prefers-reduced-motion: reduce)").matches){
+      if(followAnimationRef.current!==undefined)cancelAnimationFrame(followAnimationRef.current);
+      const targetOffset=getFocusOffset(target,dimensions);
+      followAnimationRef.current=undefined;followFrameTimeRef.current=undefined;followTargetRef.current=null;
+      followMapCenterRef.current=target.center;
+      followCameraRef.current={zoom:target.zoom,offset:targetOffset};
+      cameraStateRef.current={zoom:target.zoom,offset:targetOffset};
+      setZoom(target.zoom);setOffset(targetOffset);return;
+    }
+    // One RAF controller consumes the newest coalesced target. New previews never
+    // restart the loop, so the follower does not repeatedly chase stale camera frames.
+    if(followAnimationRef.current!==undefined)return;
+    const animate=(now:number)=>{
+      const nextTarget=followTargetRef.current;
+      if(!nextTarget){followAnimationRef.current=undefined;followFrameTimeRef.current=undefined;return;}
+      const activeStage=stageRef.current,activeViewport=viewportRef.current;
+      if(!activeStage||!activeViewport){followAnimationRef.current=undefined;followFrameTimeRef.current=undefined;return;}
+      const activeDimensions={mapWidth:activeStage.offsetWidth,mapHeight:activeStage.offsetHeight,viewWidth:activeViewport.clientWidth,viewHeight:activeViewport.clientHeight};
+      if(!activeDimensions.mapWidth||!activeDimensions.mapHeight||!activeDimensions.viewWidth||!activeDimensions.viewHeight){followAnimationRef.current=undefined;followFrameTimeRef.current=undefined;return;}
+      const targetCamera=focusCameraForRegion(nextTarget.region,activeDimensions,maxZoomRef.current);
+      if(window.matchMedia("(prefers-reduced-motion: reduce)").matches){
+        const finalOffset=getFocusOffset(targetCamera,activeDimensions);
+        followMapCenterRef.current=targetCamera.center;
+        followCameraRef.current={zoom:targetCamera.zoom,offset:finalOffset};
+        cameraStateRef.current={zoom:targetCamera.zoom,offset:finalOffset};
+        setZoom(targetCamera.zoom);setOffset(finalOffset);
+        followTargetRef.current=null;followAnimationRef.current=undefined;followFrameTimeRef.current=undefined;return;
+      }
+      const previous=followFrameTimeRef.current??now;
+      const delta=Math.min(48,Math.max(0,now-previous));
+      followFrameTimeRef.current=now;
+      const smoothingMs=nextTarget.intent==="gesture"?34:72;
+      const current={center:followMapCenterRef.current,zoom:followCameraRef.current.zoom};
+      const next=interpolateFocusCamera(current,targetCamera,delta,smoothingMs);
+      const nextOffset=getFocusOffset(next,activeDimensions);
+      const settled=Math.abs(targetCamera.center.x-next.center.x)<0.0005
+        &&Math.abs(targetCamera.center.y-next.center.y)<0.0005
+        &&Math.abs(targetCamera.zoom-next.zoom)<0.001;
+      if(settled){
+        const finalOffset=getFocusOffset(targetCamera,activeDimensions);
+        followMapCenterRef.current=targetCamera.center;
+        followCameraRef.current={zoom:targetCamera.zoom,offset:finalOffset};
+        cameraStateRef.current={zoom:targetCamera.zoom,offset:finalOffset};
+        setZoom(targetCamera.zoom);setOffset(finalOffset);
+        followTargetRef.current=null;followAnimationRef.current=undefined;followFrameTimeRef.current=undefined;return;
+      }
+      followMapCenterRef.current=next.center;
+      followCameraRef.current={zoom:next.zoom,offset:nextOffset};
+      cameraStateRef.current={zoom:next.zoom,offset:nextOffset};
+      setZoom(next.zoom);setOffset(nextOffset);
+      followAnimationRef.current=requestAnimationFrame(animate);
+    };
+    followAnimationRef.current=requestAnimationFrame(animate);
+  },[followPaused,getNormalizedViewport,getFocusOffset]);
+  const applySharedFocusRef=useRef(applySharedFocus);applySharedFocusRef.current=applySharedFocus;
+  const pauseSharedFollow=useCallback(()=>{
+    const visible=getNormalizedViewport();
+    if(visible)followMapCenterRef.current={x:visible.x+visible.width/2,y:visible.y+visible.height/2};
+    setFollowPaused(true);followTargetRef.current=null;
+    if(followAnimationRef.current!==undefined)cancelAnimationFrame(followAnimationRef.current);
+    followAnimationRef.current=undefined;followFrameTimeRef.current=undefined;
+    followCameraRef.current={...cameraStateRef.current,offset:{...cameraStateRef.current.offset}};
+  },[getNormalizedViewport]);
+  useEffect(()=>{
+    setFollowPaused(false);setSharedFocus(null);followTargetRef.current=null;
+    if(followAnimationRef.current!==undefined)cancelAnimationFrame(followAnimationRef.current);
+    followAnimationRef.current=undefined;followFrameTimeRef.current=undefined;
+    followCameraRef.current={zoom,offset};
+    const visible=getNormalizedViewport();
+    followMapCenterRef.current=visible?{x:visible.x+visible.width/2,y:visible.y+visible.height/2}:{x:.5,y:.5};
+    return()=>{
+      if(followAnimationRef.current!==undefined)cancelAnimationFrame(followAnimationRef.current);
+      followAnimationRef.current=undefined;followTargetRef.current=null;followFrameTimeRef.current=undefined;
+    };
+  },[map?.id,getNormalizedViewport]);
+  useEffect(()=>{
+    const viewport=viewportRef.current,stage=stageRef.current;
+    if(!viewport||typeof ResizeObserver==="undefined")return;
+    let previousViewportRect=viewport.getBoundingClientRect();
+    let previousStageRect=stage?.getBoundingClientRect()??null;
+    const refreshGeometry=()=>{
+      const viewportRect=viewport.getBoundingClientRect(),stageRect=stage?.getBoundingClientRect()??null;
+      const geometryChanged=viewportRect.left!==previousViewportRect.left||viewportRect.top!==previousViewportRect.top
+        ||viewportRect.width!==previousViewportRect.width||viewportRect.height!==previousViewportRect.height
+        ||stageRect?.left!==previousStageRect?.left||stageRect?.top!==previousStageRect?.top
+        ||stageRect?.width!==previousStageRect?.width||stageRect?.height!==previousStageRect?.height;
+      previousViewportRect=viewportRect;previousStageRect=stageRect;
+      if(geometryChanged){
+        cancelPointerGestures();
+        const width=viewport.clientWidth,height=viewport.clientHeight,stageWidth=stage?.clientWidth??0,stageHeight=stage?.clientHeight??0;
+        if(stage&&width>0&&height>0&&stageWidth>0&&stageHeight>0){
+          const current=cameraStateRef.current,nextZoom=current.zoom;
+          const maxX=Math.max(0,(stageWidth*nextZoom-width)/2),maxY=Math.max(0,(stageHeight*nextZoom-height)/2);
+          const delta=getStratMeetMapCenterDelta(viewport,stage);
+          const nextOffset=nextZoom<=1.001?{x:-delta.x,y:-delta.y}:{
+            x:clamp(current.offset.x,-maxX-delta.x,maxX-delta.x),
+            y:clamp(current.offset.y,-maxY-delta.y,maxY-delta.y),
+          };
+          cameraStateRef.current={zoom:nextZoom,offset:nextOffset};setOffset(nextOffset);
+        }
+      }
+      const region=sharedFocusRef.current;
+      if(region&&!followPausedRef.current)applySharedFocusRef.current(region,"settled-camera",true);
+    };
+    const observer=new ResizeObserver(refreshGeometry);
+    observer.observe(viewport);if(stage)observer.observe(stage);
+    window.addEventListener("resize",refreshGeometry);
+    return()=>{observer.disconnect();window.removeEventListener("resize",refreshGeometry);};
+  },[map?.id,cancelPointerGestures]);
+
 
   const selected = annotations.find((item) => item.id === selectedId) ?? null;
+  const selectedTransformHandles=selected&&selectedIds.length<=1&&tool==="select"&&canEditCanvas&&!selected.locked&&selected.visible!==false&&selected.kind!=="route"&&selected.kind!=="draw"
+    ?{...annotationTransformHandlePoints(selected),canResize:true}:null;
+  const beginTransformGesture=(mode:"resize"|"rotate",event:React.PointerEvent<SVGCircleElement>)=>{
+    if((event.pointerType==="mouse"&&(event.button!==0||spacePanRef.current))||tool!=="select"||!canEditCanvas||!selected||selected.locked)return;
+    const bounds=stageRef.current?.getBoundingClientRect();if(!bounds||bounds.width<=0||bounds.height<=0)return;
+    const point={x:clamp((event.clientX-bounds.left)/bounds.width,0,1),y:clamp((event.clientY-bounds.top)/bounds.height,0,1)};
+    const startDistance=Math.max(.001,Math.hypot(point.x-selected.x,point.y-selected.y));
+    transformDragRef.current={pointerId:event.pointerId,objectId:selected.id,mode,before:annotationsRef.current,startItem:selected,startDistance,startAngle:Math.atan2(point.y-selected.y,point.x-selected.x),moved:false};
+    setBoardGestureActive(true);
+    event.stopPropagation();event.preventDefault();
+    try{event.currentTarget.setPointerCapture(event.pointerId);}catch{}
+  };
+  const livePointerHueByActor=useMemo(()=>getStratMeetParticipantHueMap(ephemeralEvents),[ephemeralEvents]);
+  const contextMenuObject=contextMenu?.targetId?annotations.find(item=>item.id===contextMenu.targetId)??null:null;
+  const annotationsRef = useRef<Annotation[]>(annotations);
+  useEffect(()=>{annotationsRef.current=annotations;},[annotations]);
+  const liveAssetPaths=annotations.map(item=>item.asset_path).filter((path):path is string=>typeof path==="string"&&path.length>0);
+  const liveAssetPathKey=[...new Set(liveAssetPaths)].sort().join("|");
+  useEffect(()=>{
+    if(!supabase)return;
+    const client=supabase;
+    let active=true;
+    const paths=liveAssetPathKey?liveAssetPathKey.split("|"):[];
+    void Promise.all(paths.filter(path=>!imageAssetUrls[path]).map(async path=>{
+      const {data,error}=await client.storage.from("strat-meet-assets").createSignedUrl(path,86400);
+      if(!error&&data?.signedUrl&&active)setImageAssetUrls(current=>({...current,[path]:data.signedUrl}));
+    }));
+    return()=>{active=false;};
+  },[liveAssetPathKey]);
+
+  useEffect(()=>{
+    const ids=new Set(annotations.map(item=>item.id));
+    setSelectedIds(current=>{const next=current.filter(id=>ids.has(id));return next.length===current.length?current:next;});
+    setSelectedId(current=>current&&ids.has(current)?current:null);
+  },[annotations]);
+  const undoStackRef = useRef<AnnotationHistoryEntry[]>([]);
+  const redoStackRef = useRef<AnnotationHistoryEntry[]>([]);
+  const commitAnnotations = (updater: (current: Annotation[]) => Annotation[]) => {
+    const current=annotationsRef.current;
+    const next=updater(current);
+    if(JSON.stringify(current)===JSON.stringify(next))return;
+    undoStackRef.current=[...undoStackRef.current.slice(-39),{before:current,after:next}];
+    redoStackRef.current=[];
+    annotationsRef.current=next;
+    setAnnotations(next);
+  };
+  const undoAnnotations = () => {
+    if(liveMeetingActive){historyActionsRef.current?.undo();return;}
+    if(!canEditCanvas){setStatus("Undo is unavailable while this board is read-only.");return;}
+    const entry=undoStackRef.current.pop();
+    if(!entry)return;
+    const result=reconcileHistorySnapshot(annotationsRef.current,entry.after,entry.before);
+    if(!result.appliedIds.length){setStatus("Undo blocked: the affected objects have newer edits or are locked.");return;}
+    redoStackRef.current.push(entry);
+    annotationsRef.current=result.objects as Annotation[];
+    setAnnotations(result.objects as Annotation[]);
+    setSelectedIds((current)=>current.filter(id=>result.objects.some(item=>item.id===id)));
+    setSelectedId((current)=>result.objects.some(item=>item.id===current)?current:null);
+    setStatus(result.conflicts.length?"Undo applied to unchanged objects only. Newer conflicting edits were preserved.":"Undo applied as a collaborative compensating edit.");
+  };
+  const redoAnnotations = () => {
+    if(liveMeetingActive){historyActionsRef.current?.redo();return;}
+    if(!canEditCanvas){setStatus("Redo is unavailable while this board is read-only.");return;}
+    const entry=redoStackRef.current.pop();
+    if(!entry)return;
+    const result=reconcileHistorySnapshot(annotationsRef.current,entry.before,entry.after);
+    if(!result.appliedIds.length){setStatus("Redo blocked: the affected objects have newer edits or are locked.");return;}
+    undoStackRef.current=[...undoStackRef.current.slice(-39),entry];
+    annotationsRef.current=result.objects as Annotation[];
+    setAnnotations(result.objects as Annotation[]);
+    setStatus(result.conflicts.length?"Redo applied to unchanged objects only. Newer conflicting edits were preserved.":"Redo applied as a collaborative compensating edit.");
+  };
+
   const selectedPlayer = members.find((member) => member.user_id === selectedPlayerId) ?? null;
+  const startSharedImageUpload = async (source:string,label:string,x:number,y:number) => {
+    const uploader=assetUploaderRef.current;
+    if(!uploader){setStatus("Reconnect to the meeting before adding a shared image.");return;}
+    if(imageUploadControllerRef.current){setStatus("An image upload is already running.");return;}
+    const controller=new AbortController();
+    imageUploadControllerRef.current=controller;
+    imageUploadRetryRef.current={source,label,x,y};
+    setImageUploadBusy(true);setImageUploadRetry(false);
+    try{
+      const response=await fetch(source,{signal:controller.signal});
+      if(!response.ok)throw new Error("The prepared image could not be read. Choose it again and retry.");
+      const blob=await response.blob();
+      if(controller.signal.aborted)throw new DOMException("Image upload cancelled.","AbortError");
+      const file=new File([blob],label+".webp",{type:"image/webp"});
+      const uploaded=await uploader(file,controller.signal);
+      if(controller.signal.aborted){await uploaded.cleanup?.();throw new DOMException("Image upload cancelled.","AbortError");}
+      setImageAssetUrls(current=>({...current,[uploaded.asset_path]:uploaded.signed_url}));
+      const item:Annotation={id:makeId(),kind:"image",x,y,label,imageAlt:label,asset_path:uploaded.asset_path,size:1,imageWidth:1,imageHeight:1,aspectRatioLocked:true,cropX:.5,cropY:.5,rotation:0,layer:"Images"};
+      commitAnnotations(items=>[...items,item]);setSelectedId(item.id);setSelectedIds([item.id]);setImageDraft(null);setImageUploadRetry(false);imageUploadRetryRef.current=null;
+      setStatus("Private team image uploaded and added to the shared board.");
+      const region=focusRegionForAnnotations([item]);if(region)sharedFocusPublisherRef.current?.(region);
+    }catch(error){
+      if(controller.signal.aborted||(error instanceof DOMException&&error.name==="AbortError")){
+        setImageUploadRetry(false);setStatus("Image upload cancelled. The board was not changed.");
+      }else{
+        setImageUploadRetry(true);setStatus((error instanceof Error?error.message:"The team image could not be uploaded.")+" The image is still ready; retry is available.");
+      }
+    }finally{
+      if(imageUploadControllerRef.current===controller){imageUploadControllerRef.current=null;setImageUploadBusy(false);}
+    }
+  };
+  const cancelImageUpload = () => {
+    imageUploadControllerRef.current?.abort();
+    imageUploadControllerRef.current=null;
+    imageUploadRetryRef.current=null;
+    setImageUploadBusy(false);setImageUploadRetry(false);setImageDraft(null);
+    setStatus("Image upload cancelled.");
+  };
+  const retryImageUpload = () => {
+    const pending=imageUploadRetryRef.current;
+    if(pending)void startSharedImageUpload(pending.source,pending.label,pending.x,pending.y);
+  };
+  const handleImageUpload = async (file?: File) => {
+    if (!file) return;
+    if (!["image/png","image/jpeg","image/webp"].includes(file.type) || file.size > 4 * 1024 * 1024) {
+      setStatus("Choose a PNG, JPG or WebP image under 4 MB.");
+      return;
+    }
+    try {
+      const bitmap = await createImageBitmap(file);
+      const scale = Math.min(1, 1200 / Math.max(bitmap.width, bitmap.height));
+      const canvas = document.createElement("canvas");
+      canvas.width = Math.max(1, Math.round(bitmap.width * scale));
+      canvas.height = Math.max(1, Math.round(bitmap.height * scale));
+      const context = canvas.getContext("2d");
+      if (!context) throw new Error("Image processing is unavailable.");
+      context.drawImage(bitmap,0,0,canvas.width,canvas.height);
+      bitmap.close();
+      let compressed = canvas.toDataURL("image/webp",.84);
+      if (compressed.length > 480_000) compressed = canvas.toDataURL("image/webp",.68);
+      if (compressed.length > 480_000) throw new Error("This image is too detailed. Choose a smaller image.");
+      setImageDraft(compressed);
+      setImageDraftName(file.name.replace(/\.[^.]+$/,"").slice(0,48) || "Team image");
+      setTool("image");
+      setStatus("Image ready · tap the map to place it.");
+    } catch (error) {
+      setStatus(error instanceof Error ? error.message : "Image could not be processed.");
+    }
+  };
   const calculateMaxZoom = useCallback(() => {
     if (!map) return 1;
     // Workstation zoom ceiling: 400% (4×), including lower-resolution maps.
@@ -95,30 +729,52 @@ export default function StratMeet({ teamId, userId, members, canEdit, isOwner, a
     const viewport = viewportRef.current;
     const stage = stageRef.current;
     if (!viewport || !stage) return { x, y };
-    // Keep a small, intentional pan range even when the fitted map is smaller
-    // than the viewport. This preserves drag navigation at low zoom levels
-    // without allowing the map to be dragged completely out of view.
-    const maxX = Math.max(64, (stage.clientWidth * nextZoom - viewport.clientWidth) / 2);
-    const maxY = Math.max(64, (stage.clientHeight * nextZoom - viewport.clientHeight) / 2);
-    return { x: clamp(x, -maxX, maxX), y: clamp(y, -maxY, maxY) };
+    // Clamp to the true map bounds. When the map is smaller than the viewport,
+    // keep it centered instead of allowing blank space to be dragged into view.
+    const maxX=Math.max(0,(stage.clientWidth*nextZoom-viewport.clientWidth)/2);
+    const maxY=Math.max(0,(stage.clientHeight*nextZoom-viewport.clientHeight)/2);
+    const centerDelta=getStratMeetMapCenterDelta(viewport,stage);
+    // Offset is relative to the stage's actual layout center, which can differ
+    // from the viewport center when responsive sizing constrains its square height.
+    return {
+      x:clamp(x,-maxX-centerDelta.x,maxX-centerDelta.x),
+      y:clamp(y,-maxY-centerDelta.y,maxY-centerDelta.y),
+    };
   }, []);
 
-  const handleStratMeetCameraChange = useCallback((nextCamera: { zoom: number; x: number; y: number }) => { setZoom(clamp(nextCamera.zoom, 1, maxZoom)); setOffset(clampOffset(nextCamera.x, nextCamera.y, nextCamera.zoom)); }, [maxZoom, clampOffset]);
+  const getCenteredMapOffset=useCallback((nextZoom:number)=>{
+    const viewport=viewportRef.current,stage=stageRef.current;
+    if(!viewport||!stage)return {x:0,y:0};
+    const delta=getStratMeetMapCenterDelta(viewport,stage);
+    return clampOffset(-delta.x,-delta.y,nextZoom);
+  },[clampOffset]);
+
+  const handleStratMeetCameraChange = useCallback((nextCamera: { zoom: number; x: number; y: number }) => {
+    const nextZoom=clamp(nextCamera.zoom,1,maxZoomRef.current);
+    const nextOffset=clampOffset(nextCamera.x,nextCamera.y,nextZoom);
+    cameraStateRef.current={zoom:nextZoom,offset:nextOffset};
+    setZoom(nextZoom);setOffset(nextOffset);
+  },[clampOffset]);
 
   const zoomAt = useCallback((nextZoom: number, clientX?: number, clientY?: number) => {
-    const viewport = viewportRef.current;
-    if (!viewport) return;
-    const bounds = viewport.getBoundingClientRect();
-    const focusX = clientX ?? bounds.left + bounds.width / 2;
-    const focusY = clientY ?? bounds.top + bounds.height / 2;
-    const centerX = bounds.left + bounds.width / 2;
-    const centerY = bounds.top + bounds.height / 2;
-    const mapX = (focusX - centerX - offset.x) / zoom;
-    const mapY = (focusY - centerY - offset.y) / zoom;
-    const nextOffset = clampOffset(focusX - centerX - mapX * nextZoom, focusY - centerY - mapY * nextZoom, nextZoom);
-    setZoom(nextZoom);
-    setOffset(nextOffset);
-  }, [clampOffset, offset.x, offset.y, zoom]);
+    pauseSharedFollow();
+    const viewport=viewportRef.current;
+    if(!viewport)return;
+    const stage=stageRef.current;
+    if(!stage)return;
+    const {x:layoutCenterX,y:layoutCenterY}=getStratMeetMapLayoutCenter(viewport,stage);
+    const focusX=clientX??layoutCenterX;
+    const focusY=clientY??layoutCenterY;
+    const current=cameraStateRef.current;
+    // The stage is centered by the viewport grid. Use that untransformed layout
+    // center so rapid wheel events never mix a fresh camera ref with a stale DOM rect.
+    const mapX=(focusX-layoutCenterX-current.offset.x)/current.zoom;
+    const mapY=(focusY-layoutCenterY-current.offset.y)/current.zoom;
+    const boundedZoom=clamp(nextZoom,1,maxZoomRef.current);
+    const nextOffset=clampOffset(focusX-layoutCenterX-mapX*boundedZoom,focusY-layoutCenterY-mapY*boundedZoom,boundedZoom);
+    cameraStateRef.current={zoom:boundedZoom,offset:nextOffset};
+    setZoom(boundedZoom);setOffset(nextOffset);
+  },[clampOffset,pauseSharedFollow]);
 
   const sortedMembers = useMemo(
     () => [...members].sort((a, b) => (a.player_number ?? 99) - (b.player_number ?? 99)),
@@ -130,15 +786,21 @@ export default function StratMeet({ teamId, userId, members, canEdit, isOwner, a
     const stage = stageRef.current;
     if (!stage) return;
     const updateZoomLimit = () => {
+      cancelPointerGestures();
       const nextLimit = calculateMaxZoom();
       setMaxZoom(nextLimit);
-      setZoom((current) => Math.min(current, nextLimit));
+      const current=cameraStateRef.current;
+      const nextZoom=Math.min(current.zoom,nextLimit);
+      const nextOffset=current.zoom<=1.001?getCenteredMapOffset(nextZoom):clampOffset(current.offset.x,current.offset.y,nextZoom);
+      cameraStateRef.current={zoom:nextZoom,offset:nextOffset};
+      setZoom(nextZoom);setOffset(nextOffset);
     };
     updateZoomLimit();
     const observer = typeof ResizeObserver !== "undefined" ? new ResizeObserver(updateZoomLimit) : null;
     observer?.observe(stage);
+    if(viewportRef.current)observer?.observe(viewportRef.current);
     return () => observer?.disconnect();
-  }, [calculateMaxZoom, map?.id, screen]);
+  }, [calculateMaxZoom, map?.id, screen,cancelPointerGestures,clampOffset,getCenteredMapOffset]);
 
   useEffect(() => {
     setMapImageReady(false);
@@ -163,14 +825,31 @@ export default function StratMeet({ teamId, userId, members, canEdit, isOwner, a
       typeof (item as Annotation).x === "number" &&
       typeof (item as Annotation).y === "number" &&
       typeof (item as Annotation).label === "string" &&
-      ["pin", "player", "text"].includes((item as Annotation).kind),
+      ["pin", "player", "text", "route", "draw", "shape", "zone", "marker", "image"].includes((item as Annotation).kind),
     ).slice(0, 250) : [];
     const local = readLocal();
     setHydratedMapKey("");
     setSelectedId(null);
+    const fitOffset=getCenteredMapOffset(1);
+    cameraStateRef.current={zoom:1,offset:fitOffset};
     setZoom(1);
-    setOffset({ x: 0, y: 0 });
+    setOffset(fitOffset);
     setStatus("Loading saved map…");
+    if (endedBoard && endedBoard.session.map_id===map.id) {
+      setAnnotations(valid(endedBoard.snapshot));
+      setHydratedMapKey(key);
+      setSelectedId(null);setSelectedIds([]);
+      setStatus("Ended meeting plan · read-only · export available for 24 hours after the meeting.");
+      return () => { cancelled = true; };
+    }
+    if (liveMeetingActive) {
+      // The shared board owns annotations during a meeting; do not leave the personal draft
+      // hydration gate closed for viewers joining an already-running session.
+      setAnnotations([]);
+      setHydratedMapKey(key);
+      setStatus("Loading live board…");
+      return () => { cancelled = true; };
+    }
     void (async () => {
       let remote: { snapshot: unknown; client_updated_at: string; deleted_at: string | null } | null = null;
       const cloud = supabase as unknown as CloudDraftClient | null;
@@ -179,7 +858,7 @@ export default function StratMeet({ teamId, userId, members, canEdit, isOwner, a
           .select("snapshot,client_updated_at,deleted_at")
           .eq("team_id", teamId).eq("user_id", userId).eq("map_id", map.id).maybeSingle();
         if (error) {
-          if (cancelled) return;
+          if (cancelled || liveMeetingActiveRef.current) return;
           setAnnotations(valid(local?.annotations ?? []));
           setHydratedMapKey(key);
           setStatus(local ? "Offline · local draft restored; cloud sync will retry." : "Cloud draft unavailable. You can still work offline.");
@@ -187,7 +866,7 @@ export default function StratMeet({ teamId, userId, members, canEdit, isOwner, a
         }
         remote = data;
       }
-      if (cancelled) return;
+      if (cancelled || liveMeetingActiveRef.current) return;
       const remoteTime = remote ? new Date(remote.client_updated_at).getTime() : -1;
       if (local && local.updatedAt > remoteTime && !remote?.deleted_at) {
         setAnnotations(valid(local.annotations));
@@ -205,9 +884,12 @@ export default function StratMeet({ teamId, userId, members, canEdit, isOwner, a
       setHydratedMapKey(key);
     })();
     return () => { cancelled = true; };
-  }, [map?.id, teamId, userId]);
+  }, [map?.id, teamId, userId, liveMeetingActive, endedBoard,getCenteredMapOffset]);
 
   useEffect(() => {
+    if (isArchivedPreview) return;
+    if (liveMeetingActive) { liveMeetingTouchedRef.current = true; return; }
+    if (liveMeetingTouchedRef.current) { liveMeetingTouchedRef.current = false; return; }
     if (!map || !teamId || hydratedMapKey !== draftKey(teamId, userId, map.id)) return;
     const key = draftKey(teamId, userId, map.id);
     const serialized = JSON.stringify(annotations);
@@ -249,7 +931,7 @@ export default function StratMeet({ teamId, userId, members, canEdit, isOwner, a
       })();
     }, 1100);
     return () => window.clearTimeout(timer);
-  }, [annotations, hydratedMapKey, map?.id, teamId, userId, syncRetryToken]);
+  }, [annotations, hydratedMapKey, map?.id, teamId, userId, syncRetryToken, liveMeetingActive, isArchivedPreview]);
 
   useEffect(() => {
     const retry = () => setSyncRetryToken((value) => value + 1);
@@ -273,11 +955,37 @@ export default function StratMeet({ teamId, userId, members, canEdit, isOwner, a
   }, [annotations, hydratedMapKey, map?.id, teamId, userId]);
 
   const openMap = useCallback((nextMap: StratMeetMap) => {
+    if(endedBoard&&endedBoard.session.map_id!==nextMap.id){
+      setEndedBoardDismissedId(endedBoard.session.id);
+      setEndedBoard(null);
+      liveMeetingTouchedRef.current=false;
+      setHydratedMapKey("");
+    }
     setMapImageReady(false);
     setMap(nextMap);
     setScreen("workstation");
     setTool("select");
-  }, []);
+    setSelectedId(null);setSelectedIds([]);
+    undoStackRef.current=[];redoStackRef.current=[];
+  }, [endedBoard?.session.id,endedBoard?.session.map_id]);
+
+  const handleEndedBoardAvailable=useCallback((session:StratMeetSession,snapshot:unknown[])=>{
+    const safeSnapshot=Array.isArray(snapshot)?snapshot.filter((item):item is Annotation=>!!item&&typeof item==="object"
+      &&typeof (item as Annotation).id==="string"&&typeof (item as Annotation).x==="number"
+      &&typeof (item as Annotation).y==="number"&&typeof (item as Annotation).label==="string"
+      &&["pin","player","text","route","draw","shape","zone","marker","image"].includes((item as Annotation).kind)).slice(0,250):[];
+    if(!safeSnapshot.length)return;
+    const target=STRAT_MEET_MAPS.find(item=>item.id===session.map_id);
+    if(target&&map?.id!==target.id)openMap(target);
+    liveMeetingTouchedRef.current=false;
+    setEndedBoard({session,snapshot:safeSnapshot});
+    setEndedBoardDismissedId(null);
+    setSelectedId(null);setSelectedIds([]);
+    const fitOffset=getCenteredMapOffset(1);
+    cameraStateRef.current={zoom:1,offset:fitOffset};
+    setZoom(1);setOffset(fitOffset);
+    setStatus("Ended meeting plan · read-only · export available for 24 hours after the meeting.");
+  },[map?.id,openMap,getCenteredMapOffset]);
 
   const addAnnotation = useCallback((event: React.PointerEvent<HTMLDivElement>) => {
     if (!canEditCanvas || !map || tool === "select" || tool === "pan") return;
@@ -287,7 +995,50 @@ export default function StratMeet({ teamId, userId, members, canEdit, isOwner, a
     const x = clamp((event.clientX - bounds.left) / bounds.width, 0, 1);
     const y = clamp((event.clientY - bounds.top) / bounds.height, 0, 1);
     let next: Annotation;
-    if (tool === "player") {
+    if (tool === "route") {
+      setRouteDraft((current) => {
+        const updated = [...current, { x, y }];
+        setStatus(updated.length < 2 ? "Route start set · add another waypoint." : String(updated.length) + " route points · finish when the path is complete.");
+        return updated;
+      });
+      return;
+    } else if (tool === "arrow") {
+      if(routeDraft.length===0){setRouteDraft([{x,y}]);setStatus("Arrow start set · tap its end point.");return;}
+      const item:Annotation={id:makeId(),kind:"route",x:routeDraft[0].x,y:routeDraft[0].y,points:[routeDraft[0],{x,y}],label:"Direction",color:objectColor,width:strokeWidth,variant:"straight",arrowhead:true,layer:"Routes"};
+      commitAnnotations(items=>[...items,item]);setSelectedId(item.id);setSelectedIds([item.id]);setRouteDraft([]);setTool("select");setStatus("Arrow added.");
+      if(liveMeetingActive){const region=focusRegionForAnnotations([item]);if(region)sharedFocusPublisherRef.current?.(region);}
+      return;
+    } else if ((tool === "shape" && shapeType === "polygon") || (tool === "zone" && zoneBoundary === "polygon")) {
+      setShapeDraft((current) => { if(current.length>=100){setStatus("Polygon limit reached · use at most 100 vertices.");return current;}const last=current.at(-1),first=current[0];if(last&&Math.hypot(last.x-x,last.y-y)<.003){setStatus("Move farther from the previous vertex.");return current;}if(current.length>=3&&first&&Math.hypot(first.x-x,first.y-y)<.003){setStatus("Polygon closes automatically · use Finish instead of repeating the first point.");return current;}const updated=[...current,{x,y}];setStatus(String(updated.length)+" polygon vertices · add at least 3, then finish.");return updated; });
+      return;
+    } else if (tool === "shape" || tool === "zone") {
+      if(shapeDraft.length===0){setShapeDraft([{x,y}]);setStatus("Start point set · tap the opposite corner to size this object.");return;}
+      const first=shapeDraft[0];
+      const item:Annotation={id:makeId(),kind:tool,x:first.x,y:first.y,points:[first,{x,y}],shape:tool==="zone"?zoneBoundary:shapeType,variant:tool==="zone"?zoneType:undefined,label:tool==="zone"?zoneType.toUpperCase():shapeType,color:objectColor,fill:fillColor,opacity:.2,width:strokeWidth,layer:tool==="zone"?"Zones":"Shapes"};
+      commitAnnotations(items=>[...items,item]);setSelectedId(item.id);setSelectedIds([item.id]);setShapeDraft([]);setTool("select");setStatus(tool==="zone"?"Tactical zone added.":"Shape added.");
+      if(liveMeetingActive){const region=focusRegionForAnnotations([item]);if(region)sharedFocusPublisherRef.current?.(region);}
+      return;
+    } else if (tool === "draw") {
+      if(routeDraft.length===0){setRouteDraft([{x,y}]);setStatus("Line start set · tap its end point.");return;}
+      const first=routeDraft[0],item:Annotation={id:makeId(),kind:"draw",x:first.x,y:first.y,points:[first,{x,y}],label:"Line",color:objectColor,width:strokeWidth,layer:"Drawings"};
+      commitAnnotations(items=>[...items,item]);setSelectedId(item.id);setSelectedIds([item.id]);setRouteDraft([]);setTool("select");
+      if(liveMeetingActive){const region=focusRegionForAnnotations([item]);if(region)sharedFocusPublisherRef.current?.(region);}
+      return;
+    } else if (tool === "marker") {
+      next = { id: makeId(), kind: "marker", x, y, label: markerType.toUpperCase(), variant: markerType, color: objectColor, layer: "Markers" };
+    } else if (tool === "eraser") {
+      return;
+    } else if (tool === "image") {
+      if (!imageDraft) { setStatus("Choose an image before placing it."); return; }
+      const imageCount = annotations.filter((item)=>item.kind==="image").length;
+      if (imageCount >= 8) { setStatus("Image limit reached · remove an image before adding another."); return; }
+      if(liveMeetingActive){
+        void startSharedImageUpload(imageDraft,imageDraftName||"Team image",x,y);
+        return;
+      }
+      next = { id:makeId(),kind:"image",x,y,label:imageDraftName || "Team image",imageData:imageDraft,imageAlt:imageDraftName || "Team image",size:1,imageWidth:1,imageHeight:1,aspectRatioLocked:true,cropX:.5,cropY:.5,rotation:0,layer:"Images" };
+      setImageDraft(null);
+    } else if (tool === "player") {
       if (!selectedPlayer) {
         setStatus("Choose a team player before placing their marker.");
         return;
@@ -299,28 +1050,178 @@ export default function StratMeet({ teamId, userId, members, canEdit, isOwner, a
         setStatus("Enter a short label before placing it.");
         return;
       }
-      next = { id: makeId(), kind: "text", x, y, label: label.slice(0, 180), fontSize: 14 };
+      next = { id: makeId(), kind: "text", x, y, label: label.slice(0, 180), fontSize: 14, variant: textVariant, color: objectColor, fill: fillColor };
       setTextDraft("");
     } else {
       next = { id: makeId(), kind: "pin", x, y, label: pinType, pinType };
     }
-    setAnnotations((current) => [...current, next]);
-    setSelectedId(next.id);
+    commitAnnotations((current) => [...current, next]);
+    setSelectedId(next.id); setSelectedIds([next.id]);
     if (next.kind === "player") setPlayerLabelVisibleId(next.id);
+    // Placement publishes shared map-space intent; the sender's own camera stays put.
+    if(liveMeetingActive){const region=focusRegionForAnnotations([next]);if(region)sharedFocusPublisherRef.current?.(region);}
     setStatus("Saved locally · cloud sync queued.");
     setTool("select");
-  }, [annotations.length, canEditCanvas, map, pinType, selectedPlayer, textDraft, tool]);
+  }, [annotations, annotations.length, canEditCanvas, fillColor, liveMeetingActive, map, markerType, objectColor, pinType, routeDraft, routeArrow, routeDash, routeStyle, selectedPlayer, shapeDraft, shapeType, strokeWidth, textDraft, tool, zoneBoundary, zoneType]);
 
-  const moveAnnotation = useCallback((id: string, event: React.PointerEvent<HTMLButtonElement>) => {
-    if (!canEditCanvas || tool !== "select") return;
+  const finishRoute = useCallback(() => {
+    if(routePattern==="branch"&&routeDraft.length<3){setStatus("Branching needs a start point and at least two exit points.");return;}
+    if(routeDraft.length<2){setStatus("Add at least two route points.");return;}
+    let routes:Annotation[]=[];
+    if(routePattern==="branch"){
+      const groupId=makeId(),hub=routeDraft[0];
+      routes=routeDraft.slice(1).map((point,index)=>({id:makeId(),kind:"route",x:hub.x,y:hub.y,points:[hub,point],label:"Branch "+(index+1),color:objectColor,width:strokeWidth,variant:routeStyle,dash:routeDash,arrowhead:routeArrow,layer:"Routes",groupId} as Annotation));
+    }else if(routePattern==="parallel"){
+      const bounds=stageRef.current?.getBoundingClientRect(),width=Math.max(1,bounds?.width??1000),height=Math.max(1,bounds?.height??1000);
+      const first=routeDraft[0],last=routeDraft[routeDraft.length-1],dx=(last.x-first.x)*width,dy=(last.y-first.y)*height,length=Math.max(1,Math.hypot(dx,dy));
+      const ox=(-dy/length)*16/width,oy=(dx/length)*16/height,groupId=makeId();
+      routes=[-1,1].map((sign,index)=>{
+        const points=routeDraft.map(point=>({x:clamp(point.x+ox*sign,0,1),y:clamp(point.y+oy*sign,0,1)}));
+        return{id:makeId(),kind:"route",x:points[0].x,y:points[0].y,points,label:index===0?"Parallel A":"Parallel B",color:objectColor,width:strokeWidth,variant:routeStyle,dash:routeDash,arrowhead:routeArrow,layer:"Routes",groupId} as Annotation;
+      });
+    }else{
+      const points=routePattern==="retreat"?[...routeDraft].reverse():routeDraft;
+      routes=[{id:makeId(),kind:"route",x:points[0].x,y:points[0].y,points,label:routePattern==="retreat"?"Retreat":"Rotation",color:objectColor,width:strokeWidth,variant:routeStyle,dash:routeDash,arrowhead:routeArrow,layer:"Routes"}];
+    }
+    commitAnnotations(items=>[...items,...routes]);
+    setSelectedId(routes.at(-1)?.id??null);setSelectedIds(routes.map(route=>route.id));
+    setRouteDraft([]);setTool("select");setStatus(routePattern==="branch"?"Branching routes added.":routePattern==="parallel"?"Parallel lanes added.":routePattern==="retreat"?"Return / retreat route added.":"Route added.");
+    if(liveMeetingActive){const region=focusRegionForAnnotations(routes);if(region)sharedFocusPublisherRef.current?.(region);}
+  },[routeDraft,routePattern,objectColor,strokeWidth,routeStyle,routeDash,routeArrow,liveMeetingActive]);
+
+  const finishPolygon = useCallback(() => {
+    const validation=validatePolygonGeometry(shapeDraft);
+    if(!validation.valid){const messages:Record<string,string>={"too-few-vertices":"A polygon needs at least three vertices.","too-many-vertices":"A polygon can contain at most 100 vertices.","non-finite":"Polygon coordinates are invalid.","out-of-bounds":"Every polygon vertex must stay inside the map.","duplicate-vertices":"Polygon vertices must be distinct and separated.","zero-area":"Polygon needs a visible, non-zero area.","self-intersection":"Polygon edges cannot cross or overlap."};setStatus(messages[validation.reason]);return;}
+    const isZone = tool === "zone";
+    const polygon: Annotation = { id: makeId(), kind: isZone ? "zone" : "shape", x: shapeDraft[0].x, y: shapeDraft[0].y, points: shapeDraft, shape: "polygon", variant: isZone ? zoneType : undefined, label: isZone ? zoneType.toUpperCase() : "Polygon", color: objectColor, fill: fillColor, opacity: .2, width: strokeWidth, layer: isZone ? "Zones" : "Shapes" };
+    commitAnnotations((items) => [...items, polygon]); setSelectedId(polygon.id); setSelectedIds([polygon.id]); setShapeDraft([]); setTool("select"); setStatus(isZone ? "Tactical zone added." : "Polygon added.");
+    if(liveMeetingActive){const region=focusRegionForAnnotations([polygon]);if(region)sharedFocusPublisherRef.current?.(region);}
+  }, [shapeDraft, objectColor, fillColor, strokeWidth, tool, zoneType, liveMeetingActive]);
+
+  const groupSelected = () => { if (selectedIds.length < 2) return; const groupId=makeId(); commitAnnotations((items)=>items.map((item)=>selectedIds.includes(item.id)&&!item.locked?{...item,groupId}:item)); setStatus("Selected objects grouped."); };
+  const ungroupSelected = () => { const groups=new Set(annotations.filter((item)=>selectedIds.includes(item.id)&&item.groupId&&!item.locked).map((item)=>item.groupId)); if(!groups.size)return; commitAnnotations((items)=>items.map((item)=>groups.has(item.groupId)&&!item.locked?{...item,groupId:undefined}:item)); setStatus("Unlocked group members released."); };
+  const alignSelected = (axis:"x"|"y",edge:"start"|"center"|"end") => { const picked=annotations.filter((item)=>selectedIds.includes(item.id)&&!item.locked);if(picked.length<2)return;const values=picked.map((item)=>item[axis]);const target=edge==="start"?Math.min(...values):edge==="end"?Math.max(...values):(Math.min(...values)+Math.max(...values))/2;commitAnnotations((items)=>items.map((item)=>selectedIds.includes(item.id)&&!item.locked?{...item,[axis]:target}:item)); };
+  const distributeSelected = (axis:"x"|"y") => { const picked=annotations.filter((item)=>selectedIds.includes(item.id)&&!item.locked).sort((a,b)=>a[axis]-b[axis]);if(picked.length<3)return;const start=picked[0][axis],step=(picked[picked.length-1][axis]-start)/(picked.length-1),positions=new Map(picked.map((item,index)=>[item.id,start+step*index]));commitAnnotations((items)=>items.map((item)=>positions.has(item.id)?{...item,[axis]:positions.get(item.id)!}:item)); };
+  const moveSelectedStack = (direction:-1|1) => { const movable=annotations.filter(item=>selectedIds.includes(item.id)&&!item.locked).map(item=>item.id);if(!movable.length)return;commitAnnotations((items)=>{const next=[...items],picked=new Set(movable);if(direction>0){for(let i=next.length-2;i>=0;i--)if(picked.has(next[i].id)&&!picked.has(next[i+1].id))[next[i],next[i+1]]=[next[i+1],next[i]];}else{for(let i=1;i<next.length;i++)if(picked.has(next[i].id)&&!picked.has(next[i-1].id))[next[i],next[i-1]]=[next[i-1],next[i]];}return next;}); };
+  const rotateSelected = (degrees:number) => { if(!selectedIds.length)return;commitAnnotations((items)=>items.map((item)=>selectedIds.includes(item.id)&&!item.locked?{...item,rotation:((Number(item.rotation??0)+degrees)%360+360)%360}:item)); };
+  const overlappingZoneIds=useMemo(()=>new Set(detectZoneOverlaps(annotations.filter(item=>item.kind==="zone"&&item.visible!==false) as TacticalObject[]).flat()),[annotations]);
+  const legendMeta=annotations.find(item=>item.id===STRAT_MEET_LEGEND_META_ID);
+  const legendItems=useMemo<TacticalLegendItem[]>(()=>{
+    if(!legendMeta)return TACTICAL_LEGEND_DEFAULTS.map(item=>({...item}));
+    try{
+      const parsed=JSON.parse(legendMeta.label);
+      if(!Array.isArray(parsed))return TACTICAL_LEGEND_DEFAULTS.map(item=>({...item}));
+      return parsed.filter((item):item is TacticalLegendItem=>!!item&&typeof item.id==="string"&&typeof item.label==="string"&&typeof item.color==="string"&&typeof item.symbol==="string")
+        .map((item,index)=>({...item,visible:item.visible!==false,includeInExport:item.includeInExport!==false,order:Number.isFinite(item.order)?item.order:index}))
+        .sort((a,b)=>a.order-b.order);
+    }catch{return TACTICAL_LEGEND_DEFAULTS.map(item=>({...item}));}
+  },[legendMeta?.label]);
+  const updateLegendItems=(update:(items:TacticalLegendItem[])=>TacticalLegendItem[])=>{
+    if(!canEditCanvas){setStatus("Legend editing is read-only for this participant.");return;}
+    const next=update(legendItems).slice(0,8).map((item,index)=>({...item,order:index}));
+    const label=JSON.stringify(next);
+    commitAnnotations(items=>{
+      const meta:Annotation={id:STRAT_MEET_LEGEND_META_ID,kind:"text",x:0,y:0,label,visible:false,layer:"Objects",variant:"plain"};
+      return items.some(item=>item.id===STRAT_MEET_LEGEND_META_ID)
+        ?items.map(item=>item.id===STRAT_MEET_LEGEND_META_ID?meta:item)
+        :[...items,meta];
+    });
+  };
+  const layerNames=Array.from(new Set(annotations.filter(item=>item.id!==STRAT_MEET_LEGEND_META_ID).map(item=>item.layer??"Objects")));
+  const layerObjects=(layer:string)=>annotations.filter(item=>item.id!==STRAT_MEET_LEGEND_META_ID&&(item.layer??"Objects")===layer);
+  const layerIsVisible=(layer:string)=>layerObjects(layer).every(item=>item.visible!==false);
+  const toggleLayerVisibility=(layer:string)=>{const visible=!layerIsVisible(layer);commitAnnotations(items=>items.map(item=>(item.layer??"Objects")===layer?{...item,visible}:item));};
+  const isolateLayer=(layer:string)=>commitAnnotations(items=>items.map(item=>({...item,visible:(item.layer??"Objects")===layer})));
+  const renameLayer=(layer:string)=>{const name=layerNameDraft.trim().slice(0,32);if(!name||name===layer){setEditingLayer(null);return;}if(layerNames.some(item=>item.toLowerCase()===name.toLowerCase()&&item!==layer)){setStatus("A layer with that name already exists.");return;}commitAnnotations(items=>items.map(item=>(item.layer??"Objects")===layer?{...item,layer:name}:item));setEditingLayer(null);setLayerNameDraft("");};
+  const duplicateLayer=(layer:string)=>{const source=layerObjects(layer);const name=(layer+" copy").slice(0,32);if(!source.length||annotations.length+source.length>250||layerNames.includes(name)){setStatus("This layer cannot be duplicated.");return;}const copies=duplicateTacticalObjects(source,source.map(item=>item.id),makeId,.02) as Annotation[];const duplicated=copies.map(item=>({...item,layer:name,visible:true}));commitAnnotations(items=>[...items,...duplicated]);setSelectedIds(duplicated.map(item=>item.id));setSelectedId(duplicated.at(-1)?.id??null);};
+  const deleteLayer=(layer:string)=>{if(layer==="Objects"){setStatus("The default Objects layer cannot be deleted.");return;}const count=layerObjects(layer).length;if(!count)return;commitAnnotations(items=>items.map(item=>(item.layer??"Objects")===layer?{...item,layer:"Objects"}:item));setSelectedIds(current=>current.filter(id=>annotations.some(item=>item.id===id&&(item.layer??"Objects")!==layer)));setStatus(count+" object"+(count===1?"":"s")+" reassigned to Objects; layer deleted.");};
+  const toggleLayerLock=(layer:string)=>{const objects=layerObjects(layer);const lock=objects.some(item=>!item.locked);commitAnnotations(items=>items.map(item=>(item.layer??"Objects")===layer?{...item,locked:lock}:item));};
+  const moveSelectionToNewLayer=()=>{const name=newLayerName.trim().slice(0,32);if(!name||!selectedIds.length)return;if(layerNames.some(item=>item.toLowerCase()===name.toLowerCase())){setStatus("A layer with that name already exists.");return;}commitAnnotations(items=>items.map(item=>selectedIds.includes(item.id)&&!item.locked?{...item,layer:name}:item));setNewLayerName("");};
+  const moveLayerStack = (layer:string,direction:-1|1) => { const names=Array.from(new Set(annotations.map((item)=>item.layer??"Objects")));const i=names.indexOf(layer),n=i+direction;if(i<0||n<0||n>=names.length)return;[names[i],names[n]]=[names[n],names[i]];const rank=new Map(names.map((name,index)=>[name,index]));commitAnnotations((items)=>items.map((item,index)=>({item,index})).sort((a,b)=>(rank.get(a.item.layer??"Objects")??0)-(rank.get(b.item.layer??"Objects")??0)||a.index-b.index).map((entry)=>entry.item)); };
+
+  const beginAnnotationDrag = (id:string,event:React.PointerEvent<Element>) => {
+    if (tool !== "select") return;
+    const additive=event.shiftKey||multiSelectMode;
+    const clicked=annotations.find(item=>item.id===id);
+    const groupIds=clicked?.groupId?annotations.filter(item=>item.groupId===clicked.groupId).map(item=>item.id):[id];
+    const togglingOff=event.shiftKey&&selectedIds.includes(id);
+    const ids=togglingOff?selectedIds.filter(value=>value!==id):additive?[...new Set([...selectedIds,...groupIds])]:groupIds;
+    setSelectedId(ids.includes(id)?id:(ids.at(-1)??null));
+    setSelectedIds(ids);
+    if(!canEditCanvas||!ids.includes(id))return;
+    const startItems = annotations.filter((item)=>ids.includes(item.id)&&!item.locked);
+    if (!startItems.some((item)=>item.id===id)) {setStatus("Object selected · unlock it before moving.");return;}
+    dragRef.current = { pointerId:event.pointerId,anchorId:id,startClientX:event.clientX,startClientY:event.clientY,ids:startItems.map((item)=>item.id),before:annotations,startItems,moved:false };
+    setBoardGestureActive(true);
+    setDrag({id,pointerId:event.pointerId});
+  };
+  const moveAnnotation = useCallback((_id: string, event: React.PointerEvent<Element>) => {
+    const activeDrag = dragRef.current;
+    if (!canEditCanvas || tool !== "select" || !activeDrag || activeDrag.pointerId !== event.pointerId) return;
     const bounds = stageRef.current?.getBoundingClientRect();
     if (!bounds || bounds.width === 0 || bounds.height === 0) return;
-    setAnnotations((current) => current.map((item) => item.id === id ? {
-      ...item,
-      x: clamp((event.clientX - bounds.left) / bounds.width, 0, 1),
-      y: clamp((event.clientY - bounds.top) / bounds.height, 0, 1),
-    } : item));
-  }, [canEditCanvas, tool]);
+    const pixelDx = event.clientX - activeDrag.startClientX;
+    const pixelDy = event.clientY - activeDrag.startClientY;
+    if (!activeDrag.moved && Math.hypot(pixelDx,pixelDy) < 3) return;
+    const rawDx = pixelDx / bounds.width;
+    const rawDy = pixelDy / bounds.height;
+    const previewItem=activeDrag.startItems.find(item=>item.id===activeDrag.anchorId)??activeDrag.startItems[0];
+    const snapAxis=(value:number)=>{const grid=0.02,nearest=Math.round(value/grid)*grid;return Math.abs(nearest-value)<=0.006?nearest:value;};
+    const dx=snapToGrid&&previewItem?snapAxis(previewItem.x+rawDx)-previewItem.x:rawDx;
+    const dy=snapToGrid&&previewItem?snapAxis(previewItem.y+rawDy)-previewItem.y:rawDy;
+    if(liveMeetingActive&&previewItem)ephemeralPublisherRef.current({event_type:"object-preview",object_id:previewItem.id,label:previewItem.label,x:clamp(previewItem.x+dx,0,1),y:clamp(previewItem.y+dy,0,1)});
+    const starts = new Map(activeDrag.startItems.map((item)=>[item.id,item]));
+    setAnnotations((current)=>{
+      const next=current.map((item)=>{
+        const original=starts.get(item.id);
+        if(!original)return item;
+        return {...item,x:clamp(original.x+dx,0,1),y:clamp(original.y+dy,0,1),points:original.points?.map((point)=>({x:clamp(point.x+dx,0,1),y:clamp(point.y+dy,0,1)}))};
+      });
+      if(!activeDrag.moved){
+        activeDrag.moved=true;
+        undoStackRef.current=[...undoStackRef.current.slice(-39),{before:activeDrag.before,after:next}];
+        redoStackRef.current=[];
+      }else{
+        const previous=undoStackRef.current.at(-1);
+        if(previous)undoStackRef.current[undoStackRef.current.length-1]={...previous,after:next};
+      }
+      annotationsRef.current=next;
+      return next;
+    });
+  }, [canEditCanvas, tool, liveMeetingActive, snapToGrid]);
+  const endAnnotationDrag = (pointerId:number) => {
+    const activeDrag=dragRef.current;
+    if(activeDrag?.pointerId!==pointerId)return;
+    dragRef.current=null;
+    setDrag(null);setBoardGestureActive(false);
+    if(activeDrag.moved&&liveMeetingActive){
+      const region=focusRegionForAnnotations(annotationsRef.current.filter(item=>activeDrag.ids.includes(item.id)));
+      if(region)sharedFocusPublisherRef.current?.(region);
+    }
+  };
+  const cancelAnnotationGesture = (pointerId:number) => {
+    const activeDrag=dragRef.current?.pointerId===pointerId?dragRef.current:null;
+    const activeTransform=transformDragRef.current?.pointerId===pointerId?transformDragRef.current:null;
+    const activeVertex=vertexDragRef.current?.pointerId===pointerId?vertexDragRef.current:null;
+    const before=activeDrag?.before??activeTransform?.before??activeVertex?.before;
+    if(activeDrag){dragRef.current=null;setDrag(null);}
+    if(activeTransform)transformDragRef.current=null;
+    if(activeVertex)vertexDragRef.current=null;
+    if(before){
+      annotationsRef.current=before;
+      setAnnotations(before);
+      const last=undoStackRef.current.at(-1);
+      if(last?.before===before)undoStackRef.current.pop();
+    }
+    if(activeDrag||activeTransform||activeVertex)setBoardGestureActive(false);
+  };
+
+  useEffect(()=>{
+    // A tool/map/permission transition invalidates the in-flight pointer sequence.
+    // The epoch check on pointer-up prevents the old gesture being reinterpreted
+    // by the newly selected tool.
+    cancelPointerGestures();
+  },[tool,map?.id,screen,canEditCanvas,cancelPointerGestures]);
 
   const exportPng = useCallback(async () => {
     if (!map) return;
@@ -340,63 +1241,244 @@ export default function StratMeet({ teamId, userId, members, canEdit, isOwner, a
     }
     context.drawImage(source, 0, 0, canvas.width, canvas.height);
     const scale = canvas.width / 1000;
-    annotations.forEach((item) => {
+    const previewStageWidth=Math.max(1,stageRef.current?.clientWidth??1000);
+    const previewStageHeight=Math.max(1,stageRef.current?.clientHeight??1000);
+    for (const item of annotations) {
+      if(item.visible===false||item.id===STRAT_MEET_LEGEND_META_ID)continue;
       const x = item.x * canvas.width;
       const y = item.y * canvas.height;
-      if (item.kind === "text") {
-        context.font = `700 ${Math.max(18, (item.fontSize ?? 14) * scale)}px Arial, sans-serif`;
-        const labelWidth = context.measureText(item.label).width;
-        const labelX = clamp(x + 14 * scale, 8 * scale, canvas.width - labelWidth - 8 * scale);
-        const labelY = clamp(y - 12 * scale, 20 * scale, canvas.height - 8 * scale);
-        context.lineWidth = Math.max(3, 4 * scale);
-        context.strokeStyle = "rgba(5, 8, 16, .92)";
-        context.fillStyle = "#f4fbff";
-        context.strokeText(item.label, labelX, labelY);
-        context.fillText(item.label, labelX, labelY);
-        return;
+      if (item.kind === "image") {
+        let imageSource=item.imageData??(item.asset_path?imageAssetUrls[item.asset_path]??"": "");
+        if(!imageSource&&item.asset_path){
+          if(!supabase){setStatus("Supabase is unavailable, so the shared image cannot be loaded for export. Your board is unchanged.");return;}
+          const client=supabase;
+          const {data,error}=await client.storage.from("strat-meet-assets").createSignedUrl(item.asset_path,86400);
+          if(error||!data?.signedUrl){setStatus("A shared image could not be loaded for export. Your board is unchanged; reconnect and retry.");return;}
+          imageSource=data.signedUrl;
+          setImageAssetUrls(current=>({...current,[item.asset_path!]:imageSource}));
+        }
+        if(!imageSource){setStatus("An image on this board has no usable source. Export was stopped; your board is unchanged.");return;}
+        const image = new Image();
+        image.crossOrigin="anonymous";
+        image.src=imageSource;
+        try{
+          await image.decode();
+        }catch{
+          setStatus("A board image could not be decoded for export. No image was silently omitted; your board is unchanged.");
+          return;
+        }
+        if(!image.naturalWidth||!image.naturalHeight){setStatus("A board image is unavailable for export. Your board is unchanged; retry after reconnecting.");return;}
+        const width = canvas.width * 112 / previewStageWidth * (item.size ?? 1) * (item.imageWidth??1);
+        const height = canvas.height * 112 / previewStageHeight * (item.size ?? 1) * (item.imageHeight??1);
+        context.save();
+        context.translate(x,y);
+        context.rotate((item.rotation ?? 0) * Math.PI / 180);
+        context.scale(item.flipX?-1:1,item.flipY?-1:1);
+        const cropZoom=Math.max(1,Math.min(3,item.cropZoom??1));
+        const fitScale=cropZoom>1?Math.max(width/image.naturalWidth,height/image.naturalHeight):Math.min(width/image.naturalWidth,height/image.naturalHeight);
+        const baseDrawWidth=image.naturalWidth*fitScale,baseDrawHeight=image.naturalHeight*fitScale;
+        const drawWidth=baseDrawWidth*cropZoom,drawHeight=baseDrawHeight*cropZoom;
+        const cropX=clamp(item.cropX??.5,0,1),cropY=clamp(item.cropY??.5,0,1);
+        const drawX=-width/2+(width-baseDrawWidth)*cropX*cropZoom,drawY=-height/2+(height-baseDrawHeight)*cropY*cropZoom;
+        const verificationCanvas=document.createElement("canvas");verificationCanvas.width=32;verificationCanvas.height=32;
+        const verificationContext=verificationCanvas.getContext("2d");
+        if(!verificationContext){setStatus("Image export verification is unavailable. Your board is unchanged.");return;}
+        try{
+          verificationContext.drawImage(image,0,0,32,32);
+          const verificationBlob=await new Promise<Blob|null>(resolve=>verificationCanvas.toBlob(resolve,"image/png"));
+          if(!verificationBlob||verificationBlob.size<=0){setStatus("A board image failed raster verification. Export stopped; your board is unchanged.");return;}
+          const verifiedBitmap=await createImageBitmap(verificationBlob);
+          const verified=verifiedBitmap.width===32&&verifiedBitmap.height===32;verifiedBitmap.close();
+          if(!verified){setStatus("A board image failed raster verification. Export stopped; your board is unchanged.");return;}
+        }catch{setStatus("A board image failed raster verification. Export stopped; your board is unchanged.");return;}
+        context.beginPath();context.rect(-width/2,-height/2,width,height);context.clip();
+        context.drawImage(image,drawX,drawY,drawWidth,drawHeight);
+        context.restore();
+        continue;
       }
-      const radius = Math.max(12, 17 * scale * (item.kind === "player" ? item.size ?? 1 : 1));
+      if (item.kind === "route" || item.kind === "draw") {
+        const points = item.points ?? [];
+        if (points.length < 2) continue;
+        context.save();
+        context.beginPath();
+        context.moveTo(points[0].x*canvas.width,points[0].y*canvas.height);
+        for(let index=1;index<points.length;index++){
+          const previous=points[index-1],point=points[index];
+          if(item.variant==="orthogonal"){
+            context.lineTo(point.x*canvas.width,previous.y*canvas.height);
+            context.lineTo(point.x*canvas.width,point.y*canvas.height);
+          } else if(item.variant==="curved"){
+            context.quadraticCurveTo((previous.x+point.x)*canvas.width/2,(previous.y+point.y)*canvas.height/2-22*scale,point.x*canvas.width,point.y*canvas.height);
+          } else {
+            context.lineTo(point.x*canvas.width,point.y*canvas.height);
+          }
+        }
+        context.strokeStyle=item.color??"#72d8ee";
+        context.globalAlpha=item.opacity??1;
+        context.lineWidth=Math.max(2,(item.width??3)*scale);
+        context.lineCap="round";
+        context.lineJoin="round";
+        if(item.dash==="dashed")context.setLineDash([12*scale,8*scale]);
+        else if(item.dash==="dotted")context.setLineDash([2*scale,8*scale]);
+        else if(item.dash==="dash-dot")context.setLineDash([12*scale,6*scale,2*scale,6*scale]);
+        context.stroke();
+        if(item.kind==="route"&&item.arrowhead!==false){
+          const last=points[points.length-1],previous=points[points.length-2];
+          const angle=Math.atan2((last.y-previous.y)*canvas.height,(last.x-previous.x)*canvas.width);
+          const size=12*scale;
+          context.setLineDash([]);
+          context.beginPath();
+          context.moveTo(last.x*canvas.width,last.y*canvas.height);
+          context.lineTo(last.x*canvas.width-size*Math.cos(angle-.48),last.y*canvas.height-size*Math.sin(angle-.48));
+          context.lineTo(last.x*canvas.width-size*Math.cos(angle+.48),last.y*canvas.height-size*Math.sin(angle+.48));
+          context.closePath();
+          context.fillStyle=item.color??"#72d8ee";
+          context.fill();
+        }
+        context.restore();
+        continue;
+      }
+      if (item.kind === "shape" || item.kind === "zone") {
+        const points=item.points??[];
+        const first=points[0]??{x:item.x,y:item.y};
+        const second=points[1]??first;
+        const left=Math.min(first.x,second.x)*canvas.width;
+        const top=Math.min(first.y,second.y)*canvas.height;
+        const width=Math.max(1,Math.abs(second.x-first.x)*canvas.width);
+        const height=Math.max(1,Math.abs(second.y-first.y)*canvas.height);
+        context.save();
+        context.beginPath();
+        if(item.shape==="polygon"&&points.length>=3){
+          context.moveTo(points[0].x*canvas.width,points[0].y*canvas.height);
+          for(const point of points.slice(1))context.lineTo(point.x*canvas.width,point.y*canvas.height);
+          context.closePath();
+        } else if(item.shape==="rectangle"||item.shape==="rounded-rectangle"){
+          context.roundRect(left,top,width,height,item.shape==="rounded-rectangle"?12*scale:0);
+        } else if(item.shape==="triangle"){
+          context.moveTo(left+width/2,top);context.lineTo(left+width,top+height);context.lineTo(left,top+height);context.closePath();
+        } else {
+          context.ellipse((first.x+second.x)*canvas.width/2,(first.y+second.y)*canvas.height/2,Math.max(1,width/2),Math.max(1,height/2),0,0,Math.PI*2);
+        }
+        context.globalAlpha=item.opacity??.2;
+        context.fillStyle=item.fill??"#72d8ee";
+        context.fill();
+        context.globalAlpha=1;
+        context.strokeStyle=item.color??"#72d8ee";
+        context.lineWidth=Math.max(2,(item.width??3)*scale);
+        context.stroke();
+        context.restore();
+        continue;
+      }
+      if (item.kind === "text") {
+        context.save();
+        context.font = "700 " + Math.max(18,(item.fontSize??14)*scale) + "px Arial, sans-serif";
+        const labelWidth=context.measureText(item.label).width;
+        const labelX=clamp(x+14*scale,8*scale,canvas.width-labelWidth-8*scale);
+        const labelY=clamp(y-12*scale,20*scale,canvas.height-8*scale);
+        if(item.fill&&item.variant!=="plain"&&item.variant!=="heading"){
+          context.fillStyle=item.fill;context.fillRect(labelX-7*scale,labelY-20*scale,labelWidth+14*scale,28*scale);
+        }
+        context.lineWidth=Math.max(3,4*scale);
+        context.strokeStyle="rgba(5,8,16,.92)";
+        context.fillStyle=item.color??"#f4fbff";
+        context.strokeText(item.label,labelX,labelY);
+        context.fillText(item.label,labelX,labelY);
+        context.restore();
+        continue;
+      }
+      const radius=Math.max(12,17*scale*(item.kind==="player"?item.size??1:1));
       context.beginPath();
-      context.arc(x, y, radius, 0, Math.PI * 2);
-      context.fillStyle = item.kind === "player" ? "#70d8ed" : item.pinType === "DANGER" ? "#ff8999" : item.pinType === "HOLD" ? "#9b86f4" : "#79d9b2";
+      context.arc(x,y,radius,0,Math.PI*2);
+      context.fillStyle=item.kind==="player"?"#70d8ed":item.kind==="marker"?(item.color??"#72d8ee"):item.pinType==="DANGER"?"#ff8999":item.pinType==="HOLD"?"#9b86f4":"#79d9b2";
       context.fill();
-      context.lineWidth = Math.max(2, 3 * scale);
-      context.strokeStyle = "#07101c";
+      context.lineWidth=Math.max(2,3*scale);
+      context.strokeStyle="#07101c";
       context.stroke();
-      const label = item.kind === "player" ? item.label : item.pinType ?? "PLAN";
-      context.font = `800 ${Math.max(13, 15 * scale)}px Arial, sans-serif`;
-      const labelWidth = context.measureText(label).width;
-      const labelX = clamp(x + radius + 7 * scale, 8 * scale, canvas.width - labelWidth - 8 * scale);
-      const labelY = clamp(y + 5 * scale, 20 * scale, canvas.height - 8 * scale);
-      context.lineWidth = Math.max(3, 4 * scale);
-      context.strokeStyle = "rgba(5, 8, 16, .94)";
-      context.fillStyle = "#ffffff";
-      context.strokeText(label, labelX, labelY);
-      context.fillText(label, labelX, labelY);
+      const label=item.kind==="player"?item.label:item.kind==="marker"?item.label:item.pinType??"PLAN";
+      context.font="800 "+Math.max(13,15*scale)+"px Arial, sans-serif";
+      const labelWidth=context.measureText(label).width;
+      const labelX=clamp(x+radius+7*scale,8*scale,canvas.width-labelWidth-8*scale);
+      const labelY=clamp(y+5*scale,20*scale,canvas.height-8*scale);
+      context.lineWidth=Math.max(3,4*scale);
+      context.strokeStyle="rgba(5,8,16,.94)";
+      context.fillStyle="#ffffff";
+      context.strokeText(label,labelX,labelY);
+      context.fillText(label,labelX,labelY);
+    }
+    const exportLegend=legendItems.filter(item=>item.visible&&item.includeInExport).sort((a,b)=>a.order-b.order);
+    if(exportLegend.length){
+      const fontSize=Math.max(12,13*scale),rowHeight=Math.max(22,24*scale),padding=Math.max(9,11*scale),swatch=Math.max(10,12*scale);
+      context.save();context.font="700 "+fontSize+"px Arial, sans-serif";
+      const labelWidths=exportLegend.map(item=>context.measureText(item.label.slice(0,40)).width);
+      const panelWidth=Math.min(canvas.width*.48,Math.max(150*scale,...labelWidths.map(width=>width+swatch+padding*3)));
+      const panelHeight=padding*2+rowHeight*exportLegend.length;
+      const panelX=padding, panelY=canvas.height-panelHeight-padding;
+      context.fillStyle="rgba(5,10,18,.88)";context.strokeStyle="rgba(114,216,238,.42)";context.lineWidth=Math.max(1,scale);
+      context.beginPath();context.roundRect(panelX,panelY,panelWidth,panelHeight,Math.max(7,9*scale));context.fill();context.stroke();
+      exportLegend.forEach((item,index)=>{
+        const cy=panelY+padding+rowHeight*index+rowHeight/2;
+        context.save();context.fillStyle=item.color;context.strokeStyle=item.color;context.lineWidth=Math.max(2,2*scale);
+        if(item.symbol==="zone"){context.globalAlpha=.28;context.fillRect(panelX+padding,cy-swatch/2,swatch*1.6,swatch);context.globalAlpha=1;context.strokeRect(panelX+padding,cy-swatch/2,swatch*1.6,swatch);}
+        else if(item.symbol==="square")context.fillRect(panelX+padding,cy-swatch/2,swatch,swatch);
+        else if(item.symbol==="triangle"){context.beginPath();context.moveTo(panelX+padding+swatch/2,cy-swatch/2);context.lineTo(panelX+padding+swatch,cy+swatch/2);context.lineTo(panelX+padding,cy+swatch/2);context.closePath();context.fill();}
+        else if(item.symbol==="arrow"||item.symbol==="dashed-arrow"){context.setLineDash(item.symbol==="dashed-arrow"?[5*scale,3*scale]:[]);context.beginPath();context.moveTo(panelX+padding,cy);context.lineTo(panelX+padding+swatch*1.6,cy);context.stroke();context.setLineDash([]);context.beginPath();context.moveTo(panelX+padding+swatch*1.6,cy);context.lineTo(panelX+padding+swatch*1.1,cy-swatch*.45);context.lineTo(panelX+padding+swatch*1.1,cy+swatch*.45);context.closePath();context.fill();}
+        else{context.beginPath();context.arc(panelX+padding+swatch/2,cy,swatch/2,0,Math.PI*2);context.fill();}
+        context.restore();
+        context.fillStyle="#e8f3ff";context.fillText(item.label.slice(0,40),panelX+padding+swatch*2.1,cy+fontSize*.34,Math.max(20,panelWidth-padding*3-swatch*2));
+      });
+      context.restore();
+    }
+    const encodePng = (target:HTMLCanvasElement) => new Promise<Blob|null>((resolve,reject)=>{
+      try{target.toBlob(resolve,"image/png");}catch(error){reject(error);}
     });
-    const blob = await new Promise<Blob | null>((resolve) => canvas.toBlob(resolve, "image/png"));
-    if (!blob) {
-      setStatus("PNG export failed. Your local draft is still saved.");
+    const validatePng = async(candidate:Blob|null,width:number,height:number) => {
+      if(!candidate||candidate.size<=0||candidate.type!=="image/png")return false;
+      try{
+        const decoded=await createImageBitmap(candidate);
+        const valid=decoded.width===width&&decoded.height===height;
+        decoded.close();
+        return valid;
+      }catch{return false;}
+    };
+    let outputCanvas=canvas;
+    let blob:Blob|null=await encodePng(outputCanvas).catch(()=>null);
+    if(!await validatePng(blob,outputCanvas.width,outputCanvas.height)){
+      const retryScale=Math.min(1,1024/Math.max(canvas.width,canvas.height));
+      const retryCanvas=document.createElement("canvas");
+      retryCanvas.width=Math.max(1,Math.round(canvas.width*retryScale));
+      retryCanvas.height=Math.max(1,Math.round(canvas.height*retryScale));
+      const retryContext=retryCanvas.getContext("2d");
+      if(retryContext)retryContext.drawImage(canvas,0,0,retryCanvas.width,retryCanvas.height);
+      outputCanvas=retryCanvas;
+      blob=retryContext?await encodePng(retryCanvas).catch(()=>null):null;
+    }
+    if(!await validatePng(blob,outputCanvas.width,outputCanvas.height)){
+      setStatus("PNG export could not be validated. Your board is unchanged. Retry Export PNG; the next attempt will render again.");
       return;
     }
-    const file = new File([blob], `strat-meet-${map.id}.png`, { type: "image/png" });
+    const file = new File([blob!], `strat-meet-${map.id}.png`, { type: "image/png" });
     if (navigator.share && navigator.canShare?.({ files: [file] })) {
       try {
         await navigator.share({ files: [file], title: `Strat Meet · ${map.name}` });
-        setStatus("High-resolution map is ready to save or share.");
+        setStatus("Share handoff completed. The app cannot confirm a Gallery save.");
         return;
       } catch (error) {
-        if (error instanceof Error && error.name === "AbortError") return;
+        if (error instanceof Error && error.name === "AbortError") {
+          setStatus("Share cancelled. The board is unchanged; export again when ready.");
+          return;
+        }
       }
     }
-    const url = URL.createObjectURL(blob);
+    const url = URL.createObjectURL(blob!);
     const link = document.createElement("a");
     link.href = url;
     link.download = `strat-meet-${map.id}.png`;
     link.click();
     window.setTimeout(() => URL.revokeObjectURL(url), 1000);
-    setStatus("High-resolution PNG exported. On mobile, use the share sheet or Downloads to save it to your gallery.");
-  }, [annotations, map]);
+    setStatus(outputCanvas===canvas
+      ? "PNG download handoff started. Check Downloads; Gallery saving is not confirmed."
+      : "Compressed PNG download handoff started after a full-size export check. Check Downloads; Gallery saving is not confirmed.");
+  }, [annotations, map, imageAssetUrls, legendItems]);
 
   useEffect(() => {
     if (!playerLabelVisibleId) return;
@@ -404,23 +1486,106 @@ export default function StratMeet({ teamId, userId, members, canEdit, isOwner, a
     return () => window.clearTimeout(timer);
   }, [playerLabelVisibleId]);
 
-  const clearCurrentMap = () => {
+  useEffect(() => {
+    const onKeyDown = (event: KeyboardEvent) => {
+      const target=event.target as HTMLElement|null;
+      if(target&&(target.tagName==="INPUT"||target.tagName==="TEXTAREA"||target.isContentEditable))return;
+      const viewportActive=!!target?.closest(".strat-map-viewport")||!!document.activeElement?.closest(".strat-map-viewport")||pointerInsideViewportRef.current;
+      if(event.code==="Space"&&viewportActive){event.preventDefault();spacePanRef.current=true;return;}
+      if(event.key==="Escape"&&viewportActive){event.preventDefault();cancelPointerGestures();setRouteDraft([]);setShapeDraft([]);setSelectedId(null);setSelectedIds([]);setMoreToolsOpen(false);setTool("select");return;}
+      if(!target?.closest(".strat-map-viewport"))return;
+      if((event.ctrlKey||event.metaKey)&&event.key.toLowerCase()==="z"){event.preventDefault();if(event.shiftKey)redoAnnotations();else undoAnnotations();return;}
+      if((event.ctrlKey||event.metaKey)&&event.key.toLowerCase()==="y"){event.preventDefault();redoAnnotations();return;}
+      if((event.ctrlKey||event.metaKey)&&event.key.toLowerCase()==="c"){event.preventDefault();clipboardRef.current=annotations.filter((item)=>selectedIds.includes(item.id)&&!item.locked).map((item)=>({...item,points:item.points?.map((point)=>({...point}))}));return;}
+      if((event.ctrlKey||event.metaKey)&&event.key.toLowerCase()==="v"){event.preventDefault();if(canEditCanvas&&clipboardRef.current.length){const copies=duplicateTacticalObjects(clipboardRef.current,clipboardRef.current.map(item=>item.id),makeId,.025) as Annotation[];if(copies.length){commitAnnotations((items)=>[...items,...copies]);setSelectedId(copies[0].id);setSelectedIds(copies.map(item=>item.id));}}return;}
+      if((event.ctrlKey||event.metaKey)&&event.key.toLowerCase()==="d"){event.preventDefault();duplicateSelected();return;}
+      if(event.key==="Delete"||event.key==="Backspace"){if(selectedIds.length&&canEditCanvas){event.preventDefault();removeSelected();}return;}
+      const shortcuts:Record<string,Tool>={v:"select",h:"pan",r:"route",p:"draw",b:"brush",u:"highlighter",a:"arrow",s:"shape",z:"zone",m:"marker",i:"image",t:"text",e:"eraser"};
+      const next=shortcuts[event.key.toLowerCase()];
+      if(next&&!event.ctrlKey&&!event.metaKey&&canEditCanvas){setTool(next);if(next==="route")setRouteDraft([]);if(next==="shape"||next==="zone")setShapeDraft([]);}
+    };
+    const onKeyUp=(event:KeyboardEvent)=>{if(event.code==="Space")spacePanRef.current=false;};
+    const onWindowBlur=()=>{pointerInsideViewportRef.current=false;cancelPointerGestures();};
+    const onVisibilityChange=()=>{if(document.visibilityState!=="visible"){pointerInsideViewportRef.current=false;cancelPointerGestures();}};
+    window.addEventListener("keydown",onKeyDown);
+    window.addEventListener("keyup",onKeyUp);
+    window.addEventListener("blur",onWindowBlur);
+    document.addEventListener("visibilitychange",onVisibilityChange);
+    return()=>{
+      window.removeEventListener("keydown",onKeyDown);
+      window.removeEventListener("keyup",onKeyUp);
+      window.removeEventListener("blur",onWindowBlur);
+      document.removeEventListener("visibilitychange",onVisibilityChange);
+      spacePanRef.current=false;
+    };
+  },[annotations,selected,selectedIds,canEditCanvas,cancelPointerGestures]);
+
+  const clearCurrentMap = async() => {
     if (!canEditCanvas) return;
-    setAnnotations([]);
-    setSelectedId(null);
+    if(liveMeetingActive){
+      if(!isOwner||!clearSharedBoardRef.current){setStatus("Only the Team Owner can clear the shared board.");return;}
+      try{await clearSharedBoardRef.current();setSelectedId(null);setSelectedIds([]);setClearConfirmOpen(false);}
+      catch(error){setStatus(error instanceof Error?error.message:"The shared board could not be cleared.");}
+      return;
+    }
+    const lockedCount=annotations.filter(item=>item.locked).length;
+    commitAnnotations((current) => current.filter((item) => item.locked));
+    setSelectedId(null);setSelectedIds([]);
     setClearConfirmOpen(false);
-    setStatus("This map is clear. The change will be saved automatically.");
+    setStatus(lockedCount? `Unlocked objects cleared. ${lockedCount} locked objects were preserved.` : "This map is clear. The change will be saved automatically.");
   };
 
+  const replaceSelectedImage=async(file?:File)=>{
+    if(!file||!selected||selected.kind!=="image"||!canEditCanvas)return;
+    if(!["image/png","image/jpeg","image/webp"].includes(file.type)||file.size>4*1024*1024){setStatus("Choose a PNG, JPG or WebP image under 4 MB.");return;}
+    try{
+      if(liveMeetingActive){
+        const uploader=assetUploaderRef.current;if(!uploader)throw new Error("Reconnect to replace a shared image.");
+        const controller=new AbortController();imageUploadControllerRef.current=controller;setImageUploadBusy(true);
+        try{
+          const uploaded=await uploader(file,controller.signal);
+          if(controller.signal.aborted){await uploaded.cleanup?.();throw new DOMException("Image replacement cancelled.","AbortError");}
+          setImageAssetUrls(current=>({...current,[uploaded.asset_path]:uploaded.signed_url}));
+          commitAnnotations(items=>items.map(item=>{if(item.id!==selected.id)return item;const next={...item,asset_path:uploaded.asset_path,label:file.name.slice(0,48),imageAlt:file.name.slice(0,100)};delete next.imageData;return next;}));
+        }finally{if(imageUploadControllerRef.current===controller){imageUploadControllerRef.current=null;setImageUploadBusy(false);}}
+      }else{
+        const bitmap=await createImageBitmap(file),scale=Math.min(1,1200/Math.max(bitmap.width,bitmap.height));
+        const canvas=document.createElement("canvas");canvas.width=Math.max(1,Math.round(bitmap.width*scale));canvas.height=Math.max(1,Math.round(bitmap.height*scale));
+        const context=canvas.getContext("2d");if(!context)throw new Error("Image processing is unavailable.");
+        context.drawImage(bitmap,0,0,canvas.width,canvas.height);bitmap.close();
+        let data=canvas.toDataURL("image/webp",.84);if(data.length>480000)data=canvas.toDataURL("image/webp",.68);
+        if(data.length>480000)throw new Error("This image is too detailed. Choose a smaller image.");
+        commitAnnotations(items=>items.map(item=>{if(item.id!==selected.id)return item;const next={...item,imageData:data,label:file.name.slice(0,48),imageAlt:file.name.slice(0,100)};delete next.asset_path;return next;}));
+      }
+      setStatus("Image replaced.");
+    }catch(error){setStatus(error instanceof Error?error.message:"Image replacement failed.");}
+  };
   const updateSelected = (patch: Partial<Annotation>) => {
     if (!selected || !canEditCanvas) return;
-    setAnnotations((current) => current.map((item) => item.id === selected.id ? { ...item, ...patch } : item));
+    const unlocking=Object.keys(patch).length===1&&patch.locked===false;
+    if(selected.locked&&!unlocking){setStatus("This object is locked. Unlock it before editing.");return;}
+    commitAnnotations((current) => current.map((item) => item.id === selected.id ? { ...item, ...patch } : item));
   };
 
   const removeSelected = () => {
-    if (!selected || !canEditCanvas) return;
-    setAnnotations((current) => current.filter((item) => item.id !== selected.id));
-    setSelectedId(null);
+    if (!canEditCanvas) return;
+    const ids=selectedIds.length?selectedIds:(selected?[selected.id]:[]);
+    const removable=annotations.filter(item=>ids.includes(item.id)&&!item.locked).map(item=>item.id);
+    if(!removable.length){setStatus("Unlock the selected object before removing it.");return;}
+    commitAnnotations((current) => current.filter((item) => !removable.includes(item.id)));
+    setSelectedIds(current=>current.filter(id=>!removable.includes(id)));
+    setSelectedId(current=>removable.includes(current??"")?null:current);
+    if(removable.length<ids.length)setStatus("Unlocked objects removed. Locked objects were preserved.");
+  };
+  const duplicateSelected = () => {
+    if (!canEditCanvas) return;
+    const ids=selectedIds.length?selectedIds:(selected?[selected.id]:[]);
+    const copies=duplicateTacticalObjects(annotations,ids,makeId,.025) as Annotation[];
+    if(!copies.length){setStatus("Select at least one unlocked object to duplicate.");return;}
+    if(annotations.length+copies.length>250){setStatus("Map limit reached · remove an object before duplicating.");return;}
+    commitAnnotations((current) => [...current, ...copies]);
+    setSelectedId(copies[0].id);setSelectedIds(copies.map(item=>item.id));
+    setStatus(copies.length===1?"Object duplicated with its layer and geometry.":`${copies.length} objects duplicated with their grouping and layer properties.`);
   };
 
   if (screen === "entry") {
@@ -449,7 +1614,7 @@ export default function StratMeet({ teamId, userId, members, canEdit, isOwner, a
     return (
       <section className="strat-meet">
         <header className="strat-meet-heading strat-gallery-heading">
-          <div><button className="strat-back-link" type="button" onClick={() => setScreen("entry")}><span className="strat-icon-back" aria-hidden="true" />Back</button><span className="strat-kicker">FULL MAP LIBRARY</span><h2>Choose a map</h2><p>Seven original maps · Full frame preserved</p></div>
+          <div><button className="strat-back-link" type="button" onClick={() => setScreen("entry")}><span className="strat-icon-back"><StratBackGlyph /></span>Back</button><span className="strat-kicker">FULL MAP LIBRARY</span><h2>Choose a map</h2><p>Seven original maps · Full frame preserved</p></div>
           <span className="strat-map-count">07 MAPS</span>
         </header>
         <div className="strat-map-gallery" onWheel={(event) => { if (window.matchMedia("(min-width: 1101px)").matches && Math.abs(event.deltaY) > Math.abs(event.deltaX)) { event.preventDefault(); event.currentTarget.scrollBy({ left: event.deltaY, behavior: "smooth" }); } }}>
@@ -467,16 +1632,17 @@ export default function StratMeet({ teamId, userId, members, canEdit, isOwner, a
   if (!map) return null;
 
   return (
-    <section className={`strat-meet strat-workstation${liveMeetingActive && !isLivePresenter ? " is-live-viewer" : ""}`}>
+    <>
+    <section className={`strat-meet strat-workstation${liveMeetingActive && !canEditLiveBoard ? " is-live-viewer" : ""}`}>
       <header className="strat-workstation-header">
         <div className="strat-workstation-title">
-          <button className="strat-back-link" type="button" disabled={liveMeetingActive && !isLivePresenter} onClick={() => { setScreen("gallery"); setSelectedId(null); }}><span className="strat-icon-back" aria-hidden="true" />Maps</button>
+          <button className="strat-back-link" type="button" disabled={liveMeetingActive && !canEditLiveBoard} onClick={() => { setScreen("gallery"); setSelectedId(null); }}><span className="strat-icon-back"><StratBackGlyph /></span>Maps</button>
           <div><span className="strat-kicker">FULL MAP WORKSTATION</span><h2>{map.name}</h2></div>
         </div>
         <div className="strat-workstation-actions">
           <span className="strat-save-state"><i/>{liveMeetingActive?"Live board":"Cloud + offline autosave"}</span>
-          {canEditCanvas && <button className="strat-clear-button" type="button" onClick={() => setClearConfirmOpen(true)}>Clear Map</button>}
-          {!liveMeetingActive || isLivePresenter ? <button className="strat-export-button" type="button" onClick={() => void exportPng()}><span className="strat-icon-export" aria-hidden="true" />Export PNG</button> : null}
+          {!isArchivedPreview && canEditCanvas && (!liveMeetingActive||isOwner) && <button className="strat-clear-button" type="button" onClick={() => setClearConfirmOpen(true)}>{liveMeetingActive?"Clear Board":"Clear Map"}</button>}
+          {!liveMeetingActive || canEditLiveBoard ? <button className="strat-export-button" type="button" onClick={() => void exportPng()}><span className="strat-icon-export" aria-hidden="true" />Export PNG</button> : null}
         </div>
       </header>
       <StratMeetLiveControls
@@ -486,7 +1652,15 @@ export default function StratMeet({ teamId, userId, members, canEdit, isOwner, a
         isOwner={isOwner}
         assignedIglId={assignedIglId}
         canPresent={canEdit}
-        onPresenterStateChange={handleStratMeetPresenterState}
+        onBoardAccessStateChange={handleStratMeetBoardAccessState}
+        onEphemeralEventsChange={setEphemeralEvents}
+        onRegisterEphemeralPublisher={registerEphemeralPublisher}
+        onRegisterSharedFocusPublisher={registerSharedFocusPublisher}
+        onRegisterAssetUploader={registerAssetUploader}
+        onRegisterHistoryActions={registerHistoryActions}
+        onRegisterClearBoard={registerClearSharedBoard}
+        getNormalizedViewport={getNormalizedViewport}
+        onFollowFocus={applySharedFocus}
         onOpenMap={(mapId)=>{const target=STRAT_MEET_MAPS.find((item)=>item.id===mapId);if(target)openMap(target);}}
         mapId={map.id}
         members={members}
@@ -494,60 +1668,196 @@ export default function StratMeet({ teamId, userId, members, canEdit, isOwner, a
         onAnnotationsChange={(items) => setAnnotations(items as Annotation[])}
         camera={{ zoom, x: offset.x, y: offset.y }}
         onCameraChange={handleStratMeetCameraChange}
+        boardGestureActive={boardGestureActive}
+        endedBoardDismissedId={endedBoardDismissedId}
+        onEndedBoardAvailable={handleEndedBoardAvailable}
       />
+      {isArchivedPreview&&endedBoard&&<div className="strat-ended-board-banner" role="status"><div><strong>ENDED MEETING PLAN</strong><span>Read-only · export before {new Date(new Date(endedBoard.session.ended_at??new Date().toISOString()).getTime()+24*60*60*1000).toLocaleString()}.</span></div><button type="button" onClick={()=>{setEndedBoardDismissedId(endedBoard.session.id);liveMeetingTouchedRef.current=false;setHydratedMapKey("");setEndedBoard(null);setSelectedId(null);setSelectedIds([]);setStatus("Returning to your personal map draft…");}}>Close archive</button></div>}
       <div className="strat-workspace-layout">
         <aside className="strat-tool-rail" aria-label="Map tools">
-          <button type="button" className={tool === "select" ? "active" : ""} onClick={() => setTool("select")} title="Select and move">↖<small>Select</small></button>
-          <button type="button" className={tool === "pan" ? "active" : ""} onClick={() => setTool("pan")} title="Pan map">✥<small>Pan</small></button>
-          <button type="button" className={tool === "pin" ? "active" : ""} onClick={() => setTool("pin")} title="Add pin">⌖<small>Pin</small></button>
-          <button type="button" className={tool === "player" ? "active" : ""} onClick={() => setTool("player")} title="Assign player">♙<small>Player</small></button>
-          <button type="button" className={tool === "text" ? "active" : ""} onClick={() => setTool("text")} title="Add text">T<small>Text</small></button>
+          <button type="button" className={tool === "select" ? "active" : ""} onClick={() => setTool("select")} title="Select and move"><StratToolIcon tool="select" /><small>Select</small></button>
+          <button type="button" className={tool === "pan" ? "active" : ""} onClick={() => setTool("pan")} title="Pan map"><StratToolIcon tool="pan" /><small>Pan</small></button>
+          <button type="button" className={tool === "pin" ? "active" : ""} onClick={() => setTool("pin")} title="Add pin"><StratToolIcon tool="pin" /><small>Pin</small></button>
+          <button type="button" className={tool === "player" ? "active" : ""} onClick={() => setTool("player")} title="Assign player"><StratToolIcon tool="player" /><small>Player</small></button>
+          <button type="button" className={tool === "text" ? "active" : ""} onClick={() => setTool("text")} title="Add text"><StratToolIcon tool="text" /><small>Text</small></button>
+          <button type="button" className={tool === "route" ? "active" : ""} onClick={() => { setRouteDraft([]); setTool("route"); }} title="Draw route"><StratToolIcon tool="route" /><small>Route</small></button>
+          <button type="button" className={tool === "draw" ? "active" : ""} onClick={() => setTool("draw")} title="Pen"><StratToolIcon tool="draw" /><small>Pen</small></button>
+          <button type="button" className={tool === "shape" ? "active" : ""} onClick={() => { setShapeDraft([]); setTool("shape"); }} title="Shape"><StratToolIcon tool="shape" /><small>Shape</small></button>
+          <button type="button" className={tool === "zone" ? "active" : ""} onClick={() => { setShapeDraft([]); setTool("zone"); }} title="Tactical zone"><StratToolIcon tool="zone" /><small>Zone</small></button>
+          <button type="button" className={moreToolsOpen ? "active" : ""} aria-expanded={moreToolsOpen} onClick={() => setMoreToolsOpen((open)=>!open)} title="More tools"><StratMoreGlyph /><small>More</small></button>
         </aside>
+        {moreToolsOpen && <div className="strat-desktop-more-panel" aria-label="More tactical tools">
+          {(["highlighter","brush","arrow","marker","image","eraser"] as Tool[]).map((item)=><button type="button" key={item} className={tool===item?"active":""} onClick={()=>{setTool(item);setMoreToolsOpen(false);if(item==="arrow")setRouteDraft([]);}}><StratToolIcon tool={item} /><small>{item}</small></button>)}
+        </div>}
         <div className="strat-canvas-column">
-          <div className="strat-canvas-toolbar" onWheel={(event) => { if (liveMeetingActive && !isLivePresenter) return; event.preventDefault(); const factor = Math.exp(-event.deltaY * 0.0015); zoomAt(clamp(zoom * factor, 1, maxZoom), event.clientX, event.clientY); }}>
-            <span>{liveMeetingActive && !isLivePresenter ? "Following the active Presenter’s shared map view" : tool === "pan" ? "Drag to move the map" : tool === "select" ? "Select a marker to move or edit" : "Tap the map to place your item"}</span>
-            <div><button type="button" aria-label="Zoom out" disabled={zoom <= 1} onClick={() => zoomAt(clamp(Number((zoom - 0.2).toFixed(2)), 1, maxZoom))}>−</button><strong>{Math.round(zoom * 100)}%</strong><button type="button" aria-label="Zoom in" disabled={zoom >= maxZoom - 0.01} onClick={() => zoomAt(clamp(Number((zoom + 0.2).toFixed(2)), 1, maxZoom))}>+</button><button type="button" onClick={() => { setZoom(1); setOffset({ x: 0, y: 0 }); pinchRef.current = null; }}>Fit</button></div>
+          <div className="strat-canvas-toolbar">
+            <span>{liveMeetingActive && !canEditLiveBoard ? "Following the active Presenter’s shared map view" : tool === "pan" ? "Drag to move the map" : tool === "select" ? "Select a marker to move or edit" : "Tap the map to place your item"}</span>
+            <div><button type="button" aria-label="Zoom out" disabled={zoom <= 1} onClick={() => zoomAt(clamp(Number((zoom - 0.2).toFixed(2)), 1, maxZoom))}><StratZoomGlyph mode="out" /></button><strong>{Math.round(zoom * 100)}%</strong><button type="button" aria-label="Zoom in" disabled={zoom >= maxZoom - 0.01} onClick={() => zoomAt(clamp(Number((zoom + 0.2).toFixed(2)), 1, maxZoom))}><StratZoomGlyph mode="in" /></button><button type="button" onClick={() => { pauseSharedFollow();followMapCenterRef.current={x:.5,y:.5};const fitOffset=getCenteredMapOffset(1);cameraStateRef.current={zoom:1,offset:fitOffset};setZoom(1);setOffset(fitOffset);pinchRef.current=null; }}>Fit</button>{liveMeetingActive&&canEditCanvas&&<button type="button" onClick={()=>{const region=getNormalizedViewport();if(region)sharedFocusPublisherRef.current?.(region);}}>Share view</button>}{followPaused&&sharedFocus&&<button type="button" onClick={()=>{setFollowPaused(false);applySharedFocus(sharedFocus,"settled-camera",true);}}>Resume Follow</button>}</div>
           </div>
           <div
             className="strat-map-viewport"
             ref={viewportRef}
+            tabIndex={0}
+            onPointerEnter={()=>{pointerInsideViewportRef.current=true;}}
+            onPointerLeave={()=>{pointerInsideViewportRef.current=false;}}
             onWheel={(event) => {
-              event.preventDefault();
-              if (liveMeetingActive && !isLivePresenter) return;
-              // Exponential scaling keeps mouse-wheel and trackpad zoom smooth
-              // and anchored to the pointer instead of jumping in fixed steps.
-              const factor = Math.exp(-event.deltaY * 0.0015);
-              zoomAt(clamp(zoom * factor, 1, maxZoom), event.clientX, event.clientY);
+              // Ctrl/Meta+wheel is browser/trackpad pinch: zoom around its centroid.
+              if(event.ctrlKey||event.metaKey){
+                event.preventDefault();pauseSharedFollow();
+                const current=cameraStateRef.current;
+                const factor=Math.exp(-event.deltaY*0.0015);
+                zoomAt(clamp(current.zoom*factor,1,maxZoomRef.current),event.clientX,event.clientY);
+                return;
+              }
+              // Two-finger trackpad and wheel input pan an enlarged map. Keep normal
+              // page scrolling available at 1x and when the map has reached an edge.
+              const current=cameraStateRef.current;
+              if(current.zoom<=1.001)return;
+              const unit=event.deltaMode===1?16:event.deltaMode===2?Math.max(1,viewportRef.current?.clientHeight??1):1;
+              let deltaX=event.deltaX*unit,deltaY=event.deltaY*unit;
+              if(event.shiftKey&&Math.abs(deltaX)<.5){deltaX=deltaY;deltaY=0;}
+              if(!Number.isFinite(deltaX)||!Number.isFinite(deltaY))return;
+              const next=clampOffset(current.offset.x-deltaX,current.offset.y-deltaY,current.zoom);
+              if(Math.abs(next.x-current.offset.x)<.1&&Math.abs(next.y-current.offset.y)<.1)return;
+              event.preventDefault();pauseSharedFollow();cameraStateRef.current={zoom:current.zoom,offset:next};setOffset(next);
             }}
           >
             <div
               className={"strat-map-stage" + (tool === "pan" || tool === "select" ? " is-panning" : "")}
               ref={stageRef}
               style={{ transform: `translate(${offset.x}px, ${offset.y}px) scale(${zoom})` }}
+              onContextMenu={(event)=>{
+                // Suppress the browser menu inside the board for every role; only
+                // editors receive the in-board tactical action menu.
+                event.preventDefault();
+                if(!canEditCanvas){setContextMenu(null);return;}
+                const stage=stageRef.current,viewport=viewportRef.current;
+                if(!stage||!viewport)return;
+                const stageBounds=stage.getBoundingClientRect(),viewBounds=viewport.getBoundingClientRect();
+                if(!stageBounds.width||!stageBounds.height)return;
+                const mapX=clamp((event.clientX-stageBounds.left)/stageBounds.width,0,1);
+                const mapY=clamp((event.clientY-stageBounds.top)/stageBounds.height,0,1);
+                const hit=findTopmostHit(annotations.filter(item=>item.visible!==false),{x:mapX,y:mapY},.035/zoom,true);
+                if(hit){setSelectedId(hit.id);setSelectedIds([hit.id]);}
+                setContextMenu({left:clamp(event.clientX-viewBounds.left,8,Math.max(8,viewBounds.width-184)),top:clamp(event.clientY-viewBounds.top,8,Math.max(8,viewBounds.height-190)),mapX,mapY,targetId:hit?.id??null});
+              }}
+              onPointerLeave={(event)=>{
+                // Captured drags are allowed to continue outside the stage. If capture
+                // was unavailable, leaving the board invalidates the stale gesture.
+                if(!event.currentTarget.hasPointerCapture(event.pointerId)&&pointersRef.current.has(event.pointerId))cancelPointerGestures();
+              }}
+              onPointerOut={(event)=>{
+                // React's pointer-leave synthesis is not guaranteed for manually
+                // dispatched PointerEvents. Treat an uncaptured pointerout to outside
+                // the stage as the same cancellation boundary.
+                const nextTarget=event.relatedTarget;
+                if(nextTarget instanceof Node&&event.currentTarget.contains(nextTarget))return;
+                if(!event.currentTarget.hasPointerCapture(event.pointerId)&&pointersRef.current.has(event.pointerId))cancelPointerGestures();
+              }}
               onPointerDown={(event) => {
-                if (liveMeetingActive && !isLivePresenter) return;
-                pointersRef.current.set(event.pointerId, { x: event.clientX, y: event.clientY });
-                try { event.currentTarget.setPointerCapture(event.pointerId); } catch { /* Browser may already own the pointer. */ }
-                if (pointersRef.current.size >= 2) {
-                  const points = [...pointersRef.current.values()].slice(0, 2);
-                  const dx = points[1].x - points[0].x;
-                  const dy = points[1].y - points[0].y;
-                  pinchRef.current = {
-                    distance: Math.max(1, Math.hypot(dx, dy)), zoom,
-                    offsetX: offset.x, offsetY: offset.y,
-                    centerX: (points[0].x + points[1].x) / 2,
-                    centerY: (points[0].y + points[1].y) / 2,
-                  };
-                  panRef.current = null;
+                const isCanvasBackground = event.target === event.currentTarget || event.target === imageRef.current;
+                const forcePan = event.pointerType === "mouse" &&
+                  (event.button === 1 || (event.button === 0 && spacePanRef.current));
+                // Middle-button and Space+primary pan must work even when the pointer starts over an SVG route,
+                // polygon handle, or HTML annotation. Child handlers deliberately let these gestures bubble.
+                if (!isCanvasBackground && !forcePan) return;
+                // Right-click is reserved for the in-board context interaction; it must never start a pan.
+                if (event.pointerType === "mouse" && event.button === 2) { setContextMenu(null); return; }
+                if (event.pointerType === "mouse" && event.button !== 0 && event.button !== 1) return;
+                const inputFrameStartedAt=performance.now();
+                requestAnimationFrame(()=>recordStratMeetMetric("local_input_to_paint_ms",performance.now()-inputFrameStartedAt));
+                // A mouse has one active pointer. If an earlier synthetic,
+                // interrupted, or browser-lost sequence left another mouse ID behind,
+                // retire that stale membership before classifying this fresh gesture.
+                if(event.pointerType==="mouse"){
+                  for(const [staleId,stalePointer] of pointersRef.current){
+                    if(staleId===event.pointerId||stalePointer.pointerType!=="mouse")continue;
+                    cancelAnnotationGesture(staleId);
+                    pointersRef.current.delete(staleId);
+                    gestureEpochByPointerRef.current.delete(staleId);
+                    if(panRef.current?.pointerId===staleId)panRef.current=null;
+                    if(drawPointerRef.current===staleId){drawPointerRef.current=null;drawPointsRef.current=[];}
+                    if(eraserPointerRef.current===staleId){eraserPointerRef.current=null;eraserPointsRef.current=[];setSelectionLasso([]);}
+                    if(selectionBoxRef.current?.pointerId===staleId){selectionBoxRef.current=null;setSelectionBox(null);setSelectionLasso([]);}
+                    if(vertexDragRef.current?.pointerId===staleId)vertexDragRef.current=null;
+                    if(transformDragRef.current?.pointerId===staleId)transformDragRef.current=null;
+                  }
+                  pinchRef.current=null;
+                }
+                pointersRef.current.set(event.pointerId, { x: event.clientX, y: event.clientY, pointerType: event.pointerType });
+                gestureEpochByPointerRef.current.set(event.pointerId,gestureEpochRef.current);
+                try { event.currentTarget.setPointerCapture(event.pointerId); } catch { /* Synthetic events cannot establish native capture. */ }
+                const activeTouchPointers=[...pointersRef.current.values()].filter(point=>point.pointerType==="touch");
+                if (event.pointerType==="touch" && activeTouchPointers.length >= 2) {
+                  // A second pointer converts the gesture to pinch/pan and cancels any pending long-press focus.
+                  cancelFocusPress();touchTapRef.current=null;
+                  pauseSharedFollow();
+                  const points=activeTouchPointers.slice(0,2);
+                  const camera=cameraStateRef.current,viewport=viewportRef.current,stage=stageRef.current;
+                  const origin=viewport&&stage?getStratMeetMapLayoutCenter(viewport,stage):{x:0,y:0};
+                  pinchRef.current=createStratMeetPinchBaseline(points,camera.zoom,camera.offset,origin);
+                  panRef.current=null;
                   return;
                 }
-                const isCanvasBackground = event.target === event.currentTarget || event.target === imageRef.current;
-                if (tool === "pan" || (tool === "select" && isCanvasBackground)) {
-                  const nextPan = { pointerId: event.pointerId, x: event.clientX, y: event.clientY, offsetX: offset.x, offsetY: offset.y };
+                if(canStartStratMeetFocusMarker({pointerType:event.pointerType,button:event.button,pointerCount:pointersRef.current.size,tool,liveMeetingActive,canEditCanvas,isCanvasBackground})){
+                  const bounds=stageRef.current?.getBoundingClientRect();
+                  const point=bounds?normalizeStratMeetFocusPoint(event.clientX,event.clientY,bounds):null;
+                  if(point){
+                    const pointerId=event.pointerId;
+                    const press:FocusMarkerPress={pointerId,x:event.clientX,y:event.clientY,mapX:point.x,mapY:point.y,startedAt:performance.now()};
+                    focusPressStartRef.current=press;
+                    if(focusPressTimerRef.current!==undefined)window.clearTimeout(focusPressTimerRef.current);
+                    focusPressTimerRef.current=window.setTimeout(()=>{
+                      const pending=focusPressStartRef.current;
+                      if(!pending||pending.pointerId!==pointerId||!pointersRef.current.has(pointerId)||pointersRef.current.size!==1)return;
+                      focusPressStartRef.current=null;focusPressTimerRef.current=undefined;panRef.current=null;
+                      publishFocusMarker(pending);
+                    },STRAT_MEET_FOCUS_LONG_PRESS_MS);
+                  }
+                }
+                if(tool==="eraser"&&canEditCanvas&&isCanvasBackground){
+                  const bounds=stageRef.current?.getBoundingClientRect();
+                  if(bounds&&bounds.width>0&&bounds.height>0){
+                    eraserPointerRef.current=event.pointerId;
+                    eraserPointsRef.current=[{x:clamp((event.clientX-bounds.left)/bounds.width,0,1),y:clamp((event.clientY-bounds.top)/bounds.height,0,1)}];
+                    setSelectionLasso([...eraserPointsRef.current]);
+                    try{event.currentTarget.setPointerCapture(event.pointerId);}catch{}
+                  }
+                  return;
+                }
+                if(tool==="select"&&isCanvasBackground&&!forcePan){
+                  const bounds=stageRef.current?.getBoundingClientRect();
+                  const point=bounds&&bounds.width>0&&bounds.height>0?{x:clamp((event.clientX-bounds.left)/bounds.width,0,1),y:clamp((event.clientY-bounds.top)/bounds.height,0,1)}:null;
+                  const hit=point?findTopmostHit(annotations.filter(item=>item.visible!==false),point,.035/zoom,true):null;
+                  if(hit){beginAnnotationDrag(hit.id,event);return;}
+                  if(event.shiftKey||multiSelectMode){
+                    if(focusPressStartRef.current?.pointerId===event.pointerId)cancelFocusPress();
+                    if(point){
+                      selectionBoxRef.current={pointerId:event.pointerId,startX:point.x,startY:point.y,x:point.x,y:point.y,baseIds:selectedIds,mode:selectionMode,points:[point]};
+                      if(selectionMode==="lasso"){setSelectionBox(null);setSelectionLasso([point]);}
+                      else{setSelectionLasso([]);setSelectionBox({left:point.x,top:point.y,right:point.x,bottom:point.y});}
+                      return;
+                    }
+                  }else{setSelectedId(null);setSelectedIds([]);}
+                }
+                if (forcePan || tool === "pan" || (tool === "select" && isCanvasBackground)) {
+                  if(forcePan||(tool==="pan"&&event.pointerType==="mouse"))pauseSharedFollow();
+                  event.preventDefault();
+                  const camera=cameraStateRef.current;
+                  const nextPan = { pointerId: event.pointerId, x: event.clientX, y: event.clientY, offsetX: camera.offset.x, offsetY: camera.offset.y, buttonMask: event.pointerType === "mouse" ? (event.button === 1 ? 4 : 1) : 0, moved: false };
                   panRef.current = nextPan;
                   return;
                 }
                 if (!canEditCanvas) return;
+                if ((tool === "draw" || tool === "highlighter" || tool === "brush") && isCanvasBackground) {
+                  const bounds = stageRef.current?.getBoundingClientRect();
+                  if (bounds && bounds.width > 0 && bounds.height > 0) {
+                    drawPointerRef.current = event.pointerId;
+                    drawPointsRef.current = [{ x: clamp((event.clientX - bounds.left) / bounds.width, 0, 1), y: clamp((event.clientY - bounds.top) / bounds.height, 0, 1), pressure: event.pressure>0?clamp(event.pressure,0.1,1):0.5 }];
+                    touchTapRef.current = null;
+                    return;
+                  }
+                }
                 if (event.pointerType === "touch") {
                   touchTapRef.current = { pointerId: event.pointerId, x: event.clientX, y: event.clientY };
                   return;
@@ -555,9 +1865,86 @@ export default function StratMeet({ teamId, userId, members, canEdit, isOwner, a
                 if (event.target === event.currentTarget || event.target === imageRef.current) addAnnotation(event);
               }}
               onPointerMove={(event) => {
-                if (pointersRef.current.has(event.pointerId)) pointersRef.current.set(event.pointerId, { x: event.clientX, y: event.clientY });
-                if (pinchRef.current && pointersRef.current.size >= 2) {
-                  const points = [...pointersRef.current.values()].slice(0, 2);
+                const box=selectionBoxRef.current;
+                if(box?.pointerId===event.pointerId){
+                  const bounds=stageRef.current?.getBoundingClientRect();
+                  if(bounds&&bounds.width>0&&bounds.height>0){
+                    const x=clamp((event.clientX-bounds.left)/bounds.width,0,1),y=clamp((event.clientY-bounds.top)/bounds.height,0,1);
+                    box.x=x;box.y=y;
+                    if(box.mode==="lasso"){
+                      const last=box.points.at(-1);
+                      if(!last||Math.hypot(x-last.x,y-last.y)>.004)box.points.push({x,y});
+                      setSelectionLasso([...box.points]);
+                    }else setSelectionBox({left:Math.min(box.startX,x),top:Math.min(box.startY,y),right:Math.max(box.startX,x),bottom:Math.max(box.startY,y)});
+                  }
+                  return;
+                }
+                const transformDrag=transformDragRef.current;
+                if(transformDrag?.pointerId===event.pointerId){
+                  const bounds=stageRef.current?.getBoundingClientRect();
+                  if(bounds&&bounds.width>0&&bounds.height>0){
+                    const point={x:clamp((event.clientX-bounds.left)/bounds.width,0,1),y:clamp((event.clientY-bounds.top)/bounds.height,0,1)};
+                    const start=transformDrag.startItem;
+                    let patch:Partial<Annotation>;
+                    if(transformDrag.mode==="rotate"){
+                      const angle=Math.atan2(point.y-start.y,point.x-start.x),delta=(angle-transformDrag.startAngle)*180/Math.PI;
+                      patch={rotation:((Number(start.rotation??0)+delta)%360+360)%360};
+                    }else{
+                      const factor=clamp(Math.hypot(point.x-start.x,point.y-start.y)/transformDrag.startDistance,.2,4);
+                      if(start.points?.length)patch={points:start.points.map(vertex=>({x:clamp(start.x+(vertex.x-start.x)*factor,0,1),y:clamp(start.y+(vertex.y-start.y)*factor,0,1)}))};
+                      else if(typeof start.fontSize==="number")patch={fontSize:clamp(start.fontSize*factor,8,72)};
+                      else patch={size:clamp((start.size??1)*factor,.25,4)};
+                    }
+                    if(start.shape==="polygon"&&patch.points&&!validatePolygonGeometry(patch.points).valid){setStatus("Resize blocked · keep the polygon boundary valid and non-crossing.");return;}
+                    setAnnotations(current=>{
+                      const next=current.map(row=>row.id===transformDrag.objectId?{...row,...patch}:row);
+                      if(!transformDrag.moved){undoStackRef.current=[...undoStackRef.current.slice(-39),{before:transformDrag.before,after:next}];redoStackRef.current=[];transformDrag.moved=true;}
+                      else{const previous=undoStackRef.current.at(-1);if(previous)undoStackRef.current[undoStackRef.current.length-1]={...previous,after:next};}
+                      annotationsRef.current=next;return next;
+                    });
+                  }
+                  return;
+                }
+                const vertexDrag=vertexDragRef.current;
+                if(vertexDrag?.pointerId===event.pointerId){
+                  const bounds=stageRef.current?.getBoundingClientRect();
+                  const item=annotationsRef.current.find(row=>row.id===vertexDrag.objectId);
+                  if(bounds&&bounds.width>0&&bounds.height>0&&item?.points?.[vertexDrag.vertexIndex]){
+                    const screenX=clamp((event.clientX-bounds.left)/bounds.width,0,1),screenY=clamp((event.clientY-bounds.top)/bounds.height,0,1);
+                    const radians=-(Number(item.rotation??0)*Math.PI/180),dx=screenX-item.x,dy=screenY-item.y;
+                    const point={x:clamp(item.x+dx*Math.cos(radians)-dy*Math.sin(radians),0,1),y:clamp(item.y+dx*Math.sin(radians)+dy*Math.cos(radians),0,1)};
+                    const candidatePoints=(item.points??[]).map((p,index)=>index===vertexDrag.vertexIndex?point:p);
+                    if(item.shape==="polygon"&&!validatePolygonGeometry(candidatePoints).valid){setStatus("Vertex move blocked · keep polygon edges from crossing and preserve a valid boundary.");return;}
+                    setAnnotations(current=>{const next=current.map(row=>row.id===vertexDrag.objectId?{...row,...(vertexDrag.vertexIndex===0?{x:point.x,y:point.y}:{}),points:(row.points??[]).map((p,index)=>index===vertexDrag.vertexIndex?point:p)}:row);if(!vertexDrag.moved){undoStackRef.current=[...undoStackRef.current.slice(-39),{before:vertexDrag.before,after:next}];redoStackRef.current=[];vertexDrag.moved=true;}else{const previous=undoStackRef.current.at(-1);if(previous)undoStackRef.current[undoStackRef.current.length-1]={...previous,after:next};}annotationsRef.current=next;return next;});
+                  }
+                  return;
+                }
+                if(eraserPointerRef.current===event.pointerId){
+                  const bounds=stageRef.current?.getBoundingClientRect();
+                  if(bounds&&bounds.width>0&&bounds.height>0){
+                    const point={x:clamp((event.clientX-bounds.left)/bounds.width,0,1),y:clamp((event.clientY-bounds.top)/bounds.height,0,1)};
+                    const last=eraserPointsRef.current.at(-1);
+                    if((!last||Math.hypot(point.x-last.x,point.y-last.y)>.006)&&eraserPointsRef.current.length<512){eraserPointsRef.current.push(point);setSelectionLasso([...eraserPointsRef.current]);}
+                  }
+                  return;
+                }
+                if (drag && drag.pointerId===event.pointerId) moveAnnotation(drag.id,event);
+                if (pointersRef.current.has(event.pointerId)) {
+                  const tracked=pointersRef.current.get(event.pointerId)!;
+                  pointersRef.current.set(event.pointerId, { ...tracked, x: event.clientX, y: event.clientY });
+                }
+                const focusPress=focusPressStartRef.current;
+                if(focusPress&&shouldCancelStratMeetFocusPress(focusPress,event.pointerId,event.clientX,event.clientY))cancelFocusPress();
+                if(event.pointerType==="mouse"&&liveMeetingActive&&canEditCanvas){
+                  const bounds=stageRef.current?.getBoundingClientRect();
+                  if(bounds){
+                    const point=normalizeStratMeetPointer(event.clientX,event.clientY,bounds);
+                    if(point)ephemeralPublisherRef.current({event_type:"cursor",x:point.x,y:point.y});
+                  }
+                }
+                const activeTouchPointers=[...pointersRef.current.values()].filter(point=>point.pointerType==="touch");
+                if (pinchRef.current && activeTouchPointers.length >= 2) {
+                  const points = activeTouchPointers.slice(0, 2);
                   const dx = points[1].x - points[0].x;
                   const dy = points[1].y - points[0].y;
                   const distance = Math.max(1, Math.hypot(dx, dy));
@@ -566,93 +1953,325 @@ export default function StratMeet({ teamId, userId, members, canEdit, isOwner, a
                   const viewport = viewportRef.current?.getBoundingClientRect();
                   if (viewport) {
                     const base = pinchRef.current;
-                    const nextZoom = clamp(base.zoom * distance / base.distance, 1, maxZoom);
-                    const viewportCenterX = viewport.left + viewport.width / 2;
-                    const viewportCenterY = viewport.top + viewport.height / 2;
-                    const mapX = (base.centerX - viewportCenterX - base.offsetX) / base.zoom;
-                    const mapY = (base.centerY - viewportCenterY - base.offsetY) / base.zoom;
-                    const nextOffset = clampOffset(centerX - viewportCenterX - mapX * nextZoom, centerY - viewportCenterY - mapY * nextZoom, nextZoom);
+                    const nextZoom = clamp(base.zoom * distance / base.distance, 1, maxZoomRef.current);
+                    const mapX=(base.centerX-base.originX-base.offsetX)/base.zoom;
+                    const mapY=(base.centerY-base.originY-base.offsetY)/base.zoom;
+                    const nextOffset=clampOffset(centerX-base.originX-mapX*nextZoom,centerY-base.originY-mapY*nextZoom,nextZoom);
+                    cameraStateRef.current={zoom:nextZoom,offset:nextOffset};
                     setZoom(nextZoom);
                     setOffset(nextOffset);
                   }
                   return;
                 }
+                if (drawPointerRef.current === event.pointerId) {
+                  const bounds = stageRef.current?.getBoundingClientRect();
+                  if (bounds && bounds.width > 0 && bounds.height > 0) {
+                    const point = { x: clamp((event.clientX - bounds.left) / bounds.width, 0, 1), y: clamp((event.clientY - bounds.top) / bounds.height, 0, 1), pressure: event.pressure>0?clamp(event.pressure,0.1,1):0.5 };
+                    const last = drawPointsRef.current[drawPointsRef.current.length - 1];
+                    if ((!last || Math.hypot(point.x - last.x, point.y - last.y) > .0025) && drawPointsRef.current.length<2048) drawPointsRef.current.push(point);
+                  }
+                  return;
+                }
                 const activePan = panRef.current;
                 if (activePan?.pointerId === event.pointerId) {
-                  const nextOffset = clampOffset(activePan.offsetX + event.clientX - activePan.x, activePan.offsetY + event.clientY - activePan.y, zoom);
+                  const trackedPointer=pointersRef.current.get(event.pointerId);
+                  // WebKit can deliver a post-click pointermove while the primary
+                  // button is already released. A select-background press is only
+                  // a pan candidate; it must remain a click unless its initiating
+                  // initiating primary/middle button is still held (the matching DOM buttons bit must remain set) and the pointer crosses drag slop.
+                  if(trackedPointer?.pointerType==="mouse"&&activePan.buttonMask&&(event.buttons&activePan.buttonMask)===0){
+                    panRef.current=null;
+                    return;
+                  }
+                  const deltaX=event.clientX-activePan.x,deltaY=event.clientY-activePan.y;
+                  if(!activePan.moved&&Math.hypot(deltaX,deltaY)<=3)return;
+                  activePan.moved=true;
+                  pauseSharedFollow();
+                  const currentZoom=cameraStateRef.current.zoom;
+                  // Pointer client deltas and CSS translate offsets are both CSS pixels.
+                  // Do not divide by zoom or multiply by devicePixelRatio: doing so
+                  // makes pan speed change with magnification or high-DPI displays.
+                  const nextOffset = clampOffset(activePan.offsetX + deltaX, activePan.offsetY + deltaY, currentZoom);
+                  cameraStateRef.current={zoom:currentZoom,offset:nextOffset};
                   setOffset(nextOffset);
                 }
               }}
               onPointerUp={(event) => {
+                const gestureEpoch=gestureEpochByPointerRef.current.get(event.pointerId);
+                gestureEpochByPointerRef.current.delete(event.pointerId);
+                if(gestureEpoch!==undefined&&gestureEpoch!==gestureEpochRef.current){pointersRef.current.delete(event.pointerId);return;}
+                const box=selectionBoxRef.current;
+                if(box?.pointerId===event.pointerId){
+                  const selectionPolygon=box.mode==="lasso"?box.points:[
+                    {x:Math.min(box.startX,box.x),y:Math.min(box.startY,box.y)},
+                    {x:Math.max(box.startX,box.x),y:Math.min(box.startY,box.y)},
+                    {x:Math.max(box.startX,box.x),y:Math.max(box.startY,box.y)},
+                    {x:Math.min(box.startX,box.x),y:Math.max(box.startY,box.y)}
+                  ];
+                  const picked=selectionPolygon.length>=3?annotationsRef.current.filter(item=>item.visible!==false&&annotationIntersectsSelection(item,selectionPolygon)).map(item=>item.id):[];
+                  const ids=[...new Set([...box.baseIds,...picked])];selectionBoxRef.current=null;setSelectionBox(null);setSelectionLasso([]);setSelectedIds(ids);setSelectedId(ids.at(-1)??null);
+                  if(focusPressStartRef.current?.pointerId===event.pointerId)cancelFocusPress();
+                  clearPointerTracking(event.pointerId);touchTapRef.current=null;return;
+                }
+                if(transformDragRef.current?.pointerId===event.pointerId){
+                  const active=transformDragRef.current;transformDragRef.current=null;
+                  if(active.moved&&liveMeetingActive){const region=focusRegionForAnnotations(annotationsRef.current.filter(item=>item.id===active.objectId));if(region)sharedFocusPublisherRef.current?.(region);}
+                  setBoardGestureActive(false);clearPointerTracking(event.pointerId);
+                  return;
+                }
+                if(vertexDragRef.current?.pointerId===event.pointerId){vertexDragRef.current=null;setBoardGestureActive(false);clearPointerTracking(event.pointerId);return;}
+                if(focusPressStartRef.current?.pointerId===event.pointerId){
+                  const pending=focusPressStartRef.current;
+                  const elapsed=hasStratMeetFocusLongPressElapsed(pending.startedAt,performance.now());
+                  cancelFocusPress();
+                  if(elapsed&&pointersRef.current.size===1)publishFocusMarker(pending);
+                }
+                if(eraserPointerRef.current===event.pointerId){
+                  const path=simplifyStrokePoints(eraserPointsRef.current,.001,100);
+                  const bounds=stageRef.current?.getBoundingClientRect();
+                  if(bounds&&bounds.width>0&&bounds.height>0){
+                    const point={x:clamp((event.clientX-bounds.left)/bounds.width,0,1),y:clamp((event.clientY-bounds.top)/bounds.height,0,1)};
+                    const last=path.at(-1);if(!last||Math.hypot(point.x-last.x,point.y-last.y)>.002){if(path.length<100)path.push(point);else path[path.length-1]=point;}
+                    if(eraserMode==="lasso"){const lassoPath=path.length>3&&Math.hypot(path[0].x-path.at(-1)!.x,path[0].y-path.at(-1)!.y)<.008?path.slice(0,-1):path;const validation=validatePolygonGeometry(lassoPath,100);if(validation.valid){
+                      const next=annotations.filter(item=>item.kind!=="draw"||item.locked||!annotationIntersectsSelection(item,lassoPath));
+                      const removed=annotations.length-next.length;
+                      if(removed){commitAnnotations(()=>next);setSelectedId(null);setSelectedIds([]);setStatus(removed+" drawing stroke"+(removed===1?"":"s")+" erased · tactical objects were protected.");}
+                    }else{setStatus("Lasso must be a closed, non-crossing loop with at least three distinct points.");}}
+                    else{
+                    const radius=Math.max(.004,14/Math.max(bounds.width,bounds.height));
+                    let changed=false;
+                    const next=annotations.flatMap(item=>{
+                      const strokePoints=item.points;
+                      if(item.kind!=="draw"||item.locked||!strokePoints?.length)return [item];
+                      const fragments=eraseStrokeAlongPath(strokePoints,path,radius).map(fragment=>simplifyStrokePoints(fragment,.0008,100)).filter(fragment=>fragment.length>=2);
+                      if(fragments.length===1&&fragments[0].length===strokePoints.length&&fragments[0].every((p,i)=>p.x===strokePoints[i].x&&p.y===strokePoints[i].y))return [item];
+                      changed=true;
+                      return fragments.map((points,index)=>({...item,id:index===0?item.id:makeId(),x:points[0].x,y:points[0].y,points}));
+                    });
+                    if(changed){commitAnnotations(()=>next);setSelectedId(null);setSelectedIds([]);setStatus("Stroke segments erased · tactical objects were protected.");}
+                    }
+                  }
+                  eraserPointerRef.current=null;eraserPointsRef.current=[];setSelectionLasso([]);clearPointerTracking(event.pointerId);
+                  return;
+                }
+                if(dragRef.current?.pointerId===event.pointerId)endAnnotationDrag(event.pointerId);
+                if (drawPointerRef.current === event.pointerId) {
+                  const rawPoints=[...drawPointsRef.current];
+                  const drawBounds=stageRef.current?.getBoundingClientRect();
+                  if(drawBounds&&drawBounds.width>0&&drawBounds.height>0){const endpoint={x:clamp((event.clientX-drawBounds.left)/drawBounds.width,0,1),y:clamp((event.clientY-drawBounds.top)/drawBounds.height,0,1),pressure:event.pressure>0?clamp(event.pressure,.1,1):.5};const last=rawPoints.at(-1);if(!last||Math.hypot(endpoint.x-last.x,endpoint.y-last.y)>.0025){if(rawPoints.length<2048)rawPoints.push(endpoint);else rawPoints[rawPoints.length-1]=endpoint;}}
+                  const points = simplifyStrokePoints(rawPoints,.0012,100);
+                  if (points.length >= 2) {
+                    const variant = tool === "highlighter" ? "highlighter" : tool === "brush" ? "brush" : "pen";
+                    const averagePressure=points.reduce((sum,point)=>sum+(point.pressure??0.5),0)/points.length;
+                    const pressureWidth=tool==="brush"?Math.max(2,strokeWidth*1.8*(.5+averagePressure)):Math.max(4,strokeWidth*1.8);
+                    const item: Annotation = { id: makeId(), kind: "draw", x: points[0].x, y: points[0].y, points, label: variant, variant, color: objectColor, width: tool === "highlighter" ? Math.max(8, strokeWidth * 3.5) : tool === "brush" ? pressureWidth : strokeWidth, opacity: tool === "highlighter" ? .28 : 1, layer: "Drawings" };
+                    commitAnnotations((items) => [...items, item]); setSelectedId(item.id); setSelectedIds([item.id]); setStatus("Stroke added.");
+                  }
+                  drawPointerRef.current = null; drawPointsRef.current = [];
+                }
                 const touchTap = touchTapRef.current;
                 if (touchTap?.pointerId === event.pointerId && pointersRef.current.size === 1 && !pinchRef.current && tool !== "pan" && Math.hypot(event.clientX - touchTap.x, event.clientY - touchTap.y) < 12) {
                   if (event.target === event.currentTarget || event.target === imageRef.current) addAnnotation(event);
                 }
                 if (touchTap?.pointerId === event.pointerId) touchTapRef.current = null;
-                pointersRef.current.delete(event.pointerId);
-                if (pointersRef.current.size < 2) pinchRef.current = null;
-                if (panRef.current?.pointerId === event.pointerId) panRef.current = null;
+                clearPointerTracking(event.pointerId);
               }}
               onPointerCancel={(event) => {
-                pointersRef.current.delete(event.pointerId);
-                if (touchTapRef.current?.pointerId === event.pointerId) touchTapRef.current = null;
-                pinchRef.current = null;
-                panRef.current = null;
+                gestureEpochByPointerRef.current.delete(event.pointerId);
+                cancelAnnotationGesture(event.pointerId);
+                if(selectionBoxRef.current?.pointerId===event.pointerId){selectionBoxRef.current=null;setSelectionBox(null);setSelectionLasso([]);}
+                if(eraserPointerRef.current===event.pointerId){eraserPointerRef.current=null;eraserPointsRef.current=[];setSelectionLasso([]);}
+                if(focusPressStartRef.current?.pointerId===event.pointerId)cancelFocusPress();
+                if(drawPointerRef.current===event.pointerId){drawPointerRef.current=null;drawPointsRef.current=[];}
+                clearPointerTracking(event.pointerId);
+              }}
+              onLostPointerCapture={(event) => {
+                gestureEpochByPointerRef.current.delete(event.pointerId);
+                cancelAnnotationGesture(event.pointerId);
+                if(selectionBoxRef.current?.pointerId===event.pointerId){selectionBoxRef.current=null;setSelectionBox(null);setSelectionLasso([]);}
+                if(eraserPointerRef.current===event.pointerId){eraserPointerRef.current=null;eraserPointsRef.current=[];setSelectionLasso([]);}
+                if(focusPressStartRef.current?.pointerId===event.pointerId)cancelFocusPress();
+                if(drawPointerRef.current===event.pointerId){drawPointerRef.current=null;drawPointsRef.current=[];}
+                clearPointerTracking(event.pointerId);
               }}
             >
-              <img ref={imageRef} src={map.src} alt={map.name + " original full map"} draggable={false} onLoad={() => { setMapImageReady(true); setStatus(""); const nextLimit = calculateMaxZoom(); setMaxZoom(nextLimit); setZoom((current) => Math.min(current, nextLimit)); }} onError={() => { setMapImageReady(false); setStatus("This map image could not be loaded. Saved annotations are being kept safely."); }}/>
+              <img ref={imageRef} src={map.src} alt={map.name + " original full map"} draggable={false} onLoad={() => {
+                cancelPointerGestures();setMapImageReady(true);setStatus("");
+                const nextLimit=calculateMaxZoom();setMaxZoom(nextLimit);
+                const current=cameraStateRef.current,nextZoom=Math.min(current.zoom,nextLimit);
+                const nextOffset=current.zoom<=1.001?getCenteredMapOffset(nextZoom):clampOffset(current.offset.x,current.offset.y,nextZoom);
+                cameraStateRef.current={zoom:nextZoom,offset:nextOffset};
+                setZoom(nextZoom);setOffset(nextOffset);
+              }} onError={() => { setMapImageReady(false); setStatus("This map image could not be loaded. Saved annotations are being kept safely."); }}/>
               {mapImageReady && hydratedMapKey === draftKey(teamId, userId, map.id) && <div className="strat-annotation-layer">
-                {annotations.map((item) => (
+                <svg aria-label="Tactical routes and zones" viewBox="0 0 1000 1000" preserveAspectRatio="none" style={{position:"absolute",inset:0,width:"100%",height:"100%",overflow:"visible",pointerEvents:"none"}}><defs><marker id="strat-route-arrow" markerWidth="8" markerHeight="8" refX="6" refY="3" orient="auto"><path d="M0,0 L0,6 L7,3 z" fill="#72d8ee"/></marker></defs>
+                  {annotations.filter((item)=>item.visible!==false&&["route","draw","shape","zone"].includes(item.kind)).map((item)=><g key={item.id} className={[selectedIds.includes(item.id)||selectedId===item.id?"is-selected":"",item.kind==="zone"&&overlappingZoneIds.has(item.id)?"is-overlapping":""] .filter(Boolean).join(" ")} transform={item.rotation ? "rotate(" + item.rotation + " " + item.x*1000 + " " + item.y*1000 + ")" : undefined} style={{pointerEvents:"auto",cursor:item.locked?"not-allowed":"move"}} onPointerDown={(event)=>{if(event.pointerType==="mouse"&&(event.button!==0||spacePanRef.current))return;event.stopPropagation();if(tool==="eraser"){if(item.kind==="draw"&&!item.locked&&canEditCanvas){const bounds=stageRef.current?.getBoundingClientRect();if(bounds&&bounds.width>0&&bounds.height>0){eraserPointerRef.current=event.pointerId;eraserPointsRef.current=[{x:clamp((event.clientX-bounds.left)/bounds.width,0,1),y:clamp((event.clientY-bounds.top)/bounds.height,0,1)}];setSelectionLasso([...eraserPointsRef.current]);try{stageRef.current?.setPointerCapture(event.pointerId);}catch{}}}return;}if(tool!=="select")return;if(canEditCanvas&&!item.locked)event.currentTarget.setPointerCapture(event.pointerId);beginAnnotationDrag(item.id,event);}} onClick={(event)=>{if(event.detail===0){setSelectedId(item.id);setSelectedIds([item.id]);}}}>
+                    {item.kind==="route"||item.kind==="draw" ? <><path d={(()=>{const pts=item.points??[];if(!pts.length)return "";const first=pts[0];let d="M "+(first.x*1000)+" "+(first.y*1000);for(let i=1;i<pts.length;i++){const a=pts[i-1],b=pts[i];if(item.variant==="orthogonal")d+=" L "+(b.x*1000)+" "+(a.y*1000)+" L "+(b.x*1000)+" "+(b.y*1000);else if(item.variant==="curved")d+=" Q "+((a.x+b.x)*500)+" "+((a.y+b.y)*500-22)+" "+(b.x*1000)+" "+(b.y*1000);else d+=" L "+(b.x*1000)+" "+(b.y*1000);}return d;})()} fill="none" stroke={item.color??"#72d8ee"} strokeWidth={item.width??3} strokeOpacity={item.opacity??1} strokeLinecap="round" strokeLinejoin="round" strokeDasharray={item.dash==="dashed"?"12 8":item.dash==="dotted"?"2 8":item.dash==="dash-dot"?"12 6 2 6":undefined} markerEnd={item.kind==="route"&&item.arrowhead!==false?"url(#strat-route-arrow)":undefined}/>
+                    {item.kind==="route"&&tool==="select"&&selectedId===item.id&&!item.locked&&canEditCanvas&&(item.points??[]).map((point,index)=><circle key={"route-wp-"+index} className="strat-route-waypoint" cx={point.x*1000} cy={point.y*1000} r={9} pointerEvents="auto" onPointerDown={event=>{if((event.pointerType==="mouse"&&(event.button!==0||spacePanRef.current))||tool!=="select"||!canEditCanvas||item.locked)return;event.stopPropagation();event.preventDefault();setBoardGestureActive(true);vertexDragRef.current={pointerId:event.pointerId,objectId:item.id,vertexIndex:index,before:annotationsRef.current,moved:false};try{event.currentTarget.setPointerCapture(event.pointerId);}catch{}}}/>)}</> :
+                    item.shape==="rectangle"||item.shape==="rounded-rectangle" ? <rect x={Math.min(item.points?.[0]?.x??item.x,item.points?.[1]?.x??item.x)*1000} y={Math.min(item.points?.[0]?.y??item.y,item.points?.[1]?.y??item.y)*1000} width={Math.abs((item.points?.[1]?.x??item.x)-(item.points?.[0]?.x??item.x))*1000} height={Math.abs((item.points?.[1]?.y??item.y)-(item.points?.[0]?.y??item.y))*1000} rx={item.shape==="rounded-rectangle"?12:0} fill={item.fill??"#72d8ee"} fillOpacity={item.opacity??.2} stroke={item.color??"#72d8ee"} strokeWidth={item.width??3}/> :
+                    item.shape==="polygon" ? <polygon points={(item.points??[]).map((point)=>String(point.x*1000)+","+String(point.y*1000)).join(" ")} fill={item.fill??"#72d8ee"} fillOpacity={item.opacity??.2} stroke={item.color??"#72d8ee"} strokeWidth={item.width??3}/> :
+                    item.shape==="triangle" ? <polygon points={(()=>{const a=item.points?.[0]??{x:item.x,y:item.y},b=item.points?.[1]??a;const l=Math.min(a.x,b.x)*1000,r=Math.max(a.x,b.x)*1000,t=Math.min(a.y,b.y)*1000,bt=Math.max(a.y,b.y)*1000;return ((l+r)/2)+","+t+" "+r+","+bt+" "+l+","+bt;})()} fill={item.fill??"#72d8ee"} fillOpacity={item.opacity??.2} stroke={item.color??"#72d8ee"} strokeWidth={item.width??3}/> :
+                    <ellipse cx={((item.points?.[0]?.x??item.x)+(item.points?.[1]?.x??item.x))*500} cy={((item.points?.[0]?.y??item.y)+(item.points?.[1]?.y??item.y))*500} rx={Math.max(5,Math.abs((item.points?.[1]?.x??item.x)-(item.points?.[0]?.x??item.x))*500)} ry={Math.max(5,Math.abs((item.points?.[1]?.y??item.y)-(item.points?.[0]?.y??item.y))*500)} fill={item.fill??"#72d8ee"} fillOpacity={item.opacity??.2} stroke={item.color??"#72d8ee"} strokeWidth={item.width??3}/>}
+                    {item.shape==="polygon"&&tool==="select"&&selectedId===item.id&&!item.locked&&canEditCanvas&&(item.points??[]).map((point,index)=><circle key={index} className="strat-polygon-vertex" cx={point.x*1000} cy={point.y*1000} r={8} pointerEvents="all" onPointerDown={event=>{if((event.pointerType==="mouse"&&(event.button!==0||spacePanRef.current))||tool!=="select"||!canEditCanvas||item.locked)return;event.stopPropagation();event.preventDefault();setBoardGestureActive(true);vertexDragRef.current={pointerId:event.pointerId,objectId:item.id,vertexIndex:index,before:annotationsRef.current,moved:false};try{event.currentTarget.setPointerCapture(event.pointerId);}catch{}}}/>)}
+                  </g>)}
+                </svg>
+                {annotations.filter((item)=>item.visible!==false&&item.kind!=="route"&&item.kind!=="draw"&&item.kind!=="shape"&&item.kind!=="zone").map((item) => (
                   <button
                     type="button"
                     key={item.id}
-                    className={`strat-annotation strat-annotation-${item.kind} ${item.kind === "pin" ? "pin-" + (item.pinType ?? "PLAN").toLowerCase() : ""} ${selectedId === item.id ? "is-selected" : ""}`}
-                    style={{ left: `${item.x * 100}%`, top: `${item.y * 100}%`, transform: `translate(-50%, -50%) scale(${(item.kind === "player" ? item.size ?? 1 : 1) / zoom})` }}
+                    className={`strat-annotation strat-annotation-${item.kind} ${item.kind === "pin" ? "pin-" + (item.pinType ?? "PLAN").toLowerCase() : ""} ${selectedIds.includes(item.id) || selectedId === item.id ? "is-selected" : ""}`}
+                    style={{ left: `${item.x * 100}%`, top: `${item.y * 100}%`, transform: `translate(-50%, -50%) rotate(${item.rotation ?? 0}deg) scale(${(item.size??1) / zoom})` }}
                     aria-label={item.kind === "player" ? "Player " + item.label : item.kind === "pin" ? (item.pinType ?? "PLAN") + " marker" : item.label}
                     title={item.kind === "player" ? item.label : item.kind === "pin" ? (item.pinType ?? "PLAN") + " marker" : item.label}
                     onPointerDown={(event) => {
+                      if (event.pointerType === "mouse" && (event.button !== 0 || spacePanRef.current)) return;
                       event.stopPropagation();
-                      if (!canEditCanvas || tool !== "select") return;
-                      event.currentTarget.setPointerCapture(event.pointerId);
-                      setSelectedId(item.id);
+                      if (tool !== "select") return;
+                      if (canEditCanvas&&!item.locked)event.currentTarget.setPointerCapture(event.pointerId);
                       if (item.kind === "player") setPlayerLabelVisibleId(item.id);
-                      setDrag({ id: item.id, pointerId: event.pointerId });
+                      beginAnnotationDrag(item.id,event);
                     }}
                     onPointerMove={(event) => {
-                      if (drag?.id === item.id && drag.pointerId === event.pointerId) moveAnnotation(item.id, event);
+                      if (dragRef.current?.pointerId === event.pointerId && dragRef.current.ids.includes(item.id)) moveAnnotation(item.id, event);
                     }}
-                    onPointerUp={(event) => { if (drag?.id === item.id && drag.pointerId === event.pointerId) setDrag(null); }}
-                    onPointerCancel={() => setDrag(null)}
-                    onClick={() => { setSelectedId(item.id); if (item.kind === "player") setPlayerLabelVisibleId(item.id); }}
+                    onPointerUp={(event) => { if (drag?.id === item.id && drag.pointerId === event.pointerId) endAnnotationDrag(event.pointerId); }}
+                    onPointerCancel={(event) => cancelAnnotationGesture(event.pointerId)}
+                    onClick={(event) => { if(event.detail===0){setSelectedId(item.id);setSelectedIds([item.id]);if (item.kind === "player") setPlayerLabelVisibleId(item.id);} }}
                   >
-                    {item.kind === "text" ? <span className="strat-text-marker" style={{ fontSize: `${item.fontSize ?? 14}px` }}>{item.label}</span> : item.kind === "player" ? (() => { const member = members.find((candidate) => candidate.user_id === item.playerId); const playerTag = member?.player_number ? `P${member.player_number}` : item.label.slice(0, 1).toUpperCase(); return <><i className="strat-player-token">{playerTag}</i>{playerLabelVisibleId === item.id && <span className="strat-player-name" title={item.label}>{item.label}</span>}</>; })() : <><i className={`strat-pin-symbol pin-symbol-${(item.pinType ?? "PLAN").toLowerCase()}`} aria-hidden="true">{item.pinType === "HOLD" ? "⬟" : item.pinType === "DANGER" ? "⚠" : "⚑"}</i><span className="strat-pin-caption">{item.pinType === "HOLD" ? "Hold" : item.pinType === "DANGER" ? "Danger" : "Plan"}</span></>}
+                    {item.kind === "image" ? <img className="strat-image-marker" src={item.imageData??(item.asset_path?imageAssetUrls[item.asset_path]??"": "")} alt={item.imageAlt ?? item.label} draggable={false} style={{width:112*(item.imageWidth??1),height:112*(item.imageHeight??1),maxWidth:"min(90vw,280px)",maxHeight:"min(90vw,280px)",objectFit:(item.cropZoom??1)>1?"cover":"contain",objectPosition:(clamp(item.cropX??.5,0,1)*100)+"% "+(clamp(item.cropY??.5,0,1)*100)+"%",transform:"scaleX("+(item.flipX?-1:1)+") scaleY("+(item.flipY?-1:1)+") scale("+(item.cropZoom??1)+")"}}/> : item.kind === "text" ? <span className={`strat-text-marker strat-text-${item.variant??"plain"}`} style={{ fontSize: `${item.fontSize ?? 14}px`, color:item.color??"#f4fbff", background:item.variant==="plain"||item.variant==="heading"?"transparent":item.fill??"rgba(7,16,28,.88)" }}>{item.label}</span> : item.kind === "player" ? (() => { const member = members.find((candidate) => candidate.user_id === item.playerId); const playerTag = member?.player_number ? `P${member.player_number}` : item.label.slice(0, 1).toUpperCase(); return <><i className="strat-player-token">{playerTag}</i>{playerLabelVisibleId === item.id && <span className="strat-player-name" title={item.label}>{item.label}</span>}</>; })() : <>{item.kind==="marker"?<TacticalMarkerGlyph type={item.variant??"checkpoint"}/>:<i className={`strat-pin-symbol pin-symbol-${(item.pinType??"PLAN").toLowerCase()}`} aria-hidden="true">{item.pinType==="HOLD"?"⬟":item.pinType==="DANGER"?"⚠":"⚑"}</i>}<span className="strat-pin-caption">{item.kind==="marker"?item.label:item.pinType==="HOLD"?"Hold":item.pinType==="DANGER"?"Danger":"Plan"}</span></>}
                   </button>
                 ))}
+                {ephemeralEvents.filter(event=>event.event_type==="cursor"||event.event_type==="focus").map(event=>{
+                  const hue=livePointerHueByActor.get(event.actor_id)??stableParticipantHue(event.actor_id||event.user_id);
+                  return <div key={event.event_id} className={"strat-live-pointer strat-live-pointer-"+event.event_type} style={{left:String(event.x*100)+"%",top:String(event.y*100)+"%",transform:"translate3d(-50%,-50%,0) scale("+String(event.event_type==="cursor"?1/Math.max(1,zoom):1)+")",borderColor:"hsl("+hue+" 86% 68%)",color:"hsl("+hue+" 86% 74%)"}} aria-label={event.display_name+" shared "+event.event_type}>
+                    {event.event_type==="cursor"?<svg className="strat-live-cursor-glyph" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 1v6M12 17v6M1 12h6M17 12h6"/></svg>:<span className="strat-live-focus-ring"/>}
+                    <span className="strat-live-pointer-name">{event.player_number?"P"+event.player_number+" · ":""}{event.display_name}</span>
+                    {event.event_type==="focus"&&<button type="button" className="strat-live-pointer-dismiss" aria-label={"Dismiss "+event.display_name+" focus marker"} onClick={()=>setEphemeralEvents(current=>current.filter(row=>row.event_id!==event.event_id))}>×</button>}
+                  </div>;
+                })}
+                {ephemeralEvents.filter(event=>event.event_type==="object-preview"&&!!event.object_id).map(event=>{
+                  const hue=livePointerHueByActor.get(event.actor_id)??stableParticipantHue(event.actor_id||event.user_id);
+                  return <div key={event.event_id} className="strat-live-object-preview" style={{left:String(event.x*100)+"%",top:String(event.y*100)+"%",color:"hsl("+hue+" 88% 76%)",borderColor:"hsl("+hue+" 88% 68%)"}} aria-label={event.display_name+" moving "+(event.label||"object")}>
+                    <span className="strat-live-object-preview-dot"/>
+                    <span className="strat-live-object-preview-name">{event.player_number?"P"+event.player_number+" · ":""}{event.display_name} · {event.label||"Moving object"}</span>
+                  </div>;
+                })}
+                {selectionBox&&<div className="strat-selection-box" style={{left:selectionBox.left*100+"%",top:selectionBox.top*100+"%",width:(selectionBox.right-selectionBox.left)*100+"%",height:(selectionBox.bottom-selectionBox.top)*100+"%"}} aria-hidden="true"/>}
+                {selectionLasso.length>1&&<svg className="strat-selection-lasso" data-eraser-preview={tool==="eraser"} viewBox="0 0 1000 1000" preserveAspectRatio="none" aria-hidden="true"><polyline points={selectionLasso.map(point=>(point.x*1000)+","+(point.y*1000)).join(" ")} fill="none" stroke="rgba(114,216,238,.95)" strokeWidth="2.5" strokeDasharray="7 5" vectorEffect="non-scaling-stroke"/></svg>}
+                {legendItems.some(item=>item.visible)&&<div className="strat-map-legend" aria-label="Tactical legend">{legendItems.filter(item=>item.visible).sort((a,b)=>a.order-b.order).map(item=><div className="strat-map-legend-item" key={item.id}><span className={"strat-map-legend-symbol strat-map-legend-"+item.symbol} style={{color:item.color,borderColor:item.color,backgroundColor:item.symbol==="zone"?item.color+"33":"transparent"}}/><span>{item.label}</span></div>)}</div>}
+                {focusCoachMarkVisible&&<><div className="strat-focus-coach-scrim" aria-hidden="true"><span className="strat-focus-coach-demo"><i/></span></div><div className="strat-focus-coach"><strong>Quick focus</strong><span>Press and hold the map to share a focus point with your team.</span><button type="button" onClick={()=>dismissFocusCoachMark("dismissed")}>Skip</button></div></>}
+                {selectedTransformHandles&&<svg className="strat-transform-handle-layer" viewBox="0 0 1000 1000" preserveAspectRatio="none" aria-label="Selected object transform handles">
+                  <line className="strat-transform-handle-stem" x1={selectedTransformHandles.pivot.x*1000} y1={selectedTransformHandles.pivot.y*1000} x2={selectedTransformHandles.rotatePoint.x*1000} y2={selectedTransformHandles.rotatePoint.y*1000}/>
+                  {selectedTransformHandles.canResize&&<circle className="strat-transform-handle strat-transform-resize-handle" role="button" tabIndex={0} aria-label="Resize selected object" cx={selectedTransformHandles.resizePoint.x*1000} cy={selectedTransformHandles.resizePoint.y*1000} r={10} pointerEvents="all" onPointerDown={event=>beginTransformGesture("resize",event)}/>}
+                  <circle className="strat-transform-handle strat-transform-rotate-handle" role="button" tabIndex={0} aria-label="Rotate selected object" cx={selectedTransformHandles.rotatePoint.x*1000} cy={selectedTransformHandles.rotatePoint.y*1000} r={10} pointerEvents="all" onPointerDown={event=>beginTransformGesture("rotate",event)}/>
+                </svg>}
               </div>}
             </div>
+            {contextMenu&&<div className="strat-board-context-menu" role="menu" aria-label="Map context actions" style={{left:contextMenu.left,top:contextMenu.top}} onPointerDown={event=>event.stopPropagation()} onContextMenu={event=>event.preventDefault()}>
+              {contextMenuObject?<>
+                <button type="button" role="menuitem" disabled={!!contextMenuObject.locked} onClick={()=>{const copy=duplicateTacticalObjects(annotations,[contextMenuObject.id],makeId)[0];if(copy){commitAnnotations(items=>[...items,copy]);setSelectedId(copy.id);setSelectedIds([copy.id]);}setContextMenu(null);}}>Duplicate</button>
+                <button type="button" role="menuitem" onClick={()=>{commitAnnotations(items=>items.map(item=>item.id===contextMenuObject.id?{...item,locked:!item.locked}:item));setContextMenu(null);}}>{contextMenuObject.locked?"Unlock":"Lock"}</button>
+                <button type="button" role="menuitem" disabled={!!contextMenuObject.locked} onClick={()=>{commitAnnotations(items=>items.filter(item=>item.id!==contextMenuObject.id));setSelectedId(null);setSelectedIds([]);setContextMenu(null);}}>Delete</button>
+              </>:<>
+                <button type="button" role="menuitem" onClick={()=>{const pin:Annotation={id:makeId(),kind:"pin",x:contextMenu.mapX,y:contextMenu.mapY,label:"PLAN",pinType:"PLAN"};commitAnnotations(items=>[...items,pin]);setSelectedId(pin.id);setSelectedIds([pin.id]);setContextMenu(null);}}>Add PLAN pin here</button>
+                {liveMeetingActive&&<button type="button" role="menuitem" onClick={()=>{const region=focusRegionForAnnotations([{id:"focus",kind:"pin",x:contextMenu.mapX,y:contextMenu.mapY,label:"Focus"}]);if(region)sharedFocusPublisherRef.current?.(region);ephemeralPublisherRef.current({event_type:"focus",x:contextMenu.mapX,y:contextMenu.mapY});setContextMenu(null);}}>Share focus here</button>}
+              </>}
+              <button type="button" role="menuitem" onClick={()=>setContextMenu(null)}>Cancel</button>
+            </div>}
           </div>
           {(!mapImageReady || hydratedMapKey !== draftKey(teamId, userId, map.id)) && <p className="strat-map-loading" role="status">Loading {map.name} and its saved discussion…</p>}
           {status && <p className="strat-status" role="status">{status}</p>}
-          {!canEditCanvas && <p className="strat-readonly-note">{liveMeetingActive ? "LIVE · VIEW ONLY — Following the active Presenter." : "Only the Team Owner or assigned IGL can edit this workspace."}</p>}
+          {!canEditCanvas && <p className="strat-readonly-note">{liveMeetingActive ? "LIVE · VIEW ONLY — Ask the Owner or assigned IGL for Tool Access." : "Only the Team Owner or assigned IGL can edit this workspace."}</p>}
         </div>
         <aside className="strat-properties">
-          <div className="strat-panel-heading"><span className="strat-kicker">TOOL SETTINGS</span><strong>{selected ? "Selected item" : "Add to map"}</strong></div>
+          <div className="strat-panel-heading"><span className="strat-kicker">TOOL SETTINGS</span><strong>{selected ? (selectedIds.length>1?selectedIds.length+" selected":"Selected item") : "Add to map"}</strong></div>
+          <label className="strat-multiselect-toggle"><input type="checkbox" checked={multiSelectMode} onChange={(event)=>{setMultiSelectMode(event.target.checked);if(!event.target.checked&&selectedId)setSelectedIds([selectedId]);}}/> Multi-select</label>
+          <label className="strat-multiselect-toggle"><input type="checkbox" checked={snapToGrid} onChange={event=>setSnapToGrid(event.target.checked)}/> Snap to grid</label>
+          <label className="strat-selection-mode">Selection shape<select value={selectionMode} onChange={(event)=>setSelectionMode(event.target.value as "box"|"lasso")}><option value="box">Rectangle</option><option value="lasso">Lasso</option></select></label>
+          {liveMeetingActive&&canEditCanvas&&selectedIds.length>0&&<button className="strat-share-focus-button" type="button" onClick={()=>{const region=focusRegionForAnnotations(annotations.filter(item=>selectedIds.includes(item.id)));if(region)sharedFocusPublisherRef.current?.(region);}}>Share focus on selection</button>}
+          {selectedIds.length>1 && <div className="strat-object-actions strat-selection-actions"><button type="button" onClick={()=>{const picked=annotations.filter(item=>selectedIds.includes(item.id));const unlock=picked.length>0&&picked.every(item=>item.locked);commitAnnotations(items=>items.map(item=>selectedIds.includes(item.id)?{...item,locked:!unlock}:item));setStatus(unlock?"Selected objects unlocked.":"Selected objects locked.");}}>{annotations.filter(item=>selectedIds.includes(item.id)).every(item=>item.locked)?"Unlock all":"Lock selected"}</button><button type="button" onClick={groupSelected}>Group</button><button type="button" onClick={ungroupSelected}>Ungroup</button><button type="button" onClick={()=>alignSelected("x","start")}>Align left</button><button type="button" onClick={()=>alignSelected("y","start")}>Align top</button><button type="button" onClick={()=>distributeSelected("x")}>Distribute X</button><button type="button" onClick={()=>distributeSelected("y")}>Distribute Y</button><button type="button" onClick={()=>moveSelectedStack(-1)}>Send backward</button><button type="button" onClick={()=>moveSelectedStack(1)}>Bring forward</button><button type="button" onClick={()=>rotateSelected(-15)}>Rotate −15°</button><button type="button" onClick={()=>rotateSelected(15)}>Rotate +15°</button></div>}
           {tool === "pin" && <div className="strat-control-group"><label htmlFor="strat-pin-type">Pin type</label><select id="strat-pin-type" value={pinType} onChange={(event) => setPinType(event.target.value as typeof pinType)}><option value="PLAN">Plan</option><option value="HOLD">Hold</option><option value="DANGER">Danger</option></select><small>Choose Pin, then tap the map.</small></div>}
           {tool === "player" && <div className="strat-control-group"><label htmlFor="strat-player">Team player</label><select id="strat-player" value={selectedPlayerId} onChange={(event) => setSelectedPlayerId(event.target.value)}><option value="">Choose player</option>{sortedMembers.map((member) => <option key={member.user_id} value={member.user_id}>{member.player_number ? `P${member.player_number} · ` : ""}{member.display_name}</option>)}</select><small>Choose Player, then tap their map position.</small></div>}
-          {tool === "text" && <div className="strat-control-group"><label htmlFor="strat-text">Text label</label><textarea id="strat-text" value={textDraft} maxLength={180} onChange={(event) => setTextDraft(event.target.value)} placeholder="Write a map note…" rows={3}/><small>{textDraft.length}/180 · Choose Text, then tap the map.</small></div>}
+          {tool === "text" && <div className="strat-control-group"><label htmlFor="strat-text">Text label</label><textarea id="strat-text" value={textDraft} maxLength={180} onChange={(event) => setTextDraft(event.target.value)} placeholder="Write a map note…" rows={3}/><label>Text style<select value={textVariant} onChange={(event)=>setTextVariant(event.target.value)}><option value="plain">Plain text</option><option value="heading">Heading</option><option value="instruction">Numbered instruction</option><option value="callout">Callout bubble</option><option value="sticky">Sticky note</option></select></label><label>Text color<input type="color" value={objectColor} onChange={(event)=>setObjectColor(event.target.value)}/></label><label>Background<input type="color" value={fillColor} onChange={(event)=>setFillColor(event.target.value)}/></label><small>{textDraft.length}/180 · Choose Text, then tap the map.</small></div>}
+          {(tool === "shape" || tool === "zone") && <div className="strat-control-group">{tool === "zone" ? <><label>Zone type<select value={zoneType} onChange={(event)=>setZoneType(event.target.value)}>{["safe","danger","contested","hold","loot","regroup","observation","custom"].map((value)=><option key={value} value={value}>{value}</option>)}</select></label><label>Boundary<select value={zoneBoundary} onChange={(event)=>setZoneBoundary(event.target.value)}>{["circle","ellipse","rectangle","polygon"].map((value)=><option key={value} value={value}>{value}</option>)}</select></label></> : <label>Shape type<select value={shapeType} onChange={(event)=>setShapeType(event.target.value)}>{["circle","ellipse","rectangle","triangle","polygon"].map((value)=><option key={value} value={value}>{value}</option>)}</select></label>}{((tool === "shape" && shapeType === "polygon") || (tool === "zone" && zoneBoundary === "polygon")) && shapeDraft.length >= 3 && <button type="button" onClick={finishPolygon}>Finish {tool === "zone" ? "zone" : "polygon"} · {shapeDraft.length} vertices</button>}</div>}
+          {tool === "marker" && <div className="strat-control-group"><label>Custom tactical marker</label><select value={markerType} onChange={(event) => setMarkerType(event.target.value)}>{TACTICAL_MARKERS.map(marker=><option key={marker.id} value={marker.id}>{marker.label}</option>)}</select><small>Generic team markers · not verified in-game icons.</small></div>}
+          {tool === "image" && <div className="strat-control-group"><label>Team image / logo</label><input type="file" accept="image/png,image/jpeg,image/webp" onChange={(event)=>handleImageUpload(event.target.files?.[0])}/><small>PNG, JPG or WebP · source up to 4 MB · compressed before saving.</small>{imageDraft && <button type="button" onClick={()=>setStatus("Image ready · tap the map to place it.")}>Ready to place · {imageDraftName}</button>}</div>}
+          {["route","draw","highlighter","brush","arrow","shape","zone","marker"].includes(tool) && <div className="strat-control-group"><label>Color</label><input type="color" value={objectColor} onChange={(event) => setObjectColor(event.target.value)}/><label>Fill</label><input type="color" value={fillColor} onChange={(event) => setFillColor(event.target.value)}/><label>Width</label><input type="range" min="1" max="10" value={strokeWidth} onChange={(event) => setStrokeWidth(Number(event.target.value))}/></div>}
+          {tool === "route" && <div className="strat-control-group"><label>Route pattern<select value={routePattern} onChange={(event)=>setRoutePattern(event.target.value as "single"|"branch"|"parallel"|"retreat")}><option value="single">Single path</option><option value="branch">Branching from start</option><option value="parallel">Parallel lanes</option><option value="retreat">Return / retreat</option></select></label><small>{routePattern==="branch"?"First point is the hub; each later point is a branch exit.":routePattern==="parallel"?"Draw one path; two offset lanes will be created.":routePattern==="retreat"?"The route direction is reversed toward its starting point.":"Draw a single route with optional waypoints."}</small><label>Route shape<select value={routeStyle} onChange={(event)=>setRouteStyle(event.target.value)}><option value="straight">Straight / Multi-waypoint</option><option value="curved">Curved</option><option value="orthogonal">Right-angle</option></select></label><label>Line pattern<select value={routeDash} onChange={(event)=>setRouteDash(event.target.value)}><option value="solid">Solid</option><option value="dashed">Dashed</option><option value="dotted">Dotted</option><option value="dash-dot">Dash-dot</option></select></label><label><input type="checkbox" checked={routeArrow} onChange={(event)=>setRouteArrow(event.target.checked)}/> Arrowhead</label><small>{routeDraft.length ? String(routeDraft.length) + " points · add waypoints, then finish." : "Tap the map to set the route start, then add waypoints."}</small>{routeDraft.length >= 2 && <button type="button" onClick={finishRoute}>Finish route</button>}<button type="button" onClick={() => { setRouteDraft([]); setTool("select"); }}>Cancel route</button></div>}
           {selected && <div className="strat-selected-editor">
             <span className="strat-selected-type">{selected.kind.toUpperCase()}</span>
-            {selected.kind === "text" ? <><label>Label<textarea value={selected.label} maxLength={180} rows={3} onChange={(event) => updateSelected({ label: event.target.value })}/></label><label>Text size<input aria-label="Text size" type="range" min="10" max="28" step="1" value={selected.fontSize ?? 14} onChange={(event) => updateSelected({ fontSize: Number(event.target.value) })}/><small>{selected.fontSize ?? 14}px</small></label></> : selected.kind === "pin" ? <label>Pin type<select value={selected.pinType ?? "PLAN"} onChange={(event) => updateSelected({ pinType: event.target.value as Annotation["pinType"], label: event.target.value })}><option value="PLAN">Plan</option><option value="HOLD">Hold</option><option value="DANGER">Danger</option></select></label> : <><label>Player<select value={selected.playerId ?? ""} onChange={(event) => { const member = members.find((item) => item.user_id === event.target.value); updateSelected({ playerId: member?.user_id, label: member?.display_name ?? selected.label }); }}><option value="">Choose player</option>{sortedMembers.map((member) => <option key={member.user_id} value={member.user_id}>{member.display_name}</option>)}</select></label><label>Marker size<input aria-label="Player marker size" type="range" min="0.6" max="1.6" step="0.1" value={selected.size ?? 1} onChange={(event) => updateSelected({ size: Number(event.target.value) })}/><small>{Math.round((selected.size ?? 1) * 100)}%</small></label></>}
+            {["route","draw","shape","zone","marker"].includes(selected.kind) && <>
+              <label>Label<input value={selected.label} maxLength={48} onChange={(event)=>updateSelected({label:event.target.value})}/></label>
+              <label>Stroke color<input type="color" value={selected.color??"#72d8ee"} onChange={(event)=>updateSelected({color:event.target.value})}/></label>
+              {(selected.kind==="shape"||selected.kind==="zone")&&<><label>Fill color<input type="color" value={selected.fill??"#72d8ee"} onChange={(event)=>updateSelected({fill:event.target.value})}/></label><label>Fill opacity<input type="range" min=".05" max=".8" step=".05" value={selected.opacity??.2} onChange={(event)=>updateSelected({opacity:Number(event.target.value)})}/></label>{selected.kind==="zone"&&<label>Zone type<select value={selected.variant??"hold"} onChange={(event)=>updateSelected({variant:event.target.value,label:event.target.value.toUpperCase()})}>{["safe","danger","contested","hold","loot","regroup","observation","custom"].map((value)=><option key={value} value={value}>{value}</option>)}</select></label>}</>}
+              <label>Line width<input type="range" min="1" max="10" value={selected.width??3} onChange={(event)=>updateSelected({width:Number(event.target.value)})}/></label>
+              <label>Line style<select value={selected.dash??"solid"} onChange={(event)=>updateSelected({dash:event.target.value})}><option value="solid">Solid</option><option value="dashed">Dashed</option><option value="dotted">Dotted</option><option value="dash-dot">Dash-dot</option></select></label>
+              {selected.shape==="polygon"&&(selected.kind==="shape"||selected.kind==="zone")&&<div className="strat-object-actions"><button type="button" disabled={(selected.points??[]).length<=3} onClick={()=>{const points=removePolygonVertex(selected.points??[],(selected.points??[]).length-1);if(points)updateSelected({points,x:points[0].x,y:points[0].y});else setStatus("At least three valid polygon vertices must remain.");}}>Remove vertex</button><button type="button" disabled={(selected.points??[]).length>=100} onClick={()=>{const points=selected.points??[];let best=0,length=-1;for(let i=0;i<points.length;i++){const next=(i+1)%points.length,d=Math.hypot(points[next].x-points[i].x,points[next].y-points[i].y);if(d>length){length=d;best=i;}}const updated=insertPolygonVertex(points,best);if(updated)updateSelected({points});else setStatus("Vertex could not be added without creating an invalid polygon.");}}>Add vertex</button><small>Drag a vertex handle on the map. Invalid crossings are blocked.</small></div>}{selected.kind==="route"&&<>
+                <label>Path variant<select value={selected.variant??"straight"} onChange={(event)=>updateSelected({variant:event.target.value})}><option value="straight">Straight</option><option value="curved">Curved</option><option value="orthogonal">Right-angle</option></select></label>
+                <label><input type="checkbox" checked={selected.arrowhead!==false} onChange={(event)=>updateSelected({arrowhead:event.target.checked})}/> Arrowhead</label>
+                <div className="strat-object-actions"><button type="button" onClick={()=>{const points=[...(selected.points??[])];if(points.length>=100)return;let best=0,length=-1;for(let i=0;i<points.length-1;i++){const distance=Math.hypot(points[i+1].x-points[i].x,points[i+1].y-points[i].y);if(distance>length){length=distance;best=i;}}const next=points[best+1];points.splice(best+1,0,{x:(points[best].x+next.x)/2,y:(points[best].y+next.y)/2});updateSelected({points});}}>Add waypoint</button><button type="button" onClick={()=>{const points=[...(selected.points??[])].reverse();updateSelected({points,x:points[0]?.x??selected.x,y:points[0]?.y??selected.y});}}>Reverse</button><button type="button" disabled={(selected.points??[]).length<3} onClick={()=>{const points=selected.points??[],middle=Math.floor((points.length-1)/2);const first:Annotation={...selected,id:makeId(),x:points[0].x,y:points[0].y,points:points.slice(0,middle+1),label:selected.label+" A"};const second:Annotation={...selected,id:makeId(),x:points[middle].x,y:points[middle].y,points:points.slice(middle),label:selected.label+" B"};commitAnnotations(items=>items.flatMap(item=>item.id===selected.id?[first,second]:[item]));setSelectedId(first.id);setSelectedIds([first.id,second.id]);}}>Split route</button></div>
+                {(selected.points??[]).map((point,index)=><div className="strat-waypoint-row" key={index}><span>WP {index+1}</span><label>X<input type="number" min="0" max="1" step=".001" value={point.x.toFixed(3)} onChange={(event)=>updateSelected({points:(selected.points??[]).map((p,i)=>i===index?{...p,x:clamp(Number(event.target.value),0,1)}:p),...(index===0?{x:clamp(Number(event.target.value),0,1)}:{})})}/></label><label>Y<input type="number" min="0" max="1" step=".001" value={point.y.toFixed(3)} onChange={(event)=>updateSelected({points:(selected.points??[]).map((p,i)=>i===index?{...p,y:clamp(Number(event.target.value),0,1)}:p),...(index===0?{y:clamp(Number(event.target.value),0,1)}:{})})}/></label><button type="button" disabled={(selected.points??[]).length<=2} onClick={()=>updateSelected({points:(selected.points??[]).filter((_,i)=>i!==index)})}><StratActionGlyph name="close" /></button></div>)}
+              </>}
+            </>}
+            {selectedIds.length===2&&annotations.filter(item=>selectedIds.includes(item.id)&&item.kind==="route").length===2&&<button type="button" onClick={()=>{const routes=annotations.filter(item=>selectedIds.includes(item.id)&&item.kind==="route");const first=routes[0],second=routes[1],a=first.points??[],b=second.points??[];if(a.length<2||b.length<2){setStatus("Both routes need at least two waypoints.");return;}const end=a[a.length-1],start=b[0];if(Math.hypot(end.x-start.x,end.y-start.y)>.04){setStatus("Move the first route end and second route start closer before joining.");return;}const joined:Annotation={...first,id:makeId(),x:a[0].x,y:a[0].y,points:[...a,...b.slice(1)],label:"Joined route",groupId:undefined};commitAnnotations(items=>[...items.filter(item=>!selectedIds.includes(item.id)),joined]);setSelectedId(joined.id);setSelectedIds([joined.id]);setStatus("Routes joined.");}}>Join routes</button>}
+            <div className="strat-object-actions"><button type="button" onClick={duplicateSelected}>Duplicate</button><button type="button" onClick={()=>updateSelected({locked:!selected.locked})}>{selected.locked?"Unlock":"Lock"}</button><button type="button" onClick={()=>moveSelectedStack(-1)}>Send back</button><button type="button" onClick={()=>moveSelectedStack(1)}>Bring forward</button><button type="button" onClick={()=>rotateSelected(-15)}><StratActionGlyph name="rotate-left" /> 15°</button><button type="button" onClick={()=>rotateSelected(15)}><StratActionGlyph name="rotate-right" /> 15°</button></div>
+            {selected.kind === "image" ? <><label>Image label<input value={selected.label} maxLength={48} onChange={(event)=>updateSelected({label:event.target.value,imageAlt:event.target.value})}/></label><label>Image scale<input type="range" min=".25" max="2.5" step=".05" value={selected.size??1} onChange={(event)=>updateSelected({size:Number(event.target.value)})}/><small>{Math.round((selected.size??1)*100)}%</small></label><label>Rotation<input type="range" min="-180" max="180" value={selected.rotation??0} onChange={(event)=>updateSelected({rotation:Number(event.target.value)})}/></label><label><input type="checkbox" checked={selected.aspectRatioLocked!==false} onChange={event=>updateSelected({aspectRatioLocked:event.target.checked,...(event.target.checked?{imageHeight:selected.imageWidth??1}:{})})}/> Lock aspect ratio</label><label>Image width<input type="range" min=".25" max="2.5" step=".05" value={selected.imageWidth??1} onChange={event=>{const value=Number(event.target.value);updateSelected({imageWidth:value,...(selected.aspectRatioLocked!==false?{imageHeight:value}:{})});}}/><small>{Math.round((selected.imageWidth??1)*100)}%</small></label><label>Image height<input type="range" min=".25" max="2.5" step=".05" disabled={selected.aspectRatioLocked!==false} value={selected.imageHeight??1} onChange={event=>updateSelected({imageHeight:Number(event.target.value)})}/><small>{Math.round((selected.imageHeight??1)*100)}%</small></label><label>Crop zoom<input type="range" min="1" max="3" step=".1" value={selected.cropZoom??1} onChange={event=>updateSelected({cropZoom:Number(event.target.value)})}/></label><label>Crop horizontal<input type="range" min="0" max="1" step=".01" value={selected.cropX??.5} onChange={event=>updateSelected({cropX:Number(event.target.value)})}/></label><label>Crop vertical<input type="range" min="0" max="1" step=".01" value={selected.cropY??.5} onChange={event=>updateSelected({cropY:Number(event.target.value)})}/></label><div className="strat-object-actions"><button type="button" onClick={()=>updateSelected({cropZoom:1,cropX:.5,cropY:.5})}>Reset crop</button><button type="button" onClick={()=>updateSelected({flipX:!selected.flipX})}>Flip horizontal</button><button type="button" onClick={()=>updateSelected({flipY:!selected.flipY})}>Flip vertical</button></div><label>Replace image<input type="file" accept="image/png,image/jpeg,image/webp" disabled={imageUploadBusy} onChange={event=>{void replaceSelectedImage(event.target.files?.[0]);event.currentTarget.value="";}}/></label>{imageUploadBusy&&<button type="button" onClick={cancelImageUpload}>Cancel replacement upload</button>}</> : selected.kind === "text" ? <><label>Label<textarea value={selected.label} maxLength={180} rows={3} onChange={(event) => updateSelected({ label: event.target.value })}/></label><label>Text size<input aria-label="Text size" type="range" min="10" max="28" step="1" value={selected.fontSize ?? 14} onChange={(event) => updateSelected({ fontSize: Number(event.target.value) })}/><small>{selected.fontSize ?? 14}px</small></label><label>Text style<select value={selected.variant??"plain"} onChange={(event)=>updateSelected({variant:event.target.value})}><option value="plain">Plain</option><option value="heading">Heading</option><option value="instruction">Instruction</option><option value="callout">Callout</option><option value="sticky">Sticky note</option></select></label><label>Text color<input type="color" value={selected.color??"#f4fbff"} onChange={(event)=>updateSelected({color:event.target.value})}/></label><label>Background<input type="color" value={selected.fill??"#07101c"} onChange={(event)=>updateSelected({fill:event.target.value})}/></label></> : selected.kind === "pin" ? <label>Pin type<select value={selected.pinType ?? "PLAN"} onChange={(event) => updateSelected({ pinType: event.target.value as Annotation["pinType"], label: event.target.value })}><option value="PLAN">Plan</option><option value="HOLD">Hold</option><option value="DANGER">Danger</option></select></label> : selected.kind === "player" ? <><label>Player<select value={selected.playerId ?? ""} onChange={(event) => { const member = members.find((item) => item.user_id === event.target.value); updateSelected({ playerId: member?.user_id, label: member?.display_name ?? selected.label }); }}><option value="">Choose player</option>{sortedMembers.map((member) => <option key={member.user_id} value={member.user_id}>{member.display_name}</option>)}</select></label><label>Marker size<input aria-label="Player marker size" type="range" min="0.6" max="1.6" step="0.1" value={selected.size ?? 1} onChange={(event) => updateSelected({ size: Number(event.target.value) })}/><small>{Math.round((selected.size ?? 1) * 100)}%</small></label></> : null}
             <button type="button" className="strat-delete-button" onClick={removeSelected}>Remove item</button>
           </div>}
           {!selected && <div className="strat-empty-properties"><span>⌖</span><p>Select a tool, then tap the map to add a marker.</p></div>}
-          <div className="strat-panel-foot"><span>{annotations.length} items</span><span>Saved on this device</span></div>
+          {tool==="image"&&imageDraft&&<div className="strat-image-upload-state"><strong>{imageUploadBusy?"UPLOADING TEAM IMAGE":imageUploadRetry?"UPLOAD FAILED · RETRY READY":"IMAGE READY"}</strong><small>{imageUploadBusy?"Cancel stops this placement and removes the uploaded asset when the request settles.":imageUploadRetry?"Retry the same placement, or cancel it.":"Tap the map to place the image."}</small><div>{imageUploadBusy?<button type="button" onClick={cancelImageUpload}>Cancel upload</button>:<><button type="button" onClick={()=>{setTool("select");setImageDraft(null);setImageUploadRetry(false);imageUploadRetryRef.current=null;}}>Cancel image</button>{imageUploadRetry&&<button type="button" onClick={retryImageUpload}>Retry upload</button>}</>}</div></div>}
+          {overlappingZoneIds.size>0&&<p className="strat-zone-overlap-warning" role="status">Zone overlap warning · {overlappingZoneIds.size} zone boundaries intersect. Review the highlighted areas.</p>}
+          {tool==="eraser"&&<div className="strat-eraser-mode"><label>Erase mode<select aria-label="Erase mode" value={eraserMode} onChange={event=>setEraserMode(event.target.value as "stroke"|"lasso")}><option value="stroke">Partial stroke</option><option value="lasso">Lasso erase</option></select></label><small>{eraserMode==="stroke"?"Erase only the stroke segments under your path.":"Draw a closed loop to remove intersecting drawing strokes only."}</small></div>}
+          <div className="strat-legend-manager">
+            <strong>TACTICAL LEGEND</strong>
+            <p>Shared symbols shown on the board and included in PNG exports when enabled.</p>
+            {legendItems.map((item,index)=><div className="strat-legend-row" key={item.id}>
+              <label>Label<input aria-label={"Legend label "+item.label} disabled={!canEditCanvas} value={item.label} maxLength={40} onChange={event=>updateLegendItems(items=>items.map(row=>row.id===item.id?{...row,label:event.target.value}:row))}/></label>
+              <label>Color<input aria-label={"Legend color "+item.label} disabled={!canEditCanvas} type="color" value={item.color} onChange={event=>updateLegendItems(items=>items.map(row=>row.id===item.id?{...row,color:event.target.value}:row))}/></label>
+              <label>Symbol<select aria-label={"Legend symbol "+item.label} disabled={!canEditCanvas} value={item.symbol} onChange={event=>updateLegendItems(items=>items.map(row=>row.id===item.id?{...row,symbol:event.target.value}:row))}><option value="arrow">Arrow</option><option value="dashed-arrow">Dashed arrow</option><option value="zone">Zone</option><option value="circle">Circle</option><option value="square">Square</option><option value="triangle">Triangle</option></select></label>
+              <label className="strat-legend-check"><input type="checkbox" disabled={!canEditCanvas} checked={item.visible} onChange={event=>updateLegendItems(items=>items.map(row=>row.id===item.id?{...row,visible:event.target.checked}:row))}/> Show</label>
+              <label className="strat-legend-check"><input type="checkbox" disabled={!canEditCanvas} checked={item.includeInExport} onChange={event=>updateLegendItems(items=>items.map(row=>row.id===item.id?{...row,includeInExport:event.target.checked}:row))}/> Export</label>
+              <button type="button" disabled={!canEditCanvas||index===0} aria-label={"Move legend item "+item.label+" up"} onClick={()=>updateLegendItems(items=>{const next=[...items];[next[index-1],next[index]]=[next[index],next[index-1]];return next;})}>↑</button>
+              <button type="button" disabled={!canEditCanvas||index===legendItems.length-1} aria-label={"Move legend item "+item.label+" down"} onClick={()=>updateLegendItems(items=>{const next=[...items];[next[index+1],next[index]]=[next[index],next[index+1]];return next;})}>↓</button>
+              <button type="button" disabled={!canEditCanvas} aria-label={"Remove legend item "+item.label} onClick={()=>updateLegendItems(items=>items.filter(row=>row.id!==item.id))}>Remove</button>
+            </div>)}
+            <button type="button" className="strat-legend-add" disabled={!canEditCanvas||legendItems.length>=8} onClick={()=>updateLegendItems(items=>[...items,{id:makeId(),label:"New tactical marker",color:"#72d8ee",symbol:"circle",visible:true,includeInExport:true,order:items.length}])}>Add legend item</button>
+            <button type="button" className="strat-legend-reset" disabled={!canEditCanvas} onClick={()=>updateLegendItems(()=>TACTICAL_LEGEND_DEFAULTS.map(item=>({...item})))}>Reset default legend</button>
+          </div>
+          <div className="strat-layer-manager">
+            <strong>LAYERS</strong>
+            <input aria-label="Search layers" placeholder="Search layers…" value={layerSearch} onChange={event=>setLayerSearch(event.target.value)}/>
+            {layerNames.filter(layer=>layer.toLowerCase().includes(layerSearch.toLowerCase())).map(layer=><div className="strat-layer-row" key={layer}>
+              <button type="button" aria-label={(layerIsVisible(layer)?"Hide ":"Show ")+layer} onClick={()=>toggleLayerVisibility(layer)}><StratActionGlyph name={layerIsVisible(layer)?"layer-visible":"layer-hidden"}/></button>
+              {editingLayer===layer?<><input aria-label="Layer name" value={layerNameDraft} maxLength={32} onChange={event=>setLayerNameDraft(event.target.value)}/><button type="button" onClick={()=>renameLayer(layer)}>Save</button><button type="button" onClick={()=>setEditingLayer(null)}>Cancel</button></>:<button type="button" className="strat-layer-select" aria-label={"Select all objects in "+layer} onClick={()=>{const ids=layerObjects(layer).filter(item=>item.visible!==false).map(item=>item.id);setSelectedIds(ids);setSelectedId(ids.at(-1)??null);}}>{layer}</button>}
+              <small>{layerObjects(layer).length}</small>
+              <button type="button" aria-label={(layerObjects(layer).some(item=>!item.locked)?"Lock ":"Unlock ")+layer} onClick={()=>toggleLayerLock(layer)}>{layerObjects(layer).every(item=>item.locked)?"Unlock":"Lock"}</button>
+              <button type="button" aria-label={"Isolate "+layer} onClick={()=>isolateLayer(layer)}>Isolate</button>
+              <button type="button" aria-label={"Rename "+layer} onClick={()=>{setEditingLayer(layer);setLayerNameDraft(layer);}}>Rename</button>
+              <button type="button" aria-label={"Duplicate "+layer} onClick={()=>duplicateLayer(layer)}>Duplicate</button>
+              <button type="button" aria-label={"Delete "+layer+" and reassign its objects"} disabled={layer==="Objects"} onClick={()=>deleteLayer(layer)}>Delete</button>
+              <button type="button" aria-label={"Move "+layer+" up"} onClick={()=>moveLayerStack(layer,-1)}><StratActionGlyph name="up"/></button>
+              <button type="button" aria-label={"Move "+layer+" down"} onClick={()=>moveLayerStack(layer,1)}><StratActionGlyph name="down"/></button>
+            </div>)}
+            <div className="strat-layer-create"><input aria-label="New layer name" placeholder="New layer for selection" value={newLayerName} maxLength={32} onChange={event=>setNewLayerName(event.target.value)}/><button type="button" disabled={!selectedIds.length||!newLayerName.trim()} onClick={moveSelectionToNewLayer}>Move selected</button></div>
+          </div>
+          <div className="strat-panel-foot"><span>{annotations.filter(item=>item.id!==STRAT_MEET_LEGEND_META_ID).length} items</span><span>Saved on this device</span></div>
         </aside>
       </div>
-      {clearConfirmOpen && <div className="strat-confirm-backdrop" role="presentation" onMouseDown={(event) => { if (event.target === event.currentTarget) setClearConfirmOpen(false); }}><section className="strat-confirm-dialog" role="dialog" aria-modal="true" aria-labelledby="strat-clear-title"><span className="strat-confirm-kicker">MAP RESET</span><h3 id="strat-clear-title">Clear {map.name}?</h3><p>This removes the annotations on this map only. Your other maps and their saved discussions stay untouched.</p><div className="strat-confirm-actions"><button type="button" className="strat-confirm-cancel" onClick={() => setClearConfirmOpen(false)}>Cancel</button><button type="button" className="strat-confirm-danger" onClick={clearCurrentMap}>Clear Map</button></div></section></div>}
-      <div className="strat-mobile-tools" aria-label="Map tools">
-        {(["select", "pan", "pin", "player", "text"] as Tool[]).map((item) => <button type="button" key={item} className={tool === item ? "active" : ""} onClick={() => setTool(item)}>{item === "select" ? "↖" : item === "pan" ? "✥" : item === "pin" ? "⌖" : item === "player" ? "♙" : "T"}<small>{item}</small></button>)}
-      </div>
+      {clearConfirmOpen && <div className="strat-confirm-backdrop" role="presentation" onMouseDown={(event) => { if (event.target === event.currentTarget) setClearConfirmOpen(false); }}><section className="strat-confirm-dialog" role="dialog" aria-modal="true" aria-labelledby="strat-clear-title"><span className="strat-confirm-kicker">MAP RESET</span><h3 id="strat-clear-title">{liveMeetingActive?"Clear shared board?":"Clear "+map.name+"?"}</h3><p>{liveMeetingActive?"This advances the shared board generation for every participant. Old offline edits will not replay. Your personal drafts and reference data remain untouched.":"This removes the annotations on this map only. Your other maps and their saved discussions stay untouched."}</p><div className="strat-confirm-actions"><button type="button" className="strat-confirm-cancel" onClick={() => setClearConfirmOpen(false)}>Cancel</button><button type="button" className="strat-confirm-danger" onClick={() => void clearCurrentMap()}>{liveMeetingActive?"Clear Board":"Clear Map"}</button></div></section></div>}
     </section>
+    {typeof document !== "undefined" && !(liveMeetingActive && !canEditLiveBoard) && createPortal(
+      <>
+        <div className="strat-mobile-tools" aria-label="Primary map tools">
+          {(["select", "pan", "pin", "player", "route", "text"] as Tool[]).map((item) => <button type="button" key={item} className={tool === item ? "active" : ""} onClick={() => { setTool(item); setMoreToolsOpen(false); }}><StratToolIcon tool={item} /><small>{item}</small></button>)}
+          <button type="button" className={moreToolsOpen ? "active" : ""} aria-expanded={moreToolsOpen} onClick={() => setMoreToolsOpen((open) => !open)}><StratMoreGlyph /><small>More</small></button>
+        </div>
+        {moreToolsOpen && <div className="strat-mobile-more-panel" aria-label="More map tools">
+          {(["draw", "highlighter", "brush", "arrow", "shape", "zone", "marker", "image", "eraser"] as Tool[]).map((item) => <button type="button" key={item} className={tool === item ? "active" : ""} onClick={() => { setTool(item); setMoreToolsOpen(false); if (item === "shape" || item === "zone") setShapeDraft([]); if (item === "arrow" || item === "route") setRouteDraft([]); }}><StratToolIcon tool={item} /><small>{item}</small></button>)}
+        </div>}
+      </>,
+      document.body
+    )}
+    </>
   );
 }

@@ -1,0 +1,47 @@
+import { createClient } from "npm:@supabase/supabase-js@2.117.1";
+
+function constantTimeEquals(left:string,right:string):boolean {
+  if(left.length!==right.length)return false;
+  let diff=0;for(let i=0;i<left.length;i++)diff|=left.charCodeAt(i)^right.charCodeAt(i);
+  return diff===0;
+}
+function json(status:number,body:Record<string,unknown>){
+  return new Response(JSON.stringify(body),{status,headers:{"Content-Type":"application/json"}});
+}
+function adminClient(){
+  const url=Deno.env.get("SUPABASE_URL");
+  const key=Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")??JSON.parse(Deno.env.get("SUPABASE_SECRET_KEYS")??"{}").default;
+  if(!url||!key)throw new Error("Supabase service credentials are not configured.");
+  return createClient(url,key,{auth:{persistSession:false,autoRefreshToken:false}});
+}
+Deno.serve(async(req)=>{
+  if(req.method!=="POST")return json(405,{error:"method_not_allowed"});
+  const expected=Deno.env.get("STRAT_MEET_STORAGE_CLEANUP_SECRET")??"";
+  const supplied=req.headers.get("x-strat-meet-cleanup-secret")??"";
+  if(!expected||!constantTimeEquals(expected,supplied))return json(401,{error:"invalid_scheduler_credential"});
+  try{
+    const admin=adminClient();
+    const {data:expiry,error:expiryError}=await admin.rpc("strat_meet_expire_ended_boards",{p_limit:20});
+    if(expiryError)return json(500,{error:"expired_board_cleanup_claim_failed"});
+    const {data:items,error:claimError}=await admin.rpc("strat_meet_claim_storage_cleanup",{p_limit:20});
+    if(claimError)return json(500,{error:"cleanup_claim_failed"});
+    let completed=0,retried=0,failed=0;
+    for(const item of Array.isArray(items)?items:[]){
+      let errorMessage:string|null=null;
+      // The database only queues paths under the exact session-scoped prefix.
+      if(typeof item.object_path!=="string"||!item.object_path.startsWith("strat-meet/"+item.session_id+"/")){
+        errorMessage="cleanup_path_scope_invalid";
+      }else{
+        const {error}=await admin.storage.from(item.bucket_id).remove([item.object_path]);
+        if(error&&!(String(error.statusCode??"")==="404"||/not found/i.test(error.message)))errorMessage=error.message;
+      }
+      const {data:result,error:completeError}=await admin.rpc("strat_meet_complete_storage_cleanup",{
+        p_id:item.id,p_error:errorMessage,
+      });
+      if(completeError){failed++;continue;}
+      const status=(result as {status?:string}|null)?.status;
+      if(status==="completed")completed++;else if(status==="pending")retried++;else failed++;
+    }
+    return json(200,{ok:true,expiry,claimed:Array.isArray(items)?items.length:0,completed,retried,failed});
+  }catch(error){return json(500,{error:error instanceof Error?error.message:"cleanup_worker_failed"});}
+});

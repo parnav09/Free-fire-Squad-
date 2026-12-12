@@ -1,0 +1,335 @@
+import assert from "node:assert/strict";
+import { chromium, firefox, webkit } from "playwright";
+
+const baseUrl = "http://127.0.0.1:5173/tests/strat-meet-smoke.html";
+const engines = [
+  ["Chromium", chromium],
+  ["Firefox", firefox],
+  ["WebKit", webkit],
+];
+
+for (const [name, engine] of engines) {
+  const browser = await engine.launch({ headless: true });
+  try {
+    const page = await browser.newPage({ viewport: { width: 1440, height: 900 } });
+    const errors = [];
+    page.on("pageerror", error => errors.push(error.message));
+    await page.goto(baseUrl, { waitUntil: "networkidle" });
+    await page.locator(".strat-mode-full").click();
+    await page.locator(".strat-map-card").filter({ hasText: "Solara" }).click();
+    await page.waitForFunction(() => {
+      const image = document.querySelector('img[alt="Solara original full map"]');
+      return image instanceof HTMLImageElement && image.complete && image.naturalWidth > 0;
+    });
+    // Wait for image-driven ResizeObserver and camera-centering work to settle
+    // before measuring whether a click itself changes the camera.
+    await page.evaluate(()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve))));
+    const stage = page.locator(".strat-map-stage");
+    const viewport = page.locator(".strat-map-viewport");
+    const fit = page.locator(".strat-canvas-toolbar button").filter({ hasText: "Fit" });
+    const zoomIn = page.getByRole("button", { name: "Zoom in" });
+    const center = async () => {
+      const box = await stage.boundingBox();
+      assert.ok(box, name + ": map stage must be visible.");
+      return { x: box.x + box.width / 2, y: box.y + box.height / 2 };
+    };
+    const camera = () => stage.getAttribute("style");
+
+    const cursorStyle = await stage.evaluate(node => {
+      const pointer=document.createElement("div");
+      pointer.className="strat-live-pointer strat-live-pointer-cursor";
+      pointer.style.left="25%";pointer.style.top="40%";
+      const label=document.createElement("span");label.className="strat-live-pointer-name";label.textContent="P1 · Oscar";
+      pointer.append(label);node.append(pointer);
+      const style=getComputedStyle(pointer);
+      const result={transitionProperty:style.transitionProperty,transitionDuration:style.transitionDuration,label:label.textContent};
+      pointer.style.left="30%";pointer.style.top="45%";
+      const updated={left:pointer.style.left,top:pointer.style.top};
+      pointer.remove();return {...result,...updated};
+    });
+    assert.match(cursorStyle.transitionProperty,/left/ ,name+": remote cursor must interpolate horizontal position.");
+    assert.match(cursorStyle.transitionProperty,/top/,name+": remote cursor must interpolate vertical position.");
+    assert.match(cursorStyle.transitionDuration,/0\.07s/,name+": remote cursor interpolation remains bounded at 70ms.");
+    assert.equal(cursorStyle.label,"P1 · Oscar",name+": remote cursor exposes participant label.");
+    assert.equal(cursorStyle.left,"30%");
+    assert.equal(cursorStyle.top,"45%");
+    await page.emulateMedia({reducedMotion:"reduce"});
+    const reducedCursorMotion=await stage.evaluate(node=>{
+      const pointer=document.createElement("div");pointer.className="strat-live-pointer strat-live-pointer-cursor";node.append(pointer);
+      const style=getComputedStyle(pointer);const result={transition:style.transitionProperty,animation: getComputedStyle(pointer,"::before").animationName};pointer.remove();return result;
+    });
+    assert.equal(reducedCursorMotion.transition,"none",name+": reduced-motion disables cursor interpolation.");
+    assert.equal(reducedCursorMotion.animation,"none",name+": reduced-motion disables cursor attention animation.");
+    await page.emulateMedia({reducedMotion:"no-preference"});
+
+    const initial = await camera();
+    let point = await center();
+    await page.mouse.click(point.x, point.y);
+    assert.equal(await camera(), initial, name + ": left click must not pan.");
+    for(let clickIndex=0;clickIndex<5;clickIndex++){
+      point=await center();
+      await page.mouse.click(point.x,point.y);
+      assert.equal(await camera(),initial,name+": repeated left click "+(clickIndex+1)+" must not move the camera.");
+    }
+    // Movement below drag slop remains a click, not a camera gesture.
+    point=await center();
+    await page.mouse.move(point.x,point.y);
+    await page.mouse.down();
+    await page.mouse.move(point.x+2,point.y+2);
+    await page.mouse.up();
+    assert.equal(await camera(),initial,name+": sub-threshold primary movement must not pan.");
+    // A released primary button must not leave a pan candidate active on hover.
+    point=await center();
+    await page.mouse.move(point.x,point.y);
+    await page.mouse.down();
+    await page.mouse.up();
+    const afterReleasedClick=await camera();
+    await page.mouse.move(point.x+18,point.y+14);
+    assert.equal(await camera(),afterReleasedClick,name+": post-release hover movement must not pan.");
+
+    await page.mouse.click(point.x, point.y, { button: "right" });
+    assert.equal(await camera(), initial, name + ": right click must not pan.");
+    assert.equal(await page.locator(".strat-board-context-menu").count(), 1, name + ": right click must open the board menu.");
+    await page.locator('.strat-board-context-menu [role="menuitem"]').filter({ hasText: "Cancel" }).click();
+    assert.equal(await page.locator(".strat-board-context-menu").count(),0,name+": closing the board menu must remove its stale menu surface.");
+    const outsideDefaultPrevented=await page.evaluate(()=>{
+      const outside=document.querySelector(".strat-canvas-toolbar");
+      if(!outside)return true;
+      const event=new MouseEvent("contextmenu",{bubbles:true,cancelable:true,button:2});
+      outside.dispatchEvent(event);return event.defaultPrevented;
+    });
+    assert.equal(outsideDefaultPrevented,false,name+": right-click outside the board must retain browser context-menu behavior.");
+    const afterMenuClose=await camera();
+    await page.mouse.move(point.x+24,point.y+18);
+    assert.equal(await camera(),afterMenuClose,name+": closing the menu must not leave a stale pan/pointer state.");
+
+    const viewer=await browser.newPage({viewport:{width:1024,height:768}});
+    await viewer.goto(baseUrl+"?user=readonly-viewer&readonly=1",{waitUntil:"networkidle"});
+    await viewer.locator(".strat-mode-full").click();
+    await viewer.locator(".strat-map-card").filter({hasText:"Solara"}).click();
+    await viewer.waitForFunction(()=>{
+      const image=document.querySelector('img[alt="Solara original full map"]');
+      return image instanceof HTMLImageElement&&image.complete&&image.naturalWidth>0;
+    });
+    const viewerStage=viewer.locator(".strat-map-stage"),viewerBounds=await viewerStage.boundingBox();
+    assert.ok(viewerBounds,name+": viewer map stage must be visible.");
+    await viewer.mouse.click(viewerBounds.x+viewerBounds.width/2,viewerBounds.y+viewerBounds.height/2,{button:"right"});
+    assert.equal(await viewer.locator(".strat-board-context-menu").count(),0,name+": viewers must never receive editor-only context actions.");
+    const viewerOutsideDefaultPrevented=await viewer.evaluate(()=>{
+      const outside=document.querySelector(".strat-canvas-toolbar");
+      if(!outside)return true;
+      const event=new MouseEvent("contextmenu",{bubbles:true,cancelable:true,button:2});
+      outside.dispatchEvent(event);return event.defaultPrevented;
+    });
+    assert.equal(viewerOutsideDefaultPrevented,false,name+": viewer right-click outside the board must retain browser context-menu behavior.");
+    await viewer.close();
+
+    await zoomIn.click();
+    const zoomed = await camera();
+    point = await center();
+    await page.mouse.move(point.x, point.y);
+    await page.mouse.down({ button: "middle" });
+    await page.mouse.move(point.x + 28, point.y + 18, { steps: 3 });
+    await page.mouse.up({ button: "middle" });
+    assert.notEqual(await camera(), zoomed, name + ": middle-button drag must pan at enlarged zoom.");
+
+    const beforeTrackpadPan=await camera();
+    point=await center();
+    await page.mouse.move(point.x,point.y);
+    await page.mouse.wheel(24,32);
+    await page.waitForFunction(previous=>document.querySelector(".strat-map-stage")?.getAttribute("style")!==previous,beforeTrackpadPan);
+    assert.notEqual(await camera(),beforeTrackpadPan,name+": horizontal and vertical trackpad deltas must translate the enlarged map.");
+
+    // Exercise native browser pointer capture and its real lostpointercapture event.
+    point=await center();
+    await stage.evaluate(node=>{
+      window.__stratMeetCrossBrowserPointerId=null;
+      window.__stratMeetCrossBrowserLostCapture=null;
+      node.addEventListener("pointerdown",event=>{window.__stratMeetCrossBrowserPointerId=event.pointerId;},{capture:true,once:true});
+      node.addEventListener("lostpointercapture",event=>{window.__stratMeetCrossBrowserLostCapture={pointerId:event.pointerId,isTrusted:event.isTrusted};},{capture:true});
+    });
+    await page.mouse.move(point.x,point.y);
+    await page.mouse.down({button:"middle"});
+    await page.mouse.move(point.x+22,point.y+14,{steps:2});
+    const capturedPointerId=await page.evaluate(()=>window.__stratMeetCrossBrowserPointerId);
+    assert.equal(typeof capturedPointerId,"number",name+": browser pointer ID must be observable for capture recovery.");
+    assert.equal(await stage.evaluate((node,id)=>node.hasPointerCapture(id),capturedPointerId),true,name+": middle-button pan must establish native pointer capture.");
+    await stage.evaluate((node,id)=>node.releasePointerCapture(id),capturedPointerId);
+    // Force the UA to process the pending capture override before waiting.
+    await page.mouse.move(point.x+30,point.y+18);
+    await page.waitForFunction(()=>window.__stratMeetCrossBrowserLostCapture?.isTrusted===true);
+    assert.equal(await page.evaluate(()=>window.__stratMeetCrossBrowserLostCapture.pointerId),capturedPointerId,name+": native lostpointercapture must match the active pointer.");
+    await page.mouse.up({button:"middle"});
+    const afterLostCapture=await camera();
+    point=await center();
+    await page.mouse.move(point.x,point.y);
+    await page.mouse.down({button:"middle"});
+    await page.mouse.move(point.x-18,point.y-12,{steps:2});
+    const reusedPointerId=await page.evaluate(()=>window.__stratMeetCrossBrowserPointerId);
+    assert.equal(reusedPointerId,capturedPointerId,name+": the browser must reuse the mouse pointer ID.");
+    await page.mouse.up({button:"middle"});
+    assert.notEqual(await camera(),afterLostCapture,name+": a new gesture after native lost pointer capture must use a fresh baseline.");
+
+    // Cross-browser cancellation fallbacks use untrusted PointerEvents by design;
+    // the native capture/lost-capture assertions above remain real browser input.
+    const dispatchLifecyclePointer=async(type,id,x,y,button=1)=>stage.evaluate((node,args)=>{
+      node.dispatchEvent(new PointerEvent(args.type,{
+        bubbles:true,cancelable:true,pointerId:args.id,pointerType:"mouse",button:args.button,
+        buttons:["pointerup","pointercancel","lostpointercapture"].includes(args.type)?0:args.button===1?4:1,
+        clientX:args.x,clientY:args.y,relatedTarget:args.type==="pointerout"?document.body:null,
+      }));
+    },{type,id,x,y,button});
+    const waitForCameraChange=async(previous,message)=>page.waitForFunction(
+      value=>document.querySelector(".strat-map-stage")?.getAttribute("style")!==value,
+      previous,{timeout:3000},
+    ).catch(()=>{throw new Error(name+": "+message);});
+
+    let lifecyclePoint=await center();
+    let lifecycleBefore=await camera();
+    await dispatchLifecyclePointer("pointerdown",701,lifecyclePoint.x,lifecyclePoint.y);
+    await dispatchLifecyclePointer("pointermove",701,lifecyclePoint.x+24,lifecyclePoint.y+16);
+    await waitForCameraChange(lifecycleBefore,"pointercancel setup did not pan.");
+    await dispatchLifecyclePointer("pointercancel",701,lifecyclePoint.x+24,lifecyclePoint.y+16);
+    let lifecycleAfter=await camera();
+    await dispatchLifecyclePointer("pointermove",701,lifecyclePoint.x+160,lifecyclePoint.y+100);
+    assert.equal(await camera(),lifecycleAfter,name+": pointercancel must invalidate the old pan baseline.");
+    await dispatchLifecyclePointer("pointerdown",701,lifecyclePoint.x+4,lifecyclePoint.y+4);
+    await dispatchLifecyclePointer("pointermove",701,lifecyclePoint.x-18,lifecyclePoint.y-12);
+    await waitForCameraChange(lifecycleAfter,"reused pointer ID after cancellation did not establish a fresh pan.");
+    await dispatchLifecyclePointer("pointerup",701,lifecyclePoint.x-18,lifecyclePoint.y-12);
+
+    // Uncaptured pointerleave, blur and hidden-tab transitions must all abort.
+    lifecyclePoint=await center();
+    lifecycleBefore=await camera();
+    await dispatchLifecyclePointer("pointerdown",702,lifecyclePoint.x,lifecyclePoint.y);
+    await dispatchLifecyclePointer("pointermove",702,lifecyclePoint.x+20,lifecyclePoint.y+12);
+    await waitForCameraChange(lifecycleBefore,"pointerleave setup did not pan.");
+    await dispatchLifecyclePointer("pointerout",702,lifecyclePoint.x+180,lifecyclePoint.y+120);
+    lifecycleAfter=await camera();
+    await dispatchLifecyclePointer("pointermove",702,lifecyclePoint.x+220,lifecyclePoint.y+150);
+    assert.equal(await camera(),lifecycleAfter,name+": uncaptured pointerleave must cancel the gesture.");
+
+    lifecyclePoint=await center();
+    lifecycleBefore=await camera();
+    await dispatchLifecyclePointer("pointerdown",703,lifecyclePoint.x,lifecyclePoint.y);
+    await dispatchLifecyclePointer("pointermove",703,lifecyclePoint.x+20,lifecyclePoint.y+12);
+    await waitForCameraChange(lifecycleBefore,"window-blur setup did not pan.");
+    await page.evaluate(()=>window.dispatchEvent(new Event("blur")));
+    lifecycleAfter=await camera();
+    await dispatchLifecyclePointer("pointermove",703,lifecyclePoint.x+180,lifecyclePoint.y+120);
+    assert.equal(await camera(),lifecycleAfter,name+": window blur must cancel the gesture.");
+
+    lifecyclePoint=await center();
+    lifecycleBefore=await camera();
+    await dispatchLifecyclePointer("pointerdown",704,lifecyclePoint.x,lifecyclePoint.y);
+    await dispatchLifecyclePointer("pointermove",704,lifecyclePoint.x+20,lifecyclePoint.y+12);
+    await waitForCameraChange(lifecycleBefore,"visibility-change setup did not pan.");
+    await page.evaluate(()=>{
+      Object.defineProperty(document,"visibilityState",{configurable:true,value:"hidden"});
+      document.dispatchEvent(new Event("visibilitychange"));
+    });
+    lifecycleAfter=await camera();
+    await dispatchLifecyclePointer("pointermove",704,lifecyclePoint.x+180,lifecyclePoint.y+120);
+    assert.equal(await camera(),lifecycleAfter,name+": hidden-tab transition must cancel the gesture.");
+    await page.evaluate(()=>{
+      delete document.visibilityState;
+      document.dispatchEvent(new Event("visibilitychange"));
+    });
+
+    // ResizeObserver must invalidate an in-flight baseline after its geometry frame.
+    lifecyclePoint=await center();
+    await dispatchLifecyclePointer("pointerdown",705,lifecyclePoint.x,lifecyclePoint.y);
+    await page.setViewportSize({width:1280,height:800});
+    await page.evaluate(()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve))));
+    lifecycleAfter=await camera();
+    await dispatchLifecyclePointer("pointermove",705,lifecyclePoint.x+180,lifecyclePoint.y+120);
+    assert.equal(await camera(),lifecycleAfter,name+": resize must invalidate the active pointer baseline.");
+    await page.setViewportSize({width:1440,height:900});
+    await page.evaluate(()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve))));
+
+    // A tool transition during a live pointer sequence must not leak the old pan.
+    lifecyclePoint=await center();
+    lifecycleBefore=await camera();
+    await dispatchLifecyclePointer("pointerdown",706,lifecyclePoint.x,lifecyclePoint.y);
+    await dispatchLifecyclePointer("pointermove",706,lifecyclePoint.x+20,lifecyclePoint.y+12);
+    await waitForCameraChange(lifecycleBefore,"tool-change setup did not pan.");
+    await page.locator('.strat-tool-rail button[title="Add pin"]').click();
+    lifecycleAfter=await camera();
+    await dispatchLifecyclePointer("pointermove",706,lifecyclePoint.x+180,lifecyclePoint.y+120);
+    assert.equal(await camera(),lifecycleAfter,name+": changing tools must invalidate the old pan sequence.");
+    await page.locator('.strat-tool-rail button[title="Select and move"]').click();
+
+    // Space keyup does not reinterpret or prematurely terminate the active drag.
+    await viewport.focus();
+    lifecyclePoint=await center();
+    await page.keyboard.down("Space");
+    await page.mouse.move(lifecyclePoint.x,lifecyclePoint.y);
+    await page.mouse.down();
+    await page.mouse.move(lifecyclePoint.x+18,lifecyclePoint.y+12,{steps:2});
+    const afterSpaceStart=await camera();
+    await page.keyboard.up("Space");
+    await page.mouse.move(lifecyclePoint.x+34,lifecyclePoint.y+24,{steps:2});
+    assert.notEqual(await camera(),afterSpaceStart,name+": Space release while the pointer is down must preserve the active gesture baseline.");
+    await page.mouse.up();
+
+    // Blur while Space is held cancels the active camera gesture.
+    lifecyclePoint=await center();
+    await page.keyboard.down("Space");
+    await page.mouse.move(lifecyclePoint.x,lifecyclePoint.y);
+    await page.mouse.down();
+    await page.mouse.move(lifecyclePoint.x+18,lifecyclePoint.y+12,{steps:2});
+    await page.evaluate(()=>window.dispatchEvent(new Event("blur")));
+    lifecycleAfter=await camera();
+    await page.mouse.move(lifecyclePoint.x+100,lifecyclePoint.y+80);
+    assert.equal(await camera(),lifecycleAfter,name+": blur while Space is held must cancel the gesture.");
+    await page.mouse.up();
+    await page.keyboard.up("Space");
+
+    // Escape cancels a real middle-button pan without a later move continuing it.
+    lifecyclePoint=await center();
+    await page.mouse.move(lifecyclePoint.x,lifecyclePoint.y);
+    await page.mouse.down({button:"middle"});
+    await page.mouse.move(lifecyclePoint.x+20,lifecyclePoint.y+12,{steps:2});
+    await page.keyboard.press("Escape");
+    lifecycleAfter=await camera();
+    await page.mouse.move(lifecyclePoint.x+120,lifecyclePoint.y+90);
+    assert.equal(await camera(),lifecycleAfter,name+": Escape must cancel the active pan.");
+    await page.mouse.up({button:"middle"});
+
+    await fit.click();
+    await zoomIn.click();
+    const beforeSpace = await camera();
+    point = await center();
+    await page.mouse.move(point.x, point.y);
+    await page.keyboard.down("Space");
+    await page.mouse.down();
+    await page.mouse.move(point.x + 25, point.y + 17, { steps: 3 });
+    await page.mouse.up();
+    await page.keyboard.up("Space");
+    assert.notEqual(await camera(), beforeSpace, name + ": Space+primary drag must pan.");
+
+    await fit.click();
+    const fitCamera = await camera();
+    const wheelPrevented = await page.evaluate(() => {
+      const target = document.querySelector(".strat-map-viewport");
+      const event = new WheelEvent("wheel", { deltaY: 120, bubbles: true, cancelable: true });
+      target?.dispatchEvent(event);
+      return event.defaultPrevented;
+    });
+    assert.equal(wheelPrevented, false, name + ": ordinary wheel at 1x must remain page scrolling.");
+    assert.equal(await camera(), fitCamera, name + ": ordinary wheel at 1x must not move the camera.");
+
+    await page.keyboard.down("Control");
+    point = await center();
+    await page.mouse.move(point.x + 20, point.y + 12);
+    await page.mouse.wheel(0, -300);
+    await page.keyboard.up("Control");
+    await page.waitForFunction(() => Number(document.querySelector(".strat-canvas-toolbar strong")?.textContent?.replace("%", "")) > 100);
+    assert.ok(Number((await page.locator(".strat-canvas-toolbar strong").textContent()).replace("%", "")) > 100, name + ": Ctrl+wheel must zoom.");
+
+    assert.deepEqual(errors, [], name + ": no browser runtime errors.");
+    console.log(name + " desktop gesture smoke passed.");
+  } finally {
+    await browser.close();
+  }
+}

@@ -3,19 +3,23 @@ on:
   push:
     branches:
       - feat/strat-meet-phase-2-live-collaboration
+      - feat/strat-meet-advanced-tactical-workspace
   pull_request:
     branches: [main]
     paths:
       - 'src/App.tsx'
       - 'src/components/StratMeet*'
+      - 'src/components/StratMeetLiveControls.tsx'
       - 'src/lib/strat-meet/**'
       - 'supabase/migrations/*strat_meet*'
       - 'scripts/verify-strat-meet-phase-two.mjs'
+      - 'scripts/verify-strat-meet-advanced-tools.mjs'
       - 'scripts/verify-strat-meet-browser.mjs'
       - 'scripts/strat-meet-phase-two-db-fixtures.sql'
       - 'scripts/verify-strat-meet-phase-two-db.sql'
       - 'package.json'
       - '.github/workflows/strat-meet-phase-two.yml'
+      - '.github/workflows/strat-meet-storage-cleanup.yml'
 permissions:
   contents: read
 jobs:
@@ -45,7 +49,12 @@ jobs:
       - name: Install dependencies (repository has no lockfile)
         run: npm install --no-package-lock --no-audit --no-fund
       - name: Install PostgreSQL client for isolated migration verification
-        run: sudo apt-get update && sudo apt-get install -y postgresql-client
+        run: |
+          # The hosted runner's optional Microsoft feed can return 403 and abort apt-get update.
+          # This job only needs Ubuntu's PostgreSQL client packages.
+          sudo find /etc/apt/sources.list.d -maxdepth 1 -type f -iname '*microsoft*' -delete
+          sudo apt-get update
+          sudo apt-get install -y postgresql-client
       - name: Create disposable Supabase-compatible test fixtures
         run: psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f scripts/strat-meet-phase-two-db-fixtures.sql
       - name: Apply Phase 2 migration to disposable PostgreSQL only
@@ -54,18 +63,59 @@ jobs:
         run: psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f supabase/migrations/20261210143000_strat_meet_presenter_camera_recovery.sql
       - name: Apply Strat Meet cloud drafts migration to disposable PostgreSQL only
         run: psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f supabase/migrations/20261210160000_strat_meet_cloud_drafts.sql
+      - name: Apply advanced Strat Meet migrations to disposable PostgreSQL only
+        run: |
+          psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f supabase/migrations/20261210180000_strat_meet_controller_presenter_assignment.sql
+          psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f supabase/migrations/20261210183000_strat_meet_tactical_object_types.sql
+          psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f supabase/migrations/20261210200000_strat_meet_assigned_presenter_authority.sql
+          psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f supabase/migrations/20261210203000_strat_meet_player_presenter_requests.sql
+          psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f supabase/migrations/20261210210000_strat_meet_owner_igl_request_approval.sql
+          psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f supabase/migrations/20261211010000_strat_meet_durable_operations.sql
+          psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f supabase/migrations/20261211020000_strat_meet_operation_projection.sql
+          psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f supabase/migrations/20261211030000_strat_meet_operation_checkpoints.sql
+          psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f supabase/migrations/20261211120000_strat_meet_locked_object_enforcement.sql
+          psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f supabase/migrations/20261211130000_strat_meet_multi_editor_tool_access.sql
+          psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f supabase/migrations/20261211140000_strat_meet_normalized_shared_focus.sql
+          psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f supabase/migrations/20261211150000_strat_meet_collaborative_history.sql
+          psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f supabase/migrations/20261211160000_strat_meet_history_authoritative_state.sql
+          psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f supabase/migrations/20261211170000_strat_meet_atomic_clear_outbox.sql
+          psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f supabase/migrations/20261211180000_strat_meet_private_assets.sql
+          psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f supabase/migrations/20261212010000_strat_meet_bounded_operation_batches.sql
+          psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f supabase/migrations/20261212011000_strat_meet_object_preview_realtime_policy.sql
+          psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f supabase/migrations/20261212012000_strat_meet_expired_board_cleanup.sql
+          psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f supabase/migrations/20261212013000_strat_meet_image_asset_lifecycle.sql
+          psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f supabase/migrations/20261212014000_strat_meet_snapshot_permission_guard.sql
+          psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f supabase/migrations/20261212015000_strat_meet_idempotent_tool_access.sql
+          psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f supabase/migrations/20261212016000_strat_meet_tool_access_list_auth_guard.sql
+          psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f supabase/migrations/20261212017000_strat_meet_snapshot_editor_authority.sql
+          psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f supabase/migrations/20261212018000_strat_meet_tool_access_membership_lock.sql
+          psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f supabase/migrations/20261212019000_strat_meet_journal_verified_checkpoints.sql
+          psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f supabase/migrations/20261212020000_strat_meet_operation_client_timestamps.sql
       - name: Verify database RPC, RLS, Presenter handover and Realtime policies
         run: psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f scripts/verify-strat-meet-phase-two-db.sql
+      - name: Server-backed multi-editor concurrency and idempotency
+        run: bash scripts/verify-strat-meet-operation-concurrency.sh
       - name: TypeScript check
         run: npm run typecheck
       - name: Phase 1 regression checks
         run: npm run test:strat-meet-phase-one
       - name: Phase 2 collaboration checks
         run: npm run test:strat-meet-phase-two
+      - name: Advanced tactical tool engine and UI checks
+        run: |
+          npm run test:strat-meet-advanced-engine
+          node scripts/verify-strat-meet-storage-cleanup.mjs
+          npm run test:strat-meet-advanced
+          npm run test:strat-meet-operations
+          npm run test:strat-meet-operation-projection
+          npm run test:strat-meet-section-seven
+          npm run test:strat-meet-section-three
+          npm run test:strat-meet-ephemeral-multiclient
+          npm run test:strat-meet-performance
       - name: Production bundle
         run: npx vite build
-      - name: Install Chromium for Phase 1 browser regression
-        run: npx playwright install --with-deps chromium
+      - name: Install Chromium, Firefox and WebKit for browser regression
+        run: npx playwright install --with-deps chromium firefox webkit
       - name: Start Vite smoke harness
         run: |
           npm run dev -- --host 127.0.0.1 > /tmp/strat-meet-vite.log 2>&1 &
@@ -77,3 +127,7 @@ jobs:
           exit 1
       - name: Phase 1 browser and responsive regression
         run: node scripts/verify-strat-meet-browser.mjs
+      - name: Desktop gesture cross-browser regression (Chromium, Firefox, WebKit)
+        run: node scripts/verify-strat-meet-cross-browser.mjs
+      - name: PostgreSQL-backed two-browser operation replay, reconnect and Owner Clear integration
+        run: npm run test:strat-meet-operation-multiclient

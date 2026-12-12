@@ -1,6 +1,8 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
+import { normalizeStratMeetPointer } from "../src/lib/strat-meet/realtime.ts";
+import { canStartStratMeetFocusMarker, getStratMeetFocusCoachStorageKey, hasStratMeetFocusLongPressElapsed, normalizeStratMeetFocusPoint, shouldCancelStratMeetFocusPress, shouldShowStratMeetFocusCoach, STRAT_MEET_FOCUS_COACH_AUTO_DISMISS_MS, STRAT_MEET_FOCUS_LONG_PRESS_MS, STRAT_MEET_FOCUS_MOVE_CANCEL_PX } from "../src/lib/strat-meet/focus-marker.ts";
 const read = (path) => readFile(new URL(path, import.meta.url), "utf8");
 
 test("Phase 2 migration creates isolated, RLS-protected live collaboration records", async () => {
@@ -24,6 +26,8 @@ test("Presenter authority is server-enforced and all mutations use restricted RP
     assert.ok(sql.includes("grant execute on function public." + rpc));
   }
   assert.ok(sql.includes("owner_only_takeover"));
+  assert.match(sql,/last_activity_at=now\(\),expires_at=now\(\)\+interval '2 hours'/);
+  assert.match(sql,/current_presenter_id=v_request\.requester_id,[\s\S]*expires_at=now\(\)\+interval '2 hours'/);
   assert.ok(sql.includes("presenter_lease_not_owned"));
   assert.ok(sql.includes("handover_request_not_available"));
   assert.ok(sql.includes("realtime.messages.extension='broadcast'"));
@@ -43,16 +47,19 @@ test("Realtime client uses private channels, presence and sequenced snapshots", 
 
 test("Live workspace covers meeting lifecycle, presenter handover, recovery and map switching", async () => {
   const ui = await read("../src/components/StratMeetLiveControls.tsx");
-  for (const label of ["Create Meeting", "Take Over", "Request Handover", "Accept", "Decline", "End Meeting", "Open Active Map"]) {
+  for (const label of ["Create Meeting", "Take Over", "Request to Present", "Accept", "Decline", "End Meeting", "Open Active Map"]) {
     assert.ok(ui.includes(label), "Missing live control: " + label);
   }
-  assert.match(ui, /bufferedEvent/);
+  assert.match(ui, /loadStratMeetOperations/);
+  assert.match(ui, /replayBoardOperations/);
+  assert.match(ui, /operationReady/);
+  assert.match(ui, /checkpointStratMeetBoard/);
   assert.match(ui, /session.map_id!==mapId/);
   assert.match(ui, /loadStratMeetState/);
   assert.match(ui, /heartbeatStratMeet/);
   assert.match(ui, /queuedSnapshotRef/);
   assert.match(ui, /sequenceRef/);
-  assert.match(ui, /onPresenterStateChange/);
+  assert.match(ui, /onBoardAccessStateChange/);
 });
 
 test("Phase 1 map workstation remains additive and viewer mode is enforced", async () => {
@@ -61,7 +68,7 @@ test("Phase 1 map workstation remains additive and viewer mode is enforced", asy
   const maps = await read("../src/data/stratMeetMaps.ts");
   assert.match(component, /STRAT_MEET_MAPS/);
   assert.match(component, /exportPng/);
-  assert.match(component, /canEditCanvas = canEdit && \(!liveMeetingActive \|\| \(isLivePresenter && liveMapMatches\)\)/);
+  assert.match(component, /const canEditCanvas = !isArchivedPreview && \(canEdit \|\| \(liveMeetingActive && canEditLiveBoard\)\) && \(!liveMeetingActive \|\| \(canEditLiveBoard && liveMapMatches\)\)/);
   assert.match(component, /<StratMeetLiveControls/);
   assert.ok(app.includes('team.membership_role === "owner" || iglUserId === sessionUserId'));
   assert.ok(app.includes("assignedIglId={iglUserId || null}"));
@@ -105,7 +112,9 @@ test("Presenter selection, live-viewer locking, camera following and QA map work
   assert.match(controls, /selectedPresenterId/);
   assert.match(controls, /strat_meet_create_session_selected|createStratMeet\(supabase,teamId,mapId,presenterId\)/);
   assert.match(controls, /failoverStratMeetToSelf/);
-  assert.match(controls, /commitStratMeetCamera/);
+  assert.match(controls, /commitStratMeetFocus/);
+  assert.match(controls, /intent:\"settled-camera\"/);
+  assert.doesNotMatch(controls, /commitStratMeetCamera\(/);
   assert.match(controls, /onCameraChange/);
   assert.match(component, /is-live-viewer/);
   assert.match(component, /LIVE · VIEW ONLY/);
@@ -117,3 +126,277 @@ test("Presenter selection, live-viewer locking, camera following and QA map work
 });
 
 // Trigger the Strat Meet-only CI after updating the legacy Phase 1 regression assertion.
+
+test("object drags use transient previews and persist only after gesture completion", async () => {
+  const boardObjectDrag = await read("../src/components/StratMeet.tsx");
+  const live = await read("../src/components/StratMeetLiveControls.tsx");
+  const realtime = await read("../src/lib/strat-meet/realtime.ts");
+  const ephemeral = await read("../src/lib/strat-meet/ephemeral.ts");
+  assert.ok(boardObjectDrag.includes('event_type:"object-preview"'));
+  assert.ok(boardObjectDrag.includes("boardGestureActive={boardGestureActive}"));
+  assert.ok(boardObjectDrag.includes("setBoardGestureActive(false)"));
+  assert.ok(live.includes("if(boardGestureActive||!operationReady"));
+  assert.ok(live.includes('event_type==="object-preview"'));
+  assert.ok(realtime.includes('"board_object_preview"'));
+  assert.ok(realtime.includes("isValidStratMeetEphemeralChannelEvent"));
+  assert.ok(ephemeral.includes('"object-preview":"board_object_preview"'));
+  assert.ok(ephemeral.includes("CHANNEL_EVENT[event.event_type]!==channelEvent"));
+});
+
+test("durable operations are bounded, ordered, atomic batches", async () => {
+  const migration = await read("../supabase/migrations/20261212010000_strat_meet_bounded_operation_batches.sql");
+  const realtime = await read("../src/lib/strat-meet/realtime.ts");
+  const live = await read("../src/components/StratMeetLiveControls.tsx");
+  const serverTest = await read("../scripts/verify-strat-meet-operation-concurrency.sh");
+  assert.ok(migration.includes("v_count > 10"));
+  assert.ok(migration.includes("operation_batch_order_invalid"));
+  assert.ok(migration.includes("strat_meet_append_operation_with_history"));
+  assert.ok(migration.includes("revoke all on function public.strat_meet_append_operations_batch"));
+  assert.ok(realtime.includes('client.rpc("strat_meet_append_operations_batch"'));
+  assert.ok(live.includes("appendStratMeetOperationsBatch"));
+  assert.ok(live.includes("batchItems.length===10"));
+  assert.ok(live.includes("batchPayloadBytes+operationBytes>500000"));
+  assert.ok(live.includes('recordStratMeetMetric("operations_per_batch"'));
+  assert.ok(serverTest.includes("atomic-batch"));
+  assert.ok(serverTest.includes("DUPLICATE_BATCH"));
+});
+
+test("ephemeral object previews are authorized only for active editors", async () => {
+  const policy = await read("../supabase/migrations/20261212011000_strat_meet_object_preview_realtime_policy.sql");
+  const dbTest = await read("../scripts/verify-strat-meet-phase-two-db.sql");
+  assert.ok(policy.includes("board_object_preview"));
+  assert.ok(policy.includes("strat_meet_can_edit_board"));
+  assert.ok(dbTest.includes('{"event":"board_object_preview"}'));
+  assert.ok(dbTest.includes("revoked editor object preview broadcast was unexpectedly accepted"));
+});
+
+
+test("desktop cursor uses stable normalized map coordinates across transformed viewports", async () => {
+  const realtime = await read("../src/lib/strat-meet/realtime.ts");
+  const boardCursorCoordinates = await read("../src/components/StratMeet.tsx");
+  assert.match(realtime, /export function normalizeStratMeetPointer/);
+  assert.match(realtime, /bounds\.width<=0\|\|bounds\.height<=0/);
+  assert.match(realtime, /Math\.max\(0,Math\.min\(1,\(clientX-bounds\.left\)\/bounds\.width\)\)/);
+  assert.match(realtime, /Math\.max\(0,Math\.min\(1,\(clientY-bounds\.top\)\/bounds\.height\)\)/);
+  assert.match(boardCursorCoordinates, /normalizeStratMeetPointer\(event\.clientX,event\.clientY,bounds\)/);
+  assert.match(boardCursorCoordinates, /event\.pointerType==="mouse"&&liveMeetingActive&&canEditCanvas/);
+  assert.doesNotMatch(boardCursorCoordinates, /lastCursorPublishRef/);
+});
+
+test("desktop cursor broadcasts coalesce to the latest point at a bounded 20Hz rate", async () => {
+  const live = await read("../src/components/StratMeetLiveControls.tsx");
+  const ephemeral = await read("../src/lib/strat-meet/ephemeral.ts");
+  const metrics = await read("../src/lib/strat-meet/performance.ts");
+  assert.match(live, /createStratMeetEphemeralCoalescer/);
+  assert.match(live, /cursorCoalescerRef\.current\?\.push\(draft,getEphemeralPublishIntervalMs\(\)\)/);
+  assert.match(live, /getEphemeralPublishIntervalMs/);
+  assert.match(live, /network\?\.saveData===true/);
+  assert.match(live, /return constrained\?100:50/);
+  assert.match(live, /cursor_broadcasts_coalesced/);
+  assert.match(live, /draft\.event_type!==\"cursor\"&&draft\.event_type!==\"object-preview\"/);
+  assert.match(live, /object_preview_broadcasts_coalesced/);
+  assert.match(live, /cursor_broadcasts_sent/);
+  assert.match(live, /sendEphemeralRef\.current\(draft\)/);
+  assert.match(ephemeral, /export function createStratMeetEphemeralCoalescer/);
+  assert.match(ephemeral, /pending=value;onCoalesced\?\.\(value\)/);
+  assert.match(ephemeral, /lastSentAt=-Infinity/);
+  assert.match(metrics, /cursor_receive_to_paint_ms/);
+  assert.match(metrics, /cursor_sender_to_remote_ms/);
+  assert.match(metrics, /cursor_stale_events_dropped/);
+});
+
+test("desktop cursor lifecycle clears every pointer and attention event on disconnect, departure, revoke, session change and expiry", async () => {
+  const live = await read("../src/components/StratMeetLiveControls.tsx");
+  const ephemeral = await read("../src/lib/strat-meet/ephemeral.ts");
+  const realtime = await read("../src/lib/strat-meet/realtime.ts");
+  assert.match(live, /setEphemeralEvents\(\[\]\)/);
+  assert.match(live, /retainPresentStratMeetEphemeralEvents\(current,activeIds,sessionId\)/);
+  assert.match(live, /removeStratMeetEphemeralActor\(current,event\.user_id\)/);
+  assert.match(live, /retainStratMeetEphemeralSession\(current,session\.id\)/);
+  assert.match(live, /pruneStratMeetEphemeralEvents\(current\)/);
+  assert.match(live, /isFreshStratMeetEphemeralEvent\(event\)/);
+  assert.match(ephemeral, /event_type: "cursor" \| "focus" \| "preview" \| "object-preview"/);
+  assert.match(ephemeral, /MAX_AGE_MS/);
+  assert.match(ephemeral, /activeActorIds\.has\(event\.actor_id\)/);
+  assert.match(ephemeral, /event\.actor_id!==actorId/);
+  assert.match(live, /draft\.event_type==="cursor"\?1600/);
+  assert.match(live, /cursor_stale_events_dropped/);
+  assert.match(realtime, /expires_at/);
+});
+
+test("remote desktop crosshairs interpolate smoothly without changing local camera and honor reduced motion", async () => {
+  const boardCrosshair = await read("../src/components/StratMeet.tsx");
+  const css = await read("../src/components/StratMeet.css");
+  assert.match(boardCrosshair, /className=\{"strat-live-pointer strat-live-pointer-"\+event\.event_type\}/);
+  assert.match(boardCrosshair, /left:String\(event\.x\*100\)\+"%"/);
+  assert.match(boardCrosshair, /top:String\(event\.y\*100\)\+"%"/);
+  assert.match(boardCrosshair, /1\/Math\.max\(1,zoom\)/);
+  assert.match(css, /transition:left 70ms linear,top 70ms linear/);
+  assert.match(css, /strat-cursor-attention-ping/);
+  assert.match(css, /prefers-reduced-motion:reduce\).*strat-live-pointer-cursor/);
+  assert.match(boardCrosshair, /ephemeralEvents\.filter\(event=>event\.event_type==="cursor"\|\|event\.event_type==="focus"\)/);
+});
+
+test("normalized desktop cursor coordinates are accurate, bounded and reject invalid viewport geometry", () => {
+  assert.deepEqual(normalizeStratMeetPointer(200, 100, { left: 100, top: 50, width: 200, height: 100 }), { x: 0.5, y: 0.5 });
+  assert.deepEqual(normalizeStratMeetPointer(50, 25, { left: 100, top: 50, width: 200, height: 100 }), { x: 0, y: 0 });
+  assert.deepEqual(normalizeStratMeetPointer(400, 200, { left: 100, top: 50, width: 200, height: 100 }), { x: 1, y: 1 });
+  assert.equal(normalizeStratMeetPointer(100, 50, { left: 100, top: 50, width: 0, height: 100 }), null);
+  assert.equal(normalizeStratMeetPointer(Number.NaN, 50, { left: 100, top: 50, width: 200, height: 100 }), null);
+});
+
+test("Android focus marker requires an eligible single-touch background gesture and editor access", () => {
+  const base = { pointerType:"touch", button:0, pointerCount:1, tool:"select", liveMeetingActive:true, canEditCanvas:true, isCanvasBackground:true };
+  assert.equal(canStartStratMeetFocusMarker(base), true);
+  assert.equal(canStartStratMeetFocusMarker({...base,tool:"pan"}), true);
+  for (const patch of [{pointerType:"mouse"},{button:2},{pointerCount:2},{tool:"draw"},{tool:"route"},{liveMeetingActive:false},{canEditCanvas:false},{isCanvasBackground:false}]) assert.equal(canStartStratMeetFocusMarker({...base,...patch}), false);
+});
+test("Android focus marker uses a 450ms long press, normalized map coordinates and a 10px movement cancel boundary", () => {
+  assert.equal(STRAT_MEET_FOCUS_LONG_PRESS_MS,450);
+  assert.equal(STRAT_MEET_FOCUS_MOVE_CANCEL_PX,10);
+  assert.equal(hasStratMeetFocusLongPressElapsed(100,549),false);
+  assert.equal(hasStratMeetFocusLongPressElapsed(100,550),true);
+  assert.deepEqual(normalizeStratMeetFocusPoint(200,100,{left:100,top:50,width:200,height:100}),{x:.5,y:.5});
+  assert.deepEqual(normalizeStratMeetFocusPoint(50,25,{left:100,top:50,width:200,height:100}),{x:0,y:0});
+  assert.equal(normalizeStratMeetFocusPoint(100,50,{left:0,top:0,width:0,height:100}),null);
+  const press={pointerId:7,x:100,y:100,mapX:.5,mapY:.5,startedAt:0};
+  assert.equal(shouldCancelStratMeetFocusPress(press,7,110,100),false);
+  assert.equal(shouldCancelStratMeetFocusPress(press,7,110.1,100),true);
+  assert.equal(shouldCancelStratMeetFocusPress(press,8,500,500),false);
+});
+test("first-use focus coach mark appears only for touch editors and is persisted once per user", () => {
+  assert.equal(STRAT_MEET_FOCUS_COACH_AUTO_DISMISS_MS,5000);
+  const eligible={liveMeetingActive:true,canEditBoard:true,coarsePointer:true,storedValue:null};
+  assert.equal(shouldShowStratMeetFocusCoach(eligible),true);
+  assert.equal(shouldShowStratMeetFocusCoach({...eligible,canEditBoard:false}),false);
+  assert.equal(shouldShowStratMeetFocusCoach({...eligible,liveMeetingActive:false}),false);
+  assert.equal(shouldShowStratMeetFocusCoach({...eligible,coarsePointer:false}),false);
+  assert.equal(shouldShowStratMeetFocusCoach({...eligible,storedValue:"dismissed"}),false);
+  assert.equal(getStratMeetFocusCoachStorageKey("user-a"),"squad-os:strat-meet:focus-coach:v1:user-a");
+  assert.notEqual(getStratMeetFocusCoachStorageKey("user-a"),getStratMeetFocusCoachStorageKey("user-b"));
+});
+test("focus gesture lifecycle cancels pending presses on tool changes, orientation, visibility and pointer loss", async () => {
+  const boardFocusLifecycle=await read("../src/components/StratMeet.tsx");
+  assert.match(boardFocusLifecycle,/window\.addEventListener\("orientationchange",cancelForViewportChange\)/);
+  assert.match(boardFocusLifecycle,/document\.addEventListener\("visibilitychange",cancelWhenHidden\)/);
+  assert.match(boardFocusLifecycle,/tool!=="select"&&tool!=="pan"\)\)cancelFocusPress\(\)/);
+  assert.match(boardFocusLifecycle,/onPointerCancel=\{\(event\)\s*=>\s*\{/);
+  assert.match(boardFocusLifecycle,/onLostPointerCapture=\{\(event\)\s*=>\s*\{/);
+  assert.match(boardFocusLifecycle,/pointersRef\.current\.size!==1/);
+  assert.match(boardFocusLifecycle,/publishFocusMarker\(pending\)/);
+  assert.match(boardFocusLifecycle,/dismissFocusCoachMark\("presented"\)/);
+  assert.match(boardFocusLifecycle,/STRAT_MEET_FOCUS_COACH_AUTO_DISMISS_MS/);
+  const css=await read("../src/components/StratMeet.css");
+  assert.match(css,/safe-area-inset-top/);
+  assert.match(css,/strat-focus-coach\{pointer-events:none/);
+  assert.match(css,/strat-focus-coach button\{pointer-events:auto/);
+});
+
+
+test("operation retries are bounded and manual recovery preserves queued edits", async () => {
+  const live = await read("../src/components/StratMeetLiveControls.tsx");
+  assert.match(live, /if\(attempts>=8\)/);
+  assert.match(live, /Automatic retries paused after 8 attempts/);
+  assert.match(live, /retryExhaustedRef\.current=false/);
+  assert.match(live, /Retry Sync/);
+  assert.match(live, /meeting_not_active/);
+  assert.match(live, /writePendingOperationQueue\(window\.localStorage,operationStorageKey,pendingOperationsRef\.current\)/);
+});
+
+test("Session 1 Tool Access refreshes every connected controller and revalidates on reconnect", async () => {
+  const live = await read("../src/components/StratMeetLiveControls.tsx");
+  const boardToolAccess = await read("../src/components/StratMeet.tsx");
+  const migration = await read("../supabase/migrations/20261212014000_strat_meet_snapshot_permission_guard.sql");
+  const idempotentMigration = await read("../supabase/migrations/20261212015000_strat_meet_idempotent_tool_access.sql");
+  const authMigration = await read("../supabase/migrations/20261212016000_strat_meet_tool_access_list_auth_guard.sql");
+  const snapshotEditorMigration = await read("../supabase/migrations/20261212017000_strat_meet_snapshot_editor_authority.sql");
+  const membershipLockMigration = await read("../supabase/migrations/20261212018000_strat_meet_tool_access_membership_lock.sql");
+  const workflow = await read("../.github/workflows/strat-meet-phase-two.yml");
+  const database = await read("../scripts/verify-strat-meet-phase-two-db.sql");
+  const concurrency = await read("../scripts/verify-strat-meet-operation-concurrency.sh");
+  assert.match(live, /const refreshOwnBoardPermission=async\(\)=>/);
+  assert.match(live, /!boardEditAllowedRef\.current\|\|operationConflictRef\.current\|\|retryExhaustedRef\.current\)return/);
+  assert.match(live, /while\(pendingOperationsRef\.current\.length&&!disposed&&boardEditAllowedRef\.current&&!operationConflictRef\.current&&batchesThisPass<maxBatchesPerPass\)/);
+  assert.match(live, /const maxBatchesPerPass=5/);
+  assert.match(live, /const refreshControllerToolAccess=async\(\)=>/);
+  assert.match(live, /const rows=await listStratMeetToolAccess\(client,sessionId\);\s*if\(!disposed&&requestId===toolAccessRefreshSequenceRef\.current\)\{setToolAccessGrants\(rows\);setToolAccessStatus\("ready"\);\}/);
+  assert.match(live, /const permissionPollTimer=window\.setInterval/);
+  assert.match(live, /window\.clearInterval\(permissionPollTimer\)/);
+  assert.match(live, /Permission saved, but the live notification could not be delivered/);
+  assert.match(live, /permissionRefreshSequenceRef=useRef\(0\)/);
+  assert.match(live, /requestId!==permissionRefreshSequenceRef\.current/);
+  assert.match(live, /toolAccessRefreshSequenceRef=useRef\(0\)/);
+  assert.match(live, /requestId===toolAccessRefreshSequenceRef\.current\)\{setToolAccessGrants\(rows\);setToolAccessStatus\("ready"\);\}/);
+  assert.match(live, /Permission could not be verified\. Editing and pending-operation replay are paused/);
+  assert.match(live, /const allowed=await refreshOwnBoardPermission\(\)/);
+  assert.match(live, /message\.includes\("board_edit_not_authorized"\)\|\|message\.includes\("meeting_not_active"\)/);
+  assert.match(live, /boardEditAllowedRef\.current=false;setBoardEditAllowed\(false\);\s*const localAnnotations=annotationsRef\.current/);
+  assert.match(live, /if\(!allowed\|\|disposed\)return;\s*await sync\(\);\s*if\(boardEditAllowedRef\.current&&!operationConflictRef\.current\)await drain\(\)/);
+  assert.match(live, /const previouslyAuthorized=boardEditAllowedRef\.current;\s*const canKeepOfflineDraft=previouslyAuthorized&&hydratedOnce;\s*setOfflineDraftAllowed\(canKeepOfflineDraft\);\s*\+\+permissionRefreshSequenceRef\.current;\s*boardEditAllowedRef\.current=false/);
+  assert.doesNotMatch(live, /Promise\.all\(\[refreshOwnBoardPermission\(\),refreshControllerToolAccess\(\)\]\)/);
+  assert.match(live, /if\(event\.user_id===userId\)void refreshOwnBoardPermission\(\)/);
+  assert.match(live, /void refreshControllerToolAccess\(\)\.catch/);
+  assert.match(live, /toolAccessBusy\?\"Updating…\"/);
+  assert.match(live, /toolAccessStatus==="loading"\?\"Loading…\"/);
+  assert.match(live, /toolAccessStatus==="error"\?\"Unavailable\"/);
+  assert.match(live, /Access list could not be verified/);
+  assert.match(live, /role=\"status\" aria-live=\"polite\"/);
+  assert.match(migration, /not public\.strat_meet_can_edit_board\(p_session_id\)/);
+  assert.match(migration, /strat_meet_sync_active_session_igl/);
+  assert.match(migration, /strat_meet_revoke_inactive_member_tool_access/);
+  assert.match(idempotentMigration, /on conflict\(session_id,user_id\) do nothing/);
+  assert.match(authMigration, /if v_actor is null then\s*raise exception 'authentication_required' using errcode='28000'/);
+  assert.match(authMigration, /v_actor is distinct from v_owner/);
+  assert.match(snapshotEditorMigration, /not public\.strat_meet_can_edit_board\(p_session_id\)/);
+  assert.doesNotMatch(snapshotEditorMigration, /current_presenter_id<>auth\.uid\(\)/);
+  assert.match(membershipLockMigration, /from public\.team_members tm[\s\S]*order by tm\.user_id\s+for update/);
+  assert.match(membershipLockMigration, /from public\.strat_meet_sessions[\s\S]*for update/);
+  assert.match(workflow, /20261212018000_strat_meet_tool_access_membership_lock\.sql/);
+  assert.match(live, /if\(session&&!canEditBoard\)/);
+  assert.match(live, /session\.map_id!==mapId\|\|!canEditBoard\|\|connection!=="online"/);
+  assert.match(live, /annotations:queuedSnapshotRef\.current/);
+  assert.match(live, /const hasLocalWork=pendingOperationsRef\.current\.length>0\|\|!!queuedSnapshotRef\.current\|\|hasChangedSnapshot/);
+  assert.match(live, /preserveRecoveryCopy\(localAnnotations,true\)/);
+  assert.match(live, /Unsent local edits · saved for recovery, not synced/);
+  assert.match(live, /preserveRecoveryCopy\(localAnnotations,true\)/);
+  assert.match(live, /savedRecovery\?\.requiresManualRecovery===true/);
+  assert.match(live, /connection!==\"online\"&&offlineDraftAllowed/);
+  assert.match(live, /session\.map_id===mapId&&!operationConflict&&\(boardEditAllowed\|\|\(connection!==\"online\"&&offlineDraftAllowed\)\)/);
+  assert.match(live, /boardEditAllowed&&connection===\"online\"&&operationConflict&&\(pendingOperationCount>0\|\|!!queuedSnapshotRef\.current\)/);
+  assert.match(live, /requiresManualRecovery:connection!==\"online\"/);
+  assert.match(live, /OFFLINE · LOCAL DRAFT/);
+  assert.match(live, /offline edits · saved for recovery, not synced/);
+  assert.match(live, /Offline edits are preserved for recovery\. Review and rebase them deliberately/);
+  assert.match(live, /const previouslyAuthorized=boardEditAllowedRef\.current/);
+  assert.match(live, /requiresManualRecovery:false/);
+  assert.match(live, /if\(!boardEditAllowedRef\.current\|\|connectionRef\.current!==\"online\"\)\{setNotice\(\"Reconnect and verify current Tool Access before rebasing recovered work\./);
+  assert.match(live, /operationConflict&&\(pendingOperationCount>0\|\|!!queuedSnapshotRef\.current\)/);
+  assert.match(boardToolAccess, /\[tool,map\?\.id,screen,canEditCanvas,cancelPointerGestures\]/);
+  const boardDrag=await read("../src/components/StratMeet.tsx");
+  assert.match(boardDrag, /anchorId:string/);
+  assert.match(boardDrag, /anchorId:id,startClientX:event\.clientX/);
+  assert.match(boardDrag, /find\(item=>item\.id===activeDrag\.anchorId\)/);
+  assert.match(live, /unsynced local edits · not on shared board/);
+  assert.match(live, /Unsent local edits · saved for recovery, not synced/);
+  assert.doesNotMatch(live, /if\(session&&!canEditBoard\)\{queuedSnapshotRef\.current=null/);
+  assert.match(live, /queuedSnapshotRef\.current&&canEditBoard\)void flushSnapshot\(\)/);
+  assert.match(database, /Snapshot writes are board edits, not Presenter-only meeting controls/);
+  assert.match(database, /revoked Presenter unexpectedly committed a stale legacy snapshot/);
+  assert.match(database, /revoked editor unexpectedly committed an operation checkpoint/);
+  assert.match(database, /revoked editor unexpectedly invoked collaborative undo/);
+  assert.match(database, /revoked editor unexpectedly committed shared focus/);
+  assert.match(database, /Assigned IGL grant did not authorize the player/);
+  assert.match(database, /Non-controller unexpectedly granted Tool Access/);
+  assert.match(database, /Non-controller unexpectedly revoked Tool Access/);
+  assert.match(database, /Authenticated caller without auth\.uid unexpectedly listed Tool Access/);
+  assert.match(database, /Previous IGL retained authority after reassignment/);
+  assert.match(database, /Inactive team member retained Tool Access/);
+  assert.match(database, /Inactive assigned IGL retained permanent edit authority/);
+  assert.match(database, /Reactivated configured IGL did not regain assigned IGL authority/);
+  assert.match(database, /Unauthenticated caller unexpectedly executed board authorization/);
+  assert.match(concurrency, /Concurrent Owner\/IGL grants produced an inconsistent permission set/);
+  assert.match(concurrency, /Concurrent membership deactivation and Tool Access grant left stale authority/);
+  assert.match(concurrency, /Reactivation silently restored a grant after the membership race/);
+  assert.match(concurrency, /Concurrent revocations left an inconsistent permission row/);
+  assert.match(concurrency, /Owner and granted player could not commit concurrently/);
+});

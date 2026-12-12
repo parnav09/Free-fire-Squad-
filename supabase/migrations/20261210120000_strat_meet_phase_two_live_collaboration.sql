@@ -164,6 +164,7 @@ create or replace function public.strat_meet_takeover(p_session_id uuid)
 returns public.strat_meet_sessions language plpgsql security definer set search_path='' as $$
 declare v_session public.strat_meet_sessions;
 begin
+ if auth.uid() is null then raise exception 'authentication_required' using errcode='28000'; end if;
  select * into v_session from public.strat_meet_sessions where id=p_session_id for update;
  if v_session.id is null or v_session.status<>'active' then raise exception 'meeting_not_active'; end if;
  if not exists(select 1 from public.teams t where t.id=v_session.team_id and t.owner_id=auth.uid()) then
@@ -173,7 +174,8 @@ begin
    assigned_igl_id=(select tm.user_id from public.team_settings ts join public.team_members tm on tm.team_id=ts.team_id
      where ts.team_id=v_session.team_id and ts.setting_key='igl_user_id'
        and tm.user_id::text=ts.setting_value #>> '{}' and tm.status='active' limit 1),
-   current_presenter_id=auth.uid(),presenter_lease_expires_at=now()+interval '60 seconds',last_activity_at=now()
+   current_presenter_id=auth.uid(),presenter_lease_expires_at=now()+interval '60 seconds',
+   last_activity_at=now(),expires_at=now()+interval '2 hours'
  where id=p_session_id returning * into v_session;
  update public.strat_meet_handover_requests set status='cancelled',responded_at=now(),responded_by=auth.uid()
  where session_id=p_session_id and status='pending';
@@ -229,7 +231,8 @@ begin
    responded_at=now(),responded_by=auth.uid() where id=p_request_id;
  if p_accept then
    update public.strat_meet_sessions set current_presenter_id=v_request.requester_id,
-     presenter_lease_expires_at=now()+interval '60 seconds',last_activity_at=now()
+     presenter_lease_expires_at=now()+interval '60 seconds',last_activity_at=now(),
+     expires_at=now()+interval '2 hours'
    where id=v_session.id returning * into v_session;
  end if;
  return v_session;

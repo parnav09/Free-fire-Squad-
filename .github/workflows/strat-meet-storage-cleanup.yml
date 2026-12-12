@@ -1,0 +1,50 @@
+name: Strat Meet storage cleanup
+
+on:
+  schedule:
+    - cron: "*/15 * * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: strat-meet-storage-cleanup
+  cancel-in-progress: false
+
+jobs:
+  cleanup:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Validate scheduler configuration
+        env:
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+          STRAT_MEET_STORAGE_CLEANUP_SECRET: ${{ secrets.STRAT_MEET_STORAGE_CLEANUP_SECRET }}
+        run: |
+          test -n "$SUPABASE_URL" || { echo "::error::Repository secret SUPABASE_URL is missing."; exit 1; }
+          test -n "$STRAT_MEET_STORAGE_CLEANUP_SECRET" || { echo "::error::Repository secret STRAT_MEET_STORAGE_CLEANUP_SECRET is missing."; exit 1; }
+          case "$SUPABASE_URL" in https://*) ;; *) echo "::error::SUPABASE_URL must be an HTTPS project URL."; exit 1 ;; esac
+
+      - name: Process queued private assets only
+        env:
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+          STRAT_MEET_STORAGE_CLEANUP_SECRET: ${{ secrets.STRAT_MEET_STORAGE_CLEANUP_SECRET }}
+        run: |
+          response="$(curl --fail-with-body --silent --show-error --retry 2 --retry-delay 3 \
+            --request POST "$SUPABASE_URL/functions/v1/strat-meet-storage-cleanup" \
+            --header "content-type: application/json" \
+            --header "x-strat-meet-cleanup-secret: $STRAT_MEET_STORAGE_CLEANUP_SECRET" \
+            --data '{}')"
+          printf '%s' "$response" | jq -e '
+            .ok == true and
+            (.claimed | type == "number") and
+            (.completed | type == "number") and
+            (.retried | type == "number") and
+            (.failed | type == "number") and
+          ' >/dev/null || {
+            echo "::error::Storage cleanup returned an unexpected or unsuccessful response."
+            printf '%s\n' "$response"
+            exit 1
+          }
+          printf '%s\n' "$response" | jq '{ok, claimed, completed, retried, failed}'
