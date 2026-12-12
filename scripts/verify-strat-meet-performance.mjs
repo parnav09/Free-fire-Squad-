@@ -131,5 +131,9 @@ test("reproducible synthetic collaboration workload benchmarks", () => {
   const geometryRun=measure("maximum valid geometry projection",()=>replayBoardOperations(projectionFromSnapshot([],0,1),[{session_id:"s",operation_sequence:1,op_id:"geometry",actor_id:"u",client_id:"c",client_sequence:1,board_generation:1,schema_version:1,operation_type:"create",object_id:"geometry",object_revision:1,payload:geometry,accepted_at:"2026-12-12T00:00:00.000Z"}]));
   assert.equal(geometryRun.result.status,"complete");
   scenarios.push({...geometryRun,name:geometryRun.name,operation_count:1,payload_bytes:geometryBytes,synthetic_database_writes:1,error_count:0,conflict_count:0,duplicate_count:0,gap_count:0});
+  for(const scenario of scenarios){
+    if(!Number.isSafeInteger(scenario.samples)||![scenario.p50_ms,scenario.p95_ms,scenario.p99_ms,scenario.max_ms].every(Number.isFinite))
+      throw new Error("Synthetic benchmark scenario is missing bounded percentile measurements: "+scenario.name);
+  }
   console.log("SYNTHETIC_STRAT_MEET_BENCHMARK "+JSON.stringify({environment:"Node.js synthetic in-process projection/replay; no Supabase or network calls",measured_at:new Date().toISOString(),scenarios:scenarios.map(({name,samples,p50_ms,p95_ms,p99_ms,max_ms,window_started_at,window_ended_at,window_duration_ms,operation_count,payload_bytes,synthetic_database_writes,error_count,conflict_count,duplicate_count,gap_count})=>({name,samples,p50_ms,p95_ms,p99_ms,max_ms,window_started_at,window_ended_at,window_duration_ms,measurement_source:"synthetic",operation_count,payload_bytes,synthetic_database_writes,error_count,conflict_count,duplicate_count,gap_count,rpc_duration_ms:null}))}));
 });
