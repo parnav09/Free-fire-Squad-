@@ -295,6 +295,9 @@ test("Session 1 Tool Access refreshes every connected controller and revalidates
   assert.match(migration, /strat_meet_revoke_inactive_member_tool_access/);
   assert.match(idempotentMigration, /on conflict\(session_id,user_id\) do nothing/);
   assert.match(database, /revoked Presenter unexpectedly committed a stale legacy snapshot/);
+  assert.match(database, /revoked editor unexpectedly committed an operation checkpoint/);
+  assert.match(database, /revoked editor unexpectedly invoked collaborative undo/);
+  assert.match(database, /revoked editor unexpectedly committed shared focus/);
   assert.match(database, /Assigned IGL grant did not authorize the player/);
   assert.match(database, /Previous IGL retained authority after reassignment/);
   assert.match(database, /Inactive team member retained Tool Access/);
