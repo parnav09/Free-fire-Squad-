@@ -207,6 +207,21 @@ try {
   assert.ok(Math.abs(afterSingleTouchCamera.zoom-beforeSingleTouchCamera.zoom)<.02,"A surviving single touch must pan without changing pinch zoom.");
   assert.ok(Math.abs(Math.hypot(afterSingleTouchCamera.x-beforeSingleTouchCamera.x,afterSingleTouchCamera.y-beforeSingleTouchCamera.y)-20)<4,"A surviving touch must continue from a fresh baseline without a camera jump.");
   await pinchSession.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [touch(43,pinchCenterX+300)] });
+
+  // Cancel an active pinch, then reuse both pointer IDs for a fresh pinch.
+  const beforePinchCancelZoom=Number((await desktop.locator(".strat-canvas-toolbar strong").textContent()).replace("%",""))/100;
+  await pinchSession.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [touch(51,pinchCenterX-48),touch(52,pinchCenterX+48)] });
+  await pinchSession.send("Input.dispatchTouchEvent", { type: "touchMove", touchPoints: [touch(51,pinchCenterX-82),touch(52,pinchCenterX+82)] });
+  await desktop.waitForFunction(value=>Number(document.querySelector(".strat-canvas-toolbar strong")?.textContent?.replace("%",""))/100>value+.15,beforePinchCancelZoom);
+  await pinchSession.send("Input.dispatchTouchEvent", { type: "touchCancel", touchPoints: [] });
+  const afterPinchCancelStyle=await pinchStage.getAttribute("style");
+  await pinchSession.send("Input.dispatchTouchEvent", { type: "touchMove", touchPoints: [touch(51,pinchCenterX-100),touch(52,pinchCenterX+100)] });
+  assert.equal(await pinchStage.getAttribute("style"),afterPinchCancelStyle,"A cancelled pinch must not continue responding to orphaned pointer moves.");
+  const afterPinchCancelZoom=Number((await desktop.locator(".strat-canvas-toolbar strong").textContent()).replace("%",""))/100;
+  await pinchSession.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [touch(51,pinchCenterX-48),touch(52,pinchCenterX+48)] });
+  await pinchSession.send("Input.dispatchTouchEvent", { type: "touchMove", touchPoints: [touch(51,pinchCenterX-78),touch(52,pinchCenterX+78)] });
+  await desktop.waitForFunction(value=>Number(document.querySelector(".strat-canvas-toolbar strong")?.textContent?.replace("%",""))/100>value+.1,afterPinchCancelZoom);
+  await pinchSession.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
   await pinchSession.send("Emulation.setTouchEmulationEnabled", { enabled: false });
   await pinchSession.detach();
   // At an enlarged zoom, mouse pan must stay inside the map's true bounds.
