@@ -291,6 +291,7 @@ test("focus gesture lifecycle cancels pending presses on tool changes, orientati
   assert.match(boardFocusLifecycle,/dismissFocusCoachMark\("presented"\)/);
   assert.match(boardFocusLifecycle,/STRAT_MEET_FOCUS_COACH_AUTO_DISMISS_MS/);
   assert.match(boardFocusLifecycle,/focusCoachGenerationRef/);
+  assert.match(boardFocusLifecycle,/focusCoachShownKeyRef\.current===key/,"coach display is tracked per signed-in user rather than a component-wide boolean");
   assert.match(boardFocusLifecycle,/focusCoachGenerationRef\.current!==generation\|\|focusCoachKeyRef\.current!==key/);
   assert.match(boardFocusLifecycle,/matchMedia\("\(pointer: coarse\)"\)/);
   assert.match(boardFocusLifecycle,/role="status" aria-live="polite"/);
