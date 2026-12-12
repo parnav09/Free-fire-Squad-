@@ -421,7 +421,7 @@ test("authorized editor focus previews drive follower framing without self-follo
  const policy=await read("../supabase/migrations/20261211130000_strat_meet_multi_editor_tool_access.sql");
  assert.match(live,/event\.actor_id!==userId&&event\.session_id===session\?\.id/);
  assert.doesNotMatch(live,/event\.actor_id===session\?\.current_presenter_id/);
- assert.match(live,/event\.actor_id===userId\)return/);
+ assert.match(live,/event\.actor_id===userId\|\|event\.session_id!==sessionId/);
  assert.match(live,/sentAt>lastRemoteFocusAtRef\.current/);
  assert.match(live,/onFollowFocus\(region,event\.intent==="settled-camera"\?"settled-camera":"gesture"\)/);
  assert.match(live,/metadata\.focus_state\?\.actor_id!==userId/);
