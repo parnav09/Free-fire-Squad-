@@ -298,6 +298,12 @@ test("focus gesture lifecycle cancels pending presses on tool changes, orientati
   assert.match(css,/safe-area-inset-top/);
   assert.match(css,/strat-focus-coach\{pointer-events:none/);
   assert.match(css,/strat-focus-coach button\{pointer-events:auto/);
+  assert.match(css,/strat-focus-coach button\{[^}]*min-height:44px/);
+  assert.match(css,/strat-live-pointer-dismiss\{[^}]*width:44px;height:44px/);
+  assert.match(css,/strat-focus-marker-arrive/);
+  assert.match(css,/strat-focus-marker-ripple/);
+  assert.match(css,/@media\(pointer:fine\).*strat-live-focus-ring/);
+  assert.match(css,/prefers-reduced-motion:reduce[^}]*strat-live-focus-ring/);
 });
 
 
