@@ -171,6 +171,31 @@ test("mobile focus coach mark records first-use presentation separately from com
 });
 
 
+test("pinch pointer membership changes rebase the camera baseline without jumps",async()=>{
+ const ui=await read("../src/components/StratMeet.tsx");
+ const helper=await read("../src/lib/strat-meet/camera-gestures.ts");
+ assert.match(helper,/createStratMeetPinchBaseline/);
+ assert.match(helper,/Math\.max\(1,Math\.hypot\(dx,dy\)\)/);
+ assert.match(helper,/centerX:\s*\(first\.x\+second\.x\)\/2/);
+ const clear=ui.slice(ui.indexOf("const clearPointerTracking"),ui.indexOf("const cancelPointerGestures"));
+ assert.match(clear,/pointersRef\.current\.delete\(pointerId\)/);
+ assert.match(clear,/createStratMeetPinchBaseline\(\[\.\.\.pointersRef\.current\.values\(\)\]/);
+ const up=ui.slice(ui.indexOf("onPointerUp={(event) => {"),ui.indexOf("onPointerCancel={(event) => {"));
+ const cancel=ui.slice(ui.indexOf("onPointerCancel={(event) => {"),ui.indexOf("onLostPointerCapture={(event) => {"));
+ const lost=ui.slice(ui.indexOf("onLostPointerCapture={(event) => {"),ui.indexOf("\n            >",ui.indexOf("onLostPointerCapture={(event) => {")));
+ assert.match(up,/clearPointerTracking\(event\.pointerId\)/);
+ assert.match(cancel,/clearPointerTracking\(event\.pointerId\)/);
+ assert.match(lost,/clearPointerTracking\(event\.pointerId\)/);
+});
+
+test("viewport resize clamps the camera and tool changes cancel stale gestures",async()=>{
+ const ui=await read("../src/components/StratMeet.tsx");
+ const resize=ui.slice(ui.indexOf("const updateZoomLimit"),ui.indexOf("const observer ="));
+ assert.match(resize,/setOffset\(\(current\)=>clampOffset/);
+ assert.match(ui,/observer\?\.observe\(stage\);[\s\S]{0,100}observer\?\.observe\(viewportRef\.current\)/);
+ assert.match(ui,/useEffect\(\(\)=>\{cancelPointerGestures\(\);setContextMenu\(null\);\},\[tool,cancelPointerGestures\]\)/);
+});
+
 test("desktop wheel and trackpad navigation pan only when the zoomed map can move",async()=>{
  const ui=await read("../src/components/StratMeet.tsx");
  const wheel=ui.slice(ui.indexOf("onWheel={(event) => {",ui.indexOf('className="strat-map-viewport"')),ui.indexOf("\n            }}",ui.indexOf("onWheel={(event) => {",ui.indexOf('className="strat-map-viewport"'))));
