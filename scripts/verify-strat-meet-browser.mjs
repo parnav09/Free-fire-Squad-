@@ -467,7 +467,9 @@ try {
   assert.notEqual(await stage.getAttribute("style"), beforeSpacePan, "Space + primary drag must pan the map.");
 
   // Releasing Space while the primary pointer remains down must not leave the
-  // modifier latched for the next, ordinary primary-button gesture.
+  // modifier latched for the next, ordinary primary-button gesture. Zoom in
+  // first so the camera has travel available even if the preceding pan hit a clamp.
+  await desktop.locator('[aria-label="Zoom in"]').click();
   const beforeSpaceRelease=await stage.getAttribute("style");
   const releaseBox=await stage.boundingBox();assert.ok(releaseBox);
   await desktop.mouse.move(releaseBox.x+releaseBox.width/2,releaseBox.y+releaseBox.height/2);
