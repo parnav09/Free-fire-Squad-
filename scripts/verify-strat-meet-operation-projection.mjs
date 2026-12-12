@@ -341,3 +341,13 @@ test("queue consolidation never mutates an operation that may already have been 
  const second={created_at:2,operation:{...first.operation,client_sequence:2,base_revision:1,op_id:"next",payload:{x:.4}}};
  assert.equal(consolidatePendingOperations([first,second]).length,2);
 });
+
+test("queue consolidation preserves update-delete ordering and never crosses editor identity",()=>{
+ const update={created_at:1,operation:{session_id:"s",actor_id:"user-a",client_id:"device-a",client_sequence:1,board_generation:1,schema_version:1,operation_type:"update",object_id:"pin",base_revision:0,op_id:"update",payload:{x:.4,y:.5}}};
+ const deletion={created_at:2,operation:{...update.operation,client_sequence:2,operation_type:"delete",base_revision:1,op_id:"delete",payload:{}}};
+ assert.deepEqual(consolidatePendingOperations([update,deletion]).map(item=>item.operation.op_id),["update","delete"]);
+ const otherEditor={created_at:2,operation:{...update.operation,actor_id:"user-b",client_id:"device-b",client_sequence:2,base_revision:1,op_id:"other-editor",payload:{x:.8,y:.9}}};
+ assert.equal(consolidatePendingOperations([update,otherEditor]).length,2);
+ const groupPatch={created_at:3,operation:{...update.operation,client_sequence:3,base_revision:1,op_id:"group-patch",payload:{groupId:"group-a"}}};
+ assert.equal(consolidatePendingOperations([update,groupPatch]).length,2);
+});
