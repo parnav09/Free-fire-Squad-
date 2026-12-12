@@ -7,7 +7,9 @@ export function canStartStratMeetFocusMarker(input:{pointerType:string;button:nu
 }
 export function normalizeStratMeetFocusPoint(clientX:number,clientY:number,bounds:{left:number;top:number;width:number;height:number}):{x:number;y:number}|null {
   if(![clientX,clientY,bounds.left,bounds.top,bounds.width,bounds.height].every(Number.isFinite)||bounds.width<=0||bounds.height<=0)return null;
-  return{x:Math.max(0,Math.min(1,(clientX-bounds.left)/bounds.width)),y:Math.max(0,Math.min(1,(clientY-bounds.top)/bounds.height))};
+  const x=(clientX-bounds.left)/bounds.width,y=(clientY-bounds.top)/bounds.height;
+  if(x<0||x>1||y<0||y>1)return null;
+  return{x,y};
 }
 export function shouldCancelStratMeetFocusPress(press:Pick<FocusMarkerPress,"pointerId"|"x"|"y">,pointerId:number,clientX:number,clientY:number):boolean {
   return press.pointerId===pointerId&&Math.hypot(clientX-press.x,clientY-press.y)>STRAT_MEET_FOCUS_MOVE_CANCEL_PX;
