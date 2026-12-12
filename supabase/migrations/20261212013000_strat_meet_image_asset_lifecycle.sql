@@ -63,7 +63,7 @@ begin
    or not exists(select 1 from public.strat_meet_operation_history h
      where h.session_id=p_session_id and h.object_id=p_object_id
       and (h.before_payload->>'asset_path'=v_asset_path or h.after_payload->>'asset_path'=v_asset_path)) then
-   raise exception 'board_image_asset_path_not_owned_or_historical' using errcode='42501';
+   raise exception 'board_image_asset_path_not_owned_or_historical' using errcode='22023';
   end if;
   v_reapply_asset_path:=v_asset_path;
   v_clean_payload:=v_clean_payload-'asset_path';
