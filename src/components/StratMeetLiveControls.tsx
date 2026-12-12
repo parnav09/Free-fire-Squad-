@@ -1026,7 +1026,7 @@ export default function StratMeetLiveControls(props: Props) {
     if(focusCommitTimerRef.current)window.clearTimeout(focusCommitTimerRef.current);
     focusPreviewTimerRef.current=undefined;focusCommitTimerRef.current=undefined;
     latestFocusPreviewRef.current=null;pendingFocusCommitRef.current=null;
-  },[session?.id,isPresenter,hydrated]);
+  },[session?.id,session?.map_id,mapId,isPresenter,hydrated]);
 
   useEffect(()=>{
     if(!session||session.map_id!==mapId||isPresenter||!supabase)return;
