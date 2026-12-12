@@ -492,9 +492,10 @@ test("map resize and image load share the same stale-pointer cancellation path",
  assert.match(ui,/const cancelPointerGestures=useCallback\(\(\)=>/);
  assert.match(ui,/cancelPointerGestures\(\);\s*const nextLimit = calculateMaxZoom\(\)/);
  assert.match(ui,/onLoad=\{\(\) => \{[\s\S]{0,100}cancelPointerGestures\(\);setMapImageReady/);
- assert.match(ui,/new ResizeObserver\(\(\)=>\{/,"Viewport and stage resizing must invalidate active gestures even when the window size is unchanged.");
-  assert.match(ui,/observer\.observe\(viewport\);observer\.observe\(stage\)/);
-  assert.match(ui,/\},\[cancelPointerGestures,map\?\.id,screen\]\)/);
+ assert.match(ui,/const refreshGeometry=\(\)=>\{[\s\S]{0,1000}if\(geometryChanged\)\{\s*cancelPointerGestures\(\)/,"Element geometry changes must cancel active gestures through the existing shared resize path.");
+  assert.match(ui,/const observer=new ResizeObserver\(refreshGeometry\)/);
+  assert.match(ui,/observer\.observe\(viewport\);if\(stage\)observer\.observe\(stage\)/);
+  assert.match(ui,/const nextOffset=clampOffset\(current\.offset\.x,current\.offset\.y,nextZoom\)/,"Resize must use the same zoom-aware bounds as pan and wheel input.");
  assert.match(ui,/const onWindowBlur=\(\)=>\{pointerInsideViewportRef\.current=false;cancelPointerGestures\(\);\}/);
 });
 
