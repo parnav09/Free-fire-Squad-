@@ -65,7 +65,8 @@
     "test:strat-meet-section-seven": "node --experimental-strip-types --test scripts/verify-strat-meet-section-seven.mjs",
     "test:strat-meet-section-three": "node --experimental-strip-types --test scripts/verify-strat-meet-section-three.mjs",
     "test:strat-meet-ephemeral-multiclient": "node --experimental-strip-types scripts/verify-strat-meet-ephemeral-multiclient.mjs",
-    "test:strat-meet-section-five": "node --experimental-strip-types --test scripts/verify-strat-meet-section-five.mjs"
+    "test:strat-meet-section-five": "node --experimental-strip-types --test scripts/verify-strat-meet-section-five.mjs",
+    "test:strat-meet-section-six": "node --experimental-strip-types --test scripts/verify-strat-meet-section-six.mjs"
   },
   "dependencies": {
     "@supabase/supabase-js": "2.117.1",
