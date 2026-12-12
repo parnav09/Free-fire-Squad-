@@ -2,7 +2,9 @@
 -- This is additive: legacy snapshots, camera sequence and personal drafts remain untouched.
 alter table public.strat_meet_operations
   add column if not exists object_revision bigint not null default 1
-  check (object_revision > 0);
+  check (object_revision > 0),
+  add column if not exists base_revision bigint not null default 0
+  check (base_revision >= 0);
 
 with ranked as (
   select session_id, operation_sequence,
@@ -83,7 +85,7 @@ begin
   );
   v_sequence := (v_result->>'operation_sequence')::bigint;
   update public.strat_meet_operations
-    set object_revision=v_current_revision+1
+    set object_revision=v_current_revision+1, base_revision=p_base_revision
     where session_id=p_session_id and operation_sequence=v_sequence;
   return v_result || jsonb_build_object('object_revision',v_current_revision+1);
 end;
