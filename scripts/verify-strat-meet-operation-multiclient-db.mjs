@@ -8,10 +8,9 @@ if(!databaseUrl)throw new Error("DATABASE_URL is required for PostgreSQL-backed 
 const psql=(sql)=>execFileSync("psql",[databaseUrl,"-XqAt","-v","ON_ERROR_STOP=1","-c",sql],{encoding:"utf8"}).trim();
 const quote=value=>"'"+String(value).replaceAll("'","''")+"'";
 const owner=randomUUID(),igl=randomUUID(),team=randomUUID(),clientA=randomUUID(),clientB=randomUUID();
-const sessionName="section-seven-"+randomUUID().slice(0,8);
 const baseUrl="http://127.0.0.1:5173/tests/strat-meet-smoke.html";
 const runAs=(actor,sql)=>psql(`SET ROLE authenticated; SELECT set_config('request.jwt.claim.sub',${quote(actor)},false); ${sql}`);
-const lastJson=output=>JSON.parse(output.split("\\n").at(-1));
+const lastJson=output=>JSON.parse(output.split("\n").at(-1));
 const rpcAppend=(actor,op)=>lastJson(runAs(actor,`SELECT public.strat_meet_append_operation_v2(${quote(op.session_id)},${quote(op.op_id)},${quote(op.client_id)},${op.client_sequence},${op.board_generation},${op.base_revision},${quote(op.operation_type)},${quote(op.object_id)},${quote(JSON.stringify(op.payload))}::jsonb);`));
 const readJournal=(actor,session)=>lastJson(runAs(actor,`SELECT COALESCE(jsonb_agg(to_jsonb(o) ORDER BY operation_sequence),'[]'::jsonb) FROM public.strat_meet_operations o WHERE session_id=${quote(session)};`));
 const mkOp=(session,actor,client,sequence,generation,revision,type,object,payload)=>({session_id:session,op_id:randomUUID(),actor_id:actor,client_id:client,client_sequence:sequence,board_generation:generation,base_revision:revision,operation_type:type,object_id:object,payload});
