@@ -34,6 +34,27 @@ for (const [name, engine] of engines) {
       return { x: box.x + box.width / 2, y: box.y + box.height / 2 };
     };
     const camera = () => stage.getAttribute("style");
+    const panDirection=async(dx=24,dy=16)=>stage.evaluate(node=>{
+      const viewport=node.parentElement,matrix=new DOMMatrixReadOnly(getComputedStyle(node).transform);
+      const rect=node.getBoundingClientRect(),view=viewport.getBoundingClientRect();
+      const travelX=matrix.a>1.001&&node.clientWidth*matrix.a<viewport.clientWidth?(viewport.clientWidth-node.clientWidth*matrix.a)/2:Math.max(0,(node.clientWidth*matrix.a-viewport.clientWidth)/2);
+      const travelY=matrix.a>1.001&&node.clientHeight*matrix.a<viewport.clientHeight?(viewport.clientHeight-node.clientHeight*matrix.a)/2:Math.max(0,(node.clientHeight*matrix.a-viewport.clientHeight)/2);
+      const centerX=rect.left-matrix.e+node.clientWidth*matrix.a/2-(view.left+viewport.clientWidth/2);
+      const centerY=rect.top-matrix.f+node.clientHeight*matrix.a/2-(view.top+viewport.clientHeight/2);
+      const minX=-travelX-centerX,maxX=travelX-centerX,minY=-travelY-centerY,maxY=travelY-centerY;
+      return {x:matrix.e>minX+1?-dx:matrix.e<maxX-1?dx:0,y:matrix.f>minY+1?-dy:matrix.f<maxY-1?dy:0};
+    });
+    const panPoint=async(start,dx=24,dy=16)=>{
+      const delta=await panDirection(dx,dy);
+      if(!delta.x&&!delta.y)throw new Error(name+": camera has no legal pan travel; gesture test must start above fit zoom.");
+      return {x:start.x+(delta.x?Math.sign(delta.x)*dx:0),y:start.y+(delta.y?Math.sign(delta.y)*dy:0)};
+    };
+    const wheelTowardPan=async(dx=24,dy=32)=>{
+      const delta=await panDirection(dx,dy);
+      const wheel={x:delta.x<0?dx:delta.x>0?-dx:0,y:delta.y<0?dy:delta.y>0?-dy:0};
+      if(!wheel.x&&!wheel.y)throw new Error(name+": camera has no legal wheel-pan travel.");
+      return wheel;
+    };
 
     const cursorStyle = await stage.evaluate(node => {
       const pointer=document.createElement("div");
@@ -138,16 +159,18 @@ for (const [name, engine] of engines) {
     });
     await page.mouse.move(point.x, point.y);
     await page.mouse.down({ button: "middle" });
-    await page.mouse.move(point.x + 28, point.y + 18, { steps: 3 });
+    const middleEnd=await panPoint(point,28,18);
+    await page.mouse.move(middleEnd.x,middleEnd.y,{steps:3});
     await page.mouse.up({ button: "middle" });
     const middleCamera=await camera();
     const middleTrace=await page.evaluate(()=>window.__stratMeetMiddleButtonTrace);
-    assert.notEqual(middleCamera, zoomed, name + ": middle-button drag must pan at enlarged zoom. Delta: "+JSON.stringify(firstPanDelta)+" Trace: "+JSON.stringify(middleTrace));
+    assert.notEqual(middleCamera, zoomed, name + ": middle-button drag must pan at enlarged zoom. Trace: "+JSON.stringify(middleTrace));
 
     const beforeTrackpadPan=await camera();
     point=await center();
     await page.mouse.move(point.x,point.y);
-    await page.mouse.wheel(24,32);
+    const trackpadDelta=await wheelTowardPan(24,32);
+    await page.mouse.wheel(trackpadDelta.x,trackpadDelta.y);
     await page.waitForFunction(previous=>document.querySelector(".strat-map-stage")?.getAttribute("style")!==previous,beforeTrackpadPan);
     assert.notEqual(await camera(),beforeTrackpadPan,name+": horizontal and vertical trackpad deltas must translate the enlarged map.");
 
@@ -161,13 +184,14 @@ for (const [name, engine] of engines) {
     });
     await page.mouse.move(point.x,point.y);
     await page.mouse.down({button:"middle"});
-    await page.mouse.move(point.x+22,point.y+14,{steps:2});
+    const capturePanEnd=await panPoint(point,22,14);
+    await page.mouse.move(capturePanEnd.x,capturePanEnd.y,{steps:2});
     const capturedPointerId=await page.evaluate(()=>window.__stratMeetCrossBrowserPointerId);
     assert.equal(typeof capturedPointerId,"number",name+": browser pointer ID must be observable for capture recovery.");
     assert.equal(await stage.evaluate((node,id)=>node.hasPointerCapture(id),capturedPointerId),true,name+": middle-button pan must establish native pointer capture.");
     await stage.evaluate((node,id)=>node.releasePointerCapture(id),capturedPointerId);
     // Force the UA to process the pending capture override before waiting.
-    await page.mouse.move(point.x+30,point.y+18);
+    await page.mouse.move(capturePanEnd.x+7,capturePanEnd.y+6);
     await page.waitForFunction(()=>window.__stratMeetCrossBrowserLostCapture?.isTrusted===true);
     assert.equal(await page.evaluate(()=>window.__stratMeetCrossBrowserLostCapture.pointerId),capturedPointerId,name+": native lostpointercapture must match the active pointer.");
     await page.mouse.up({button:"middle"});
@@ -175,7 +199,8 @@ for (const [name, engine] of engines) {
     point=await center();
     await page.mouse.move(point.x,point.y);
     await page.mouse.down({button:"middle"});
-    await page.mouse.move(point.x-18,point.y-12,{steps:2});
+    const reusedPanEnd=await panPoint(point,18,12);
+    await page.mouse.move(reusedPanEnd.x,reusedPanEnd.y,{steps:2});
     const reusedPointerId=await page.evaluate(()=>window.__stratMeetCrossBrowserPointerId);
     assert.equal(reusedPointerId,capturedPointerId,name+": the browser must reuse the mouse pointer ID.");
     await page.mouse.up({button:"middle"});
@@ -197,23 +222,26 @@ for (const [name, engine] of engines) {
 
     let lifecyclePoint=await center();
     let lifecycleBefore=await camera();
+    let lifecyclePanEnd=await panPoint(lifecyclePoint,24,16);
     await dispatchLifecyclePointer("pointerdown",701,lifecyclePoint.x,lifecyclePoint.y);
-    await dispatchLifecyclePointer("pointermove",701,lifecyclePoint.x+24,lifecyclePoint.y+16);
+    await dispatchLifecyclePointer("pointermove",701,lifecyclePanEnd.x,lifecyclePanEnd.y);
     await waitForCameraChange(lifecycleBefore,"pointercancel setup did not pan.");
-    await dispatchLifecyclePointer("pointercancel",701,lifecyclePoint.x+24,lifecyclePoint.y+16);
+    await dispatchLifecyclePointer("pointercancel",701,lifecyclePanEnd.x,lifecyclePanEnd.y);
     let lifecycleAfter=await camera();
     await dispatchLifecyclePointer("pointermove",701,lifecyclePoint.x+160,lifecyclePoint.y+100);
     assert.equal(await camera(),lifecycleAfter,name+": pointercancel must invalidate the old pan baseline.");
-    await dispatchLifecyclePointer("pointerdown",701,lifecyclePoint.x+4,lifecyclePoint.y+4);
-    await dispatchLifecyclePointer("pointermove",701,lifecyclePoint.x-18,lifecyclePoint.y-12);
+    const cancelReuseStart={x:lifecyclePoint.x+4,y:lifecyclePoint.y+4},cancelReuseEnd=await panPoint(cancelReuseStart,18,12);
+    await dispatchLifecyclePointer("pointerdown",701,cancelReuseStart.x,cancelReuseStart.y);
+    await dispatchLifecyclePointer("pointermove",701,cancelReuseEnd.x,cancelReuseEnd.y);
     await waitForCameraChange(lifecycleAfter,"reused pointer ID after cancellation did not establish a fresh pan.");
-    await dispatchLifecyclePointer("pointerup",701,lifecyclePoint.x-18,lifecyclePoint.y-12);
+    await dispatchLifecyclePointer("pointerup",701,cancelReuseEnd.x,cancelReuseEnd.y);
 
     // Uncaptured pointerleave, blur and hidden-tab transitions must all abort.
     lifecyclePoint=await center();
     lifecycleBefore=await camera();
+    lifecyclePanEnd=await panPoint(lifecyclePoint,20,12);
     await dispatchLifecyclePointer("pointerdown",702,lifecyclePoint.x,lifecyclePoint.y);
-    await dispatchLifecyclePointer("pointermove",702,lifecyclePoint.x+20,lifecyclePoint.y+12);
+    await dispatchLifecyclePointer("pointermove",702,lifecyclePanEnd.x,lifecyclePanEnd.y);
     await waitForCameraChange(lifecycleBefore,"pointerleave setup did not pan.");
     await dispatchLifecyclePointer("pointerout",702,lifecyclePoint.x+180,lifecyclePoint.y+120);
     lifecycleAfter=await camera();
@@ -222,8 +250,9 @@ for (const [name, engine] of engines) {
 
     lifecyclePoint=await center();
     lifecycleBefore=await camera();
+    lifecyclePanEnd=await panPoint(lifecyclePoint,20,12);
     await dispatchLifecyclePointer("pointerdown",703,lifecyclePoint.x,lifecyclePoint.y);
-    await dispatchLifecyclePointer("pointermove",703,lifecyclePoint.x+20,lifecyclePoint.y+12);
+    await dispatchLifecyclePointer("pointermove",703,lifecyclePanEnd.x,lifecyclePanEnd.y);
     await waitForCameraChange(lifecycleBefore,"window-blur setup did not pan.");
     await page.evaluate(()=>window.dispatchEvent(new Event("blur")));
     lifecycleAfter=await camera();
@@ -232,8 +261,9 @@ for (const [name, engine] of engines) {
 
     lifecyclePoint=await center();
     lifecycleBefore=await camera();
+    lifecyclePanEnd=await panPoint(lifecyclePoint,20,12);
     await dispatchLifecyclePointer("pointerdown",704,lifecyclePoint.x,lifecyclePoint.y);
-    await dispatchLifecyclePointer("pointermove",704,lifecyclePoint.x+20,lifecyclePoint.y+12);
+    await dispatchLifecyclePointer("pointermove",704,lifecyclePanEnd.x,lifecyclePanEnd.y);
     await waitForCameraChange(lifecycleBefore,"visibility-change setup did not pan.");
     await page.evaluate(()=>{
       Object.defineProperty(document,"visibilityState",{configurable:true,value:"hidden"});
@@ -261,8 +291,9 @@ for (const [name, engine] of engines) {
     // A tool transition during a live pointer sequence must not leak the old pan.
     lifecyclePoint=await center();
     lifecycleBefore=await camera();
+    lifecyclePanEnd=await panPoint(lifecyclePoint,20,12);
     await dispatchLifecyclePointer("pointerdown",706,lifecyclePoint.x,lifecyclePoint.y);
-    await dispatchLifecyclePointer("pointermove",706,lifecyclePoint.x+20,lifecyclePoint.y+12);
+    await dispatchLifecyclePointer("pointermove",706,lifecyclePanEnd.x,lifecyclePanEnd.y);
     await waitForCameraChange(lifecycleBefore,"tool-change setup did not pan.");
     await page.locator('.strat-tool-rail button[title="Add pin"]').click();
     lifecycleAfter=await camera();
