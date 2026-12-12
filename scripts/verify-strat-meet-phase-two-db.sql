@@ -814,6 +814,13 @@ RESET ROLE;
 UPDATE public.team_members SET status='active'
 WHERE team_id='20000000-0000-0000-0000-000000000001' AND user_id='10000000-0000-0000-0000-000000000005';
 SET ROLE authenticated;
+SELECT set_config('request.jwt.claim.sub','10000000-0000-0000-0000-000000000005',false);
+DO $reactivated_member$
+BEGIN
+ IF public.strat_meet_can_edit_board(current_setting('test.selected_session_id')::uuid) THEN
+  RAISE EXCEPTION 'Reactivated member silently regained a revoked Tool Access grant';
+ END IF;
+END $reactivated_member$;
 SELECT set_config('request.jwt.claim.sub','10000000-0000-0000-0000-000000000001',false);
 SELECT public.strat_meet_set_tool_access(current_setting('test.selected_session_id')::uuid,'10000000-0000-0000-0000-000000000005'::uuid,false);
 SELECT set_config('request.jwt.claim.sub','10000000-0000-0000-0000-000000000002',false);
