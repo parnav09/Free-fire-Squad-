@@ -123,7 +123,11 @@ test("older camera preview timestamps cannot replace the latest actor state", ()
 
 test("meeting start/end transitions reset paused Follow Focus and cancel stale RAF work", async () => {
   const component=await readFile(new URL("../src/components/StratMeet.tsx",import.meta.url),"utf8");
+  const controls=await readFile(new URL("../src/components/StratMeetLiveControls.tsx",import.meta.url),"utf8");
   assert.match(component,/\},\[map\?\.id,liveMeetingActive,getNormalizedViewport\]\);/);
   assert.match(component,/cancelAnimationFrame\(followAnimationRef\.current\)/);
   assert.match(component,/followTargetRef\.current=null/);
+  assert.match(controls,/latestFocusPreviewRef\.current=null;pendingFocusCommitRef\.current=null;\s*\},\[session\?\.id,session\?\.map_id,mapId,isPresenter,hydrated\]\);/);
+  assert.match(controls,/clearTimeout\(focusPreviewTimerRef\.current\)/);
+  assert.match(controls,/clearTimeout\(focusCommitTimerRef\.current\)/);
 });
