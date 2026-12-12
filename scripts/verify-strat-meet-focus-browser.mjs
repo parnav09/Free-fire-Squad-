@@ -5,6 +5,8 @@ const engines = [chromium, firefox, webkit];
 const viewports = [
   { width: 360, height: 800 },
   { width: 390, height: 844 },
+  { width: 800, height: 360 },
+  { width: 844, height: 390 },
   { width: 768, height: 1024 },
   { width: 1280, height: 800 },
   { width: 1440, height: 900 },
@@ -71,7 +73,7 @@ for (const engine of engines) {
       assert.equal(result.beyondSlop, true);
     }
     await page.close();
-    process.stdout.write(engine.name() + ": Focus Marker checks passed at all six responsive viewport sizes.\\n");
+    process.stdout.write(engine.name() + ": Focus Marker checks passed at all eight responsive viewport sizes.\\n");
   } finally {
     await browser.close();
   }
