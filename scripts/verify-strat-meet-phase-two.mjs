@@ -327,6 +327,8 @@ test("Session 1 Tool Access refreshes every connected controller and revalidates
   assert.match(live, /preserveRecoveryCopy\(localAnnotations,true\)/);
   assert.match(live, /savedRecovery\?\.requiresManualRecovery===true/);
   assert.match(live, /connection!==\"online\"&&offlineDraftAllowed/);
+  assert.match(live, /session\.map_id===mapId&&!operationConflict&&\(boardEditAllowed\|\|\(connection!==\"online\"&&offlineDraftAllowed\)\)/);
+  assert.match(live, /boardEditAllowed&&connection===\"online\"&&operationConflict&&\(pendingOperationCount>0\|\|!!queuedSnapshotRef\.current\)/);
   assert.match(live, /requiresManualRecovery:connection!==\"online\"/);
   assert.match(live, /OFFLINE · LOCAL DRAFT/);
   assert.match(live, /offline edits · saved for recovery, not synced/);
