@@ -477,7 +477,7 @@ export default function StratMeetLiveControls(props: Props) {
           try{
             const rpcStartedAt=performance.now();
             const acknowledgements=await appendStratMeetOperationsBatch(client,sessionId,batchItems.map(({operation:op})=>({
-              sessionId,opId:op.op_id,clientId:op.client_id,clientSequence:op.client_sequence,
+              sessionId,opId:op.op_id,clientId:op.client_id,clientSequence:op.client_sequence,createdAt:item.created_at,
               boardGeneration:op.board_generation,operationType:op.operation_type,objectId:op.object_id,
               baseRevision:op.base_revision,payload:op.payload,
               hasHistory:Object.prototype.hasOwnProperty.call(op,"history_before_payload"),
