@@ -132,3 +132,46 @@ drop trigger if exists strat_meet_sync_active_session_igl on public.team_setting
 create trigger strat_meet_sync_active_session_igl
 after insert or update of setting_value or delete on public.team_settings
 for each row execute function public.strat_meet_sync_active_session_igl();
+
+-- A grant is not a dormant entitlement: leaving or becoming inactive permanently
+-- removes that user's grants for meetings belonging to the affected team.
+create or replace function public.strat_meet_revoke_inactive_member_tool_access()
+returns trigger
+language plpgsql
+security definer
+set search_path=''
+as $$
+declare
+  v_team_id uuid;
+  v_user_id uuid;
+  v_status text;
+begin
+  if TG_OP='DELETE' then
+    v_team_id:=OLD.team_id;
+    v_user_id:=OLD.user_id;
+    v_status:='inactive';
+  else
+    v_team_id:=NEW.team_id;
+    v_user_id:=NEW.user_id;
+    v_status:=NEW.status;
+  end if;
+
+  if v_status is distinct from 'active' then
+    delete from public.strat_meet_tool_access a
+    using public.strat_meet_sessions s
+    where a.session_id=s.id and s.team_id=v_team_id and a.user_id=v_user_id;
+
+    update public.strat_meet_sessions
+    set assigned_igl_id=null
+    where team_id=v_team_id and status='active' and assigned_igl_id=v_user_id;
+  end if;
+
+  if TG_OP='DELETE' then return OLD; else return NEW; end if;
+end
+$$;
+
+revoke all on function public.strat_meet_revoke_inactive_member_tool_access() from public,anon,authenticated;
+drop trigger if exists strat_meet_revoke_inactive_member_tool_access on public.team_members;
+create trigger strat_meet_revoke_inactive_member_tool_access
+after update of status or delete on public.team_members
+for each row execute function public.strat_meet_revoke_inactive_member_tool_access();
