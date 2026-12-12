@@ -13,6 +13,7 @@ on:
       - 'src/lib/strat-meet/**'
       - 'supabase/migrations/*strat_meet*'
       - 'scripts/verify-strat-meet-phase-two.mjs'
+      - 'scripts/verify-strat-meet-section-five.mjs'
       - 'scripts/verify-strat-meet-advanced-tools.mjs'
       - 'scripts/verify-strat-meet-browser.mjs'
       - 'scripts/verify-strat-meet-focus-browser.mjs'
@@ -111,6 +112,7 @@ jobs:
           npm run test:strat-meet-operation-projection
           npm run test:strat-meet-section-seven
           npm run test:strat-meet-section-three
+          npm run test:strat-meet-section-five
           npm run test:strat-meet-ephemeral-multiclient
           npm run test:strat-meet-performance
       - name: Production bundle
