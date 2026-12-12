@@ -314,7 +314,7 @@ export async function appendStratMeetOperationsBatch(
  if(!operations.length||operations.length>10)throw new Error("operation_batch_limit_exceeded");
  const p_operations=operations.map(input=>({
   session_id:sessionId,op_id:input.opId,client_id:input.clientId,client_sequence:input.clientSequence,
-  board_generation:input.boardGeneration,base_revision:input.baseRevision,operation_type:input.operationType,
+  created_at:new Date(input.createdAt).toISOString(),board_generation:input.boardGeneration,base_revision:input.baseRevision,operation_type:input.operationType,
   object_id:input.objectId,payload:input.payload,
   ...(input.hasHistory?{history_before_payload:input.beforePayload??null,history_before_index:input.beforeIndex??null}:{})
  }));
