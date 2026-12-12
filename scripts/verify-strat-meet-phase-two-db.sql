@@ -691,6 +691,14 @@ VALUES('broadcast',current_setting('realtime.topic'),'{"event":"board_object_pre
 SELECT set_config('request.jwt.claim.sub','10000000-0000-0000-0000-000000000001',false);
 SELECT public.strat_meet_set_tool_access(current_setting('test.selected_session_id')::uuid,'10000000-0000-0000-0000-000000000003'::uuid,false);
 SELECT set_config('request.jwt.claim.sub','10000000-0000-0000-0000-000000000003',false);
+DO $revoked_snapshot$
+DECLARE v_next_sequence bigint;
+BEGIN
+ SELECT sequence_number+1 INTO v_next_sequence FROM public.strat_meet_live_state WHERE session_id=current_setting('test.selected_session_id')::uuid;
+ PERFORM public.strat_meet_commit_board(current_setting('test.selected_session_id')::uuid,'[]'::jsonb,v_next_sequence);
+ RAISE EXCEPTION 'revoked Presenter unexpectedly committed a stale legacy snapshot';
+EXCEPTION WHEN insufficient_privilege THEN NULL;
+END $revoked_snapshot$;
 DO $verify$
 BEGIN
   INSERT INTO realtime.messages(extension,topic,payload)
@@ -732,6 +740,13 @@ END $verify$;
 SELECT set_config('request.jwt.claim.sub','10000000-0000-0000-0000-000000000002',false);
 -- Assigned IGL independently has Tool Access administration authority.
 SELECT public.strat_meet_set_tool_access(current_setting('test.selected_session_id')::uuid,'10000000-0000-0000-0000-000000000003'::uuid,true);
+-- Repeated grant is idempotent; a currently granted Presenter can use the legacy snapshot RPC.
+SELECT public.strat_meet_set_tool_access(current_setting('test.selected_session_id')::uuid,'10000000-0000-0000-0000-000000000003'::uuid,true);
+SELECT public.strat_meet_assign_presenter(current_setting('test.selected_session_id')::uuid,'10000000-0000-0000-0000-000000000003'::uuid);
+SELECT sequence_number AS tool_snapshot_sequence FROM public.strat_meet_live_state WHERE session_id=current_setting('test.selected_session_id')::uuid \\gset
+SELECT set_config('request.jwt.claim.sub','10000000-0000-0000-0000-000000000003',false);
+SELECT public.strat_meet_commit_board(current_setting('test.selected_session_id')::uuid,'[]'::jsonb, :'tool_snapshot_sequence'::bigint+1);
+SELECT set_config('request.jwt.claim.sub','10000000-0000-0000-0000-000000000001',false);
 DO $verify$
 BEGIN
   IF NOT public.strat_meet_can_edit_board(current_setting('test.selected_session_id')::uuid) THEN
