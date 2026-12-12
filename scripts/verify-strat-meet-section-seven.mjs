@@ -198,3 +198,11 @@ test("oversized recovered queue is quarantined and never replayed above configur
   assert.equal(store.getItem("queue:overflow"),raw);
   assert.equal(store.getItem("queue:needs-manual-recovery"),"queue-capacity-exceeded");
 });
+
+test("quarantined queue backups trigger the rendered manual-recovery state",async()=>{
+  const fs=await import("node:fs/promises");
+  const live=await fs.readFile(new URL("../src/components/StratMeetLiveControls.tsx",import.meta.url),"utf8");
+  assert.match(live,/key\+":overflow"/);
+  assert.match(live,/key\+":needs-manual-recovery"/);
+  assert.match(live,/Some saved pending edits need manual recovery/);
+});
