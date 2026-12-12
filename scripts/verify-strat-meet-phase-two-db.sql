@@ -391,6 +391,23 @@ SELECT public.strat_meet_append_operation_v2(
   1, 1, 0, 'create', 'op-pin-1',
   '{"id":"op-pin-1","kind":"pin","x":0.4,"y":0.6,"label":"PLAN","pinType":"PLAN"}'::jsonb
 );
+
+-- Reusing the same operation ID with changed content must fail closed.
+DO $operation_id_reuse$
+BEGIN
+  BEGIN
+    PERFORM public.strat_meet_append_operation_v2(
+      current_setting('test.selected_session_id')::uuid,
+      '30000000-0000-0000-0000-000000000001'::uuid,
+      '40000000-0000-0000-0000-000000000001'::uuid,
+      1, 1, 0, 'create', 'op-pin-1',
+      '{"id":"op-pin-1","kind":"pin","x":0.4,"y":0.6,"label":"CHANGED","pinType":"PLAN"}'::jsonb
+    );
+    RAISE EXCEPTION 'operation ID reuse with changed payload was unexpectedly accepted';
+  EXCEPTION WHEN invalid_parameter_value THEN
+    IF SQLERRM NOT LIKE '%operation_id_reuse%' THEN RAISE; END IF;
+  END;
+END $operation_id_reuse$;
 SELECT public.strat_meet_append_operation_v2(
   current_setting('test.selected_session_id')::uuid,
   '30000000-0000-0000-0000-000000000002'::uuid,
