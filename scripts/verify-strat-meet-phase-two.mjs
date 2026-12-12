@@ -132,8 +132,8 @@ test("object drags use transient previews and persist only after gesture complet
   const live = await read("../src/components/StratMeetLiveControls.tsx");
   const realtime = await read("../src/lib/strat-meet/realtime.ts");
   assert.ok(boardObjectDrag.includes('event_type:"object-preview"'));
-  assert.ok(board.includes("boardGestureActive={boardGestureActive}"));
-  assert.ok(board.includes("setBoardGestureActive(false)"));
+  assert.ok(boardObjectDrag.includes("boardGestureActive={boardGestureActive}"));
+  assert.ok(boardObjectDrag.includes("setBoardGestureActive(false)"));
   assert.ok(live.includes("if(boardGestureActive||!operationReady"));
   assert.ok(live.includes('event_type==="object-preview"'));
   assert.ok(realtime.includes('"board_object_preview"'));
@@ -175,7 +175,7 @@ test("desktop cursor uses stable normalized map coordinates across transformed v
   assert.match(realtime, /Math\.max\(0,Math\.min\(1,\(clientX-bounds\.left\)\/bounds\.width\)\)/);
   assert.match(realtime, /Math\.max\(0,Math\.min\(1,\(clientY-bounds\.top\)\/bounds\.height\)\)/);
   assert.match(boardCursorCoordinates, /normalizeStratMeetPointer\(event\.clientX,event\.clientY,bounds\)/);
-  assert.match(board, /event\.pointerType==="mouse"&&liveMeetingActive&&canEditCanvas/);
+  assert.match(boardCursorCoordinates, /event\.pointerType==="mouse"&&liveMeetingActive&&canEditCanvas/);
   assert.doesNotMatch(boardCursorCoordinates, /lastCursorPublishRef/);
 });
 
@@ -319,7 +319,7 @@ test("Session 1 Tool Access refreshes every connected controller and revalidates
   assert.match(live, /session\.map_id!==mapId\|\|!canEditBoard\|\|connection!=="online"/);
   assert.match(live, /annotations:queuedSnapshotRef\.current/);
   assert.match(live, /const hasLocalWork=pendingOperationsRef\.current\.length>0\|\|!!queuedSnapshotRef\.current\|\|hasChangedSnapshot/);
-  assert.match(live, /annotations:localAnnotations/);
+  assert.match(live, /preserveRecoveryCopy\(localAnnotations,true\)/);
   assert.match(live, /Unsent local edits · saved for recovery, not synced/);
   assert.match(live, /requiresManualRecovery:true/);
   assert.match(live, /savedRecovery\?\.requiresManualRecovery===true/);
