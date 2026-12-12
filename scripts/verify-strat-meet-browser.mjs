@@ -293,6 +293,29 @@ try {
   const pinAfter = await pinMarker.boundingBox();
   assert.ok(pinAfter && (Math.abs(pinAfter.x - pinBefore.x) > 15 || Math.abs(pinAfter.y - pinBefore.y) > 10), "A selected pin must be draggable to a new map position.");
 
+  // A cancelled annotation drag is an abort, not a successful pointer-up.
+  const cancelStart=await pinMarker.boundingBox();
+  assert.ok(cancelStart);
+  const cancelCenter={x:cancelStart.x+cancelStart.width/2,y:cancelStart.y+cancelStart.height/2};
+  const dispatchPointer=(type,point,id=731)=>pinMarker.evaluate((node,{type,point,id})=>{
+    node.dispatchEvent(new PointerEvent(type,{bubbles:true,cancelable:true,pointerId:id,pointerType:"mouse",button:0,buttons:type==="pointerup"||type==="pointercancel"?0:1,clientX:point.x,clientY:point.y}));
+  },{type,point,id});
+  await dispatchPointer("pointerdown",cancelCenter);
+  await dispatchPointer("pointermove",{x:cancelCenter.x+54,y:cancelCenter.y+32});
+  await desktop.waitForFunction(({x,y})=>{
+    const node=document.querySelector(".strat-annotation-pin");
+    if(!node)return false;const rect=node.getBoundingClientRect();
+    return Math.abs(rect.x-x)>20||Math.abs(rect.y-y)>15;
+  },{x:cancelStart.x,y:cancelStart.y});
+  await dispatchPointer("pointercancel",{x:cancelCenter.x+54,y:cancelCenter.y+32});
+  await desktop.waitForFunction(({x,y})=>{
+    const node=document.querySelector(".strat-annotation-pin");
+    if(!node)return false;const rect=node.getBoundingClientRect();
+    return Math.abs(rect.x-x)<1.5&&Math.abs(rect.y-y)<1.5;
+  },{x:cancelStart.x,y:cancelStart.y});
+  const afterCancelledAnnotation=await pinMarker.boundingBox();
+  assert.ok(afterCancelledAnnotation&&Math.abs(afterCancelledAnnotation.x-cancelStart.x)<1.5&&Math.abs(afterCancelledAnnotation.y-cancelStart.y)<1.5,"Pointer cancellation must roll back a previewed annotation drag without committing it.");
+
   await desktop.locator('.strat-tool-rail button[title="Assign player"]').click();
   await desktop.locator("#strat-player").selectOption("member-1");
   const playerStageBox=await stage.boundingBox();
