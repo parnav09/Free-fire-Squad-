@@ -287,6 +287,7 @@ test("operation retries are bounded and manual recovery preserves queued edits",
   assert.match(live, /Automatic retries paused after 8 attempts/);
   assert.match(live, /retryExhaustedRef\.current=false/);
   assert.match(live, /Retry Sync/);
+  assert.match(live, /meeting_not_active/);
   assert.match(live, /writePendingOperationQueue\(window\.localStorage,operationStorageKey,pendingOperationsRef\.current\)/);
 });
 
