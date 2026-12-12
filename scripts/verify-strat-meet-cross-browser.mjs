@@ -34,7 +34,7 @@ for (const [name, engine] of engines) {
       return { x: box.x + box.width / 2, y: box.y + box.height / 2 };
     };
     const camera = () => stage.getAttribute("style");
-    const panDirection=async(dx=24,dy=16)=>stage.evaluate(node=>{
+    const panDirection=async(dx=24,dy=16)=>stage.evaluate((node,{dx,dy})=>{
       const viewport=node.closest(".strat-map-viewport"),matrix=new DOMMatrixReadOnly(getComputedStyle(node).transform);
       const rect=node.getBoundingClientRect(),view=viewport.getBoundingClientRect();
       const travelX=matrix.a>1.001&&node.clientWidth*matrix.a<viewport.clientWidth?(viewport.clientWidth-node.clientWidth*matrix.a)/2:Math.max(0,(node.clientWidth*matrix.a-viewport.clientWidth)/2);
@@ -43,7 +43,7 @@ for (const [name, engine] of engines) {
       const centerY=rect.top-matrix.f+node.clientHeight*matrix.a/2-(view.top+viewport.clientHeight/2);
       const minX=-travelX-centerX,maxX=travelX-centerX,minY=-travelY-centerY,maxY=travelY-centerY;
       return {x:matrix.e>minX+1?-dx:matrix.e<maxX-1?dx:0,y:matrix.f>minY+1?-dy:matrix.f<maxY-1?dy:0};
-    });
+    },{dx,dy});
     const panPoint=async(start,dx=24,dy=16)=>{
       const delta=await panDirection(dx,dy);
       if(!delta.x&&!delta.y)throw new Error(name+": camera has no legal pan travel; gesture test must start above fit zoom.");
