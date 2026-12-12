@@ -155,9 +155,30 @@ try {
   }
   const rebasedZoom = Number((await desktop.locator(".strat-canvas-toolbar strong").textContent()).replace("%", "")) / 100;
   assert.ok(rebasedZoom > 2.05 && rebasedZoom < 2.4, "A small movement after one of three pointers leaves must continue from the rebased camera, not jump.");
+  const beforeTwoFingerPanStyle=await pinchStage.getAttribute("style");
+  await pinchSession.send("Input.dispatchTouchEvent", {
+    type: "touchMove",
+    touchPoints: [touch(42, pinchCenterX + 190), touch(43, pinchCenterX + 280)],
+  });
+  await desktop.waitForFunction(previous=>document.querySelector(".strat-map-stage")?.getAttribute("style")!==previous,beforeTwoFingerPanStyle);
+  const twoFingerPanZoom=Number((await desktop.locator(".strat-canvas-toolbar strong").textContent()).replace("%",""))/100;
+  assert.ok(Math.abs(twoFingerPanZoom-rebasedZoom)<.02,"Two-finger translation must pan without changing pinch scale.");
   await pinchSession.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
   await pinchSession.send("Emulation.setTouchEmulationEnabled", { enabled: false });
   await pinchSession.detach();
+  // At an enlarged zoom, mouse pan must stay inside the map's true bounds.
+  const zoomedStage=desktop.locator(".strat-map-stage");
+  const zoomedBounds=await zoomedStage.boundingBox();
+  assert.ok(zoomedBounds);
+  await desktop.mouse.move(zoomedBounds.x+zoomedBounds.width/2,zoomedBounds.y+zoomedBounds.height/2);
+  await desktop.mouse.down({button:"middle"});
+  await desktop.mouse.move(zoomedBounds.x+zoomedBounds.width/2+5000,zoomedBounds.y+zoomedBounds.height/2+5000,{steps:4});
+  await desktop.mouse.up({button:"middle"});
+  const boundedCamera=await zoomedStage.evaluate(node=>{
+    const viewport=node.parentElement,matrix=new DOMMatrixReadOnly(getComputedStyle(node).transform);
+    return {x:matrix.e,y:matrix.f,maxX:Math.max(0,(node.clientWidth*matrix.a-viewport.clientWidth)/2),maxY:Math.max(0,(node.clientHeight*matrix.a-viewport.clientHeight)/2)};
+  });
+  assert.ok(Math.abs(boundedCamera.x)<=boundedCamera.maxX+1&&Math.abs(boundedCamera.y)<=boundedCamera.maxY+1,"Repeated pan must never fling the map beyond its clamped bounds.");
   await desktop.locator(".strat-canvas-toolbar button").filter({ hasText: "Fit" }).click();
 
   const stageBox = await desktop.locator(".strat-map-stage").boundingBox();
@@ -181,6 +202,9 @@ try {
   await desktop.mouse.move(gestureBox.x + gestureBox.width / 2 + 42, gestureBox.y + gestureBox.height / 2 + 26, { steps: 3 });
   await desktop.mouse.up({ button: "right" });
   assert.equal(await stage.getAttribute("style"), fitStyle, "Right-click must never translate the map.");
+  assert.equal(await desktop.locator(".strat-board-context-menu").count(),1,"Right-click must open the in-board context menu.");
+  await desktop.locator('.strat-board-context-menu [role="menuitem"]').filter({hasText:"Cancel"}).click();
+  assert.equal(await desktop.locator(".strat-board-context-menu").count(),0,"Cancel must dismiss the in-board context menu.");
 
   // Middle-button drag is a dedicated map-pan gesture regardless of selected tool.
   await desktop.mouse.move(gestureBox.x + gestureBox.width / 2, gestureBox.y + gestureBox.height / 2);
