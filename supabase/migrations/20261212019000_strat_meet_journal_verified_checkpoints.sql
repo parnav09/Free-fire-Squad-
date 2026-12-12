@@ -201,7 +201,10 @@ begin
   end if;
   if p_snapshot is distinct from v_snapshot
      or p_object_revisions is distinct from v_revisions then
-    raise exception 'checkpoint_snapshot_mismatch' using errcode='40001';
+    raise exception 'checkpoint_snapshot_mismatch snapshot_match=% revision_match=% derived_snapshot=% derived_revisions=%',
+      p_snapshot is not distinct from v_snapshot,
+      p_object_revisions is not distinct from v_revisions,
+      v_snapshot,v_revisions using errcode='40001';
   end if;
 
   update public.strat_meet_live_state
