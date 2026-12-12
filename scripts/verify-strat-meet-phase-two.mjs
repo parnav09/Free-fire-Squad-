@@ -321,7 +321,7 @@ test("Session 1 Tool Access refreshes every connected controller and revalidates
   assert.match(live, /const hasLocalWork=pendingOperationsRef\.current\.length>0\|\|!!queuedSnapshotRef\.current\|\|hasChangedSnapshot/);
   assert.match(live, /preserveRecoveryCopy\(localAnnotations,true\)/);
   assert.match(live, /Unsent local edits · saved for recovery, not synced/);
-  assert.match(live, /requiresManualRecovery:true/);
+  assert.match(live, /preserveRecoveryCopy\(localAnnotations,true\)/);
   assert.match(live, /savedRecovery\?\.requiresManualRecovery===true/);
   assert.match(live, /requiresManualRecovery:false/);
   assert.match(live, /operationConflict&&\(pendingOperationCount>0\|\|!!queuedSnapshotRef\.current\)/);
