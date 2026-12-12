@@ -1987,6 +1987,11 @@ export default function StratMeet({ teamId, userId, members, canEdit, isOwner, a
                 }
                 const activePan = panRef.current;
                 if (activePan?.pointerId === event.pointerId) {
+                  // While a single-touch Focus Marker press is pending, do not let
+                  // the map's smaller pan slop consume a stationary long-press.
+                  // Movement beyond the focus tolerance cancels the marker first,
+                  // after which the same gesture may continue as a normal pan.
+                  if(focusPressStartRef.current?.pointerId===event.pointerId)return;
                   const trackedPointer=pointersRef.current.get(event.pointerId);
                   // WebKit can deliver a post-click pointermove while the primary
                   // button is already released. A select-background press is only
