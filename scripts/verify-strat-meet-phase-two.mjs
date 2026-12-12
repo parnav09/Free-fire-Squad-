@@ -282,6 +282,8 @@ test("Session 1 Tool Access refreshes every connected controller and revalidates
   const idempotentMigration = await read("../supabase/migrations/20261212015000_strat_meet_idempotent_tool_access.sql");
   const authMigration = await read("../supabase/migrations/20261212016000_strat_meet_tool_access_list_auth_guard.sql");
   const snapshotEditorMigration = await read("../supabase/migrations/20261212017000_strat_meet_snapshot_editor_authority.sql");
+  const membershipLockMigration = await read("../supabase/migrations/20261212018000_strat_meet_tool_access_membership_lock.sql");
+  const workflow = await read("../.github/workflows/strat-meet-phase-two.yml");
   const database = await read("../scripts/verify-strat-meet-phase-two-db.sql");
   const concurrency = await read("../scripts/verify-strat-meet-operation-concurrency.sh");
   assert.match(live, /const refreshOwnBoardPermission=async\(\)=>/);
@@ -318,6 +320,9 @@ test("Session 1 Tool Access refreshes every connected controller and revalidates
   assert.match(authMigration, /v_actor is distinct from v_owner/);
   assert.match(snapshotEditorMigration, /not public\.strat_meet_can_edit_board\(p_session_id\)/);
   assert.doesNotMatch(snapshotEditorMigration, /current_presenter_id<>auth\.uid\(\)/);
+  assert.match(membershipLockMigration, /from public\.team_members tm[\s\S]*order by tm\.user_id\s+for update/);
+  assert.match(membershipLockMigration, /from public\.strat_meet_sessions[\s\S]*for update/);
+  assert.match(workflow, /20261212018000_strat_meet_tool_access_membership_lock\.sql/);
   assert.match(live, /if\(session&&!canEditBoard\)/);
   assert.match(live, /session\.map_id!==mapId\|\|!canEditBoard\|\|connection!=="online"/);
   assert.match(live, /annotations:queuedSnapshotRef\.current/);
