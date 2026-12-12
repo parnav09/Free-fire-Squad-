@@ -66,6 +66,7 @@ export default function StratMeetLiveControls(props: Props) {
   const [toolAccessGrants,setToolAccessGrants]=useState<StratMeetToolAccessGrant[]>([]);
   const [boardEditAllowed,setBoardEditAllowed]=useState(false);
   const boardEditAllowedRef=useRef(false);
+  const permissionRefreshSequenceRef=useRef(0);
   const [toolAccessBusy,setToolAccessBusy]=useState(false);
   const [ephemeralEvents,setEphemeralEvents]=useState<StratMeetEphemeralEvent[]>([]);
   const lastPreviewPublishRef=useRef(0);
@@ -148,9 +149,10 @@ export default function StratMeetLiveControls(props: Props) {
     if(!supabase||!session||session.map_id!==mapId){boardEditAllowedRef.current=false;setBoardEditAllowed(false);setToolAccessGrants([]);return;}
     let active=true;
     const client=supabase,sessionId=session.id;
+    const permissionRequestId=++permissionRefreshSequenceRef.current;
     void canEditStratMeetBoard(client,sessionId).then(allowed=>{
-      if(active){boardEditAllowedRef.current=allowed;setBoardEditAllowed(allowed);if(allowed)drainPendingRef.current();}
-    }).catch(()=>{if(active){boardEditAllowedRef.current=false;setBoardEditAllowed(false);}});
+      if(active&&permissionRequestId===permissionRefreshSequenceRef.current){boardEditAllowedRef.current=allowed;setBoardEditAllowed(allowed);if(!allowed)setOperationReady(false);}
+    }).catch(()=>{if(active&&permissionRequestId===permissionRefreshSequenceRef.current){boardEditAllowedRef.current=false;setBoardEditAllowed(false);setOperationReady(false);}});
     if(isController)void listStratMeetToolAccess(client,sessionId).then(rows=>{if(active)setToolAccessGrants(rows);})
       .catch(error=>{if(active)setNotice(error instanceof Error?error.message:"Tool Access list could not be loaded.");});
     else setToolAccessGrants([]);
@@ -537,8 +539,10 @@ export default function StratMeetLiveControls(props: Props) {
     lastRemoteFocusAtRef.current=0;
     lastRemoteFocusSequenceRef.current=0;
     const refreshOwnBoardPermission=async()=>{
+      const requestId=++permissionRefreshSequenceRef.current;
       const wasAllowed=boardEditAllowedRef.current;
       const allowed=await canEditStratMeetBoard(client,sessionId);
+      if(disposed||requestId!==permissionRefreshSequenceRef.current)return false;
       boardEditAllowedRef.current=allowed;
       setBoardEditAllowed(allowed);
       if(!allowed){
@@ -553,8 +557,8 @@ export default function StratMeetLiveControls(props: Props) {
         }
       }else if(!operationConflictRef.current){
         setOperationReady(hydratedOnce);setReadySessionId(sessionId);
-        drainPendingRef.current();
       }
+      return allowed;
     };
     const refreshControllerToolAccess=async()=>{
       if(!isController)return;
@@ -572,7 +576,11 @@ export default function StratMeetLiveControls(props: Props) {
       const activeIds=new Set(rows.map(row=>row.user_id));
       setEphemeralEvents(current=>current.filter(event=>event.event_type!=="cursor"||activeIds.has(event.actor_id)));
     },status=>{
-      if(status!=="online")setEphemeralEvents(current=>current.filter(event=>event.event_type!=="cursor"));
+      if(status!=="online"){
+        ++permissionRefreshSequenceRef.current;
+        boardEditAllowedRef.current=false;setBoardEditAllowed(false);setOperationReady(false);
+        setEphemeralEvents(current=>current.filter(event=>event.event_type!=="cursor"));
+      }
       if(status==="online"){
         if(hasConnectedOnceRef.current&&reconnectStartedAtRef.current!==null){
           recordStratMeetMetric("realtime_reconnect_ms",performance.now()-reconnectStartedAtRef.current);
@@ -584,11 +592,18 @@ export default function StratMeetLiveControls(props: Props) {
       }
       setConnection(status);
       if(status==="online"){
-        void Promise.all([refreshOwnBoardPermission(),refreshControllerToolAccess()]).catch(error=>{
+        void (async()=>{
+          // Reconnect is a trust boundary: refresh current server authority before
+          // hydrating/reconciling the queue or attempting any replay.
+          const allowed=await refreshOwnBoardPermission();
+          await refreshControllerToolAccess();
+          if(!allowed||disposed)return;
+          await sync();
+          if(boardEditAllowedRef.current&&!operationConflictRef.current)await drain();
+        })().catch(error=>{
           boardEditAllowedRef.current=false;setBoardEditAllowed(false);setOperationReady(false);
           setNotice(error instanceof Error?error.message:"Tool Access could not be refreshed after reconnect.");
         });
-        void sync().then(()=>void drain()).catch(error=>{setOperationConflict(true);setNotice(error instanceof Error?error.message:"Operation recovery failed; editing paused until recovery.");});
       }
     },(event)=>{
       const receivedAt=performance.now();
@@ -644,8 +659,9 @@ export default function StratMeetLiveControls(props: Props) {
       if(!event.granted)setEphemeralEvents(current=>current.filter(row=>row.actor_id!==event.user_id||row.event_type!=="cursor"));
       // The changed member rechecks their own server authority; every controller refreshes
       // the authoritative grant list so Owner and IGL never display stale access state.
-      if(event.user_id===userId)void refreshOwnBoardPermission().then(()=>{
-        if(boardEditAllowed||event.granted)setNotice(event.granted?"Tool Access confirmed. Shared-board editing is enabled.":"Tool Access revoked. The shared board is now read-only.");
+      if(event.user_id===userId)void refreshOwnBoardPermission().then(async allowed=>{
+        if(allowed){await sync();if(boardEditAllowedRef.current&&!operationConflictRef.current)await drain();}
+        setNotice(allowed?"Tool Access confirmed. Shared-board editing is enabled.":"Tool Access revoked. The shared board is now read-only.");
       }).catch(error=>setNotice(error instanceof Error?error.message:"Tool Access status could not be refreshed."));
       void refreshControllerToolAccess().catch(error=>{
         if(isController)setNotice(error instanceof Error?error.message:"Tool Access roster could not be refreshed.");
@@ -654,7 +670,10 @@ export default function StratMeetLiveControls(props: Props) {
     channelRef.current=channel;
     const permissionPollTimer=window.setInterval(()=>{
       if(!disposed&&connectionRef.current==="online"){
-        void refreshOwnBoardPermission().then(()=>refreshControllerToolAccess()).catch(()=>{});
+        void refreshOwnBoardPermission().then(async allowed=>{
+          if(allowed){await sync();if(boardEditAllowedRef.current&&!operationConflictRef.current)await drain();}
+          await refreshControllerToolAccess();
+        }).catch(()=>{});
       }
     },5000);
     const operationPollTimer=window.setInterval(()=>{
