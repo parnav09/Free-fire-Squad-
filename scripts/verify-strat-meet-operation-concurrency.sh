@@ -275,13 +275,17 @@ SQL
 }
 deactivate_player() {
   psql "$DATABASE_URL" -Xq -v ON_ERROR_STOP=1 >"$tmpdir/deactivate-player.out" 2>&1 <<SQL
+BEGIN;
 UPDATE public.team_members SET status='inactive'
 WHERE team_id='$TEAM' AND user_id='$PLAYER';
+SELECT pg_sleep(0.5);
+COMMIT;
 SQL
 }
 set +e
-grant_during_departure & grant_departure_pid=$!
 deactivate_player & deactivate_player_pid=$!
+sleep 0.1
+grant_during_departure & grant_departure_pid=$!
 wait "$grant_departure_pid"; grant_departure_status=$?
 wait "$deactivate_player_pid"; deactivate_player_status=$?
 set -e
