@@ -44,6 +44,21 @@ for (const [name, engine] of engines) {
       await page.mouse.click(point.x,point.y);
       assert.equal(await camera(),initial,name+": repeated left click "+(clickIndex+1)+" must not move the camera.");
     }
+    // Movement below drag slop remains a click, not a camera gesture.
+    point=await center();
+    await page.mouse.move(point.x,point.y);
+    await page.mouse.down();
+    await page.mouse.move(point.x+2,point.y+2);
+    await page.mouse.up();
+    assert.equal(await camera(),initial,name+": sub-threshold primary movement must not pan.");
+    // A released primary button must not leave a pan candidate active on hover.
+    point=await center();
+    await page.mouse.move(point.x,point.y);
+    await page.mouse.down();
+    await page.mouse.up();
+    const afterReleasedClick=await camera();
+    await page.mouse.move(point.x+18,point.y+14);
+    assert.equal(await camera(),afterReleasedClick,name+": post-release hover movement must not pan.");
 
     await page.mouse.click(point.x, point.y, { button: "right" });
     assert.equal(await camera(), initial, name + ": right click must not pan.");
