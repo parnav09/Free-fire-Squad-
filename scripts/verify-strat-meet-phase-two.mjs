@@ -304,7 +304,8 @@ test("Session 1 Tool Access refreshes every connected controller and revalidates
   const concurrency = await read("../scripts/verify-strat-meet-operation-concurrency.sh");
   assert.match(live, /const refreshOwnBoardPermission=async\(\)=>/);
   assert.match(live, /!boardEditAllowedRef\.current\|\|operationConflictRef\.current\|\|retryExhaustedRef\.current\)return/);
-  assert.match(live, /while\(pendingOperationsRef\.current\.length&&!disposed&&boardEditAllowedRef\.current&&!operationConflictRef\.current\)/);
+  assert.match(live, /while\(pendingOperationsRef\.current\.length&&!disposed&&boardEditAllowedRef\.current&&!operationConflictRef\.current&&batchesThisPass<maxBatchesPerPass\)/);
+  assert.match(live, /const maxBatchesPerPass=5/);
   assert.match(live, /const refreshControllerToolAccess=async\(\)=>/);
   assert.match(live, /const rows=await listStratMeetToolAccess\(client,sessionId\);\s*if\(!disposed&&requestId===toolAccessRefreshSequenceRef\.current\)\{setToolAccessGrants\(rows\);setToolAccessStatus\("ready"\);\}/);
   assert.match(live, /const permissionPollTimer=window\.setInterval/);
