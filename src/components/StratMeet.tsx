@@ -387,10 +387,10 @@ export default function StratMeet({ teamId, userId, members, canEdit, isOwner, a
     // pan baseline rather than inheriting a stale pinch distance or offset.
     const camera=cameraStateRef.current,viewport=viewportRef.current,stage=stageRef.current;
     const origin=viewport&&stage?getStratMeetMapLayoutCenter(viewport,stage):{x:0,y:0};
-    const remaining=[...pointersRef.current.entries()];
-    pinchRef.current=createStratMeetPinchBaseline(remaining.map(([,point])=>point),camera.zoom,camera.offset,origin);
-    if(remaining.length===1&&remaining[0][1].pointerType==="touch"){
-      const [remainingId,point]=remaining[0];
+    const remainingTouchPointers=[...pointersRef.current.entries()].filter(([,point])=>point.pointerType==="touch");
+    pinchRef.current=createStratMeetPinchBaseline(remainingTouchPointers.map(([,point])=>point),camera.zoom,camera.offset,origin);
+    if(remainingTouchPointers.length===1){
+      const [remainingId,point]=remainingTouchPointers[0];
       panRef.current={pointerId:remainingId,x:point.x,y:point.y,offsetX:camera.offset.x,offsetY:camera.offset.y};
     }
   };
@@ -1950,8 +1950,9 @@ export default function StratMeet({ teamId, userId, members, canEdit, isOwner, a
                     if(point)ephemeralPublisherRef.current({event_type:"cursor",x:point.x,y:point.y});
                   }
                 }
-                if (pinchRef.current && pointersRef.current.size >= 2) {
-                  const points = [...pointersRef.current.values()].slice(0, 2);
+                const activeTouchPointers=[...pointersRef.current.values()].filter(point=>point.pointerType==="touch");
+                if (pinchRef.current && activeTouchPointers.length >= 2) {
+                  const points = activeTouchPointers.slice(0, 2);
                   const dx = points[1].x - points[0].x;
                   const dy = points[1].y - points[0].y;
                   const distance = Math.max(1, Math.hypot(dx, dy));
