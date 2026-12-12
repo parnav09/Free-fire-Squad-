@@ -1647,8 +1647,6 @@ export default function StratMeet({ teamId, userId, members, canEdit, isOwner, a
                   cancelFocusPress();touchTapRef.current=null;
                   pauseSharedFollow();
                   const points = [...pointersRef.current.values()].slice(0, 2);
-                  const dx = points[1].x - points[0].x;
-                  const dy = points[1].y - points[0].y;
                   pinchRef.current = createStratMeetPinchBaseline(points,zoom,offset);
                   panRef.current = null;
                   return;
