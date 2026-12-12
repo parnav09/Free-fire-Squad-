@@ -21,6 +21,9 @@ for (const [name, engine] of engines) {
       const image = document.querySelector('img[alt="Solara original full map"]');
       return image instanceof HTMLImageElement && image.complete && image.naturalWidth > 0;
     });
+    // Wait for image-driven ResizeObserver and camera-centering work to settle
+    // before measuring whether a click itself changes the camera.
+    await page.evaluate(()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve))));
     const stage = page.locator(".strat-map-stage");
     const viewport = page.locator(".strat-map-viewport");
     const fit = page.locator(".strat-canvas-toolbar button").filter({ hasText: "Fit" });
