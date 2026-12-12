@@ -427,6 +427,7 @@ export default function StratMeet({ teamId, userId, members, canEdit, isOwner, a
       followAnimationRef.current=undefined;followFrameTimeRef.current=undefined;followTargetRef.current=null;
       followMapCenterRef.current=target.center;
       followCameraRef.current={zoom:target.zoom,offset:targetOffset};
+      cameraStateRef.current={zoom:target.zoom,offset:targetOffset};
       setZoom(target.zoom);setOffset(targetOffset);return;
     }
     // One RAF controller consumes the newest coalesced target. New previews never
@@ -444,6 +445,7 @@ export default function StratMeet({ teamId, userId, members, canEdit, isOwner, a
         const finalOffset=focusCameraOffset(targetCamera,activeDimensions);
         followMapCenterRef.current=targetCamera.center;
         followCameraRef.current={zoom:targetCamera.zoom,offset:finalOffset};
+        cameraStateRef.current={zoom:targetCamera.zoom,offset:finalOffset};
         setZoom(targetCamera.zoom);setOffset(finalOffset);
         followTargetRef.current=null;followAnimationRef.current=undefined;followFrameTimeRef.current=undefined;return;
       }
@@ -461,11 +463,13 @@ export default function StratMeet({ teamId, userId, members, canEdit, isOwner, a
         const finalOffset=focusCameraOffset(targetCamera,activeDimensions);
         followMapCenterRef.current=targetCamera.center;
         followCameraRef.current={zoom:targetCamera.zoom,offset:finalOffset};
+        cameraStateRef.current={zoom:targetCamera.zoom,offset:finalOffset};
         setZoom(targetCamera.zoom);setOffset(finalOffset);
         followTargetRef.current=null;followAnimationRef.current=undefined;followFrameTimeRef.current=undefined;return;
       }
       followMapCenterRef.current=next.center;
       followCameraRef.current={zoom:next.zoom,offset:nextOffset};
+      cameraStateRef.current={zoom:next.zoom,offset:nextOffset};
       setZoom(next.zoom);setOffset(nextOffset);
       followAnimationRef.current=requestAnimationFrame(animate);
     };
@@ -754,6 +758,7 @@ export default function StratMeet({ teamId, userId, members, canEdit, isOwner, a
     const local = readLocal();
     setHydratedMapKey("");
     setSelectedId(null);
+    cameraStateRef.current={zoom:1,offset:{x:0,y:0}};
     setZoom(1);
     setOffset({ x: 0, y: 0 });
     setStatus("Loading saved map…");
@@ -903,6 +908,7 @@ export default function StratMeet({ teamId, userId, members, canEdit, isOwner, a
     setEndedBoard({session,snapshot:safeSnapshot});
     setEndedBoardDismissedId(null);
     setSelectedId(null);setSelectedIds([]);
+    cameraStateRef.current={zoom:1,offset:{x:0,y:0}};
     setZoom(1);setOffset({x:0,y:0});
     setStatus("Ended meeting plan · read-only · export available for 24 hours after the meeting.");
   },[map?.id,openMap]);
