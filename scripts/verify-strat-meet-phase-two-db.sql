@@ -486,7 +486,7 @@ BEGIN
     current_setting('test.selected_session_id')::uuid,
     '[{"id":"forged-object","kind":"pin","x":0.9,"y":0.9,"label":"FORGED"}]'::jsonb,
     8, 1,
-    '{"op-pin-1":1,"revision-pin":3,"owner-object":1,"igl-object":1,"owner-pin":1}'::jsonb
+    '{"op-pin-1":2,"revision-pin":3,"owner-object":1,"igl-object":1,"owner-pin":1}'::jsonb
   );
   RAISE EXCEPTION 'arbitrary checkpoint snapshot unexpectedly accepted';
 EXCEPTION WHEN serialization_failure THEN
@@ -496,9 +496,9 @@ END $checkpoint_forgery$;
 -- Atomic checkpoint stores the snapshot and matching object revisions together.
 SELECT public.strat_meet_checkpoint_board(
   current_setting('test.selected_session_id')::uuid,
-  '[{"id":"op-pin-1","kind":"pin","x":0.45,"y":0.65,"label":"PLAN"},{"id":"revision-pin","kind":"pin","x":0.1,"y":0.2,"label":"OWNER EDIT"},{"id":"owner-object","kind":"pin","label":"OWNER"},{"id":"igl-object","kind":"pin","label":"IGL"},{"id":"owner-pin","kind":"pin","x":0.2,"y":0.3,"label":"HOLD"}]'::jsonb,
+  '[{"id":"op-pin-1","kind":"pin","x":0.45,"y":0.65,"label":"PLAN","pinType":"PLAN"},{"id":"revision-pin","kind":"pin","x":0.1,"y":0.2,"label":"OWNER EDIT"},{"id":"owner-object","kind":"pin","label":"OWNER"},{"id":"igl-object","kind":"pin","label":"IGL"},{"id":"owner-pin","kind":"pin","x":0.2,"y":0.3,"label":"HOLD","pinType":"HOLD"}]'::jsonb,
   8, 1,
-  '{"op-pin-1":1,"revision-pin":3,"owner-object":1,"igl-object":1,"owner-pin":1}'::jsonb
+  '{"op-pin-1":2,"revision-pin":3,"owner-object":1,"igl-object":1,"owner-pin":1}'::jsonb
 );
 DO $verify$
 DECLARE v_checkpoint bigint; v_revisions jsonb; v_snapshot jsonb;
@@ -515,9 +515,9 @@ END $verify$;
 -- Repeating the exact checkpoint is idempotent; stale and ahead sequences fail closed.
 SELECT public.strat_meet_checkpoint_board(
   current_setting('test.selected_session_id')::uuid,
-  '[{"id":"op-pin-1","kind":"pin","x":0.45,"y":0.65,"label":"PLAN"},{"id":"revision-pin","kind":"pin","x":0.1,"y":0.2,"label":"OWNER EDIT"},{"id":"owner-object","kind":"pin","label":"OWNER"},{"id":"igl-object","kind":"pin","label":"IGL"},{"id":"owner-pin","kind":"pin","x":0.2,"y":0.3,"label":"HOLD"}]'::jsonb,
+  '[{"id":"op-pin-1","kind":"pin","x":0.45,"y":0.65,"label":"PLAN","pinType":"PLAN"},{"id":"revision-pin","kind":"pin","x":0.1,"y":0.2,"label":"OWNER EDIT"},{"id":"owner-object","kind":"pin","label":"OWNER"},{"id":"igl-object","kind":"pin","label":"IGL"},{"id":"owner-pin","kind":"pin","x":0.2,"y":0.3,"label":"HOLD","pinType":"HOLD"}]'::jsonb,
   8, 1,
-  '{"op-pin-1":1,"revision-pin":3,"owner-object":1,"igl-object":1,"owner-pin":1}'::jsonb
+  '{"op-pin-1":2,"revision-pin":3,"owner-object":1,"igl-object":1,"owner-pin":1}'::jsonb
 );
 DO $checkpoint_bounds$
 BEGIN
