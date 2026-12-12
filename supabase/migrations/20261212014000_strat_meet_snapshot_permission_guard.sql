@@ -80,3 +80,55 @@ $$;
 
 revoke all on function public.strat_meet_commit_board(uuid,jsonb,bigint) from public,anon;
 grant execute on function public.strat_meet_commit_board(uuid,jsonb,bigint) to authenticated;
+
+-- Keep the active meeting's assigned IGL aligned with the team's authoritative
+-- igl_user_id setting. Presenter/focus ownership remains a separate concern.
+create or replace function public.strat_meet_sync_active_session_igl()
+returns trigger
+language plpgsql
+security definer
+set search_path=''
+as $$
+declare
+  v_team_id uuid;
+  v_igl_id uuid;
+  v_setting_key text;
+  v_setting_value jsonb;
+begin
+  if TG_OP='DELETE' then
+    v_team_id:=OLD.team_id;
+    v_setting_key:=OLD.setting_key;
+    v_setting_value:=null;
+  else
+    v_team_id:=NEW.team_id;
+    v_setting_key:=NEW.setting_key;
+    v_setting_value:=NEW.setting_value;
+  end if;
+
+  if v_setting_key<>'igl_user_id' then
+    if TG_OP='DELETE' then return OLD; else return NEW; end if;
+  end if;
+
+  if v_setting_value is not null then
+    v_igl_id:=nullif(trim(v_setting_value #>> '{}'),'')::uuid;
+    if v_igl_id is not null and not exists(
+      select 1 from public.team_members tm
+      where tm.team_id=v_team_id and tm.user_id=v_igl_id and tm.status='active'
+    ) then
+      v_igl_id:=null;
+    end if;
+  end if;
+
+  update public.strat_meet_sessions
+  set assigned_igl_id=v_igl_id
+  where team_id=v_team_id and status='active' and expires_at>now();
+
+  if TG_OP='DELETE' then return OLD; else return NEW; end if;
+end
+$$;
+
+revoke all on function public.strat_meet_sync_active_session_igl() from public,anon,authenticated;
+drop trigger if exists strat_meet_sync_active_session_igl on public.team_settings;
+create trigger strat_meet_sync_active_session_igl
+after insert or update of setting_value or delete on public.team_settings
+for each row execute function public.strat_meet_sync_active_session_igl();
