@@ -32,6 +32,22 @@ export function isValidStratMeetEphemeralChannelEvent(event:StratMeetEphemeralEv
     event.region.x+event.region.width>1.001||event.region.y+event.region.height>1.001))return false;
   return true;
 }
+export function acceptStratMeetSharedFocusPreview(
+  event:StratMeetEphemeralEvent,
+  lastSentAt:number,
+  lastSequence:number,
+  now=Date.now(),
+):{sentAt:number;sequence:number|null;region:{x:number;y:number;width:number;height:number}}|null {
+  if(event.event_type!=="preview"||!event.region||!isFreshStratMeetEphemeralEvent(event,now))return null;
+  const sentAt=Date.parse(event.sent_at),region=event.region;
+  const sequence=Number(event.focus_sequence_number);
+  const hasSequence=Number.isSafeInteger(sequence)&&sequence>0;
+  if(!Number.isFinite(sentAt)||sentAt<=lastSentAt||(hasSequence&&sequence<=lastSequence)
+    ||![region.x,region.y,region.width,region.height].every(Number.isFinite)
+    ||region.x<0||region.y<0||region.width<=0||region.height<=0
+    ||region.x+region.width>1.000001||region.y+region.height>1.000001)return null;
+  return {sentAt,sequence:hasSequence?sequence:null,region};
+}
 export function upsertStratMeetEphemeralEvent<T extends StratMeetEphemeralEvent>(events:T[],event:T,localActorId:string,sessionId:string,now=Date.now()):T[] {
   if(event.actor_id===localActorId||event.session_id!==sessionId||!isFreshStratMeetEphemeralEvent(event,now))return events;
   const previous=events.find(row=>row.actor_id===event.actor_id&&row.event_type===event.event_type);
