@@ -424,7 +424,8 @@ export default function StratMeetLiveControls(props: Props) {
             checkpointSnapshotSequenceRef.current=snapshotVersion;sequenceRef.current=legacySequence;
             lastRemoteRef.current=JSON.stringify(legacy.objects);
             visibleProjectionRef.current=legacy;suppressAnnotationEffectRef.current=true;onAnnotationsChangeRef.current(legacy.objects);
-            hydratedOnce=true;setHydrated(true);setReadySessionId(sessionId);setOperationReady(canEditBoard);setOperationConflict(false);
+            if(!wasHydrated)recordStratMeetMetric("snapshot_hydration_ms",performance.now()-hydrationStartedAt);
+             hydratedOnce=true;setHydrated(true);setReadySessionId(sessionId);setOperationReady(canEditBoard);setOperationConflict(false);
             setNotice(canEditBoard?"Legacy snapshot safely adopted as the next operation checkpoint.":"Legacy snapshot displayed in read-only compatibility mode.");
             return legacy;
           }
@@ -434,7 +435,10 @@ export default function StratMeetLiveControls(props: Props) {
           if(!state)state=await loadStratMeetState(client,sessionId);
           base=projectionFromSnapshot(state.operation_checkpoint_snapshot??state.snapshot,checkpoint,generation,state.object_revisions??{});
         }
-        const confirmed=await loadThrough(base,operationSequence);
+        const catchupStartedAt=performance.now();
+         const confirmed=await loadThrough(base,operationSequence);
+         recordStratMeetMetric("journal_catch_up_ms",performance.now()-catchupStartedAt);
+         if(!wasHydrated)recordStratMeetMetric("snapshot_hydration_ms",performance.now()-hydrationStartedAt);
         if(disposed)return null;
         const acceptedRows=await findAcceptedStratMeetOperations(client,sessionId,pendingOperationsRef.current.map(item=>item.operation.op_id));
         const accepted=new Set(acceptedRows.map(row=>row.op_id));
