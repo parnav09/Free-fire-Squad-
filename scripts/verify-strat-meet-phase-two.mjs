@@ -293,6 +293,8 @@ test("focus gesture lifecycle cancels pending presses on tool changes, orientati
   assert.match(boardFocusLifecycle,/focusCoachGenerationRef/);
   assert.match(boardFocusLifecycle,/focusCoachGenerationRef\.current!==generation\|\|focusCoachKeyRef\.current!==key/);
   assert.match(boardFocusLifecycle,/matchMedia\("\(pointer: coarse\)"\)/);
+  assert.match(boardFocusLifecycle,/role="status" aria-live="polite"/);
+  assert.match(boardFocusLifecycle,/role="group".*aria-label=\{event\.display_name\+" shared "/);
   assert.doesNotMatch(boardFocusLifecycle,/maxTouchPoints/);
   const css=await read("../src/components/StratMeet.css");
   assert.match(css,/safe-area-inset-top/);
