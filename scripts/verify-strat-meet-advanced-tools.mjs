@@ -252,7 +252,7 @@ test("desktop wheel zoom is opt-in and right-click opens an in-board context men
   assert.match(ui,/const activeTouchPointers=\[\.\.\.pointersRef\.current\.values\(\)\]\.filter\(point=>point\.pointerType==="touch"\);[\s\S]{0,600}if \(event\.pointerType==="touch" && activeTouchPointers\.length >= 2\) \{[\s\S]{0,300}pauseSharedFollow\(\)/,"Only two active touch pointers may enter pinch mode.");
   assert.match(ui,/if\(event\.pointerType==="mouse"\)\{[\s\S]{0,1000}stalePointer\.pointerType!=="mouse"/,"A fresh mouse gesture must retire stale mouse pointer membership before pinch classification.");
   assert.match(ui,/onPointerOut=\{\(event\)=>\{[\s\S]{0,1000}cancelPointerGestures\(\)/,"An uncaptured pointer leaving the board must invalidate stale gesture state.");
-  assert.match(ui,/if\(event\.key==="Escape"\)\{cancelPointerGestures\(\)/,"Escape must cancel an active gesture even when the selected tool is unchanged.");
+  assert.match(ui,/if\(event\.key==="Escape"&&viewportActive\)\{event\.preventDefault\(\);cancelPointerGestures\(\)/,"Escape must cancel an active gesture whenever the pointer or focus is inside the viewport.");
   const blur=ui.slice(ui.indexOf("const onWindowBlur"),ui.indexOf('window.addEventListener("keydown",onKeyDown)'));
   assert.match(blur,/cancelPointerGestures\(\)/,"Window blur must use the shared pointer cancellation path.");
   assert.match(ui,/const onVisibilityChange=\(\)=>\{if\(document\.visibilityState!=="visible"\)\{pointerInsideViewportRef\.current=false;cancelPointerGestures\(\);\}\}/,"A hidden tab must invalidate pointer and Space-pan state.");
