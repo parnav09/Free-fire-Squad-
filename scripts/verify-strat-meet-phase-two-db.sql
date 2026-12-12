@@ -468,6 +468,35 @@ BEGIN
 END $invalid_geometry$;
 
 
+-- The server rejects operations that target objects outside the current projection.
+DO $object_lifecycle$
+BEGIN
+  BEGIN
+    PERFORM public.strat_meet_append_operation_v2(
+      current_setting('test.selected_session_id')::uuid,
+      '30000000-0000-0000-0000-000000000097'::uuid,
+      '40000000-0000-0000-0000-000000000097'::uuid,
+      1, 1, 0, 'update', 'never-created',
+      '{"label":"must not exist"}'::jsonb
+    );
+    RAISE EXCEPTION 'update of a missing board object was unexpectedly accepted';
+  EXCEPTION WHEN serialization_failure THEN
+    IF SQLERRM NOT LIKE '%object_missing_conflict%' THEN RAISE; END IF;
+  END;
+  BEGIN
+    PERFORM public.strat_meet_append_operation_v2(
+      current_setting('test.selected_session_id')::uuid,
+      '30000000-0000-0000-0000-000000000096'::uuid,
+      '40000000-0000-0000-0000-000000000096'::uuid,
+      1, 1, 0, 'delete', 'never-created',
+      '{}'::jsonb
+    );
+    RAISE EXCEPTION 'delete of a missing board object was unexpectedly accepted';
+  EXCEPTION WHEN serialization_failure THEN
+    IF SQLERRM NOT LIKE '%object_missing_conflict%' THEN RAISE; END IF;
+  END;
+END $object_lifecycle$;
+
 -- Distinct users can append edits to different objects; same-object stale edits conflict.
 SELECT set_config('request.jwt.claim.sub','10000000-0000-0000-0000-000000000001',false);
 SELECT public.strat_meet_append_operation_v2(
