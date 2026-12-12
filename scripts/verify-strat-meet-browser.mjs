@@ -83,9 +83,9 @@ try {
   assert.equal(await desktop.locator(".strat-map-stage").getAttribute("style"),fitWheelStyle,"At 1x zoom, ordinary wheel must not move the map.");
   const zoomAnchor={x:wheelPoint.x+36,y:wheelPoint.y-24};
   const mapPointAtAnchor=()=>desktop.evaluate(({x,y})=>{
-    const stage=document.querySelector(".strat-map-stage"),viewport=document.querySelector(".strat-map-viewport");
-    const matrix=new DOMMatrixReadOnly(getComputedStyle(stage).transform),bounds=viewport.getBoundingClientRect();
-    return {x:(x-bounds.left-bounds.width/2-matrix.e)/matrix.a,y:(y-bounds.top-bounds.height/2-matrix.f)/matrix.a};
+    const stage=document.querySelector(".strat-map-stage"),bounds=stage.getBoundingClientRect();
+    const matrix=new DOMMatrixReadOnly(getComputedStyle(stage).transform);
+    return {x:(x-bounds.left-bounds.width/2)/matrix.a,y:(y-bounds.top-bounds.height/2)/matrix.a};
   },zoomAnchor);
   const anchorBefore=await mapPointAtAnchor();
   await desktop.keyboard.down("Control");
@@ -96,7 +96,7 @@ try {
   const wheelZoom = Number((await desktop.locator(".strat-canvas-toolbar strong").textContent()).replace("%", "")) / 100;
   assert.ok(wheelZoom > 1.2, "Ctrl+wheel must zoom smoothly beyond the button's first step.");
   const anchorAfter=await mapPointAtAnchor();
-  assert.ok(Math.abs(anchorAfter.x-anchorBefore.x)<1.5&&Math.abs(anchorAfter.y-anchorBefore.y)<1.5,"Ctrl+wheel zoom must preserve the map point under the pointer.");
+  assert.ok(Math.abs(anchorAfter.x-anchorBefore.x)<1.5&&Math.abs(anchorAfter.y-anchorBefore.y)<1.5,"Ctrl+wheel zoom must preserve the map point under the pointer. Before: "+JSON.stringify(anchorBefore)+" after: "+JSON.stringify(anchorAfter));
   await desktop.locator(".strat-canvas-toolbar button").filter({ hasText: "Fit" }).click();
 
   // Crosshair-only movement is presence traffic, never a camera gesture.
