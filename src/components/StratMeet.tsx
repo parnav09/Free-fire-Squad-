@@ -8,7 +8,7 @@ import { normalizeStratMeetPointer, type StratMeetEphemeralDraft, type StratMeet
 import { TACTICAL_LEGEND_DEFAULTS, detectZoneOverlaps, duplicateTacticalObjects, eraseStrokeAlongPath, findTopmostHit, reconcileHistorySnapshot, focusCameraForRegion, interpolateFocusCamera, focusCameraOffset, insertPolygonVertex, removePolygonVertex, simplifyStrokePoints, validatePolygonGeometry, type TacticalLegendItem, type TacticalObject, type TacticalPoint } from "../lib/strat-meet/advanced-engine";
 import { recordStratMeetMetric } from "../lib/strat-meet/performance";
 import { getStratMeetParticipantHueMap } from "../lib/strat-meet/ephemeral";
-import { classifyStratMeetPointerInput, createStratMeetPinchBaseline, getStratMeetWheelZoomFactor, normalizeStratMeetWheelDelta } from "../lib/strat-meet/camera-gestures";
+import { classifyStratMeetPointerInput, createStratMeetFrameCoalescer, createStratMeetPinchBaseline, getStratMeetWheelZoomFactor, normalizeStratMeetWheelDelta } from "../lib/strat-meet/camera-gestures";
 import { canStartStratMeetFocusMarker, getStratMeetFocusCoachStorageKey, hasStratMeetFocusLongPressElapsed, normalizeStratMeetFocusPoint, shouldCancelStratMeetFocusPress, shouldShowStratMeetFocusCoach, STRAT_MEET_FOCUS_COACH_AUTO_DISMISS_MS, STRAT_MEET_FOCUS_LONG_PRESS_MS, type FocusMarkerPress } from "../lib/strat-meet/focus-marker";
 
 type Tool = "select" | "pan" | "pin" | "player" | "text" | "route" | "draw" | "highlighter" | "brush" | "arrow" | "shape" | "zone" | "marker" | "image" | "eraser";
@@ -410,16 +410,14 @@ export default function StratMeet({ teamId, userId, members, canEdit, isOwner, a
   const touchTapRef = useRef<{ pointerId: number; x: number; y: number } | null>(null);
   const spacePanRef = useRef(false);
   const pointerInsideViewportRef=useRef(false);
-  const cameraPaintFrameRef=useRef<number|undefined>(undefined);
-  const scheduleCameraPaint=useCallback(()=>{
-    if(cameraPaintFrameRef.current!==undefined)return;
-    cameraPaintFrameRef.current=window.requestAnimationFrame(()=>{
-      cameraPaintFrameRef.current=undefined;
-      const latest=cameraStateRef.current;
-      setZoom(latest.zoom);setOffset(latest.offset);
-    });
-  },[]);
-  useEffect(()=>()=>{if(cameraPaintFrameRef.current!==undefined){window.cancelAnimationFrame(cameraPaintFrameRef.current);cameraPaintFrameRef.current=undefined;}},[map?.id,screen]);
+  const cameraPaintSchedulerRef=useRef<ReturnType<typeof createStratMeetFrameCoalescer>|null>(null);
+  if(!cameraPaintSchedulerRef.current)cameraPaintSchedulerRef.current=createStratMeetFrameCoalescer(
+    callback=>window.requestAnimationFrame(callback),
+    frameId=>window.cancelAnimationFrame(frameId),
+    ()=>{const latest=cameraStateRef.current;setZoom(latest.zoom);setOffset(latest.offset);},
+  );
+  const scheduleCameraPaint=useCallback(()=>cameraPaintSchedulerRef.current?.schedule(),[]);
+  useEffect(()=>()=>cameraPaintSchedulerRef.current?.cancel(),[map?.id,screen]);
   const clearPointerTracking=(pointerId:number)=>{
     pointersRef.current.delete(pointerId);
     if(touchTapRef.current?.pointerId===pointerId)touchTapRef.current=null;
