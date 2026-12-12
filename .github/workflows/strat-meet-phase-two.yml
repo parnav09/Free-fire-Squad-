@@ -108,6 +108,7 @@ jobs:
           npm run test:strat-meet-advanced
           npm run test:strat-meet-operations
           npm run test:strat-meet-operation-projection
+          npm run test:strat-meet-section-seven
           npm run test:strat-meet-performance
       - name: Production bundle
         run: npx vite build
