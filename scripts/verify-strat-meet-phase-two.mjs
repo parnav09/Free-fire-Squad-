@@ -301,7 +301,7 @@ test("Session 1 Tool Access refreshes every connected controller and revalidates
   assert.match(live, /message\.includes\("board_edit_not_authorized"\)\|\|message\.includes\("meeting_not_active"\)/);
   assert.match(live, /boardEditAllowedRef\.current=false;setBoardEditAllowed\(false\);\s*const localAnnotations=annotationsRef\.current/);
   assert.match(live, /if\(!allowed\|\|disposed\)return;\s*await sync\(\);\s*if\(boardEditAllowedRef\.current&&!operationConflictRef\.current\)await drain\(\)/);
-  assert.match(live, /if\(status!=="online"\)\{\s*\+\+permissionRefreshSequenceRef\.current;\s*boardEditAllowedRef\.current=false/);
+  assert.match(live, /const previouslyAuthorized=boardEditAllowedRef\.current;\s*const canKeepOfflineDraft=previouslyAuthorized&&hydratedOnce;\s*setOfflineDraftAllowed\(canKeepOfflineDraft\);\s*\+\+permissionRefreshSequenceRef\.current;\s*boardEditAllowedRef\.current=false/);
   assert.doesNotMatch(live, /Promise\.all\(\[refreshOwnBoardPermission\(\),refreshControllerToolAccess\(\)\]\)/);
   assert.match(live, /if\(event\.user_id===userId\)void refreshOwnBoardPermission\(\)/);
   assert.match(live, /void refreshControllerToolAccess\(\)\.catch/);
@@ -325,10 +325,10 @@ test("Session 1 Tool Access refreshes every connected controller and revalidates
   assert.match(live, /preserveRecoveryCopy\(localAnnotations,true\)/);
   assert.match(live, /Unsent local edits · saved for recovery, not synced/);
   assert.match(live, /preserveRecoveryCopy\(localAnnotations,true\)/);
-  assert.match(live, /savedRecovery\?\.requiresManualRecovery===true/);
+  assert.match(live, /savedRecovery\?\.requiresManualRecovery===true/);\n  assert.match(live, /connection!==\"online\"&&offlineDraftAllowed/);\n  assert.match(live, /requiresManualRecovery:connection!==\"online\"/);\n  assert.match(live, /Offline edits are preserved for recovery\. Review and rebase them deliberately/);\n  assert.match(live, /const previouslyAuthorized=boardEditAllowedRef\.current/);
   assert.match(live, /requiresManualRecovery:false/);
   assert.match(live, /operationConflict&&\(pendingOperationCount>0\|\|!!queuedSnapshotRef\.current\)/);
-  assert.match(boardToolAccess, /\[tool,map\?\.id,screen,canEditCanvas,cancelPointerGestures\]/);
+  assert.match(boardToolAccess, /\[tool,map\?\.id,screen,canEditCanvas,cancelPointerGestures\]/);\n  const boardDrag=await read("../src/components/StratMeet.tsx");\n  assert.match(boardDrag, /anchorId:string/);\n  assert.match(boardDrag, /anchorId:id,startClientX:event\.clientX/);\n  assert.match(boardDrag, /find\(item=>item\.id===activeDrag\.anchorId\)/);
   assert.match(live, /unsynced local edits · not on shared board/);
   assert.match(live, /Unsent local edits · saved for recovery, not synced/);
   assert.doesNotMatch(live, /if\(session&&!canEditBoard\)\{queuedSnapshotRef\.current=null/);
