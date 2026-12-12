@@ -298,8 +298,14 @@ try {
   const waitForCameraChange=async(previous,message)=>desktop.waitForFunction(value=>document.querySelector(".strat-map-stage")?.getAttribute("style")!==value,previous,{timeout:3000}).catch(()=>{throw new Error(message);});
   const beforeMiddlePan=await lifecycleStage.getAttribute("style");
   const firstPanDelta=await lifecycleStage.evaluate(node=>{
-    const matrix=new DOMMatrixReadOnly(getComputedStyle(node).transform);
-    return {x:matrix.e>0?-38:38,y:matrix.f>0?-24:24};
+    const viewport=node.parentElement,matrix=new DOMMatrixReadOnly(getComputedStyle(node).transform);
+    const stageRect=node.getBoundingClientRect(),viewportRect=viewport.getBoundingClientRect();
+    const scaledWidth=node.clientWidth*matrix.a,scaledHeight=node.clientHeight*matrix.a;
+    const travelX=scaledWidth<viewport.clientWidth&&matrix.a>1.001?(viewport.clientWidth-scaledWidth)/2:Math.max(0,(scaledWidth-viewport.clientWidth)/2);
+    const travelY=scaledHeight<viewport.clientHeight&&matrix.a>1.001?(viewport.clientHeight-scaledHeight)/2:Math.max(0,(scaledHeight-viewport.clientHeight)/2);
+    const centerX=stageRect.left-matrix.e+node.clientWidth*matrix.a/2-(viewportRect.left+viewport.clientWidth/2);
+    const centerY=stageRect.top-matrix.f+node.clientHeight*matrix.a/2-(viewportRect.top+viewport.clientHeight/2);
+    return {x:matrix.e>=-centerX?-38:38,y:matrix.f>=-centerY?-24:24,travelX,travelY};
   });
   const firstPanEnd={x:lifecycleOrigin.x+firstPanDelta.x,y:lifecycleOrigin.y+firstPanDelta.y};
   await dispatchStagePointer("pointerdown",801,lifecycleOrigin);
@@ -310,8 +316,11 @@ try {
   await dispatchStagePointer("pointermove",801,{x:firstPanEnd.x+180,y:firstPanEnd.y+120});
   assert.equal(await lifecycleStage.getAttribute("style"),afterPanCancel,"A cancelled pointer must not continue moving the camera.");
   const reuseDelta=await lifecycleStage.evaluate(node=>{
-    const matrix=new DOMMatrixReadOnly(getComputedStyle(node).transform);
-    return {x:matrix.e>0?-30:30,y:matrix.f>0?-18:18};
+    const viewport=node.parentElement,matrix=new DOMMatrixReadOnly(getComputedStyle(node).transform);
+    const stageRect=node.getBoundingClientRect(),viewportRect=viewport.getBoundingClientRect();
+    const centerX=stageRect.left-matrix.e+node.clientWidth*matrix.a/2-(viewportRect.left+viewport.clientWidth/2);
+    const centerY=stageRect.top-matrix.f+node.clientHeight*matrix.a/2-(viewportRect.top+viewport.clientHeight/2);
+    return {x:matrix.e>=-centerX?-30:30,y:matrix.f>=-centerY?-18:18};
   });
   const reuseStart={x:lifecycleOrigin.x+8,y:lifecycleOrigin.y+8};
   const reuseEnd={x:reuseStart.x+reuseDelta.x,y:reuseStart.y+reuseDelta.y};
