@@ -257,7 +257,10 @@ test("Android focus marker uses a 450ms long press, normalized map coordinates a
   assert.equal(hasStratMeetFocusLongPressElapsed(100,549),false);
   assert.equal(hasStratMeetFocusLongPressElapsed(100,550),true);
   assert.deepEqual(normalizeStratMeetFocusPoint(200,100,{left:100,top:50,width:200,height:100}),{x:.5,y:.5});
-  assert.deepEqual(normalizeStratMeetFocusPoint(50,25,{left:100,top:50,width:200,height:100}),{x:0,y:0});
+  assert.equal(normalizeStratMeetFocusPoint(50,25,{left:100,top:50,width:200,height:100}),null,"out-of-bounds points must be rejected, not clamped");
+  assert.equal(normalizeStratMeetFocusPoint(301,100,{left:100,top:50,width:200,height:100}),null);
+  assert.equal(normalizeStratMeetFocusPoint(200,151,{left:100,top:50,width:200,height:100}),null);
+  assert.deepEqual(normalizeStratMeetFocusPoint(430,280,{left:30,top:50,width:800,height:460}),{x:.5,y:.5},"normalized map points remain stable across different viewport bounds");
   assert.equal(normalizeStratMeetFocusPoint(100,50,{left:0,top:0,width:0,height:100}),null);
   const press={pointerId:7,x:100,y:100,mapX:.5,mapY:.5,startedAt:0};
   assert.equal(shouldCancelStratMeetFocusPress(press,7,110,100),false);
@@ -286,6 +289,10 @@ test("focus gesture lifecycle cancels pending presses on tool changes, orientati
   assert.match(boardFocusLifecycle,/publishFocusMarker\(pending\)/);
   assert.match(boardFocusLifecycle,/dismissFocusCoachMark\("presented"\)/);
   assert.match(boardFocusLifecycle,/STRAT_MEET_FOCUS_COACH_AUTO_DISMISS_MS/);
+  assert.match(boardFocusLifecycle,/focusCoachGenerationRef/);
+  assert.match(boardFocusLifecycle,/focusCoachGenerationRef\.current!==generation\|\|focusCoachKeyRef\.current!==key/);
+  assert.match(boardFocusLifecycle,/matchMedia\("\(pointer: coarse\)"\)/);
+  assert.doesNotMatch(boardFocusLifecycle,/maxTouchPoints/);
   const css=await read("../src/components/StratMeet.css");
   assert.match(css,/safe-area-inset-top/);
   assert.match(css,/strat-focus-coach\{pointer-events:none/);
