@@ -219,6 +219,53 @@ if [[ "$GRANTED_MULTI_EDIT" != "2:2" ]]; then
   echo "Owner and granted player could not commit concurrently: $GRANTED_MULTI_EDIT" >&2
   exit 1
 fi
+
+# Checkpoint creation and a concurrent append serialize on the same meeting lock.
+# The append must land after the checkpoint boundary and remain in the journal.
+checkpoint_with_delay() {
+  psql "$DATABASE_URL" -Xq -v ON_ERROR_STOP=1 <<SQL
+BEGIN;
+SET ROLE authenticated;
+SELECT set_config('request.jwt.claim.sub','$OWNER',false);
+SELECT public.strat_meet_checkpoint_board(
+ '$SESSION',
+ (SELECT jsonb_agg(payload ORDER BY operation_sequence)
+  FROM public.strat_meet_operations
+  WHERE session_id='$SESSION' AND board_generation=1 AND operation_sequence<=7
+    AND operation_type='create'),
+  7, 1,
+  (SELECT jsonb_object_agg(object_id,object_revision)
+   FROM (SELECT object_id,max(object_revision) AS object_revision
+         FROM public.strat_meet_operations
+         WHERE session_id='$SESSION' AND board_generation=1 AND operation_sequence<=7
+         GROUP BY object_id) revisions)
+);
+SELECT pg_sleep(0.5);
+COMMIT;
+SQL
+}
+append_during_checkpoint() {
+  sleep 0.1
+  psql "$DATABASE_URL" -XqAt -v ON_ERROR_STOP=1 <<SQL
+SET ROLE authenticated;
+SELECT set_config('request.jwt.claim.sub','$OWNER',false);
+SELECT public.strat_meet_append_operation_v2(
+ '$SESSION','31000000-0000-0000-0000-000000000011','$CLIENT_A',
+ 7,1,0,'create','after-checkpoint',
+ jsonb_build_object('id','after-checkpoint','kind','pin','x',0.9,'y',0.9,'label','after checkpoint')
+);
+SQL
+}
+checkpoint_with_delay >"$tmpdir/checkpoint.out" 2>&1 & checkpoint_pid=$!
+append_during_checkpoint >"$tmpdir/append-after-checkpoint.out" 2>&1 & append_checkpoint_pid=$!
+wait "$checkpoint_pid"
+wait "$append_checkpoint_pid"
+CHECKPOINT_BOUNDARY="$(psql "$DATABASE_URL" -XqAt -v ON_ERROR_STOP=1 -c "SELECT checkpoint_operation_sequence||':'||operation_sequence_number||':'||jsonb_array_length(operation_checkpoint_snapshot)||':'||(SELECT count(*) FROM public.strat_meet_operations o WHERE o.session_id=l.session_id AND o.operation_sequence>l.checkpoint_operation_sequence) FROM public.strat_meet_live_state l WHERE session_id='$SESSION';")"
+if [[ "$CHECKPOINT_BOUNDARY" != "7:8:7:1" ]]; then
+  echo "Concurrent append was lost or incorrectly folded into the checkpoint boundary: $CHECKPOINT_BOUNDARY" >&2
+  cat "$tmpdir/checkpoint.out" "$tmpdir/append-after-checkpoint.out" >&2
+  exit 1
+fi
 # Duplicate grant calls are safe and preserve the original grant metadata.
 GRANT_METADATA_BEFORE="$(psql "$DATABASE_URL" -XqAt -v ON_ERROR_STOP=1 -c "SELECT granted_by::text||':'||granted_at::text FROM public.strat_meet_tool_access WHERE session_id='$SESSION' AND user_id='$PLAYER';")"
 psql "$DATABASE_URL" -Xq -v ON_ERROR_STOP=1 <<SQL
