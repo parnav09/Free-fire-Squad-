@@ -323,6 +323,15 @@ export default function StratMeetLiveControls(props: Props) {
       confirmedProjectionRef.current=null;visibleProjectionRef.current=null;return;
     }
     const client=supabase,sessionId=session.id;
+    const preserveRecoveryCopy=(annotations:unknown[],requiresManualRecovery=true)=>{
+      let previous:{generation?:number;baseAnnotations?:BoardObject[];annotations?:BoardObject[]}|null=null;
+      try{const raw=window.localStorage.getItem(recoveryStorageKey);previous=raw?JSON.parse(raw):null;}catch{}
+      try{window.localStorage.setItem(recoveryStorageKey,JSON.stringify({
+        sessionId,generation:previous?.generation??boardGenerationRef.current,requiresManualRecovery,
+        baseAnnotations:Array.isArray(previous?.baseAnnotations)?previous.baseAnnotations:confirmedProjectionRef.current?.objects??[],
+        annotations,
+      }));}catch{}
+    };
     confirmedProjectionRef.current=null;visibleProjectionRef.current=null;pendingOperationsRef.current=[];setPendingOperationCount(0);
     setHydrated(false);setOperationReady(false);setReadySessionId("");operationConflictRef.current=false;setOperationConflict(false);
     let disposed=false,hydratedOnce=false,syncing=false;
@@ -426,7 +435,7 @@ export default function StratMeetLiveControls(props: Props) {
         const hasStalePending=pendingOperationsRef.current.some(item=>item.operation.board_generation!==generation);
         if(hasStalePending){
           operationConflictRef.current=true;setOperationConflict(true);setOperationReady(false);
-          try{window.localStorage.setItem(recoveryStorageKey,JSON.stringify({sessionId,generation:boardGenerationRef.current,requiresManualRecovery:true,baseAnnotations:confirmed.objects,annotations:annotationsRef.current}));}catch{}
+          preserveRecoveryCopy(annotationsRef.current,true);
           setNotice("Board generation changed. Old-generation edits remain in local recovery and were not applied. Manual recovery is required before editing.");
         }
         confirmedProjectionRef.current=confirmed;boardGenerationRef.current=generation;checkpointSequenceRef.current=checkpoint;
@@ -434,7 +443,7 @@ export default function StratMeetLiveControls(props: Props) {
         lastRemoteRef.current=JSON.stringify(confirmed.objects);
         rebuild();setPendingOperationCount(pendingOperationsRef.current.length);
         try{writePendingOperationQueue(window.localStorage,operationStorageKey,pendingOperationsRef.current);}catch{setNotice("Pending edits remain in memory; device storage is unavailable.");}
-        if(pendingOperationsRef.current.length===0){try{window.localStorage.removeItem(recoveryStorageKey);}catch{}}
+        if(pendingOperationsRef.current.length===0){try{const raw=window.localStorage.getItem(recoveryStorageKey);const saved=raw?JSON.parse(raw):null;if(saved?.requiresManualRecovery!==true)window.localStorage.removeItem(recoveryStorageKey);}catch{}}
         if(metadata.camera&&(Number(metadata.camera_sequence_number)||0)>=cameraSequenceRef.current){
           cameraSequenceRef.current=Number(metadata.camera_sequence_number)||0;lastRemoteCameraRef.current=JSON.stringify(metadata.camera);onCameraChange(metadata.camera);
         }
@@ -510,11 +519,7 @@ export default function StratMeetLiveControls(props: Props) {
                 boardEditAllowedRef.current=false;setBoardEditAllowed(false);
                 const localAnnotations=annotationsRef.current;
                 queuedSnapshotRef.current=localAnnotations;
-                try{window.localStorage.setItem(recoveryStorageKey,JSON.stringify({
-                  sessionId,generation:boardGenerationRef.current,requiresManualRecovery:true,
-                  baseAnnotations:confirmedProjectionRef.current?.objects??[],
-                  annotations:localAnnotations,
-                }));}catch{}
+                preserveRecoveryCopy(localAnnotations,true);
                 setNotice("Board permission changed before sync completed. Editing is now read-only; unsent local work is preserved for recovery.");
               }else{
                 setNotice("An edit needs conflict recovery. Your local operations remain queued; editing is paused. You can safely rebase non-conflicting changes.");
@@ -593,11 +598,7 @@ export default function StratMeetLiveControls(props: Props) {
         const hasLocalWork=pendingOperationsRef.current.length>0||!!queuedSnapshotRef.current||hasChangedSnapshot;
         if(hasLocalWork){
           queuedSnapshotRef.current=localAnnotations;
-          try{window.localStorage.setItem(recoveryStorageKey,JSON.stringify({
-            sessionId,generation:boardGenerationRef.current,requiresManualRecovery:true,
-            baseAnnotations:confirmedObjects??[],
-            annotations:localAnnotations,
-          }));}catch{}
+          preserveRecoveryCopy(localAnnotations,true);
           operationConflictRef.current=true;setOperationConflict(true);
           setNotice(wasAllowed?"Tool Access was revoked. Unsent edits are preserved locally for recovery and will not be replayed.":"Board editing is unavailable. Unsent edits are preserved locally and will not be replayed without access.");
         }else{
