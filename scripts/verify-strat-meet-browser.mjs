@@ -90,6 +90,15 @@ try {
   assert.ok(wheelZoom > 1.2, "Ctrl+wheel must zoom smoothly beyond the button's first step.");
   await desktop.locator(".strat-canvas-toolbar button").filter({ hasText: "Fit" }).click();
 
+  // Crosshair-only movement is presence traffic, never a camera gesture.
+  const cursorStage = desktop.locator(".strat-map-stage");
+  const cursorBounds = await cursorStage.boundingBox();
+  assert.ok(cursorBounds);
+  const beforeCursorOnly = await cursorStage.getAttribute("style");
+  await desktop.mouse.move(cursorBounds.x + cursorBounds.width * .25, cursorBounds.y + cursorBounds.height * .25, { steps: 4 });
+  await desktop.mouse.move(cursorBounds.x + cursorBounds.width * .75, cursorBounds.y + cursorBounds.height * .7, { steps: 5 });
+  assert.equal(await cursorStage.getAttribute("style"), beforeCursorOnly, "Crosshair movement must never pan or zoom the map.");
+
   // A third pointer entering/leaving a live pinch must rebase the surviving pair.
   // Without rebasing, the old pair's distance/centroid can cause a sudden zoom jump.
   const pinchRecovery = await desktop.locator(".strat-map-stage").evaluate((stage) => {
