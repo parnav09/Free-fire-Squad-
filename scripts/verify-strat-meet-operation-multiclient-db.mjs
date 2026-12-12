@@ -1,0 +1,99 @@
+import assert from "node:assert/strict";
+import { execFileSync } from "node:child_process";
+import { randomUUID } from "node:crypto";
+import { chromium } from "playwright";
+
+const databaseUrl=process.env.DATABASE_URL;
+if(!databaseUrl)throw new Error("DATABASE_URL is required for PostgreSQL-backed multi-client verification.");
+const psql=(sql)=>execFileSync("psql",[databaseUrl,"-XqAt","-v","ON_ERROR_STOP=1","-c",sql],{encoding:"utf8"}).trim();
+const quote=value=>"'"+String(value).replaceAll("'","''")+"'";
+const owner=randomUUID(),igl=randomUUID(),team=randomUUID(),clientA=randomUUID(),clientB=randomUUID();
+const sessionName="section-seven-"+randomUUID().slice(0,8);
+const baseUrl="http://127.0.0.1:5173/tests/strat-meet-smoke.html";
+const runAs=(actor,sql)=>psql(`SET ROLE authenticated; SELECT set_config('request.jwt.claim.sub',${quote(actor)},false); ${sql}`);
+const rpcAppend=(actor,op)=>JSON.parse(runAs(actor,`SELECT public.strat_meet_append_operation_v2(${quote(op.session_id)},${quote(op.op_id)},${quote(op.client_id)},${op.client_sequence},${op.board_generation},${op.base_revision},${quote(op.operation_type)},${quote(op.object_id)},${quote(JSON.stringify(op.payload))}::jsonb);`));
+const readJournal=(actor,session)=>JSON.parse(runAs(actor,`SELECT COALESCE(jsonb_agg(to_jsonb(o) ORDER BY operation_sequence),'[]'::jsonb) FROM public.strat_meet_operations o WHERE session_id=${quote(session)};`));
+const mkOp=(session,actor,client,sequence,generation,revision,type,object,payload)=>({session_id:session,op_id:randomUUID(),actor_id:actor,client_id:client,client_sequence:sequence,board_generation:generation,base_revision:revision,operation_type:type,object_id:object,payload});
+psql(`INSERT INTO auth.users(id) VALUES (${quote(owner)}),(${quote(igl)}) ON CONFLICT(id) DO NOTHING;
+INSERT INTO public.teams(id,owner_id) VALUES (${quote(team)},${quote(owner)});
+INSERT INTO public.team_members(team_id,user_id,status,display_name,player_number)
+VALUES (${quote(team)},${quote(igl)},'active','Section Seven IGL',4);
+INSERT INTO public.team_settings(team_id,setting_key,setting_value)
+VALUES (${quote(team)},'igl_user_id',to_jsonb(${quote(igl)}::text));`);
+const session=runAs(owner,`SELECT (public.strat_meet_create_session(${quote(team)},'bermuda')).id;`).split("\n").at(-1);
+assert.match(session,/^[0-9a-f-]{36}$/,"A real server-backed meeting must be created.");
+const browser=await chromium.launch({headless:true});
+let contextA,contextB,pageA,pageB;
+try{
+  const seedA=mkOp(session,owner,clientA,1,1,0,"create","db-pin-a",{id:"db-pin-a",kind:"pin",x:.2,y:.2,label:"A"});
+  const seedB=mkOp(session,owner,clientA,2,1,0,"create","db-pin-b",{id:"db-pin-b",kind:"pin",x:.7,y:.7,label:"B"});
+  assert.equal(rpcAppend(owner,seedA).accepted,true);
+  assert.equal(rpcAppend(owner,seedB).accepted,true);
+  contextA=await browser.newContext();contextB=await browser.newContext();
+  pageA=await contextA.newPage();pageB=await contextB.newPage();
+  await Promise.all([pageA.goto(baseUrl),pageB.goto(baseUrl)]);
+  await Promise.all([
+    pageA.evaluate(()=>localStorage.setItem("section-seven-device","A")),
+    pageB.evaluate(()=>localStorage.setItem("section-seven-device","B"))
+  ]);
+  await pageA.exposeFunction("appendToPostgres",op=>rpcAppend(owner,op));
+  await pageB.exposeFunction("appendToPostgres",op=>rpcAppend(igl,op));
+  await pageA.exposeFunction("readPostgresJournal",()=>readJournal(owner,session));
+  await pageB.exposeFunction("readPostgresJournal",()=>readJournal(igl,session));
+  const [localA,localB]=await Promise.all([pageA.evaluate(()=>localStorage.getItem("section-seven-device")),pageB.evaluate(()=>localStorage.getItem("section-seven-device"))]);
+  assert.equal(localA,"A");assert.equal(localB,"B","Browser contexts must have independent persistent storage.");
+
+  // Independent objects are committed by two browser clients into the same PostgreSQL journal.
+  const opA=mkOp(session,owner,clientA,3,1,1,"update","db-pin-a",{label:"Edited by browser A"});
+  const opB=mkOp(session,igl,clientB,1,1,1,"update","db-pin-b",{label:"Edited by browser B"});
+  const [ackA,ackB]=await Promise.all([
+    pageA.evaluate(op=>window.appendToPostgres(op),opA),
+    pageB.evaluate(op=>window.appendToPostgres(op),opB)
+  ]);
+  assert.equal(ackA.accepted,true);assert.equal(ackB.accepted,true);
+  assert.notEqual(ackA.operation_sequence,ackB.operation_sequence);
+  const [journalA,journalB]=await Promise.all([pageA.evaluate(()=>window.readPostgresJournal()),pageB.evaluate(()=>window.readPostgresJournal())]);
+  assert.deepEqual(journalA.map(x=>x.op_id).sort(),journalB.map(x=>x.op_id).sort());
+  assert.ok(journalA.some(x=>x.op_id===opA.op_id)&&journalA.some(x=>x.op_id===opB.op_id));
+
+  // Same-object stale writers: one server transaction wins; the other retains a conflict.
+  const sameA=mkOp(session,owner,clientA,4,1,2,"update","db-pin-a",{label:"Same object A"});
+  const sameB=mkOp(session,igl,clientB,2,1,2,"update","db-pin-a",{label:"Same object B"});
+  const sameResults=await Promise.allSettled([
+    pageA.evaluate(op=>window.appendToPostgres(op),sameA),
+    pageB.evaluate(op=>window.appendToPostgres(op),sameB)
+  ]);
+  assert.equal(sameResults.filter(x=>x.status==="fulfilled").length,1);
+  assert.equal(sameResults.filter(x=>x.status==="rejected").length,1,"Database revision lock must reject one stale same-object write.");
+
+  // Simulate a committed write whose acknowledgement is lost, then retry its stable op_id.
+  const latest=readJournal(owner,session).filter(x=>x.object_id==="db-pin-b").at(-1);
+  const lostAck=mkOp(session,owner,clientA,5,1,Number(latest.object_revision),"update","db-pin-b",{label:"Committed before lost ack"});
+  const committed=pageA.evaluate(op=>window.appendToPostgres(op),lostAck);
+  const firstAck=await committed;
+  assert.equal(firstAck.accepted,true);
+  const retry=await pageA.evaluate(op=>window.appendToPostgres(op),lostAck);
+  assert.equal(retry.duplicate,true);
+  assert.equal(retry.operation_sequence,firstAck.operation_sequence);
+  assert.equal(readJournal(owner,session).filter(x=>x.op_id===lostAck.op_id).length,1);
+
+  // Both clients keep local recovery data. Owner Clear advances the server epoch atomically.
+  const oldGenerationOp=mkOp(session,igl,clientB,3,1,0,"create","offline-old-epoch",{id:"offline-old-epoch",kind:"pin"});
+  await pageB.evaluate(op=>localStorage.setItem("section-seven-recovery",JSON.stringify([op])),oldGenerationOp);
+  const clear=JSON.parse(runAs(owner,`SELECT public.strat_meet_clear_board(${quote(session)},'bermuda',1);`));
+  assert.equal(Number(clear.board_generation),2);
+  await assert.rejects(pageB.evaluate(op=>window.appendToPostgres(op),oldGenerationOp),/board_generation_conflict/);
+  assert.equal(await pageB.evaluate(()=>JSON.parse(localStorage.getItem("section-seven-recovery")).length),1,
+    "A stale operation is rejected without deleting its local recovery copy.");
+  const afterClear=readJournal(owner,session);
+  assert.equal(afterClear.length,0,"Atomic clear must leave the shared operation journal empty.");
+  const state=JSON.parse(runAs(owner,`SELECT to_jsonb(s) FROM public.strat_meet_live_state s WHERE session_id=${quote(session)};`));
+  assert.equal(Number(state.board_generation),2);
+  assert.deepEqual(state.snapshot,[]);
+
+  console.log("PASS: two independent Playwright contexts used real PostgreSQL RPCs/journal; concurrent distinct/same-object writes, idempotent lost-ack retry, atomic Owner Clear, stale-generation rejection and local recovery preservation verified.");
+}finally{
+  await contextA?.close();await contextB?.close();await browser.close();
+  psql(`DELETE FROM public.teams WHERE id=${quote(team)};`);
+  psql(`DELETE FROM auth.users WHERE id IN (${quote(owner)},${quote(igl)});`);
+}
