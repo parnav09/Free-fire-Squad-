@@ -216,6 +216,7 @@ try {
   assert.equal(capturePointerIds.length,2,"The active pinch must expose both browser pointer IDs.");
   const beforePinchCaptureLoss=await pinchStage.evaluate(node=>{const m=new DOMMatrixReadOnly(getComputedStyle(node).transform);return{x:m.e,y:m.f,zoom:m.a};});
   await pinchStage.evaluate((node,pointerId)=>node.dispatchEvent(new PointerEvent("lostpointercapture",{bubbles:true,cancelable:false,pointerId,pointerType:"touch",button:0,buttons:0})),capturePointerIds[0]);
+  await pinchSession.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [touch(61,pinchCenterX-78)] });
   await pinchSession.send("Input.dispatchTouchEvent", { type: "touchMove", touchPoints: [touch(62,pinchCenterX+98)] });
   await desktop.waitForFunction(({x,y})=>{
     const node=document.querySelector(".strat-map-stage"),m=new DOMMatrixReadOnly(getComputedStyle(node).transform);
