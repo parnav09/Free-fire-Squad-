@@ -306,7 +306,7 @@ export default function StratMeet({ teamId, userId, members, canEdit, isOwner, a
   const [focusCoachMarkVisible,setFocusCoachMarkVisible]=useState(false);
   const focusCoachKeyRef=useRef("");
   const focusCoachTimerRef=useRef<number|undefined>(undefined);
-  const focusCoachShownRef=useRef(false);
+  const focusCoachShownKeyRef=useRef("");
   const focusCoachGenerationRef=useRef(0);
   const focusPressTimerRef=useRef<number|undefined>(undefined);
   const focusPressStartRef=useRef<FocusMarkerPress|null>(null);
@@ -342,12 +342,12 @@ export default function StratMeet({ teamId, userId, members, canEdit, isOwner, a
     const key=getStratMeetFocusCoachStorageKey(userId);
     let storedValue:string|null=null;
     try{storedValue=window.localStorage.getItem(key);}catch{}
-    if(!shouldShowStratMeetFocusCoach({liveMeetingActive,canEditBoard:canEditLiveBoard,coarsePointer,storedValue})||focusCoachShownRef.current){
+    if(!shouldShowStratMeetFocusCoach({liveMeetingActive,canEditBoard:canEditLiveBoard,coarsePointer,storedValue})||focusCoachShownKeyRef.current===key){
       if(!liveMeetingActive||!canEditLiveBoard)setFocusCoachMarkVisible(false);
       return;
     }
     const generation=++focusCoachGenerationRef.current;
-    focusCoachShownRef.current=true;
+    focusCoachShownKeyRef.current=key;
     focusCoachKeyRef.current=key;
     setFocusCoachMarkVisible(true);
     focusCoachTimerRef.current=window.setTimeout(()=>{
