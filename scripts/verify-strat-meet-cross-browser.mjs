@@ -58,26 +58,33 @@ for (const [name, engine] of engines) {
     await page.waitForFunction(previous=>document.querySelector(".strat-map-stage")?.getAttribute("style")!==previous,beforeTrackpadPan);
     assert.notEqual(await camera(),beforeTrackpadPan,name+": horizontal and vertical trackpad deltas must translate the enlarged map.");
 
-    // Exercise the engine's pointer-capture loss path with a real pointer ID,
-    // then start another pan after the browser releases the original capture.
+    // Exercise native browser pointer capture and its real lostpointercapture event.
     point=await center();
-    await page.locator(".strat-map-stage").evaluate(node=>{
+    await stage.evaluate(node=>{
+      window.__stratMeetCrossBrowserPointerId=null;
+      window.__stratMeetCrossBrowserLostCapture=null;
       node.addEventListener("pointerdown",event=>{window.__stratMeetCrossBrowserPointerId=event.pointerId;},{capture:true,once:true});
+      node.addEventListener("lostpointercapture",event=>{window.__stratMeetCrossBrowserLostCapture={pointerId:event.pointerId,isTrusted:event.isTrusted};},{capture:true});
     });
     await page.mouse.move(point.x,point.y);
     await page.mouse.down({button:"middle"});
     await page.mouse.move(point.x+22,point.y+14,{steps:2});
     const capturedPointerId=await page.evaluate(()=>window.__stratMeetCrossBrowserPointerId);
     assert.equal(typeof capturedPointerId,"number",name+": browser pointer ID must be observable for capture recovery.");
-    await stage.evaluate((node,pointerId)=>node.dispatchEvent(new PointerEvent("lostpointercapture",{bubbles:true,cancelable:false,pointerId,pointerType:"mouse",button:1,buttons:0})),capturedPointerId);
+    assert.equal(await stage.evaluate((node,id)=>node.hasPointerCapture(id),capturedPointerId),true,name+": middle-button pan must establish native pointer capture.");
+    await stage.evaluate((node,id)=>node.releasePointerCapture(id),capturedPointerId);
+    await page.waitForFunction(()=>window.__stratMeetCrossBrowserLostCapture?.isTrusted===true);
+    assert.equal(await page.evaluate(()=>window.__stratMeetCrossBrowserLostCapture.pointerId),capturedPointerId,name+": native lostpointercapture must match the active pointer.");
     await page.mouse.up({button:"middle"});
     const afterLostCapture=await camera();
     point=await center();
     await page.mouse.move(point.x,point.y);
     await page.mouse.down({button:"middle"});
     await page.mouse.move(point.x-18,point.y-12,{steps:2});
+    const reusedPointerId=await page.evaluate(()=>window.__stratMeetCrossBrowserPointerId);
+    assert.equal(reusedPointerId,capturedPointerId,name+": the browser must reuse the mouse pointer ID.");
     await page.mouse.up({button:"middle"});
-    assert.notEqual(await camera(),afterLostCapture,name+": a new gesture after lost pointer capture must use a fresh baseline.");
+    assert.notEqual(await camera(),afterLostCapture,name+": a new gesture after native lost pointer capture must use a fresh baseline.");
 
     await fit.click();
     await zoomIn.click();
