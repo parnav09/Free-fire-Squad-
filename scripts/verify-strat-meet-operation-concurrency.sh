@@ -206,7 +206,7 @@ SELECT set_config('request.jwt.claim.sub','$OWNER',false);
 SELECT public.strat_meet_append_operation_v2(
  '$SESSION','31000000-0000-0000-0000-000000000010','41000000-0000-0000-0000-000000000001',
  6,1,0,'create','owner-after-grant-object',
- jsonb_build_object('id','owner-after-grant-object','kind':'pin','x':0.8,'y':0.6,'label':'owner-after-grant')
+ jsonb_build_object('id','owner-after-grant-object','kind','pin','x',0.8,'y',0.6,'label','owner-after-grant')
 );
 SQL
 }
