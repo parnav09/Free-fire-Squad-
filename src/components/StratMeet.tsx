@@ -364,7 +364,7 @@ export default function StratMeet({ teamId, userId, members, canEdit, isOwner, a
 
   const vertexDragRef=useRef<{pointerId:number;objectId:string;vertexIndex:number;before:Annotation[];moved:boolean}|null>(null);
   const transformDragRef=useRef<{pointerId:number;objectId:string;mode:"resize"|"rotate";before:Annotation[];startItem:Annotation;startDistance:number;startAngle:number;moved:boolean}|null>(null);
-  const dragRef = useRef<{ pointerId:number; startClientX:number; startClientY:number; ids:string[]; before:Annotation[]; startItems:Annotation[]; moved:boolean } | null>(null);
+  const dragRef = useRef<{ pointerId:number; anchorId:string; startClientX:number; startClientY:number; ids:string[]; before:Annotation[]; startItems:Annotation[]; moved:boolean } | null>(null);
   const clipboardRef = useRef<Annotation[]>([]);
   const panRef = useRef<{ pointerId: number; x: number; y: number; offsetX: number; offsetY: number } | null>(null);
   const pointersRef = useRef(new Map<number, { x: number; y: number }>());
@@ -1121,7 +1121,7 @@ export default function StratMeet({ teamId, userId, members, canEdit, isOwner, a
     if(!canEditCanvas||!ids.includes(id))return;
     const startItems = annotations.filter((item)=>ids.includes(item.id)&&!item.locked);
     if (!startItems.some((item)=>item.id===id)) {setStatus("Object selected · unlock it before moving.");return;}
-    dragRef.current = { pointerId:event.pointerId,startClientX:event.clientX,startClientY:event.clientY,ids:startItems.map((item)=>item.id),before:annotations,startItems,moved:false };
+    dragRef.current = { pointerId:event.pointerId,anchorId:id,startClientX:event.clientX,startClientY:event.clientY,ids:startItems.map((item)=>item.id),before:annotations,startItems,moved:false };
     setBoardGestureActive(true);
     setDrag({id,pointerId:event.pointerId});
   };
@@ -1135,7 +1135,7 @@ export default function StratMeet({ teamId, userId, members, canEdit, isOwner, a
     if (!activeDrag.moved && Math.hypot(pixelDx,pixelDy) < 3) return;
     const rawDx = pixelDx / bounds.width;
     const rawDy = pixelDy / bounds.height;
-    const previewItem=activeDrag.startItems.find(item=>item.id===_id)??activeDrag.startItems[0];
+    const previewItem=activeDrag.startItems.find(item=>item.id===activeDrag.anchorId)??activeDrag.startItems[0];
     const snapAxis=(value:number)=>{const grid=0.02,nearest=Math.round(value/grid)*grid;return Math.abs(nearest-value)<=0.006?nearest:value;};
     const dx=snapToGrid&&previewItem?snapAxis(previewItem.x+rawDx)-previewItem.x:rawDx;
     const dy=snapToGrid&&previewItem?snapAxis(previewItem.y+rawDy)-previewItem.y:rawDy;
