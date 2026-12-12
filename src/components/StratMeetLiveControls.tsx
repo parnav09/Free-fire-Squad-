@@ -808,7 +808,7 @@ export default function StratMeetLiveControls(props: Props) {
       }
       const legacyQueue=readPendingOperationQueue(window.localStorage,legacyOperationStorageKey);
       const queueRecoveryBackups=[operationStorageKey,legacyOperationStorageKey].flatMap(key=>
-        [key+":corrupt",key+":invalid"].filter(backupKey=>!!window.localStorage.getItem(backupKey)));
+        [key+":corrupt",key+":invalid",key+":overflow",key+":needs-manual-recovery",key+":last-known-good:corrupt"].filter(backupKey=>!!window.localStorage.getItem(backupKey)));
       hasUnparsedPendingRecovery=queueRecoveryBackups.length>0;
       if(hasUnparsedPendingRecovery){
         operationConflictRef.current=true;setOperationConflict(true);setOperationReady(false);
