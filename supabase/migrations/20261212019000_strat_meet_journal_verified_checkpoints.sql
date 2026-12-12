@@ -61,8 +61,35 @@ begin
     raise exception 'board_generation_conflict' using errcode='40001';
   end if;
 
-  -- Exact retries are safe; a retry cannot replace a checkpoint at the same sequence.
+  -- A legacy snapshot may be adopted exactly once before journal mode begins.
+  -- It must equal the server's current legacy snapshot; the client cannot choose
+  -- a different baseline even though the operation sequence is still zero.
   if p_operation_sequence=v_state.checkpoint_operation_sequence then
+    if v_state.checkpoint_operation_sequence=0
+       and v_state.operation_sequence_number=0
+       and v_state.sequence_number>v_state.checkpoint_snapshot_sequence_number then
+      v_snapshot:=v_state.snapshot;
+      v_revisions:=v_state.object_revisions;
+      for v_item in select value from jsonb_array_elements(v_snapshot)
+      loop
+        if jsonb_typeof(v_item->'id')='string' and not (v_revisions ? (v_item->>'id')) then
+          v_revisions:=jsonb_set(v_revisions,array[v_item->>'id'],'0'::jsonb,true);
+        end if;
+      end loop;
+      if p_snapshot is distinct from v_snapshot or p_object_revisions is distinct from v_revisions then
+        raise exception 'checkpoint_snapshot_mismatch' using errcode='40001';
+      end if;
+      update public.strat_meet_live_state
+        set operation_checkpoint_snapshot=v_snapshot,
+            checkpoint_snapshot_sequence_number=sequence_number,
+            object_revisions=v_revisions,
+            updated_by=auth.uid(),
+            updated_at=now()
+        where session_id=p_session_id
+        returning * into v_state;
+      return v_state;
+    end if;
+    -- Exact retries are safe; a retry cannot replace a checkpoint at the same sequence.
     if p_snapshot is distinct from v_state.operation_checkpoint_snapshot
        or p_object_revisions is distinct from v_state.object_revisions then
       raise exception 'checkpoint_snapshot_mismatch' using errcode='40001';
