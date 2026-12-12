@@ -156,7 +156,7 @@ test("mobile focus coach mark records first-use presentation separately from com
  assert.match(ui,/shouldShowStratMeetFocusCoach/);
  assert.match(ui,/getStratMeetFocusCoachStorageKey/);
  assert.match(ui,/matchMedia\("\(pointer: coarse\)"\)/);
- assert.match(ui,/if\(!liveMeetingActive\|\|!canEditLiveBoard\)/);
+ assert.match(ui,/if\(!shouldShowStratMeetFocusCoach\([\s\S]*?focusCoachShownKeyRef\.current===key\)\{\s*setFocusCoachMarkVisible\(false\);/,"ineligible or already-presented users must not retain a stale coach overlay");
  assert.doesNotMatch(ui,/localStorage\.setItem\(key,"1"\)/);
  assert.match(helper,/STRAT_MEET_FOCUS_LONG_PRESS_MS = 450/);
  assert.match(ui,/STRAT_MEET_FOCUS_LONG_PRESS_MS/);
