@@ -43,6 +43,7 @@ type Props = {
 export default function StratMeetLiveControls(props: Props) {
   const { teamId,userId,displayName,isOwner,assignedIglId,canPresent,onBoardAccessStateChange,onEphemeralEventsChange,onRegisterEphemeralPublisher,onRegisterSharedFocusPublisher,onRegisterAssetUploader,onRegisterHistoryActions,onRegisterClearBoard,getNormalizedViewport,onFollowFocus,onOpenMap,mapId,members,annotations,onAnnotationsChange,camera,onCameraChange,boardGestureActive,endedBoardDismissedId,onEndedBoardAvailable }=props;
   const onAnnotationsChangeRef=useRef(onAnnotationsChange);
+  const annotationsRef=useRef(annotations);annotationsRef.current=annotations;
   useEffect(()=>{onAnnotationsChangeRef.current=onAnnotationsChange;},[onAnnotationsChange]);
   const [session,setSession]=useState<StratMeetSession|null>(null);
   const lastEndedBoardIdRef=useRef("");
@@ -573,10 +574,19 @@ export default function StratMeetLiveControls(props: Props) {
       setBoardEditAllowed(allowed);
       if(!allowed){
         setOperationReady(false);
-        if(pendingOperationsRef.current.length){
-          try{window.localStorage.setItem(recoveryStorageKey,JSON.stringify({sessionId,generation:boardGenerationRef.current,baseAnnotations:confirmedProjectionRef.current?.objects??[],annotations:visibleProjectionRef.current?.objects??confirmedProjectionRef.current?.objects??[]}));}catch{}
+        const confirmedObjects=confirmedProjectionRef.current?.objects;
+        const localAnnotations=annotationsRef.current;
+        const hasChangedSnapshot=!!confirmedObjects&&JSON.stringify(localAnnotations)!==JSON.stringify(confirmedObjects);
+        const hasLocalWork=pendingOperationsRef.current.length>0||!!queuedSnapshotRef.current||hasChangedSnapshot;
+        if(hasLocalWork){
+          queuedSnapshotRef.current=localAnnotations;
+          try{window.localStorage.setItem(recoveryStorageKey,JSON.stringify({
+            sessionId,generation:boardGenerationRef.current,
+            baseAnnotations:confirmedObjects??[],
+            annotations:localAnnotations,
+          }));}catch{}
           operationConflictRef.current=true;setOperationConflict(true);
-          setNotice(wasAllowed?"Tool Access was revoked. Unsent edits are preserved for recovery and will not be replayed.":"Board editing is unavailable. Unsent edits are preserved and will not be replayed without access.");
+          setNotice(wasAllowed?"Tool Access was revoked. Unsent edits are preserved locally for recovery and will not be replayed.":"Board editing is unavailable. Unsent edits are preserved locally and will not be replayed without access.");
         }else{
           operationConflictRef.current=false;setOperationConflict(false);
           setNotice(wasAllowed?"Tool Access was revoked. The shared board is now read-only.":"The shared board is read-only. Ask the Owner or assigned IGL for Tool Access.");
@@ -1080,6 +1090,6 @@ export default function StratMeetLiveControls(props: Props) {
       {presence.map(p=><span key={p.user_id} title={p.display_name} className="strat-live-avatar">{(p.display_name||"P").slice(0,1).toUpperCase()}</span>)}
     </div>}
     {notice&&<p className="strat-live-notice" role="status">{notice}</p>}
-    {session&&(canEditBoard&&queuedSnapshotRef.current&&!operationReady||canEditBoard&&operationReady||canEditBoard&&operationConflict&&pendingOperationCount>0||operationReady&&pendingOperationCount>0||!canEditBoard&&(pendingOperationCount>0||!!queuedSnapshotRef.current))&&<div className="strat-live-utility-actions" aria-label="Board recovery and history controls">{canEditBoard&&queuedSnapshotRef.current&&!operationReady&&<button type="button" className="strat-live-retry" disabled={busy} onClick={()=>void flushSnapshot()}>Retry Sync</button>}{canEditBoard&&operationReady&&<><button type="button" className="strat-live-history-button" disabled={!historyStatus.can_undo||pendingOperationCount>0||busy} onClick={()=>historyActionRef.current?.undo()}>Undo</button><button type="button" className="strat-live-history-button" disabled={!historyStatus.can_redo||pendingOperationCount>0||busy} onClick={()=>historyActionRef.current?.redo()}>Redo</button></>}{canEditBoard&&operationConflict&&pendingOperationCount>0&&<button type="button" className="strat-live-retry" disabled={busy} onClick={()=>void rebaseLocalEdits()}>Rebase Safe Edits</button>}{!canEditBoard&&pendingOperationCount>0&&<span className="strat-live-pending" role="status">{pendingOperationCount} unsynced local edits · not on shared board</span>}{!canEditBoard&&queuedSnapshotRef.current&&!operationReady&&<span className="strat-live-pending" role="status">Unsent snapshot edits · saved locally, not synced</span>}{operationReady&&pendingOperationCount>0&&<span className="strat-live-pending" role="status">{pendingOperationCount} pending board edits</span>}</div>}
+    {session&&(canEditBoard&&queuedSnapshotRef.current&&!operationReady||canEditBoard&&operationReady||canEditBoard&&operationConflict&&pendingOperationCount>0||operationReady&&pendingOperationCount>0||!canEditBoard&&(pendingOperationCount>0||!!queuedSnapshotRef.current))&&<div className="strat-live-utility-actions" aria-label="Board recovery and history controls">{canEditBoard&&queuedSnapshotRef.current&&!operationReady&&<button type="button" className="strat-live-retry" disabled={busy} onClick={()=>void flushSnapshot()}>Retry Sync</button>}{canEditBoard&&operationReady&&<><button type="button" className="strat-live-history-button" disabled={!historyStatus.can_undo||pendingOperationCount>0||busy} onClick={()=>historyActionRef.current?.undo()}>Undo</button><button type="button" className="strat-live-history-button" disabled={!historyStatus.can_redo||pendingOperationCount>0||busy} onClick={()=>historyActionRef.current?.redo()}>Redo</button></>}{canEditBoard&&operationConflict&&(pendingOperationCount>0||!!queuedSnapshotRef.current)&&<button type="button" className="strat-live-retry" disabled={busy} onClick={()=>void rebaseLocalEdits()}>Rebase Safe Edits</button>}{!canEditBoard&&pendingOperationCount>0&&<span className="strat-live-pending" role="status">{pendingOperationCount} unsynced local edits · not on shared board</span>}{!canEditBoard&&queuedSnapshotRef.current&&<span className="strat-live-pending" role="status">Unsent local edits · saved for recovery, not synced</span>}{operationReady&&pendingOperationCount>0&&<span className="strat-live-pending" role="status">{pendingOperationCount} pending board edits</span>}</div>}
   </section>;
 }
