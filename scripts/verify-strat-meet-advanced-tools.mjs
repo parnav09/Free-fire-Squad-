@@ -181,10 +181,12 @@ test("pinch pointer membership changes rebase the camera baseline without jumps"
  assert.match(clear,/pointersRef\.current\.delete\(pointerId\)/);
  assert.match(clear,/createStratMeetPinchBaseline\(\[\.\.\.pointersRef\.current\.values\(\)\]/);
  assert.match(ui,/cameraStateRef\.current=\{zoom:nextZoom,offset:nextOffset\}/,"Pinch state must be synchronously available before another pointer transition.");
- assert.match(ui,/cameraStateRef\.current=\{zoom,offset:nextOffset\}/,"Pan state must be synchronously available before another pointer transition.");
+ assert.match(ui,/cameraStateRef\.current=\{zoom:currentZoom,offset:nextOffset\}/,"Pan state must be synchronously available before another pointer transition.");
+ assert.match(ui,/offsetX: camera\.offset\.x, offsetY: camera\.offset\.y/,"A new pan must start from the latest committed camera.");
+ assert.match(ui,/const currentZoom=cameraStateRef\.current\.zoom/,"Pan movement must use the current zoom.");
  const up=ui.slice(ui.indexOf("onPointerUp={(event) => {"),ui.indexOf("onPointerCancel={(event) => {"));
  const cancel=ui.slice(ui.indexOf("onPointerCancel={(event) => {"),ui.indexOf("onLostPointerCapture={(event) => {"));
- const lost=ui.slice(ui.indexOf("onLostPointerCapture={(event) => {"),ui.indexOf("\n            >",ui.indexOf("onLostPointerCapture={(event) => {")));
+ const lost=ui.slice(ui.indexOf("onLostPointerCapture={(event) => {"),ui.indexOf("\\n            >",ui.indexOf("onLostPointerCapture={(event) => {")));
  assert.match(up,/clearPointerTracking\(event\.pointerId\)/);
  assert.match(cancel,/clearPointerTracking\(event\.pointerId\)/);
  assert.match(lost,/clearPointerTracking\(event\.pointerId\)/);
@@ -193,22 +195,28 @@ test("pinch pointer membership changes rebase the camera baseline without jumps"
 test("viewport resize clamps the camera and tool changes cancel stale gestures",async()=>{
  const ui=await read("../src/components/StratMeet.tsx");
  const resize=ui.slice(ui.indexOf("const updateZoomLimit"),ui.indexOf("const observer ="));
- assert.match(resize,/setOffset\(\(current\)=>clampOffset/);
+ assert.match(resize,/const current=cameraStateRef\.current,nextZoom=Math\.min\(current\.zoom,nextLimit\)/);
+ assert.match(resize,/cameraStateRef\.current=\{zoom:nextZoom,offset:nextOffset\}/);
+ assert.match(ui,/const nextLimit=calculateMaxZoom\(\);setMaxZoom\(nextLimit\);[\s\S]{0,300}clampOffset\(current\.offset\.x,current\.offset\.y,nextZoom\)/,"Image load must clamp camera offset as well as zoom.");
  assert.match(ui,/observer\?\.observe\(stage\);[\s\S]{0,100}observer\?\.observe\(viewportRef\.current\)/);
  assert.match(ui,/useEffect\(\(\)=>\{cancelPointerGestures\(\);setContextMenu\(null\);\},\[tool,cancelPointerGestures\]\)/);
 });
 
 test("desktop wheel and trackpad navigation pan only when the zoomed map can move",async()=>{
  const ui=await read("../src/components/StratMeet.tsx");
- const wheel=ui.slice(ui.indexOf("onWheel={(event) => {",ui.indexOf('className="strat-map-viewport"')),ui.indexOf("\n            }}",ui.indexOf("onWheel={(event) => {",ui.indexOf('className="strat-map-viewport"'))));
+ const wheel=ui.slice(ui.indexOf("onWheel={(event) => {",ui.indexOf('className="strat-map-viewport"')),ui.indexOf("\\n            }}",ui.indexOf("onWheel={(event) => {",ui.indexOf('className="strat-map-viewport"'))));
  assert.match(wheel,/if\(event\.ctrlKey\|\|event\.metaKey\)/,"Ctrl/Meta+wheel must remain centroid-based zoom.");
- assert.match(wheel,/if\(zoom<=1\.001\)return/,"At fit zoom, wheel must remain available for page scrolling.");
+ assert.match(wheel,/const current=cameraStateRef\.current/,"Wheel handling must read the authoritative camera ref.");
+ assert.match(wheel,/if\(current\.zoom<=1\.001\)return/,"At fit zoom, wheel must remain available for page scrolling.");
  assert.match(wheel,/event\.deltaMode===1\?16:event\.deltaMode===2/,"Line/page wheel units must be normalized.");
  assert.match(wheel,/event\.shiftKey&&Math\.abs\(deltaX\)<\.5/,"Shift+wheel must support horizontal pan.");
- assert.match(wheel,/clampOffset\(offset\.x-deltaX,offset\.y-deltaY,zoom\)/,"Trackpad and wheel pan must use the same bounded camera offset.");
- assert.match(wheel,/if\(Math\.abs\(next\.x-offset\.x\)<\.1&&Math\.abs\(next\.y-offset\.y\)<\.1\)return/,"At map edges, native page scrolling must not be trapped.");
- assert.match(wheel,/event\.preventDefault\(\);pauseSharedFollow\(\);[\s\S]{0,120}setOffset\(next\)/,"Actual wheel movement must pause presenter follow and update the camera ref.");
+ assert.match(wheel,/clampOffset\(current\.offset\.x-deltaX,current\.offset\.y-deltaY,current\.zoom\)/,"Trackpad pan must use the latest bounded camera offset.");
+ assert.match(wheel,/if\(Math\.abs\(next\.x-current\.offset\.x\)<\.1&&Math\.abs\(next\.y-current\.offset\.y\)<\.1\)return/,"At map edges, native page scrolling must not be trapped.");
+ assert.match(wheel,/cameraStateRef\.current=\{zoom:current\.zoom,offset:next\}/,"Wheel pan must synchronously update the camera ref.");
+ assert.match(ui,/const mapX = \(focusX - centerX - current\.offset\.x\) \/ current\.zoom/,"Pointer-anchored zoom must use the latest camera.");
+ assert.match(ui,/const boundedZoom=clamp\(nextZoom,1,maxZoomRef\.current\)/,"Zoom must use the live zoom ceiling.");
 });
+
 test("desktop wheel zoom is opt-in and right-click opens an in-board context menu",async()=>{
  const ui=await read("../src/components/StratMeet.tsx");
  assert.match(ui,/if\(event\.ctrlKey\|\|event\.metaKey\)\{/);
