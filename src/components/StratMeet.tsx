@@ -1845,6 +1845,10 @@ export default function StratMeet({ teamId, userId, members, canEdit, isOwner, a
                 if(inputMode==="ignore")return;
                 const inputFrameStartedAt=performance.now();
                 requestAnimationFrame(()=>recordStratMeetMetric("local_input_to_paint_ms",performance.now()-inputFrameStartedAt));
+                // Repeated pointerdown for an already-owned ID is malformed input,
+                // not a second gesture. Retire the old owner before assigning this
+                // physical pointer a fresh, single interaction mode.
+                if(pointersRef.current.has(event.pointerId))cancelPointerGestures();
                 // A mouse has one active pointer. If an earlier synthetic,
                 // interrupted, or browser-lost sequence left another mouse ID behind,
                 // retire that stale membership before classifying this fresh gesture.
