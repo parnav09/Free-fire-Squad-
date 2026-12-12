@@ -349,6 +349,9 @@ export default function StratMeet({ teamId, userId, members, canEdit, isOwner, a
     const generation=++focusCoachGenerationRef.current;
     focusCoachShownKeyRef.current=key;
     focusCoachKeyRef.current=key;
+    // Persist presentation immediately so a meeting/route remount cannot
+    // interrupt the same user with the first-use hint again.
+    try{window.localStorage.setItem(key,"presented");}catch{}
     setFocusCoachMarkVisible(true);
     focusCoachTimerRef.current=window.setTimeout(()=>{
       if(focusCoachGenerationRef.current!==generation||focusCoachKeyRef.current!==key)return;
