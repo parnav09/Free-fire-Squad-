@@ -430,6 +430,10 @@ export default function StratMeet({ teamId, userId, members, canEdit, isOwner, a
     // Rebase from the current camera whenever pointer membership changes. If a
     // pinch drops to one remaining touch, that finger gets a fresh single-pointer
     // pan baseline rather than inheriting a stale pinch distance or offset.
+    // Flush a pending visual camera frame before rebasing pointer membership.
+    // The camera ref is authoritative; synchronizing the rendered transform here
+    // prevents a queued wheel/pinch paint from appearing as a jump after rebasing.
+    cameraPaintSchedulerRef.current?.flush();
     const camera=cameraStateRef.current,viewport=viewportRef.current,stage=stageRef.current;
     const origin=viewport&&stage?getStratMeetMapLayoutCenter(viewport,stage):{x:0,y:0};
     const remainingTouchPointers=[...pointersRef.current.entries()].filter(([,point])=>point.pointerType==="touch");
@@ -1880,6 +1884,8 @@ export default function StratMeet({ teamId, userId, members, canEdit, isOwner, a
                   // Pinch becomes the sole owner of the board. Roll back any
                   // one-pointer draw/transform/selection gesture before rebasing
                   // the first two active touches against the current camera.
+                  // Keep any pending wheel/pinch camera paint in sync with the new baseline.
+                  cameraPaintSchedulerRef.current?.flush();
                   const pinchPointers=activeTouchEntries.slice(0,2);
                   cancelPointerGestures();
                   // Keep every active touch tracked, not just the baseline pair.
