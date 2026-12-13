@@ -1428,7 +1428,12 @@ export default function StratMeet({ teamId, userId, members, canEdit, isOwner, a
   const runTacticalExport = useCallback(async (preferCompressed=exportCompressed,requestedFormat: "pdf"|"png"=exportFormat,requestedLayout: "smart"|"overview"=exportLayout) => {
     if (!map || exportBusyRef.current) return;
     exportBusyRef.current=true;
-    const updateProgress=(stage:string,percent:number,status:"processing"|"complete"|"error"="processing")=>setExportProgress({stage,percent:Math.max(0,Math.min(100,Math.round(percent))),status});
+    let lastProgress=0;
+    const updateProgress=(stage:string,percent:number,status:"processing"|"complete"|"error"="processing")=>{
+      const bounded=status==="error"?0:Math.max(lastProgress,Math.max(0,Math.min(100,Math.round(percent))));
+      if(status!=="error")lastProgress=bounded;
+      setExportProgress({stage,percent:bounded,status});
+    };
     updateProgress("Preparing map layers…",0);
     const useCompressed=requestedFormat==="png"&&preferCompressed;
     try {
@@ -1481,7 +1486,7 @@ export default function StratMeet({ teamId, userId, members, canEdit, isOwner, a
     const previewStageWidth=Math.max(1,stageRef.current?.clientWidth??1000);
     const previewStageHeight=Math.max(1,stageRef.current?.clientHeight??1000);
     for (const [itemIndex,item] of annotations.entries()) {
-      updateProgress("Rendering map and tactical edits…",20+Math.round(38*(itemIndex/Math.max(1,annotations.length))));
+      updateProgress("Rendering map and tactical edits…",24+Math.round(34*(itemIndex/Math.max(1,annotations.length))));
       if(item.visible===false||item.id===STRAT_MEET_LEGEND_META_ID||isStratMeetLayerMeta(item))continue;
       const x = item.x * canvas.width;
       const y = item.y * canvas.height;
