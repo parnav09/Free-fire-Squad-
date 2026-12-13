@@ -1060,9 +1060,11 @@ try {
   // A transformable text object exposes real resize/rotation handles.
   // Use a single pointer sequence so this acceptance focuses on transform input,
   // not the separate two-point shape-construction workflow.
-  const transformAddTextTool=desktop.locator('.strat-tool-rail button[title="Add text"]');
+  await desktop.locator('.strat-tool-rail button[title="More tools"]').click();
+  const transformAddTextTool=desktop.locator(".strat-desktop-more-panel button").filter({hasText:"Text label"});
+  await transformAddTextTool.waitFor({state:"visible"});
   await transformAddTextTool.click();
-  await desktop.waitForFunction(()=>document.querySelector('.strat-tool-rail button[title="Add text"]')?.classList.contains("active"));
+  await desktop.waitForFunction(()=>document.querySelector("#strat-text")!==null);
   await desktop.locator("#strat-text").fill("Resize acceptance object");
   const freeTextPoint=await desktop.evaluate(()=>{
     const stage=Array.from(document.querySelectorAll(".strat-map-viewport .strat-map-stage")).find(node=>node.getClientRects().length>0);
