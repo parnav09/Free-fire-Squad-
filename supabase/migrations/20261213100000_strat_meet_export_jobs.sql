@@ -29,7 +29,7 @@ create index if not exists strat_meet_export_jobs_actor_created_idx
 alter table public.strat_meet_export_jobs enable row level security;
 drop policy if exists strat_meet_export_jobs_select_editor on public.strat_meet_export_jobs;
 create policy strat_meet_export_jobs_select_editor on public.strat_meet_export_jobs
-  for select to authenticated using (actor_id=auth.uid() and public.strat_meet_can_edit_board(session_id));
+  for select to authenticated using (actor_id=auth.uid());
 drop policy if exists strat_meet_export_jobs_insert_editor on public.strat_meet_export_jobs;
 create policy strat_meet_export_jobs_insert_editor on public.strat_meet_export_jobs
   for insert to authenticated with check (
@@ -38,8 +38,11 @@ create policy strat_meet_export_jobs_insert_editor on public.strat_meet_export_j
   );
 drop policy if exists strat_meet_export_jobs_update_editor on public.strat_meet_export_jobs;
 create policy strat_meet_export_jobs_update_editor on public.strat_meet_export_jobs
-  for update to authenticated using (actor_id=auth.uid() and public.strat_meet_can_edit_board(session_id))
-  with check (actor_id=auth.uid() and public.strat_meet_can_edit_board(session_id));
+  for update to authenticated using (actor_id=auth.uid())
+  with check (actor_id=auth.uid());
+drop policy if exists strat_meet_export_jobs_delete_own on public.strat_meet_export_jobs;
+create policy strat_meet_export_jobs_delete_own on public.strat_meet_export_jobs
+  for delete to authenticated using (actor_id=auth.uid());
 
 revoke all on public.strat_meet_export_jobs from anon;
 grant select,insert,update on public.strat_meet_export_jobs to authenticated;
