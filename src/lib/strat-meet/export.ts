@@ -636,11 +636,36 @@ export async function createStratMeetPngPagesZip(pages:HTMLCanvasElement[],onPag
           offset+=header.length+bytes.length;
           onPageProgress?.(index+1,pages.length);
         }
+        const manifestText=[
+          "STRAT MEET · TACTICAL EXPORT",
+          "This archive contains the full-resolution export pages in reading order.",
+          "Page 01 is the full-map overview. Remaining pages are regional tactical details.",
+          "Each regional detail retains the global map locator and route continuation context.",
+          "Pages are lossless PNG files; combine them vertically in filename order for a complete long composition.",
+          "Page count: "+pages.length,
+          ...pages.map((_,index)=>"page-"+String(index+1).padStart(2,"0")+".png")
+        ].join("\n");
+        const manifestBytes=encoder.encode(manifestText),manifestName=encoder.encode("README-EXPORT.txt");
+        const manifestCrc=crc32(manifestBytes);
+        const manifestHeader=new Uint8Array(30+manifestName.length),manifestHeaderView=new DataView(manifestHeader.buffer);
+        write32(manifestHeaderView,0,0x04034b50);write16(manifestHeaderView,4,20);write16(manifestHeaderView,6,0);write16(manifestHeaderView,8,0);
+        write32(manifestHeaderView,14,manifestCrc);write32(manifestHeaderView,18,manifestBytes.length);write32(manifestHeaderView,22,manifestBytes.length);
+        write16(manifestHeaderView,26,manifestName.length);write16(manifestHeaderView,28,0);manifestHeader.set(manifestName,30);
+        controller.enqueue(manifestHeader);controller.enqueue(manifestBytes);
+        const manifestDirectory=new Uint8Array(46+manifestName.length),manifestDirectoryView=new DataView(manifestDirectory.buffer);
+        write32(manifestDirectoryView,0,0x02014b50);write16(manifestDirectoryView,4,20);write16(manifestDirectoryView,6,20);
+        write16(manifestDirectoryView,8,0);write16(manifestDirectoryView,10,0);write32(manifestDirectoryView,16,manifestCrc);
+        write32(manifestDirectoryView,20,manifestBytes.length);write32(manifestDirectoryView,24,manifestBytes.length);
+        write16(manifestDirectoryView,28,manifestName.length);write16(manifestDirectoryView,30,0);write16(manifestDirectoryView,32,0);
+        write16(manifestDirectoryView,34,0);write16(manifestDirectoryView,36,0);write32(manifestDirectoryView,38,0);write32(manifestDirectoryView,42,offset);
+        manifestDirectory.set(manifestName,46);central.push({bytes:manifestDirectory,length:manifestDirectory.length});
+        offset+=manifestHeader.length+manifestBytes.length;
         const centralOffset=offset,centralSize=central.reduce((sum,item)=>sum+item.length,0);
         for(const item of central)controller.enqueue(item.bytes);
+        const entryCount=pages.length+1;
         const endRecord=new Uint8Array(22),endView=new DataView(endRecord.buffer);
         write32(endView,0,0x06054b50);write16(endView,4,0);write16(endView,6,0);
-        write16(endView,8,pages.length);write16(endView,10,pages.length);
+        write16(endView,8,entryCount);write16(endView,10,entryCount);
         write32(endView,12,centralSize);write32(endView,16,centralOffset);write16(endView,20,0);
         controller.enqueue(endRecord);controller.close();
       }catch(error){controller.error(error);}
@@ -751,21 +776,21 @@ export function validateStratMeetExportSnapshot(objects:ExportObject[],regions:T
       issues.push({code:"incomplete-path",objectId:item.id,message:"A route or drawing is missing part of its path."});
     }
   }
-  const labelObjects=objects.filter(item=>item.labelVisible!==false&&!(item.kind==="marker"&&item.assetCategory==="character")&&Boolean(item.label?.trim())&&["text","marker","pin","player"].includes(item.kind));
-  const labelBounds=(item:ExportObject)=>{
-    const label=item.kind==="pin"?(item.pinType??"PLAN"):(item.label??"");
-    const width=Math.min(.32,Math.max(.025,label.length*(item.kind==="text" ? .0085 : .008)));
-    const height=item.kind==="text" ? .038 : .026;
-    const left=item.kind==="text"?item.x+.014:item.x+.024;
-    const top=item.kind==="text"?item.y-.045:item.y-.018;
-    return {left,top,right:left+width,bottom:top+height};
-  };
   const labelLayout=resolveStratMeetExportLabelPositions(objects);
   for(const objectId of labelLayout.unresolvedIds){
     issues.push({code:"label-layout-exhausted",objectId,message:"A tactical label has no collision-free position in the map area. Move the label or separate nearby annotations before exporting."});
   }
   const regionIds=new Set<string>();
   const objectsById=new Map(objects.map(item=>[item.id,item]));
+  if(regions.length){
+    const coveredObjectIds=new Set(regions.flatMap(region=>region.objectIds));
+    for(const item of objects){
+      if(item.visible===false||["route","draw"].includes(item.kind))continue;
+      if(!coveredObjectIds.has(item.id)){
+        issues.push({code:"missing-detail-object",objectId:item.id,message:"A visible tactical object is not assigned to any regional detail view. The export cannot silently omit it."});
+      }
+    }
+  }
   for(const region of regions){
     if(!region.id||regionIds.has(region.id)){issues.push({code:"duplicate-region-id",regionId:region.id,message:"A regional detail has a duplicate identity."});continue;}
     regionIds.add(region.id);
