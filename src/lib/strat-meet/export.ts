@@ -395,8 +395,8 @@ export function splitStratMeetExportRegion(region:TacticalExportRegion,objects:E
   const sorted=[...selected].sort((a,b)=>axis==="x"?a.x-b.x:a.y-b.y);
   const middle=sorted.length/2;
   const first=sorted.slice(0,Math.floor(middle)),second=sorted.slice(Math.floor(middle));
-  const splitValue=axis==="x"?second[0].x:first[first.length-1].x;
-  const previousValue=axis==="x"?first[first.length-1].x:second[0].y;
+  const splitValue=axis==="x"?second[0].x:second[0].y;
+  const previousValue=axis==="x"?first[first.length-1].x:first[first.length-1].y;
   if(Math.abs(splitValue-previousValue)<.004)return [region];
   const build=(items:ExportObject[],index:number):TacticalExportRegion=>{
     const bounds=items.map(getStratMeetExportObjectBounds);
