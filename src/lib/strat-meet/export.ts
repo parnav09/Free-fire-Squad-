@@ -257,19 +257,24 @@ export type StratMeetDetailPageLayout={
 export function getStratMeetDetailPageLayout(sourceWidth:number,sourceHeight:number,overviewWidth:number,overviewHeight:number):StratMeetDetailPageLayout {
   const aspect=sourceWidth/Math.max(1,sourceHeight);
   if(aspect<.72){
-    const locatorScale=Math.min(300/Math.max(1,overviewWidth),300/Math.max(1,overviewHeight));
+    const pageWidth=Math.max(1024,Math.min(1400,Math.round(overviewWidth*.68)));
+    const layoutScale=pageWidth/1400;
+    const pageHeight=Math.ceil(pageWidth*1800/1400);
+    const locatorScale=Math.min(300*layoutScale/Math.max(1,overviewWidth),300*layoutScale/Math.max(1,overviewHeight));
     return {
-      orientation:"portrait",pageWidth:1400,pageHeight:1800,layoutScale:1400/1800,
-      frame:{x:48,y:132,width:850,height:1500},
-      locator:{x:1020,y:150,width:Math.max(1,overviewWidth*locatorScale),height:Math.max(1,overviewHeight*locatorScale)}
+      orientation:"portrait",pageWidth,pageHeight,layoutScale,
+      frame:{x:48*layoutScale,y:132*layoutScale,width:850*layoutScale,height:1500*layoutScale},
+      locator:{x:1020*layoutScale,y:150*layoutScale,width:Math.max(1,overviewWidth*locatorScale),height:Math.max(1,overviewHeight*locatorScale)}
     };
   }
-  const layoutScale=1;
-  const frame={x:40,y:132,width:1320,height:Math.max(620,Math.min(1320,1320/aspect))};
-  const locatorScale=Math.min(350/Math.max(1,overviewWidth),350/Math.max(1,overviewHeight));
+  const pageWidth=Math.max(1024,Math.min(1800,Math.round(overviewWidth*.88)));
+  const layoutScale=pageWidth/1800;
+  const frame={x:40*layoutScale,y:132*layoutScale,width:1320*layoutScale,height:Math.max(620*layoutScale,Math.min(1320*layoutScale,1320*layoutScale/aspect))};
+  const pageHeight=Math.ceil(frame.y+frame.height+40*layoutScale);
+  const locatorScale=Math.min(350*layoutScale/Math.max(1,overviewWidth),350*layoutScale/Math.max(1,overviewHeight));
   return {
-    orientation:"landscape",pageWidth:1800,pageHeight:Math.ceil(frame.y+frame.height+40),layoutScale,frame,
-    locator:{x:1400,y:150,width:Math.max(1,overviewWidth*locatorScale),height:Math.max(1,overviewHeight*locatorScale)}
+    orientation:"landscape",pageWidth,pageHeight,layoutScale,frame,
+    locator:{x:1400*layoutScale,y:150*layoutScale,width:Math.max(1,overviewWidth*locatorScale),height:Math.max(1,overviewHeight*locatorScale)}
   };
 }
 
