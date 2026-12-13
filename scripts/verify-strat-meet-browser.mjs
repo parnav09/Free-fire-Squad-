@@ -1042,7 +1042,7 @@ try {
       if(!stage)throw new Error("Visible map stage unavailable for shape fixture.");
       stage.dispatchEvent(new PointerEvent("pointerdown",{bubbles:true,cancelable:true,pointerId,pointerType:"mouse",button:0,buttons:1,clientX:x,clientY:y}));
       stage.dispatchEvent(new PointerEvent("pointerup",{bubbles:true,cancelable:true,pointerId,pointerType:"mouse",button:0,buttons:0,clientX:x,clientY:y}));
-    },{pointerId:810+index,x:point.x,y:point.y});
+    },{pointerId:810,x:point.x,y:point.y});
     if(index===0)await desktop.waitForFunction(()=>/Start point set/.test(document.querySelector(".strat-status")?.textContent??""),"First shape point must be accepted.");
   }
   await desktop.waitForFunction(()=>/Shape added/.test(document.querySelector(".strat-status")?.textContent??""),"Shape creation must commit before transform acceptance begins.");
