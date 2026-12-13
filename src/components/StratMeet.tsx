@@ -1723,14 +1723,14 @@ export default function StratMeet({ teamId, userId, members, canEdit, isOwner, a
     if(requestedLayout==="smart"&&exportRegions.length){
       updateProgress("Building regional details…",60);
       for(let index=0;index<exportRegions.length;index++){
-        detailPages.push(createStratMeetDetailPage(canvas,exportRegions[index]));
+        detailPages.push(createStratMeetDetailPage(canvas,exportRegions[index],map.name));
         updateProgress("Building regional details…",60+Math.round(18*((index+1)/exportRegions.length)));
       }
     }else{
       updateProgress("Finishing full-map layout…",78);
     }
-    const overviewPage=requestedLayout==="smart"&&exportRegions.length?createStratMeetOverviewPage(canvas,exportRegions):canvas;
-    const smartPng=requestedFormat==="png"&&requestedLayout==="smart"?composeStratMeetSmartPng(overviewPage,detailPages,useCompressed?Math.max(1024,canvas.width):Math.max(2048,canvas.width),exportRegions):canvas;
+    const overviewPage=requestedFormat==="pdf"?createStratMeetOverviewPage(canvas,requestedLayout==="smart"?exportRegions:[],map.name):requestedLayout==="smart"&&exportRegions.length?createStratMeetOverviewPage(canvas,exportRegions):canvas;
+    const smartPng=requestedFormat==="png"&&requestedLayout==="smart"?composeStratMeetSmartPng(overviewPage,detailPages,useCompressed?Math.max(1024,canvas.width):Math.max(2048,canvas.width),exportRegions,map.name):canvas;
     const pdfPages=requestedLayout==="smart"?[overviewPage,...detailPages]:[canvas];
     if(previewOnly){
       const previewCanvases=requestedFormat==="pdf"?pdfPages:[smartPng];
