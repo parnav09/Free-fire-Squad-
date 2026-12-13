@@ -384,3 +384,65 @@ export function validateStratMeetExportSnapshot(objects:ExportObject[],regions:T
   }
   return issues;
 }
+
+
+export function splitStratMeetExportRegion(region:TacticalExportRegion,objects:ExportObject[]):TacticalExportRegion[] {
+  const byId=new Map(objects.map(item=>[item.id,item]));
+  const selected=region.objectIds.map(id=>byId.get(id)).filter((item):item is ExportObject=>Boolean(item));
+  if(selected.length<2)return [region];
+  const width=region.bounds.right-region.bounds.left,height=region.bounds.bottom-region.bounds.top;
+  const axis: "x"|"y"=width>=height?"x":"y";
+  const sorted=[...selected].sort((a,b)=>axis==="x"?a.x-b.x:a.y-b.y);
+  const middle=sorted.length/2;
+  const first=sorted.slice(0,Math.floor(middle)),second=sorted.slice(Math.floor(middle));
+  const splitValue=axis==="x"?second[0].x:first[first.length-1].x;
+  const previousValue=axis==="x"?first[first.length-1].x:second[0].y;
+  if(Math.abs(splitValue-previousValue)<.004)return [region];
+  const build=(items:ExportObject[],index:number):TacticalExportRegion=>{
+    const bounds=items.map(getStratMeetExportObjectBounds);
+    const padding=.05;
+    return {
+      id:region.id+"-split-"+index,
+      label:region.label+" · View "+index,
+      objectIds:items.map(item=>item.id),
+      bounds:{
+        left:clamp(Math.min(...bounds.map(value=>value.left))-padding,0,1),
+        top:clamp(Math.min(...bounds.map(value=>value.top))-padding,0,1),
+        right:clamp(Math.max(...bounds.map(value=>value.right))+padding,0,1),
+        bottom:clamp(Math.max(...bounds.map(value=>value.bottom))+padding,0,1),
+      },
+    };
+  };
+  return [build(first,1),build(second,2)];
+}
+
+export function combineStratMeetExportRegions(regions:TacticalExportRegion[],label?:string):TacticalExportRegion {
+  if(!regions.length)throw new Error("Select at least one region to combine.");
+  const bounds=regions.map(region=>region.bounds);
+  return {
+    id:"combined-"+regions.map(region=>region.id).sort().join("-"),
+    label:label??regions.map(region=>region.label).join(" + "),
+    objectIds:[...new Set(regions.flatMap(region=>region.objectIds))],
+    bounds:{
+      left:Math.min(...bounds.map(value=>value.left)),
+      top:Math.min(...bounds.map(value=>value.top)),
+      right:Math.max(...bounds.map(value=>value.right)),
+      bottom:Math.max(...bounds.map(value=>value.bottom)),
+    },
+  };
+}
+
+export function createStratMeetExportDetailViews(objects:ExportObject[],regions:TacticalExportRegion[],maxObjectsPerView=18):TacticalExportRegion[] {
+  const byId=new Map(objects.map(item=>[item.id,item]));
+  const output:TacticalExportRegion[]=[];
+  const visit=(region:TacticalExportRegion,depth:number)=>{
+    if(region.objectIds.length<=maxObjectsPerView||depth>=4){output.push(region);return;}
+    const split=splitStratMeetExportRegion(region,objects);
+    if(split.length!==2||split[0].objectIds.length===region.objectIds.length||split[1].objectIds.length===region.objectIds.length){output.push(region);return;}
+    if(split[0].bounds.left===split[1].bounds.left&&split[0].bounds.right===split[1].bounds.right
+      &&split[0].bounds.top===split[1].bounds.top&&split[0].bounds.bottom===split[1].bounds.bottom){output.push(region);return;}
+    visit(split[0],depth+1);visit(split[1],depth+1);
+  };
+  for(const region of regions)visit(region,0);
+  return output.map((region,index)=>({...region,id:"detail-"+(index+1)}));
+}
