@@ -2429,7 +2429,7 @@ export default function StratMeet({ teamId, userId, members, canEdit, isOwner, a
               onPointerLeave={(event)=>{
                 // Captured drags are allowed to continue outside the stage. If capture
                 // was unavailable, leaving the board invalidates the stale gesture.
-                if(!event.currentTarget.hasPointerCapture(event.pointerId)&&pointersRef.current.has(event.pointerId))cancelPointerGestures();
+                if(event.pointerType==="mouse"&&!event.currentTarget.hasPointerCapture(event.pointerId)&&pointersRef.current.has(event.pointerId))cancelPointerGestures();
               }}
               onPointerOut={(event)=>{
                 // React's pointer-leave synthesis is not guaranteed for manually
