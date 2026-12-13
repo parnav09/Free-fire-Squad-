@@ -398,7 +398,10 @@ async function createStratMeetPdfInWorker(pages:HTMLCanvasElement[],onPageProgre
         }else if(message.type==="done"&&message.buffer)resolve(new Blob([message.buffer],{type:"application/pdf"}));
         else if(message.type==="error")reject(new Error(message.error??"PDF worker failed."));
       };
-      worker.onerror=()=>reject(new Error("Background PDF rendering is unavailable."));
+      worker.onerror=()=>{
+        const error=new Error("Background PDF rendering is unavailable.");
+        rejectPage?.(error);reject(error);
+      };
     });
     void completion.catch(()=>{});
     for(let index=0;index<pages.length;index++){
