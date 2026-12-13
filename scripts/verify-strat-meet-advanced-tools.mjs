@@ -625,8 +625,14 @@ test("layer management is persisted through board object operations, not compone
  assert.match(ui,/const renameLayer=/);
  assert.match(ui,/const duplicateLayer=/);
  assert.match(ui,/const toggleLayerLock=/);
+ assert.match(ui,/const createLayer=/);
+ assert.match(ui,/const makeLayerMeta=/);
+ assert.match(ui,/STRAT_MEET_LAYER_META_PREFIX/);
  assert.match(ui,/aria-label="Search layers"/);
- assert.match(ui,/New layer for selection/);
+ assert.match(ui,/aria-label="New layer name"/);
+ assert.match(ui,/onClick=\{createLayer\}>Create<\/button>/);
+ assert.match(ui,/onClick=\{moveSelectionToNewLayer\}>Move selected<\/button>/);
+ assert.match(ui,/isStratMeetBoardObject/);
  assert.doesNotMatch(ui,/layerVisibility/);
  assert.match(base,/'visible','index'/);
  assert.match(base,/p_payload \? 'visible'.*boolean/);
