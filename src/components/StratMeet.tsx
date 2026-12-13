@@ -313,8 +313,9 @@ export default function StratMeet({ teamId, userId, members, canEdit, isOwner, a
   const exportDialogRef=useRef<HTMLElement|null>(null);
   const exportPreviewUrlRef=useRef<string|null>(null);
   const exportPreviewLoadingRef=useRef(false);
+  const exportPreviewRequestIdRef=useRef(0);
   const exportBusyRef=useRef(false);
-  useEffect(()=>()=>{if(exportPreviewUrlRef.current)URL.revokeObjectURL(exportPreviewUrlRef.current);},[]);
+  useEffect(()=>()=>{exportPreviewRequestIdRef.current++;if(exportPreviewUrlRef.current)URL.revokeObjectURL(exportPreviewUrlRef.current);},[]);
   useEffect(()=>{
     const dialog=exportDialogRef.current;
     if(!dialog)return;
@@ -1365,6 +1366,8 @@ export default function StratMeet({ teamId, userId, members, canEdit, isOwner, a
   const makeLayerMeta=(name:string):Annotation=>({id:STRAT_MEET_LAYER_META_PREFIX+makeId(),kind:"text",x:0,y:0,label:name,visible:false,layer:name,variant:"layer-meta"});
   const layerIsVisible=(layer:string)=>layerObjects(layer).every(item=>item.visible!==false);
   const clearExportPreview=()=>{
+    exportPreviewRequestIdRef.current++;
+    exportPreviewLoadingRef.current=false;
     if(exportPreviewUrlRef.current)URL.revokeObjectURL(exportPreviewUrlRef.current);
     exportPreviewUrlRef.current=null;
     setExportPreviewUrl(null);setExportPreviewCanvases([]);setExportPreviewIndex(0);setExportPreviewSnapshotKey(null);setExportPreviewOpen(false);setExportPreviewLoading(false);
@@ -1373,19 +1376,22 @@ export default function StratMeet({ teamId, userId, members, canEdit, isOwner, a
     if(exportPreviewLoadingRef.current)return;
     const page=exportPreviewCanvases[index];
     if(!page)return;
+    const requestId=++exportPreviewRequestIdRef.current;
     exportPreviewLoadingRef.current=true;
     setExportPreviewLoading(true);
     try{
       const blob=await new Promise<Blob|null>((resolve,reject)=>{try{page.toBlob(resolve,"image/png");}catch(error){reject(error);}});
+      if(requestId!==exportPreviewRequestIdRef.current)return;
       if(!blob||blob.size<=0||blob.type!=="image/png")throw new Error("This preview page could not be prepared.");
       const bitmap=await createImageBitmap(blob);
       const valid=bitmap.width===page.width&&bitmap.height===page.height;bitmap.close();
+      if(requestId!==exportPreviewRequestIdRef.current)return;
       if(!valid)throw new Error("This preview page failed image validation.");
       const nextUrl=URL.createObjectURL(blob);
       if(exportPreviewUrlRef.current)URL.revokeObjectURL(exportPreviewUrlRef.current);
       exportPreviewUrlRef.current=nextUrl;setExportPreviewUrl(nextUrl);setExportPreviewIndex(index);
-    }catch(error){setStatus(error instanceof Error?error.message:"This preview page could not be prepared.");}
-    finally{exportPreviewLoadingRef.current=false;setExportPreviewLoading(false);}
+    }catch(error){if(requestId===exportPreviewRequestIdRef.current)setStatus(error instanceof Error?error.message:"This preview page could not be prepared.");}
+    finally{if(requestId===exportPreviewRequestIdRef.current){exportPreviewLoadingRef.current=false;setExportPreviewLoading(false);}}
   };
   const getCurrentExportSnapshotKey=()=>JSON.stringify({
     mapId:map?.id,
