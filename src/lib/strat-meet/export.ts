@@ -451,8 +451,17 @@ export function splitStratMeetExportRegion(region:TacticalExportRegion,objects:E
   return [build(first,1),build(second,2)];
 }
 
+export function canCombineStratMeetExportRegions(regions:TacticalExportRegion[]):boolean {
+  if(regions.length<2)return false;
+  const bounds=regions.map(region=>region.bounds);
+  const left=Math.min(...bounds.map(value=>value.left)),top=Math.min(...bounds.map(value=>value.top));
+  const right=Math.max(...bounds.map(value=>value.right)),bottom=Math.max(...bounds.map(value=>value.bottom));
+  const unionArea=Math.max(0,right-left)*Math.max(0,bottom-top);
+  const sourceArea=bounds.reduce((sum,value)=>sum+Math.max(0,value.right-value.left)*Math.max(0,value.bottom-value.top),0);
+  return right-left<=.55&&bottom-top<=.55&&sourceArea>0&&unionArea/sourceArea<=4;
+}
 export function combineStratMeetExportRegions(regions:TacticalExportRegion[],label?:string):TacticalExportRegion {
-  if(!regions.length)throw new Error("Select at least one region to combine.");
+  if(!canCombineStratMeetExportRegions(regions))throw new Error("These regions are too far apart to combine without losing tactical readability. Keep them as separate detail views.");
   const bounds=regions.map(region=>region.bounds);
   return {
     id:"combined-"+regions.map(region=>region.id).sort().join("-"),
