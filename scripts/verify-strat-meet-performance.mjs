@@ -16,6 +16,11 @@ test("performance metrics expose bounded p50/p95/p99 summaries and counters", ()
   assert.equal(snapshot.metrics.operation_rpc_ms?.max,10);
   assert.equal(snapshot.metrics.operation_rpc_ms?.scenario,"operation_rpc_ms");
   assert.equal(snapshot.metrics.operation_rpc_ms?.measurement_source,"network-backed");
+  recordStratMeetMetric("ephemeral_broadcast_ack_ms",12);
+  recordStratMeetMetric("shared_focus_presenter_to_follower_ms",35);
+  const classified=getStratMeetPerformanceSnapshot();
+  assert.equal(classified.metrics.ephemeral_broadcast_ack_ms?.measurement_source,"network-backed");
+  assert.equal(classified.metrics.shared_focus_presenter_to_follower_ms?.measurement_source,"cross-device-clock-estimate");
   assert.ok(snapshot.metrics.operation_rpc_ms?.measurement_window.started_at);
   assert.ok(snapshot.metrics.operation_rpc_ms?.measurement_window.ended_at);
   assert.ok(snapshot.metrics.operation_rpc_ms?.measurement_window.duration_ms>=0);
