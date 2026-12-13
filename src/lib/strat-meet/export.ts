@@ -27,7 +27,7 @@ export function getStratMeetExportLayerSnapshots():Array<StratMeetExportLayerAda
   const snapshots:Array<StratMeetExportLayerAdapter&StratMeetExportLayerSnapshot>=[];
   for(const adapter of exportLayerAdapters.values()){
     const snapshot=adapter.getSnapshot();
-    if(!snapshot.implemented||!snapshot.visible||typeof snapshot.render!=="function")continue;
+    if(!snapshot.implemented||!snapshot.visible||typeof snapshot.render!=="function"||!snapshot.objects.length)continue;
     snapshots.push({...adapter,...snapshot,objects:snapshot.objects.filter(item=>item.visible!==false)});
   }
   return snapshots;
