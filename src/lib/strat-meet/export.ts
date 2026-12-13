@@ -344,16 +344,27 @@ export function createStratMeetCanvasRecorder(context:CanvasRenderingContext2D):
   return {context:recorded,commands};
 }
 
-function replayStratMeetCanvasCommands(context:CanvasRenderingContext2D,commands:StratMeetCanvasCommand[]):void {
+function replayStratMeetCanvasCommands(context:CanvasRenderingContext2D,commands:StratMeetCanvasCommand[],mapScale:number):void {
   const target=context as unknown as Record<string,unknown>;
+  const safeScale=Math.max(.001,mapScale);
   for(const command of commands){
     if(command.type==="set"){
-      target[command.name]=command.value;
+      let value=command.value;
+      // Geometry is magnified into the regional viewport, but line weights and
+      // typography remain at readable page sizes instead of ballooning with zoom.
+      if(command.name==="lineWidth"||command.name==="shadowBlur"){
+        if(typeof value==="number")value=value/safeScale;
+      }else if(command.name==="font"&&typeof value==="string"){
+        value=value.replace(/(\\d+(?:\\.\\d+)?)px/,(_,size)=>Math.max(10,Number(size)/safeScale)+"px");
+      }
+      target[command.name]=value;
       continue;
     }
     const method=target[command.name];
     if(typeof method!=="function")throw new Error("A recorded tactical drawing command is unavailable: "+command.name);
-    (method as (...args:unknown[])=>unknown).apply(context,command.args);
+    const args=[...command.args];
+    if(command.name==="setLineDash"&&Array.isArray(args[0]))args[0]=(args[0] as number[]).map(value=>value/safeScale);
+    (method as (...args:unknown[])=>unknown).apply(context,args);
   }
 }
 
@@ -385,7 +396,7 @@ export function createStratMeetDetailPageFromCommands(
   context.save();
   context.beginPath();context.rect(frame.x,frame.y,frame.width,frame.height);context.clip();
   context.setTransform(scale,0,0,scale,drawX-sourceX*scale,drawY-sourceY*scale);
-  replayStratMeetCanvasCommands(context,commands);
+  replayStratMeetCanvasCommands(context,commands,scale);
   context.restore();
   context.strokeStyle="rgba(112,216,237,.55)";context.lineWidth=2*layoutScale;context.strokeRect(frame.x,frame.y,frame.width,frame.height);
   context.fillStyle="#101b2b";context.fillRect(locator.x-8*layoutScale,locator.y-8*layoutScale,locator.width+16*layoutScale,locator.height+16*layoutScale);
