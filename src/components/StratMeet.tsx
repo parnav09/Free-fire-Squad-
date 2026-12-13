@@ -1681,8 +1681,8 @@ export default function StratMeet({ teamId, userId, members, canEdit, isOwner, a
       if(!target?.closest(".strat-map-viewport"))return;
       if((event.ctrlKey||event.metaKey)&&event.key.toLowerCase()==="z"){event.preventDefault();if(event.shiftKey)redoAnnotations();else undoAnnotations();return;}
       if((event.ctrlKey||event.metaKey)&&event.key.toLowerCase()==="y"){event.preventDefault();redoAnnotations();return;}
-      if((event.ctrlKey||event.metaKey)&&event.key.toLowerCase()==="c"){event.preventDefault();clipboardRef.current=annotations.filter((item)=>selectedIds.includes(item.id)&&!item.locked).map((item)=>({...item,points:item.points?.map((point)=>({...point}))}));return;}
-      if((event.ctrlKey||event.metaKey)&&event.key.toLowerCase()==="v"){event.preventDefault();if(canEditCanvas&&clipboardRef.current.length){const copies=duplicateTacticalObjects(clipboardRef.current,clipboardRef.current.map(item=>item.id),makeId,.025) as Annotation[];if(copies.length){commitAnnotations((items)=>[...items,...copies]);setSelectedId(copies[0].id);setSelectedIds(copies.map(item=>item.id));}}return;}
+      if((event.ctrlKey||event.metaKey)&&event.key.toLowerCase()==="c"){event.preventDefault();copySelected();return;}
+      if((event.ctrlKey||event.metaKey)&&event.key.toLowerCase()==="v"){event.preventDefault();pasteClipboard();return;}
       if((event.ctrlKey||event.metaKey)&&event.key.toLowerCase()==="d"){event.preventDefault();duplicateSelected();return;}
       if(event.key==="Delete"||event.key==="Backspace"){if(selectedIds.length&&canEditCanvas){event.preventDefault();removeSelected();}return;}
       const shortcuts:Record<string,Tool>={v:"select",h:"pan",r:"route",p:"draw",b:"brush",u:"highlighter",a:"arrow",s:"shape",z:"zone",m:"marker",i:"image",t:"text",e:"eraser"};
@@ -1771,6 +1771,22 @@ export default function StratMeet({ teamId, userId, members, canEdit, isOwner, a
     commitAnnotations((current) => [...current, ...copies]);
     setSelectedId(copies[0].id);setSelectedIds(copies.map(item=>item.id));
     setStatus(copies.length===1?"Object duplicated with its layer and geometry.":`${copies.length} objects duplicated with their grouping and layer properties.`);
+  };
+
+  const copySelected=()=>{
+    const ids=selectedIds.length?selectedIds:(selected?[selected.id]:[]);
+    const copied=annotations.filter(item=>ids.includes(item.id)&&!item.locked)
+      .map(item=>({...item,points:item.points?.map(point=>({...point})),segmentStyles:item.segmentStyles?.map(style=>({...style}))}));
+    if(!copied.length){setStatus("Select at least one unlocked object to copy.");return;}
+    clipboardRef.current=copied;setStatus(copied.length===1?"Object copied.":copied.length+" objects copied.");
+  };
+  const pasteClipboard=()=>{
+    if(!canEditCanvas||!clipboardRef.current.length)return;
+    const copies=duplicateTacticalObjects(clipboardRef.current,clipboardRef.current.map(item=>item.id),makeId,.025) as Annotation[];
+    if(!copies.length)return;
+    if(annotations.length+copies.length>250){setStatus("Map limit reached · remove an object before pasting.");return;}
+    commitAnnotations(items=>[...items,...copies]);setSelectedId(copies[0].id);setSelectedIds(copies.map(item=>item.id));
+    setStatus(copies.length===1?"Object pasted.":copies.length+" objects pasted.");
   };
 
   const joinSelectedRoutes=()=>{
@@ -2483,6 +2499,8 @@ export default function StratMeet({ teamId, userId, members, canEdit, isOwner, a
         {selected&&selectedIds.length>0&&canEditCanvas&&<div className="strat-mobile-selection-sheet" role="region" aria-label="Selected object actions">
           <header><strong>{selectedIds.length>1?selectedIds.length+" objects selected":selected.label||selected.kind}</strong><button type="button" aria-label="Close selection actions" onClick={()=>{setSelectedId(null);setSelectedIds([]);}}>Close</button></header>
           <div className="strat-mobile-selection-actions">
+            <button type="button" onClick={copySelected}>Copy</button>
+            <button type="button" disabled={!clipboardRef.current.length} onClick={pasteClipboard}>Paste</button>
             <button type="button" onClick={duplicateSelected}>Duplicate</button>
             <button type="button" onClick={()=>{const ids=new Set(selectedIds);const picked=annotations.filter(item=>ids.has(item.id));const unlock=picked.length>0&&picked.every(item=>item.locked);commitAnnotations(items=>items.map(item=>ids.has(item.id)?{...item,locked:!unlock}:item));}}>{annotations.filter(item=>selectedIds.includes(item.id)).every(item=>item.locked)?"Unlock":"Lock"}</button>
             <button type="button" onClick={removeSelected}>Delete</button>
@@ -2496,6 +2514,7 @@ export default function StratMeet({ teamId, userId, members, canEdit, isOwner, a
             <label>Segment<select value={Math.min(selectedSegmentIndex,Math.max(0,(selected.points??[]).length-2))} onChange={event=>setSelectedSegmentIndex(Number(event.target.value))}>{(selected.points??[]).slice(1).map((_,index)=><option key={index} value={index}>Segment {index+1}</option>)}</select></label>
             {(()=>{const activeIndex=Math.min(selectedSegmentIndex,Math.max(0,(selected.points??[]).length-2)),style=selected.segmentStyles?.[activeIndex]??{},count=Math.max(0,(selected.points??[]).length-1);const patch=(change:NonNullable<Annotation["segmentStyles"]>[number])=>{const styles=Array.from({length:count},(_,index)=>({...selected.segmentStyles?.[index]}));styles[activeIndex]={...styles[activeIndex],...change};updateSelected({segmentStyles:styles});};return <div className="strat-mobile-segment-controls"><label>Color<input type="color" value={style.color??selected.color??"#72d8ee"} onChange={event=>patch({color:event.target.value})}/></label><label>Width<input type="range" min="1" max="10" value={style.width??selected.width??3} onChange={event=>patch({width:Number(event.target.value)})}/></label><label>Pattern<select value={style.dash??selected.dash??"solid"} onChange={event=>patch({dash:event.target.value})}><option value="solid">Solid</option><option value="dashed">Dashed</option><option value="dotted">Dotted</option><option value="dash-dot">Dash-dot</option></select></label><label>Opacity<input type="range" min="0" max="1" step=".05" value={style.opacity??selected.opacity??1} onChange={event=>patch({opacity:Number(event.target.value)})}/></label><label>Direction<select value={style.direction??selected.direction??"forward"} onChange={event=>patch({direction:event.target.value as "forward"|"reverse"|"both"|"none"})}><option value="forward">Forward</option><option value="reverse">Reverse</option><option value="both">Both</option><option value="none">None</option></select></label></div>;})()}
           </div>}
+          {selectedIds.length===2&&annotations.filter(item=>selectedIds.includes(item.id)&&item.kind==="route").length===2&&<button type="button" onClick={joinSelectedRoutes}>Join routes</button>}
           {selected.assetSourceLabel&&<small className="strat-mobile-asset-source">{selected.assetCategory==="character"?"Character Database portrait":selected.assetVerified?"Verified Garena artwork":"Squad OS original vector"} · {selected.assetSourceLabel}</small>}
         </div>}
       </>,
