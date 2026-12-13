@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import {classifyStratMeetPointerInput,createStratMeetFrameCoalescer,getStratMeetWheelZoomFactor,normalizeStratMeetWheelDelta,shouldPublishStratMeetCursor} from "../src/lib/strat-meet/camera-gestures.ts";
+import {classifyStratMeetPointerInput,createStratMeetFrameCoalescer,createStratMeetPinchBaseline,getStratMeetWheelZoomFactor,normalizeStratMeetWheelDelta,shouldPublishStratMeetCursor} from "../src/lib/strat-meet/camera-gestures.ts";
 
 test("desktop pointer input has one unambiguous owner",()=>{
  assert.equal(classifyStratMeetPointerInput({pointerType:"mouse",button:0,spaceKey:false}),"primary");
@@ -10,6 +10,22 @@ test("desktop pointer input has one unambiguous owner",()=>{
  assert.equal(classifyStratMeetPointerInput({pointerType:"mouse",button:3,spaceKey:false}),"ignore");
  assert.equal(classifyStratMeetPointerInput({pointerType:"touch",button:0,spaceKey:false}),"primary");
 });
+test("pinch baselines use the active pair and preserve the untransformed map origin",()=>{
+ const baseline=createStratMeetPinchBaseline(
+  [{x:10,y:20},{x:110,y:20},{x:60,y:90}],
+  2.5,{x:-32,y:18},{x:400,y:240},
+ );
+ assert.deepEqual(baseline,{
+  distance:100,zoom:2.5,offsetX:-32,offsetY:18,
+  centerX:60,centerY:20,originX:400,originY:240,
+ });
+});
+test("pinch baselines reject incomplete or invalid zoom state",()=>{
+ assert.equal(createStratMeetPinchBaseline([{x:0,y:0}],1,{x:0,y:0}),null);
+ assert.equal(createStratMeetPinchBaseline([{x:0,y:0},{x:1,y:1}],0,{x:0,y:0}),null);
+ assert.equal(createStratMeetPinchBaseline([{x:0,y:0},{x:1,y:1}],Number.NaN,{x:0,y:0}),null);
+});
+
 test("wheel deltas normalize pixel, line and page modes",()=>{
  assert.deepEqual(normalizeStratMeetWheelDelta(3,-4,0,800),{x:3,y:-4});
  assert.deepEqual(normalizeStratMeetWheelDelta(3,-4,1,800),{x:48,y:-64});
