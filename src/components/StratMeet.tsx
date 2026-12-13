@@ -1737,6 +1737,7 @@ export default function StratMeet({ teamId, userId, members, canEdit, isOwner, a
         const width=Math.max(1,Math.abs(second.x-first.x)*canvas.width);
         const height=Math.max(1,Math.abs(second.y-first.y)*canvas.height);
         context.save();
+        context.translate(x,y);context.rotate((item.rotation??0)*Math.PI/180);context.translate(-x,-y);
         context.beginPath();
         if(item.shape==="polygon"&&points.length>=3){
           context.moveTo(points[0].x*canvas.width,points[0].y*canvas.height);
@@ -1761,6 +1762,7 @@ export default function StratMeet({ teamId, userId, members, canEdit, isOwner, a
       }
       if (item.kind === "text") {
         context.save();
+        context.translate(x,y);context.rotate((item.rotation??0)*Math.PI/180);context.translate(-x,-y);
         context.font = "700 " + Math.max(18,(item.fontSize??14)*scale) + "px Arial, sans-serif";
         const labelWidth=context.measureText(item.label).width;
         const labelX=clamp(x+14*scale,8*scale,canvas.width-labelWidth-8*scale);
