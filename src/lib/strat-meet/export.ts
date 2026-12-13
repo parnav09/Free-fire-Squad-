@@ -466,3 +466,16 @@ export function createStratMeetExportDetailViews(objects:ExportObject[],regions:
   for(const region of regions)visit(region,0);
   return output.map((region,index)=>({...region,id:"detail-"+(index+1)}));
 }
+
+
+export function attachCrossRegionTacticalContext(objects:ExportObject[],regions:TacticalExportRegion[]):TacticalExportRegion[] {
+  return regions.map(region=>{
+    const ids=new Set(region.objectIds);
+    for(const item of objects){
+      if(ids.has(item.id))continue;
+      if(item.regionLabel&&region.label&&region.label!==item.regionLabel)continue;
+      if(overlaps(objectBounds(item),region.bounds))ids.add(item.id);
+    }
+    return {...region,objectIds:[...ids]};
+  });
+}
