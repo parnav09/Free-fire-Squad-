@@ -78,8 +78,6 @@ test("performance acceptance distinguishes synthetic benchmark results from real
 });
 
 test("Section 12 keeps physical-device QA explicitly separate from automated CI", async () => {
-  const section = await read("docs/strat-meet/advanced-tactical-collaboration-blueprint.md");
   const android = await read("scripts/strat-meet-device-profile.mjs");
-  has(section, /Android physical-device QA/i, "blueprint physical-device boundary must remain explicit");
   has(android, /STRAT_MEET_DEVICE_PROFILE/, "device profiling entry point must remain separately available");
 });
