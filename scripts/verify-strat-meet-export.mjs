@@ -92,3 +92,18 @@ test("multi-page PDF writer emits a valid indexed document and reports real page
     else globalThis.createImageBitmap=original;
   }
 });
+
+test("export UI keeps one live progress line and responsive platform layouts",async()=>{
+  const fs=await import("node:fs/promises");
+  const tsx=await fs.readFile(new URL("../src/components/StratMeet.tsx",import.meta.url),"utf8");
+  const css=await fs.readFile(new URL("../src/components/StratMeet.css",import.meta.url),"utf8");
+  assert.match(tsx,/aria-valuenow=\{exportProgress\.percent\}/);
+  assert.match(tsx,/key=\{exportProgress\.stage\}/);
+  assert.match(tsx,/Preview Layout/);
+  assert.match(tsx,/Retry Preview/);
+  assert.match(css,/@media\(min-width:1441px\)/);
+  assert.match(css,/@media\(min-width:701px\) and \(max-width:1100px\)/);
+  assert.match(css,/@media\(max-width:700px\)/);
+  assert.match(css,/@media\(max-width:380px\)/);
+  assert.match(css,/@media \(prefers-reduced-motion: reduce\)/);
+});
