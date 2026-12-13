@@ -182,13 +182,60 @@ for (const [name, engine] of engines) {
     await page.waitForFunction(previous=>document.querySelector(".strat-map-stage")?.getAttribute("style")!==previous,beforeTrackpadPan);
     assert.notEqual(await camera(),beforeTrackpadPan,name+": horizontal and vertical trackpad deltas must translate the enlarged map.");
 
+    // Exercise the actual React pointer handlers with touch PointerEvents in every engine.
+    // Playwright's touchscreen API is single-contact only, so these deterministic
+    // PointerEvents cover two-finger pinch/pan plus three-to-two-to-one rebasing.
+    const dispatchTouch=async(type,id,x,y)=>stage.evaluate((node,args)=>{
+      node.dispatchEvent(new PointerEvent(args.type,{
+        bubbles:true,cancelable:true,pointerId:args.id,pointerType:"touch",button:0,
+        buttons:args.type==="pointerup"||args.type==="pointercancel"?0:1,
+        clientX:args.x,clientY:args.y,pressure:args.type==="pointerup"?0:.5,
+      }));
+    },{type,id,x,y});
+    point=await center();
+    const touchA={x:point.x-42,y:point.y},touchB={x:point.x+42,y:point.y};
+    const beforeTouchStart=await camera();
+    await dispatchTouch("pointerdown",811,touchA.x,touchA.y);
+    await dispatchTouch("pointerdown",812,touchB.x,touchB.y);
+    assert.equal(await camera(),beforeTouchStart,name+": adding the second touch must not jump the camera.");
+    await dispatchTouch("pointermove",812,touchB.x+42,touchB.y+8);
+    await waitForCameraChange(beforeTouchStart,"two-finger pinch did not update the camera.");
+    const afterPinch=await camera();
+    assert.notEqual(afterPinch,beforeTouchStart,name+": two-finger pinch must zoom the map.");
+    const beforeTouchPan=await camera();
+    await dispatchTouch("pointermove",811,touchA.x+16,touchA.y+12);
+    await dispatchTouch("pointermove",812,touchB.x+58,touchB.y+20);
+    await waitForCameraChange(beforeTouchPan,"two-finger translation did not update the camera.");
+    const beforeThirdTouch=await camera();
+    await dispatchTouch("pointerdown",813,point.x,point.y+80);
+    assert.equal(await camera(),beforeThirdTouch,name+": a third finger must rebase without a camera jump.");
+    await dispatchTouch("pointerup",811,touchA.x+16,touchA.y+12);
+    const afterThreeToTwo=await camera();
+    assert.equal(afterThreeToTwo,beforeThirdTouch,name+": removing one finger from a three-touch gesture must not jump.");
+    await dispatchTouch("pointermove",812,touchB.x+72,touchB.y+30);
+    await dispatchTouch("pointermove",813,point.x+14,point.y+92);
+    await waitForCameraChange(afterThreeToTwo,"remaining two touches did not retain pinch control.");
+    const beforeTwoToOne=await camera();
+    await dispatchTouch("pointerup",813,point.x+14,point.y+92);
+    assert.equal(await camera(),beforeTwoToOne,name+": transitioning from two touches to one must not jump.");
+    await dispatchTouch("pointermove",812,touchB.x+94,touchB.y+44);
+    await waitForCameraChange(beforeTwoToOne,"the surviving touch did not receive a fresh single-pointer pan baseline.");
+    await dispatchTouch("pointerup",812,touchB.x+94,touchB.y+44);
+
     // Exercise native browser pointer capture and its real lostpointercapture event.
     point=await center();
     await stage.evaluate(node=>{
       window.__stratMeetCrossBrowserPointerId=null;
       window.__stratMeetCrossBrowserLostCapture=null;
-      node.addEventListener("pointerdown",event=>{window.__stratMeetCrossBrowserPointerId=event.pointerId;},{capture:true,once:true});
-      node.addEventListener("lostpointercapture",event=>{window.__stratMeetCrossBrowserLostCapture={pointerId:event.pointerId,isTrusted:event.isTrusted};},{capture:true});
+      window.__stratMeetCaptureTrace=[];
+      for(const type of ["pointerdown","pointermove","pointerup","pointercancel","lostpointercapture"]){
+        node.addEventListener(type,event=>{
+          window.__stratMeetCaptureTrace.push({type,pointerId:event.pointerId,button:event.button,buttons:event.buttons,
+            pointerType:event.pointerType,isTrusted:event.isTrusted,clientX:event.clientX,clientY:event.clientY});
+          if(type==="pointerdown")window.__stratMeetCrossBrowserPointerId=event.pointerId;
+          if(type==="lostpointercapture")window.__stratMeetCrossBrowserLostCapture={pointerId:event.pointerId,isTrusted:event.isTrusted};
+        },{capture:true});
+      }
     });
     await page.mouse.move(point.x,point.y);
     await page.mouse.down({button:"middle"});
@@ -212,7 +259,9 @@ for (const [name, engine] of engines) {
     const reusedPointerId=await page.evaluate(()=>window.__stratMeetCrossBrowserPointerId);
     assert.equal(reusedPointerId,capturedPointerId,name+": the browser must reuse the mouse pointer ID.");
     await page.mouse.up({button:"middle"});
-    assert.notEqual(await camera(),afterLostCapture,name+": a new gesture after native lost pointer capture must use a fresh baseline.");
+    const recoveredCamera=await camera();
+    const recoveryTrace=await page.evaluate(()=>window.__stratMeetCaptureTrace);
+    assert.notEqual(recoveredCamera,afterLostCapture,name+": a new gesture after native lost pointer capture must use a fresh baseline. Trace: "+JSON.stringify(recoveryTrace));
 
     // Cross-browser cancellation fallbacks use untrusted PointerEvents by design;
     // the native capture/lost-capture assertions above remain real browser input.
