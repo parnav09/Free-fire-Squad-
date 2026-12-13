@@ -32,14 +32,19 @@ const clamp=(value:number,min:number,max:number)=>Math.min(max,Math.max(min,valu
 const overlaps=(a:ExportBounds,b:ExportBounds)=>a.left<=b.right&&a.right>=b.left&&a.top<=b.bottom&&a.bottom>=b.top;
 
 function objectBounds(item:ExportObject):ExportBounds {
-  const points=[{x:item.x,y:item.y},...(item.points??[])];
-  const radius=item.kind==="image"
-    ? .055*Math.max(item.imageWidth??1,item.imageHeight??1)
+  let points=[{x:item.x,y:item.y},...(item.points??[])];
+  if(item.rotation){
+    const radians=item.rotation*Math.PI/180;
+    points=points.map(point=>{const dx=point.x-item.x,dy=point.y-item.y;return{x:item.x+dx*Math.cos(radians)-dy*Math.sin(radians),y:item.y+dx*Math.sin(radians)+dy*Math.cos(radians)};});
+  }
+  const baseRadius=item.kind==="image"
+    ? .055*Math.hypot(item.imageWidth??1,item.imageHeight??1)
     : item.kind==="text"
       ? Math.max(.035,Math.min(.16,(item.label?.length??8)*.0045))
       : item.kind==="route"||item.kind==="draw"
         ? Math.max(.012,(item.width??3)/1800)
         : .025*Math.max(1,item.size??1);
+  const radius=Math.max(baseRadius,Math.min(.18,(item.label?.length??0)*.004));
   const stroke=(item.kind==="route"||item.kind==="draw"||item.kind==="shape"||item.kind==="zone")
     ? Math.max(.003,(item.width??3)/2200) : 0;
   return {
@@ -67,8 +72,8 @@ export function buildStratMeetExportManifest(objects:ExportObject[]) {
 }
 
 /**
- * Regions merge only when their padded geometry overlaps or they belong to an
- * explicit group. Proximity alone never absorbs a nearby object. Long routes
+ * Regions merge only when their padded geometry overlaps. Logical editor groups
+ * do not merge geographically distant areas. Long routes
  * remain contextual overlays instead of joining otherwise distant clusters.
  */
 export function detectStratMeetExportRegions(objects:ExportObject[]):TacticalExportRegion[] {
@@ -89,7 +94,7 @@ export function detectStratMeetExportRegions(objects:ExportObject[]):TacticalExp
   const find=(index:number):number=>parent[index]===index?index:(parent[index]=find(parent[index]));
   const union=(a:number,b:number)=>{const rootA=find(a),rootB=find(b);if(rootA!==rootB)parent[rootB]=rootA;};
   for(let i=0;i<eligible.length;i++)for(let j=i+1;j<eligible.length;j++){
-    if((eligible[i].groupId&&eligible[i].groupId===eligible[j].groupId)||overlaps(bounds[i],bounds[j]))union(i,j);
+    if(overlaps(bounds[i],bounds[j]))union(i,j);
   }
   const groups=new Map<number,number[]>();
   eligible.forEach((_,index)=>{const root=find(index);groups.set(root,[...(groups.get(root)??[]),index]);});
