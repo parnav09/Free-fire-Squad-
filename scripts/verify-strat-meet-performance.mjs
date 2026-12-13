@@ -72,6 +72,7 @@ test("live board records input, server, remote, reconnect, replay and load metri
   assert.ok(live.includes("StratMeetAdaptiveRateController")&&live.includes("effectiveType")&&live.includes("saveData")&&live.includes("sendLatencyMs"),"ephemeral publishing must adapt to browser hints and measured Realtime acknowledgements");
   assert.ok(live.includes("recordStratMeetMetric(\"ephemeral_broadcast_ack_ms\""),"ephemeral send acknowledgement latency is not measured");
   assert.ok(live.includes("adaptiveRateRef.current?.snapshot().intervalMs"),"the adaptive interval is not applied to cursor/object preview coalescing");
+  assert.ok(live.includes('lastObjectPreviewPublishRef.current<(adaptiveRateRef.current?.snapshot().intervalMs??50)'),"object previews must use the adaptive interval rather than a fixed throttle");
   for (const counter of ["durable_operation_writes", "durable_operation_payload_bytes", "realtime_operation_payload_bytes", "ephemeral_broadcasts", "ephemeral_payload_bytes", "operation_replay_rows", "operation_conflicts", "duplicate_or_gap_events", "realtime_reconnects", "checkpoint_writes", "operation_batches", "durable_operation_broadcasts", "durable_operation_broadcast_payload_bytes", "operation_retry_attempts", "operation_retry_exhausted", "out_of_order_operation_events", "dropped_operations", "ephemeral_broadcast_failures"]) {
     assert.ok(live.includes(counter), "missing collaboration load counter: " + counter);
   }
