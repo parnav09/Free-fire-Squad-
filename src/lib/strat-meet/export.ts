@@ -1,6 +1,6 @@
 export type ExportPoint = { x:number; y:number };
 export type ExportObject = {
-  id:string; kind:string; x:number; y:number; label?:string; pinType?:"PLAN"|"HOLD"|"DANGER"; assetUrl?:string; assetCategory?:"character"|"object"|"tactical"; assetCropMode?:"left-top"|"center-top"|"split-left"|"split-right"; playerId?:string; labelVisible?:boolean; layer?:string; groupId?:string; regionLabel?:string;
+  id:string; kind:"pin"|"player"|"text"|"route"|"draw"|"shape"|"zone"|"marker"|"image"; x:number; y:number; label?:string; pinType?:"PLAN"|"HOLD"|"DANGER"; assetUrl?:string; assetCategory?:"character"|"object"|"tactical"; assetCropMode?:"left-top"|"center-top"|"split-left"|"split-right"; playerId?:string; labelVisible?:boolean; layer?:string; groupId?:string; regionLabel?:string;
   points?:ExportPoint[]; width?:number; size?:number; fontSize?:number; imageWidth?:number; imageHeight?:number; visible?:boolean; rotation?:number; color?:string; fill?:string; opacity?:number; dash?:string; arrowhead?:boolean; direction?:"forward"|"reverse"|"both"|"none"; variant?:string; shape?:string; segmentStyles?:Array<{color?:string;width?:number;dash?:string;opacity?:number;direction?:"forward"|"reverse"|"both"|"none"}>;
 };
 export type ExportBounds = { left:number; top:number; right:number; bottom:number };
