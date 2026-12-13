@@ -1425,8 +1425,12 @@ export default function StratMeet({ teamId, userId, members, canEdit, isOwner, a
     setContextMenu(null);
   },[tool,map?.id,screen,canEditCanvas,liveSessionId,cancelPointerGestures]);
 
-  const exportPng = useCallback(async (preferCompressed=false) => {
-    if (!map) return;
+  const exportPng = useCallback(async (preferCompressed=exportCompressed,requestedFormat: "pdf"|"png"=exportFormat,requestedLayout: "smart"|"overview"=exportLayout) => {
+    if (!map || exportBusyRef.current) return;
+    exportBusyRef.current=true;
+    const updateProgress=(stage:string,percent:number,status:"processing"|"complete"|"error"="processing")=>setExportProgress({stage,percent:Math.max(0,Math.min(100,Math.round(percent))),status});
+    updateProgress("Preparing map layers…",2);
+    try {
     const source = imageRef.current;
     if (!source?.complete || !source.naturalWidth || !source.naturalHeight) {
       setStatus("Map is still loading. Try export again in a moment.");
@@ -1443,9 +1447,14 @@ export default function StratMeet({ teamId, userId, members, canEdit, isOwner, a
         const registration=await clearSharedBoardRef.current({type:"register",exportId});
         if(!registration||!Number.isSafeInteger(registration.generation)||!Number.isSafeInteger(registration.sequence)){setStatus("Could not bind this export to the current board state.");return;}
         registeredExport=registration;
-        setPendingExport({id:exportId,generation:registration.generation,sequence:registration.sequence,filename:"strat-meet-"+map.id+".png",handoffCompleted:false});
+        setPendingExport({id:exportId,generation:registration.generation,sequence:registration.sequence,filename:"strat-meet-"+map.id+(requestedLayout==="smart"?"-tactical":"")+"."+requestedFormat,handoffCompleted:false});
       }catch(error){setStatus(error instanceof Error?"Could not prepare a generation-bound export: "+error.message:"Could not prepare a generation-bound export.");return;}
     }
+    updateProgress("Detecting implemented and visible layers…",8);
+    const exportObjects=annotations.filter(item=>isStratMeetBoardObject(item)&&item.visible!==false);
+    const exportManifest=buildStratMeetExportManifest(exportObjects);
+    updateProgress("Analyzing tactical regions…",16);
+    const exportRegions=requestedLayout==="smart"?detectStratMeetExportRegions(exportObjects):[];
     const canvas = document.createElement("canvas");
     const exportScale = preferCompressed?Math.min(1,1024/Math.max(source.naturalWidth,source.naturalHeight)):Math.max(1,2048/Math.max(source.naturalWidth,source.naturalHeight));
     canvas.width = Math.round(source.naturalWidth * exportScale);
@@ -1459,8 +1468,9 @@ export default function StratMeet({ teamId, userId, members, canEdit, isOwner, a
     const scale = canvas.width / 1000;
     const previewStageWidth=Math.max(1,stageRef.current?.clientWidth??1000);
     const previewStageHeight=Math.max(1,stageRef.current?.clientHeight??1000);
-    for (const item of annotations) {
-      if(item.visible===false||item.id===STRAT_MEET_LEGEND_META_ID)continue;
+    for (const [itemIndex,item] of annotations.entries()) {
+      updateProgress("Rendering map and tactical edits…",20+Math.round(38*(itemIndex/Math.max(1,annotations.length))));
+      if(item.visible===false||item.id===STRAT_MEET_LEGEND_META_ID||isStratMeetLayerMeta(item))continue;
       const x = item.x * canvas.width;
       const y = item.y * canvas.height;
       if (item.kind === "image") {
