@@ -1564,8 +1564,8 @@ export default function StratMeet({ teamId, userId, members, canEdit, isOwner, a
       setExportProgress({stage,percent:bounded,status,message});
       const exportClient=supabase;
       if(persistentJobId&&exportClient){
-        const jobStatus=status==="error"?"failed":status==="cancelled"?"cancelled":"processing";
-        const patch={status:jobStatus,progress:bounded,stage,error_message:status==="error"?(message??null):null};
+        const jobStatus:StratMeetExportJob["status"]=status==="error"?"failed":status==="cancelled"?"cancelled":"processing";
+        const patch:Partial<Pick<StratMeetExportJob,"status"|"progress"|"stage"|"error_message"|"completed_at">>={status:jobStatus,progress:bounded,stage,error_message:status==="error"?(message??null):null};
         exportJobWriteRef.current=exportJobWriteRef.current.then(()=>updateStratMeetExportJob(exportClient,persistentJobId!,userId,patch)).catch(error=>{setStatus(error instanceof Error?error.message:"Export recovery state could not be saved.");});
       }
     };
