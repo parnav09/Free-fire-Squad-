@@ -1867,13 +1867,13 @@ export default function StratMeet({ teamId, userId, members, canEdit, isOwner, a
       ?createStratMeetOverviewPage(canvas,exportRegions,map.name)
       :requestedLayout==="current"?exportBaseCanvas:canvas;
     const pdfPages=requestedLayout==="smart"?[overviewPage,...detailPages]:[overviewPage];
-    const renderedPageIssues=pdfPages.flatMap(page=>validateStratMeetRenderedPage(page));
+    const renderedPageIssues=pdfPages.flatMap(page=>validateStratMeetRenderedPage(page,requestedLayout==="smart"?8:0));
     if(renderedPageIssues.length)throw new Error(renderedPageIssues.map(issue=>issue.message).join(" "));
     const completeImage=requestedFormat==="complete-image"
       ?(requestedLayout==="smart"?composeStratMeetSmartPng(overviewPage,detailPages,useCompressed?Math.max(1024,canvas.width):Math.max(2048,canvas.width),exportRegions,map.name):overviewPage)
       :null;
     if(completeImage){
-      const imageIssues=validateStratMeetRenderedPage(completeImage);
+      const imageIssues=validateStratMeetRenderedPage(completeImage,requestedLayout==="smart"?8:0);
       if(imageIssues.length)throw new Error(imageIssues.map(issue=>issue.message).join(" "));
     }
     if(previewOnly){
@@ -1888,7 +1888,7 @@ export default function StratMeet({ teamId, userId, members, canEdit, isOwner, a
       const nextPreviewUrl=URL.createObjectURL(previewBlob);
       if(exportPreviewUrlRef.current)URL.revokeObjectURL(exportPreviewUrlRef.current);
       exportPreviewUrlRef.current=nextPreviewUrl;
-      setExportPreviewSnapshotKey(JSON.stringify({mapId:map.id,layers:registeredExportLayers.map(layer=>({id:layer.id,mapId:layer.mapId,implemented:layer.implemented,visible:layer.visible,dataAvailable:layer.dataAvailable,exportSupported:layer.exportSupported,objects:layer.objects})),objects:exportObjects,legend:exportLegend,format:requestedFormat,layout:requestedLayout,compressed:useCompressed,currentViewport:exportViewportSnapshot,regionOverrides:{split:snapshotSplitRegionIds,merge:snapshotMergeGroups}}));
+      setExportPreviewSnapshotKey(JSON.stringify({mapId:map.id,layers:registeredExportLayers.map(layer=>({id:layer.id,mapId:layer.mapId,implemented:layer.implemented,visible:layer.visible,dataAvailable:layer.dataAvailable,exportSupported:layer.exportSupported,renderer:layer.renderer,objects:layer.objects})),objects:exportObjects,legend:exportLegend,format:requestedFormat,layout:requestedLayout,compressed:useCompressed,currentViewport:exportViewportSnapshot,regionOverrides:{split:snapshotSplitRegionIds,merge:snapshotMergeGroups}}));
       setExportPreviewCanvases(previewCanvases);setExportPreviewUrl(nextPreviewUrl);
       setExportPreviewIndex(0);setExportPreviewZoom(1);setExportPreviewOpen(true);setExportStudioOpen(false);setExportProgress(null);
       setStatus("Tactical export preview is ready.");
