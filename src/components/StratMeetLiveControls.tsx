@@ -269,6 +269,7 @@ export default function StratMeetLiveControls(props: Props) {
       recordStratMeetMetric("ephemeral_broadcast_ack_ms",latency);
       adaptiveRateRef.current?.update({sendLatencyMs:latency,sendFailed:false,pendingQueueDepth:pendingOperationsRef.current.length,activePeers:presenceCountRef.current,...getEphemeralNetworkHints()});
     }).catch(()=>{
+      incrementStratMeetCounter("ephemeral_broadcast_failures");
       adaptiveRateRef.current?.update({sendFailed:true,pendingQueueDepth:pendingOperationsRef.current.length,activePeers:presenceCountRef.current,...getEphemeralNetworkHints()});
     });
   },[session?.id,canEditBoard,connection,userId,displayName,members]);
