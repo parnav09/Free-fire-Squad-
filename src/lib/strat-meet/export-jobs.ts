@@ -15,7 +15,7 @@ export type StratMeetExportJob = {
   artifact_path:string|null;
   artifact_size:number|null;
   error_message:string|null;
-  snapshot:Record<string,unknown>;
+  snapshot?:Record<string,unknown>;
   created_at:string;
   completed_at:string|null;
 };
@@ -83,11 +83,21 @@ export async function listStratMeetExportJobs(
 ):Promise<StratMeetExportJob[]>{
   await cleanupExpiredStratMeetExportJobs(client,sessionId,teamId);
   let query=client.from("strat_meet_export_jobs")
-    .select("id,session_id,map_id,format,layout,status,progress,stage,file_name,content_type,artifact_path,artifact_size,error_message,snapshot,created_at,completed_at");
+    .select("id,session_id,map_id,format,layout,status,progress,stage,file_name,content_type,artifact_path,artifact_size,error_message,created_at,completed_at");
   query=sessionId?query.eq("session_id",sessionId):query.is("session_id",null).eq("team_id",teamId);
   const {data,error}=await query.order("created_at",{ascending:false}).limit(8);
   if(error)throw new Error("Export history is unavailable: "+error.message);
   return (data??[]) as StratMeetExportJob[];
+}
+
+export async function getStratMeetExportJobSnapshot(
+  client:SupabaseClient,id:string,actorId:string
+):Promise<StratMeetExportJob>{
+  const {data,error}=await client.from("strat_meet_export_jobs")
+    .select("id,session_id,map_id,format,layout,status,progress,stage,file_name,content_type,artifact_path,artifact_size,error_message,snapshot,created_at,completed_at")
+    .eq("id",id).eq("actor_id",actorId).single();
+  if(error||!data)throw new Error("The saved export snapshot could not be loaded. "+(error?.message??""));
+  return data as StratMeetExportJob;
 }
 
 export async function getStratMeetExportDownloadUrl(
