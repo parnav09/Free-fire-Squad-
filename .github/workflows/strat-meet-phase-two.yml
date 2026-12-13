@@ -167,3 +167,13 @@ jobs:
         run: npm run audit:strat-meet-regions
       - name: Production bundle
         run: npx vite build
+      - name: Upload Section 2 performance and infrastructure reports
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: strat-meet-section-two-reports
+          path: |
+            strat-meet-live-load-report.json
+            strat-meet-region-audit-report.json
+          if-no-files-found: ignore
+          retention-days: 14
