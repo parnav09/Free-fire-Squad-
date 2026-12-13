@@ -1538,7 +1538,7 @@ export default function StratMeet({ teamId, userId, members, canEdit, isOwner, a
     if(requestedLayout==="current"&&!exportViewportSnapshot)throw new Error("The current visible map area could not be measured safely.");
     const layerInspection=inspectStratMeetExportLayers();
     if(layerInspection.issues.length)throw new Error(layerInspection.issues.map(issue=>issue.label+": "+issue.reason).join(" "));
-    const registeredExportLayers=layerInspection.layers.map(layer=>({...layer,objects:JSON.parse(JSON.stringify(layer.objects)) as ExportObject[]}));
+    const registeredExportLayers=layerInspection.layers.map(layer=>({...layer,objects:JSON.parse(JSON.stringify(layer.objects)) as typeof layer.objects}));
     if (!source?.complete || !source.naturalWidth || !source.naturalHeight) {
       setStatus("Map is still loading. Try export again in a moment.");
       updateProgress("Map image is not ready",0,"error");
