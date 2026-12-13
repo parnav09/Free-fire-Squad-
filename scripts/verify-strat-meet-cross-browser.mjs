@@ -182,6 +182,57 @@ for (const [name, engine] of engines) {
     await page.waitForFunction(previous=>document.querySelector(".strat-map-stage")?.getAttribute("style")!==previous,beforeTrackpadPan);
     assert.notEqual(await camera(),beforeTrackpadPan,name+": horizontal and vertical trackpad deltas must translate the enlarged map.");
 
+    // Fractional trackpad deltas and DOM_DELTA_LINE/PAGE are verified through
+    // the real native non-passive wheel listener, not only pure unit helpers.
+    const dispatchWheel=async({deltaX=0,deltaY=0,deltaMode=0,ctrlKey=false,metaKey=false,x,y})=>page.evaluate(args=>{
+      const target=document.querySelector(".strat-map-viewport");
+      const event=new WheelEvent("wheel",{bubbles:true,cancelable:true,deltaX:args.deltaX,deltaY:args.deltaY,deltaMode:args.deltaMode,ctrlKey:args.ctrlKey,metaKey:args.metaKey,clientX:args.x,clientY:args.y});
+      target?.dispatchEvent(event);return event.defaultPrevented;
+    },{deltaX,deltaY,deltaMode,ctrlKey,metaKey,x,y});
+    let wheelBefore=await camera();
+    point=await center();
+    const fractionalDelta=await wheelTowardPan(12,8);
+    const fractionalPrevented=await dispatchWheel({deltaX:fractionalDelta.x/4,deltaY:fractionalDelta.y/4,x:point.x,y:point.y});
+    assert.equal(fractionalPrevented,true,name+": fractional trackpad deltas must be consumed while zoomed.");
+    await page.waitForFunction(previous=>document.querySelector(".strat-map-stage")?.getAttribute("style")!==previous,wheelBefore);
+    assert.notEqual(await camera(),wheelBefore,name+": fractional horizontal/vertical trackpad deltas must pan.");
+
+    for(const [deltaMode,label] of [[1,"line"],[2,"page"]]){
+      wheelBefore=await camera();point=await center();
+      const direction=await wheelTowardPan(8,6);
+      const prevented=await dispatchWheel({deltaX:direction.x?Math.sign(direction.x):0,deltaY:direction.y?Math.sign(direction.y):0,deltaMode,x:point.x,y:point.y});
+      assert.equal(prevented,true,name+": "+label+" wheel input must be consumed while zoomed.");
+      await page.waitForFunction(previous=>document.querySelector(".strat-map-stage")?.getAttribute("style")!==previous,wheelBefore);
+      assert.notEqual(await camera(),wheelBefore,name+": "+label+" wheel deltas must pan after normalization.");
+    }
+
+    // Ctrl/Meta trackpad pinch must preserve the map coordinate under its pointer.
+    for(const modifier of ["ctrlKey","metaKey"]){
+      const viewBox=await viewport.boundingBox();assert.ok(viewBox,name+": viewport must be measurable for anchored zoom.");
+      const anchor={x:viewBox.x+viewBox.width*.32,y:viewBox.y+viewBox.height*.38};
+      const mapPointAtAnchor=async()=>stage.evaluate((node,p)=>{
+        const matrix=new DOMMatrixReadOnly(getComputedStyle(node).transform),rect=node.getBoundingClientRect();
+        const originX=rect.left+rect.width/2-matrix.e,originY=rect.top+rect.height/2-matrix.f;
+        return{x:(p.x-originX-matrix.e)/matrix.a,y:(p.y-originY-matrix.f)/matrix.a};
+      },anchor);
+      const beforeAnchor=await mapPointAtAnchor();wheelBefore=await camera();
+      const prevented=await dispatchWheel({deltaY:-18.5,[modifier]:true,x:anchor.x,y:anchor.y});
+      assert.equal(prevented,true,name+": "+modifier+" trackpad pinch must prevent browser page zoom.");
+      await page.waitForFunction(previous=>document.querySelector(".strat-map-stage")?.getAttribute("style")!==previous,wheelBefore);
+      await page.evaluate(()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve))));
+      const afterAnchor=await mapPointAtAnchor();
+      assert.ok(Math.abs(afterAnchor.x-beforeAnchor.x)<.75&&Math.abs(afterAnchor.y-beforeAnchor.y)<.75,name+": "+modifier+" zoom must remain anchored to the pointer.");
+
+    }
+
+    // A wheel pan followed immediately by a middle-button drag must not reuse
+    // the wheel camera baseline or lose the next pointer gesture.
+    const beforeWheelThenMouse=await camera();point=await center();
+    const wheelThenMouseEnd=await panPoint(point,18,12);
+    await page.mouse.move(point.x,point.y);await page.mouse.down({button:"middle"});
+    await page.mouse.move(wheelThenMouseEnd.x,wheelThenMouseEnd.y,{steps:2});await page.mouse.up({button:"middle"});
+    assert.notEqual(await camera(),beforeWheelThenMouse,name+": middle-button pan must remain usable after wheel/trackpad input.");
+
     // Exercise the actual React pointer handlers with touch PointerEvents in every engine.
     // Playwright's touchscreen API is single-contact only, so these deterministic
     // PointerEvents cover two-finger pinch/pan plus three-to-two-to-one rebasing.
