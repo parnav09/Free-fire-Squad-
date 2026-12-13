@@ -1009,9 +1009,12 @@ try {
   await transformPin.waitFor();
   await desktop.locator('.strat-tool-rail button[title="Select and move"]').click();
   await transformPin.click();
-  await desktop.waitForFunction(()=>document.querySelector(".strat-annotation-pin.is-selected")!==null);
+  await desktop.waitForFunction((index)=>document.querySelectorAll(".strat-annotation-pin")[index]?.classList.contains("is-selected"),pinsBeforeTransform);
   const resizeHandle=desktop.locator(".strat-transform-resize-handle");
-  await resizeHandle.waitFor();
+  await resizeHandle.waitFor({timeout:5000}).catch(async()=>{
+    const state=await desktop.evaluate((index)=>({tool:document.querySelector('.strat-tool-rail button[title="Select and move"]')?.className,selectedPin:document.querySelectorAll(".strat-annotation-pin")[index]?.getAttribute("class"),handleLayer:!!document.querySelector(".strat-transform-handle-layer"),pinCount:document.querySelectorAll(".strat-annotation-pin").length,editor:document.querySelector(".strat-selected-type")?.textContent,status:document.querySelector(".strat-status")?.textContent}),pinsBeforeTransform);
+    throw new Error("Newly created transform pin did not expose its resize handle: "+JSON.stringify(state));
+  });
   const beforeResizeStyle=await transformPin.getAttribute("style");
   const resizeBox=await resizeHandle.boundingBox();
   assert.ok(resizeBox);
