@@ -13,8 +13,9 @@
 .strat-live-actions{display:flex;align-items:center;gap:7px;flex-wrap:wrap}
 .strat-live-actions button,.strat-handover-prompt button{min-height:36px;padding:0 12px;border:1px solid rgba(112,216,237,.25);border-radius:9px;color:#c9f5fb;background:rgba(112,216,237,.09);font-size:10px;font-weight:850;cursor:pointer}
 .strat-live-actions button:hover,.strat-handover-prompt button:hover{border-color:rgba(112,216,237,.55);background:rgba(112,216,237,.15)}
+.strat-live-actions .strat-live-end-button:hover:not(:disabled){border-color:rgba(255,137,153,.48);background:rgba(255,137,153,.12)}
 .strat-live-actions button:disabled,.strat-handover-prompt button:disabled{opacity:.55;cursor:not-allowed}
-.strat-live-actions button:last-child{border-color:rgba(255,137,153,.25);color:#ffb4bf;background:rgba(255,137,153,.07)}
+.strat-live-actions .strat-live-end-button{border-color:rgba(255,137,153,.25);color:#ffb4bf;background:rgba(255,137,153,.07)}
 .strat-live-roster{display:flex;align-items:center;gap:4px;margin-left:auto}
 .strat-live-avatar{display:grid;width:27px;height:27px;place-items:center;border:1px solid rgba(112,216,237,.3);border-radius:50%;color:#c8f5fb;background:linear-gradient(145deg,#1b3c51,#292847);font-size:10px;font-weight:900}
 .strat-handover-prompt{display:flex;align-items:center;gap:8px;flex-wrap:wrap;width:100%;padding:9px 10px;border:1px solid rgba(155,134,244,.25);border-radius:10px;background:rgba(155,134,244,.07);color:#c4cbe0;font-size:11px}
@@ -34,3 +35,91 @@
 @media(max-width:700px){.strat-presenter-select{width:100%;justify-content:space-between;min-height:42px}.strat-presenter-select select{min-height:36px;flex:1;max-width:65%}}
 
 .strat-live-indicator.paused{border-color:rgba(219,173,116,.3);color:#e5c79f;background:rgba(219,173,116,.08)}.strat-live-indicator.paused i{background:#d9b27d;box-shadow:0 0 9px rgba(217,178,125,.28)}
+
+/* Premium live-control states shared with the Strat Meet motion language. */
+.strat-live-controls {
+  --strat-live-ease: cubic-bezier(.2,.75,.25,1);
+  --strat-live-motion: 180ms;
+}
+.strat-live-actions button,
+.strat-handover-prompt button,
+.strat-live-retry,
+.strat-presenter-select select {
+  transition: color var(--strat-live-motion) var(--strat-live-ease),
+    background-color var(--strat-live-motion) var(--strat-live-ease),
+    border-color var(--strat-live-motion) var(--strat-live-ease),
+    box-shadow var(--strat-live-motion) var(--strat-live-ease),
+    transform 140ms var(--strat-live-ease);
+}
+.strat-live-actions button,
+.strat-handover-prompt button,
+.strat-live-retry {
+  min-height: 42px;
+  box-shadow: inset 0 1px 0 rgba(255,255,255,.045);
+}
+.strat-live-actions button:hover:not(:disabled),
+.strat-handover-prompt button:hover:not(:disabled),
+.strat-live-retry:hover:not(:disabled) {
+  transform: translateY(-1px);
+  box-shadow: inset 0 1px 0 rgba(255,255,255,.07), 0 6px 16px rgba(0,0,0,.16);
+}
+.strat-live-actions button:active:not(:disabled),
+.strat-handover-prompt button:active:not(:disabled),
+.strat-live-retry:active:not(:disabled) {
+  transform: scale(.98);
+}
+.strat-live-actions button:focus-visible,
+.strat-handover-prompt button:focus-visible,
+.strat-live-retry:focus-visible,
+.strat-presenter-select select:focus-visible {
+  outline: 2px solid rgba(156,234,250,.92);
+  outline-offset: 3px;
+}
+.strat-live-indicator i {
+  transition: box-shadow 180ms ease, background-color 180ms ease;
+}
+.strat-live-avatar {
+  transition: transform 160ms ease, border-color 180ms ease, box-shadow 180ms ease;
+}
+.strat-live-avatar:hover {
+  transform: translateY(-2px);
+  border-color: rgba(112,216,237,.58);
+  box-shadow: 0 5px 12px rgba(0,0,0,.2);
+}
+@media (max-width: 700px) {
+  .strat-live-actions button { min-height: 46px; }
+  .strat-handover-prompt button { min-height: 44px; }
+  .strat-presenter-select select { min-height: 40px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .strat-live-controls *,
+  .strat-live-controls *::before,
+  .strat-live-controls *::after {
+    animation-duration: .01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: .01ms !important;
+  }
+}
+
+
+.strat-tool-access{position:relative;display:inline-flex;align-items:center}
+.strat-tool-access summary{list-style:none;display:flex;align-items:center;gap:8px;min-height:34px;padding:0 11px;border:1px solid rgba(112,216,237,.24);border-radius:9px;color:#d7e5f4;background:rgba(112,216,237,.06);font-size:11px;font-weight:700;cursor:pointer}
+.strat-tool-access summary::-webkit-details-marker{display:none}
+.strat-tool-access summary span{color:#80d9ee;font-size:10px;font-weight:600}
+.strat-tool-access[open] .strat-tool-access-list{position:absolute;z-index:40;top:calc(100% + 7px);left:0;width:min(280px,calc(100vw - 36px));max-height: min(360px,60vh);overflow:auto;padding:10px;border:1px solid rgba(112,216,237,.2);border-radius:12px;background:#0b111b;box-shadow:0 18px 44px rgba(0,0,0,.48)}
+.strat-tool-access-list label{display:flex;align-items:center;gap:9px;min-height:38px;padding:5px 6px;border-radius:7px;color:#d5e0ef;font-size:12px;cursor:pointer}
+.strat-tool-access-list label:hover{background:rgba(112,216,237,.07)}
+.strat-tool-access-list input{accent-color:#72d8ee;width:15px;height:15px}
+.strat-tool-access-list small{display:block;padding:8px 6px;color:#8294aa;font-size:10px;line-height:1.45}
+
+/* Keep sync recovery and history controls in a compact, predictable row. */
+.strat-live-utility-actions{display:flex;align-items:center;justify-content:flex-end;gap:6px;flex:1 1 100%;min-width:0;padding-top:7px;border-top:1px solid rgba(132,156,188,.12)}
+.strat-live-utility-actions button{min-height:32px;padding:0 10px;border:1px solid rgba(112,216,237,.2);border-radius:8px;color:#c9d9ea;background:rgba(112,216,237,.055);font-size:10px;font-weight:800;cursor:pointer;transition:background-color 160ms ease,border-color 160ms ease,transform 140ms ease}
+.strat-live-utility-actions button:hover:not(:disabled){border-color:rgba(112,216,237,.48);background:rgba(112,216,237,.12)}
+.strat-live-utility-actions button:active:not(:disabled){transform:scale(.98)}
+.strat-live-utility-actions button:disabled{opacity:.42;cursor:not-allowed}
+.strat-live-utility-actions .strat-live-retry{min-height:32px}
+.strat-live-pending{margin-left:auto;color:#efca8d;font-size:10px;line-height:1.35;text-align:right}
+.strat-live-utility-actions button:focus-visible{outline:2px solid rgba(156,234,250,.92);outline-offset:2px}
+@media(max-width:700px){.strat-live-utility-actions{justify-content:stretch;flex-wrap:wrap}.strat-live-utility-actions button{flex:1 1 auto;min-height:40px}.strat-live-pending{flex:1 0 100%;margin-left:0;text-align:left}}
+@media(prefers-reduced-motion:reduce){.strat-live-utility-actions button{transition:none}}

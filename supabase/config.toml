@@ -1,2 +1,4 @@
 [functions.peer-evolution-push]
 verify_jwt = false
+[functions.strat-meet-storage-cleanup]
+verify_jwt = false
