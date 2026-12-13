@@ -53,14 +53,14 @@ try {
   await zoomInButton.click();
   try {
     await desktop.waitForFunction(() => {
-      const stage=document.querySelector(".strat-map-stage");
+      const stage=Array.from(document.querySelectorAll(".strat-map-viewport .strat-map-stage")).find(node=>node.getClientRects().length>0)??null;
       if(!stage)return false;
       const matrix=new DOMMatrixReadOnly(getComputedStyle(stage).transform);
       return Math.abs(matrix.a-1.2)<.001;
     },{timeout:3000});
   } catch {
     const diagnostics=await desktop.evaluate(()=>{
-      const stage=document.querySelector(".strat-map-stage");
+      const stage=Array.from(document.querySelectorAll(".strat-map-viewport .strat-map-stage")).find(node=>node.getClientRects().length>0)??null;
       const button=document.querySelector('[aria-label="Zoom in"]');
       const label=document.querySelector(".strat-canvas-toolbar strong");
       const matrix=stage?new DOMMatrixReadOnly(getComputedStyle(stage).transform):null;
@@ -71,11 +71,12 @@ try {
         zoomLabel:label?.textContent??null,
         zoomInDisabled:button instanceof HTMLButtonElement?button.disabled:null,
         mapImageReady:!!document.querySelector(".strat-annotation-layer"),
+        allStages:Array.from(document.querySelectorAll(".strat-map-stage")).map(node=>({rects:node.getClientRects().length,style:node.getAttribute("style"),zoomLabel:node.closest(".strat-map-viewport")?.parentElement?.querySelector(".strat-canvas-toolbar strong")?.textContent})),
       };
     });
     throw new Error("Zoom in did not commit a 1.2 camera scale after map hydration. "+JSON.stringify(diagnostics));
   }
-  const zoomScale=await desktop.locator(".strat-map-stage").evaluate(node=>new DOMMatrixReadOnly(getComputedStyle(node).transform).a);
+  const zoomScale=await desktop.locator(".strat-map-viewport:visible .strat-map-stage").first().evaluate(node=>new DOMMatrixReadOnly(getComputedStyle(node).transform).a);
   assert.ok(Math.abs(zoomScale-1.2)<.001,"Zoom in must commit 1.2 scale; actual: "+zoomScale);
 
   // At enlarged zoom, ordinary wheel / two-finger trackpad scroll pans the map.
@@ -83,8 +84,8 @@ try {
   const wheelViewport = await desktop.locator(".strat-map-viewport").boundingBox();
   assert.ok(wheelViewport);
   const wheelPoint={x:wheelViewport.x+wheelViewport.width/2,y:wheelViewport.y+wheelViewport.height/2};
-  const beforeTrackpadPan=await desktop.locator(".strat-map-stage").getAttribute("style");
-  const panBounds=await desktop.locator(".strat-map-stage").evaluate((node)=>{
+  const beforeTrackpadPan=await desktop.locator(".strat-map-viewport:visible .strat-map-stage").first().getAttribute("style");
+  const panBounds=await desktop.locator(".strat-map-viewport:visible .strat-map-stage").first().evaluate((node)=>{
     const viewport=node.parentElement;
     const matrix=new DOMMatrixReadOnly(getComputedStyle(node).transform);
     return {
@@ -102,11 +103,11 @@ try {
   // listener exactly as a mouse wheel / trackpad gesture reaches the page.
   await desktop.mouse.move(wheelPoint.x,wheelPoint.y);
   await desktop.mouse.wheel(trackpadDeltaX,trackpadDelta);
-  await desktop.waitForFunction((previous)=>document.querySelector(".strat-map-stage")?.getAttribute("style")!==previous,beforeTrackpadPan);
-  const afterTrackpadPan=await desktop.locator(".strat-map-stage").getAttribute("style");
+  await desktop.waitForFunction((previous)=>Array.from(document.querySelectorAll(".strat-map-viewport .strat-map-stage")).find(node=>node.getClientRects().length>0)??null?.getAttribute("style")!==previous,beforeTrackpadPan);
+  const afterTrackpadPan=await desktop.locator(".strat-map-viewport:visible .strat-map-stage").first().getAttribute("style");
   assert.notEqual(afterTrackpadPan,beforeTrackpadPan,"Real wheel/trackpad input must translate the enlarged map.");
   await desktop.locator(".strat-canvas-toolbar button").filter({ hasText: "Fit" }).click();
-  const fitWheelStage=desktop.locator(".strat-map-stage");
+  const fitWheelStage=desktop.locator(".strat-map-viewport:visible .strat-map-stage").first();
   const fitWheelStyle=await fitWheelStage.getAttribute("style");
   const fitCenter=await fitWheelStage.evaluate(node=>{
     const stage=node.getBoundingClientRect(),viewport=node.parentElement,view=viewport.getBoundingClientRect();
@@ -123,15 +124,15 @@ try {
     target?.dispatchEvent(event);return event.defaultPrevented;
   },wheelPoint);
   assert.equal(fitWheelPrevented,false,"At 1x zoom, ordinary wheel must remain page scrolling.");
-  assert.equal(await desktop.locator(".strat-map-stage").getAttribute("style"),fitWheelStyle,"At 1x zoom, ordinary wheel must not move the map.");
+  assert.equal(await desktop.locator(".strat-map-viewport:visible .strat-map-stage").first().getAttribute("style"),fitWheelStyle,"At 1x zoom, ordinary wheel must not move the map.");
   const zoomAnchor={x:wheelPoint.x+10,y:wheelPoint.y+23};
   const mapPointAtAnchor=()=>desktop.evaluate(({x,y})=>{
-    const stage=document.querySelector(".strat-map-stage"),bounds=stage.getBoundingClientRect();
+    const stage=Array.from(document.querySelectorAll(".strat-map-viewport .strat-map-stage")).find(node=>node.getClientRects().length>0)??null,bounds=stage.getBoundingClientRect();
     const matrix=new DOMMatrixReadOnly(getComputedStyle(stage).transform);
     return {x:(x-bounds.left-bounds.width/2)/matrix.a,y:(y-bounds.top-bounds.height/2)/matrix.a};
   },zoomAnchor);
   const anchorBefore=await mapPointAtAnchor();
-  const anchorBeforeCamera=await desktop.locator(".strat-map-stage").evaluate(node=>{
+  const anchorBeforeCamera=await desktop.locator(".strat-map-viewport:visible .strat-map-stage").first().evaluate(node=>{
     const rect=node.getBoundingClientRect(),matrix=new DOMMatrixReadOnly(getComputedStyle(node).transform),viewport=node.parentElement,view=viewport.getBoundingClientRect();
     return {zoom:matrix.a,tx:matrix.e,ty:matrix.f,stageCenter:{x:rect.left+rect.width/2,y:rect.top+rect.height/2},viewportCenter:{x:view.left+viewport.clientLeft+viewport.clientWidth/2,y:view.top+viewport.clientTop+viewport.clientHeight/2},client:{width:viewport.clientWidth,height:viewport.clientHeight}};
   });
@@ -143,7 +144,7 @@ try {
   const wheelZoom = Number((await desktop.locator(".strat-canvas-toolbar strong").textContent()).replace("%", "")) / 100;
   assert.ok(wheelZoom > 1.2, "Ctrl+wheel must zoom smoothly beyond the button's first step.");
   const anchorAfter=await mapPointAtAnchor();
-  const anchorAfterCamera=await desktop.locator(".strat-map-stage").evaluate(node=>{
+  const anchorAfterCamera=await desktop.locator(".strat-map-viewport:visible .strat-map-stage").first().evaluate(node=>{
     const rect=node.getBoundingClientRect(),matrix=new DOMMatrixReadOnly(getComputedStyle(node).transform),viewport=node.parentElement,view=viewport.getBoundingClientRect();
     return {zoom:matrix.a,tx:matrix.e,ty:matrix.f,stageCenter:{x:rect.left+rect.width/2,y:rect.top+rect.height/2},viewportCenter:{x:view.left+viewport.clientLeft+viewport.clientWidth/2,y:view.top+viewport.clientTop+viewport.clientHeight/2},client:{width:viewport.clientWidth,height:viewport.clientHeight}};
   });
@@ -151,7 +152,7 @@ try {
   await desktop.locator(".strat-canvas-toolbar button").filter({ hasText: "Fit" }).click();
 
   // Crosshair-only movement is presence traffic, never a camera gesture.
-  const cursorStage = desktop.locator(".strat-map-stage");
+  const cursorStage = desktop.locator(".strat-map-viewport:visible .strat-map-stage").first();
   const cursorBounds = await cursorStage.boundingBox();
   assert.ok(cursorBounds);
   const beforeCursorOnly = await cursorStage.getAttribute("style");
@@ -161,7 +162,7 @@ try {
 
   // A third pointer entering/leaving a live pinch must rebase the surviving pair.
   // Use Chromium's touch input pipeline so React receives trusted pointer sequences.
-  const pinchStage = desktop.locator(".strat-map-stage");
+  const pinchStage = desktop.locator(".strat-map-viewport:visible .strat-map-stage").first();
   const pinchBounds = await pinchStage.boundingBox();
   assert.ok(pinchBounds);
   const pinchSession = await desktop.context().newCDPSession(desktop);
@@ -221,7 +222,7 @@ try {
     touchPoints: [touch(42, pinchCenterX + 190), touch(43, pinchCenterX + 280)],
   });
   await desktop.waitForFunction(({previous,zoom})=>{
-    const stage=document.querySelector(".strat-map-stage");
+    const stage=Array.from(document.querySelectorAll(".strat-map-viewport .strat-map-stage")).find(node=>node.getClientRects().length>0)??null;
     const currentZoom=Number(document.querySelector(".strat-canvas-toolbar strong")?.textContent?.replace("%",""))/100;
     return stage?.getAttribute("style")!==previous&&Math.abs(currentZoom-zoom)<.02;
   },{previous:beforeTwoFingerPanStyle,zoom:rebasedZoom});
@@ -233,7 +234,7 @@ try {
   await pinchSession.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [touch(42,pinchCenterX+190)] });
   await pinchSession.send("Input.dispatchTouchEvent", { type: "touchMove", touchPoints: [touch(43,pinchCenterX+300)] });
   await desktop.waitForFunction(({x,y})=>{
-    const node=document.querySelector(".strat-map-stage"),m=new DOMMatrixReadOnly(getComputedStyle(node).transform);
+    const node=Array.from(document.querySelectorAll(".strat-map-viewport .strat-map-stage")).find(node=>node.getClientRects().length>0)??null,m=new DOMMatrixReadOnly(getComputedStyle(node).transform);
     return Math.abs(m.e-x)>8||Math.abs(m.f-y)>8;
   },{x:beforeSingleTouchCamera.x,y:beforeSingleTouchCamera.y});
   const afterSingleTouchCamera=await pinchStage.evaluate(node=>{const m=new DOMMatrixReadOnly(getComputedStyle(node).transform);return{x:m.e,y:m.f,zoom:m.a};});
@@ -252,7 +253,7 @@ try {
   await pinchSession.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [touch(61,pinchCenterX-78)] });
   await pinchSession.send("Input.dispatchTouchEvent", { type: "touchMove", touchPoints: [touch(62,pinchCenterX+98)] });
   await desktop.waitForFunction(({x,y})=>{
-    const node=document.querySelector(".strat-map-stage"),m=new DOMMatrixReadOnly(getComputedStyle(node).transform);
+    const node=Array.from(document.querySelectorAll(".strat-map-viewport .strat-map-stage")).find(node=>node.getClientRects().length>0)??null,m=new DOMMatrixReadOnly(getComputedStyle(node).transform);
     return Math.abs(m.e-x)>8||Math.abs(m.f-y)>8;
   },{x:beforePinchCaptureLoss.x,y:beforePinchCaptureLoss.y});
   const afterPinchCaptureLoss=await pinchStage.evaluate(node=>{const m=new DOMMatrixReadOnly(getComputedStyle(node).transform);return{x:m.e,y:m.f,zoom:m.a};});
@@ -281,7 +282,7 @@ try {
   await pinchSession.send("Emulation.setTouchEmulationEnabled", { enabled: false });
   await pinchSession.detach();
   // At an enlarged zoom, mouse pan must stay inside the map's true bounds.
-  const zoomedStage=desktop.locator(".strat-map-stage");
+  const zoomedStage=desktop.locator(".strat-map-viewport:visible .strat-map-stage").first();
   const zoomedBounds=await zoomedStage.boundingBox();
   assert.ok(zoomedBounds);
   await desktop.mouse.move(zoomedBounds.x+zoomedBounds.width/2,zoomedBounds.y+zoomedBounds.height/2);
@@ -306,7 +307,7 @@ try {
   assert.ok(boundedCamera.x>=boundedCamera.minX-1&&boundedCamera.x<=boundedCamera.maxX+1&&boundedCamera.y>=boundedCamera.minY-1&&boundedCamera.y<=boundedCamera.maxY+1,"Repeated pan must never fling the map beyond its responsive, zoom-aware clamped bounds.");
   await desktop.locator(".strat-canvas-toolbar button").filter({ hasText: "Fit" }).click();
 
-  const rapidPointerStage=desktop.locator(".strat-map-stage");
+  const rapidPointerStage=desktop.locator(".strat-map-viewport:visible .strat-map-stage").first();
   const rapidPointerBounds=await rapidPointerStage.boundingBox();
   assert.ok(rapidPointerBounds);
   const rapidPointerStyle=await rapidPointerStage.getAttribute("style");
@@ -322,7 +323,7 @@ try {
   await desktop.locator('.strat-canvas-toolbar button[aria-label="Zoom in"]').click();
 
   // Explicit cancellation/lost-capture recovery, including pointer-ID reuse.
-  const lifecycleStage=desktop.locator(".strat-map-stage");
+  const lifecycleStage=desktop.locator(".strat-map-viewport:visible .strat-map-stage").first();
   const lifecycleBox=await lifecycleStage.boundingBox();
   assert.ok(lifecycleBox);
   const lifecycleOrigin={x:lifecycleBox.x+lifecycleBox.width/2,y:lifecycleBox.y+lifecycleBox.height/2};
@@ -332,7 +333,7 @@ try {
   const dispatchStagePointer=(type,id,point,button=1)=>lifecycleStage.evaluate((node,args)=>{
     node.dispatchEvent(new PointerEvent(args.type,{bubbles:true,cancelable:true,pointerId:args.id,pointerType:"mouse",button:args.button,buttons:args.type==="pointerup"||args.type==="pointercancel"||args.type==="lostpointercapture"?0:args.button===1?4:1,clientX:args.point.x,clientY:args.point.y,relatedTarget:args.type==="pointerout"?document.body:null}));
   },{type,id,point,button});
-  const waitForCameraChange=async(previous,message)=>desktop.waitForFunction(value=>document.querySelector(".strat-map-stage")?.getAttribute("style")!==value,previous,{timeout:3000}).catch(()=>{throw new Error(message);});
+  const waitForCameraChange=async(previous,message)=>desktop.waitForFunction(value=>Array.from(document.querySelectorAll(".strat-map-viewport .strat-map-stage")).find(node=>node.getClientRects().length>0)??null?.getAttribute("style")!==value,previous,{timeout:3000}).catch(()=>{throw new Error(message);});
   // Camera-lifecycle tests must move toward legal camera travel, not assume a
   // fixed screen direction that may already be clamped after an earlier gesture.
   const panEndFrom=async(start,dx=24,dy=16)=>{
@@ -518,16 +519,16 @@ try {
   await dispatchStagePointer("pointerup",806,imageRecoveryEnd);
   await desktop.setViewportSize({width:1440,height:900});
 
-  const stageBox = await desktop.locator(".strat-map-stage").boundingBox();
+  const stageBox = await desktop.locator(".strat-map-viewport:visible .strat-map-stage").first().boundingBox();
   assert.ok(stageBox);
   await desktop.mouse.move(stageBox.x + stageBox.width / 2, stageBox.y + stageBox.height / 2);
   await desktop.mouse.down();
   await desktop.mouse.move(stageBox.x + stageBox.width / 2 + 36, stageBox.y + stageBox.height / 2 + 22, { steps: 3 });
   await desktop.mouse.up();
-  assert.match(await desktop.locator(".strat-map-stage").getAttribute("style"), /translate\(/);
+  assert.match(await desktop.locator(".strat-map-viewport:visible .strat-map-stage").first().getAttribute("style"), /translate\(/);
   await desktop.locator(".strat-canvas-toolbar button").filter({ hasText: "Fit" }).click();
 
-  const stage = desktop.locator(".strat-map-stage");
+  const stage = desktop.locator(".strat-map-viewport:visible .strat-map-stage").first();
   const viewport = desktop.locator(".strat-map-viewport");
   const fitStyle = await stage.getAttribute("style");
   const gestureBox = await stage.boundingBox();
@@ -702,7 +703,7 @@ try {
   const visibleBottom=Math.min(playerStageBox.y+playerStageBox.height,playerViewportBox.y+playerViewportBox.height);
   assert.ok(visibleRight>visibleLeft&&visibleBottom>visibleTop,"The map stage must intersect the visible viewport.");
   const playerCanvasPoint=await desktop.evaluate(({left,top,right,bottom})=>{
-    const stage=document.querySelector(".strat-map-stage");
+    const stage=Array.from(document.querySelectorAll(".strat-map-viewport .strat-map-stage")).find(node=>node.getClientRects().length>0)??null;
     const image=stage?.querySelector("img");
     for(const [fx,fy] of [[.78,.78],[.78,.22],[.22,.78],[.22,.22],[.62,.82],[.82,.62]]){
       const x=left+(right-left)*fx,y=top+(bottom-top)*fy,target=document.elementFromPoint(x,y);
@@ -737,7 +738,7 @@ try {
   assert.ok(textStageBox&&textViewportBox);
   const textVisible={left:Math.max(textStageBox.x,textViewportBox.x),top:Math.max(textStageBox.y,textViewportBox.y),right:Math.min(textStageBox.x+textStageBox.width,textViewportBox.x+textViewportBox.width),bottom:Math.min(textStageBox.y+textStageBox.height,textViewportBox.y+textViewportBox.height)};
   const textCanvasPoint=await desktop.evaluate(({left,top,right,bottom})=>{
-    const stage=document.querySelector(".strat-map-stage"),image=stage?.querySelector("img");
+    const stage=Array.from(document.querySelectorAll(".strat-map-viewport .strat-map-stage")).find(node=>node.getClientRects().length>0)??null,image=stage?.querySelector("img");
     for(const [fx,fy] of [[.18,.18],[.82,.18],[.18,.82],[.82,.82],[.5,.15],[.15,.5]]){
       const x=left+(right-left)*fx,y=top+(bottom-top)*fy,target=document.elementFromPoint(x,y);
       if(target===stage||target===image)return{x,y};
@@ -851,7 +852,7 @@ try {
 
   // SVG route handles must be true pointer targets, remain Select-only, and
   // support freeform lasso selection using the same normalized geometry.
-  const svgStage=desktop.locator(".strat-map-stage");
+  const svgStage=desktop.locator(".strat-map-viewport:visible .strat-map-stage").first();
   const svgBounds=await svgStage.boundingBox();
   assert.ok(svgBounds);
   await desktop.locator('.strat-tool-rail button[title="Draw route"]').click();
@@ -926,7 +927,7 @@ try {
     assert.ok(bounds);
     const start={x:bounds.x+bounds.width*.45,y:bounds.y+bounds.height*.45};
     await desktop.evaluate(()=>{
-      const stage=document.querySelector(".strat-map-stage");
+      const stage=Array.from(document.querySelectorAll(".strat-map-viewport .strat-map-stage")).find(node=>node.getClientRects().length>0)??null;
       if(stage){
         (window).__stratPointerId=null;
         stage.addEventListener("pointerdown",event=>{(window).__stratPointerId=event.pointerId;},{once:true});
@@ -942,7 +943,7 @@ try {
   };
   const cancelPointerId=await beginCapturedLasso();
   await desktop.evaluate(pointerId=>{
-    const stage=document.querySelector(".strat-map-stage");
+    const stage=Array.from(document.querySelectorAll(".strat-map-viewport .strat-map-stage")).find(node=>node.getClientRects().length>0)??null;
     stage?.dispatchEvent(new PointerEvent("pointercancel",{bubbles:true,cancelable:true,pointerId,pointerType:"mouse",button:0}));
   },cancelPointerId);
   await desktop.mouse.up();
@@ -950,7 +951,7 @@ try {
 
   const lostPointerId=await beginCapturedLasso();
   await desktop.evaluate(pointerId=>{
-    const stage=document.querySelector(".strat-map-stage");
+    const stage=Array.from(document.querySelectorAll(".strat-map-viewport .strat-map-stage")).find(node=>node.getClientRects().length>0)??null;
     stage?.dispatchEvent(new PointerEvent("lostpointercapture",{bubbles:true,cancelable:false,pointerId,pointerType:"mouse",button:0}));
   },lostPointerId);
   await desktop.mouse.up();
