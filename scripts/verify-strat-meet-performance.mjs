@@ -107,6 +107,40 @@ test("reproducible synthetic collaboration workload benchmarks", () => {
   const concurrent=measure("five-editor independent-object burst",()=>replayBoardOperations(projectionFromSnapshot(independentBase,0,1,Object.fromEntries(independentBase.map(x=>[x.id,0]))),independentOps));
   assert.equal(concurrent.result.status,"complete");
   scenarios.push({...concurrent,name:concurrent.name,operation_count:independentOps.length,payload_bytes:Buffer.byteLength(JSON.stringify(independentOps)),synthetic_database_writes:independentOps.length,error_count:0,conflict_count:0,duplicate_count:0,gap_count:0});
+  // Exercise the Section 12 participant matrix at 2, 4, 5 and larger group sizes.
+  for(const participants of [2,4,5,8]){
+    const count=participants*20;
+    const base=Array.from({length:count},(_,i)=>({id:"group-"+participants+"-object-"+i,kind:"pin",label:"base"}));
+    const operations=base.map((item,i)=>({
+      session_id:"group-session",operation_sequence:i+1,op_id:"group-"+participants+"-"+i,
+      actor_id:"editor-"+(i%participants),client_id:"client-"+(i%participants),
+      client_sequence:Math.floor(i/participants)+1,board_generation:1,schema_version:1,
+      operation_type:"update",object_id:item.id,object_revision:1,
+      payload:{label:"editor update "+i},accepted_at:"2026-12-12T00:00:00.000Z"
+    }));
+    const run=measure(participants+"-participant concurrent object workload",()=>replayBoardOperations(
+      projectionFromSnapshot(base,0,1,Object.fromEntries(base.map(item=>[item.id,0]))),operations
+    ),100);
+    assert.equal(run.result.status,"complete",participants+"-participant replay must remain deterministic");
+    scenarios.push({...run,name:run.name,participant_count:participants,operation_count:operations.length,
+      payload_bytes:Buffer.byteLength(JSON.stringify(operations)),synthetic_database_writes:operations.length,
+      error_count:0,conflict_count:0,duplicate_count:0,gap_count:0});
+  }
+  // Sustained drawing/dragging is represented by a long ordered sequence of geometry updates.
+  const sustainedOps=Array.from({length:250},(_,i)=>({
+    session_id:"sustained-session",operation_sequence:i+1,op_id:"sustained-"+i,
+    actor_id:"editor-"+(i%4),client_id:"client-"+(i%4),client_sequence:Math.floor(i/4)+1,
+    board_generation:1,schema_version:1,operation_type:"update",object_id:"sustained-stroke",
+    object_revision:i+1,payload:{points:[{x:i/250,y:i/250},{x:(i+1)/250,y:(i+1)/250}]},
+    accepted_at:"2026-12-12T00:00:00.000Z"
+  }));
+  const sustained=measure("sustained drawing and drag geometry updates",()=>replayBoardOperations(
+    projectionFromSnapshot([{id:"sustained-stroke",kind:"draw",points:[]}],0,1,{"sustained-stroke":0}),sustainedOps
+  ),100);
+  assert.equal(sustained.result.status,"complete");
+  scenarios.push({...sustained,name:sustained.name,participant_count:4,operation_count:sustainedOps.length,
+    payload_bytes:Buffer.byteLength(JSON.stringify(sustainedOps)),synthetic_database_writes:sustainedOps.length,
+    error_count:0,conflict_count:0,duplicate_count:0,gap_count:0});
   const sameObjectOps=Array.from({length:20},(_,i)=>({session_id:"s",operation_sequence:i+1,op_id:"same-"+i,actor_id:"editor-"+(i%2),client_id:"client-"+(i%2),client_sequence:i+1,board_generation:1,schema_version:1,operation_type:"update",object_id:"same",object_revision:i+1,payload:{label:"v"+i},accepted_at:"2026-12-12T00:00:00.000Z"}));
   const repeated=measure("repeated same-object serialized updates",()=>replayBoardOperations(projectionFromSnapshot([{id:"same",label:"base"}],0,1,{same:0}),sameObjectOps));
   assert.equal(repeated.result.status,"complete");
