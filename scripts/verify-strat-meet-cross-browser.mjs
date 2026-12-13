@@ -296,11 +296,15 @@ for (const [name, engine] of engines) {
     await page.evaluate(()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve))));
     assert.equal(await camera(),beforeThirdTouch,name+": a third finger must rebase without a camera jump.");
     await dispatchTouch("pointerup",811,touchA.x+16,touchA.y+12);
+    // Flush the pinch paint already queued by the preceding pointer moves before
+    // measuring the pointer-membership change itself.
+    await page.evaluate(()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve))));
     const afterThreeToTwo=await camera();
     assert.equal(afterThreeToTwo,beforeThirdTouch,name+": removing one finger from a three-touch gesture must not jump.");
     await dispatchTouch("pointermove",812,touchB.x+72,touchB.y+30);
     await dispatchTouch("pointermove",813,point.x+14,point.y+92);
     await waitForTouchCameraChange(afterThreeToTwo,"remaining two touches did not retain pinch control.");
+    await page.evaluate(()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve))));
     const beforeTwoToOne=await camera();
     await dispatchTouch("pointerup",813,point.x+14,point.y+92);
     await page.evaluate(()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve))));
