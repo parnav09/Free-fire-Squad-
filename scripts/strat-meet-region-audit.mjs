@@ -1,4 +1,4 @@
-const required=["SUPABASE_ACCESS_TOKEN","SUPABASE_PROJECT_REF","VERCEL_TOKEN","VERCEL_PROJECT_ID","VERCEL_DEPLOYMENT_ID"];
+const required=["SUPABASE_ACCESS_TOKEN","SUPABASE_PROJECT_REF","VERCEL_TOKEN","VERCEL_PROJECT_ID"];
 const missing=required.filter(key=>!process.env[key]);
 if(missing.length){console.log(JSON.stringify({status:"SKIPPED",reason:"Management API credentials are not configured",missing}));process.exit(0);}
 const headers={Authorization:"Bearer "+process.env.SUPABASE_ACCESS_TOKEN};
@@ -16,7 +16,7 @@ if(process.env.VERCEL_DEPLOYMENT_ID){
  deployment=await get("https://api.vercel.com/v13/deployments/"+encodeURIComponent(process.env.VERCEL_DEPLOYMENT_ID)+teamQuery,vercelHeaders);
 }
 const supabaseRegion=supabase.region??null;
-const vercelRegions=deployment?.regions??[];
+const vercelRegions=deployment?.regions??project.regions??[];
 const normalized=Array.isArray(vercelRegions)?vercelRegions:[];
 const nearestCloudRegion={
  bom1:"ap-south-1",bom1a:"ap-south-1",sin1:"ap-southeast-1",hkg1:"ap-east-1",
@@ -28,8 +28,8 @@ const matched=normalized.some(region=>nearestCloudRegion[String(region).toLowerC
 const report={
  status:supabaseRegion&&normalized.length?(matched?"ALIGNED":"REVIEW_REQUIRED"):"INSUFFICIENT_REGION_METADATA",
  supabase:{project_ref:supabase.ref??process.env.SUPABASE_PROJECT_REF,region:supabaseRegion},
- vercel:{project_id:project.id??process.env.VERCEL_PROJECT_ID,project_name:project.name??null,configured_regions:normalized,deployment_id:deployment?.id??process.env.VERCEL_DEPLOYMENT_ID,project_configured_regions:project.regions??[]},
- region_mapping:"Known Vercel edge/function region codes only; verify runtime function placement separately.",
+ vercel:{project_id:project.id??process.env.VERCEL_PROJECT_ID,project_name:project.name??null,configured_regions:normalized,deployment_id:deployment?.id??null,deployment_checked:Boolean(deployment),project_configured_regions:project.regions??[]},
+ region_mapping:"Known Vercel region codes only; configured deployment/project regions are not proof of runtime placement or measured user-to-function RTT.",
  measured_at:new Date().toISOString()
 };
 console.log("STRAT_MEET_REGION_AUDIT "+JSON.stringify(report));
