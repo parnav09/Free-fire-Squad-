@@ -162,25 +162,25 @@ export function createStratMeetOverviewPage(overview:HTMLCanvasElement,regions:T
 
 export function createStratMeetDetailPage(overview:HTMLCanvasElement,region:TacticalExportRegion,mapName=""):HTMLCanvasElement {
   const page=document.createElement("canvas");
-  page.width=1600;page.height=1100;
+  page.width=1200;page.height=825;
   const context=page.getContext("2d");
   if(!context)throw new Error("Export detail renderer is unavailable.");
   context.fillStyle="#070b13";context.fillRect(0,0,page.width,page.height);
-  context.fillStyle="#eaf4ff";context.font="700 38px system-ui, sans-serif";
-  context.fillText(region.label,64,72);
-  context.fillStyle="#91a4bf";context.font="500 18px system-ui, sans-serif";
-  context.fillText("STRAT MEET · "+(mapName?mapName.toUpperCase()+" · ":"")+"REGIONAL TACTICAL DETAIL",64,108);
+  context.fillStyle="#eaf4ff";context.font="700 30px system-ui, sans-serif";
+  context.fillText(region.label,48,56);
+  context.fillStyle="#91a4bf";context.font="500 15px system-ui, sans-serif";
+  context.fillText("STRAT MEET · "+(mapName?mapName.toUpperCase()+" · ":"")+"REGIONAL TACTICAL DETAIL",48,84);
   const sourceX=Math.floor(region.bounds.left*overview.width);
   const sourceY=Math.floor(region.bounds.top*overview.height);
   const sourceW=Math.max(1,Math.ceil((region.bounds.right-region.bounds.left)*overview.width));
   const sourceH=Math.max(1,Math.ceil((region.bounds.bottom-region.bounds.top)*overview.height));
-  const frame={x:48,y:144,width:1504,height:900};
+  const frame={x:36,y:108,width:1128,height:675};
   const scale=Math.min(frame.width/sourceW,frame.height/sourceH);
   const drawW=sourceW*scale,drawH=sourceH*scale;
   const dx=frame.x+(frame.width-drawW)/2,dy=frame.y+(frame.height-drawH)/2;
   context.fillStyle="#0d1625";context.fillRect(frame.x,frame.y,frame.width,frame.height);
   context.drawImage(overview,sourceX,sourceY,sourceW,sourceH,dx,dy,drawW,drawH);
-  context.strokeStyle="rgba(112,216,237,.55)";context.lineWidth=2;context.strokeRect(frame.x,frame.y,frame.width,frame.height);
+  context.strokeStyle="rgba(112,216,237,.55)";context.lineWidth=1.5;context.strokeRect(frame.x,frame.y,frame.width,frame.height);
   return page;
 }
 
