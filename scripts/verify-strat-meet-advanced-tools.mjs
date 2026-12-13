@@ -971,7 +971,12 @@ test("copy and paste controls expose the same canonical clipboard engine to desk
 
 test("live route drafts render immediately before the route is saved",async()=>{
  const ui=await read("../src/components/StratMeet.tsx");
- assert.ok(ui.includes('tool==="route"&&routeDraft.length>0&&<g className="strat-route-draft-preview"'));
+  assert.ok(ui.includes('(tool==="route"||tool==="arrow")&&routeDraft.length>0&&<g className="strat-route-draft-preview"'));
+  assert.ok(ui.includes('event_type:"route-preview"'));
+  assert.ok(ui.includes('event.event_type==="route-preview"&&!!event.object_id&&!!event.points?.length'));
+  assert.ok(ui.includes('className="strat-live-route-preview"'));
+  assert.ok(ui.includes('publishRouteDraftPreview(updated)'));
+  assert.ok(ui.includes('clearRouteDraftPreview();'));
  assert.ok(ui.includes("routeDraft.map(point=>(point.x*1000)"));
  assert.ok(ui.includes('className="strat-route-draft-preview"'));
 });
