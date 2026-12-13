@@ -227,7 +227,9 @@ for (const [name, engine] of engines) {
       await page.waitForFunction(previous=>document.querySelector(".strat-map-stage")?.getAttribute("style")!==previous,wheelBefore);
       await page.evaluate(()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve))));
       const afterAnchor=await mapPointAtAnchor();
-      assert.ok(Math.abs(afterAnchor.x-beforeAnchor.x)<.75&&Math.abs(afterAnchor.y-beforeAnchor.y)<.75,name+": "+modifier+" zoom must remain anchored to the pointer.");
+      assert.ok(Math.abs(afterAnchor.x-beforeAnchor.x)<.75&&Math.abs(afterAnchor.y-beforeAnchor.y)<.75,
+        name+": "+modifier+" zoom must remain anchored to the pointer. before="+JSON.stringify(beforeAnchor)+
+        " after="+JSON.stringify(afterAnchor)+" camera="+JSON.stringify(await camera())+" anchor="+JSON.stringify(anchor));
 
     }
 
