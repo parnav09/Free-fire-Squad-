@@ -1,6 +1,6 @@
 export type ExportPoint = { x:number; y:number };
 export type ExportObject = {
-  id:string; kind:string; x:number; y:number; label?:string; pinType?:"PLAN"|"HOLD"|"DANGER"; layer?:string; groupId?:string; regionLabel?:string;
+  id:string; kind:string; x:number; y:number; label?:string; pinType?:"PLAN"|"HOLD"|"DANGER"; assetUrl?:string; assetCategory?:"character"|"object"|"tactical"; assetCropMode?:"left-top"|"center-top"|"split-left"|"split-right"; playerId?:string; labelVisible?:boolean; layer?:string; groupId?:string; regionLabel?:string;
   points?:ExportPoint[]; width?:number; size?:number; fontSize?:number; imageWidth?:number; imageHeight?:number; visible?:boolean; rotation?:number; color?:string; fill?:string; opacity?:number; dash?:string; arrowhead?:boolean; direction?:"forward"|"reverse"|"both"|"none"; variant?:string; shape?:string; segmentStyles?:Array<{color?:string;width?:number;dash?:string;opacity?:number;direction?:"forward"|"reverse"|"both"|"none"}>;
 };
 export type ExportBounds = { left:number; top:number; right:number; bottom:number };
@@ -59,6 +59,11 @@ const clamp=(value:number,min:number,max:number)=>Math.min(max,Math.max(min,valu
 const overlaps=(a:ExportBounds,b:ExportBounds)=>a.left<=b.right&&a.right>=b.left&&a.top<=b.bottom&&a.bottom>=b.top;
 
 export function getStratMeetExportObjectBounds(item:ExportObject):ExportBounds {
+  if(item.kind==="marker"&&item.assetCategory==="character"){
+    const halfX=.056*Math.max(.1,item.imageWidth??1)*Math.max(.1,item.size??1);
+    const halfY=.056*Math.max(.1,item.imageHeight??1)*Math.max(.1,item.size??1);
+    return {left:item.x-halfX,top:item.y-halfY,right:item.x+halfX,bottom:item.y+halfY};
+  }
   if(item.kind==="text"){
     const labelWidth=Math.min(.32,Math.max(.035,(item.label?.length??8)*.0085*Math.max(.6,(item.fontSize??14)/14)));
     const left=item.x+.014,top=item.y-.045;
@@ -387,7 +392,7 @@ export function validateStratMeetExportSnapshot(objects:ExportObject[],regions:T
       issues.push({code:"incomplete-path",objectId:item.id,message:"A route or drawing is missing part of its path."});
     }
   }
-  const labelObjects=objects.filter(item=>Boolean(item.label?.trim())&&["text","marker","pin","player"].includes(item.kind));
+  const labelObjects=objects.filter(item=>item.labelVisible!==false&&!(item.kind==="marker"&&item.assetCategory==="character")&&Boolean(item.label?.trim())&&["text","marker","pin","player"].includes(item.kind));
   const labelBounds=(item:ExportObject)=>{
     const label=item.kind==="pin"?(item.pinType??"PLAN"):(item.label??"");
     const width=Math.min(.32,Math.max(.025,label.length*(item.kind==="text" ? .0085 : .008)));
