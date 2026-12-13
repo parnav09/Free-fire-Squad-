@@ -29,8 +29,10 @@ export type StratMeetExportLayerIssue = { id:string; label:string; reason:string
 export function createStratMeetBuiltinExportLayerAdapters(
   mapId:string|undefined,
   source:HTMLImageElement|HTMLCanvasElement|null,
-  annotations:ExportObject[]
+  annotations:ExportObject[],
+  legend:Array<{id:string;label:string;color:string;symbol:string;visible:boolean;includeInExport:boolean;order:number}>=[]
 ):StratMeetExportLayerAdapter[] {
+  const visibleLegend=legend.filter(item=>item.visible&&item.includeInExport).sort((a,b)=>a.order-b.order);
   return [
     {
       id:"base-map",
@@ -47,6 +49,37 @@ export function createStratMeetBuiltinExportLayerAdapters(
       getSnapshot:()=>({
         implemented:true,visible:true,mapId,dataAvailable:true,exportSupported:true,renderer:"tactical-objects",
         objects:annotations.filter(item=>item.visible!==false)
+      })
+    },
+    {
+      id:"tactical-legend",
+      label:"Tactical Legend",
+      getSnapshot:()=>({
+        implemented:true,visible:visibleLegend.length>0,mapId,dataAvailable:true,exportSupported:true,objects:[],
+        render:(context,canvas)=>{
+          if(!visibleLegend.length)return;
+          const scale=canvas.width/1000;
+          const fontSize=Math.max(12,13*scale),rowHeight=Math.max(22,24*scale),padding=Math.max(9,11*scale),swatch=Math.max(10,12*scale);
+          context.save();context.font="700 "+fontSize+"px Arial, sans-serif";
+          const labelWidths=visibleLegend.map(item=>context.measureText(item.label.slice(0,40)).width);
+          const panelWidth=Math.min(canvas.width*.48,Math.max(150*scale,...labelWidths.map(width=>width+swatch+padding*3)));
+          const panelHeight=padding*2+rowHeight*visibleLegend.length;
+          const panelX=padding,panelY=canvas.height-panelHeight-padding;
+          context.fillStyle="rgba(5,10,18,.88)";context.strokeStyle="rgba(114,216,238,.42)";context.lineWidth=Math.max(1,scale);
+          context.beginPath();context.roundRect(panelX,panelY,panelWidth,panelHeight,Math.max(7,9*scale));context.fill();context.stroke();
+          visibleLegend.forEach((item,index)=>{
+            const cy=panelY+padding+rowHeight*index+rowHeight/2;
+            context.save();context.fillStyle=item.color;context.strokeStyle=item.color;context.lineWidth=Math.max(2,2*scale);
+            if(item.symbol==="zone"){context.globalAlpha=.28;context.fillRect(panelX+padding,cy-swatch/2,swatch*1.6,swatch);context.globalAlpha=1;context.strokeRect(panelX+padding,cy-swatch/2,swatch*1.6,swatch);}
+            else if(item.symbol==="square")context.fillRect(panelX+padding,cy-swatch/2,swatch,swatch);
+            else if(item.symbol==="triangle"){context.beginPath();context.moveTo(panelX+padding+swatch/2,cy-swatch/2);context.lineTo(panelX+padding+swatch,cy+swatch/2);context.lineTo(panelX+padding,cy+swatch/2);context.closePath();context.fill();}
+            else if(item.symbol==="arrow"||item.symbol==="dashed-arrow"){context.setLineDash(item.symbol==="dashed-arrow"?[5*scale,3*scale]:[]);context.beginPath();context.moveTo(panelX+padding,cy);context.lineTo(panelX+padding+swatch*1.6,cy);context.stroke();context.setLineDash([]);context.beginPath();context.moveTo(panelX+padding+swatch*1.6,cy);context.lineTo(panelX+padding+swatch*1.1,cy-swatch*.45);context.lineTo(panelX+padding+swatch*1.1,cy+swatch*.45);context.closePath();context.fill();}
+            else{context.beginPath();context.arc(panelX+padding+swatch/2,cy,swatch/2,0,Math.PI*2);context.fill();}
+            context.restore();
+            context.fillStyle="#e8f3ff";context.fillText(item.label.slice(0,40),panelX+padding+swatch*2.1,cy+fontSize*.34,Math.max(20,panelWidth-padding*3-swatch*2));
+          });
+          context.restore();
+        }
       })
     }
   ];
