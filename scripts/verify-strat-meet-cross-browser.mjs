@@ -233,6 +233,30 @@ for (const [name, engine] of engines) {
     await page.mouse.move(wheelThenMouseEnd.x,wheelThenMouseEnd.y,{steps:2});await page.mouse.up({button:"middle"});
     assert.notEqual(await camera(),beforeWheelThenMouse,name+": middle-button pan must remain usable after wheel/trackpad input.");
 
+    // Burst input is coalesced into stable camera frames. A resize while wheel
+    // samples are arriving must not leave stale geometry or poison the next pan.
+    const beforeWheelBurst=await camera();point=await center();
+    const burstDirection=await wheelTowardPan(6,5);
+    for(let sample=0;sample<12;sample++){
+      await dispatchWheel({deltaX:burstDirection.x/6,deltaY:burstDirection.y/6,x:point.x,y:point.y});
+    }
+    await page.evaluate(()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve))));
+    assert.notEqual(await camera(),beforeWheelBurst,name+": a rapid trackpad wheel burst must produce a camera update.");
+    await page.setViewportSize({width:1280,height:800});
+    await page.evaluate(()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve))));
+    const resizedMatrix=await stage.evaluate(node=>{
+      const matrix=new DOMMatrixReadOnly(getComputedStyle(node).transform);
+      return {a:matrix.a,e:matrix.e,f:matrix.f};
+    });
+    assert.ok(Number.isFinite(resizedMatrix.a)&&Number.isFinite(resizedMatrix.e)&&Number.isFinite(resizedMatrix.f)&&resizedMatrix.a>=1,name+": rapid wheel plus resize must leave finite, valid camera geometry.");
+    await page.setViewportSize({width:1440,height:900});
+    await page.evaluate(()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve))));
+    const beforeResizeRecoveryPan=await camera();point=await center();
+    const resizeRecoveryEnd=await panPoint(point,16,12);
+    await page.mouse.move(point.x,point.y);await page.mouse.down({button:"middle"});
+    await page.mouse.move(resizeRecoveryEnd.x,resizeRecoveryEnd.y,{steps:2});await page.mouse.up({button:"middle"});
+    assert.notEqual(await camera(),beforeResizeRecoveryPan,name+": a fresh middle-button pan must work after resize during wheel activity.");
+
     // Exercise the actual React pointer handlers with touch PointerEvents in every engine.
     // Playwright's touchscreen API is single-contact only, so these deterministic
     // PointerEvents cover two-finger pinch/pan plus three-to-two-to-one rebasing.
