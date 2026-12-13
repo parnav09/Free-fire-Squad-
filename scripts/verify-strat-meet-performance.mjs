@@ -82,7 +82,7 @@ test("reproducible synthetic collaboration workload benchmarks", () => {
     const window_started_at=new Date().toISOString(),windowStart=performance.now();
     for(let i=0;i<iterations;i++){const start=performance.now();result=fn(i);samples.push(performance.now()-start);}
     const window_duration_ms=performance.now()-windowStart,window_ended_at=new Date().toISOString();
-    return {name,samples:iterations,p50_ms:percentile(samples,.5),p95_ms:percentile(samples,.95),p99_ms:percentile(samples,.99),max_ms:Math.max(...samples),window_started_at,window_ended_at,window_duration_ms,result};
+    return {name,samples:iterations,p50_ms:percentile(samples,.5),p95_ms:samples.length>=20?percentile(samples,.95):null,p99_ms:samples.length>=100?percentile(samples,.99):null,max_ms:Math.max(...samples),window_started_at,window_ended_at,window_duration_ms,result};
   };
   const scenarios=[];
   for(const [name,size,opCount] of [["small",25,10],["medium",100,25],["large",250,50]]){
@@ -142,7 +142,7 @@ test("reproducible synthetic collaboration workload benchmarks", () => {
   assert.equal(geometryRun.result.status,"complete");
   scenarios.push({...geometryRun,name:geometryRun.name,operation_count:1,payload_bytes:geometryBytes,synthetic_database_writes:1,error_count:0,conflict_count:0,duplicate_count:0,gap_count:0});
   for(const scenario of scenarios){
-    if(!Number.isSafeInteger(scenario.samples)||![scenario.p50_ms,scenario.p95_ms,scenario.p99_ms,scenario.max_ms].every(Number.isFinite))
+    if(!Number.isSafeInteger(scenario.samples)||![scenario.p50_ms,scenario.max_ms].every(Number.isFinite)||(scenario.samples>=20&&!Number.isFinite(scenario.p95_ms))||(scenario.samples<20&&scenario.p95_ms!==null)||(scenario.samples>=100&&!Number.isFinite(scenario.p99_ms))||(scenario.samples<100&&scenario.p99_ms!==null))
       throw new Error("Synthetic benchmark scenario is missing bounded percentile measurements: "+scenario.name);
   }
   console.log("SYNTHETIC_STRAT_MEET_BENCHMARK "+JSON.stringify({environment:"Node.js synthetic in-process projection/replay; no Supabase or network calls",measured_at:new Date().toISOString(),scenarios:scenarios.map(({name,samples,p50_ms,p95_ms,p99_ms,max_ms,window_started_at,window_ended_at,window_duration_ms,operation_count,payload_bytes,synthetic_database_writes,error_count,conflict_count,duplicate_count,gap_count})=>({name,samples,p50_ms,p95_ms,p99_ms,max_ms,window_started_at,window_ended_at,window_duration_ms,measurement_source:"synthetic",operation_count,payload_bytes,synthetic_database_writes,error_count,conflict_count,duplicate_count,gap_count,rpc_duration_ms:null}))}));
