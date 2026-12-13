@@ -210,3 +210,30 @@ test("pinch baseline preserves the actual untransformed map origin across pointe
  assert.equal(mapPointX,140);
  assert.equal(createStratMeetPinchBaseline([{x:1,y:1}],2,{x:0,y:0},{x:0,y:0}),null);
 });
+
+test("copy/paste snapshots are isolated, preserve image and style metadata, and remap grouped identities",()=>{
+ const source=[
+  base("a","image",{points:[{x:.1,y:.2,pressure:.4},{x:.3,y:.4,pressure:.8}],groupId:"g",layer:"Assets",asset_path:"session/user/image.webp",cropX:.2,cropY:.3,cropZoom:1.4,flipX:true,segmentStyles:[{color:"#abc",width:4,dash:"dotted"}]}),
+  base("b","route",{points:[{x:.4,y:.5},{x:.7,y:.8}],groupId:"g",layer:"Routes",segmentStyles:[{color:"#def",width:3}] }),
+  base("locked","pin",{locked:true})
+ ];
+ const clipboard=copyTacticalObjects(source,["a","b","locked"]);
+ assert.equal(clipboard.length,2);
+ clipboard[0].points[0].x=.9;
+ assert.equal(source[0].points[0].x,.1,"Clipboard geometry must not alias the source.");
+ clipboard[0].segmentStyles[0].width=9;
+ assert.equal(source[0].segmentStyles[0].width,4,"Clipboard segment styles must not alias the source.");
+ const snapshot=copyTacticalObjects(source,["a","b"]);
+ let next=0;
+ const pasted=pasteTacticalObjects(snapshot,()=> "paste-"+(++next),.03);
+ assert.equal(pasted.length,2);
+ assert.notEqual(pasted[0].id,"a");
+ assert.notEqual(pasted[1].id,"b");
+ assert.equal(pasted[0].groupId,pasted[1].groupId,"Members copied together must remain grouped.");
+ assert.notEqual(pasted[0].groupId,"g","Pasted groups must receive a fresh group ID.");
+ assert.equal(pasted[0].asset_path,source[0].asset_path);
+ assert.equal(pasted[0].cropX,.2);
+ assert.equal(pasted[0].flipX,true);
+ assert.equal(pasted[0].segmentStyles[0].dash,"dotted");
+ assert.ok(pasted.every(item=>item.x>=0&&item.x<=1&&item.points.every(point=>point.x>=0&&point.x<=1&&point.y>=0&&point.y<=1)));
+});
