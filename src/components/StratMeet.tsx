@@ -2569,7 +2569,7 @@ export default function StratMeet({ teamId, userId, members, canEdit, isOwner, a
                   if(forcePan||(tool==="pan"&&event.pointerType==="mouse"))pauseSharedFollow();
                   event.preventDefault();
                   const camera=cameraStateRef.current;
-                  const nextPan = { pointerId: event.pointerId, x: event.clientX, y: event.clientY, offsetX: camera.offset.x, offsetY: camera.offset.y, buttonMask: event.pointerType === "mouse" && !forcePan ? 1 : 0, moved: false };
+                  const nextPan = { pointerId: event.pointerId, x: event.clientX, y: event.clientY, offsetX: camera.offset.x, offsetY: camera.offset.y, buttonMask: event.pointerType==="mouse"?(event.button===1?4:1):0, moved: false };
                   panRef.current = nextPan;
                   return;
                 }
@@ -2830,7 +2830,7 @@ export default function StratMeet({ teamId, userId, members, canEdit, isOwner, a
                 // though the primary mouse button remains held. Preserve only an
                 // active mouse camera-pan baseline; annotation previews are already
                 // rolled back above, and pointerleave/blur still cancel the pan.
-                if(event.pointerType==="mouse"&&panRef.current?.pointerId===event.pointerId&&panRef.current.buttonMask===0&&pointersRef.current.has(event.pointerId))return;
+                if(event.pointerType==="mouse"&&panRef.current?.pointerId===event.pointerId&&panRef.current.buttonMask===1&&pointersRef.current.has(event.pointerId))return;
                 if(selectionBoxRef.current?.pointerId===event.pointerId){selectionBoxRef.current=null;setSelectionBox(null);setSelectionLasso([]);}
                 if(eraserPointerRef.current===event.pointerId){eraserPointerRef.current=null;eraserPointsRef.current=[];setSelectionLasso([]);}
                 if(focusPressStartRef.current?.pointerId===event.pointerId)cancelFocusPress();
@@ -2841,7 +2841,7 @@ export default function StratMeet({ teamId, userId, members, canEdit, isOwner, a
                 // WebKit may transiently release capture during an active
                 // primary-button Space-pan. Reacquire while the physical pointer
                 // is still tracked so subsequent moves/up keep the same owner.
-                if(event.pointerType==="mouse"&&panRef.current?.pointerId===event.pointerId&&pointersRef.current.has(event.pointerId)){
+                if(event.pointerType==="mouse"&&panRef.current?.pointerId===event.pointerId&&panRef.current.buttonMask===1&&pointersRef.current.has(event.pointerId)){
                   try{event.currentTarget.setPointerCapture(event.pointerId);return;}catch{/* Fall through to the uncaptured in-board fallback. */}
                 }
                 gestureEpochByPointerRef.current.delete(event.pointerId);
