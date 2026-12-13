@@ -181,8 +181,11 @@ const reverseRouteAnnotation=(item:Annotation):Annotation=>{
     segmentStyles:item.segmentStyles?.slice().reverse().map(style=>({...style,direction:reverseRouteDirection(style.direction)})),
   };
 };
-const TRANSFORMABLE_ANNOTATION_KINDS = new Set<AnnotationKind>(["text","shape","zone","image"]);
-const canTransformAnnotation = (item:Annotation) => TRANSFORMABLE_ANNOTATION_KINDS.has(item.kind);
+// Every durable board-object family supports direct whole-object transforms.
+// Geometry-backed objects scale their normalized points; point objects scale their
+// visual size; stroke objects also scale their rendered width.
+const TRANSFORMABLE_ANNOTATION_KINDS = new Set<AnnotationKind>(["pin","player","text","route","draw","shape","zone","marker","image"]);
+const canTransformAnnotation = (item:Annotation) => TRANSFORMABLE_ANNOTATION_KINDS.has(item.kind)&&isStratMeetBoardObject(item);
 const annotationStageBounds=(item:Annotation,stage:HTMLElement|null)=>{
   const fallback=annotationBounds(item);
   const stageRect=stage?.getBoundingClientRect();
@@ -2666,13 +2669,17 @@ export default function StratMeet({ teamId, userId, members, canEdit, isOwner, a
                       const center=transformDrag.mode==="rotate"?rotateAround({x:start.x,y:start.y},pivot,radians):{x:pivot.x+(start.x-pivot.x)*factor,y:pivot.y+(start.y-pivot.y)*factor};
                       const points=start.points?.map(vertex=>transformDrag.mode==="rotate"?({ ...vertex,x:vertex.x+(center.x-start.x),y:vertex.y+(center.y-start.y) }):({ ...vertex,x:pivot.x+(vertex.x-pivot.x)*factor,y:pivot.y+(vertex.y-pivot.y)*factor }));
                       const resizePatch:Partial<Annotation>=transformDrag.mode==="resize"
-                        ? start.kind==="text"||start.kind==="image"
-                          // Text and images are scaled by their annotation wrapper. Also
-                          // scaling fontSize/imageWidth here would apply the factor twice.
-                          ?{size:clamp((start.size??1)*factor,.25,4)}
-                          // Shape and zone geometry is stored as normalized vertices;
-                          // scale those vertices around the object's own center instead.
-                          :{}
+                        ? start.kind==="text"||start.kind==="image"||start.kind==="pin"||start.kind==="player"||start.kind==="marker"
+                          // Text/image wrappers and point markers use their visual size.
+                          // Intrinsic image dimensions remain untouched so crop/aspect
+                          // metadata is not scaled twice.
+                          ?{size:clamp((start.size??1)*factor,.2,4)}
+                          : start.kind==="route"||start.kind==="draw"
+                            // Paths scale through normalized vertices. Scale stroke width
+                            // by sqrt(scale) to keep line weight visually balanced.
+                            ?{width:clamp((start.width??3)*Math.sqrt(factor),.5,32)}
+                            // Shape/zone geometry scales through normalized vertices.
+                            :{}
                         :{};
                       const next:Annotation={...start,...resizePatch,x:center.x,y:center.y,points,rotation:transformDrag.mode==="rotate"?((Number(start.rotation??0)+deltaAngle)%360+360)%360:start.rotation};
                       return[start.id,next] as const;
@@ -2931,7 +2938,7 @@ export default function StratMeet({ teamId, userId, members, canEdit, isOwner, a
                 {focusCoachMarkVisible&&<><div className="strat-focus-coach-scrim" aria-hidden="true"><span className="strat-focus-coach-demo"><i/></span></div><div className="strat-focus-coach" role="status" aria-live="polite"><strong>Quick focus</strong><span>Press and hold the map to share a focus point with your team.</span><button type="button" onClick={()=>dismissFocusCoachMark("dismissed")}>Skip</button></div></>}
                 {selectedTransformHandles&&<svg className="strat-transform-handle-layer" viewBox="0 0 1000 1000" preserveAspectRatio="none" aria-label="Selected object transform handles">
                   <line className="strat-transform-handle-stem" x1={selectedTransformHandles.pivot.x*1000} y1={selectedTransformHandles.pivot.y*1000} x2={selectedTransformHandles.rotatePoint.x*1000} y2={selectedTransformHandles.rotatePoint.y*1000}/>
-                  {selectedTransformHandles.canResize&&<><circle className="strat-transform-hit-target" cx={selectedTransformHandles.resizePoint.x*1000} cy={selectedTransformHandles.resizePoint.y*1000} r={18} fill="transparent" stroke="transparent" strokeWidth={20} vectorEffect="non-scaling-stroke" pointerEvents="stroke" aria-label="Resize selected object" onPointerDown={event=>beginTransformGesture("resize",event)}/><circle className="strat-transform-handle strat-transform-resize-handle" cx={selectedTransformHandles.resizePoint.x*1000} cy={selectedTransformHandles.resizePoint.y*1000} r={10} pointerEvents="all" onPointerDown={event=>beginTransformGesture("resize",event)}/></>}
+                  {selectedTransformHandles.canResize&&<><circle className="strat-transform-hit-target" cx={selectedTransformHandles.resizePoint.x*1000} cy={selectedTransformHandles.resizePoint.y*1000} r={18} fill="transparent" stroke="transparent" strokeWidth={44} vectorEffect="non-scaling-stroke" pointerEvents="stroke" aria-label="Resize selected object" onPointerDown={event=>beginTransformGesture("resize",event)}/><circle className="strat-transform-handle strat-transform-resize-handle" cx={selectedTransformHandles.resizePoint.x*1000} cy={selectedTransformHandles.resizePoint.y*1000} r={10} pointerEvents="all" onPointerDown={event=>beginTransformGesture("resize",event)}/></>}
                   <circle className="strat-transform-hit-target" cx={selectedTransformHandles.rotatePoint.x*1000} cy={selectedTransformHandles.rotatePoint.y*1000} r={18} fill="transparent" stroke="transparent" strokeWidth={44} vectorEffect="non-scaling-stroke" pointerEvents="stroke" aria-label="Rotate selected object" onPointerDown={event=>beginTransformGesture("rotate",event)}/><circle className="strat-transform-handle strat-transform-rotate-handle" cx={selectedTransformHandles.rotatePoint.x*1000} cy={selectedTransformHandles.rotatePoint.y*1000} r={10} pointerEvents="all" onPointerDown={event=>beginTransformGesture("rotate",event)}/>
                 </svg>}
               </div>}
