@@ -30,7 +30,7 @@ test("multi-user acceptance retains server-authoritative Owner, IGL and granted-
   const tools = await read("scripts/verify-strat-meet-advanced-tools.mjs");
   const databaseMatrix = await read("scripts/verify-strat-meet-phase-two-db.sql");
   for (const token of ["owner", "igl", "grant", "revoke", "Non-controller"]) has((db + ops + tools + databaseMatrix), new RegExp(token, "i"), token + " authorization scenario must be covered");
-  for (const token of ["duplicate_display_identity", "No Access", "SECOND GRANTED EDITOR"]) has(databaseMatrix, new RegExp(token, "i"), token + " multi-editor database acceptance is missing");
+  for (const token of ["duplicate_display_identity", "controller_already_has_tool_access", "No Access", "SECOND GRANTED EDITOR"]) has(databaseMatrix, new RegExp(token, "i"), token + " multi-editor database acceptance is missing");
   has(db, /strat_meet/, "database-backed multi-client acceptance must exercise Strat Meet RPCs");
 });
 
