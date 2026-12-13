@@ -78,9 +78,13 @@ test("performance acceptance distinguishes synthetic benchmark results from real
   has(synthetic, /no Supabase or network calls/, "synthetic measurements must never be represented as live network evidence");
   has(synthetic, /\[2,4,5,8\]/, "synthetic workload must cover 2, 4, 5 and larger participant counts");
   has(synthetic, /sustained drawing and drag geometry updates/, "sustained drawing and drag workload is missing");
+  has(synthetic, /strat-meet-synthetic-performance-report\.json/, "synthetic performance results must be persisted for CI review");
   has(live, /STRAT_MEET_LIVE_COLLABORATION_LOAD/, "live collaboration report generator must remain available");
   has(live, /operation_broadcast/, "live report must measure operation fan-out");
   has(live, /ephemeral/, "live report must measure ephemeral fan-out");
+  const workflow = await read(".github/workflows/strat-meet-phase-two.yml");
+  has(workflow, /strat-meet-synthetic-performance-report\.json/, "CI must upload the Section 12 synthetic performance report");
+  has(workflow, /verify-strat-meet-cross-browser\.mjs/, "CI must execute the cross-browser acceptance matrix");
 });
 
 test("Section 12 keeps physical-device QA explicitly separate from automated CI", async () => {
