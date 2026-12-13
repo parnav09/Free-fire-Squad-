@@ -136,6 +136,34 @@ test("meeting start/end transitions reset paused Follow Focus and cancel stale R
   assert.match(controls,/clearTimeout\(focusCommitTimerRef\.current\)/);
 });
 
+test("manual Follow Focus pause survives resize and same-map session replacement resets the camera lifecycle", async () => {
+  const component=await readFile(new URL("../src/components/StratMeet.tsx",import.meta.url),"utf8");
+  // ResizeObserver may recompute geometry, but it must never force-follow over a
+  // participant's manually chosen camera after that participant has paused.
+  assert.match(component,/if\(followPausedRef\.current&&!force\)return;/);
+  assert.match(component,/if\(region&&!followPausedRef\.current\)applySharedFocusRef\.current\(region,"settled-camera"\);/);
+  assert.doesNotMatch(component,/if\(region&&!followPausedRef\.current\)applySharedFocusRef\.current\(region,"settled-camera",true\);/);
+  // A replacement meeting on the same map is still a new camera lifecycle.
+  assert.match(component,/\},\[map\?\.id,liveMeetingActive,liveSessionId,getNormalizedViewport\]\);/);
+});
+
+test("desktop cursor and touch Focus Marker traffic cannot drive the shared camera", async () => {
+  const component=await readFile(new URL("../src/components/StratMeet.tsx",import.meta.url),"utf8");
+  const controls=await readFile(new URL("../src/components/StratMeetLiveControls.tsx",import.meta.url),"utf8");
+  const start=controls.indexOf("},(event:StratMeetEphemeralEvent)=>{");
+  const end=controls.indexOf("},(event:StratMeetAccessEvent)=>{",start);
+  assert.ok(start>=0&&end>start,"The session ephemeral receiver must remain present.");
+  const receiver=controls.slice(start,end);
+  assert.match(receiver,/event\.event_type==="preview"[\s\S]*?onFollowFocus\(accepted\.region/);
+  assert.doesNotMatch(receiver,/event\.event_type==="cursor"[\s\S]{0,500}onFollowFocus/);
+  assert.doesNotMatch(receiver,/event\.event_type==="focus"[\s\S]{0,500}onFollowFocus/);
+  // Camera pan suppresses the cursor stream; remote cursor glyphs are map-space
+  // overlays with zoom compensation, not camera commands.
+  assert.match(component,/cameraPanActive:\!\!\(panRef\.current\?\.pointerId===event\.pointerId\)/);
+  assert.match(component,/event\.event_type==="cursor"\?1\/Math\.max\(1,zoom\):1/);
+  assert.match(component,/setInterval\(\(\)=>setEphemeralEvents\(current=>current\.filter\(event=>Date\.parse\(event\.expires_at\)>Date\.now\(\)\)\),250\)/);
+});
+
 test("active meetings expose keyboard-accessible Pause and Resume Follow Focus controls", async () => {
   const component=await readFile(new URL("../src/components/StratMeet.tsx",import.meta.url),"utf8");
   assert.match(component,/liveMeetingActive&&\(followPaused\?/);
