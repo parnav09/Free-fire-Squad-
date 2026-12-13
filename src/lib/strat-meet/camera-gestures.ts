@@ -78,7 +78,10 @@ export function createStratMeetFrameCoalescer(
 ):{schedule:()=>void;cancel:()=>void;flush:()=>void}{
   let frameId:number|undefined;
   const flush=()=>{
-    if(frameId!==undefined){cancelFrame(frameId);frameId=undefined;}
+    // A flush is a no-op when there is no queued frame; callers can safely use
+    // it at gesture boundaries without forcing redundant React camera renders.
+    if(frameId===undefined)return;
+    cancelFrame(frameId);frameId=undefined;
     paint();
   };
   return {
