@@ -309,7 +309,7 @@ export default function StratMeet({ teamId, userId, members, canEdit, isOwner, a
   const [exportPreviewLoading,setExportPreviewLoading]=useState(false);
   const [exportPreviewSnapshotKey,setExportPreviewSnapshotKey]=useState<string|null>(null);
   const [exportStudioNotice,setExportStudioNotice]=useState<string|null>(null);
-  const [exportIntent,setExportIntent]=useState<"export"|"preview">("export");
+  const [exportRetryConfig,setExportRetryConfig]=useState<{compressed:boolean;format:"pdf"|"png";layout:"smart"|"overview";previewOnly:boolean}>({compressed:false,format:"pdf",layout:"smart",previewOnly:false});
   const exportDialogRef=useRef<HTMLElement|null>(null);
   const exportPreviewUrlRef=useRef<string|null>(null);
   const exportPreviewLoadingRef=useRef(false);
@@ -1515,7 +1515,7 @@ export default function StratMeet({ teamId, userId, members, canEdit, isOwner, a
       setExportProgress({stage,percent:bounded,status,message});
     };
     updateProgress("Preparing map layers…",0);
-    setExportIntent(previewOnly?"preview":"export");
+    setExportRetryConfig({compressed:preferCompressed,format:requestedFormat,layout:requestedLayout,previewOnly});
     if(previewOnly)setExportStudioNotice(null);
     const useCompressed=requestedFormat==="png"&&preferCompressed;
     try {
@@ -2704,7 +2704,7 @@ export default function StratMeet({ teamId, userId, members, canEdit, isOwner, a
         <div className="strat-export-progress-track" role="progressbar" aria-label="Export progress" aria-valuemin={0} aria-valuemax={100} aria-valuenow={exportProgress.percent} aria-valuetext={exportProgress.stage}><span style={{width:exportProgress.percent+"%"}}/></div>
         <div className="strat-export-progress-stage" aria-live="polite"><i className={exportProgress.status==="processing"?"is-active":exportProgress.status==="complete"?"is-complete":"is-error"}/><span key={exportProgress.stage}>{exportProgress.stage}</span></div>
         {exportProgress.status==="error"&&exportProgress.message&&<p className="strat-export-progress-note">{exportProgress.message}</p>}
-        {exportProgress.status==="complete"?<button type="button" className="strat-export-start" onClick={()=>{setExportProgress(null);setExportStudioOpen(false);}}>Done</button>:exportProgress.status==="error"?<div className="strat-export-progress-actions"><button type="button" onClick={()=>{setExportProgress(null);setExportStudioOpen(true);}}>Back to settings</button><button type="button" className="strat-export-start" onClick={()=>void runTacticalExport(exportCompressed,exportFormat,exportLayout,exportIntent==="preview")}>{exportIntent==="preview"?"Retry Preview":"Retry Export"}</button></div>:<p className="strat-export-progress-note">Your board stays unchanged while this export is prepared.</p>}
+        {exportProgress.status==="complete"?<button type="button" className="strat-export-start" onClick={()=>{setExportProgress(null);setExportStudioOpen(false);}}>Done</button>:exportProgress.status==="error"?<div className="strat-export-progress-actions"><button type="button" onClick={()=>{setExportProgress(null);setExportStudioOpen(true);}}>Back to settings</button><button type="button" className="strat-export-start" onClick={()=>void runTacticalExport(exportRetryConfig.compressed,exportRetryConfig.format,exportRetryConfig.layout,exportRetryConfig.previewOnly)}>{exportRetryConfig.previewOnly?"Retry Preview":"Retry Export"}</button></div>:<p className="strat-export-progress-note">Your board stays unchanged while this export is prepared.</p>}
       </section></div>}
       {(exportStudioOpen&&!exportProgress)&&<div className="strat-export-studio-backdrop" role="presentation" onMouseDown={event=>{if(event.target===event.currentTarget)setExportStudioOpen(false);}}><section ref={exportDialogRef} tabIndex={-1} className="strat-export-studio" role="dialog" aria-modal="true" aria-labelledby="strat-export-title">
         <header className="strat-export-studio-header"><div><span className="strat-export-kicker">STRAT MEET · EXPORT STUDIO</span><h3 id="strat-export-title">Export Tactical Plan</h3><p>{map.name} · Full map and tactical planning</p></div><button type="button" className="strat-export-close" aria-label="Close export studio" onClick={()=>setExportStudioOpen(false)}><svg className="strat-action-glyph" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M18 6 6 18M6 6l12 12"/></svg></button></header>
