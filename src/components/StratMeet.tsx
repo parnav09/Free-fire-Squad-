@@ -2150,11 +2150,11 @@ export default function StratMeet({ teamId, userId, members, canEdit, isOwner, a
 
   // Keep lifecycle cancellation listeners stable while annotations and selection rerender.
   useEffect(()=>{
-    const cancelOnBlur=()=>{pointerInsideViewportRef.current=false;cancelPointerGestures();};
-    const cancelWhenHidden=()=>{if(document.visibilityState!=="visible"){pointerInsideViewportRef.current=false;cancelPointerGestures();}};
-    window.addEventListener("blur",cancelOnBlur);
+    const onWindowBlur=()=>{pointerInsideViewportRef.current=false;cancelPointerGestures();};
+    const onVisibilityChange=()=>{if(document.visibilityState!=="visible"){pointerInsideViewportRef.current=false;cancelPointerGestures();}};
+    window.addEventListener("blur",onWindowBlur);
     document.addEventListener("visibilitychange",onVisibilityChange);
-    return()=>{window.removeEventListener("blur",cancelOnBlur);document.removeEventListener("visibilitychange",onVisibilityChange);};
+    return()=>{window.removeEventListener("blur",onWindowBlur);document.removeEventListener("visibilitychange",onVisibilityChange);};
   },[cancelPointerGestures]);
 
   const cancelPendingExport=async()=>{
