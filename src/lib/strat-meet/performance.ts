@@ -97,7 +97,7 @@ export function getStratMeetPerformanceSnapshot(): {
   rates_per_minute: Partial<Record<StratMeetCounterName, number>>;
 } {
   const metrics: Partial<Record<StratMeetMetricName, {
-    count: number; p50: number; p95: number; p99: number; max: number;
+    count: number; p50: number; p95: number | null; p99: number | null; max: number;
     scenario: string; measurement_source: "browser-local" | "network-backed" | "cross-device-clock-estimate";
     measurement_window: { started_at: string; ended_at: string; duration_ms: number };
   }>> = {};
