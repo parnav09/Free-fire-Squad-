@@ -763,7 +763,7 @@ export default function StratMeet({ teamId, userId, members, canEdit, isOwner, a
 
 
   const selected = annotations.find((item) => item.id === selectedId) ?? null;
-  const selectedTransformItems=annotations.filter(item=>selectedIds.includes(item.id)&&!item.locked&&item.visible!==false);
+  const selectedTransformItems=annotations.filter(item=>(selectedIds.includes(item.id)||item.id===selectedId)&&!item.locked&&item.visible!==false);
   // Every selected object must support whole-object geometry transforms. Mixed
   // selections never expose group hit targets over point markers or route handles.
   const selectedTransformHandles=tool==="select"&&canEditCanvas&&selectedTransformItems.length>0&&
