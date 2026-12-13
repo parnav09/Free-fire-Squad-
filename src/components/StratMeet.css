@@ -975,3 +975,19 @@ button.strat-mode-card:hover { border-color: rgba(112,216,237,.62); transform: t
 .strat-export-cancel{display:block;width:100%;min-height:40px;margin-top:12px;border:1px solid rgba(135,160,200,.18);border-radius:9px;background:rgba(255,255,255,.025);color:#aebfd3;font-size:11px;font-weight:750;cursor:pointer}
 .strat-export-cancel:hover{border-color:rgba(255,137,153,.35);color:#ffb7c1;background:rgba(255,137,153,.05)}
 .strat-export-progress-stage>i.is-cancelled{background:#9aa9bb;box-shadow:none}
+
+.strat-export-region-adjust{margin:14px 0;padding:12px;border:1px solid rgba(135,160,200,.14);border-radius:11px;background:rgba(255,255,255,.018)}
+.strat-export-region-adjust summary{display:flex;align-items:center;justify-content:space-between;gap:10px;color:#dce9f8;font-size:11px;font-weight:850;cursor:pointer;list-style:none}
+.strat-export-region-adjust summary::-webkit-details-marker{display:none}
+.strat-export-region-adjust summary span{color:#8fa5bf;font-size:9px;font-weight:700}
+.strat-export-region-adjust>p{margin:10px 0;color:#91a4bf;font-size:10px;line-height:1.5}
+.strat-export-region-list{display:grid;gap:6px}
+.strat-export-region-row{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:7px;border-radius:8px;background:rgba(255,255,255,.025)}
+.strat-export-region-row label{display:flex;align-items:center;gap:8px;min-width:0;color:#dce9f8;font-size:10px}
+.strat-export-region-row label input{accent-color:#72d8ee}
+.strat-export-region-row label span{overflow-wrap:anywhere}
+.strat-export-region-row label small{color:#8fa5bf;white-space:nowrap}
+.strat-export-region-row button,.strat-export-region-actions button{min-height:32px;padding:0 10px;border:1px solid rgba(112,216,237,.2);border-radius:8px;background:rgba(112,216,237,.05);color:#ccebf4;font-size:10px;font-weight:800}
+.strat-export-region-row button:disabled,.strat-export-region-actions button:disabled{opacity:.4;cursor:not-allowed}
+.strat-export-region-actions{display:flex;gap:7px;flex-wrap:wrap;margin-top:10px}
+@media(max-width:700px){.strat-export-region-row{align-items:flex-start}.strat-export-region-row label{flex-wrap:wrap}.strat-export-region-row button{min-height:38px}}
