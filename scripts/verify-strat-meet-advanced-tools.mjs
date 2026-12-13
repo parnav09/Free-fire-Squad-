@@ -517,7 +517,7 @@ test("map resize and image load share the same stale-pointer cancellation path",
   assert.match(ui,/const observer=new ResizeObserver\(refreshGeometry\)/);
   assert.match(ui,/observer\.observe\(viewport\);if\(stage\)observer\.observe\(stage\)/);
   assert.match(ui,/const nextOffset=clampOffset\(current\.offset\.x,current\.offset\.y,nextZoom\)/,"Resize must use the same zoom-aware bounds as pan and wheel input.");
- assert.match(ui,/const onWindowBlur=\(\)=>\{pointerInsideViewportRef\.current=false;cancelPointerGestures\(\);\}/);
+ assert.match(ui,/const cancelOnBlur=\(\)=>\{pointerInsideViewportRef\.current=false;cancelPointerGestures\(\);\}/,"The stable blur listener must invalidate pointer ownership without being reinstalled on every annotation render.");
 });
 
 test("tool, map and permission transitions invalidate captured pointer sequences",async()=>{
