@@ -139,8 +139,8 @@ jobs:
           npm run test:strat-meet-section-twelve
           npm run test:strat-meet-performance
           npm run test:strat-meet-adaptive-rate
-      - name: Install Chromium for two-client integration checks
-        run: npx playwright install --with-deps chromium
+      - name: Install Chromium, Firefox and WebKit for browser acceptance
+        run: npx playwright install --with-deps chromium firefox webkit
       - name: Start local smoke server
         run: |
           npm run dev -- --host 127.0.0.1 > /tmp/strat-meet-vite.log 2>&1 &
@@ -151,6 +151,11 @@ jobs:
           done
           cat /tmp/strat-meet-vite.log
           exit 1
+      - name: Desktop, responsive, cross-browser and Focus Marker acceptance
+        run: |
+          node scripts/verify-strat-meet-browser.mjs
+          node scripts/verify-strat-meet-cross-browser.mjs
+          node scripts/verify-strat-meet-focus-browser.mjs
       - name: Two-client operation, offline recovery and PostgreSQL concurrency verification
         run: npm run test:strat-meet-operation-multiclient
       - name: Ephemeral multi-client event regression
