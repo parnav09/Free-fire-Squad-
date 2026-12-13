@@ -2153,8 +2153,8 @@ export default function StratMeet({ teamId, userId, members, canEdit, isOwner, a
     const cancelOnBlur=()=>{pointerInsideViewportRef.current=false;cancelPointerGestures();};
     const cancelWhenHidden=()=>{if(document.visibilityState!=="visible"){pointerInsideViewportRef.current=false;cancelPointerGestures();}};
     window.addEventListener("blur",cancelOnBlur);
-    document.addEventListener("visibilitychange",cancelWhenHidden);
-    return()=>{window.removeEventListener("blur",cancelOnBlur);document.removeEventListener("visibilitychange",cancelWhenHidden);};
+    document.addEventListener("visibilitychange",onVisibilityChange);
+    return()=>{window.removeEventListener("blur",cancelOnBlur);document.removeEventListener("visibilitychange",onVisibilityChange);};
   },[cancelPointerGestures]);
 
   const cancelPendingExport=async()=>{
