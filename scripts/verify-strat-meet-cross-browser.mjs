@@ -502,7 +502,8 @@ for (const [name, engine] of engines) {
     await page.evaluate(()=>{
       const stage=Array.from(document.querySelectorAll(".strat-map-viewport .strat-map-stage")).find(node=>node.getClientRects().length>0);
       window.__stratSpacePanEvents=[];
-      for(const type of ["pointerdown","pointermove","pointerup","pointercancel","lostpointercapture","pointerleave","pointerout"])stage?.addEventListener(type,event=>window.__stratSpacePanEvents.push({type,pointerId:event.pointerId,pointerType:event.pointerType,buttons:event.buttons,x:event.clientX,y:event.clientY,relatedTarget:event.relatedTarget?.className?.baseVal??event.relatedTarget?.className??null}),true);\n      window.addEventListener("blur",()=>window.__stratSpacePanEvents.push({type:"window-blur"}));
+      for(const type of ["pointerdown","pointermove","pointerup","pointercancel","lostpointercapture","pointerleave","pointerout"])stage?.addEventListener(type,event=>window.__stratSpacePanEvents.push({type,pointerId:event.pointerId,pointerType:event.pointerType,buttons:event.buttons,x:event.clientX,y:event.clientY,relatedTarget:event.relatedTarget?.className?.baseVal??event.relatedTarget?.className??null}),true);
+      window.addEventListener("blur",()=>window.__stratSpacePanEvents.push({type:"window-blur"}));
     });
     await viewport.focus();
     lifecyclePoint=await center();
