@@ -138,6 +138,30 @@ const annotationSelectionOutline=(item:Annotation)=>{
   if(!radians)return points;
   return points.map(point=>{const dx=point.x-item.x,dy=point.y-item.y;return{x:item.x+dx*Math.cos(radians)-dy*Math.sin(radians),y:item.y+dx*Math.sin(radians)+dy*Math.cos(radians)};});
 };
+const annotationBounds=(item:Annotation)=>{
+  const outline=annotationSelectionOutline(item);
+  const radius=item.kind==="image"?.045*Math.max(item.imageWidth??1,item.imageHeight??1):item.kind==="text"?.025:.018*(item.size??1);
+  const points=outline.length>1?outline:[{x:item.x-radius,y:item.y-radius},{x:item.x+radius,y:item.y+radius}];
+  return{
+    left:Math.min(...points.map(point=>point.x)),
+    top:Math.min(...points.map(point=>point.y)),
+    right:Math.max(...points.map(point=>point.x)),
+    bottom:Math.max(...points.map(point=>point.y)),
+  };
+};
+const translateAnnotation=(item:Annotation,dx:number,dy:number):Annotation=>({
+  ...item,x:item.x+dx,y:item.y+dy,
+  points:item.points?.map(point=>({x:point.x+dx,y:point.y+dy})),
+});
+const reverseRouteDirection=(direction:Annotation["direction"]):Annotation["direction"]=>direction==="forward"?"reverse":direction==="reverse"?"forward":direction;
+const reverseRouteAnnotation=(item:Annotation):Annotation=>{
+  const points=[...(item.points??[])].reverse();
+  return{
+    ...item,x:points[0]?.x??item.x,y:points[0]?.y??item.y,points,
+    direction:reverseRouteDirection(item.direction),
+    segmentStyles:item.segmentStyles?.slice().reverse().map(style=>({...style,direction:reverseRouteDirection(style.direction)})),
+  };
+};
 const annotationTransformHandlePoints=(item:Annotation)=>{
   const pivot={x:item.x,y:item.y},outline=annotationSelectionOutline(item);
   let farthest=outline[0]??pivot,maxDistance=0;
@@ -1214,8 +1238,37 @@ export default function StratMeet({ teamId, userId, members, canEdit, isOwner, a
 
   const groupSelected = () => { if (selectedIds.length < 2) return; const groupId=makeId(); commitAnnotations((items)=>items.map((item)=>selectedIds.includes(item.id)&&!item.locked?{...item,groupId}:item)); setStatus("Selected objects grouped."); };
   const ungroupSelected = () => { const groups=new Set(annotations.filter((item)=>selectedIds.includes(item.id)&&item.groupId&&!item.locked).map((item)=>item.groupId)); if(!groups.size)return; commitAnnotations((items)=>items.map((item)=>groups.has(item.groupId)&&!item.locked?{...item,groupId:undefined}:item)); setStatus("Unlocked group members released."); };
-  const alignSelected = (axis:"x"|"y",edge:"start"|"center"|"end") => { const picked=annotations.filter((item)=>selectedIds.includes(item.id)&&!item.locked);if(picked.length<2)return;const values=picked.map((item)=>item[axis]);const target=edge==="start"?Math.min(...values):edge==="end"?Math.max(...values):(Math.min(...values)+Math.max(...values))/2;commitAnnotations((items)=>items.map((item)=>selectedIds.includes(item.id)&&!item.locked?{...item,[axis]:target}:item)); };
-  const distributeSelected = (axis:"x"|"y") => { const picked=annotations.filter((item)=>selectedIds.includes(item.id)&&!item.locked).sort((a,b)=>a[axis]-b[axis]);if(picked.length<3)return;const start=picked[0][axis],step=(picked[picked.length-1][axis]-start)/(picked.length-1),positions=new Map(picked.map((item,index)=>[item.id,start+step*index]));commitAnnotations((items)=>items.map((item)=>positions.has(item.id)?{...item,[axis]:positions.get(item.id)!}:item)); };
+  const alignSelected = (axis:"x"|"y",edge:"start"|"center"|"end") => {
+    const picked=annotations.filter(item=>selectedIds.includes(item.id)&&!item.locked);
+    if(picked.length<2)return;
+    const bounds=picked.map(item=>({item,bounds:annotationBounds(item)}));
+    const start=axis==="x"?"left":"top",end=axis==="x"?"right":"bottom";
+    const low=Math.min(...bounds.map(entry=>entry.bounds[start]));
+    const high=Math.max(...bounds.map(entry=>entry.bounds[end]));
+    const target=edge==="start"?low:edge==="end"?high:(low+high)/2;
+    const deltas=new Map(bounds.map(entry=>[entry.item.id,target-(edge==="start"?entry.bounds[start]:edge==="end"?entry.bounds[end]:(entry.bounds[start]+entry.bounds[end])/2)]));
+    commitAnnotations(items=>items.map(item=>{const delta=deltas.get(item.id);return delta===undefined?item:translateAnnotation(item,axis==="x"?delta:0,axis==="y"?delta:0);}));
+    setStatus("Selected objects aligned by their visible bounds.");
+  };
+  const distributeSelected = (axis:"x"|"y") => {
+    const picked=annotations.filter(item=>selectedIds.includes(item.id)&&!item.locked)
+      .map(item=>({item,bounds:annotationBounds(item)}))
+      .sort((a,b)=>(axis==="x"?a.bounds.left-b.bounds.left:a.bounds.top-b.bounds.top));
+    if(picked.length<3)return;
+    const start=axis==="x"?picked[0].bounds.left:picked[0].bounds.top;
+    const finish=axis==="x"?picked[picked.length-1].bounds.right:picked[picked.length-1].bounds.bottom;
+    const extent=picked.reduce((sum,entry)=>sum+(axis==="x"?entry.bounds.right-entry.bounds.left:entry.bounds.bottom-entry.bounds.top),0);
+    const gap=(finish-start-extent)/(picked.length-1);
+    let cursor=start;
+    const deltas=new Map<string,number>();
+    for(const entry of picked){
+      const edge=axis==="x"?entry.bounds.left:entry.bounds.top;
+      deltas.set(entry.item.id,cursor-edge);
+      cursor+=(axis==="x"?entry.bounds.right-entry.bounds.left:entry.bounds.bottom-entry.bounds.top)+gap;
+    }
+    commitAnnotations(items=>items.map(item=>{const delta=deltas.get(item.id);return delta===undefined?item:translateAnnotation(item,axis==="x"?delta:0,axis==="y"?delta:0);}));
+    setStatus("Selected objects evenly distributed by their visible bounds.");
+  };
   const moveSelectedStack = (direction:-1|1) => { const movable=annotations.filter(item=>selectedIds.includes(item.id)&&!item.locked).map(item=>item.id);if(!movable.length)return;commitAnnotations((items)=>{const next=[...items],picked=new Set(movable);if(direction>0){for(let i=next.length-2;i>=0;i--)if(picked.has(next[i].id)&&!picked.has(next[i+1].id))[next[i],next[i+1]]=[next[i+1],next[i]];}else{for(let i=1;i<next.length;i++)if(picked.has(next[i].id)&&!picked.has(next[i-1].id))[next[i],next[i-1]]=[next[i-1],next[i]];}return next;}); };
   const rotateSelected = (degrees:number) => { if(!selectedIds.length)return;commitAnnotations((items)=>items.map((item)=>selectedIds.includes(item.id)&&!item.locked?{...item,rotation:((Number(item.rotation??0)+degrees)%360+360)%360}:item)); };
   const overlappingZoneIds=useMemo(()=>new Set(detectZoneOverlaps(annotations.filter(item=>item.kind==="zone"&&item.visible!==false) as TacticalObject[]).flat()),[annotations]);
@@ -1280,15 +1333,20 @@ export default function StratMeet({ teamId, userId, members, canEdit, isOwner, a
     const rawDy = pixelDy / bounds.height;
     const previewItem=activeDrag.startItems.find(item=>item.id===activeDrag.anchorId)??activeDrag.startItems[0];
     const snapAxis=(value:number)=>{const grid=0.02,nearest=Math.round(value/grid)*grid;return Math.abs(nearest-value)<=0.006?nearest:value;};
-    const dx=snapToGrid&&previewItem?snapAxis(previewItem.x+rawDx)-previewItem.x:rawDx;
-    const dy=snapToGrid&&previewItem?snapAxis(previewItem.y+rawDy)-previewItem.y:rawDy;
+    const groupBounds=activeDrag.startItems.map(annotationBounds);
+    const minX=Math.min(...groupBounds.map(bounds=>bounds.left)),maxX=Math.max(...groupBounds.map(bounds=>bounds.right));
+    const minY=Math.min(...groupBounds.map(bounds=>bounds.top)),maxY=Math.max(...groupBounds.map(bounds=>bounds.bottom));
+    let dx=snapToGrid&&previewItem?snapAxis(previewItem.x+rawDx)-previewItem.x:rawDx;
+    let dy=snapToGrid&&previewItem?snapAxis(previewItem.y+rawDy)-previewItem.y:rawDy;
+    // Clamp the group as one rigid selection; never distort polygons or routes at map edges.
+    dx=clamp(dx,-minX,1-maxX);dy=clamp(dy,-minY,1-maxY);
     if(liveMeetingActive&&previewItem)ephemeralPublisherRef.current({event_type:"object-preview",object_id:previewItem.id,label:previewItem.label,x:clamp(previewItem.x+dx,0,1),y:clamp(previewItem.y+dy,0,1)});
     const starts = new Map(activeDrag.startItems.map((item)=>[item.id,item]));
     setAnnotations((current)=>{
       const next=current.map((item)=>{
         const original=starts.get(item.id);
         if(!original)return item;
-        return {...item,x:clamp(original.x+dx,0,1),y:clamp(original.y+dy,0,1),points:original.points?.map((point)=>({x:clamp(point.x+dx,0,1),y:clamp(point.y+dy,0,1)}))};
+        return translateAnnotation(original,dx,dy);
       });
       if(!activeDrag.moved){
         activeDrag.moved=true;
@@ -2293,7 +2351,7 @@ export default function StratMeet({ teamId, userId, members, canEdit, isOwner, a
           <label className="strat-multiselect-toggle"><input type="checkbox" checked={snapToGrid} onChange={event=>setSnapToGrid(event.target.checked)}/> Snap to grid</label>
           <label className="strat-selection-mode">Selection shape<select value={selectionMode} onChange={(event)=>setSelectionMode(event.target.value as "box"|"lasso")}><option value="box">Rectangle</option><option value="lasso">Lasso</option></select></label>
           {liveMeetingActive&&canEditCanvas&&selectedIds.length>0&&<button className="strat-share-focus-button" type="button" onClick={()=>{const region=focusRegionForAnnotations(annotations.filter(item=>selectedIds.includes(item.id)));if(region)sharedFocusPublisherRef.current?.(region);}}>Share focus on selection</button>}
-          {selectedIds.length>1 && <div className="strat-object-actions strat-selection-actions"><button type="button" onClick={()=>{const picked=annotations.filter(item=>selectedIds.includes(item.id));const unlock=picked.length>0&&picked.every(item=>item.locked);commitAnnotations(items=>items.map(item=>selectedIds.includes(item.id)?{...item,locked:!unlock}:item));setStatus(unlock?"Selected objects unlocked.":"Selected objects locked.");}}>{annotations.filter(item=>selectedIds.includes(item.id)).every(item=>item.locked)?"Unlock all":"Lock selected"}</button><button type="button" onClick={groupSelected}>Group</button><button type="button" onClick={ungroupSelected}>Ungroup</button><button type="button" onClick={()=>alignSelected("x","start")}>Align left</button><button type="button" onClick={()=>alignSelected("y","start")}>Align top</button><button type="button" onClick={()=>distributeSelected("x")}>Distribute X</button><button type="button" onClick={()=>distributeSelected("y")}>Distribute Y</button><button type="button" onClick={()=>moveSelectedStack(-1)}>Send backward</button><button type="button" onClick={()=>moveSelectedStack(1)}>Bring forward</button><button type="button" onClick={()=>rotateSelected(-15)}>Rotate −15°</button><button type="button" onClick={()=>rotateSelected(15)}>Rotate +15°</button></div>}
+          {selectedIds.length>1 && <div className="strat-object-actions strat-selection-actions"><button type="button" onClick={()=>{const picked=annotations.filter(item=>selectedIds.includes(item.id));const unlock=picked.length>0&&picked.every(item=>item.locked);commitAnnotations(items=>items.map(item=>selectedIds.includes(item.id)?{...item,locked:!unlock}:item));setStatus(unlock?"Selected objects unlocked.":"Selected objects locked.");}}>{annotations.filter(item=>selectedIds.includes(item.id)).every(item=>item.locked)?"Unlock all":"Lock selected"}</button><button type="button" onClick={groupSelected}>Group</button><button type="button" onClick={ungroupSelected}>Ungroup</button><button type="button" onClick={()=>alignSelected("x","start")}>Align left</button><button type="button" onClick={()=>alignSelected("x","center")}>Center X</button><button type="button" onClick={()=>alignSelected("x","end")}>Align right</button><button type="button" onClick={()=>alignSelected("y","start")}>Align top</button><button type="button" onClick={()=>alignSelected("y","center")}>Center Y</button><button type="button" onClick={()=>alignSelected("y","end")}>Align bottom</button><button type="button" onClick={()=>distributeSelected("x")}>Distribute X</button><button type="button" onClick={()=>distributeSelected("y")}>Distribute Y</button><button type="button" onClick={()=>moveSelectedStack(-1)}>Send backward</button><button type="button" onClick={()=>moveSelectedStack(1)}>Bring forward</button><button type="button" onClick={()=>rotateSelected(-15)}>Rotate −15°</button><button type="button" onClick={()=>rotateSelected(15)}>Rotate +15°</button></div>}
           {tool === "pin" && <div className="strat-control-group"><label htmlFor="strat-pin-type">Pin type</label><select id="strat-pin-type" value={pinType} onChange={(event) => setPinType(event.target.value as typeof pinType)}><option value="PLAN">Plan</option><option value="HOLD">Hold</option><option value="DANGER">Danger</option></select><small>Choose Pin, then tap the map.</small></div>}
           {tool === "player" && <div className="strat-control-group"><label htmlFor="strat-player">Team player</label><select id="strat-player" value={selectedPlayerId} onChange={(event) => setSelectedPlayerId(event.target.value)}><option value="">Choose player</option>{sortedMembers.map((member) => <option key={member.user_id} value={member.user_id}>{member.player_number ? `P${member.player_number} · ` : ""}{member.display_name}</option>)}</select><small>Choose Player, then tap their map position.</small></div>}
           {tool === "text" && <div className="strat-control-group"><label htmlFor="strat-text">Text label</label><textarea id="strat-text" value={textDraft} maxLength={180} onChange={(event) => setTextDraft(event.target.value)} placeholder="Write a map note…" rows={3}/><label>Text style<select value={textVariant} onChange={(event)=>setTextVariant(event.target.value)}><option value="plain">Plain text</option><option value="heading">Heading</option><option value="instruction">Numbered instruction</option><option value="callout">Callout bubble</option><option value="sticky">Sticky note</option></select></label><label>Text color<input type="color" value={objectColor} onChange={(event)=>setObjectColor(event.target.value)}/></label><label>Background<input type="color" value={fillColor} onChange={(event)=>setFillColor(event.target.value)}/></label><small>{textDraft.length}/180 · Choose Text, then tap the map.</small></div>}
@@ -2316,7 +2374,7 @@ export default function StratMeet({ teamId, userId, members, canEdit, isOwner, a
                 <label>Direction<select value={selected.direction??(selected.arrowhead===false?"none":"forward")} onChange={event=>updateSelected({direction:event.target.value as "forward"|"reverse"|"both"|"none",arrowhead:event.target.value!=="none"})}><option value="forward">Forward</option><option value="reverse">Reverse</option><option value="both">Both ends</option><option value="none">No arrowheads</option></select></label>
                 <label><input type="checkbox" checked={selected.arrowhead!==false} onChange={(event)=>updateSelected({arrowhead:event.target.checked,direction:event.target.checked?(selected.direction??"forward"):"none"})}/> Arrowhead</label>
                 <div className="strat-route-segment-editor"><strong>Per-segment styling</strong><label>Segment<select value={Math.min(selectedSegmentIndex,Math.max(0,(selected.points??[]).length-2))} onChange={event=>setSelectedSegmentIndex(Number(event.target.value))}>{(selected.points??[]).slice(1).map((_,index)=><option key={index} value={index}>Segment {index+1}</option>)}</select></label>{(()=>{const activeIndex=Math.min(selectedSegmentIndex,Math.max(0,(selected.points??[]).length-2)),style=selected.segmentStyles?.[activeIndex]??{};const patch=(change:NonNullable<Annotation["segmentStyles"]>[number])=>{const count=Math.max(0,(selected.points??[]).length-1),styles=Array.from({length:count},(_,index)=>({...selected.segmentStyles?.[index]}));styles[activeIndex]={...styles[activeIndex],...change};updateSelected({segmentStyles:styles});};return <><label>Segment color<input type="color" value={style.color??selected.color??"#72d8ee"} onChange={event=>patch({color:event.target.value})}/></label><label>Segment width<input type="range" min="1" max="10" value={style.width??selected.width??3} onChange={event=>patch({width:Number(event.target.value)})}/></label><label>Segment pattern<select value={style.dash??selected.dash??"solid"} onChange={event=>patch({dash:event.target.value})}><option value="solid">Solid</option><option value="dashed">Dashed</option><option value="dotted">Dotted</option><option value="dash-dot">Dash-dot</option></select></label><label>Segment opacity<input type="range" min="0" max="1" step=".05" value={style.opacity??selected.opacity??1} onChange={event=>patch({opacity:Number(event.target.value)})}/></label><label>Segment direction<select value={style.direction??selected.direction??(selected.arrowhead===false?"none":"forward")} onChange={event=>patch({direction:event.target.value as "forward"|"reverse"|"both"|"none"})}><option value="forward">Forward</option><option value="reverse">Reverse</option><option value="both">Both</option><option value="none">None</option></select></label></>;})()}</div>
-                <div className="strat-object-actions"><button type="button" onClick={()=>{const points=[...(selected.points??[])];if(points.length>=100)return;let best=0,length=-1;for(let i=0;i<points.length-1;i++){const distance=Math.hypot(points[i+1].x-points[i].x,points[i+1].y-points[i].y);if(distance>length){length=distance;best=i;}}const next=points[best+1];points.splice(best+1,0,{x:(points[best].x+next.x)/2,y:(points[best].y+next.y)/2});updateSelected({points});}}>Add waypoint</button><button type="button" onClick={()=>{const points=[...(selected.points??[])].reverse();updateSelected({points,x:points[0]?.x??selected.x,y:points[0]?.y??selected.y});}}>Reverse</button><button type="button" disabled={(selected.points??[]).length<3} onClick={()=>{const points=selected.points??[],middle=Math.floor((points.length-1)/2);const first:Annotation={...selected,id:makeId(),x:points[0].x,y:points[0].y,points:points.slice(0,middle+1),label:selected.label+" A"};const second:Annotation={...selected,id:makeId(),x:points[middle].x,y:points[middle].y,points:points.slice(middle),label:selected.label+" B"};commitAnnotations(items=>items.flatMap(item=>item.id===selected.id?[first,second]:[item]));setSelectedId(first.id);setSelectedIds([first.id,second.id]);}}>Split route</button></div>
+                <div className="strat-object-actions"><button type="button" onClick={()=>{const points=[...(selected.points??[])];if(points.length>=100)return;let best=0,length=-1;for(let i=0;i<points.length-1;i++){const distance=Math.hypot(points[i+1].x-points[i].x,points[i+1].y-points[i].y);if(distance>length){length=distance;best=i;}}const next=points[best+1];points.splice(best+1,0,{x:(points[best].x+next.x)/2,y:(points[best].y+next.y)/2});updateSelected({points});}}>Add waypoint</button><button type="button" onClick={()=>updateSelected(reverseRouteAnnotation(selected))}>Reverse</button><button type="button" disabled={(selected.points??[]).length<3} onClick={()=>{const points=selected.points??[],middle=Math.floor((points.length-1)/2);const first:Annotation={...selected,id:makeId(),x:points[0].x,y:points[0].y,points:points.slice(0,middle+1),label:selected.label+" A"};const second:Annotation={...selected,id:makeId(),x:points[middle].x,y:points[middle].y,points:points.slice(middle),label:selected.label+" B"};commitAnnotations(items=>items.flatMap(item=>item.id===selected.id?[first,second]:[item]));setSelectedId(first.id);setSelectedIds([first.id,second.id]);}}>Split route</button></div>
                 {(selected.points??[]).map((point,index)=><div className="strat-waypoint-row" key={index}><span>WP {index+1}</span><label>X<input type="number" min="0" max="1" step=".001" value={point.x.toFixed(3)} onChange={(event)=>updateSelected({points:(selected.points??[]).map((p,i)=>i===index?{...p,x:clamp(Number(event.target.value),0,1)}:p),...(index===0?{x:clamp(Number(event.target.value),0,1)}:{})})}/></label><label>Y<input type="number" min="0" max="1" step=".001" value={point.y.toFixed(3)} onChange={(event)=>updateSelected({points:(selected.points??[]).map((p,i)=>i===index?{...p,y:clamp(Number(event.target.value),0,1)}:p),...(index===0?{y:clamp(Number(event.target.value),0,1)}:{})})}/></label><button type="button" disabled={(selected.points??[]).length<=2} onClick={()=>updateSelected({points:(selected.points??[]).filter((_,i)=>i!==index)})}><StratActionGlyph name="close" /></button></div>)}
               </>}
             </>}
@@ -2382,7 +2440,7 @@ export default function StratMeet({ teamId, userId, members, canEdit, isOwner, a
             <button type="button" onClick={duplicateSelected}>Duplicate</button>
             <button type="button" onClick={()=>{const ids=new Set(selectedIds);const picked=annotations.filter(item=>ids.has(item.id));const unlock=picked.length>0&&picked.every(item=>item.locked);commitAnnotations(items=>items.map(item=>ids.has(item.id)?{...item,locked:!unlock}:item));}}>{annotations.filter(item=>selectedIds.includes(item.id)).every(item=>item.locked)?"Unlock":"Lock"}</button>
             <button type="button" onClick={removeSelected}>Delete</button>
-            {selectedIds.length>1&&<button type="button" onClick={groupSelected}>Group</button>}
+            {selectedIds.length>1&&<><button type="button" onClick={groupSelected}>Group</button><button type="button" onClick={()=>alignSelected("x","center")}>Center X</button><button type="button" onClick={()=>alignSelected("y","center")}>Center Y</button><button type="button" onClick={()=>distributeSelected("x")}>Space X</button><button type="button" onClick={()=>distributeSelected("y")}>Space Y</button></>}
             {annotations.some(item=>selectedIds.includes(item.id)&&item.groupId)&&<button type="button" onClick={ungroupSelected}>Ungroup</button>}
           </div>
           {selectedIds.length===1&&selected.kind==="route"&&<div className="strat-mobile-route-controls">
