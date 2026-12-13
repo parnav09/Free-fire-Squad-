@@ -269,3 +269,15 @@ test("PNG Pages creates a valid ZIP archive with separately named PNG pages",asy
     else globalThis.createImageBitmap=original;
   }
 });
+
+
+test("registered map features are scoped to the selected map",()=>{
+  const unregister=registerStratMeetExportLayer({
+    id:"bermuda-only",label:"Bermuda Feature",
+    getSnapshot:()=>({implemented:true,visible:true,mapId:"bermuda",objects:[marker("bermuda-object",.4,.4)],render:()=>{}})
+  });
+  try{
+    assert.equal(inspectStratMeetExportLayers("bermuda").layers.some(layer=>layer.id==="bermuda-only"),true);
+    assert.equal(inspectStratMeetExportLayers("purgatory").layers.some(layer=>layer.id==="bermuda-only"),false);
+  }finally{unregister();}
+});
