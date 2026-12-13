@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { supabase } from "../lib/supabase/client";
 import {
-  appendStratMeetOperationsBatch, clearStratMeetBoard, broadcastStratMeetBoardCleared, loadStratMeetHistoryStatus, performStratMeetHistoryAction, broadcastStratMeetBoard, broadcastStratMeetOperation, broadcastStratMeetAccessChange, broadcastStratMeetEphemeral, canEditStratMeetBoard, listStratMeetToolAccess, setStratMeetToolAccess, checkpointStratMeetBoard, commitStratMeetBoard, commitStratMeetFocus, createStratMeet, createStratMeetChannel,
+  appendStratMeetOperationsBatch, broadcastStratMeetBoardCleared, loadStratMeetHistoryStatus, performStratMeetHistoryAction, broadcastStratMeetBoard, broadcastStratMeetOperation, broadcastStratMeetAccessChange, broadcastStratMeetEphemeral, canEditStratMeetBoard, listStratMeetToolAccess, setStratMeetToolAccess, checkpointStratMeetBoard, commitStratMeetBoard, commitStratMeetFocus, createStratMeet, createStratMeetChannel,
   endStratMeet, failoverStratMeetToSelf, heartbeatStratMeet, loadActiveStratMeet, loadRecentEndedStratMeet, loadStratMeetState,
   takeoverStratMeet, assignStratMeetPresenter, requestStratMeetPresenterAccess, resolveStratMeetPresenterRequest,
   findAcceptedStratMeetOperations, loadStratMeetOperations, loadStratMeetOperationCursor, trackStratMeetPresence, type StratMeetAccessEvent, type StratMeetBoardEvent, type StratMeetEphemeralDraft, type StratMeetEphemeralEvent, type StratMeetHandoverRequest, type StratMeetOperation, type StratMeetToolAccessGrant,
