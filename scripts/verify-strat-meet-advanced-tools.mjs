@@ -506,8 +506,10 @@ test("selected objects expose pointer-captured resize and rotation handles backe
  assert.match(ui,/item\.shape==="polygon"&&item\.points&&!validatePolygonGeometry\(item\.points\)\.valid/);
  assert.match(ui,/if\(transformDragRef\.current\?\.pointerId===event\.pointerId\)/);
  assert.match(css,/\.strat-transform-handle-layer/);
- assert.match(css,/\.strat-transform-handle\{[^}]*pointer-events:none/,"Visible transform glyphs must not intercept the dedicated transparent gesture hit targets.");
- assert.match(ui,/className="strat-transform-hit-target"[\s\S]{0,300}pointerEvents="stroke"/,"Only the dedicated resize/rotation hit targets may receive pointer input.");
+ assert.match(css,/\.strat-transform-handle\{[^}]*pointer-events:all/,"Visible transform glyphs must remain directly interactive when a browser does not hit the transparent stroke overlay.");
+ assert.match(ui,/className="strat-transform-hit-target"[\s\S]{0,300}pointerEvents="stroke"/,"Dedicated transparent hit targets must accept pointer input outside the visible glyph.");
+  assert.match(ui,/strat-transform-resize-handle"[\s\S]{0,180}pointerEvents="all" onPointerDown=\{event=>beginTransformGesture\("resize",event\)\}/,"The visible resize glyph must also start the same resize gesture.");
+  assert.match(ui,/strat-transform-rotate-handle"[\s\S]{0,180}pointerEvents="all" onPointerDown=\{event=>beginTransformGesture\("rotate",event\)\}/,"The visible rotation glyph must also start the same rotation gesture.");
  assert.match(css,/\.strat-transform-resize-handle/);
  assert.match(css,/\.strat-transform-rotate-handle/);
 });
