@@ -100,7 +100,8 @@ export function getStratMeetPerformanceSnapshot(): {
     scenario: string; measurement_source: "browser-local" | "network-backed" | "cross-device-clock-estimate";
     measurement_window: { started_at: string; ended_at: string; duration_ms: number };
   }>> = {};
-  const crossDeviceClockMetrics = new Set<StratMeetMetricName>(["server_accepted_to_remote_projection_ms","shared_focus_presenter_to_follower_ms","cursor_sender_to_remote_ms"]);\n  const networkMetrics = new Set<StratMeetMetricName>([
+  const crossDeviceClockMetrics = new Set<StratMeetMetricName>(["server_accepted_to_remote_projection_ms","shared_focus_presenter_to_follower_ms","cursor_sender_to_remote_ms"]);
+  const networkMetrics = new Set<StratMeetMetricName>([
     "sender_action_to_server_ack_ms", "operation_rpc_ms", "checkpoint_rpc_ms",
     "server_accepted_to_remote_projection_ms", "realtime_reconnect_ms",
     "shared_focus_commit_rpc_ms", "shared_focus_presenter_to_follower_ms",
