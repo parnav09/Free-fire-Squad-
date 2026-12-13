@@ -14,6 +14,8 @@ on:
       - 'supabase/migrations/*strat_meet*'
       - 'scripts/verify-strat-meet-phase-two.mjs'
       - 'scripts/verify-strat-meet-section-five.mjs'
+      - 'scripts/verify-strat-meet-section-six.mjs'
+      - 'scripts/verify-strat-meet-cross-browser.mjs'
       - 'scripts/verify-strat-meet-advanced-tools.mjs'
       - 'scripts/verify-strat-meet-browser.mjs'
       - 'scripts/verify-strat-meet-focus-browser.mjs'
