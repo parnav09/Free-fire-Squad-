@@ -1507,9 +1507,10 @@ export default function StratMeet({ teamId, userId, members, canEdit, isOwner, a
     // Weighted progress advances only on completed stages, rendered objects, pages and file checks — never elapsed time.
     let lastProgress=0,lastStage="",lastStatus:"processing"|"complete"|"error"="processing";
     const updateProgress=(stage:string,percent:number,status:"processing"|"complete"|"error"="processing",message?:string)=>{
+      const previousProgress=lastProgress;
       const bounded=status==="error"?0:Math.max(lastProgress,Math.max(0,Math.min(100,Math.round(percent))));
+      if(stage===lastStage&&bounded===previousProgress&&status===lastStatus&&message===undefined)return;
       if(status!=="error")lastProgress=bounded;
-      if(stage===lastStage&&bounded===lastProgress&&status===lastStatus&&message===undefined)return;
       lastStage=stage;lastStatus=status;
       setExportProgress({stage,percent:bounded,status,message});
     };
