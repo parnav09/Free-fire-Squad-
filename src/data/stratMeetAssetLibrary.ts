@@ -65,7 +65,7 @@ export type StratMeetMarkerDefinition = {
 
 // Original Squad OS vector symbols mapped to Garena-documented map/quick-mark concepts.
 // These are not represented as extracted official Garena artwork.
-export const STRAT_MEET_OFFICIAL_REFERENCE_MARKERS: StratMeetMarkerDefinition[] = [
+export const STRAT_MEET_GARENA_CONCEPT_REFERENCE_MARKERS: StratMeetMarkerDefinition[] = [
   { id: "start", label: "Start", symbol: "S", description: "Squad starting point", fill: "#163c32", stroke: "#6be0a8", sourceLabel: "Garena — Quick-chat and map marking", sourceUrl: "https://ff.garena.com/en/article/968/", artwork: "squad-os-vector", category: "tactical" },
   { id: "checkpoint", label: "Checkpoint", symbol: "C", description: "Route checkpoint", fill: "#18384a", stroke: "#72d8ee", sourceLabel: "Garena — Quick-chat and map marking", sourceUrl: "https://ff.garena.com/en/article/968/", artwork: "squad-os-vector", category: "tactical" },
   { id: "destination", label: "Destination", symbol: "D", description: "Planned destination", fill: "#45351a", stroke: "#f4c66d", sourceLabel: "Garena — Quick-chat and map marking", sourceUrl: "https://ff.garena.com/en/article/968/", artwork: "squad-os-vector", category: "tactical" },
