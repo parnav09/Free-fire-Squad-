@@ -1037,12 +1037,15 @@ try {
   // Dispatch two primary pointer sequences directly to the board background so
   // unrelated pre-existing tactical objects cannot steal the fixture clicks.
   for(const [index,point] of [shapePointA,shapePointB].entries()){
+    // Give each independent physical click its own pointer ID. Reusing one ID
+    // across manually dispatched pointer sequences can leave browser capture
+    // bookkeeping ambiguous even after pointerup, unlike real mouse clicks.
     await desktop.evaluate(({pointerId,x,y})=>{
       const stage=Array.from(document.querySelectorAll(".strat-map-viewport .strat-map-stage")).find(node=>node.getClientRects().length>0);
       if(!stage)throw new Error("Visible map stage unavailable for shape fixture.");
       stage.dispatchEvent(new PointerEvent("pointerdown",{bubbles:true,cancelable:true,pointerId,pointerType:"mouse",button:0,buttons:1,clientX:x,clientY:y}));
       stage.dispatchEvent(new PointerEvent("pointerup",{bubbles:true,cancelable:true,pointerId,pointerType:"mouse",button:0,buttons:0,clientX:x,clientY:y}));
-    },{pointerId:810,x:point.x,y:point.y});
+    },{pointerId:810+index,x:point.x,y:point.y});
     if(index===0)await desktop.waitForFunction(()=>/Start point set/.test(document.querySelector(".strat-status")?.textContent??""),"First shape point must be accepted.");
   }
   await desktop.waitForFunction(()=>/Shape added/.test(document.querySelector(".strat-status")?.textContent??""),"Shape creation must commit before transform acceptance begins.");
