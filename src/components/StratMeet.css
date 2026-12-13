@@ -997,3 +997,6 @@ button.strat-mode-card:hover { border-color: rgba(112,216,237,.62); transform: t
 .strat-export-ready-meta{display:grid;gap:5px;margin:10px 0 14px}
 .strat-export-ready-meta strong{overflow-wrap:anywhere;color:#eaf4ff;font-size:11px}
 .strat-export-ready-meta span{color:#91a4bf;font-size:10px}
+
+.strat-export-progress-stage>i.is-complete{display:grid;place-items:center;flex-basis:13px;width:13px;height:13px;background:transparent;box-shadow:none}
+.strat-export-progress-stage>i.is-complete::after{content:"✓";color:#79d9b2;font-size:12px;font-style:normal;font-weight:950;line-height:1}
