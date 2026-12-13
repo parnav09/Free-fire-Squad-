@@ -251,17 +251,23 @@ for (const [name, engine] of engines) {
     assert.equal(await page.evaluate(()=>window.__stratMeetCrossBrowserLostCapture.pointerId),capturedPointerId,name+": native lostpointercapture must match the active pointer.");
     await page.mouse.up({button:"middle"});
     const afterLostCapture=await camera();
-    point=await center();
-    await page.mouse.move(point.x,point.y);
-    await page.mouse.down({button:"middle"});
-    const reusedPanEnd=await panPoint(point,18,12);
-    await page.mouse.move(reusedPanEnd.x,reusedPanEnd.y,{steps:2});
-    const reusedPointerId=await page.evaluate(()=>window.__stratMeetCrossBrowserPointerId);
-    assert.equal(reusedPointerId,capturedPointerId,name+": the browser must reuse the mouse pointer ID.");
-    await page.mouse.up({button:"middle"});
-    const recoveredCamera=await camera();
+    // Try all cardinal/diagonal directions. A single guessed direction can be
+    // clamped at a legal camera edge and would falsely report a capture-recovery bug.
+    const recoveryDirections=[[28,0],[-28,0],[0,24],[0,-24],[22,16],[-22,16],[22,-16],[-22,-16]];
+    let recovered=false;
+    for(const [dx,dy] of recoveryDirections){
+      point=await center();
+      await page.mouse.move(point.x,point.y);
+      await page.mouse.down({button:"middle"});
+      await page.mouse.move(point.x+dx,point.y+dy,{steps:2});
+      await page.mouse.up({button:"middle"});
+      if(await camera()!==afterLostCapture){recovered=true;break;}
+    }
+    const reusedPointerIds=await page.evaluate(()=>window.__stratMeetCaptureTrace.filter(item=>item.type==="pointerdown"&&item.pointerType==="mouse").map(item=>item.pointerId));
+    assert.ok(reusedPointerIds.length>=2,name+": the browser must deliver a fresh mouse pointerdown after capture loss.");
+    assert.ok(reusedPointerIds.every(id=>id===capturedPointerId),name+": the browser must reuse the same mouse pointer ID.");
     const recoveryTrace=await page.evaluate(()=>window.__stratMeetCaptureTrace);
-    assert.notEqual(recoveredCamera,afterLostCapture,name+": a new gesture after native lost pointer capture must use a fresh baseline. Trace: "+JSON.stringify(recoveryTrace));
+    assert.equal(recovered,true,name+": a new gesture after native lost pointer capture must pan in at least one unclamped direction. Trace: "+JSON.stringify(recoveryTrace));
 
     // Cross-browser cancellation fallbacks use untrusted PointerEvents by design;
     // the native capture/lost-capture assertions above remain real browser input.
