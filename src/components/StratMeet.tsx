@@ -2139,20 +2139,23 @@ export default function StratMeet({ teamId, userId, members, canEdit, isOwner, a
       if(next&&!event.ctrlKey&&!event.metaKey&&canEditCanvas){setTool(next);if(next==="route")setRouteDraft([]);if(next==="shape"||next==="zone")setShapeDraft([]);}
     };
     const onKeyUp=(event:KeyboardEvent)=>{if(event.code==="Space")spacePanRef.current=false;};
-    const onWindowBlur=()=>{pointerInsideViewportRef.current=false;cancelPointerGestures();};
-    const onVisibilityChange=()=>{if(document.visibilityState!=="visible"){pointerInsideViewportRef.current=false;cancelPointerGestures();}};
     window.addEventListener("keydown",onKeyDown);
     window.addEventListener("keyup",onKeyUp);
-    window.addEventListener("blur",onWindowBlur);
-    document.addEventListener("visibilitychange",onVisibilityChange);
     return()=>{
       window.removeEventListener("keydown",onKeyDown);
       window.removeEventListener("keyup",onKeyUp);
-      window.removeEventListener("blur",onWindowBlur);
-      document.removeEventListener("visibilitychange",onVisibilityChange);
       spacePanRef.current=false;
     };
   },[annotations,selected,selectedIds,canEditCanvas,cancelPointerGestures]);
+
+  // Keep lifecycle cancellation listeners stable while annotations and selection rerender.
+  useEffect(()=>{
+    const cancelOnBlur=()=>{pointerInsideViewportRef.current=false;cancelPointerGestures();};
+    const cancelWhenHidden=()=>{if(document.visibilityState!=="visible"){pointerInsideViewportRef.current=false;cancelPointerGestures();}};
+    window.addEventListener("blur",cancelOnBlur);
+    document.addEventListener("visibilitychange",cancelWhenHidden);
+    return()=>{window.removeEventListener("blur",cancelOnBlur);document.removeEventListener("visibilitychange",cancelWhenHidden);};
+  },[cancelPointerGestures]);
 
   const cancelPendingExport=async()=>{
     if(!pendingExport||!clearSharedBoardRef.current)return;
