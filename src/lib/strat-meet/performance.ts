@@ -115,8 +115,8 @@ export function getStratMeetPerformanceSnapshot(): {
     metrics[name] = {
       count: sorted.length,
       p50: percentile(sorted, 0.5)!,
-      p95: percentile(sorted, 0.95)!,
-      p99: percentile(sorted, 0.99)!,
+      p95: sorted.length >= 20 ? percentile(sorted, 0.95) : null,
+      p99: sorted.length >= 100 ? percentile(sorted, 0.99) : null,
       max: sorted[sorted.length - 1],
       scenario: name,
       measurement_source: crossDeviceClockMetrics.has(name) ? "cross-device-clock-estimate" : networkMetrics.has(name) ? "network-backed" : "browser-local",
