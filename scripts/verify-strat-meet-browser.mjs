@@ -41,8 +41,20 @@ try {
     const image = document.querySelector('img[alt="Solara original full map"]');
     return image instanceof HTMLImageElement && image.complete && image.naturalWidth === 4096 && image.naturalHeight === 4096;
   });
+  // Image.complete/naturalWidth can become true before React's onLoad handler
+  // commits mapImageReady and the hydrated annotation layer. Wait for the
+  // application-level ready state before exercising controls whose limits are
+  // initialized by that handler.
+  await desktop.locator(".strat-annotation-layer").waitFor({ state: "attached" });
+  const zoomInButton=desktop.locator('[aria-label="Zoom in"]');
+  await zoomInButton.waitFor({state:"visible"});
+  assert.equal(await zoomInButton.isDisabled(),false,"Zoom in must be enabled after the selected map is hydrated.");
   assert.equal(await desktop.locator(".strat-map-viewport").evaluate((node) => getComputedStyle(node).overflow), "hidden");
-  await desktop.locator('[aria-label="Zoom in"]').click();
+  await zoomInButton.click();
+  await desktop.waitForFunction(() => {
+    const stage=document.querySelector(".strat-map-stage");
+    return stage?.getAttribute("style")?.includes("scale(1.2)");
+  },{timeout:3000});
   assert.match(await desktop.locator(".strat-map-stage").getAttribute("style"), /scale\(1\.2\)/);
 
   // At enlarged zoom, ordinary wheel / two-finger trackpad scroll pans the map.
