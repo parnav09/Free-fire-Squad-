@@ -1,4 +1,4 @@
-name: Strat Meet implementation build verification (automated tests deferred)
+name: Strat Meet implementation, Section 9 and collaboration verification
 on:
   push:
     branches:
@@ -17,7 +17,15 @@ on:
       - 'scripts/verify-strat-meet-section-six.mjs'
       - 'scripts/verify-strat-meet-cross-browser.mjs'
       - 'scripts/verify-strat-meet-advanced-tools.mjs'
+      - 'scripts/verify-strat-meet-advanced-engine.mjs'
+      - 'scripts/verify-strat-meet-operations.mjs'
+      - 'scripts/verify-strat-meet-operation-projection.mjs'
+      - 'scripts/verify-strat-meet-operation-multiclient.mjs'
+      - 'scripts/verify-strat-meet-operation-multiclient-db.mjs'
       - 'scripts/verify-strat-meet-browser.mjs'
+      - 'src/data/stratMeetAssetLibrary.ts'
+      - 'src/data/characterProfiles.json'
+      - 'tests/strat-meet-smoke.html'
       - 'scripts/verify-strat-meet-focus-browser.mjs'
       - 'scripts/verify-strat-meet-ephemeral-multiclient.mjs'
       - 'scripts/strat-meet-phase-two-db-fixtures.sql'
@@ -96,9 +104,40 @@ jobs:
           psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f supabase/migrations/20261212018000_strat_meet_tool_access_membership_lock.sql
           psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f supabase/migrations/20261212019000_strat_meet_journal_verified_checkpoints.sql
           psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f supabase/migrations/20261212020000_strat_meet_operation_client_timestamps.sql
-      # Automated regression/browser suites are intentionally deferred for manual QA.
-      # Test scripts remain in the repository and have not been deleted or weakened.
+      - name: Verify isolated database security, history, asset lifecycle and cleanup
+        run: psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f scripts/verify-strat-meet-phase-two-db.sql
       - name: TypeScript check
         run: npm run typecheck
+      - name: Section 9 advanced tactical engine regressions
+        run: npm run test:strat-meet-advanced-engine
+      - name: Section 9 UI, selection, route, eraser, polygon, layer, legend and image contracts
+        run: npm run test:strat-meet-advanced
+      - name: Durable operations, deterministic replay and collaborative history contracts
+        run: |
+          npm run test:strat-meet-operations
+          npm run test:strat-meet-operation-projection
+      - name: Strat Meet lifecycle and Section 5/6/7 regression suites
+        run: |
+          npm run test:strat-meet-phase-two
+          npm run test:strat-meet-section-five
+          npm run test:strat-meet-section-six
+          npm run test:strat-meet-section-seven
+          npm run test:strat-meet-performance
+      - name: Install Chromium for two-client integration checks
+        run: npx playwright install --with-deps chromium
+      - name: Start local smoke server
+        run: |
+          npm run dev -- --host 127.0.0.1 > /tmp/strat-meet-vite.log 2>&1 &
+          echo $! > /tmp/strat-meet-vite.pid
+          for attempt in $(seq 1 60); do
+            if curl -fsS http://127.0.0.1:5173/tests/strat-meet-smoke.html >/dev/null; then exit 0; fi
+            sleep 1
+          done
+          cat /tmp/strat-meet-vite.log
+          exit 1
+      - name: Two-client operation, offline recovery and PostgreSQL concurrency verification
+        run: npm run test:strat-meet-operation-multiclient
+      - name: Ephemeral multi-client event regression
+        run: npm run test:strat-meet-ephemeral-multiclient
       - name: Production bundle
         run: npx vite build
