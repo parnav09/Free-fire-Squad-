@@ -35,6 +35,17 @@ test("named map layers are used as region labels when no explicit region label e
   assert.equal(regions[0].label,"Observatory");
 });
 
+test("nearby map-heading annotations automatically name their tactical region",()=>{
+  const regions=detectStratMeetExportRegions([
+    {id:"place-heading",kind:"text",x:.2,y:.2,label:"Observatory",variant:"heading"},
+    marker("observatory-marker",.24,.22),
+    marker("far-marker",.78,.8)
+  ]);
+  assert.equal(regions.length,2);
+  assert.equal(regions[0].label,"Observatory");
+  assert.ok(regions[0].objectIds.includes("observatory-marker"));
+});
+
 test("registered map regions retain their real location labels instead of generic area names",()=>{
   const regions=detectStratMeetExportRegions([
     {...marker("observatory-a",.2,.2,"Observatory"),regionLabel:"Observatory"},
