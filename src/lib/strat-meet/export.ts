@@ -118,6 +118,32 @@ export function getStratMeetExportLayerSnapshots(mapId?:string,additionalAdapter
   return inspectStratMeetExportLayers(mapId,additionalAdapters).layers;
 }
 
+export type StratMeetExportLayerSnapshotRecord = {
+  id:string;label:string;implemented:boolean;visible:boolean;mapId?:string;dataAvailable?:boolean;
+  exportSupported?:boolean;renderer?:"tactical-objects";objects:ExportObject[];
+};
+
+/** Rebinds persisted object snapshots to the registered renderer without rereading live layer data. */
+export function createStratMeetExportSnapshotAdapters(
+  snapshots:StratMeetExportLayerSnapshotRecord[]
+):StratMeetExportLayerAdapter[] {
+  return snapshots.filter(snapshot=>!["base-map","tactical-annotations","tactical-legend"].includes(snapshot.id)).map(snapshot=>{
+    const registered=exportLayerAdapters.get(snapshot.id);
+    let render:StratMeetExportLayerSnapshot["render"];
+    if(registered){
+      try{render=registered.getSnapshot().render;}catch{render=undefined;}
+    }
+    return {
+      id:snapshot.id,label:snapshot.label,
+      getSnapshot:()=>({
+        implemented:snapshot.implemented,visible:snapshot.visible,mapId:snapshot.mapId,
+        dataAvailable:snapshot.dataAvailable,exportSupported:snapshot.exportSupported,
+        renderer:snapshot.renderer,objects:snapshot.objects,render
+      })
+    };
+  });
+}
+
 const clamp=(value:number,min:number,max:number)=>Math.min(max,Math.max(min,value));
 const overlaps=(a:ExportBounds,b:ExportBounds)=>a.left<=b.right&&a.right>=b.left&&a.top<=b.bottom&&a.bottom>=b.top;
 const boundsGap=(a:ExportBounds,b:ExportBounds)=>{
