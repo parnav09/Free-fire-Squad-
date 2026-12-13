@@ -226,7 +226,52 @@ export function groupObjects(objects:TacticalObject[],ids:string[],groupId:strin
 export function ungroupObjects(objects:TacticalObject[],groupId:string):TacticalObject[]{return objects.map(o=>o.groupId===groupId?{...o,groupId:undefined}:o);}
 export function reorderLayer(layers:TacticalLayer[],id:string,direction:-1|1):TacticalLayer[]{const a=[...layers].sort((x,y)=>x.order-y.order),i=a.findIndex(x=>x.id===id),n=i+direction;if(i<0||n<0||n>=a.length)return layers;[a[i],a[n]]=[a[n],a[i]];return a.map((x,order)=>({...x,order}));}
 export function validateImageUpload(file:{type:string;size:number},maxBytes=8*1024*1024):{ok:boolean;reason?:string}{if(!["image/png","image/jpeg","image/webp","image/svg+xml"].includes(file.type))return{ok:false,reason:"Use PNG, JPG, WEBP or SVG."};if(file.size<=0||file.size>maxBytes)return{ok:false,reason:"Image must be smaller than 8 MB."};return{ok:true};}
-export function detectZoneOverlaps(zones:TacticalObject[]):Array<[string,string]>{const b=(o:TacticalObject)=>{const p=o.points?.length?o.points:[{x:o.x,y:o.y}];return{l:Math.min(...p.map(x=>x.x)),r:Math.max(...p.map(x=>x.x)),t:Math.min(...p.map(x=>x.y)),b:Math.max(...p.map(x=>x.y))};};const out:Array<[string,string]>=[];for(let i=0;i<zones.length;i++)for(let j=i+1;j<zones.length;j++){const a=b(zones[i]),c=b(zones[j]);if(a.l<=c.r&&a.r>=c.l&&a.t<=c.b&&a.b>=c.t)out.push([zones[i].id,zones[j].id]);}return out;}
+const zoneOutline=(zone:TacticalObject):TacticalPoint[]=>{
+ const points=zone.points?.length?[...zone.points]:[{x:zone.x-.02,y:zone.y-.02},{x:zone.x+.02,y:zone.y+.02}];
+ const left=Math.min(...points.map(point=>point.x)),right=Math.max(...points.map(point=>point.x));
+ const top=Math.min(...points.map(point=>point.y)),bottom=Math.max(...points.map(point=>point.y));
+ let outline:TacticalPoint[];
+ if(zone.shape==="polygon"&&points.length>=3)outline=points;
+ else if(zone.shape==="triangle")outline=[{x:(left+right)/2,y:top},{x:right,y:bottom},{x:left,y:bottom}];
+ else if(zone.shape==="circle"||zone.shape==="ellipse"){
+  const centerX=(left+right)/2,centerY=(top+bottom)/2;
+  const radiusX=Math.max(.0001,(right-left)/2),radiusY=Math.max(.0001,(bottom-top)/2);
+  outline=Array.from({length:40},(_,index)=>{const angle=index*Math.PI/20;return{x:centerX+Math.cos(angle)*radiusX,y:centerY+Math.sin(angle)*radiusY};});
+ }else outline=[{x:left,y:top},{x:right,y:top},{x:right,y:bottom},{x:left,y:bottom}];
+ const radians=Number(zone.rotation??0)*Math.PI/180;
+ if(!radians)return outline;
+ return outline.map(point=>{const dx=point.x-zone.x,dy=point.y-zone.y;return{x:zone.x+dx*Math.cos(radians)-dy*Math.sin(radians),y:zone.y+dx*Math.sin(radians)+dy*Math.cos(radians)};});
+};
+const zonePointInPolygon=(point:TacticalPoint,polygon:TacticalPoint[])=>{
+ let inside=false;
+ for(let index=0,previous=polygon.length-1;index<polygon.length;previous=index++){
+  const a=polygon[previous],b=polygon[index];
+  const cross=(b.x-a.x)*(point.y-a.y)-(b.y-a.y)*(point.x-a.x);
+  const onEdge=Math.abs(cross)<1e-8&&point.x>=Math.min(a.x,b.x)-1e-8&&point.x<=Math.max(a.x,b.x)+1e-8&&point.y>=Math.min(a.y,b.y)-1e-8&&point.y<=Math.max(a.y,b.y)+1e-8;
+  if(onEdge)return true;
+  if((a.y>point.y)!==(b.y>point.y)&&point.x<(b.x-a.x)*(point.y-a.y)/((b.y-a.y)||Number.EPSILON)+a.x)inside=!inside;
+ }
+ return inside;
+};
+const zoneSegmentsIntersect=(a:TacticalPoint,b:TacticalPoint,c:TacticalPoint,d:TacticalPoint)=>{
+ const orient=(p:TacticalPoint,q:TacticalPoint,r:TacticalPoint)=>(q.x-p.x)*(r.y-p.y)-(q.y-p.y)*(r.x-p.x);
+ const on=(p:TacticalPoint,q:TacticalPoint,r:TacticalPoint)=>Math.abs(orient(p,q,r))<1e-8&&r.x>=Math.min(p.x,q.x)-1e-8&&r.x<=Math.max(p.x,q.x)+1e-8&&r.y>=Math.min(p.y,q.y)-1e-8&&r.y<=Math.max(p.y,q.y)+1e-8;
+ const ab1=orient(a,b,c),ab2=orient(a,b,d),cd1=orient(c,d,a),cd2=orient(c,d,b);
+ if(((ab1>0&&ab2<0)||(ab1<0&&ab2>0))&&((cd1>0&&cd2<0)||(cd1<0&&cd2>0)))return true;
+ return on(a,b,c)||on(a,b,d)||on(c,d,a)||on(c,d,b);
+};
+export function detectZoneOverlaps(zones:TacticalObject[]):Array<[string,string]>{
+ const outlines=zones.map(zone=>({zone,points:zoneOutline(zone),bounds:(()=>{const points=zoneOutline(zone);return{left:Math.min(...points.map(p=>p.x)),right:Math.max(...points.map(p=>p.x)),top:Math.min(...points.map(p=>p.y)),bottom:Math.max(...points.map(p=>p.y))};})()}));
+ const out:Array<[string,string]>=[];
+ for(let i=0;i<outlines.length;i++)for(let j=i+1;j<outlines.length;j++){
+  const a=outlines[i],b=outlines[j];
+  if(a.bounds.left>b.bounds.right||a.bounds.right<b.bounds.left||a.bounds.top>b.bounds.bottom||a.bounds.bottom<b.bounds.top)continue;
+  const edges=(points:TacticalPoint[])=>points.map((point,index)=>[point,points[(index+1)%points.length]] as const);
+  const intersects=edges(a.points).some(([start,end])=>edges(b.points).some(([otherStart,otherEnd])=>zoneSegmentsIntersect(start,end,otherStart,otherEnd)));
+  if(intersects||zonePointInPolygon(a.points[0],b.points)||zonePointInPolygon(b.points[0],a.points))out.push([a.zone.id,b.zone.id]);
+ }
+ return out;
+}
 export const TEAM_PALETTES={squad:["#72d8ee","#f5c86b","#f16d79","#9c8cff","#73d6a3","#f3f5f8"],tactical:["#44d7b6","#f6c45e","#ff657a","#8b9cff","#f3f5f8","#a5b1c5"]} as const;
 export const TACTICAL_LEGEND_DEFAULTS:TacticalLegendItem[]=[
 {id:"route-primary",label:"Primary route",color:"#72d8ee",symbol:"arrow",visible:true,includeInExport:true,order:0},
