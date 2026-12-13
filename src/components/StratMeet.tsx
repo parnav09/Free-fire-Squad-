@@ -1698,7 +1698,7 @@ export default function StratMeet({ teamId, userId, members, canEdit, isOwner, a
     const scale = canvas.width / 1000;
     const previewStageWidth=snapshotPreviewStageWidth;
     const previewStageHeight=snapshotPreviewStageHeight;
-    const renderableAnnotations=(registeredExportLayers.find(layer=>layer.id==="tactical-annotations")?.objects??[])
+    const renderableAnnotations=registeredExportLayers.filter(layer=>layer.renderer==="tactical-objects").flatMap(layer=>layer.objects)
       .filter(item=>item.visible!==false&&item.id!==STRAT_MEET_LEGEND_META_ID&&!isStratMeetLayerMeta(item)) as Annotation[];
     const resolvedLabelPositions=resolveStratMeetExportLabelPositions(renderableAnnotations).positions;
     for (const [itemIndex,item] of renderableAnnotations.entries()) {
