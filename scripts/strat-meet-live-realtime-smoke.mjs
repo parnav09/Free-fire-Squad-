@@ -78,7 +78,7 @@ try{
  if(!generation)throw new Error("Live session did not expose a valid board generation.");
  const durableRpcLatencies=[],durablePayloadBytes=[],operationIds=[];
  const durableStarted=performance.now();
- const objectsPerEditor=12; // 36 revision-checked durable edits per authenticated editor, including cleanup.
+ const objectsPerEditor=10; // 30 revision-checked durable edits per authenticated editor; matches the server's bounded batch size.
  await Promise.all(clients.map(async(entry,editorIndex)=>{
   const clientId=crypto.randomUUID();let clientSequence=0,stage=0;
   const objectIds=Array.from({length:objectsPerEditor},(_,n)=>"qa_"+crypto.randomUUID().replaceAll("-","").slice(0,24)+"_"+editorIndex+"_"+n);
