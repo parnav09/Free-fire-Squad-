@@ -355,7 +355,7 @@ function replayStratMeetCanvasCommands(context:CanvasRenderingContext2D,commands
       if(command.name==="lineWidth"||command.name==="shadowBlur"){
         if(typeof value==="number")value=value/safeScale;
       }else if(command.name==="font"&&typeof value==="string"){
-        value=value.replace(/(\\d+(?:\\.\\d+)?)px/,(_,size)=>Math.max(10,Number(size)/safeScale)+"px");
+        value=value.replace(/(\d+(?:\.\d+)?)px/,(_,size)=>Math.max(10,Number(size)/safeScale)+"px");
       }
       target[command.name]=value;
       continue;
