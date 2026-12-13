@@ -65,9 +65,22 @@ export async function persistStratMeetExportArtifact(
   return {path,size:file.size};
 }
 
+export async function cleanupExpiredStratMeetExportJobs(client:SupabaseClient,sessionId:string):Promise<void>{
+  const {data,error}=await client.from("strat_meet_export_jobs")
+    .select("id,artifact_path").eq("session_id",sessionId).lt("expires_at",new Date().toISOString());
+  if(error)throw new Error("Expired export history could not be cleaned up: "+error.message);
+  const paths=(data??[]).map((row:{artifact_path?:string|null})=>row.artifact_path).filter((path):path is string=>Boolean(path));
+  if(paths.length)await client.storage.from("strat-meet-exports").remove(paths);
+  if(data?.length){
+    const {error:deleteError}=await client.from("strat_meet_export_jobs").delete().in("id",data.map((row:{id:string})=>row.id));
+    if(deleteError)throw new Error("Expired export records could not be cleaned up: "+deleteError.message);
+  }
+}
+
 export async function listStratMeetExportJobs(
   client:SupabaseClient,sessionId:string
 ):Promise<StratMeetExportJob[]>{
+  await cleanupExpiredStratMeetExportJobs(client,sessionId);
   const {data,error}=await client.from("strat_meet_export_jobs")
     .select("id,session_id,map_id,format,layout,status,progress,stage,file_name,content_type,artifact_path,artifact_size,error_message,snapshot,created_at,completed_at")
     .eq("session_id",sessionId).order("created_at",{ascending:false}).limit(8);
