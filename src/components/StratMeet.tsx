@@ -2145,7 +2145,7 @@ export default function StratMeet({ teamId, userId, members, canEdit, isOwner, a
     const onKeyDown = (event: KeyboardEvent) => {
       const target=event.target as HTMLElement|null;
       if(target&&(target.tagName==="INPUT"||target.tagName==="TEXTAREA"||target.isContentEditable))return;
-      const viewportActive=!!target?.closest(".strat-map-viewport")||!!document.activeElement?.closest(".strat-map-viewport")||pointerInsideViewportRef.current;
+      const viewportActive=!!target?.closest(".strat-map-viewport")||!!document.activeElement?.closest(".strat-map-viewport")||pointerInsideViewportRef.current||pointersRef.current.size>0;
       if(event.code==="Space"&&viewportActive){event.preventDefault();spacePanRef.current=true;return;}
       if(event.key==="Escape"&&viewportActive){event.preventDefault();cancelPointerGestures();setRouteDraft([]);setShapeDraft([]);setSelectedId(null);setSelectedIds([]);setMoreToolsOpen(false);setTool("select");return;}
       if(!target?.closest(".strat-map-viewport"))return;
