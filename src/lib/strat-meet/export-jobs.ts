@@ -53,7 +53,7 @@ export async function persistStratMeetExportArtifact(
   });
   if(uploadError)throw new Error("The validated export could not be saved to secure export history: "+uploadError.message);
   const {error:updateError}=await client.from("strat_meet_export_jobs").update({
-    status:"complete",progress:100,stage:"Export saved",artifact_path:path,
+    status:"complete",progress:100,stage:"Export saved",file_name:fileName,artifact_path:path,
     content_type:contentType,artifact_size:file.size,error_message:null,
     completed_at:new Date().toISOString(),updated_at:new Date().toISOString(),
   }).eq("id",id).eq("actor_id",actorId);
