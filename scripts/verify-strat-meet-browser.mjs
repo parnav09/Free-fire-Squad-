@@ -1084,11 +1084,16 @@ try {
     await page.mouse.down({button:"middle"});
     await page.mouse.move(start.x+32,start.y+24,{steps:2});
     await page.mouse.up({button:"middle"});
+    // Camera pan paints through a requestAnimationFrame coalescer. Wait for two
+    // frames so the DPR comparison measures the committed CSS transform, not
+    // whichever browser happened to flush its pending frame first.
+    await page.evaluate(()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve))));
     const after=await page.locator(".strat-map-stage").evaluate(node=>{const matrix=new DOMMatrixReadOnly(getComputedStyle(node).transform);return{x:matrix.e,y:matrix.f};});
     highDpiPanDeltas.push({deviceScaleFactor,x:after.x-before.x,y:after.y-before.y});
     await context.close();
   }
-  assert.ok(Math.abs(highDpiPanDeltas[0].x-highDpiPanDeltas[1].x)<1.5&&Math.abs(highDpiPanDeltas[0].y-highDpiPanDeltas[1].y)<1.5,"The same mouse movement must produce the same CSS-pixel pan at DPR 1 and DPR 3.");
+  assert.ok(highDpiPanDeltas.every(delta=>Math.abs(delta.x-32)<1.5&&Math.abs(delta.y-24)<1.5),"A 32×24 CSS-pixel mouse drag must commit the same pan at each DPR. Actual: "+JSON.stringify(highDpiPanDeltas));
+  assert.ok(Math.abs(highDpiPanDeltas[0].x-highDpiPanDeltas[1].x)<1.5&&Math.abs(highDpiPanDeltas[0].y-highDpiPanDeltas[1].y)<1.5,"The same mouse movement must produce the same CSS-pixel pan at DPR 1 and DPR 3. Actual: "+JSON.stringify(highDpiPanDeltas));
 
   assert.deepEqual(pageErrors, [], "Browser pages should not throw runtime errors.");
   console.log("Strat Meet browser checks passed: entry, seven originals, mouse wheel zoom, select-mode drag pan, 400% zoom, local draft privacy, full-frame PNG, read-only access, tablet and phone touch layout.");
