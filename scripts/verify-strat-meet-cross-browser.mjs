@@ -389,13 +389,16 @@ for (const [name, engine] of engines) {
     // Space keyup does not reinterpret or prematurely terminate the active drag.
     await viewport.focus();
     lifecyclePoint=await center();
+    const spacePanDelta=await panDirection(18,12);
+    const spacePanSignX=Math.sign(spacePanDelta.x),spacePanSignY=Math.sign(spacePanDelta.y);
+    if(!spacePanSignX&&!spacePanSignY)throw new Error(name+": Space-pan regression needs at least one legal camera axis.");
     await page.keyboard.down("Space");
     await page.mouse.move(lifecyclePoint.x,lifecyclePoint.y);
     await page.mouse.down();
-    await page.mouse.move(lifecyclePoint.x+18,lifecyclePoint.y+12,{steps:2});
+    await page.mouse.move(lifecyclePoint.x+spacePanSignX*18,lifecyclePoint.y+spacePanSignY*12,{steps:2});
     const afterSpaceStart=await camera();
     await page.keyboard.up("Space");
-    await page.mouse.move(lifecyclePoint.x+34,lifecyclePoint.y+24,{steps:2});
+    await page.mouse.move(lifecyclePoint.x+spacePanSignX*34,lifecyclePoint.y+spacePanSignY*24,{steps:2});
     assert.notEqual(await camera(),afterSpaceStart,name+": Space release while the pointer is down must preserve the active gesture baseline.");
     await page.mouse.up();
 
