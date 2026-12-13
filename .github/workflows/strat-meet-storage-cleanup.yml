@@ -49,4 +49,4 @@ jobs:
             printf '%s\n' "$response"
             exit 1
           }
-          printf '%s\n' "$response" | jq '{ok, claimed, completed, retried, failed}'
+          printf '%s\n' "$response" | jq '{ok, expiry, pruned, claimed, completed, retried, failed}'
