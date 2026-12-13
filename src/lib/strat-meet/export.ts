@@ -13,6 +13,11 @@ export type StratMeetExportLayerAdapter = {
   id:string; label:string; getSnapshot:()=>StratMeetExportLayerSnapshot;
 };
 const exportLayerAdapters=new Map<string,StratMeetExportLayerAdapter>();
+/**
+ * Feature modules register only implemented map layers. Snapshots are read at
+ * export time; the renderer receives the filtered visible objects and must draw
+ * only those objects in normalized map coordinates.
+ */
 export function registerStratMeetExportLayer(adapter:StratMeetExportLayerAdapter):()=>void {
   if(!adapter.id.trim()||typeof adapter.getSnapshot!=="function")throw new Error("A valid Strat Meet export layer adapter is required.");
   exportLayerAdapters.set(adapter.id,adapter);
