@@ -446,6 +446,21 @@ for (const [name, engine] of engines) {
     assert.equal(wheelPrevented, false, name + ": ordinary wheel at 1x must remain page scrolling.");
     assert.equal(await camera(), fitCamera, name + ": ordinary wheel at 1x must not move the camera.");
 
+    const ctrlWheelResult=await page.evaluate(()=>{
+      const target=document.querySelector(".strat-map-viewport");
+      const event=new WheelEvent("wheel",{deltaY:-120,bubbles:true,cancelable:true,ctrlKey:true});
+      target?.dispatchEvent(event);
+      return {prevented:event.defaultPrevented};
+    });
+    assert.equal(ctrlWheelResult.prevented,true,name+": Ctrl+wheel zoom must cancel the browser's native page-zoom gesture.");
+    const metaWheelResult=await page.evaluate(()=>{
+      const target=document.querySelector(".strat-map-viewport");
+      const event=new WheelEvent("wheel",{deltaY:-80,bubbles:true,cancelable:true,metaKey:true});
+      target?.dispatchEvent(event);
+      return {prevented:event.defaultPrevented};
+    });
+    assert.equal(metaWheelResult.prevented,true,name+": Meta+wheel zoom must cancel the browser's native page-zoom gesture.");
+
     await page.keyboard.down("Control");
     point = await center();
     await page.mouse.move(point.x + 20, point.y + 12);
