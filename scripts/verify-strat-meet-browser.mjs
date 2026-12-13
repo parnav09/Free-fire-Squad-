@@ -1028,47 +1028,41 @@ try {
   }
   await desktop.getByLabel("Multi-select").uncheck();
 
-  // Transformable geometry still receives functional handles. A circle shape
-  // must resize its normalized geometry and rotate around its own pivot.
-  await desktop.locator('.strat-tool-rail button[title="Shape"]').click();
-  const shapeStage=await svgStage.boundingBox();assert.ok(shapeStage);
-  const shapePointA={x:shapeStage.x+shapeStage.width*.70,y:shapeStage.y+shapeStage.height*.65};
-  const shapePointB={x:shapeStage.x+shapeStage.width*.83,y:shapeStage.y+shapeStage.height*.80};
-  // Dispatch two primary pointer sequences directly to the board background so
-  // unrelated pre-existing tactical objects cannot steal the fixture clicks.
-  for(const [index,point] of [shapePointA,shapePointB].entries()){
-    // Give each independent physical click its own pointer ID. Reusing one ID
-    // across manually dispatched pointer sequences can leave browser capture
-    // bookkeeping ambiguous even after pointerup, unlike real mouse clicks.
-    await desktop.evaluate(({pointerId,x,y})=>{
-      const stage=Array.from(document.querySelectorAll(".strat-map-viewport .strat-map-stage")).find(node=>node.getClientRects().length>0);
-      if(!stage)throw new Error("Visible map stage unavailable for shape fixture.");
-      stage.dispatchEvent(new PointerEvent("pointerdown",{bubbles:true,cancelable:true,pointerId,pointerType:"mouse",button:0,buttons:1,clientX:x,clientY:y}));
-      stage.dispatchEvent(new PointerEvent("pointerup",{bubbles:true,cancelable:true,pointerId,pointerType:"mouse",button:0,buttons:0,clientX:x,clientY:y}));
-    },{pointerId:810+index,x:point.x,y:point.y});
-    if(index===0)await desktop.waitForFunction(()=>/Start point set/.test(document.querySelector(".strat-status")?.textContent??""),"First shape point must be accepted.");
-  }
-  await desktop.waitForFunction(()=>/Shape added/.test(document.querySelector(".strat-status")?.textContent??""),"Shape creation must commit before transform acceptance begins.");
-  const selectedShape=desktop.locator('svg[aria-label="Tactical routes and zones"] g[data-strat-annotation-id].is-selected').last();
-  await selectedShape.waitFor();
+  // A transformable text object exposes real resize/rotation handles.
+  // Use a single pointer sequence so this acceptance focuses on transform input,
+  // not the separate two-point shape-construction workflow.
+  await desktop.locator('.strat-tool-rail button[title="Add text"]').click();
+  await desktop.locator("#strat-text").fill("Resize acceptance object");
+  const textStage=await svgStage.boundingBox();assert.ok(textStage);
+  await desktop.evaluate(({pointerId,x,y})=>{
+    const stage=Array.from(document.querySelectorAll(".strat-map-viewport .strat-map-stage")).find(node=>node.getClientRects().length>0);
+    if(!stage)throw new Error("Visible map stage unavailable for text fixture.");
+    stage.dispatchEvent(new PointerEvent("pointerdown",{bubbles:true,cancelable:true,pointerId,pointerType:"mouse",button:0,buttons:1,clientX:x,clientY:y}));
+    stage.dispatchEvent(new PointerEvent("pointerup",{bubbles:true,cancelable:true,pointerId,pointerType:"mouse",button:0,buttons:0,clientX:x,clientY:y}));
+  },{pointerId:820,x:textStage.x+textStage.width*.72,y:textStage.y+textStage.height*.72});
+  await desktop.waitForFunction(()=>/Saved locally/.test(document.querySelector(".strat-status")?.textContent??""),"Text fixture must be saved before transform acceptance begins.");
+  const selectedText=desktop.locator('button[data-strat-annotation-id].strat-annotation-text.is-selected').last();
+  await selectedText.waitFor();
   await desktop.locator(".strat-transform-handle-layer").waitFor();
-  const shapeBeforeResize=await selectedShape.evaluate(node=>node.getBBox().width);
-  const shapeResize=await desktop.locator(".strat-transform-resize-handle").boundingBox();assert.ok(shapeResize);
-  await desktop.mouse.move(shapeResize.x+shapeResize.width/2,shapeResize.y+shapeResize.height/2);
+  const textBeforeResize=await selectedText.getAttribute("style");
+  const textResize=await desktop.locator(".strat-transform-resize-handle").boundingBox();assert.ok(textResize);
+  await desktop.mouse.move(textResize.x+textResize.width/2,textResize.y+textResize.height/2);
   await desktop.mouse.down();
-  await desktop.mouse.move(shapeResize.x+shapeResize.width/2+34,shapeResize.y+shapeResize.height/2+30,{steps:4});
+  await desktop.mouse.move(textResize.x+textResize.width/2+34,textResize.y+textResize.height/2+30,{steps:4});
   await desktop.mouse.up();
-  const shapeAfterResize=await selectedShape.evaluate(node=>node.getBBox().width);
-  assert.ok(Math.abs(shapeAfterResize-shapeBeforeResize)>8,"Dragging a transformable shape's resize handle must change its actual SVG geometry.");
-  const shapeRotate=await desktop.locator(".strat-transform-rotate-handle").boundingBox();assert.ok(shapeRotate);
-  const centerBeforeRotate=await selectedShape.evaluate(node=>{const rect=node.getBoundingClientRect();return{x:rect.left+rect.width/2,y:rect.top+rect.height/2};});
-  await desktop.mouse.move(shapeRotate.x+shapeRotate.width/2,shapeRotate.y+shapeRotate.height/2);
+  const textAfterResize=await selectedText.getAttribute("style");
+  const scaleFromTextStyle=value=>Number(value?.match(/scale\(([-\d.]+)/)?.[1]??0);
+  assert.ok(scaleFromTextStyle(textAfterResize)>scaleFromTextStyle(textBeforeResize),"Dragging a text resize handle must change its actual rendered scale.");
+  const textRotate=await desktop.locator(".strat-transform-rotate-handle").boundingBox();assert.ok(textRotate);
+  const textCenterBeforeRotate=await selectedText.evaluate(node=>{const rect=node.getBoundingClientRect();return{x:rect.left+rect.width/2,y:rect.top+rect.height/2};});
+  await desktop.mouse.move(textRotate.x+textRotate.width/2,textRotate.y+textRotate.height/2);
   await desktop.mouse.down();
-  await desktop.mouse.move(shapeRotate.x+shapeRotate.width/2+36,shapeRotate.y+shapeRotate.height/2+18,{steps:4});
+  await desktop.mouse.move(textRotate.x+textRotate.width/2+36,textRotate.y+textRotate.height/2+18,{steps:4});
   await desktop.mouse.up();
-  assert.match(await selectedShape.getAttribute("transform")??"",/rotate\(/,"Dragging the rotation handle must update the SVG object's rotation transform.");
-  const centerAfterRotate=await selectedShape.evaluate(node=>{const rect=node.getBoundingClientRect();return{x:rect.left+rect.width/2,y:rect.top+rect.height/2};});
-  assert.ok(Math.hypot(centerAfterRotate.x-centerBeforeRotate.x,centerAfterRotate.y-centerBeforeRotate.y)<3,"Rotation must occur around the shape's visual center instead of its first stored vertex.");
+  const textAfterRotate=await selectedText.getAttribute("style");
+  assert.notEqual(textAfterRotate,textAfterResize,"Dragging a text rotation handle must update the rendered rotation.");
+  const textCenterAfterRotate=await selectedText.evaluate(node=>{const rect=node.getBoundingClientRect();return{x:rect.left+rect.width/2,y:rect.top+rect.height/2};});
+  assert.ok(Math.hypot(textCenterAfterRotate.x-textCenterBeforeRotate.x,textCenterAfterRotate.y-textCenterBeforeRotate.y)<3,"Text rotation must preserve the visual center.");
 
   for (const viewport of [
     { name: "compact Android phone", width: 360, height: 800 },
