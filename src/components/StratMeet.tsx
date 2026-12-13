@@ -57,7 +57,7 @@ type Member = {
   player_number: number | null;
   assigned_role: string | null;
 };
-type ExportLifecycleAction = { type: "register"; exportId: string } | { type: "confirm-and-clear"; exportId: string; expectedGeneration: number };
+type ExportLifecycleAction = { type: "register"; exportId: string } | { type: "confirm-and-clear"; exportId: string; expectedGeneration: number; expectedSequence: number };
 type Props = {
   teamId: string;
   userId: string;
@@ -292,10 +292,10 @@ export default function StratMeet({ teamId, userId, members, canEdit, isOwner, a
   const cameraStateRef=useRef({zoom,offset});
   const [status, setStatus] = useState("");
   const [clearConfirmOpen, setClearConfirmOpen] = useState(false);
-  const [pendingExport,setPendingExport]=useState<{id:string;generation:number;filename:string}|null>(null);
+  const [pendingExport,setPendingExport]=useState<{id:string;generation:number;sequence:number;filename:string}|null>(null);
   const [exportSaveConfirmed,setExportSaveConfirmed]=useState(false);
-  const clearSharedBoardRef=useRef<((action:ExportLifecycleAction)=>Promise<number|void>)|null>(null);
-  const registerClearSharedBoard=useCallback((clear:((action:ExportLifecycleAction)=>Promise<number|void>)|null)=>{clearSharedBoardRef.current=clear;},[]);
+  const clearSharedBoardRef=useRef<((action:ExportLifecycleAction)=>Promise<{generation:number;sequence:number}|void>)|null>(null);
+  const registerClearSharedBoard=useCallback((clear:((action:ExportLifecycleAction)=>Promise<{generation:number;sequence:number}|void>)|null)=>{clearSharedBoardRef.current=clear;},[]);
   const [contextMenu,setContextMenu]=useState<{left:number;top:number;mapX:number;mapY:number;targetId:string|null}|null>(null);
   const [selectionBox,setSelectionBox]=useState<{left:number;top:number;right:number;bottom:number}|null>(null);
   const [selectionLasso,setSelectionLasso]=useState<{x:number;y:number}[]>([]);
@@ -1426,12 +1426,13 @@ export default function StratMeet({ teamId, userId, members, canEdit, isOwner, a
     // Capture the authoritative board generation before rendering. Any edit or
     // Clear that races this export makes its later save confirmation stale.
     const exportId=crypto.randomUUID();
-    let registeredExportGeneration:number|undefined;
+    let registeredExport:{generation:number;sequence:number}|undefined;
     if(liveMeetingActive&&isOwner&&clearSharedBoardRef.current){
       try{
-        const generation=await clearSharedBoardRef.current({type:"register",exportId});
-        if(typeof generation!=="number"){setStatus("Could not bind this export to the current board generation.");return;}
-        registeredExportGeneration=generation;
+        const registration=await clearSharedBoardRef.current({type:"register",exportId});
+        if(!registration||!Number.isSafeInteger(registration.generation)||!Number.isSafeInteger(registration.sequence)){setStatus("Could not bind this export to the current board state.");return;}
+        registeredExport=registration;
+        setPendingExport({id:exportId,generation:registration.generation,sequence:registration.sequence,filename:"strat-meet-"+map.id+".png"});
       }catch(error){setStatus(error instanceof Error?"Could not prepare a generation-bound export: "+error.message:"Could not prepare a generation-bound export.");return;}
     }
     const canvas = document.createElement("canvas");
@@ -1664,7 +1665,7 @@ export default function StratMeet({ teamId, userId, members, canEdit, isOwner, a
     if (navigator.share && navigator.canShare?.({ files: [file] })) {
       try {
         await navigator.share({ files: [file], title: `Strat Meet · ${map.name}` });
-        if(registeredExportGeneration!==undefined){setPendingExport({id:exportId,generation:registeredExportGeneration,filename:file.name});setExportSaveConfirmed(false);setStatus("PNG share handoff completed. Save it, then confirm below before clearing the shared board.");}
+        if(registeredExport){setPendingExport({id:exportId,generation:registeredExport.generation,sequence:registeredExport.sequence,filename:file.name});setExportSaveConfirmed(false);setStatus("PNG share handoff completed. Save it, then confirm below before clearing the shared board.");}
         else setStatus("Share handoff completed. The app cannot confirm a Gallery save.");
         return;
       } catch (error) {
@@ -1680,7 +1681,7 @@ export default function StratMeet({ teamId, userId, members, canEdit, isOwner, a
     link.download = `strat-meet-${map.id}.png`;
     link.click();
     window.setTimeout(() => URL.revokeObjectURL(url), 1000);
-    if(registeredExportGeneration!==undefined){setPendingExport({id:exportId,generation:registeredExportGeneration,filename:file.name});setExportSaveConfirmed(false);setStatus("PNG download handoff started. Save it, then confirm below before clearing the shared board.");}
+    if(registeredExport){setPendingExport({id:exportId,generation:registeredExport.generation,sequence:registeredExport.sequence,filename:file.name});setExportSaveConfirmed(false);setStatus("PNG download handoff started. Save it, then confirm below before clearing the shared board.");}
     else setStatus(outputCanvas===canvas
       ? "PNG download handoff started. Check Downloads; Gallery saving is not confirmed."
       : "Compressed PNG download handoff started after a full-size export check. Check Downloads; Gallery saving is not confirmed.");
@@ -1731,7 +1732,7 @@ export default function StratMeet({ teamId, userId, members, canEdit, isOwner, a
     if(liveMeetingActive){
       if(!isOwner||!clearSharedBoardRef.current){setStatus("Only the Team Owner can clear the shared board.");return;}
       if(!pendingExport||!exportSaveConfirmed){setStatus("Export the current board and confirm that you saved the PNG before clearing.");return;}
-      try{await clearSharedBoardRef.current({type:"confirm-and-clear",exportId:pendingExport.id,expectedGeneration:pendingExport.generation});setSelectedId(null);setSelectedIds([]);setClearConfirmOpen(false);setPendingExport(null);setExportSaveConfirmed(false);}
+      try{await clearSharedBoardRef.current({type:"confirm-and-clear",exportId:pendingExport.id,expectedGeneration:pendingExport.generation,expectedSequence:pendingExport.sequence});setSelectedId(null);setSelectedIds([]);setClearConfirmOpen(false);setPendingExport(null);setExportSaveConfirmed(false);}
       catch(error){setStatus(error instanceof Error?error.message:"The shared board could not be cleared. Your board remains unchanged.");}
       return;
     }
