@@ -498,13 +498,11 @@ for (const [name, engine] of engines) {
     assert.equal(await camera(),lifecycleAfter,name+": changing tools must invalidate the old pan sequence.");
     await page.locator('.strat-tool-rail button[title="Select and move"]').click();
 
-    // Reset to a centered enlarged camera so earlier lifecycle gestures cannot
-    // leave this regression at a pan boundary. The post-keyup pointer move must
-    // have real remaining travel on every axis it exercises.
+    // Reset the camera, then enlarge it until the selected pan direction has
+    // enough legal travel for both pointer moves. Fit + a fixed number of zoom
+    // clicks is not deterministic across viewport/browser geometry: at 1.2x
+    // the map can still have less than 34px of horizontal travel.
     await fit.click();
-    await zoomIn.click();
-    await zoomIn.click();
-    await zoomIn.click();
     await page.evaluate(()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve))));
 
     // Space keyup does not reinterpret or prematurely terminate the active drag.
@@ -527,12 +525,19 @@ for (const [name, engine] of engines) {
       }
       return{x:rect.left+rect.width/2,y:rect.top+rect.height/2};
     });
-    const spacePanDelta=await panDirection(18,12);
-    const spacePanSignX=Math.sign(spacePanDelta.x),spacePanSignY=Math.sign(spacePanDelta.y);
-    const remainingX=spacePanDelta.x<0?spacePanDelta.currentX-spacePanDelta.minX:spacePanDelta.maxX-spacePanDelta.currentX;
-    const remainingY=spacePanDelta.y<0?spacePanDelta.currentY-spacePanDelta.minY:spacePanDelta.maxY-spacePanDelta.currentY;
-    if((!spacePanSignX&&!spacePanSignY)||(spacePanSignX&&remainingX<36)||(spacePanSignY&&remainingY<26)){
-      throw new Error(name+": Space-pan regression requires at least 36px horizontal and 26px vertical travel after centering. "+JSON.stringify(spacePanDelta));
+    let spacePanDelta,spacePanSignX=0,spacePanSignY=0,remainingX=0,remainingY=0;
+    for(let zoomAttempt=0;zoomAttempt<12;zoomAttempt++){
+      spacePanDelta=await panDirection(18,12);
+      spacePanSignX=Math.sign(spacePanDelta.x);spacePanSignY=Math.sign(spacePanDelta.y);
+      remainingX=spacePanDelta.x<0?spacePanDelta.currentX-spacePanDelta.minX:spacePanDelta.x>0?spacePanDelta.maxX-spacePanDelta.currentX:0;
+      remainingY=spacePanDelta.y<0?spacePanDelta.currentY-spacePanDelta.minY:spacePanDelta.y>0?spacePanDelta.maxY-spacePanDelta.currentY:0;
+      if((spacePanSignX&&remainingX>=36)&&(spacePanSignY&&remainingY>=26))break;
+      if(await zoomIn.isDisabled())break;
+      await zoomIn.click();
+      await page.evaluate(()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve))));
+    }
+    if(!spacePanSignX||!spacePanSignY||remainingX<36||remainingY<26){
+      throw new Error(name+": Space-pan regression could not establish 36px horizontal and 26px vertical travel after adaptive zoom. "+JSON.stringify({spacePanDelta,remainingX,remainingY}));
     }
     await page.keyboard.down("Space");
     await page.mouse.move(lifecyclePoint.x,lifecyclePoint.y);
