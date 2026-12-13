@@ -21,7 +21,7 @@ function pageSize(width: number, height: number) {
 function buildPdf(images: EncodedPage[]): Blob {
   const objects: ArrayBuffer[][] = [];
   const pageIds = images.map((_, index) => 3 + index * 3);
-  objects[1] = [asArrayBuffer(ascii("<< /Type /Catalog /Pages 2 0 R >>")];
+  objects[1] = [asArrayBuffer(ascii("<< /Type /Catalog /Pages 2 0 R >>"))];
   objects[2] = [asArrayBuffer(ascii("<< /Type /Pages /Kids [" + pageIds.map(id => id + " 0 R").join(" ") + "] /Count " + images.length + " >>"))];
 
   images.forEach((page, index) => {
@@ -31,8 +31,8 @@ function buildPdf(images: EncodedPage[]): Blob {
     const drawWidth = page.width * scale, drawHeight = page.height * scale;
     const x = (box.width - drawWidth) / 2, y = (box.height - drawHeight) / 2;
     const stream = ascii("q " + drawWidth.toFixed(3) + " 0 0 " + drawHeight.toFixed(3) + " " + x.toFixed(3) + " " + y.toFixed(3) + " cm /Im0 Do Q");
-    objects[pageId] = [asArrayBuffer(ascii("<< /Type /Page /Parent 2 0 R /MediaBox [0 0 " + box.width + " " + box.height + "] /Resources << /XObject << /Im0 " + imageId + " 0 R >> >> /Contents " + contentId + " 0 R >>")];
-    objects[contentId] = [asArrayBuffer(ascii("<< /Length " + stream.byteLength + " >>\nstream\n"), asArrayBuffer(stream), asArrayBuffer(ascii("\nendstream"))];
+    objects[pageId] = [asArrayBuffer(ascii("<< /Type /Page /Parent 2 0 R /MediaBox [0 0 " + box.width + " " + box.height + "] /Resources << /XObject << /Im0 " + imageId + " 0 R >> >> /Contents " + contentId + " 0 R >>"))];
+    objects[contentId] = [asArrayBuffer(ascii("<< /Length " + stream.byteLength + " >>\nstream\n")), asArrayBuffer(stream), asArrayBuffer(ascii("\nendstream"))];
     objects[imageId] = [
       asArrayBuffer(ascii("<< /Type /XObject /Subtype /Image /Width " + page.width + " /Height " + page.height + " /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /DCTDecode /Length " + page.bytes.byteLength + " >>\nstream\n")),
       asArrayBuffer(page.bytes),
