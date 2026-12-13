@@ -6,13 +6,13 @@ import { projectionFromSnapshot, replayBoardOperations, diffBoardObjects, writeP
 
 test("performance metrics expose bounded p50/p95/p99 summaries and counters", () => {
   resetStratMeetPerformanceMetrics();
-  for (const value of [1, 2, 3, 4, 5, 6, 7, 8, 9, 10]) recordStratMeetMetric("operation_rpc_ms", value);
+  for (let value = 1; value <= 100; value++) recordStratMeetMetric("operation_rpc_ms", value);
   incrementStratMeetCounter("durable_operation_writes", 2);
   const snapshot = getStratMeetPerformanceSnapshot();
-  assert.equal(snapshot.metrics.operation_rpc_ms?.count,10);
-  assert.equal(snapshot.metrics.operation_rpc_ms?.p50,5);
-  assert.equal(snapshot.metrics.operation_rpc_ms?.p95,10);
-  assert.equal(snapshot.metrics.operation_rpc_ms?.p99,10);
+  assert.equal(snapshot.metrics.operation_rpc_ms?.count,100);
+  assert.equal(snapshot.metrics.operation_rpc_ms?.p50,50);
+  assert.equal(snapshot.metrics.operation_rpc_ms?.p95,95);
+  assert.equal(snapshot.metrics.operation_rpc_ms?.p99,99);
   assert.equal(snapshot.metrics.operation_rpc_ms?.max,10);
   assert.equal(snapshot.metrics.operation_rpc_ms?.scenario,"operation_rpc_ms");
   assert.equal(snapshot.metrics.operation_rpc_ms?.measurement_source,"network-backed");
@@ -21,6 +21,11 @@ test("performance metrics expose bounded p50/p95/p99 summaries and counters", ()
   const classified=getStratMeetPerformanceSnapshot();
   assert.equal(classified.metrics.ephemeral_broadcast_ack_ms?.measurement_source,"network-backed");
   assert.equal(classified.metrics.shared_focus_presenter_to_follower_ms?.measurement_source,"cross-device-clock-estimate");
+  resetStratMeetPerformanceMetrics();
+  for(let value=1;value<=19;value++)recordStratMeetMetric("operation_rpc_ms",value);
+  const smallSample=getStratMeetPerformanceSnapshot().metrics.operation_rpc_ms;
+  assert.equal(smallSample?.p95,null,"p95 must remain unavailable below 20 samples");
+  assert.equal(smallSample?.p99,null,"p99 must remain unavailable below 100 samples");
   assert.ok(snapshot.metrics.operation_rpc_ms?.measurement_window.started_at);
   assert.ok(snapshot.metrics.operation_rpc_ms?.measurement_window.ended_at);
   assert.ok(snapshot.metrics.operation_rpc_ms?.measurement_window.duration_ms>=0);
