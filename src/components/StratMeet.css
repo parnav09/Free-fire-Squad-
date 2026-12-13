@@ -971,3 +971,7 @@ button.strat-mode-card:hover { border-color: rgba(112,216,237,.62); transform: t
  .strat-export-layout-grid,.strat-export-output-grid{grid-template-columns:1fr}
  .strat-export-layout-grid button:last-child,.strat-export-output-grid button:last-child{grid-column:auto}
 }
+
+.strat-export-cancel{display:block;width:100%;min-height:40px;margin-top:12px;border:1px solid rgba(135,160,200,.18);border-radius:9px;background:rgba(255,255,255,.025);color:#aebfd3;font-size:11px;font-weight:750;cursor:pointer}
+.strat-export-cancel:hover{border-color:rgba(255,137,153,.35);color:#ffb7c1;background:rgba(255,137,153,.05)}
+.strat-export-progress-stage>i.is-cancelled{background:#9aa9bb;box-shadow:none}
