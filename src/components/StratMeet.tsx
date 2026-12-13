@@ -12,6 +12,7 @@ import { getStratMeetParticipantHueMap } from "../lib/strat-meet/ephemeral";
 import { classifyStratMeetPointerInput, createStratMeetFrameCoalescer, createStratMeetPinchBaseline, getStratMeetWheelZoomFactor, normalizeStratMeetWheelDelta, shouldPublishStratMeetCursor } from "../lib/strat-meet/camera-gestures";
 import { canStartStratMeetFocusMarker, getStratMeetFocusCoachStorageKey, hasStratMeetFocusLongPressElapsed, normalizeStratMeetFocusPoint, shouldCancelStratMeetFocusPress, shouldShowStratMeetFocusCoach, STRAT_MEET_FOCUS_COACH_AUTO_DISMISS_MS, STRAT_MEET_FOCUS_LONG_PRESS_MS, type FocusMarkerPress } from "../lib/strat-meet/focus-marker";
 import { createStratMeetExportJob, getStratMeetExportDownloadUrl, listStratMeetExportJobs, persistStratMeetExportArtifact, updateStratMeetExportJob, type StratMeetExportJob } from "../lib/strat-meet/export-jobs";
+import { createStratMeetExportSnapshotAdapters, type StratMeetExportLayerSnapshotRecord } from "../lib/strat-meet/export";
 import { buildStratMeetExportManifest, composeStratMeetSmartPng, createStratMeetCanvasRecorder, createStratMeetDetailPageFromCommands, createStratMeetDetailPage, createStratMeetOverviewPage, resolveStratMeetExportLabelPositions, validateStratMeetPngArchive, createStratMeetPdfBlob, createStratMeetPngPagesZip, cropStratMeetCanvasToViewport, createStratMeetBuiltinExportLayerAdapters, detectStratMeetExportRegions, getStratMeetExportViewport, inspectStratMeetExportLayers, validateStratMeetExportSnapshot, validateStratMeetRenderedPage, splitStratMeetExportRegion, combineStratMeetExportRegions, canCombineStratMeetExportRegions, createStratMeetExportDetailViews, attachCrossRegionTacticalContext, type TacticalExportRegion } from "../lib/strat-meet/export";
 
 type Tool = "select" | "pan" | "pin" | "player" | "text" | "route" | "draw" | "highlighter" | "brush" | "arrow" | "shape" | "zone" | "marker" | "image" | "eraser";
@@ -1382,13 +1383,13 @@ export default function StratMeet({ teamId, userId, members, canEdit, isOwner, a
   const layerObjects=(layer:string)=>annotations.filter(item=>isStratMeetBoardObject(item)&&(item.layer??"Objects")===layer);
   const makeLayerMeta=(name:string):Annotation=>({id:STRAT_MEET_LAYER_META_PREFIX+makeId(),kind:"text",x:0,y:0,label:name,visible:false,layer:name,variant:"layer-meta"});
   const layerIsVisible=(layer:string)=>layerObjects(layer).every(item=>item.visible!==false);
-  const getCurrentExportLayerInspection=(snapshot?:Annotation[],snapshotPlayerLabelId?:string,sourceOverride?:HTMLImageElement|HTMLCanvasElement|null,legendSnapshot?:TacticalLegendItem[])=>{
+  const getCurrentExportLayerInspection=(snapshot?:Annotation[],snapshotPlayerLabelId?:string,sourceOverride?:HTMLImageElement|HTMLCanvasElement|null,legendSnapshot?:TacticalLegendItem[],savedLayerSnapshots?:StratMeetExportLayerSnapshotRecord[])=>{
     const source=sourceOverride??imageRef.current;
     const sourceAnnotations=snapshot??annotations;
     const playerLabelId=snapshotPlayerLabelId===undefined?playerLabelVisibleId:snapshotPlayerLabelId;
     const visibleObjects=sourceAnnotations.filter(item=>isStratMeetBoardObject(item)&&item.visible!==false)
       .map(item=>({...item,labelVisible:item.kind!=="player"||playerLabelId===item.id}));
-    return inspectStratMeetExportLayers(map?.id,createStratMeetBuiltinExportLayerAdapters(map?.id,source,visibleObjects,legendSnapshot??legendItems));
+    return inspectStratMeetExportLayers(map?.id,createStratMeetBuiltinExportLayerAdapters(map?.id,source,visibleObjects,legendSnapshot??legendItems),savedLayerSnapshots?createStratMeetExportSnapshotAdapters(savedLayerSnapshots):[]);
   };
   const getStudioExportObjects=()=>getCurrentExportLayerInspection().layers.flatMap(layer=>layer.objects.map(item=>({...item,layer:item.layer??layer.label})));
   const getStudioExportRegions=()=>detectStratMeetExportRegions(getStudioExportObjects());
@@ -1576,7 +1577,7 @@ export default function StratMeet({ teamId, userId, members, canEdit, isOwner, a
     // Capture every user-visible input before the first asynchronous handoff.
     const source=imageRef.current;
     const savedSnapshot=resumeJob?.snapshot;
-    const savedLayers=Array.isArray(savedSnapshot?.layers)?savedSnapshot.layers as Array<{id:string;objects:Annotation[]}>:[];
+    const savedLayers=Array.isArray(savedSnapshot?.layers)?savedSnapshot.layers as StratMeetExportLayerSnapshotRecord[]:[];
     const savedAnnotations=savedLayers.find(layer=>layer.id==="tactical-annotations")?.objects??[];
     if(resumeJob&&savedSnapshot?.mapId!==map.id)throw new Error("This saved export belongs to a different map. Open that map before resuming it.");
     if(resumeJob&&typeof savedSnapshot?.mapSource==="string"&&savedSnapshot.mapSource!==map.src)throw new Error("The source map has changed since this export was queued. Start a new export to capture the current map.");
@@ -1611,7 +1612,7 @@ export default function StratMeet({ teamId, userId, members, canEdit, isOwner, a
     const snapshotMapContext=snapshotBaseMap.getContext("2d");
     if(!snapshotMapContext)throw new Error("The selected map could not be snapshotted for export.");
     snapshotMapContext.drawImage(source,0,0);
-    const layerInspection=getCurrentExportLayerInspection(snapshotAnnotations,snapshotPlayerLabelVisibleId,snapshotBaseMap,snapshotLegend);
+    const layerInspection=getCurrentExportLayerInspection(snapshotAnnotations,snapshotPlayerLabelVisibleId,snapshotBaseMap,snapshotLegend,resumeJob?savedLayers:undefined);
     if(layerInspection.issues.length)throw new Error(layerInspection.issues.map(issue=>issue.label+": "+issue.reason).join(" "));
     const registeredExportLayers=layerInspection.layers.map(layer=>({...layer,objects:JSON.parse(JSON.stringify(layer.objects)) as typeof layer.objects}));
     // Capture the authoritative board generation before rendering. Any edit or
@@ -1642,7 +1643,7 @@ export default function StratMeet({ teamId, userId, members, canEdit, isOwner, a
         const durableSnapshot={
           version:1,mapId:map.id,mapName:map.name,mapSource:map.src,format:requestedFormat,layout:requestedLayout,compressed:useCompressed,
           boardGeneration:registeredExport?.generation??null,operationSequence:registeredExport?.sequence??null,
-          layers:registeredExportLayers.map(layer=>({id:layer.id,label:layer.label,visible:layer.visible,implemented:layer.implemented,renderer:layer.renderer,objects:layer.objects.map(item=>{const copy={...item} as Record<string,unknown>;delete copy.imageData;if(typeof copy.assetUrl==="string"&&copy.assetUrl.startsWith("data:"))delete copy.assetUrl;return copy;})})),
+          layers:registeredExportLayers.map(layer=>({id:layer.id,label:layer.label,mapId:layer.mapId,visible:layer.visible,implemented:layer.implemented,dataAvailable:layer.dataAvailable,exportSupported:layer.exportSupported,renderer:layer.renderer,objects:layer.objects.map(item=>{const copy={...item} as Record<string,unknown>;delete copy.imageData;if(typeof copy.assetUrl==="string"&&copy.assetUrl.startsWith("data:"))delete copy.assetUrl;return copy;})})),
           legend:snapshotLegend,members:snapshotMembers,viewport:exportViewportSnapshot,stage:{width:snapshotPreviewStageWidth,height:snapshotPreviewStageHeight},
           regionOverrides:{split:snapshotSplitRegionIds,merge:snapshotMergeGroups},capturedAt:new Date().toISOString(),
         };
@@ -2019,7 +2020,7 @@ export default function StratMeet({ teamId, userId, members, canEdit, isOwner, a
       await exportJobWriteRef.current;
       const contentType=requestedFormat==="pdf"?"application/pdf":requestedFormat==="png-pages"||completeImageSegmented?"application/zip":"image/png";
       await persistStratMeetExportArtifact(supabase,persistentJobId,userId,outputBlob,outputFilename,contentType);
-      setExportJobHistory(current=>[{id:persistentJobId!,session_id:liveSessionId!,map_id:map.id,format:requestedFormat,layout:requestedLayout,status:"complete",progress:100,stage:"Export saved",file_name:outputFilename,content_type:contentType,artifact_path:userId+"/"+persistentJobId+"/"+outputFilename,artifact_size:outputBlob!.size,error_message:null,created_at:new Date().toISOString(),completed_at:new Date().toISOString()},...current.filter(job=>job.id!==persistentJobId)].slice(0,8));
+      setExportJobHistory(current=>[{id:persistentJobId!,session_id:liveSessionId!,map_id:map.id,format:requestedFormat,layout:requestedLayout,status:"complete",progress:100,stage:"Export saved",file_name:outputFilename,content_type:contentType,artifact_path:userId+"/"+persistentJobId+"/"+outputFilename,artifact_size:outputBlob!.size,error_message:null,snapshot:{},created_at:new Date().toISOString(),completed_at:new Date().toISOString()},...current.filter(job=>job.id!==persistentJobId)].slice(0,8));
     }
     setExportReadyInfo({
       file,filename:outputFilename,
