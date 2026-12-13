@@ -39,6 +39,7 @@ test("multi-client operation recovery exercises conflicts, duplicate delivery, g
   const database = await read("scripts/verify-strat-meet-operation-multiclient-db.mjs");
   for (const token of ["same-object conflict", "duplicate", "gap", "lost-ack", "revocation", "offline"]) has(browser, new RegExp(token, "i"), token + " recovery scenario is missing");
   has(database, /strat_meet/, "database-backed collaboration test must execute database operations");
+  has(database, /Two granted players must edit different objects concurrently/, "two granted players must be tested concurrently against PostgreSQL");
   has(database, /contextB\.setOffline\(true\)/, "Owner Clear must be exercised while a collaborator is genuinely offline");
 });
 
