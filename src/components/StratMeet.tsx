@@ -1430,6 +1430,7 @@ export default function StratMeet({ teamId, userId, members, canEdit, isOwner, a
     exportBusyRef.current=true;
     const updateProgress=(stage:string,percent:number,status:"processing"|"complete"|"error"="processing")=>setExportProgress({stage,percent:Math.max(0,Math.min(100,Math.round(percent))),status});
     updateProgress("Preparing map layers…",2);
+    const useCompressed=requestedFormat==="png"&&preferCompressed;
     try {
     const source = imageRef.current;
     if (!source?.complete || !source.naturalWidth || !source.naturalHeight) {
@@ -1457,11 +1458,10 @@ export default function StratMeet({ teamId, userId, members, canEdit, isOwner, a
       ...annotations.filter(item=>isStratMeetBoardObject(item)&&item.visible!==false),
       ...registeredExportLayers.flatMap(layer=>layer.objects.filter(item=>item.visible!==false).map(item=>({...item,layer:item.layer??layer.label}))),
     ];
-    buildStratMeetExportManifest(exportObjects);
     updateProgress("Analyzing tactical regions…",16);
     const exportRegions=requestedLayout==="smart"?detectStratMeetExportRegions(exportObjects):[];
     const canvas = document.createElement("canvas");
-    const exportScale = preferCompressed?Math.min(1,1024/Math.max(source.naturalWidth,source.naturalHeight)):Math.max(1,2048/Math.max(source.naturalWidth,source.naturalHeight));
+    const exportScale = useCompressed?Math.min(1,1024/Math.max(source.naturalWidth,source.naturalHeight)):Math.max(1,2048/Math.max(source.naturalWidth,source.naturalHeight));
     canvas.width = Math.round(source.naturalWidth * exportScale);
     canvas.height = Math.round(source.naturalHeight * exportScale);
     const context = canvas.getContext("2d");
@@ -1471,8 +1471,10 @@ export default function StratMeet({ teamId, userId, members, canEdit, isOwner, a
       return;
     }
     context.drawImage(source, 0, 0, canvas.width, canvas.height);
-    updateProgress("Rendering map layers…",20);
-    for(const layer of registeredExportLayers)layer.render?.(context,canvas);
+    for(const [layerIndex,layer] of registeredExportLayers.entries()){
+      updateProgress("Rendering map layers…",20+Math.round(4*((layerIndex+1)/Math.max(1,registeredExportLayers.length))));
+      layer.render?.(context,canvas);
+    }
     const scale = canvas.width / 1000;
     const previewStageWidth=Math.max(1,stageRef.current?.clientWidth??1000);
     const previewStageHeight=Math.max(1,stageRef.current?.clientHeight??1000);
@@ -1663,27 +1665,29 @@ export default function StratMeet({ teamId, userId, members, canEdit, isOwner, a
       });
       context.restore();
     }
-    updateProgress("Composing regional detail views…",60);
     const detailPages:HTMLCanvasElement[]=[];
-    if(requestedLayout==="smart"){
+    if(requestedLayout==="smart"&&exportRegions.length){
+      updateProgress("Composing regional detail views…",60);
       for(let index=0;index<exportRegions.length;index++){
         detailPages.push(createStratMeetDetailPage(canvas,exportRegions[index]));
-        updateProgress("Composing regional detail views…",60+Math.round(18*((index+1)/Math.max(1,exportRegions.length))));
+        updateProgress("Composing regional detail views…",60+Math.round(18*((index+1)/exportRegions.length)));
       }
+    }else{
+      updateProgress("Preparing full-map export…",78);
     }
-    const smartPng=requestedLayout==="smart"?composeStratMeetSmartPng(canvas,detailPages):canvas;
+    const smartPng=requestedLayout==="smart"?composeStratMeetSmartPng(canvas,detailPages,useCompressed?1024:Math.max(2048,canvas.width)):canvas;
     const pdfPages=requestedLayout==="smart"?[canvas,...detailPages]:[canvas];
     let outputBlob:Blob|null=null;
     const outputFilename="strat-meet-"+map.id+(requestedLayout==="smart"?"-tactical":"")+"."+requestedFormat;
     updateProgress("Encoding high-resolution export…",80);
     if(requestedFormat==="pdf"){
-      outputBlob=await createStratMeetPdfBlob(pdfPages);
+      outputBlob=await createStratMeetPdfBlob(pdfPages,(completed,total)=>updateProgress("Encoding PDF pages…",80+Math.round(12*(completed/total))));
       updateProgress("Validating export file…",94);
       const bytes=new Uint8Array(await outputBlob.slice(0,8).arrayBuffer());
       if(outputBlob.size<32||String.fromCharCode(...bytes.slice(0,5))!=="%PDF-")throw new Error("The generated PDF did not pass file validation.");
     }else{
       let outputCanvas=smartPng;
-      if(preferCompressed&&Math.max(outputCanvas.width,outputCanvas.height)>1024){
+      if(useCompressed&&Math.max(outputCanvas.width,outputCanvas.height)>1024){
         const compressed=document.createElement("canvas");
         const factor=1024/Math.max(outputCanvas.width,outputCanvas.height);
         compressed.width=Math.max(1,Math.round(outputCanvas.width*factor));
