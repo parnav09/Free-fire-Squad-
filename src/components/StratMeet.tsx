@@ -1695,6 +1695,23 @@ export default function StratMeet({ teamId, userId, members, canEdit, isOwner, a
     const overviewPage=requestedLayout==="smart"&&exportRegions.length?createStratMeetOverviewPage(canvas,exportRegions):canvas;
     const smartPng=requestedFormat==="png"&&requestedLayout==="smart"?composeStratMeetSmartPng(overviewPage,detailPages,useCompressed?Math.max(1024,canvas.width):Math.max(2048,canvas.width),exportRegions):canvas;
     const pdfPages=requestedLayout==="smart"?[overviewPage,...detailPages]:[canvas];
+    if(previewOnly){
+      const previewCanvases=requestedFormat==="pdf"?pdfPages:[smartPng];
+      for(let index=0;index<previewCanvases.length;index++){
+        updateProgress("Preparing preview…",80+Math.round(18*((index+1)/previewCanvases.length)));
+        const previewBlob=await new Promise<Blob|null>((resolve,reject)=>{try{previewCanvases[index].toBlob(resolve,"image/png");}catch(error){reject(error);}});
+        if(!previewBlob||previewBlob.size<=0||previewBlob.type!=="image/png")throw new Error("The export preview could not be prepared.");
+        const bitmap=await createImageBitmap(previewBlob);
+        const valid=bitmap.width===previewCanvases[index].width&&bitmap.height===previewCanvases[index].height;
+        bitmap.close();
+        if(!valid)throw new Error("The export preview failed image validation.");
+        previewUrls.push(URL.createObjectURL(previewBlob));
+      }
+      setExportPreviewPages(previewUrls);previewUrls=[];
+      setExportPreviewIndex(0);setExportPreviewOpen(true);setExportStudioOpen(false);setExportProgress(null);
+      setStatus("Tactical export preview is ready.");
+      return;
+    }
     let outputBlob:Blob|null=null;
     const outputFilename="strat-meet-"+map.id+(requestedLayout==="smart"?"-tactical":"")+"."+requestedFormat;
     updateProgress("Preparing high-resolution file…",80);
@@ -1740,6 +1757,7 @@ export default function StratMeet({ teamId, userId, members, canEdit, isOwner, a
     setStatus(outputFilename+" download handoff started. Check Downloads; Gallery saving is not confirmed.");
     updateProgress("Export complete",100,"complete");
   } catch(error) {
+    previewUrls.forEach(url=>URL.revokeObjectURL(url));
     const message=error instanceof Error?error.message:"Export could not be completed.";
     setStatus(message+" Your shared board remains unchanged. Retry when ready.");
     updateProgress("Export couldn’t be completed",0,"error");
