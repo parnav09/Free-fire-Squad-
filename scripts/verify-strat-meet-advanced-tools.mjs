@@ -399,7 +399,7 @@ test("PNG export validates dimensions, MIME and non-zero bytes before handoff an
  assert.match(ui,/outputBlob\.type!=="image\/png"/);
  assert.match(ui,/createImageBitmap\(outputBlob\)/);
  assert.match(ui,/useCompressed\?Math\.min\(1,1024/);
- assert.match(ui,/error\.name === "AbortError"/);
+ assert.match(ui,/error\.name==="AbortError"/);
  assert.match(ui,/Share cancelled/);
  assert.match(ui,/download handoff started/);
  const exportStart=ui.indexOf("const runTacticalExport");
