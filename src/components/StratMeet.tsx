@@ -2830,9 +2830,21 @@ export default function StratMeet({ teamId, userId, members, canEdit, isOwner, a
                 if(eraserPointerRef.current===event.pointerId){eraserPointerRef.current=null;eraserPointsRef.current=[];setSelectionLasso([]);}
                 if(focusPressStartRef.current?.pointerId===event.pointerId)cancelFocusPress();
                 if(drawPointerRef.current===event.pointerId){drawPointerRef.current=null;drawPointsRef.current=[];}
-                // WebKit may synthesize pointercancel on Space key release while
-                // the primary mouse button remains held. Preserve only active pan.
-                if(event.isTrusted&&event.pointerType==="mouse"&&!spacePanRef.current&&panRef.current?.pointerId===event.pointerId&&panRef.current.spacePan===true&&pointersRef.current.has(event.pointerId))return;
+                // WebKit may dispatch pointercancel immediately before the
+                // matching Space keyup. Defer only a trusted active Space-pan
+                // cancellation by one frame: preserve it if Space has actually
+                // been released, otherwise perform normal cancellation.
+                if(event.isTrusted&&event.pointerType==="mouse"&&panRef.current?.pointerId===event.pointerId&&panRef.current.spacePan===true&&pointersRef.current.has(event.pointerId)){
+                  const pointerId=event.pointerId;
+                  window.requestAnimationFrame(()=>{
+                    if(!spacePanRef.current&&panRef.current?.pointerId===pointerId&&pointersRef.current.has(pointerId)){
+                      try{stageRef.current?.setPointerCapture(pointerId);}catch{/* Keep in-board pan; pointerleave/out remains the exit boundary. */}
+                      return;
+                    }
+                    clearPointerTracking(pointerId);
+                  });
+                  return;
+                }
                 clearPointerTracking(event.pointerId);
               }}
               onLostPointerCapture={(event) => {
