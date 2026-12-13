@@ -829,10 +829,17 @@ try {
   await desktop.locator(".strat-export-button").click();
   await desktop.getByRole("button",{name:/Complete Image/}).click();
   await desktop.getByRole("button",{name:"Export Tactical Plan"}).click();
-  const [download] = await Promise.all([
-    desktop.waitForEvent("download"),
-    desktop.getByRole("button",{name:"Confirm & Export"}).click(),
-  ]);
+  const confirmExport=desktop.getByRole("button",{name:"Confirm & Export"});
+  assert.equal(await confirmExport.isEnabled(),true,"A valid visible-map export must be confirmable.");
+  await confirmExport.click();
+  await desktop.waitForSelector(".strat-export-progress[aria-busy='false']",{timeout:120000});
+  const exportTitle=await desktop.locator("#strat-export-progress-title").textContent();
+  const exportFailure=await desktop.locator(".strat-export-progress-note").textContent().catch(()=>null);
+  assert.equal(exportTitle,"Your export is ready",`Tactical export must finish before handoff: ${exportFailure??exportTitle}`);
+  await desktop.evaluate(()=>Object.defineProperty(navigator,"share",{value:undefined,configurable:true}));
+  const downloadPromise=desktop.waitForEvent("download");
+  await desktop.getByRole("button",{name:"Save / Share Export"}).click();
+  const download=await downloadPromise;
   const exportedPath = await download.path();
   assert.ok(exportedPath, "PNG export should create a downloadable file.");
   const png = await readFile(exportedPath);
