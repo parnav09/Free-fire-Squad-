@@ -38,7 +38,7 @@ try{
     if(status==="online")resolve(channel);
     if(status==="offline")reject(new Error("Realtime channel closed for test user "+index));
    },undefined,event=>{
-    if(event.event_type==="cursor")received.push({receiver:index,sender:event.actor_id,eventId:event.event_id,receivedAt:performance.now(),sentAt:Date.parse(event.sent_at)});
+    if(event.event_type==="cursor"||event.event_type==="object-preview")received.push({receiver:index,sender:event.actor_id,eventType:event.event_type,eventId:event.event_id,receivedAt:performance.now(),sentAt:Date.parse(event.sent_at)});
    });
    clients.push({client,user,channelPromise:null});
    clients[index].channel=channel;
@@ -49,6 +49,7 @@ try{
  const latencies=[];
  const deliveryLatencies=[];
  const totalPerSender=25;
+ const deliveriesByType={cursor:0,"object-preview":0};
  for(let senderIndex=0;senderIndex<clients.length;senderIndex++){
   for(let n=0;n<totalPerSender;n++){
    const sender=clients[senderIndex];
@@ -69,7 +70,7 @@ try{
  const report={
   status:"PASS",environment:"staging-live-supabase-realtime",session_id:sessionId,
   authenticated_clients:clients.length,events_sent:clients.length*totalPerSender,
-  expected_remote_deliveries:expected,actual_remote_deliveries:deliveryLatencies.length,
+  expected_remote_deliveries:expected,actual_remote_deliveries:deliveryLatencies.length,remote_deliveries_by_type:deliveriesByType,
   sender_ack_ms:{p50:percentile(latencies,.5),p95:percentile(latencies,.95),p99:percentile(latencies,.99),max:Math.max(...latencies)},
   receiver_delivery_elapsed_ms:{p50:percentile(deliveryLatencies,.5),p95:percentile(deliveryLatencies,.95),p99:percentile(deliveryLatencies,.99),max:Math.max(...deliveryLatencies)},
   channel_statuses:statuses,measured_at:new Date().toISOString()
