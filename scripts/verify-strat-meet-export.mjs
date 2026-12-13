@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { buildStratMeetExportManifest, detectStratMeetExportRegions, registerStratMeetExportLayer, getStratMeetExportLayerSnapshots, inspectStratMeetExportLayers, getStratMeetExportViewport, validateStratMeetExportSnapshot, splitStratMeetExportRegion, combineStratMeetExportRegions, createStratMeetExportDetailViews, attachCrossRegionTacticalContext, createStratMeetPdfBlob } from "../src/lib/strat-meet/export.ts";
+import { buildStratMeetExportManifest, detectStratMeetExportRegions, registerStratMeetExportLayer, getStratMeetExportLayerSnapshots, inspectStratMeetExportLayers, getStratMeetExportViewport, validateStratMeetExportSnapshot, splitStratMeetExportRegion, combineStratMeetExportRegions, createStratMeetExportDetailViews, attachCrossRegionTacticalContext, createStratMeetPngPagesZip, createStratMeetPdfBlob } from "../src/lib/strat-meet/export.ts";
 
 const marker=(id,x,y,layer="Objects",groupId)=>({id,kind:"marker",x,y,label:id,layer,groupId});
 
@@ -248,4 +248,24 @@ test("registered visible layers with unavailable data or export support are bloc
     assert.ok(issues.some(issue=>issue.id==="missing-data"));
     assert.ok(issues.some(issue=>issue.id==="missing-contract"));
   }finally{unregisterData();unregisterRenderer();}
+});
+
+
+test("PNG Pages creates a valid ZIP archive with separately named PNG pages",async()=>{
+  const original=globalThis.createImageBitmap;
+  globalThis.createImageBitmap=async blob=>({width:4,height:3,close(){}});
+  try{
+    const makePage=()=>({width:4,height:3,toBlob(callback,type){callback(new Blob([new Uint8Array([137,80,78,71,13,10,26,10])],{type}));}});
+    const archive=await createStratMeetPngPagesZip([makePage(),makePage()]);
+    assert.equal(archive.type,"application/zip");
+    const bytes=new Uint8Array(await archive.arrayBuffer());
+    assert.deepEqual([...bytes.slice(0,4)],[0x50,0x4b,0x03,0x04]);
+    const text=new TextDecoder().decode(bytes);
+    assert.ok(text.includes("page-01.png"));
+    assert.ok(text.includes("page-02.png"));
+    assert.deepEqual([...bytes.slice(-22,-18)],[0x50,0x4b,0x05,0x06]);
+  }finally{
+    if(original===undefined)delete globalThis.createImageBitmap;
+    else globalThis.createImageBitmap=original;
+  }
 });
