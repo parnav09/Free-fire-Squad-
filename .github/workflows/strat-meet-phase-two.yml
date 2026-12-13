@@ -188,5 +188,6 @@ jobs:
           path: |
             strat-meet-live-load-report.json
             strat-meet-region-audit-report.json
+            strat-meet-synthetic-performance-report.json
           if-no-files-found: ignore
           retention-days: 14
