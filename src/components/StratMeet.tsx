@@ -6,7 +6,7 @@ import { supabase } from "../lib/supabase/client";
 import "./StratMeet.css";
 import StratMeetLiveControls from "./StratMeetLiveControls";
 import { normalizeStratMeetPointer, type StratMeetEphemeralDraft, type StratMeetEphemeralEvent, type StratMeetSession } from "../lib/strat-meet/realtime";
-import { TACTICAL_LEGEND_DEFAULTS, detectZoneOverlaps, duplicateTacticalObjects, eraseStrokeAlongPath, findTopmostHit, reconcileHistorySnapshot, focusCameraForRegion, interpolateFocusCamera, focusCameraOffset, insertPolygonVertex, removePolygonVertex, simplifyStrokePoints, validatePolygonGeometry, type TacticalLegendItem, type TacticalObject, type TacticalPoint } from "../lib/strat-meet/advanced-engine";
+import { TACTICAL_LEGEND_DEFAULTS, copyTacticalObjects, pasteTacticalObjects, detectZoneOverlaps, duplicateTacticalObjects, eraseStrokeAlongPath, findTopmostHit, reconcileHistorySnapshot, focusCameraForRegion, interpolateFocusCamera, focusCameraOffset, insertPolygonVertex, removePolygonVertex, simplifyStrokePoints, validatePolygonGeometry, type TacticalLegendItem, type TacticalObject, type TacticalPoint } from "../lib/strat-meet/advanced-engine";
 import { recordStratMeetMetric } from "../lib/strat-meet/performance";
 import { getStratMeetParticipantHueMap } from "../lib/strat-meet/ephemeral";
 import { classifyStratMeetPointerInput, createStratMeetFrameCoalescer, createStratMeetPinchBaseline, getStratMeetWheelZoomFactor, normalizeStratMeetWheelDelta, shouldPublishStratMeetCursor } from "../lib/strat-meet/camera-gestures";
@@ -2231,18 +2231,18 @@ export default function StratMeet({ teamId, userId, members, canEdit, isOwner, a
 
   const copySelected=()=>{
     const ids=selectedIds.length?selectedIds:(selected?[selected.id]:[]);
-    const copied=annotations.filter(item=>ids.includes(item.id)&&!item.locked)
-      .map(item=>({...item,points:item.points?.map(point=>({...point})),segmentStyles:item.segmentStyles?.map(style=>({...style}))}));
+    const copied=copyTacticalObjects(annotations,ids) as Annotation[];
     if(!copied.length){setStatus("Select at least one unlocked object to copy.");return;}
-    clipboardRef.current=copied;setStatus(copied.length===1?"Object copied.":copied.length+" objects copied.");
+    clipboardRef.current=copied;
+    setStatus(copied.length===1?"Object copied to the Strat Meet clipboard.":copied.length+" objects copied with their group, layer and image metadata.");
   };
   const pasteClipboard=()=>{
     if(!canEditCanvas||!clipboardRef.current.length)return;
-    const copies=duplicateTacticalObjects(clipboardRef.current,clipboardRef.current.map(item=>item.id),makeId,.025) as Annotation[];
+    const copies=pasteTacticalObjects(clipboardRef.current,makeId,.025) as Annotation[];
     if(!copies.length)return;
     if(annotations.length+copies.length>250){setStatus("Map limit reached · remove an object before pasting.");return;}
     commitAnnotations(items=>[...items,...copies]);setSelectedId(copies[0].id);setSelectedIds(copies.map(item=>item.id));
-    setStatus(copies.length===1?"Object pasted.":copies.length+" objects pasted.");
+    setStatus(copies.length===1?"Object pasted with a fresh identity.":copies.length+" objects pasted with remapped group identities.");
   };
 
   const joinSelectedRoutes=()=>{
@@ -2861,6 +2861,8 @@ export default function StratMeet({ teamId, userId, members, canEdit, isOwner, a
             </div>
             {contextMenu&&<div className="strat-board-context-menu" role="menu" aria-label="Map context actions" style={{left:contextMenu.left,top:contextMenu.top}} onPointerDown={event=>event.stopPropagation()} onContextMenu={event=>event.preventDefault()}>
               {contextMenuObject?<>
+                <button type="button" role="menuitem" disabled={!!contextMenuObject.locked} onClick={()=>{clipboardRef.current=copyTacticalObjects(annotations,[contextMenuObject.id]) as Annotation[];setStatus("Object copied to the Strat Meet clipboard.");setContextMenu(null);}}>Copy</button>
+                <button type="button" role="menuitem" disabled={!canEditCanvas||!clipboardRef.current.length} onClick={()=>{pasteClipboard();setContextMenu(null);}}>Paste</button>
                 <button type="button" role="menuitem" disabled={!!contextMenuObject.locked} onClick={()=>{const copy=duplicateTacticalObjects(annotations,[contextMenuObject.id],makeId)[0];if(copy){commitAnnotations(items=>[...items,copy]);setSelectedId(copy.id);setSelectedIds([copy.id]);}setContextMenu(null);}}>Duplicate</button>
                 <button type="button" role="menuitem" onClick={()=>{commitAnnotations(items=>items.map(item=>item.id===contextMenuObject.id?{...item,locked:!item.locked}:item));setContextMenu(null);}}>{contextMenuObject.locked?"Unlock":"Lock"}</button>
                 <button type="button" role="menuitem" disabled={!!contextMenuObject.locked} onClick={()=>{commitAnnotations(items=>items.filter(item=>item.id!==contextMenuObject.id));setSelectedId(null);setSelectedIds([]);setContextMenu(null);}}>Delete</button>
