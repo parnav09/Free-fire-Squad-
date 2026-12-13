@@ -1605,6 +1605,7 @@ export default function StratMeet({ teamId, userId, members, canEdit, isOwner, a
     updateProgress("Rendering map features…",20);
     for(const [layerIndex,layer] of registeredExportLayers.entries()){
       assertExportActive();
+      if(!layer.render)throw new Error(layer.label+" has no compatible export renderer.");
       layer.render(context,canvas,layer.objects);
       assertExportActive();
       updateProgress("Rendering map features…",20+Math.round(4*((layerIndex+1)/Math.max(1,registeredExportLayers.length))));
