@@ -183,26 +183,29 @@ const reverseRouteAnnotation=(item:Annotation):Annotation=>{
 };
 const TRANSFORMABLE_ANNOTATION_KINDS = new Set<AnnotationKind>(["text","shape","zone","image"]);
 const canTransformAnnotation = (item:Annotation) => TRANSFORMABLE_ANNOTATION_KINDS.has(item.kind);
-const annotationTransformHandlePoints=(item:Annotation)=>{
-  const outline=annotationSelectionOutline(item),bounds=annotationBounds(item);
-  // SVG shapes store their first vertex in x/y, not their visual center. Use
-  // the actual geometry center so resize and rotation behave like object handles.
-  const pivot=item.kind==="shape"||item.kind==="zone"
-    ?{x:(bounds.left+bounds.right)/2,y:(bounds.top+bounds.bottom)/2}
-    :{x:item.x,y:item.y};
-  let farthest=outline[0]??pivot,maxDistance=0;
-  for(const point of outline){const distance=Math.hypot(point.x-pivot.x,point.y-pivot.y);if(distance>maxDistance){maxDistance=distance;farthest=point;}}
-  const radius=Math.max(maxDistance,.035*(item.size??1));
-  // Keep the resize hit area outside the selected object's visible outline.
-  // A large transparent SVG stroke centered on the outline otherwise intercepts
-  // ordinary clicks on compact markers and text objects.
-  const radialLength=Math.max(maxDistance,.001);
-  const resizeGap=.04;
-  const resizePoint=maxDistance>.004
-    ?{x:clamp(farthest.x+(farthest.x-pivot.x)/radialLength*resizeGap,0,1),y:clamp(farthest.y+(farthest.y-pivot.y)/radialLength*resizeGap,0,1)}
-    :{x:clamp(pivot.x+radius*.72+resizeGap,0,1),y:clamp(pivot.y+radius*.72+resizeGap,0,1)};
-  const direction=Math.atan2(resizePoint.y-pivot.y,resizePoint.x-pivot.x)-Math.PI/2;
-  const rotatePoint={x:clamp(pivot.x+(radius+.045)*Math.cos(direction),0,1),y:clamp(pivot.y+(radius+.045)*Math.sin(direction),0,1)};
+const annotationStageBounds=(item:Annotation,stage:HTMLElement|null)=>{
+  const fallback=annotationBounds(item);
+  const stageRect=stage?.getBoundingClientRect();
+  if(!stage||!stageRect||stageRect.width<=0||stageRect.height<=0)return fallback;
+  const node=Array.from(stage.querySelectorAll<HTMLElement|SVGGElement>("[data-strat-annotation-id]"))
+    .find(element=>element.getAttribute("data-strat-annotation-id")===item.id);
+  const rect=node?.getBoundingClientRect();
+  if(!rect||rect.width<=0||rect.height<=0)return fallback;
+  return{
+    left:clamp((rect.left-stageRect.left)/stageRect.width,0,1),
+    top:clamp((rect.top-stageRect.top)/stageRect.height,0,1),
+    right:clamp((rect.right-stageRect.left)/stageRect.width,0,1),
+    bottom:clamp((rect.bottom-stageRect.top)/stageRect.height,0,1),
+  };
+};
+const annotationTransformHandlePoints=(item:Annotation,stage:HTMLElement|null)=>{
+  // Use the rendered bounds when available: text length, image aspect ratio,
+  // existing rotation and zoom all affect the true hit area.
+  const bounds=annotationStageBounds(item,stage);
+  const pivot={x:(bounds.left+bounds.right)/2,y:(bounds.top+bounds.bottom)/2};
+  const resizeGap=.035,rotateGap=.065;
+  const resizePoint={x:clamp(bounds.right+resizeGap,0,1),y:clamp(bounds.bottom+resizeGap,0,1)};
+  const rotatePoint={x:pivot.x,y:clamp(bounds.top-rotateGap,0,1)};
   return{pivot,resizePoint,rotatePoint};
 };
 const annotationIntersectsSelection=(item:Annotation,selection:{x:number;y:number}[])=>{
@@ -774,8 +777,8 @@ export default function StratMeet({ teamId, userId, members, canEdit, isOwner, a
   const selectedTransformHandles=tool==="select"&&canEditCanvas&&selectedTransformItems.length>0&&
     selectedTransformItems.length===selectedIds.length&&selectedTransformItems.every(canTransformAnnotation)
     ?(()=>{
-      if(selectedTransformItems.length===1)return{...annotationTransformHandlePoints(selectedTransformItems[0]),canResize:true};
-      const bounds=selectedTransformItems.map(annotationBounds);
+      if(selectedTransformItems.length===1)return{...annotationTransformHandlePoints(selectedTransformItems[0],stageRef.current),canResize:true};
+      const bounds=selectedTransformItems.map(item=>annotationStageBounds(item,stageRef.current));
       const left=Math.min(...bounds.map(item=>item.left)),right=Math.max(...bounds.map(item=>item.right));
       const top=Math.min(...bounds.map(item=>item.top)),bottom=Math.max(...bounds.map(item=>item.bottom));
       const pivot={x:(left+right)/2,y:(top+bottom)/2};
@@ -2847,7 +2850,7 @@ export default function StratMeet({ teamId, userId, members, canEdit, isOwner, a
               }} onError={() => { setMapImageReady(false); setStatus("This map image could not be loaded. Saved annotations are being kept safely."); }}/>
               {mapImageReady && hydratedMapKey === draftKey(teamId, userId, map.id) && <div className="strat-annotation-layer">
                 <svg aria-label="Tactical routes and zones" viewBox="0 0 1000 1000" preserveAspectRatio="none" style={{position:"absolute",inset:0,width:"100%",height:"100%",overflow:"visible",pointerEvents:"none"}}><defs><marker id="strat-route-arrow" markerWidth="8" markerHeight="8" refX="6" refY="3" orient="auto-start-reverse"><path d="M0,0 L0,6 L7,3 z" fill="#72d8ee"/></marker></defs>
-                  {annotations.filter((item)=>item.visible!==false&&["route","draw","shape","zone"].includes(item.kind)).map((item)=><g key={item.id} className={[selectedIds.includes(item.id)||selectedId===item.id?"is-selected":"",item.kind==="zone"&&overlappingZoneIds.has(item.id)?"is-overlapping":""] .filter(Boolean).join(" ")} transform={item.rotation ? "rotate(" + item.rotation + " " + item.x*1000 + " " + item.y*1000 + ")" : undefined} style={{pointerEvents:"auto",cursor:item.locked?"not-allowed":"move"}} onPointerDown={(event)=>{if(event.pointerType==="mouse"&&(event.button!==0||spacePanRef.current))return;event.stopPropagation();if(tool==="eraser"){if(item.kind==="draw"&&!item.locked&&canEditCanvas){const bounds=stageRef.current?.getBoundingClientRect();if(bounds&&bounds.width>0&&bounds.height>0){eraserPointerRef.current=event.pointerId;eraserPointsRef.current=[{x:clamp((event.clientX-bounds.left)/bounds.width,0,1),y:clamp((event.clientY-bounds.top)/bounds.height,0,1)}];setSelectionLasso([...eraserPointsRef.current]);try{stageRef.current?.setPointerCapture(event.pointerId);}catch{}}}return;}if(tool!=="select")return;if(canEditCanvas&&!item.locked)event.currentTarget.setPointerCapture(event.pointerId);beginAnnotationDrag(item.id,event);}} onClick={(event)=>{if(event.detail===0){setSelectedId(item.id);setSelectedIds([item.id]);}}}>
+                  {annotations.filter((item)=>item.visible!==false&&["route","draw","shape","zone"].includes(item.kind)).map((item)=><g key={item.id} data-strat-annotation-id={item.id} className={[selectedIds.includes(item.id)||selectedId===item.id?"is-selected":"",item.kind==="zone"&&overlappingZoneIds.has(item.id)?"is-overlapping":""] .filter(Boolean).join(" ")} transform={item.rotation ? "rotate(" + item.rotation + " " + item.x*1000 + " " + item.y*1000 + ")" : undefined} style={{pointerEvents:"auto",cursor:item.locked?"not-allowed":"move"}} onPointerDown={(event)=>{if(event.pointerType==="mouse"&&(event.button!==0||spacePanRef.current))return;event.stopPropagation();if(tool==="eraser"){if(item.kind==="draw"&&!item.locked&&canEditCanvas){const bounds=stageRef.current?.getBoundingClientRect();if(bounds&&bounds.width>0&&bounds.height>0){eraserPointerRef.current=event.pointerId;eraserPointsRef.current=[{x:clamp((event.clientX-bounds.left)/bounds.width,0,1),y:clamp((event.clientY-bounds.top)/bounds.height,0,1)}];setSelectionLasso([...eraserPointsRef.current]);try{stageRef.current?.setPointerCapture(event.pointerId);}catch{}}}return;}if(tool!=="select")return;if(canEditCanvas&&!item.locked)event.currentTarget.setPointerCapture(event.pointerId);beginAnnotationDrag(item.id,event);}} onClick={(event)=>{if(event.detail===0){setSelectedId(item.id);setSelectedIds([item.id]);}}}>
                     {item.kind==="route" ? <>{(item.points??[]).slice(1).map((point,index)=>{const points=item.points??[],start=points[index],style=item.segmentStyles?.[index]??{},direction=style.direction??item.direction??(item.arrowhead===false?"none":"forward"),dash=style.dash??item.dash;const d="M "+(start.x*1000)+" "+(start.y*1000)+(item.variant==="orthogonal"?" L "+(point.x*1000)+" "+(start.y*1000)+" L "+(point.x*1000)+" "+(point.y*1000):item.variant==="curved"?" Q "+((start.x+point.x)*500)+" "+((start.y+point.y)*500-22)+" "+(point.x*1000)+" "+(point.y*1000):" L "+(point.x*1000)+" "+(point.y*1000));return <path key={"route-segment-"+index} d={d} fill="none" stroke={style.color??item.color??"#72d8ee"} strokeWidth={style.width??item.width??3} strokeOpacity={style.opacity??item.opacity??1} strokeLinecap="round" strokeLinejoin="round" strokeDasharray={dash==="dashed"?"12 8":dash==="dotted"?"2 8":dash==="dash-dot"?"12 6 2 6":undefined} markerStart={direction==="reverse"||direction==="both"?"url(#strat-route-arrow)":undefined} markerEnd={direction==="forward"||direction==="both"?"url(#strat-route-arrow)":undefined}/>;})}
                     {item.kind==="route"&&tool==="select"&&selectedId===item.id&&!item.locked&&canEditCanvas&&(item.points??[]).map((point,index)=><g key={"route-wp-"+index}><circle className="strat-route-waypoint-hit" cx={point.x*1000} cy={point.y*1000} r={9} fill="transparent" stroke="transparent" strokeWidth={44} vectorEffect="non-scaling-stroke" pointerEvents="stroke" onPointerDown={event=>{if((event.pointerType==="mouse"&&(event.button!==0||spacePanRef.current))||tool!=="select"||!canEditCanvas||item.locked)return;event.stopPropagation();event.preventDefault();setBoardGestureActive(true);vertexDragRef.current={pointerId:event.pointerId,objectId:item.id,vertexIndex:index,before:annotationsRef.current,moved:false};try{event.currentTarget.setPointerCapture(event.pointerId);}catch{}}}/><circle className="strat-route-waypoint" cx={point.x*1000} cy={point.y*1000} r={9} pointerEvents="none"/></g>)}</> : item.kind==="draw" ? <path d={(()=>{const pts=item.points??[];if(!pts.length)return "";const first=pts[0];let d="M "+(first.x*1000)+" "+(first.y*1000);for(let i=1;i<pts.length;i++){const a=pts[i-1],b=pts[i];if(item.variant==="orthogonal")d+=" L "+(b.x*1000)+" "+(a.y*1000)+" L "+(b.x*1000)+" "+(b.y*1000);else if(item.variant==="curved")d+=" Q "+((a.x+b.x)*500)+" "+((a.y+b.y)*500-22)+" "+(b.x*1000)+" "+(b.y*1000);else d+=" L "+(b.x*1000)+" "+(b.y*1000);}return d;})()} fill="none" stroke={item.color??"#72d8ee"} strokeWidth={item.width??3} strokeOpacity={item.opacity??1} strokeLinecap="round" strokeLinejoin="round" strokeDasharray={item.dash==="dashed"?"12 8":item.dash==="dotted"?"2 8":item.dash==="dash-dot"?"12 6 2 6":undefined}/> :
                     item.shape==="rectangle"||item.shape==="rounded-rectangle" ? <rect x={Math.min(item.points?.[0]?.x??item.x,item.points?.[1]?.x??item.x)*1000} y={Math.min(item.points?.[0]?.y??item.y,item.points?.[1]?.y??item.y)*1000} width={Math.abs((item.points?.[1]?.x??item.x)-(item.points?.[0]?.x??item.x))*1000} height={Math.abs((item.points?.[1]?.y??item.y)-(item.points?.[0]?.y??item.y))*1000} rx={item.shape==="rounded-rectangle"?12:0} fill={item.fill??"#72d8ee"} fillOpacity={item.opacity??.2} stroke={item.color??"#72d8ee"} strokeWidth={item.width??3}/> :
@@ -2861,6 +2864,7 @@ export default function StratMeet({ teamId, userId, members, canEdit, isOwner, a
                   <button
                     type="button"
                     key={item.id}
+                    data-strat-annotation-id={item.id}
                     className={`strat-annotation strat-annotation-${item.kind} ${item.kind === "pin" ? "pin-" + (item.pinType ?? "PLAN").toLowerCase() : ""} ${selectedIds.includes(item.id) || selectedId === item.id ? "is-selected" : ""}`}
                     style={{ left: `${item.x * 100}%`, top: `${item.y * 100}%`, transform: `translate(-50%, -50%) rotate(${item.rotation ?? 0}deg) scale(${(item.size??1) / zoom})` }}
                     aria-label={item.kind === "player" ? "Player " + item.label : item.kind === "pin" ? (item.pinType ?? "PLAN") + " marker" : item.label}
