@@ -307,6 +307,8 @@ export default function StratMeet({ teamId, userId, members, canEdit, isOwner, a
   const [exportLayout,setExportLayout]=useState<"smart"|"overview"|"current">("smart");
   const [exportCompressed,setExportCompressed]=useState(false);
   const [exportProgress,setExportProgress]=useState<{percent:number;stage:string;status:"processing"|"complete"|"error"|"cancelled";message?:string}|null>(null);
+  const [exportReadyInfo,setExportReadyInfo]=useState<{file:File;filename:string;format:string;pages:number;previewUrl:string;exportId:string;generation?:number;sequence?:number}|null>(null);
+  const [exportHandoffBusy,setExportHandoffBusy]=useState(false);
   const [exportPreviewOpen,setExportPreviewOpen]=useState(false);
   const [exportPreviewCanvases,setExportPreviewCanvases]=useState<HTMLCanvasElement[]>([]);
   const [exportPreviewUrl,setExportPreviewUrl]=useState<string|null>(null);
@@ -317,11 +319,12 @@ export default function StratMeet({ teamId, userId, members, canEdit, isOwner, a
   const [exportRetryConfig,setExportRetryConfig]=useState<{compressed:boolean;format:"pdf"|"png-pages"|"complete-image";layout:"smart"|"overview"|"current";previewOnly:boolean}>({compressed:false,format:"pdf",layout:"smart",previewOnly:false});
   const exportDialogRef=useRef<HTMLElement|null>(null);
   const exportPreviewUrlRef=useRef<string|null>(null);
+  const exportReadyPreviewUrlRef=useRef<string|null>(null);
   const exportPreviewLoadingRef=useRef(false);
   const exportPreviewRequestIdRef=useRef(0);
   const exportBusyRef=useRef(false);
   const exportAbortControllerRef=useRef<AbortController|null>(null);
-  useEffect(()=>()=>{exportPreviewRequestIdRef.current++;if(exportPreviewUrlRef.current)URL.revokeObjectURL(exportPreviewUrlRef.current);},[]);
+  useEffect(()=>()=>{exportPreviewRequestIdRef.current++;if(exportPreviewUrlRef.current)URL.revokeObjectURL(exportPreviewUrlRef.current);if(exportReadyPreviewUrlRef.current)URL.revokeObjectURL(exportReadyPreviewUrlRef.current);},[]);
   useEffect(()=>{
     const dialog=exportDialogRef.current;
     if(!dialog)return;
@@ -1534,6 +1537,8 @@ export default function StratMeet({ teamId, userId, members, canEdit, isOwner, a
     if(previewOnly)setExportStudioNotice(null);
     const useCompressed=requestedFormat!=="pdf"&&preferCompressed;
     try {
+    if(exportReadyPreviewUrlRef.current){URL.revokeObjectURL(exportReadyPreviewUrlRef.current);exportReadyPreviewUrlRef.current=null;}
+    setExportReadyInfo(null);
     // Capture every user-visible input before the first asynchronous handoff.
     const source=imageRef.current;
     const snapshotAnnotations=JSON.parse(JSON.stringify(annotations)) as Annotation[];
@@ -1871,29 +1876,24 @@ export default function StratMeet({ teamId, userId, members, canEdit, isOwner, a
     const mimeType=requestedFormat==="pdf"?"application/pdf":requestedFormat==="png-pages"?"application/zip":"image/png";
     assertExportActive();
     const file=new File([outputBlob],outputFilename,{type:mimeType});
-    updateProgress("Preparing your file…",98);
-    if(navigator.share&&navigator.canShare?.({files:[file]})){
-      try{
-        await navigator.share({files:[file],title:"Strat Meet · "+map.name});
-        if(registeredExport){setPendingExport({id:exportId,generation:registeredExport.generation,sequence:registeredExport.sequence,filename:file.name,handoffCompleted:true});setExportSaveConfirmed(false);}
-        setStatus("Export handoff completed. Check the selected destination; the app cannot independently verify Gallery storage.");
-        updateProgress("Export complete",100,"complete");
-        return;
-      }catch(error){
-        if(error instanceof Error&&error.name==="AbortError"){
-          setStatus("Share cancelled. The board is unchanged; export again when ready.");
-          updateProgress("Export cancelled",0,"cancelled","No file was saved. Your board remains unchanged.");
-          return;
-        }
-      }
-    }
-    const url=URL.createObjectURL(outputBlob);
-    const link=document.createElement("a");
-    link.href=url;link.download=outputFilename;link.click();
-    window.setTimeout(()=>URL.revokeObjectURL(url),1000);
-    if(registeredExport){setPendingExport({id:exportId,generation:registeredExport.generation,sequence:registeredExport.sequence,filename:file.name,handoffCompleted:true});setExportSaveConfirmed(false);}
-    setStatus(outputFilename+" download handoff started. Check Downloads; Gallery saving is not confirmed.");
-    updateProgress("Export complete",100,"complete");
+    updateProgress("Preparing final preview…",96);
+    const readyCanvas=requestedFormat==="complete-image"?(completeImage??overviewPage):pdfPages[0];
+    const readyPreviewBlob=await new Promise<Blob|null>((resolve,reject)=>{try{readyCanvas.toBlob(resolve,"image/png");}catch(error){reject(error);}});
+    assertExportActive();
+    if(!readyPreviewBlob||readyPreviewBlob.size<=0||readyPreviewBlob.type!=="image/png")throw new Error("The final export preview could not be prepared.");
+    const readyBitmap=await createImageBitmap(readyPreviewBlob);
+    const readyPreviewValid=readyBitmap.width===readyCanvas.width&&readyBitmap.height===readyCanvas.height;readyBitmap.close();
+    if(!readyPreviewValid)throw new Error("The final export preview failed validation.");
+    const readyPreviewUrl=URL.createObjectURL(readyPreviewBlob);
+    exportReadyPreviewUrlRef.current=readyPreviewUrl;
+    setExportReadyInfo({
+      file,filename:outputFilename,
+      format:requestedFormat==="pdf"?"PDF":requestedFormat==="png-pages"?"PNG Pages":"Complete Tactical Image",
+      pages:pdfPages.length,previewUrl:readyPreviewUrl,exportId,
+      generation:registeredExport?.generation,sequence:registeredExport?.sequence,
+    });
+    setStatus("Your tactical plan is ready. Save or share the validated export when you are ready.");
+    updateProgress("Export ready",100,"complete");
   } catch(error) {
     const cancelled=abortController.signal.aborted||(error instanceof Error&&error.name==="AbortError");
     if(cancelled){
@@ -1910,6 +1910,40 @@ export default function StratMeet({ teamId, userId, members, canEdit, isOwner, a
     exportBusyRef.current=false;
   }
   }, [annotations, map, imageAssetUrls, legendItems, liveMeetingActive, isOwner, pendingExport, exportCompressed, exportFormat, exportLayout, exportSplitRegionIds, exportMergeGroups]);
+  const saveOrShareTacticalExport=useCallback(async()=>{
+    const ready=exportReadyInfo;
+    if(!ready||exportHandoffBusy)return;
+    setExportHandoffBusy(true);
+    try{
+      let handedOff=false;
+      if(navigator.share&&navigator.canShare?.({files:[ready.file]})){
+        try{
+          await navigator.share({files:[ready.file],title:"Strat Meet · "+map.name});
+          handedOff=true;
+        }catch(error){
+          if(error instanceof Error&&error.name==="AbortError"){
+            setStatus("Sharing was cancelled. Your export is still ready.");
+            return;
+          }
+        }
+      }
+      if(!handedOff){
+        const url=URL.createObjectURL(ready.file);
+        const link=document.createElement("a");
+        link.href=url;link.download=ready.filename;link.click();
+        window.setTimeout(()=>URL.revokeObjectURL(url),1000);
+        handedOff=true;
+      }
+      if(ready.generation!==undefined&&ready.sequence!==undefined){
+        setPendingExport({id:ready.exportId,generation:ready.generation,sequence:ready.sequence,filename:ready.filename,handoffCompleted:true});
+        setExportSaveConfirmed(false);
+      }
+      setStatus(handedOff?"Export handoff started. Check Downloads or the selected share destination; device Gallery storage is not independently verified.":"Export is ready.");
+    }catch(error){
+      setStatus(error instanceof Error?error.message:"The export could not be handed off. It remains available to retry.");
+    }finally{setExportHandoffBusy(false);}
+  },[exportReadyInfo,exportHandoffBusy,map]);
+
   useEffect(() => {
     if (!playerLabelVisibleId) return;
     const timer = window.setTimeout(() => setPlayerLabelVisibleId(null), 1500);
@@ -2793,11 +2827,11 @@ export default function StratMeet({ teamId, userId, members, canEdit, isOwner, a
       )}
       {exportProgress&&<div className="strat-export-studio-backdrop" role="presentation"><section ref={exportDialogRef} tabIndex={-1} className="strat-export-progress" role="dialog" aria-modal="true" aria-busy={exportProgress.status==="processing"} aria-labelledby="strat-export-progress-title">
         <span className="strat-export-kicker">STRAT MEET · EXPORT</span><h3 id="strat-export-progress-title">{exportProgress.status==="complete"?"Your export is ready":exportProgress.status==="cancelled"?"Export cancelled":exportProgress.status==="error"?"Export needs attention":"Preparing your tactical plan"}</h3>
-        <div className="strat-export-progress-value">{exportProgress.status==="error"?"—":exportProgress.percent+"%"}</div>
+        <div className="strat-export-progress-value">{exportProgress.status==="error"||exportProgress.status==="cancelled"?"—":exportProgress.percent+"%"}</div>
         <div className="strat-export-progress-track" role="progressbar" aria-label="Export progress" aria-valuemin={0} aria-valuemax={100} aria-valuenow={exportProgress.percent} aria-valuetext={exportProgress.stage}><span style={{width:exportProgress.percent+"%"}}/></div>
         <div className="strat-export-progress-stage" aria-live="polite"><i className={exportProgress.status==="processing"?"is-active":exportProgress.status==="complete"?"is-complete":"is-error"}/><span key={exportProgress.stage}>{exportProgress.stage}</span></div>
         {exportProgress.status==="error"&&exportProgress.message&&<p className="strat-export-progress-note">{exportProgress.message}</p>}
-        {exportProgress.status==="complete"?<button type="button" className="strat-export-start" onClick={()=>{setExportProgress(null);setExportStudioOpen(false);}}>Done</button>:exportProgress.status==="cancelled"?<button type="button" className="strat-export-start" onClick={()=>{setExportProgress(null);setExportStudioOpen(true);}}>Back to Studio</button>:exportProgress.status==="error"?<div className="strat-export-progress-actions"><button type="button" onClick={()=>{setExportProgress(null);setExportStudioOpen(true);}}>Back to settings</button><button type="button" className="strat-export-start" onClick={()=>void runTacticalExport(exportRetryConfig.compressed,exportRetryConfig.format,exportRetryConfig.layout,exportRetryConfig.previewOnly)}>{exportRetryConfig.previewOnly?"Retry Preview":"Retry Export"}</button></div>:<><p className="strat-export-progress-note">Your board stays unchanged while this export is prepared.</p><button type="button" className="strat-export-cancel" onClick={()=>exportAbortControllerRef.current?.abort()}>Cancel Export</button></>}
+        {exportProgress.status==="complete"&&exportReadyInfo?<><div className="strat-export-ready-preview"><img src={exportReadyInfo.previewUrl} alt="First page of the completed tactical export"/></div><div className="strat-export-ready-meta"><strong>{exportReadyInfo.filename}</strong><span>{exportReadyInfo.format} · {exportReadyInfo.pages} {exportReadyInfo.pages===1?"page":"pages"} · {exportReadyInfo.file.size<1024*1024?(exportReadyInfo.file.size/1024).toFixed(0)+" KB":(exportReadyInfo.file.size/(1024*1024)).toFixed(2)+" MB"}</span></div><button type="button" className="strat-export-start" disabled={exportHandoffBusy} onClick={()=>void saveOrShareTacticalExport()}>{exportHandoffBusy?"Preparing…":"Save / Share Export"}</button><button type="button" className="strat-export-cancel" onClick={()=>{if(exportReadyPreviewUrlRef.current)URL.revokeObjectURL(exportReadyPreviewUrlRef.current);exportReadyPreviewUrlRef.current=null;setExportReadyInfo(null);setExportProgress(null);setExportStudioOpen(false);}}>Done</button></>:exportProgress.status==="complete"?<button type="button" className="strat-export-start" onClick={()=>{setExportProgress(null);setExportStudioOpen(false);}}>Done</button>:exportProgress.status==="cancelled"?<button type="button" className="strat-export-start" onClick={()=>{setExportProgress(null);setExportStudioOpen(true);}}>Back to Studio</button>:exportProgress.status==="error"?<div className="strat-export-progress-actions"><button type="button" onClick={()=>{setExportProgress(null);setExportStudioOpen(true);}}>Back to settings</button><button type="button" className="strat-export-start" onClick={()=>void runTacticalExport(exportRetryConfig.compressed,exportRetryConfig.format,exportRetryConfig.layout,exportRetryConfig.previewOnly)}>{exportRetryConfig.previewOnly?"Retry Preview":"Retry Export"}</button></div>:<><p className="strat-export-progress-note">Your board stays unchanged while this export is prepared.</p><button type="button" className="strat-export-cancel" onClick={()=>exportAbortControllerRef.current?.abort()}>Cancel Export</button></>}
       </section></div>}
       {(exportStudioOpen&&!exportProgress)&&<div className="strat-export-studio-backdrop" role="presentation" onMouseDown={event=>{if(event.target===event.currentTarget)setExportStudioOpen(false);}}><section ref={exportDialogRef} tabIndex={-1} className="strat-export-studio" role="dialog" aria-modal="true" aria-labelledby="strat-export-title">
         <header className="strat-export-studio-header"><div><span className="strat-export-kicker">STRAT MEET · EXPORT STUDIO</span><h3 id="strat-export-title">Export Tactical Plan</h3><p>{map.name} · Full map and tactical planning</p></div><button type="button" className="strat-export-close" aria-label="Close export studio" onClick={()=>setExportStudioOpen(false)}><svg className="strat-action-glyph" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M18 6 6 18M6 6l12 12"/></svg></button></header>
