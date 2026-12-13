@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { buildStratMeetExportManifest, detectStratMeetExportRegions, registerStratMeetExportLayer, getStratMeetExportLayerSnapshots, createStratMeetPdfBlob } from "../src/lib/strat-meet/export.ts";
+import { buildStratMeetExportManifest, detectStratMeetExportRegions, registerStratMeetExportLayer, getStratMeetExportLayerSnapshots, inspectStratMeetExportLayers, getStratMeetExportViewport, validateStratMeetExportSnapshot, createStratMeetPdfBlob } from "../src/lib/strat-meet/export.ts";
 
 const marker=(id,x,y,layer="Objects",groupId)=>({id,kind:"marker",x,y,label:id,layer,groupId});
 
@@ -131,4 +131,46 @@ test("export UI keeps one live progress line and responsive platform layouts",as
   assert.match(css,/@media\(max-width:700px\)/);
   assert.match(css,/@media\(max-width:380px\)/);
   assert.match(css,/@media \(prefers-reduced-motion: reduce\)/);
+});
+
+
+test("explicitly named nearby tactical regions remain separate even when their geometry overlaps",()=>{
+  const regions=detectStratMeetExportRegions([
+    {...marker("observatory-plan",.3,.3),regionLabel:"Observatory"},
+    {...marker("peak-plan",.31,.3),regionLabel:"Peak"},
+  ]);
+  assert.equal(regions.length,2);
+  assert.deepEqual(regions.map(region=>region.label).sort(),["Observatory","Peak"]);
+});
+
+test("visible registered features without a renderer are reported as export blockers",()=>{
+  const unregister=registerStratMeetExportLayer({
+    id:"unsupported-visible",label:"Unsupported Visible Feature",
+    getSnapshot:()=>({implemented:true,visible:true,objects:[marker("unsupported-1",.4,.4)],render:undefined})
+  });
+  try{
+    const result=inspectStratMeetExportLayers();
+    assert.equal(result.layers.some(layer=>layer.id==="unsupported-visible"),false);
+    assert.ok(result.issues.some(issue=>issue.id==="unsupported-visible"));
+  }finally{unregister();}
+});
+
+test("current-view crop is normalized to the actual map/viewport intersection",()=>{
+  const crop=getStratMeetExportViewport(
+    {left:100,top:100,right:1100,bottom:900,width:1000,height:800},
+    {left:200,top:150,right:800,bottom:650,width:600,height:500}
+  );
+  assert.deepEqual(crop,{x:.1,y:.0625,width:.6,height:.625});
+});
+
+test("export validation rejects coordinates outside the selected map instead of silently clipping them",()=>{
+  const issues=validateStratMeetExportSnapshot([{...marker("outside",1.1,.5)}],[]);
+  assert.ok(issues.some(issue=>issue.code==="invalid-map-coordinate"&&issue.objectId==="outside"));
+});
+
+test("regional validation rejects a detail crop with missing object references",()=>{
+  const issues=validateStratMeetExportSnapshot([marker("known",.4,.4)],[{
+    id:"region-1",label:"Test",objectIds:["missing"],bounds:{left:.2,top:.2,right:.6,bottom:.6}
+  }]);
+  assert.ok(issues.some(issue=>issue.code==="missing-region-object"&&issue.objectId==="missing"));
 });
