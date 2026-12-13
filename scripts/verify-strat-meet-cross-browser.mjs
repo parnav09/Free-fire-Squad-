@@ -169,6 +169,7 @@ for (const [name, engine] of engines) {
     const middleEnd={x:point.x+(middleDiagnostics.x?Math.sign(middleDiagnostics.x)*28:0),y:point.y+(middleDiagnostics.y?Math.sign(middleDiagnostics.y)*18:0)};
     await page.mouse.move(middleEnd.x,middleEnd.y,{steps:3});
     await page.mouse.up({ button: "middle" });
+    await page.waitForFunction(previous=>document.querySelector(".strat-map-stage")?.getAttribute("style")!==previous,zoomed,{timeout:3000});
     const middleCamera=await camera();
     const middleTrace=await page.evaluate(()=>window.__stratMeetMiddleButtonTrace);
     assert.notEqual(middleCamera, zoomed, name + ": middle-button drag must pan at enlarged zoom. Delta: "+JSON.stringify(middlePanDelta)+" point: "+JSON.stringify(point)+" end: "+JSON.stringify(middlePanEnd)+" before: "+JSON.stringify(zoomed)+" after: "+JSON.stringify(middleCamera)+" Trace: "+JSON.stringify(middleTrace));
