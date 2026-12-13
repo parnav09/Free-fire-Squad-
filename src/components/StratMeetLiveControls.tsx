@@ -26,7 +26,7 @@ type Props = {
   onRegisterSharedFocusPublisher:(publish:((region:{x:number;y:number;width:number;height:number})=>void)|null)=>void;
   onRegisterAssetUploader:(upload:((file:File,signal?:AbortSignal)=>Promise<{asset_path:string;signed_url:string;cleanup?:()=>Promise<void>}>)|null)=>void;
   onRegisterHistoryActions: (actions:{undo:()=>void;redo:()=>void}|null)=>void;
-  onRegisterClearBoard: (clear:((action:{type:"register";exportId:string}|{type:"confirm-and-clear";exportId:string;expectedGeneration:number})=>Promise<number|void>)|null)=>void;
+  onRegisterClearBoard: (clear:((action:{type:"register";exportId:string}|{type:"confirm-and-clear";exportId:string;expectedGeneration:number;expectedOperationSequence:number})=>Promise<{generation:number;sequence:number}|void>)|null)=>void;
   getNormalizedViewport:()=>{x:number;y:number;width:number;height:number}|null;
   onFollowFocus:(region:{x:number;y:number;width:number;height:number}|null,intent?:"gesture"|"settled-camera")=>void;
   onOpenMap: (mapId: string) => void;
