@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { buildStratMeetExportManifest, detectStratMeetExportRegions, registerStratMeetExportLayer, getStratMeetExportLayerSnapshots, inspectStratMeetExportLayers, getStratMeetExportViewport, validateStratMeetExportSnapshot, splitStratMeetExportRegion, combineStratMeetExportRegions, createStratMeetExportDetailViews, attachCrossRegionTacticalContext, createStratMeetPngPagesZip, createStratMeetPdfBlob } from "../src/lib/strat-meet/export.ts";
+import { buildStratMeetExportManifest, detectStratMeetExportRegions, registerStratMeetExportLayer, getStratMeetExportLayerSnapshots, inspectStratMeetExportLayers, getStratMeetExportViewport, validateStratMeetExportSnapshot, splitStratMeetExportRegion, combineStratMeetExportRegions, canCombineStratMeetExportRegions, createStratMeetExportDetailViews, attachCrossRegionTacticalContext, createStratMeetPngPagesZip, createStratMeetPdfBlob } from "../src/lib/strat-meet/export.ts";
 
 const marker=(id,x,y,layer="Objects",groupId)=>({id,kind:"marker",x,y,label:id,layer,groupId});
 
@@ -280,4 +280,14 @@ test("registered map features are scoped to the selected map",()=>{
     assert.equal(inspectStratMeetExportLayers("bermuda").layers.some(layer=>layer.id==="bermuda-only"),true);
     assert.equal(inspectStratMeetExportLayers("purgatory").layers.some(layer=>layer.id==="bermuda-only"),false);
   }finally{unregister();}
+});
+
+
+test("manual combine is blocked when distant regions would make details unreadable",()=>{
+  const regions=[
+    {id:"north",label:"North",objectIds:["a"],bounds:{left:.05,top:.05,right:.2,bottom:.2}},
+    {id:"south",label:"South",objectIds:["b"],bounds:{left:.78,top:.78,right:.94,bottom:.94}},
+  ];
+  assert.equal(canCombineStratMeetExportRegions(regions),false);
+  assert.throws(()=>combineStratMeetExportRegions(regions),/too far apart/);
 });
