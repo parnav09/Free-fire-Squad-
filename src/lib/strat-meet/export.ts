@@ -350,3 +350,33 @@ export async function createStratMeetPngPagesZip(pages:HTMLCanvasElement[],onPag
   parts.push(end);
   return new Blob(parts,{type:"application/zip"});
 }
+
+
+export type StratMeetExportValidationIssue={code:string;objectId?:string;regionId?:string;message:string};
+export function validateStratMeetExportSnapshot(objects:ExportObject[],regions:TacticalExportRegion[]):StratMeetExportValidationIssue[] {
+  const issues:StratMeetExportValidationIssue[]=[];
+  const ids=new Set<string>();
+  for(const item of objects){
+    if(!item.id||ids.has(item.id)){issues.push({code:"duplicate-object-id",objectId:item.id,message:"A tactical object has a missing or duplicate identity."});continue;}
+    ids.add(item.id);
+    const points=[{x:item.x,y:item.y},...(item.points??[])];
+    if(points.some(point=>!Number.isFinite(point.x)||!Number.isFinite(point.y)||point.x<0||point.x>1||point.y<0||point.y>1)){
+      issues.push({code:"invalid-map-coordinate",objectId:item.id,message:"A tactical object contains coordinates outside the selected map."});
+      continue;
+    }
+    if((item.kind==="route"||item.kind==="draw")&&(item.points?.length??0)<2){
+      issues.push({code:"incomplete-path",objectId:item.id,message:"A route or drawing is missing part of its path."});
+    }
+  }
+  const regionIds=new Set<string>();
+  for(const region of regions){
+    if(!region.id||regionIds.has(region.id)){issues.push({code:"duplicate-region-id",regionId:region.id,message:"A regional detail has a duplicate identity."});continue;}
+    regionIds.add(region.id);
+    const b=region.bounds;
+    if(![b.left,b.top,b.right,b.bottom].every(Number.isFinite)||b.left<0||b.top<0||b.right>1||b.bottom>1||b.right<=b.left||b.bottom<=b.top){
+      issues.push({code:"invalid-region-bounds",regionId:region.id,message:"A regional detail has invalid or clipped map boundaries."});
+    }
+    for(const id of region.objectIds)if(!ids.has(id))issues.push({code:"missing-region-object",regionId:region.id,objectId:id,message:"A regional detail references a tactical object missing from the export snapshot."});
+  }
+  return issues;
+}
