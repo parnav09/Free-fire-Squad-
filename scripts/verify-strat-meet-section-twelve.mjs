@@ -55,7 +55,7 @@ test("Focus Marker and ephemeral cursor lifecycle covers two-page delivery, expi
   const ephemeral = await read("scripts/verify-strat-meet-ephemeral-multiclient.mjs");
   const focus = await read("src/lib/strat-meet/focus-marker.ts");
   for (const token of ["hasStratMeetFocusLongPressElapsed", "550", "expires_at", "two independent browser pages"]) has(focusBrowser, new RegExp(token, "i"), token + " Focus Marker acceptance is missing");
-  for (const token of ["Disconnect/presence departure", "Tool Presenter Access revoke", "Reconnect", "session teardown", "no durable operation rows"]) has(ephemeral, new RegExp(token, "i"), token + " ephemeral lifecycle acceptance is missing");
+  for (const token of ["Disconnect/presence departure", "Tool Presenter Access revoke", "Reconnect", "session teardown", "durable board-operation rows"]) has(ephemeral, new RegExp(token, "i"), token + " ephemeral lifecycle acceptance is missing");
   has(focus, /450/, "Android Focus Marker long-press threshold must remain explicitly tested");
 });
 
