@@ -201,3 +201,12 @@ test("dense adaptive regions can become multiple detail views without losing obj
   assert.ok(views.length>1);
   assert.deepEqual(views.flatMap(item=>item.objectIds).sort(),objects.map(item=>item.id).sort());
 });
+
+
+test("export validation detects overlapping tactical labels before composition",()=>{
+  const issues=validateStratMeetExportSnapshot([
+    {...marker("label-a",.4,.4),kind:"text",label:"Observatory entry"},
+    {...marker("label-b",.405,.405),kind:"text",label:"Hold position"},
+  ],[]);
+  assert.ok(issues.some(issue=>issue.code==="label-collision"));
+});
