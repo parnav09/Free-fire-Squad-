@@ -1038,12 +1038,14 @@ try {
   const freeTextPoint=await desktop.evaluate(()=>{
     const stage=Array.from(document.querySelectorAll(".strat-map-viewport .strat-map-stage")).find(node=>node.getClientRects().length>0);
     if(!stage)return null;
-    const rect=stage.getBoundingClientRect();
-    for(let y=.12;y<=.88;y+=.035)for(let x=.12;x<=.88;x+=.035){
+    const rect=stage.getBoundingClientRect(),free=[];
+    for(let y=.16;y<=.84;y+=.035)for(let x=.16;x<=.84;x+=.035){
       const clientX=rect.left+rect.width*x,clientY=rect.top+rect.height*y;
-      if(document.elementFromPoint(clientX,clientY)===stage)return{x:rect.width*x,y:rect.height*y};
+      if(document.elementFromPoint(clientX,clientY)===stage)free.push({x:rect.width*x,y:rect.height*y,normalizedX:x,normalizedY:y});
     }
-    return null;
+    free.sort((a,b)=>Math.hypot(a.normalizedX-.5,a.normalizedY-.5)-Math.hypot(b.normalizedX-.5,b.normalizedY-.5));
+    if(!free.length)return null;
+    return{x:free[0].x,y:free[0].y};
   });
   assert.ok(freeTextPoint,"Text transform fixture must find an unobstructed map point.");
   // Target the stage locator directly so Playwright performs its normal
