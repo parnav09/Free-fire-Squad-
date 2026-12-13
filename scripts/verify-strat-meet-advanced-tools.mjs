@@ -730,7 +730,7 @@ test("semantic tactical legend is collaborative, editable, visible on-board and 
  for(const label of ["Legend label","Legend color","Legend symbol","Show","Export","Add legend item","Reset default legend"])assert.ok(ui.includes(label),"Missing legend control: "+label);
  assert.match(ui,/className="strat-map-legend"/);
  assert.match(ui,/item\.visible&&item\.includeInExport/);
- assert.match(ui,/item\.visible===false\|\|item\.id===STRAT_MEET_LEGEND_META_ID/,"Hidden metadata must never be drawn as a text annotation in PNG exports.");
+ assert.match(ui,/snapshotAnnotations\.filter\(item=>item\.visible!==false&&item\.id!==STRAT_MEET_LEGEND_META_ID/,"Hidden metadata must never be drawn as a text annotation in PNG exports.");
  assert.match(ui,/context\.roundRect\(panelX,panelY,panelWidth,panelHeight/,"PNG export must render the configured semantic legend.");
  assert.match(css,/\.strat-map-legend/);
  assert.match(css,/\.strat-legend-manager/);
