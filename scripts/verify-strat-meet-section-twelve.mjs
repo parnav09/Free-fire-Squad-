@@ -28,7 +28,7 @@ test("multi-user acceptance retains server-authoritative Owner, IGL and granted-
   const db = await read("scripts/verify-strat-meet-operation-multiclient-db.mjs");
   const ops = await read("scripts/verify-strat-meet-operations.mjs");
   const tools = await read("scripts/verify-strat-meet-advanced-tools.mjs");
-  for (const token of ["owner", "igl", "grant", "revoke", "unauthorized"]) has((db + ops + tools), new RegExp(token, "i"), token + " authorization scenario must be covered");
+  for (const token of ["owner", "igl", "grant", "revoke", "Non-controller"]) has((db + ops + tools), new RegExp(token, "i"), token + " authorization scenario must be covered");
   has(db, /strat_meet/, "database-backed multi-client acceptance must exercise Strat Meet RPCs");
 });
 
@@ -42,7 +42,8 @@ test("multi-client operation recovery exercises conflicts, duplicate delivery, g
 test("camera and focus acceptance protects independent framing, pause/resume and monotonic previews", async () => {
   const camera = await read("scripts/verify-strat-meet-section-five.mjs");
   const component = await read("src/components/StratMeet.tsx");
-  for (const token of ["aspect ratios", "monotonic", "pause", "Resume Follow Focus", "stale"]) has(camera, new RegExp(token, "i"), token + " viewport scenario is missing");
+  for (const token of ["const sizes", "monotonically", "pause", "stale"]) has(camera, new RegExp(token, "i"), token + " viewport scenario is missing");
+  has(component, /aria-label="Resume Follow Focus"/, "accessible Resume Follow Focus must remain available");
   has(component, /applySharedFocus/, "shared camera receiver must be connected to the live canvas");
 });
 
@@ -50,7 +51,7 @@ test("desktop gesture acceptance covers pointer ownership, wheel, pinch, cancell
   const gestures = await read("scripts/verify-strat-meet-section-six.mjs");
   const advanced = await read("scripts/verify-strat-meet-advanced-tools.mjs");
   for (const token of ["pointer", "pinch", "wheel", "cursor", "cameraPanActive"]) has(gestures, new RegExp(token, "i"), token + " gesture regression is missing");
-  for (const token of ["context menu", "pointer-capture", "map resize", "tool, map and permission transitions"]) has(advanced, new RegExp(token, "i"), token + " interaction regression is missing");
+  for (const token of ["context menu", "pointer capture", "map resize", "tool, map and permission transitions"]) has(advanced, new RegExp(token, "i"), token + " interaction regression is missing");
 });
 
 test("offline queue and Clear generation safety remain protected by deterministic fault injection", async () => {
@@ -63,8 +64,8 @@ test("offline queue and Clear generation safety remain protected by deterministi
 test("export and private asset lifecycle retain failure-safe handoff and cleanup protection", async () => {
   const exportTests = await read("scripts/verify-strat-meet-export.mjs");
   const tools = await read("scripts/verify-strat-meet-advanced-tools.mjs");
-  for (const token of ["PNG", "PDF", "failure", "manifest"]) has(exportTests, new RegExp(token, "i"), token + " export scenario is missing");
-  for (const token of ["private session-scoped", "history", "asset_path", "clear cleanup"]) has(tools, new RegExp(token, "i"), token + " private asset lifecycle is missing");
+  for (const token of ["PNG Pages", "application/pdf", "manifest", "invalid-map-coordinate"]) has(exportTests, new RegExp(token, "i"), token + " export scenario is missing");
+  for (const token of ["private session-scoped", "history", "asset_path", "board clear cleanup", "A board image could not be decoded for export"]) has(tools, new RegExp(token, "i"), token + " private asset/export recovery scenario is missing");
 });
 
 test("performance acceptance distinguishes synthetic benchmark results from real Supabase measurements", async () => {
