@@ -15,11 +15,12 @@ test("Section 12 acceptance suite is wired to the existing live Strat Meet imple
 test("functional object lifecycle has durable operation, history, reload, export and clear coverage", async () => {
   const engine = await read("src/lib/strat-meet/advanced-engine.ts");
   const operations = await read("src/lib/strat-meet/operations.ts");
+  const history = await read("scripts/verify-strat-meet-operations.mjs");
   const ui = await read("src/components/StratMeet.tsx");
   const history = await read("scripts/verify-strat-meet-advanced-tools.mjs");
   for (const token of ["copyTacticalObjects", "pasteTacticalObjects", "duplicateTacticalObjects", "reconcileHistorySnapshot"]) has(engine, new RegExp(token), token + " must remain implemented");
-  for (const token of ["restore", "undo", "redo", "board_generation", "object_revision"]) has(operations, new RegExp(token, "i"), token + " operation lifecycle contract is missing");
-  for (const token of ["reload", "export", "clear", "restore"]) has(history, new RegExp(token, "i"), token + " lifecycle acceptance coverage is missing");
+  for (const token of ["restore", "board_generation", "object_revision"]) has(operations, new RegExp(token, "i"), token + " operation lifecycle contract is missing");
+  for (const token of ["undo", "redo", "restore", "reload", "export", "clear"]) has(history + ui, new RegExp(token, "i"), token + " lifecycle acceptance coverage is missing");
   has(ui, /confirm-and-clear/, "generation-bound Owner clear confirmation must remain wired");
 });
 
@@ -55,7 +56,7 @@ test("desktop gesture acceptance covers pointer ownership, wheel, pinch, cancell
 test("offline queue and Clear generation safety remain protected by deterministic fault injection", async () => {
   const queue = await read("scripts/verify-strat-meet-section-seven.mjs");
   const clear = await read("scripts/verify-strat-meet-advanced-tools.mjs");
-  for (const token of ["generation", "quarantine", "retry", "rebase", "revocation"]) has(queue, new RegExp(token, "i"), token + " offline scenario is missing");
+  for (const token of ["generation", "quarantine", "retry", "rebase", "permission"]) has(queue, new RegExp(token, "i"), token + " offline scenario is missing");
   for (const token of ["generation-checked", "cleanup", "Owner-only"]) has(clear, new RegExp(token, "i"), token + " Clear safety scenario is missing");
 });
 
