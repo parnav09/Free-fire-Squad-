@@ -55,7 +55,7 @@ export type StratMeetBoardEvent = {
   event_id: string;
   actor_id: string;
   sequence_number: number;
-  event_type: "snapshot";
+  event_type: "snapshot" | "board-cleared";
   snapshot: unknown[];
   sent_at: string;
   camera?: { zoom: number; x: number; y: number };
@@ -464,6 +464,11 @@ export function createStratMeetChannel(
     const event = payload as StratMeetBoardEvent;
     if (event?.session_id === sessionId && event.event_type === "snapshot" && Number.isSafeInteger(event.sequence_number) && Array.isArray(event.snapshot)) onBoardEvent(event);
   });
+  channel.on("broadcast", { event: "board_cleared" }, ({ payload }) => {
+    const event = payload as StratMeetBoardEvent;
+    if (event?.session_id === sessionId && event.event_type === "board-cleared" &&
+      Number.isSafeInteger(event.sequence_number) && Array.isArray(event.snapshot) && event.snapshot.length === 0) onBoardEvent(event);
+  });
   if (onOperationEvent) channel.on("broadcast", { event: "board_operation" }, ({ payload }) => {
     const event = payload as StratMeetOperationEvent;
     const op = event?.operation;
@@ -511,6 +516,14 @@ export async function broadcastStratMeetBoard(
 ) {
   const status = await channel.send({ type: "broadcast", event: "board_snapshot", payload: event });
   if (status !== "ok") throw new Error("Live update could not be sent.");
+}
+
+export async function broadcastStratMeetBoardCleared(
+  channel: RealtimeChannel,
+  event: Omit<StratMeetBoardEvent, "event_type"> & { event_type: "board-cleared" },
+) {
+  const status = await channel.send({ type: "broadcast", event: "board_cleared", payload: event });
+  if (status !== "ok") throw new Error("Board-cleared event could not be sent.");
 }
 
 export async function broadcastStratMeetOperation(
