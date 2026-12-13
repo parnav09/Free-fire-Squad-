@@ -79,7 +79,7 @@ test("live board records input, server, remote, reconnect, replay and load metri
 });
 
 
-test("reproducible synthetic collaboration workload benchmarks", () => {
+test("reproducible synthetic collaboration workload benchmarks", async () => {
   const percentile=(values,fraction)=>{const sorted=[...values].sort((a,b)=>a-b);return sorted[Math.min(sorted.length-1,Math.ceil(sorted.length*fraction)-1)]??0;};
   const measure=(name,fn,iterations=30)=>{
     const samples=[];let result;
