@@ -127,7 +127,7 @@ export default function StratMeetLiveControls(props: Props) {
 
   const isPresenter=session?.current_presenter_id===userId;
   const isController=isOwner||userId===assignedIglId;
-  const clearSharedBoard=useCallback(async(action:{type:"register";exportId:string}|{type:"confirm-and-clear";exportId:string;expectedGeneration:number;expectedSequence:number}):Promise<{generation:number;sequence:number}|void>=>{
+  const clearSharedBoard=useCallback(async(action:{type:"register";exportId:string}|{type:"confirm-and-clear";exportId:string;expectedGeneration:number;expectedOperationSequence:number}):Promise<{generation:number;sequence:number}|void>=>{
     if(!supabase||!session||!isOwner)throw new Error("Only the Team Owner can manage the shared-board export and clear lifecycle.");
     if(connectionRef.current!=="online")throw new Error("Reconnect before confirming the shared-board export.");
     if(action.type==="register"){
@@ -138,14 +138,14 @@ export default function StratMeetLiveControls(props: Props) {
       });
       if(error)throw new Error(error.message);
       const registeredGeneration=Number((data as {board_generation?:number}|null)?.board_generation);
-      const registeredSequence=Number((data as {sequence_number?:number}|null)?.sequence_number);
+      const registeredSequence=Number((data as {operation_sequence_number?:number}|null)?.operation_sequence_number);
       if(!Number.isSafeInteger(registeredGeneration)||registeredGeneration!==expectedGeneration||!Number.isSafeInteger(registeredSequence)||registeredSequence<0)throw new Error("The export handoff was not registered against the current board state.");
       return {generation:registeredGeneration,sequence:registeredSequence};
     }
     if(action.expectedGeneration!==boardGenerationRef.current)throw new Error("The board generation changed after this PNG was exported. Export the latest board again before clearing.");
     if(pendingOperationsRef.current.length||operationSyncBusyRef.current)throw new Error("Wait for pending edits to sync before clearing the board.");
     const {data:clearResult,error:clearError}=await supabase.rpc("strat_meet_confirm_export_and_clear_board",{
-      p_session_id:session.id,p_map_id:session.map_id,p_expected_generation:action.expectedGeneration,p_expected_sequence:action.expectedSequence,p_export_id:action.exportId,
+      p_session_id:session.id,p_map_id:session.map_id,p_expected_generation:action.expectedGeneration,p_expected_operation_sequence:action.expectedOperationSequence,p_export_id:action.exportId,
     });
     if(clearError)throw new Error(clearError.message);
     if(!clearResult||typeof clearResult!=="object"||!("board_generation" in clearResult))throw new Error("The server did not acknowledge the generation-safe clear.");
