@@ -133,6 +133,7 @@ jobs:
       - name: Strat Meet lifecycle and Section 5/6/7 regression suites
         run: |
           npm run test:strat-meet-phase-two
+          npm run test:strat-meet-cloud-drafts
           npm run test:strat-meet-section-five
           npm run test:strat-meet-section-six
           npm run test:strat-meet-section-seven
