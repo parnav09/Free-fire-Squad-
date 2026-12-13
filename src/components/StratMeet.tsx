@@ -79,11 +79,9 @@ const getStratMeetMapLayoutCenter=(viewport:HTMLElement,stage:HTMLElement)=>{
     const view=viewport.getBoundingClientRect();
     return {x:view.left+viewport.clientLeft+viewport.clientWidth/2,y:view.top+viewport.clientTop+viewport.clientHeight/2};
   }
-  // A CSS transform's matrix translation includes the transform-origin
-  // compensation (origin * (1 - scale)), not just our camera offset. Remove
-  // that compensation before recovering the untransformed layout center.
-  // Subtracting matrix.e/f directly shifts the inferred center whenever zoom
-  // differs from 1, which makes cursor-anchored wheel zoom drift.
+  // getComputedStyle(transform) exposes the transform matrix without the
+  // separate CSS transform-origin translations. Recover the transformed
+  // layout-center displacement from the element center, not from the origin.
   const style=getComputedStyle(stage);
   const matrix=new DOMMatrixReadOnly(style.transform);
   const [originXRaw="50%",originYRaw="50%"]=style.transformOrigin.trim().split(/\s+/);
@@ -96,10 +94,12 @@ const getStratMeetMapLayoutCenter=(viewport:HTMLElement,stage:HTMLElement)=>{
     if(!Number.isFinite(parsed))return extent/2;
     return value.endsWith("%")?extent*parsed/100:parsed;
   };
-  const originX=resolveOrigin(originXRaw,stage.offsetWidth||bounds.width);
-  const originY=resolveOrigin(originYRaw,stage.offsetHeight||bounds.height);
-  const offsetX=matrix.e-originX*(1-matrix.a);
-  const offsetY=matrix.f-originY*(1-matrix.d);
+  const stageWidth=stage.offsetWidth||bounds.width/Math.max(Math.abs(matrix.a),Number.EPSILON);
+  const stageHeight=stage.offsetHeight||bounds.height/Math.max(Math.abs(matrix.d),Number.EPSILON);
+  const originX=resolveOrigin(originXRaw,stageWidth);
+  const originY=resolveOrigin(originYRaw,stageHeight);
+  const offsetX=matrix.e+(1-matrix.a)*(originX-stageWidth/2);
+  const offsetY=matrix.f+(1-matrix.d)*(originY-stageHeight/2);
   return {x:bounds.left+bounds.width/2-offsetX,y:bounds.top+bounds.height/2-offsetY};
 };
 const getStratMeetMapCenterDelta=(viewport:HTMLElement,stage:HTMLElement)=>{
