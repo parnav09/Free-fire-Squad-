@@ -178,10 +178,27 @@ export function duplicateTacticalObjects<T extends TacticalObject>(objects:reado
  for(const item of selected)if(item.groupId&&!groups.has(item.groupId))groups.set(item.groupId,createId());
  return selected.map(item=>({
    ...item,id:createId(),x:item.x+dx,y:item.y+dy,
-   points:item.points?.map(point=>({x:point.x+dx,y:point.y+dy})),
+   points:item.points?.map(point=>({...point,x:point.x+dx,y:point.y+dy})),
+   segmentStyles:item.segmentStyles?.map(style=>({...style})),
    label:item.label?item.label.slice(0,42)+" copy":item.label,
    groupId:item.groupId?groups.get(item.groupId):undefined,
  } as T));
+}
+
+/** Create an isolated in-app clipboard snapshot. Nested geometry and per-segment styles
+ * are copied so later edits to the source objects cannot mutate the clipboard. */
+export function copyTacticalObjects<T extends TacticalObject>(objects:readonly T[],ids:readonly string[]):T[] {
+ const selected=objects.filter(item=>ids.includes(item.id)&&!item.locked);
+ return selected.map(item=>({
+   ...item,
+   points:item.points?.map(point=>({...point})),
+   segmentStyles:item.segmentStyles?.map(style=>({...style})),
+ } as T));
+}
+/** Paste a clipboard snapshot with fresh object/group IDs and a bounded map-space offset. */
+export function pasteTacticalObjects<T extends TacticalObject>(clipboard:readonly T[],createId:()=>string,offset=.025):T[] {
+ if(!clipboard.length)return [];
+ return duplicateTacticalObjects(clipboard,clipboard.map(item=>item.id),createId,offset);
 }
 
 export type HistoryReconcileResult<T>={objects:T[];conflicts:string[];appliedIds:string[]};
