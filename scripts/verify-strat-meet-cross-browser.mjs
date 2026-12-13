@@ -206,12 +206,16 @@ for (const [name, engine] of engines) {
     await waitForTouchCameraChange(beforeTouchStart,"two-finger pinch did not update the camera.");
     const afterPinch=await camera();
     assert.notEqual(afterPinch,beforeTouchStart,name+": two-finger pinch must zoom the map.");
+    // Drain the scheduled pinch paint before testing pointer-membership rebasing.
+    await page.evaluate(()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve))));
     const beforeTouchPan=await camera();
     await dispatchTouch("pointermove",811,touchA.x+16,touchA.y+12);
     await dispatchTouch("pointermove",812,touchB.x+58,touchB.y+20);
     await waitForTouchCameraChange(beforeTouchPan,"two-finger translation did not update the camera.");
+    await page.evaluate(()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve))));
     const beforeThirdTouch=await camera();
     await dispatchTouch("pointerdown",813,point.x,point.y+80);
+    await page.evaluate(()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve))));
     assert.equal(await camera(),beforeThirdTouch,name+": a third finger must rebase without a camera jump.");
     await dispatchTouch("pointerup",811,touchA.x+16,touchA.y+12);
     const afterThreeToTwo=await camera();
@@ -221,10 +225,21 @@ for (const [name, engine] of engines) {
     await waitForTouchCameraChange(afterThreeToTwo,"remaining two touches did not retain pinch control.");
     const beforeTwoToOne=await camera();
     await dispatchTouch("pointerup",813,point.x+14,point.y+92);
+    await page.evaluate(()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve))));
     assert.equal(await camera(),beforeTwoToOne,name+": transitioning from two touches to one must not jump.");
     await dispatchTouch("pointermove",812,touchB.x+94,touchB.y+44);
     await waitForTouchCameraChange(beforeTwoToOne,"the surviving touch did not receive a fresh single-pointer pan baseline.");
     await dispatchTouch("pointerup",812,touchB.x+94,touchB.y+44);
+    await page.evaluate(()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve))));
+    // A fresh mouse pan immediately after pinch must not inherit retired touch state.
+    const beforePostPinchMousePan=await camera();
+    point=await center();
+    const postPinchPanEnd=await panPoint(point,22,14);
+    await page.mouse.move(point.x,point.y);
+    await page.mouse.down({button:"middle"});
+    await page.mouse.move(postPinchPanEnd.x,postPinchPanEnd.y,{steps:2});
+    await page.mouse.up({button:"middle"});
+    assert.notEqual(await camera(),beforePostPinchMousePan,name+": middle-button pan must work immediately after pinch ends.");
 
     // A cancelled touch must not keep pinch ownership, and the surviving finger
     // must receive a fresh one-finger pan baseline without inheriting old deltas.
