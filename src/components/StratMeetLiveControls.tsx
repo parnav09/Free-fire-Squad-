@@ -258,8 +258,8 @@ export default function StratMeetLiveControls(props: Props) {
     const event:StratMeetEphemeralEvent={
       session_id:session.id,event_id:crypto.randomUUID(),actor_id:userId,user_id:userId,
       display_name:displayName,player_number:member?.player_number??null,
-      event_type:draft.event_type,intent:draft.intent,focus_sequence_number:draft.focus_sequence_number,x:draft.x,y:draft.y,region:draft.region,object_id:draft.object_id?.slice(0,128),label:draft.label?.slice(0,80),
-      sent_at:new Date(now).toISOString(),expires_at:new Date(now+(draft.event_type==="focus"?4500:draft.event_type==="object-preview"?700:draft.event_type==="cursor"?1600:2200)).toISOString()
+      event_type:draft.event_type,intent:draft.intent,focus_sequence_number:draft.focus_sequence_number,x:draft.x,y:draft.y,region:draft.region,object_id:draft.object_id?.slice(0,128),label:draft.label?.slice(0,80),points:draft.points?.slice(0,100),color:draft.color,dash:draft.dash,arrowhead:draft.arrowhead,variant:draft.variant,
+      sent_at:new Date(now).toISOString(),expires_at:new Date(now+(draft.event_type==="route-preview"?300000:draft.event_type==="focus"?4500:draft.event_type==="object-preview"?700:draft.event_type==="cursor"?1600:2200)).toISOString()
     };
     if(draft.event_type==="preview")incrementStratMeetCounter("shared_focus_preview_broadcasts");
     if(draft.event_type==="cursor")incrementStratMeetCounter("cursor_broadcasts_sent");
