@@ -421,7 +421,7 @@ test("shared Clear is Owner-only, generation-checked and queues exact scoped ass
  const sql=await read("../supabase/migrations/20261211170000_strat_meet_atomic_clear_outbox.sql");
  const worker=await read("../supabase/functions/strat-meet-storage-cleanup/index.ts");
  assert.match(ui,/liveMeetingActive\?"Clear Board"/);
- assert.match(live,/Only the Team Owner can clear the shared board/);
+ assert.match(live,/Only the Team Owner can manage the shared-board export and clear lifecycle/);
  assert.match(live,/clearStratMeetBoard/);
  assert.match(client,/strat_meet_clear_board/);
  assert.match(sql,/board_generation_conflict/);
