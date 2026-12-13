@@ -567,14 +567,16 @@ export default function StratMeetLiveControls(props: Props) {
               hasHistory:Object.prototype.hasOwnProperty.call(item.operation,"history_before_payload"),
               beforePayload:item.operation.history_before_payload??null,beforeIndex:item.operation.history_before_index,
             })));
-            recordStratMeetMetric("operation_rpc_ms",performance.now()-rpcStartedAt);
+            const operationAckLatencyMs=performance.now()-rpcStartedAt;
+            recordStratMeetMetric("operation_rpc_ms",operationAckLatencyMs);
+            recordStratMeetMetric("sender_action_to_server_ack_ms",operationAckLatencyMs);
              recordStratMeetMetric("database_write_rpcs_per_active_user",1/presenceCountRef.current);
              recordStratMeetMetric("database_operation_rows_per_active_user",acknowledgements.filter(ack=>!ack.duplicate).length/presenceCountRef.current);
             recordStratMeetMetric("operations_per_batch",batchItems.length);
             incrementStratMeetCounter("operation_batches");
             for(let index=0;index<batchItems.length;index++){
               const item=batchItems[index],op=item.operation,ack=acknowledgements[index];
-              recordStratMeetMetric("sender_action_to_server_ack_ms",Math.max(0,Date.now()-item.created_at));
+              
               if(ack.duplicate)incrementStratMeetCounter("duplicate_or_gap_events");
               else{
                 incrementStratMeetCounter("durable_operation_writes");
