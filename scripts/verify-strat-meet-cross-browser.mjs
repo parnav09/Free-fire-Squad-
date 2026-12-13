@@ -461,6 +461,24 @@ for (const [name, engine] of engines) {
     });
     assert.equal(metaWheelResult.prevented,true,name+": Meta+wheel zoom must cancel the browser's native page-zoom gesture.");
 
+    // Repeat real middle-button pan at several zoom levels. Try all directions
+    // so camera-bound clamping cannot turn a valid gesture into a false failure.
+    for(const zoomClicks of [1,2,4]){
+      await fit.click();
+      for(let index=0;index<zoomClicks;index++)await zoomIn.click();
+      const beforeZoomLevelPan=await camera();
+      let movedAtThisZoom=false;
+      for(const [dx,dy] of [[24,0],[-24,0],[0,20],[0,-20],[20,14],[-20,14],[20,-14],[-20,-14]]){
+        point=await center();
+        await page.mouse.move(point.x,point.y);
+        await page.mouse.down({button:"middle"});
+        await page.mouse.move(point.x+dx,point.y+dy,{steps:2});
+        await page.mouse.up({button:"middle"});
+        if(await camera()!==beforeZoomLevelPan){movedAtThisZoom=true;break;}
+      }
+      assert.equal(movedAtThisZoom,true,name+": middle-button pan must remain usable at zoom level "+zoomClicks+".");
+    }
+
     await page.keyboard.down("Control");
     point = await center();
     await page.mouse.move(point.x + 20, point.y + 12);
