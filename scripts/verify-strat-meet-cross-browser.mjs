@@ -508,7 +508,16 @@ for (const [name, engine] of engines) {
       window.addEventListener("blur",()=>window.__stratSpacePanEvents.push({type:"window-blur"}));
     });
     await viewport.focus();
-    lifecyclePoint=await center();
+    // Use a confirmed unobstructed stage pixel so this keyboard-modified pan
+    // begins on the board background in every engine, not on an annotation.
+    lifecyclePoint=await lifecycleStage.evaluate(node=>{
+      const rect=node.getBoundingClientRect();
+      for(let y=.2;y<=.8;y+=.04)for(let x=.2;x<=.8;x+=.04){
+        const clientX=rect.left+rect.width*x,clientY=rect.top+rect.height*y;
+        if(document.elementFromPoint(clientX,clientY)===node)return{x:clientX,y:clientY};
+      }
+      return{x:rect.left+rect.width/2,y:rect.top+rect.height/2};
+    });
     const spacePanDelta=await panDirection(18,12);
     const spacePanSignX=Math.sign(spacePanDelta.x),spacePanSignY=Math.sign(spacePanDelta.y);
     if(!spacePanSignX&&!spacePanSignY)throw new Error(name+": Space-pan regression needs at least one legal camera axis.");
