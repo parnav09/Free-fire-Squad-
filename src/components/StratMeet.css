@@ -788,7 +788,11 @@ button.strat-mode-card:hover { border-color: rgba(112,216,237,.62); transform: t
 /* Section 9: touch selection sheet, route segment editor, and enlarged gesture hit areas. */
 .strat-route-segment-editor{display:grid;gap:8px;padding:10px;border:1px solid rgba(114,216,238,.18);border-radius:10px;background:rgba(114,216,238,.045)}
 .strat-route-segment-editor>strong{font-size:11px;color:#d9f6ff;letter-spacing:.04em;text-transform:uppercase}
-.strat-character-marker-art{width:42px;height:42px;object-fit:contain;border-radius:50%;border:1px solid rgba(145,220,245,.7);background:rgba(8,16,29,.96);box-shadow:0 3px 12px rgba(0,0,0,.45)}
+.strat-character-marker-art{display:block;width:42px;height:42px;flex:none;overflow:hidden;border-radius:50%;border:1px solid rgba(145,220,245,.78);background-color:rgba(8,16,29,.96);background-repeat:no-repeat;background-size:220% 220%;background-position:0% 8%;box-shadow:0 3px 12px rgba(0,0,0,.45)}
+.strat-character-marker-art--center-top{background-position:50% 8%}
+.strat-character-marker-art--split-left,.strat-character-marker-art--split-right{background-size:200% 200%}
+.strat-character-marker-art--split-left{background-position:0% 0%}
+.strat-character-marker-art--split-right{background-position:100% 0%}
 .strat-mobile-selection-sheet{display:none}
 .strat-route-waypoint-hit,.strat-polygon-vertex-hit,.strat-transform-hit-target{cursor:grab;touch-action:none}
 @media(max-width:760px) and (pointer:coarse){
