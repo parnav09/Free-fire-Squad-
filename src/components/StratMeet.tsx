@@ -1876,15 +1876,27 @@ export default function StratMeet({ teamId, userId, members, canEdit, isOwner, a
     const pdfPages=requestedLayout==="smart"?[overviewPage,...detailPages]:[overviewPage];
     const renderedPageIssues=pdfPages.flatMap(page=>validateStratMeetRenderedPage(page,requestedLayout==="smart"?8:0));
     if(renderedPageIssues.length)throw new Error(renderedPageIssues.map(issue=>issue.message).join(" "));
-    const completeImage=requestedFormat==="complete-image"
-      ?(requestedLayout==="smart"?composeStratMeetSmartPng(overviewPage,detailPages,useCompressed?Math.max(1024,canvas.width):Math.max(2048,canvas.width),exportRegions,map.name):overviewPage)
-      :null;
+    let completeImage:HTMLCanvasElement|null=null;
+    let completeImageSegmented=false;
+    if(requestedFormat==="complete-image"){
+      try{
+        completeImage=requestedLayout==="smart"
+          ?composeStratMeetSmartPng(overviewPage,detailPages,useCompressed?Math.max(1024,canvas.width):Math.max(2048,canvas.width),exportRegions,map.name)
+          :overviewPage;
+      }catch(error){
+        if(error instanceof Error&&error.message.includes("exceeds the safe single-image size")){
+          // Preserve full detail by packaging the overview and regional pages
+          // as individually lossless PNGs rather than silently downscaling.
+          completeImageSegmented=true;
+        }else throw error;
+      }
+    }
     if(completeImage){
       const imageIssues=validateStratMeetRenderedPage(completeImage,requestedLayout==="smart"?8:0);
       if(imageIssues.length)throw new Error(imageIssues.map(issue=>issue.message).join(" "));
     }
     if(previewOnly){
-      const previewCanvases=requestedFormat==="complete-image"?[completeImage!]:pdfPages;
+      const previewCanvases=requestedFormat==="complete-image"&&!completeImageSegmented?[completeImage!]:pdfPages;
       updateProgress("Preparing your preview…",96);
       const firstPage=previewCanvases[0];
       const previewBlob=await new Promise<Blob|null>((resolve,reject)=>{try{firstPage.toBlob(resolve,"image/png");}catch(error){reject(error);}});
@@ -1902,7 +1914,7 @@ export default function StratMeet({ teamId, userId, members, canEdit, isOwner, a
       return;
     }
     let outputBlob:Blob|null=null;
-    const outputFilename="strat-meet-"+map.id+(requestedLayout==="smart"?"-tactical":requestedLayout==="current"?"-current-view":"-overview")+(requestedFormat==="pdf"?".pdf":requestedFormat==="png-pages"?"-pages.zip":"-complete.png");
+    const outputFilename="strat-meet-"+map.id+(requestedLayout==="smart"?"-tactical":requestedLayout==="current"?"-current-view":"-overview")+(requestedFormat==="pdf"?".pdf":requestedFormat==="png-pages"?"-pages.zip":completeImageSegmented?"-complete-tiles.zip":"-complete.png");
     assertExportActive();
     updateProgress("Preparing high-resolution export…",80);
     if(requestedFormat==="pdf"){
@@ -1914,6 +1926,10 @@ export default function StratMeet({ teamId, userId, members, canEdit, isOwner, a
       outputBlob=await createStratMeetPngPagesZip(pdfPages,(completed,total)=>{assertExportActive();updateProgress("Preparing image pages…",80+Math.round(12*(completed/total)));},abortController.signal);
       updateProgress("Validating final export…",94);
       if(!outputBlob||outputBlob.size<=0||outputBlob.type!=="application/zip")throw new Error("PNG pages archive could not be prepared.");
+    }else if(completeImageSegmented){
+      outputBlob=await createStratMeetPngPagesZip(pdfPages,(completed,total)=>{assertExportActive();updateProgress("Preparing full-resolution image tiles…",80+Math.round(12*(completed/total)));},abortController.signal);
+      updateProgress("Validating final export…",94);
+      if(!outputBlob||outputBlob.size<=0||outputBlob.type!=="application/zip")throw new Error("The segmented complete image could not be prepared.");
     }else{
       const outputCanvas=completeImage??overviewPage;
       outputBlob=await new Promise<Blob|null>((resolve,reject)=>{try{outputCanvas.toBlob(resolve,"image/png");}catch(error){reject(error);}});
@@ -1925,11 +1941,11 @@ export default function StratMeet({ teamId, userId, members, canEdit, isOwner, a
       if(!valid)throw new Error("Complete tactical image failed dimension validation.");
     }
     if(!outputBlob||outputBlob.size<=0)throw new Error("The export file is empty.");
-    const mimeType=requestedFormat==="pdf"?"application/pdf":requestedFormat==="png-pages"?"application/zip":"image/png";
+    const mimeType=requestedFormat==="pdf"?"application/pdf":requestedFormat==="png-pages"||completeImageSegmented?"application/zip":"image/png";
     assertExportActive();
     const file=new File([outputBlob],outputFilename,{type:mimeType});
     updateProgress("Preparing final preview…",96);
-    const readyCanvas=requestedFormat==="complete-image"?(completeImage??overviewPage):pdfPages[0];
+    const readyCanvas=requestedFormat==="complete-image"&&completeImage?completeImage:pdfPages[0];
     // Capture the ready preview before releasing the large render surfaces.
     const readyPreviewWidth=readyCanvas.width,readyPreviewHeight=readyCanvas.height;
     const readyPreviewBlob=await new Promise<Blob|null>((resolve,reject)=>{try{readyCanvas.toBlob(resolve,"image/png");}catch(error){reject(error);}});
@@ -1947,7 +1963,7 @@ export default function StratMeet({ teamId, userId, members, canEdit, isOwner, a
     exportReadyPreviewUrlRef.current=readyPreviewUrl;
     setExportReadyInfo({
       file,filename:outputFilename,
-      format:requestedFormat==="pdf"?"PDF":requestedFormat==="png-pages"?"PNG Pages":"Complete Tactical Image",
+      format:requestedFormat==="pdf"?"PDF":requestedFormat==="png-pages"?"PNG Pages":completeImageSegmented?"Complete Tactical Image · Segmented PNG":"Complete Tactical Image",
       pages:pdfPages.length,previewUrl:readyPreviewUrl,exportId,mapName:map.name,
       generation:registeredExport?.generation,sequence:registeredExport?.sequence,
     });
