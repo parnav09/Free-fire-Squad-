@@ -66,6 +66,8 @@ try {
       const matrix=stage?new DOMMatrixReadOnly(getComputedStyle(stage).transform):null;
       return {
         stageStyle:stage?.getAttribute("style")??null,
+        stageCameraZoom:stage?.getAttribute("data-camera-zoom")??null,
+        toolbarCameraZoom:stage?.closest(".strat-map-viewport")?.parentElement?.querySelector(".strat-canvas-toolbar")?.getAttribute("data-camera-zoom")??null,
         computedTransform:stage?getComputedStyle(stage).transform:null,
         computedScale:matrix?.a??null,
         zoomLabel:label?.textContent??null,
