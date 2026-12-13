@@ -48,6 +48,7 @@ try{
   entry.channel=await channelPromise;
  }
  const ephemeralAck=[],ephemeralDelivery=[],deliveriesByType={cursor:0,"object-preview":0};
+ const ephemeralStarted=performance.now();
  const eventsPerClient=60; // sustained multi-editor ephemeral stream; p95/p99 need >=20/100 observations.
  for(let n=0;n<eventsPerClient;n++){
   const batch=await Promise.all(clients.map(async(sender,senderIndex)=>{
@@ -69,6 +70,7 @@ try{
    for(const row of delivered)ephemeralDelivery.push(Math.max(0,row.receivedAt-item.before));
   }
  }
+ const ephemeralElapsed=performance.now()-ephemeralStarted;
 
  // Real, revision-checked durable writes from each authenticated editor. Every
  // temporary marker is deleted in the same test run; no board object is left behind.
@@ -140,10 +142,10 @@ try{
  const report={
   status:"PASS",environment:"staging-live-supabase-realtime-and-postgres",session_id:sessionId,
   authenticated_editors:clients.length,channel_statuses:statuses,
-  ephemeral:{events_sent:clients.length*eventsPerClient,expected_remote_deliveries:expectedEphemeral,actual_remote_deliveries:ephemeralDelivery.length,remote_deliveries_by_type:deliveriesByType,sender_ack_ms:stats(ephemeralAck),receiver_delivery_elapsed_ms:stats(ephemeralDelivery)},
+  ephemeral:{events_sent:clients.length*eventsPerClient,events_per_active_user_per_minute:ephemeralElapsed>0?Math.round(eventsPerClient/(ephemeralElapsed/60000)*100)/100:0,workload_duration_ms:ephemeralElapsed,expected_remote_deliveries:expectedEphemeral,actual_remote_deliveries:ephemeralDelivery.length,remote_deliveries_by_type:deliveriesByType,sender_ack_ms:stats(ephemeralAck),receiver_delivery_elapsed_ms:stats(ephemeralDelivery)},
   durable_operations:{
    operations_per_editor:objectsPerEditor*3,total_operations:operationIds.length,journal_rows_read_back:selected.length,
-   accepted_operations_per_active_user:operationIds.length/clients.length,total_batch_rpc_calls:durableRpcLatencies.length,batch_rpcs_per_active_user:durableRpcLatencies.length/clients.length,
+   accepted_operations_per_active_user:operationIds.length/clients.length,operation_rows_written:operationIds.length,operation_rows_per_minute:durableElapsed>0?Math.round(operationIds.length/(durableElapsed/60000)*100)/100:0,total_batch_rpc_calls:durableRpcLatencies.length,batch_rpcs_per_active_user:durableRpcLatencies.length/clients.length,
    batch_rpc_ack_ms:stats(durableRpcLatencies),batch_payload_bytes_total:durablePayloadBytes.reduce((sum,value)=>sum+value,0),
    operations_per_second:durableElapsed>0?Math.round(operationIds.length/(durableElapsed/1000)*100)/100:0,workload_duration_ms:durableElapsed
   },
