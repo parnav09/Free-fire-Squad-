@@ -88,8 +88,9 @@ test("multi-page PDF writer emits a valid indexed document and reports real page
     assert.match(source,/%%EOF/);
     const bytes=new Uint8Array(await pdf.arrayBuffer());
     const byteText=Array.from(bytes,value=>String.fromCharCode(value)).join("");
-    const markerIndex=byteText.lastIndexOf("startxref\\n");
-    const xrefOffset=Number(byteText.slice(markerIndex+10).split("\\n")[0]);
+    const newline=String.fromCharCode(10);
+    const markerIndex=byteText.lastIndexOf("startxref"+newline);
+    const xrefOffset=Number(byteText.slice(markerIndex+10).split(newline)[0]);
     assert.equal(byteText.slice(xrefOffset,xrefOffset+4),"xref","startxref must point to the real xref table");
     assert.deepEqual(progress,[[1,2],[2,2]]);
   }finally{
