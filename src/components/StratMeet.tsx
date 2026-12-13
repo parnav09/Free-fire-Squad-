@@ -1366,7 +1366,7 @@ export default function StratMeet({ teamId, userId, members, canEdit, isOwner, a
       ...getStratMeetExportLayerSnapshots().flatMap(layer=>layer.objects.map(item=>({...item,layer:item.layer??layer.label}))),
     ],
     legend:legendItems.filter(item=>item.visible&&item.includeInExport).sort((a,b)=>a.order-b.order),
-    format:exportFormat,layout:exportLayout,compressed:exportCompressed,
+    format:exportFormat,layout:exportLayout,compressed:exportFormat==="png"&&exportCompressed,
   });
   const toggleLayerVisibility=(layer:string)=>{const visible=!layerIsVisible(layer);commitAnnotations(items=>items.map(item=>isStratMeetBoardObject(item)&&(item.layer??"Objects")===layer?{...item,visible}:item));};
   const isolateLayer=(layer:string)=>commitAnnotations(items=>items.map(item=>isStratMeetBoardObject(item)?{...item,visible:(item.layer??"Objects")===layer}:item));
