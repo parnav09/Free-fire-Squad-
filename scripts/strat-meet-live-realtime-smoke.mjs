@@ -49,10 +49,9 @@ try{
  }
  const ephemeralAck=[],ephemeralDelivery=[],deliveriesByType={cursor:0,"object-preview":0};
  const eventsPerClient=25;
- for(let senderIndex=0;senderIndex<clients.length;senderIndex++){
-  for(let n=0;n<eventsPerClient;n++){
-   const sender=clients[senderIndex],eventId=crypto.randomUUID(),before=performance.now();
-   const eventType=n<15?"cursor":"object-preview";
+ for(let n=0;n<eventsPerClient;n++){
+  const batch=await Promise.all(clients.map(async(sender,senderIndex)=>{
+   const eventId=crypto.randomUUID(),before=performance.now(),eventType=n<15?"cursor":"object-preview";
    await broadcastStratMeetEphemeral(sender.channel,{
     session_id:sessionId,event_id:eventId,actor_id:sender.user.id,user_id:sender.user.id,
     display_name:"Strat Meet QA "+senderIndex,player_number:senderIndex+1,event_type:eventType,
@@ -61,10 +60,13 @@ try{
     sent_at:new Date().toISOString(),expires_at:new Date(Date.now()+(eventType==="cursor"?1600:700)).toISOString()
    });
    ephemeralAck.push(performance.now()-before);
-   await waitFor(()=>received.filter(item=>item.eventId===eventId).length===clients.length-1,8000);
-   const delivered=received.filter(item=>item.eventId===eventId);
-   deliveriesByType[eventType]+=delivered.length;
-   for(const item of delivered)ephemeralDelivery.push(Math.max(0,item.receivedAt-before));
+   return {eventId,eventType,before};
+  }));
+  await waitFor(()=>batch.every(item=>received.filter(row=>row.eventId===item.eventId).length===clients.length-1),8000);
+  for(const item of batch){
+   const delivered=received.filter(row=>row.eventId===item.eventId);
+   deliveriesByType[item.eventType]+=delivered.length;
+   for(const row of delivered)ephemeralDelivery.push(Math.max(0,row.receivedAt-item.before));
   }
  }
 
@@ -116,20 +118,24 @@ try{
 
  // Exercise the actual private Realtime board_operation fan-out after server acceptance.
  const operationAckLatencies=[],operationDeliveryLatencies=[];
- for(const operation of selected){
-  const senderIndex=clients.findIndex(entry=>entry.user.id===operation.actor_id);
-  if(senderIndex<0)throw new Error("Journal operation actor is not one of the authenticated test editors.");
-  const eventId=crypto.randomUUID(),before=performance.now();
-  await broadcastStratMeetOperation(clients[senderIndex].channel,{
-   session_id:sessionId,event_id:eventId,actor_id:operation.actor_id,event_type:"operation",
-   operation,sent_at:new Date().toISOString()
-  });
-  operationAckLatencies.push(performance.now()-before);
-  await waitFor(()=>operationEvents.filter(item=>item.eventId===eventId).length===clients.length-1,8000);
-  for(const item of operationEvents.filter(item=>item.eventId===eventId))operationDeliveryLatencies.push(Math.max(0,item.receivedAt-before));
+ for(let offset=0;offset<selected.length;offset+=clients.length){
+  const batch=selected.slice(offset,offset+clients.length);
+  const sent=await Promise.all(batch.map(async operation=>{
+   const senderIndex=clients.findIndex(entry=>entry.user.id===operation.actor_id);
+   if(senderIndex<0)throw new Error("Journal operation actor is not one of the authenticated test editors.");
+   const eventId=crypto.randomUUID(),before=performance.now();
+   await broadcastStratMeetOperation(clients[senderIndex].channel,{
+    session_id:sessionId,event_id:eventId,actor_id:operation.actor_id,event_type:"operation",
+    operation,sent_at:new Date().toISOString()
+   });
+   operationAckLatencies.push(performance.now()-before);
+   return {eventId,before};
+  }));
+  await waitFor(()=>sent.every(item=>operationEvents.filter(row=>row.eventId===item.eventId).length===clients.length-1),8000);
+  for(const item of sent)for(const row of operationEvents.filter(row=>row.eventId===item.eventId))
+   operationDeliveryLatencies.push(Math.max(0,row.receivedAt-item.before));
  }
-
- const expectedEphemeral=clients.length*eventsPerClient*(clients.length-1);
+  const expectedEphemeral=clients.length*eventsPerClient*(clients.length-1);
  const expectedOperations=operationIds.length*(clients.length-1);
  const report={
   status:"PASS",environment:"staging-live-supabase-realtime-and-postgres",session_id:sessionId,
