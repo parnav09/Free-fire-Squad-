@@ -783,3 +783,30 @@ button.strat-mode-card:hover { border-color: rgba(112,216,237,.62); transform: t
 .strat-image-upload-state>div{display:flex;gap:7px;flex-wrap:wrap;}
 .strat-image-upload-state button{min-height:36px;padding:0 10px;border:1px solid rgba(135,160,200,.24);border-radius:8px;color:#d7e7f6;background:rgba(255,255,255,.04);font-size:10px;font-weight:800;}
 .strat-image-upload-state button:focus-visible{outline:2px solid #9ceafa;outline-offset:2px;}
+
+
+/* Section 9: touch selection sheet, route segment editor, and enlarged gesture hit areas. */
+.strat-route-segment-editor{display:grid;gap:8px;padding:10px;border:1px solid rgba(114,216,238,.18);border-radius:10px;background:rgba(114,216,238,.045)}
+.strat-route-segment-editor>strong{font-size:11px;color:#d9f6ff;letter-spacing:.04em;text-transform:uppercase}
+.strat-character-marker-art{width:42px;height:42px;object-fit:contain;border-radius:50%;border:1px solid rgba(145,220,245,.7);background:rgba(8,16,29,.96);box-shadow:0 3px 12px rgba(0,0,0,.45)}
+.strat-mobile-selection-sheet{display:none}
+.strat-route-waypoint-hit,.strat-polygon-vertex-hit,.strat-transform-hit-target{cursor:grab;touch-action:none}
+@media(max-width:760px) and (pointer:coarse){
+ .strat-mobile-selection-sheet{display:grid;position:fixed;left:8px;right:8px;bottom:calc(82px + env(safe-area-inset-bottom));z-index:2147483644;gap:8px;max-height:min(46dvh,390px);overflow:auto;padding:11px;border:1px solid rgba(114,216,238,.28);border-radius:16px;background:rgba(7,12,21,.985);box-shadow:0 14px 38px rgba(0,0,0,.58);backdrop-filter:blur(14px);color:#e6f4ff}
+ .strat-mobile-selection-sheet>header{display:flex;align-items:center;justify-content:space-between;gap:10px;position:sticky;top:-11px;z-index:1;padding:2px 0 7px;background:rgba(7,12,21,.985)}
+ .strat-mobile-selection-sheet>header strong{font-size:12px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+ .strat-mobile-selection-sheet button{min-width:44px;min-height:44px;padding:8px 10px;border:1px solid rgba(135,160,200,.2);border-radius:10px;background:rgba(255,255,255,.04);color:#e6f4ff;font-size:12px}
+ .strat-mobile-selection-actions{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}
+ .strat-mobile-selection-actions button{min-height:46px}
+ .strat-mobile-route-controls{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;padding-top:7px;border-top:1px solid rgba(135,160,200,.16)}
+ .strat-mobile-route-controls>label,.strat-mobile-segment-controls>label{display:grid;gap:5px;font-size:11px;color:#b9c7dc}
+ .strat-mobile-route-controls input[type=range],.strat-mobile-segment-controls input[type=range]{width:100%;min-height:28px}
+ .strat-mobile-route-controls select,.strat-mobile-segment-controls select{min-height:40px;min-width:0;width:100%}
+ .strat-mobile-segment-controls{grid-column:1/-1;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+ .strat-mobile-asset-source{font-size:10px;color:#91a9c1}
+}
+@media(max-width:380px) and (pointer:coarse){
+ .strat-mobile-selection-sheet{left:5px;right:5px;padding:9px;bottom:calc(80px + env(safe-area-inset-bottom))}
+ .strat-mobile-selection-actions{gap:4px}
+ .strat-mobile-selection-actions button{padding:6px 4px;font-size:10px}
+}
