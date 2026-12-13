@@ -19,6 +19,8 @@ on:
       - 'scripts/strat-meet-region-audit.mjs'
       - 'scripts/strat-meet-device-profile.mjs'
       - 'scripts/verify-strat-meet-section-six.mjs'
+      - 'scripts/verify-strat-meet-section-seven.mjs'
+      - 'scripts/verify-strat-meet-section-twelve.mjs'
       - 'scripts/verify-strat-meet-export.mjs'
       - 'scripts/verify-strat-meet-cross-browser.mjs'
       - 'scripts/verify-strat-meet-advanced-tools.mjs'
@@ -134,6 +136,7 @@ jobs:
           npm run test:strat-meet-section-five
           npm run test:strat-meet-section-six
           npm run test:strat-meet-section-seven
+          npm run test:strat-meet-section-twelve
           npm run test:strat-meet-performance
           npm run test:strat-meet-adaptive-rate
       - name: Install Chromium for two-client integration checks
