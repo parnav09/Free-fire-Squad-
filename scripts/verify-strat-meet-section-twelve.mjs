@@ -17,7 +17,7 @@ test("functional object lifecycle has durable operation, history, reload, export
   const operations = await read("src/lib/strat-meet/operations.ts");
   const history = await read("scripts/verify-strat-meet-operations.mjs");
   const ui = await read("src/components/StratMeet.tsx");
-  const history = await read("scripts/verify-strat-meet-advanced-tools.mjs");
+  const advancedTools = await read("scripts/verify-strat-meet-advanced-tools.mjs");
   for (const token of ["copyTacticalObjects", "pasteTacticalObjects", "duplicateTacticalObjects", "reconcileHistorySnapshot"]) has(engine, new RegExp(token), token + " must remain implemented");
   for (const token of ["restore", "board_generation", "object_revision"]) has(operations, new RegExp(token, "i"), token + " operation lifecycle contract is missing");
   for (const token of ["undo", "redo", "restore", "reload", "export", "clear"]) has(history + ui, new RegExp(token, "i"), token + " lifecycle acceptance coverage is missing");
