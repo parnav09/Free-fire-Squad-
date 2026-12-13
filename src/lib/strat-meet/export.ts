@@ -201,17 +201,13 @@ export function composeStratMeetSmartPng(overview:HTMLCanvasElement,detailPages:
 }
 
 const encoder=new TextEncoder();
-const concat=(parts:Uint8Array[])=>{
-  const size=parts.reduce((total,part)=>total+part.length,0),result=new Uint8Array(size);
-  let offset=0;for(const part of parts){result.set(part,offset);offset+=part.length;}return result;
-};
 const ascii=(value:string)=>encoder.encode(value);
 
 export async function createStratMeetPdfBlob(pages:HTMLCanvasElement[],onPageProgress?:(completed:number,total:number)=>void):Promise<Blob> {
   if(!pages.length)throw new Error("There are no export pages.");
   const images:Uint8Array[]=[];
   for(const page of pages){
-    const blob=await new Promise<Blob|null>((resolve,reject)=>{try{page.toBlob(resolve,"image/jpeg",.92);}catch(error){reject(error);}});
+    const blob=await new Promise<Blob|null>((resolve,reject)=>{try{page.toBlob(resolve,"image/jpeg",.9);}catch(error){reject(error);}});
     if(!blob||blob.size===0||blob.type!=="image/jpeg")throw new Error("A PDF page could not be encoded.");
     const bitmap=await createImageBitmap(blob);
     const valid=bitmap.width===page.width&&bitmap.height===page.height;bitmap.close();
@@ -219,29 +215,30 @@ export async function createStratMeetPdfBlob(pages:HTMLCanvasElement[],onPagePro
     images.push(new Uint8Array(await blob.arrayBuffer()));
     onPageProgress?.(images.length,pages.length);
   }
-  const pageCount=pages.length,objects:Uint8Array[]=[];
+  const pageCount=pages.length,objects:Uint8Array[][]=[];
   const pageIds=pages.map((_,index)=>3+index*3);
-  objects[1]=ascii("<< /Type /Catalog /Pages 2 0 R >>");
-  objects[2]=ascii("<< /Type /Pages /Kids ["+pageIds.map(id=>id+" 0 R").join(" ")+"] /Count "+pageCount+" >>");
+  objects[1]=[ascii("<< /Type /Catalog /Pages 2 0 R >>")];
+  objects[2]=[ascii("<< /Type /Pages /Kids ["+pageIds.map(id=>id+" 0 R").join(" ")+"] /Count "+pageCount+" >>")];
   pages.forEach((page,index)=>{
     const pageId=pageIds[index],contentId=pageId+1,imageId=pageId+2;
     const scale=Math.min(842/page.width,595/page.height),drawW=page.width*scale,drawH=page.height*scale,x=(842-drawW)/2,y=(595-drawH)/2;
     const stream=ascii("q "+drawW.toFixed(3)+" 0 0 "+drawH.toFixed(3)+" "+x.toFixed(3)+" "+y.toFixed(3)+" cm /Im0 Do Q");
-    objects[pageId]=ascii("<< /Type /Page /Parent 2 0 R /MediaBox [0 0 842 595] /Resources << /XObject << /Im0 "+imageId+" 0 R >> >> /Contents "+contentId+" 0 R >>");
-    objects[contentId]=concat([ascii("<< /Length "+stream.length+" >>\nstream\n"),stream,ascii("\nendstream")]);
-    objects[imageId]=concat([ascii("<< /Type /XObject /Subtype /Image /Width "+page.width+" /Height "+page.height+" /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /DCTDecode /Length "+images[index].length+" >>\nstream\n"),images[index],ascii("\nendstream")]);
+    objects[pageId]=[ascii("<< /Type /Page /Parent 2 0 R /MediaBox [0 0 842 595] /Resources << /XObject << /Im0 "+imageId+" 0 R >> >> /Contents "+contentId+" 0 R >>")];
+    objects[contentId]=[ascii("<< /Length "+stream.length+" >>\\nstream\\n"),stream,ascii("\\nendstream")];
+    objects[imageId]=[ascii("<< /Type /XObject /Subtype /Image /Width "+page.width+" /Height "+page.height+" /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /DCTDecode /Length "+images[index].length+" >>\\nstream\\n"),images[index],ascii("\\nendstream")];
   });
-  const header=ascii("%PDF-1.4\n%âãÏÓ\n"),parts:Uint8Array[]=[header],offsets:number[]=[0];
+  const header=ascii("%PDF-1.4\\n%âãÏÓ\\n"),parts:BlobPart[]=[header],offsets:number[]=[0];
   let byteOffset=header.length;
   for(let id=1;id<objects.length;id++){
     offsets[id]=byteOffset;
-    const objectBytes=concat([ascii(id+" 0 obj\n"),objects[id],ascii("\nendobj\n")]);
-    parts.push(objectBytes);byteOffset+=objectBytes.length;
+    const prefix=ascii(id+" 0 obj\\n"),suffix=ascii("\\nendobj\\n");
+    parts.push(prefix,...objects[id],suffix);
+    byteOffset+=prefix.length+objects[id].reduce((sum,part)=>sum+part.length,0)+suffix.length;
   }
   const xrefOffset=byteOffset;
-  let xref="xref\n0 "+objects.length+"\n0000000000 65535 f \n";
-  for(let id=1;id<objects.length;id++)xref+=String(offsets[id]).padStart(10,"0")+" 00000 n \n";
-  const trailer=ascii(xref+"trailer\n<< /Size "+objects.length+" /Root 1 0 R >>\nstartxref\n"+xrefOffset+"\n%%EOF");
+  let xref="xref\\n0 "+objects.length+"\\n0000000000 65535 f \\n";
+  for(let id=1;id<objects.length;id++)xref+=String(offsets[id]).padStart(10,"0")+" 00000 n \\n";
+  const trailer=ascii(xref+"trailer\\n<< /Size "+objects.length+" /Root 1 0 R >>\\nstartxref\\n"+xrefOffset+"\\n%%EOF");
   parts.push(trailer);
-  return new Blob([concat(parts)],{type:"application/pdf"});
+  return new Blob(parts,{type:"application/pdf"});
 }
