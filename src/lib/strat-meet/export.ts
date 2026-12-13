@@ -1,0 +1,184 @@
+export type ExportPoint = { x:number; y:number };
+export type ExportObject = {
+  id:string; kind:string; x:number; y:number; label?:string; layer?:string; groupId?:string;
+  points?:ExportPoint[]; width?:number; size?:number; imageWidth?:number; imageHeight?:number;
+};
+export type ExportBounds = { left:number; top:number; right:number; bottom:number };
+export type TacticalExportRegion = { id:string; label:string; objectIds:string[]; bounds:ExportBounds };
+
+const clamp=(value:number,min:number,max:number)=>Math.min(max,Math.max(min,value));
+const overlaps=(a:ExportBounds,b:ExportBounds)=>a.left<=b.right&&a.right>=b.left&&a.top<=b.bottom&&a.bottom>=b.top;
+
+function objectBounds(item:ExportObject):ExportBounds {
+  const points=[{x:item.x,y:item.y},...(item.points??[])];
+  const radius=item.kind==="image"
+    ? .055*Math.max(item.imageWidth??1,item.imageHeight??1)
+    : item.kind==="text"
+      ? Math.max(.035,Math.min(.16,(item.label?.length??8)*.0045))
+      : item.kind==="route"||item.kind==="draw"
+        ? Math.max(.012,(item.width??3)/1800)
+        : .025*Math.max(1,item.size??1);
+  const stroke=(item.kind==="route"||item.kind==="draw"||item.kind==="shape"||item.kind==="zone")
+    ? Math.max(.003,(item.width??3)/2200) : 0;
+  return {
+    left:clamp(Math.min(...points.map(point=>point.x))-radius-stroke,0,1),
+    top:clamp(Math.min(...points.map(point=>point.y))-radius-stroke,0,1),
+    right:clamp(Math.max(...points.map(point=>point.x))+radius+stroke,0,1),
+    bottom:clamp(Math.max(...points.map(point=>point.y))+radius+stroke,0,1),
+  };
+}
+
+/**
+ * Build a capability manifest only from layers that currently have visible,
+ * exportable objects. Empty, hidden and metadata-only layers are intentionally
+ * omitted; future map layers join by emitting normal export objects.
+ */
+export function buildStratMeetExportManifest(objects:ExportObject[]) {
+  const layers=new Map<string,{id:string;label:string;objectIds:string[]}>();
+  for(const item of objects) {
+    const id=(item.layer??"Objects").trim()||"Objects";
+    const current=layers.get(id)??{id,label:id,objectIds:[]};
+    current.objectIds.push(item.id);
+    layers.set(id,current);
+  }
+  return [...layers.values()].map(layer=>({...layer,count:layer.objectIds.length}));
+}
+
+/**
+ * Regions merge only when their padded geometry overlaps or they belong to an
+ * explicit group. Proximity alone never absorbs a nearby object. Long routes
+ * remain contextual overlays instead of joining otherwise distant clusters.
+ */
+export function detectStratMeetExportRegions(objects:ExportObject[]):TacticalExportRegion[] {
+  const eligible=objects.filter(item=>!(["route","draw"].includes(item.kind)&&(()=>{
+    const points=[{x:item.x,y:item.y},...(item.points??[])];
+    if(points.length<2)return false;
+    const width=Math.max(...points.map(point=>point.x))-Math.min(...points.map(point=>point.x));
+    const height=Math.max(...points.map(point=>point.y))-Math.min(...points.map(point=>point.y));
+    return Math.max(width,height)>.32;
+  })()));
+  if(!eligible.length)return [];
+  const bounds=eligible.map(item=>{
+    const raw=objectBounds(item);
+    const padding=.045;
+    return {left:clamp(raw.left-padding,0,1),top:clamp(raw.top-padding,0,1),right:clamp(raw.right+padding,0,1),bottom:clamp(raw.bottom+padding,0,1)};
+  });
+  const parent=eligible.map((_,index)=>index);
+  const find=(index:number):number=>parent[index]===index?index:(parent[index]=find(parent[index]));
+  const union=(a:number,b:number)=>{const rootA=find(a),rootB=find(b);if(rootA!==rootB)parent[rootB]=rootA;};
+  for(let i=0;i<eligible.length;i++)for(let j=i+1;j<eligible.length;j++){
+    if((eligible[i].groupId&&eligible[i].groupId===eligible[j].groupId)||overlaps(bounds[i],bounds[j]))union(i,j);
+  }
+  const groups=new Map<number,number[]>();
+  eligible.forEach((_,index)=>{const root=find(index);groups.set(root,[...(groups.get(root)??[]),index]);});
+  return [...groups.values()].map((indices,index)=>{
+    const selected=indices.map(i=>eligible[i]);
+    const selectedBounds=indices.map(i=>bounds[i]);
+    return {
+      id:"region-"+(index+1),
+      label:"Tactical Area "+String(index+1).padStart(2,"0"),
+      objectIds:selected.map(item=>item.id),
+      bounds:{
+        left:Math.min(...selectedBounds.map(value=>value.left)),
+        top:Math.min(...selectedBounds.map(value=>value.top)),
+        right:Math.max(...selectedBounds.map(value=>value.right)),
+        bottom:Math.max(...selectedBounds.map(value=>value.bottom)),
+      },
+    };
+  }).sort((a,b)=>a.bounds.top-b.bounds.top||a.bounds.left-b.bounds.left)
+    .map((region,index)=>({...region,id:"region-"+(index+1),label:"Tactical Area "+String(index+1).padStart(2,"0")}));
+}
+
+export function createStratMeetDetailPage(overview:HTMLCanvasElement,region:TacticalExportRegion):HTMLCanvasElement {
+  const page=document.createElement("canvas");
+  page.width=1600;page.height=1100;
+  const context=page.getContext("2d");
+  if(!context)throw new Error("Export detail renderer is unavailable.");
+  context.fillStyle="#070b13";context.fillRect(0,0,page.width,page.height);
+  context.fillStyle="#eaf4ff";context.font="700 38px system-ui, sans-serif";
+  context.fillText(region.label,64,72);
+  context.fillStyle="#91a4bf";context.font="500 18px system-ui, sans-serif";
+  context.fillText("STRAT MEET · REGIONAL TACTICAL DETAIL",64,108);
+  const sourceX=Math.floor(region.bounds.left*overview.width);
+  const sourceY=Math.floor(region.bounds.top*overview.height);
+  const sourceW=Math.max(1,Math.ceil((region.bounds.right-region.bounds.left)*overview.width));
+  const sourceH=Math.max(1,Math.ceil((region.bounds.bottom-region.bounds.top)*overview.height));
+  const frame={x:48,y:144,width:1504,height:900};
+  const scale=Math.min(frame.width/sourceW,frame.height/sourceH);
+  const drawW=sourceW*scale,drawH=sourceH*scale;
+  const dx=frame.x+(frame.width-drawW)/2,dy=frame.y+(frame.height-drawH)/2;
+  context.fillStyle="#0d1625";context.fillRect(frame.x,frame.y,frame.width,frame.height);
+  context.drawImage(overview,sourceX,sourceY,sourceW,sourceH,dx,dy,drawW,drawH);
+  context.strokeStyle="rgba(112,216,237,.55)";context.lineWidth=2;context.strokeRect(frame.x,frame.y,frame.width,frame.height);
+  return page;
+}
+
+export function composeStratMeetSmartPng(overview:HTMLCanvasElement,detailPages:HTMLCanvasElement[]):HTMLCanvasElement {
+  const width=2048;
+  const overviewHeight=Math.max(1,Math.round(overview.height*(width/overview.width)));
+  const cardWidth=976,cardHeight=690,gap=32,header=132,overviewGap=48;
+  const rows=Math.ceil(detailPages.length/2);
+  const height=header+overviewHeight+overviewGap+(detailPages.length?rows*(cardHeight+gap)+48:48);
+  if(width*height>48_000_000||height>24000)throw new Error("This tactical plan is too large for one PNG. Choose PDF to preserve every detail across pages.");
+  const output=document.createElement("canvas");output.width=width;output.height=height;
+  const context=output.getContext("2d");
+  if(!context)throw new Error("Smart export composition is unavailable.");
+  context.fillStyle="#070b13";context.fillRect(0,0,width,height);
+  context.fillStyle="#eaf4ff";context.font="700 42px system-ui, sans-serif";context.fillText("STRAT MEET · TACTICAL PLAN",64,62);
+  context.fillStyle="#91a4bf";context.font="500 20px system-ui, sans-serif";context.fillText("FULL MAP OVERVIEW"+(detailPages.length?"  ·  "+detailPages.length+" REGIONAL DETAILS":""),64,100);
+  context.drawImage(overview,0,header,width,overviewHeight);
+  if(detailPages.length){
+    const top=header+overviewHeight+overviewGap;
+    detailPages.forEach((page,index)=>{
+      const column=index%2,row=Math.floor(index/2),x=48+column*(cardWidth+gap),y=top+row*(cardHeight+gap);
+      context.drawImage(page,x,y,cardWidth,cardHeight);
+      context.strokeStyle="rgba(112,216,237,.38)";context.lineWidth=2;context.strokeRect(x,y,cardWidth,cardHeight);
+    });
+  }
+  return output;
+}
+
+const encoder=new TextEncoder();
+const concat=(parts:Uint8Array[])=>{
+  const size=parts.reduce((total,part)=>total+part.length,0),result=new Uint8Array(size);
+  let offset=0;for(const part of parts){result.set(part,offset);offset+=part.length;}return result;
+};
+const ascii=(value:string)=>encoder.encode(value);
+
+export async function createStratMeetPdfBlob(pages:HTMLCanvasElement[]):Promise<Blob> {
+  if(!pages.length)throw new Error("There are no export pages.");
+  const images:Uint8Array[]=[];
+  for(const page of pages){
+    const blob=await new Promise<Blob|null>((resolve,reject)=>{try{page.toBlob(resolve,"image/jpeg",.92);}catch(error){reject(error);}});
+    if(!blob||blob.size===0||blob.type!=="image/jpeg")throw new Error("A PDF page could not be encoded.");
+    const bitmap=await createImageBitmap(blob);
+    const valid=bitmap.width===page.width&&bitmap.height===page.height;bitmap.close();
+    if(!valid)throw new Error("A PDF page failed image validation.");
+    images.push(new Uint8Array(await blob.arrayBuffer()));
+  }
+  const pageCount=pages.length,objects:Uint8Array[]=[];
+  const pageIds=pages.map((_,index)=>3+index*3);
+  objects[1]=ascii("<< /Type /Catalog /Pages 2 0 R >>");
+  objects[2]=ascii("<< /Type /Pages /Kids ["+pageIds.map(id=>id+" 0 R").join(" ")+"] /Count "+pageCount+" >>");
+  pages.forEach((page,index)=>{
+    const pageId=pageIds[index],contentId=pageId+1,imageId=pageId+2;
+    const scale=Math.min(842/page.width,595/page.height),drawW=page.width*scale,drawH=page.height*scale,x=(842-drawW)/2,y=(595-drawH)/2;
+    const stream=ascii("q "+drawW.toFixed(3)+" 0 0 "+drawH.toFixed(3)+" "+x.toFixed(3)+" "+y.toFixed(3)+" cm /Im0 Do Q");
+    objects[pageId]=ascii("<< /Type /Page /Parent 2 0 R /MediaBox [0 0 842 595] /Resources << /XObject << /Im0 "+imageId+" 0 R >> >> /Contents "+contentId+" 0 R >>");
+    objects[contentId]=concat([ascii("<< /Length "+stream.length+" >>\nstream\n"),stream,ascii("\nendstream")]);
+    objects[imageId]=concat([ascii("<< /Type /XObject /Subtype /Image /Width "+page.width+" /Height "+page.height+" /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /DCTDecode /Length "+images[index].length+" >>\nstream\n"),images[index],ascii("\nendstream")]);
+  });
+  const header=ascii("%PDF-1.4\n%âãÏÓ\n"),parts:Uint8Array[]=[header],offsets:number[]=[0];
+  let byteOffset=header.length;
+  for(let id=1;id<objects.length;id++){
+    offsets[id]=byteOffset;
+    const objectBytes=concat([ascii(id+" 0 obj\n"),objects[id],ascii("\nendobj\n")]);
+    parts.push(objectBytes);byteOffset+=objectBytes.length;
+  }
+  const xrefOffset=byteOffset;
+  let xref="xref\n0 "+objects.length+"\n0000000000 65535 f \n";
+  for(let id=1;id<objects.length;id++)xref+=String(offsets[id]).padStart(10,"0")+" 00000 n \n";
+  const trailer=ascii(xref+"trailer\n<< /Size "+objects.length+" /Root 1 0 R >>\nstartxref\n"+xrefOffset+"\n%%EOF");
+  parts.push(trailer);
+  return new Blob([concat(parts)],{type:"application/pdf"});
+}
