@@ -70,7 +70,7 @@ export async function cleanupExpiredStratMeetExportJobs(client:SupabaseClient,se
     .select("id,artifact_path").eq("session_id",sessionId).lt("expires_at",new Date().toISOString());
   if(error)throw new Error("Expired export history could not be cleaned up: "+error.message);
   const paths=(data??[]).map((row:{artifact_path?:string|null})=>row.artifact_path).filter((path):path is string=>Boolean(path));
-  if(paths.length)await client.storage.from("strat-meet-exports").remove(paths);
+  if(paths.length){const {error:storageError}=await client.storage.from("strat-meet-exports").remove(paths);if(storageError)throw new Error("Expired export files could not be removed: "+storageError.message);}
   if(data?.length){
     const {error:deleteError}=await client.from("strat_meet_export_jobs").delete().in("id",data.map((row:{id:string})=>row.id));
     if(deleteError)throw new Error("Expired export records could not be cleaned up: "+deleteError.message);
