@@ -46,9 +46,7 @@ export function inspectStratMeetExportLayers():{
   return {layers,issues};
 }
 export function getStratMeetExportLayerSnapshots():Array<StratMeetExportLayerAdapter&StratMeetExportLayerSnapshot> {
-  const result=inspectStratMeetExportLayers();
-  if(result.issues.length)throw new Error(result.issues.map(issue=>issue.label+": "+issue.reason).join(" "));
-  return result.layers;
+  return inspectStratMeetExportLayers().layers;
 }
 
 const clamp=(value:number,min:number,max:number)=>Math.min(max,Math.max(min,value));
