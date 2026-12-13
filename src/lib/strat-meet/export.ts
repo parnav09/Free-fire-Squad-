@@ -1,6 +1,6 @@
 export type ExportPoint = { x:number; y:number };
 export type ExportObject = {
-  id:string; kind:string; x:number; y:number; label?:string; layer?:string; groupId?:string; regionLabel?:string;
+  id:string; kind:string; x:number; y:number; label?:string; pinType?:"PLAN"|"HOLD"|"DANGER"; layer?:string; groupId?:string; regionLabel?:string;
   points?:ExportPoint[]; width?:number; size?:number; fontSize?:number; imageWidth?:number; imageHeight?:number; visible?:boolean; rotation?:number;
 };
 export type ExportBounds = { left:number; top:number; right:number; bottom:number };
@@ -55,6 +55,18 @@ const clamp=(value:number,min:number,max:number)=>Math.min(max,Math.max(min,valu
 const overlaps=(a:ExportBounds,b:ExportBounds)=>a.left<=b.right&&a.right>=b.left&&a.top<=b.bottom&&a.bottom>=b.top;
 
 export function getStratMeetExportObjectBounds(item:ExportObject):ExportBounds {
+  if(item.kind==="text"){
+    const labelWidth=Math.min(.32,Math.max(.035,(item.label?.length??8)*.0085*Math.max(.6,(item.fontSize??14)/14)));
+    const left=item.x+.014,top=item.y-.045;
+    return {left,top,right:left+labelWidth,bottom:top+.055};
+  }
+  if(["marker","pin","player"].includes(item.kind)){
+    const radius=.017*Math.max(1,item.size??1);
+    const text=item.kind==="pin"?(item.pinType??"PLAN"):(item.label??"");
+    const labelLeft=item.x+radius+.007,labelTop=item.y-.015;
+    const labelRight=labelLeft+Math.min(.24,text.length*.008);
+    return {left:item.x-radius,top:Math.min(item.y-radius,labelTop),right:Math.max(item.x+radius,labelRight),bottom:Math.max(item.y+radius,labelTop+.03)};
+  }
   const points=[{x:item.x,y:item.y},...(item.points??[])];
   const minX=Math.min(...points.map(point=>point.x)),maxX=Math.max(...points.map(point=>point.x));
   const minY=Math.min(...points.map(point=>point.y)),maxY=Math.max(...points.map(point=>point.y));
@@ -63,15 +75,10 @@ export function getStratMeetExportObjectBounds(item:ExportObject):ExportBounds {
   if(item.kind==="image"){
     halfX=.056*Math.max(.1,item.imageWidth??1)*Math.max(.1,item.size??1);
     halfY=.056*Math.max(.1,item.imageHeight??1)*Math.max(.1,item.size??1);
-  }else if(item.kind==="text"){
-    halfX=Math.max(.035,Math.min(.22,(item.label?.length??8)*.0048));
-    halfY=Math.max(.025,(item.fontSize??14)/1000);
   }else if(["route","draw","shape","zone"].includes(item.kind)){
     halfX=Math.max(.003,width/2000);
     halfY=Math.max(.003,width/2000);
   }
-  const labelExtent=item.label?Math.min(.2,item.label.length*.004):0;
-  if(["marker","pin","player"].includes(item.kind))halfX+=labelExtent;
   const centerX=(minX+maxX)/2,centerY=(minY+maxY)/2;
   const rawW=(maxX-minX)/2+halfX,rawH=(maxY-minY)/2+halfY;
   const radians=(item.rotation??0)*Math.PI/180;
@@ -375,9 +382,10 @@ export function validateStratMeetExportSnapshot(objects:ExportObject[],regions:T
   }
   const labelObjects=objects.filter(item=>Boolean(item.label?.trim())&&["text","marker","pin","player"].includes(item.kind));
   const labelBounds=(item:ExportObject)=>{
-    const width=Math.min(.24,Math.max(.025,(item.label?.length??1)*(item.kind==="text" ? .0058 : .0048)));
+    const label=item.kind==="pin"?(item.pinType??"PLAN"):(item.label??"");
+    const width=Math.min(.32,Math.max(.025,label.length*(item.kind==="text" ? .0085 : .008)));
     const height=item.kind==="text" ? .038 : .026;
-    const left=item.kind==="text"?item.x+.014:item.x+.02;
+    const left=item.kind==="text"?item.x+.014:item.x+.024;
     const top=item.kind==="text"?item.y-.045:item.y-.018;
     return {left,top,right:left+width,bottom:top+height};
   };
