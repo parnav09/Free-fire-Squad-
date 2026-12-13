@@ -1733,7 +1733,7 @@ export default function StratMeet({ teamId, userId, members, canEdit, isOwner, a
       if(!isOwner||!clearSharedBoardRef.current){setStatus("Only the Team Owner can clear the shared board.");return;}
       if(!pendingExport||!pendingExport.handoffCompleted||!exportSaveConfirmed){setStatus("Complete the PNG export handoff and confirm that you saved it before clearing.");return;}
       try{await clearSharedBoardRef.current({type:"confirm-and-clear",exportId:pendingExport.id,expectedGeneration:pendingExport.generation,expectedOperationSequence:pendingExport.sequence});setSelectedId(null);setSelectedIds([]);setClearConfirmOpen(false);setPendingExport(null);setExportSaveConfirmed(false);}
-      catch(error){setStatus(error instanceof Error?error.message:"The shared board could not be cleared. Your board remains unchanged.");}
+      catch(error){const message=error instanceof Error?error.message:"The shared board could not be cleared. Your board remains unchanged.";if(/board_changed_after_export|board_generation_conflict|export_handoff_not_found/i.test(message)){setPendingExport(null);setExportSaveConfirmed(false);}setStatus(message);}
       return;
     }
     const lockedCount=annotations.filter(item=>item.locked).length;
