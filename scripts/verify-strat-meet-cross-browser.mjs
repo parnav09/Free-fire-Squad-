@@ -145,6 +145,10 @@ for (const [name, engine] of engines) {
     assert.equal(viewerOutsideDefaultPrevented,false,name+": viewer right-click outside the board must retain browser context-menu behavior.");
     await viewer.close();
 
+    // Ensure meaningful travel on both axes in every browser engine before
+    // testing pointer pan; 1.2x can be clamped by the responsive fit geometry.
+    await zoomIn.click();
+    await zoomIn.click();
     await zoomIn.click();
     const zoomed = await camera();
     point = await center();
