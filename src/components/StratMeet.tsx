@@ -2826,6 +2826,11 @@ export default function StratMeet({ teamId, userId, members, canEdit, isOwner, a
               onPointerCancel={(event) => {
                 gestureEpochByPointerRef.current.delete(event.pointerId);
                 cancelAnnotationGesture(event.pointerId);
+                // WebKit may synthesize pointercancel on Space key release even
+                // though the primary mouse button remains held. Preserve only an
+                // active mouse camera-pan baseline; annotation previews are already
+                // rolled back above, and pointerleave/blur still cancel the pan.
+                if(event.pointerType==="mouse"&&panRef.current?.pointerId===event.pointerId&&panRef.current.buttonMask===0&&pointersRef.current.has(event.pointerId))return;
                 if(selectionBoxRef.current?.pointerId===event.pointerId){selectionBoxRef.current=null;setSelectionBox(null);setSelectionLasso([]);}
                 if(eraserPointerRef.current===event.pointerId){eraserPointerRef.current=null;eraserPointsRef.current=[];setSelectionLasso([]);}
                 if(focusPressStartRef.current?.pointerId===event.pointerId)cancelFocusPress();
