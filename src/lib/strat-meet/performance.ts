@@ -20,7 +20,8 @@ export type StratMeetMetricName =
   | "shared_focus_receive_to_frame_ms"
   | "shared_focus_commit_rpc_ms"
   | "cursor_receive_to_paint_ms"
-  | "cursor_sender_to_remote_ms";
+  | "cursor_sender_to_remote_ms"
+  | "ephemeral_broadcast_ack_ms";
 
 export type StratMeetCounterName =
   | "durable_operation_writes"
@@ -103,7 +104,7 @@ export function getStratMeetPerformanceSnapshot(): {
     "sender_action_to_server_ack_ms", "operation_rpc_ms", "checkpoint_rpc_ms",
     "server_accepted_to_remote_projection_ms", "realtime_reconnect_ms",
     "shared_focus_commit_rpc_ms", "shared_focus_presenter_to_follower_ms",
-    "cursor_sender_to_remote_ms",
+    "cursor_sender_to_remote_ms", "ephemeral_broadcast_ack_ms",
   ]);
   for (const [name, timedValues] of samples) {
     const sorted = timedValues.map(sample => sample.value).sort((a, b) => a - b);
