@@ -53,6 +53,12 @@ test("camera paints coalesce high-frequency input and cancel stale frames",()=>{
  assert.equal(frames.size,0,"cancel must remove the pending frame");
  assert.ok(cancelled.has(pending));
  assert.equal(paints,1,"cancelled stale frames must not paint");
+ scheduler.flush();
+ assert.equal(paints,1,"flushing without a pending frame must not cause a redundant paint");
+ scheduler.schedule();const queued=[...frames.keys()][0];scheduler.flush();
+ assert.equal(frames.size,0,"flush must cancel the queued frame");
+ assert.ok(cancelled.has(queued),"flush must retire the queued animation frame");
+ assert.equal(paints,2,"flush must paint exactly once when a frame is pending");
 });
 
 test("cursor publication remains independent during tools but excludes camera pan",()=>{
