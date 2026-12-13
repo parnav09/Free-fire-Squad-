@@ -997,8 +997,8 @@ try {
   assert.equal(await desktop.getByRole("button",{name:"Finish route"}).count(),0,"A pointer-down that began in Pin mode must not create a route point after switching tools.");
   assert.doesNotMatch(await desktop.locator(".strat-status").textContent(),/Route start set/,"Tool changes must cancel, not reinterpret, an in-flight canvas gesture.");
 
-  // A selected pin exposes a real resize and rotate handle; both gestures
-  // update the canonical annotation model and its rendered transform.
+  // Point-like pins must never expose resize/rotation hit targets. They keep
+  // their direct click and drag behavior, without a large overlay intercepting it.
   await desktop.getByLabel("Multi-select").uncheck();
   const pinsBeforeTransform=await desktop.locator(".strat-annotation-pin").count();
   await desktop.locator('.strat-tool-rail button[title="Add pin"]').click();
@@ -1010,35 +1010,18 @@ try {
   await desktop.locator('.strat-tool-rail button[title="Select and move"]').click();
   await transformPin.click();
   await desktop.waitForFunction((index)=>document.querySelectorAll(".strat-annotation-pin")[index]?.classList.contains("is-selected"),pinsBeforeTransform);
-  const resizeHandle=desktop.locator(".strat-transform-resize-handle");
-  await resizeHandle.waitFor({timeout:5000}).catch(async()=>{
-    const state=await desktop.evaluate((index)=>({tool:document.querySelector('.strat-tool-rail button[title="Select and move"]')?.className,selectedPin:document.querySelectorAll(".strat-annotation-pin")[index]?.getAttribute("class"),handleLayer:!!document.querySelector(".strat-transform-handle-layer"),pinCount:document.querySelectorAll(".strat-annotation-pin").length,editor:document.querySelector(".strat-selected-type")?.textContent,status:document.querySelector(".strat-status")?.textContent}),pinsBeforeTransform);
-    throw new Error("Newly created transform pin did not expose its resize handle: "+JSON.stringify(state));
-  });
-  const beforeResizeStyle=await transformPin.getAttribute("style");
-  const resizeBox=await resizeHandle.boundingBox();
-  assert.ok(resizeBox);
-  await desktop.mouse.move(resizeBox.x+resizeBox.width/2,resizeBox.y+resizeBox.height/2);
-  await desktop.mouse.down();
-  await desktop.mouse.move(resizeBox.x+resizeBox.width/2+26,resizeBox.y+resizeBox.height/2+22,{steps:4});
-  await desktop.mouse.up();
-  const afterResizeStyle=await transformPin.getAttribute("style");
-  assert.notEqual(afterResizeStyle,beforeResizeStyle,"Dragging the resize handle must change the annotation scale.");
-  const rotateHandle=desktop.locator(".strat-transform-rotate-handle");
-  await rotateHandle.waitFor();
-  const rotateBox=await rotateHandle.boundingBox(),pinBox=await transformPin.boundingBox();
-  assert.ok(rotateBox&&pinBox);
-  const pivot={x:pinBox.x+pinBox.width/2,y:pinBox.y+pinBox.height/2};
-  const startRotate={x:rotateBox.x+rotateBox.width/2,y:rotateBox.y+rotateBox.height/2};
-  const radius=Math.hypot(startRotate.x-pivot.x,startRotate.y-pivot.y);
-  const angle=Math.atan2(startRotate.y-pivot.y,startRotate.x-pivot.x)+Math.PI/3;
-  const rotateTarget={x:pivot.x+radius*Math.cos(angle),y:pivot.y+radius*Math.sin(angle)};
-  await desktop.mouse.move(startRotate.x,startRotate.y);
-  await desktop.mouse.down();
-  await desktop.mouse.move(rotateTarget.x,rotateTarget.y,{steps:5});
-  await desktop.mouse.up();
-  const afterRotateStyle=await transformPin.getAttribute("style");
-  assert.notEqual(afterRotateStyle,afterResizeStyle,"Dragging the rotation handle must change the annotation rotation.");
+  assert.equal(await desktop.locator(".strat-transform-handle-layer").count(),0,"A selected pin must not render resize/rotation handles.");
+  assert.equal(await desktop.locator(".strat-transform-hit-target").count(),0,"A selected pin must not receive overlapping invisible transform hit targets.");
+  // Mixed selections are not transformable as a group: point-like objects must
+  // not become hidden behind a transform overlay for an adjacent text/shape.
+  await desktop.getByLabel("Multi-select").check();
+  const existingText=desktop.locator(".strat-annotation-text").first();
+  if(await existingText.count()){
+    await existingText.click();
+    await desktop.waitForTimeout(80);
+    assert.equal(await desktop.locator(".strat-transform-handle-layer").count(),0,"A mixed pin/text selection must not expose group transform handles.");
+  }
+  await desktop.getByLabel("Multi-select").uncheck();
 
   for (const viewport of [
     { name: "compact Android phone", width: 360, height: 800 },
