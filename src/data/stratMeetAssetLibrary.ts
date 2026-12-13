@@ -30,7 +30,7 @@ export const STRAT_MEET_VERIFIED_CHARACTERS: StratMeetCharacterAsset[] = rawChar
 
 export type StratMeetMarkerDefinition = {
   id: string; label: string; symbol: string; description: string; fill: string; stroke: string;
-  sourceLabel: string; sourceUrl: string; artwork: "squad-os-vector"; category: "object" | "tactical";
+  sourceLabel: string; sourceUrl?: string; artwork: "squad-os-vector"; category: "object" | "tactical";
 };
 
 // Original Squad OS vector symbols mapped to Garena-documented map/quick-mark concepts.
@@ -45,7 +45,7 @@ export const STRAT_MEET_OFFICIAL_REFERENCE_MARKERS: StratMeetMarkerDefinition[] 
 
 
 
-  { id: "custom", label: "Custom", symbol: "+", description: "Custom team-defined marker", fill: "#303745", stroke: "#c5d2e7", sourceLabel: "Squad OS custom marker", sourceUrl: "https://ff.garena.com/en/brand/", artwork: "squad-os-vector", category: "tactical" },
+  { id: "custom", label: "Custom", symbol: "+", description: "Custom team-defined marker", fill: "#303745", stroke: "#c5d2e7", sourceLabel: "Squad OS original vector", artwork: "squad-os-vector", category: "tactical" },
 ];
 
 export const STRAT_MEET_OBJECT_MARKERS: StratMeetMarkerDefinition[] = [
