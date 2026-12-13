@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { buildStratMeetExportManifest, detectStratMeetExportRegions, registerStratMeetExportLayer, getStratMeetExportLayerSnapshots, inspectStratMeetExportLayers, getStratMeetExportViewport, validateStratMeetExportSnapshot, splitStratMeetExportRegion, combineStratMeetExportRegions, canCombineStratMeetExportRegions, createStratMeetExportDetailViews, attachCrossRegionTacticalContext, createStratMeetPngPagesZip, createStratMeetPdfBlob } from "../src/lib/strat-meet/export.ts";
+import { buildStratMeetExportManifest, createStratMeetBuiltinExportLayerAdapters, detectStratMeetExportRegions, registerStratMeetExportLayer, getStratMeetExportLayerSnapshots, inspectStratMeetExportLayers, getStratMeetExportViewport, validateStratMeetExportSnapshot, validateStratMeetRenderedPage, getStratMeetPdfPageSize, splitStratMeetExportRegion, combineStratMeetExportRegions, canCombineStratMeetExportRegions, createStratMeetExportDetailViews, attachCrossRegionTacticalContext, createStratMeetPngPagesZip, createStratMeetPdfBlob } from "../src/lib/strat-meet/export.ts";
 
 const marker=(id,x,y,layer="Objects",groupId)=>({id,kind:"marker",x,y,label:id,layer,groupId});
 
@@ -27,6 +27,12 @@ test("objects in different locations are never absorbed by a distant region",()=
 test("editor grouping does not merge geographically distant tactical regions",()=>{
   const regions=detectStratMeetExportRegions([marker("north-a",.1,.1,"Routes","rotation-1"),marker("south-b",.8,.8,"Routes","rotation-1")]);
   assert.equal(regions.length,2);
+});
+
+test("named map layers are used as region labels when no explicit region label exists",()=>{
+  const regions=detectStratMeetExportRegions([marker("observatory-a",.2,.2,"Observatory"),marker("observatory-b",.22,.21,"Observatory")]);
+  assert.equal(regions.length,1);
+  assert.equal(regions[0].label,"Observatory");
 });
 
 test("registered map regions retain their real location labels instead of generic area names",()=>{
@@ -231,8 +237,22 @@ test("cross-region context retains the same tactical object identity in intersec
   ];
   const attached=attachCrossRegionTacticalContext([route],regions);
   assert.ok(attached.every(region=>region.objectIds.includes("cross-route")));
+  assert.ok(attached.every(region=>region.bounds.left<=.15&&region.bounds.right>=.85),"Every detail crop must include the complete cross-region route footprint.");
+  const issues=validateStratMeetExportSnapshot([route,...regions.flatMap(region=>region.objectIds.filter(id=>id!=="cross-route").map(id=>marker(id,.3,.5)))],attached);
+  assert.equal(issues.some(issue=>issue.code==="region-object-footprint-clipped"),false);
 });
 
+
+test("production export adapters expose the actual base map and visible tactical annotation renderer",()=>{
+  const source={complete:true,naturalWidth:1024,naturalHeight:1024};
+  const adapters=createStratMeetBuiltinExportLayerAdapters("bermuda",source,[marker("visible-note",.3,.4),{...marker("hidden-note",.5,.5),visible:false}]);
+  const inspection=inspectStratMeetExportLayers("bermuda",adapters);
+  assert.deepEqual(inspection.layers.map(layer=>layer.id),["base-map","tactical-annotations"]);
+  assert.equal(typeof inspection.layers[0].render,"function");
+  assert.equal(inspection.layers[1].renderer,"tactical-objects");
+  assert.deepEqual(inspection.layers[1].objects.map(item=>item.id),["visible-note"]);
+  assert.equal(inspection.issues.length,0);
+});
 
 test("registered visible layers with unavailable data or export support are blocked",()=>{
   const unregisterData=registerStratMeetExportLayer({
@@ -290,4 +310,25 @@ test("manual combine is blocked when distant regions would make details unreadab
   ];
   assert.equal(canCombineStratMeetExportRegions(regions),false);
   assert.throws(()=>combineStratMeetExportRegions(regions),/too far apart/);
+});
+
+
+test("PDF pages choose portrait or landscape A4 independently from their content aspect ratio",()=>{
+  assert.deepEqual(getStratMeetPdfPageSize(1600,900),{width:842,height:595});
+  assert.deepEqual(getStratMeetPdfPageSize(900,1600),{width:595,height:842});
+  assert.deepEqual(getStratMeetPdfPageSize(1200,1200),{width:842,height:595});
+});
+
+test("final rendered-page validation checks actual header pixels and rejects blank or unreadable pages",()=>{
+  const width=180,height=120;
+  const pixels=new Uint8ClampedArray(width*height*4);
+  for(let y=20;y<38;y++)for(let x=18;x<150;x++){
+    const offset=(y*width+x)*4;
+    pixels[offset]=240;pixels[offset+1]=245;pixels[offset+2]=250;pixels[offset+3]=255;
+  }
+  const context={getImageData:()=>({data:pixels})};
+  const canvas={width,height,getContext:()=>context};
+  assert.deepEqual(validateStratMeetRenderedPage(canvas),[]);
+  const blank={width,height,getContext:()=>({getImageData:()=>({data:new Uint8ClampedArray(width*height*4)})})};
+  assert.ok(validateStratMeetRenderedPage(blank).some(issue=>issue.code==="rendered-header-unreadable"));
 });
