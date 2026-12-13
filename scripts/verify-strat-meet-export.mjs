@@ -124,7 +124,15 @@ test("export UI keeps one live progress line and responsive platform layouts",as
   const css=await fs.readFile(new URL("../src/components/StratMeet.css",import.meta.url),"utf8");
   assert.match(tsx,/aria-valuenow=\{exportProgress\.percent\}/);
   assert.match(tsx,/key=\{exportProgress\.stage\}/);
-  assert.match(tsx,/Preview Layout/);
+  assert.match(tsx,/Preview Full Layout/);
+  assert.match(tsx,/Current View/);
+  assert.match(tsx,/PNG Pages/);
+  assert.match(tsx,/Complete Image/);
+  assert.match(tsx,/Export visible map state/);
+  assert.match(tsx,/Confirm &amp; Export/);
+  assert.match(tsx,/Save \/ Share Export/);
+  assert.match(tsx,/Cancel Export/);
+  assert.match(tsx,/Fit to Screen/);
   assert.match(tsx,/Retry Preview/);
   assert.match(css,/@media\(min-width:1441px\)/);
   assert.match(css,/@media\(min-width:701px\) and \(max-width:1100px\)/);
