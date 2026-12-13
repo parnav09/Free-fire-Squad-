@@ -420,7 +420,7 @@ test("shared Clear is Owner-only, generation-checked and queues exact scoped ass
  const client=await read("../src/lib/strat-meet/realtime.ts");
  const clearCore=await read("../supabase/migrations/20261213110000_strat_meet_shared_atomic_clear_core.sql");
  const handoff=await read("../supabase/migrations/20261213010000_strat_meet_export_confirmed_clear_and_cleanup_retention.sql");
- const queue=await read("../supabase/migrations/20261213020000_strat_meet_export_sequence_and_cleanup_recovery.sql");
+ const queue=await read("../supabase/migrations/20261211170000_strat_meet_atomic_clear_outbox.sql");
  const retry=await read("../supabase/migrations/20261213050000_strat_meet_cleanup_retry_history.sql");
  const worker=await read("../supabase/functions/strat-meet-storage-cleanup/index.ts");
  assert.match(ui,/liveMeetingActive\?"Clear Board"/);
