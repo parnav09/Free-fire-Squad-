@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { buildStratMeetExportManifest, detectStratMeetExportRegions, registerStratMeetExportLayer, getStratMeetExportLayerSnapshots, inspectStratMeetExportLayers, getStratMeetExportViewport, validateStratMeetExportSnapshot, createStratMeetPdfBlob } from "../src/lib/strat-meet/export.ts";
+import { buildStratMeetExportManifest, detectStratMeetExportRegions, registerStratMeetExportLayer, getStratMeetExportLayerSnapshots, inspectStratMeetExportLayers, getStratMeetExportViewport, validateStratMeetExportSnapshot, splitStratMeetExportRegion, combineStratMeetExportRegions, createStratMeetExportDetailViews, createStratMeetPdfBlob } from "../src/lib/strat-meet/export.ts";
 
 const marker=(id,x,y,layer="Objects",groupId)=>({id,kind:"marker",x,y,label:id,layer,groupId});
 
@@ -173,4 +173,31 @@ test("regional validation rejects a detail crop with missing object references",
     id:"region-1",label:"Test",objectIds:["missing"],bounds:{left:.2,top:.2,right:.6,bottom:.6}
   }]);
   assert.ok(issues.some(issue=>issue.code==="missing-region-object"&&issue.objectId==="missing"));
+});
+
+
+test("manual region split preserves every object in exactly one detail view",()=>{
+  const objects=[marker("west-a",.2,.5),marker("west-b",.25,.52),marker("east-a",.72,.5),marker("east-b",.78,.53)];
+  const region={id:"region-1",label:"Bermuda tactical area",objectIds:objects.map(item=>item.id),bounds:{left:.1,top:.3,right:.9,bottom:.7}};
+  const split=splitStratMeetExportRegion(region,objects);
+  assert.equal(split.length,2);
+  assert.deepEqual(split.flatMap(item=>item.objectIds).sort(),objects.map(item=>item.id).sort());
+});
+
+test("manual region combine preserves the union of object identities and bounds",()=>{
+  const regions=[
+    {id:"region-1",label:"Observatory",objectIds:["a"],bounds:{left:.1,top:.1,right:.3,bottom:.3}},
+    {id:"region-2",label:"Peak",objectIds:["b"],bounds:{left:.32,top:.1,right:.5,bottom:.4}},
+  ];
+  const combined=combineStratMeetExportRegions(regions);
+  assert.deepEqual(combined.objectIds,["a","b"]);
+  assert.deepEqual(combined.bounds,{left:.1,top:.1,right:.5,bottom:.4});
+});
+
+test("dense adaptive regions can become multiple detail views without losing object identities",()=>{
+  const objects=Array.from({length:24},(_,index)=>marker("dense-"+index,.1+(index%12)*.065,.3+Math.floor(index/12)*.12));
+  const region={id:"region-1",label:"Dense region",objectIds:objects.map(item=>item.id),bounds:{left:.05,top:.2,right:.9,bottom:.6}};
+  const views=createStratMeetExportDetailViews(objects,[region],8);
+  assert.ok(views.length>1);
+  assert.deepEqual(views.flatMap(item=>item.objectIds).sort(),objects.map(item=>item.id).sort());
 });
