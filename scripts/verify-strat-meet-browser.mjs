@@ -825,9 +825,12 @@ try {
   await desktop.keyboard.press("Control+z");
   assert.equal(await desktop.locator(".strat-annotation").count(), 3, "Undo after redo must return to the original object set.");
 
+  await desktop.locator(".strat-export-button").click();
+  await desktop.getByRole("button",{name:/Complete Image/}).click();
+  await desktop.getByRole("button",{name:"Export Tactical Plan"}).click();
   const [download] = await Promise.all([
     desktop.waitForEvent("download"),
-    desktop.locator(".strat-export-button").click(),
+    desktop.getByRole("button",{name:"Confirm & Export"}).click(),
   ]);
   const exportedPath = await download.path();
   assert.ok(exportedPath, "PNG export should create a downloadable file.");
