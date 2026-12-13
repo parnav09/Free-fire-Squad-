@@ -737,12 +737,17 @@ try {
   const playerSize = desktop.getByLabel("Player marker size");
   assert.equal(await playerSize.inputValue(), "1");
   const playerBeforeSize = await playerMarker.boundingBox();
+  const playerBeforeStyle = await playerMarker.getAttribute("style");
   await playerSize.focus();
   for (let step = 0; step < 6; step += 1) await playerSize.press("ArrowRight");
   await desktop.waitForFunction(() => document.querySelector('input[aria-label="Player marker size"]')?.value === "1.6");
   const playerAfterSize = await playerMarker.boundingBox();
+  const playerAfterStyle = await playerMarker.getAttribute("style");
   const playerSizeDiagnostics=await playerMarker.evaluate(node=>({style:node.getAttribute("style"),rect:node.getBoundingClientRect().toJSON(),text:node.textContent}));
-  assert.ok(playerBeforeSize && playerAfterSize && playerAfterSize.width > playerBeforeSize.width, "Player marker size must be adjustable without changing its map position. "+JSON.stringify({before:playerBeforeSize,after:playerAfterSize,input:await playerSize.inputValue(),diagnostics:playerSizeDiagnostics}));
+  const scaleFromStyle=(value)=>Number(value?.match(/scale\(([-\d.]+)/)?.[1]??0);
+  const playerBeforeCenter=playerBeforeSize?{x:playerBeforeSize.x+playerBeforeSize.width/2,y:playerBeforeSize.y+playerBeforeSize.height/2}:null;
+  const playerAfterCenter=playerAfterSize?{x:playerAfterSize.x+playerAfterSize.width/2,y:playerAfterSize.y+playerAfterSize.height/2}:null;
+  assert.ok(playerBeforeCenter&&playerAfterCenter&&scaleFromStyle(playerAfterStyle)>scaleFromStyle(playerBeforeStyle)&&Math.hypot(playerAfterCenter.x-playerBeforeCenter.x,playerAfterCenter.y-playerBeforeCenter.y)<2, "Player marker scale must increase while its visual center remains fixed. "+JSON.stringify({before:playerBeforeSize,after:playerAfterSize,beforeStyle:playerBeforeStyle,afterStyle:playerAfterStyle,input:await playerSize.inputValue(),diagnostics:playerSizeDiagnostics}));
 
   const addTextTool=desktop.locator('.strat-tool-rail button[title="Add text"]');
   await addTextTool.click();
