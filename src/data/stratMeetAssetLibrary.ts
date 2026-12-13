@@ -38,7 +38,6 @@ export const STRAT_MEET_CHARACTER_PORTRAITS: StratMeetCharacterAsset[] = rawChar
   .map((profile) => {
     const override = portraitOverrides[profile.id];
     const source = profile.source?.find((entry) => Boolean(entry.url)) ?? profile.source?.[0];
-    const centered = profile.artworkMode === "contained" || profile.artworkMode === "official-fullbody";
     return {
       id: profile.id,
       label: profile.name,
@@ -46,7 +45,9 @@ export const STRAT_MEET_CHARACTER_PORTRAITS: StratMeetCharacterAsset[] = rawChar
       sourceLabel: override?.sourceLabel ?? (source?.label ? `Character Database · ${source.label}` : "Existing Character Database artwork"),
       sourceUrl: override?.sourceUrl ?? source?.url ?? profile.image,
       sourceKind: override ? "community-reference" as const : "character-catalogue" as const,
-      cropMode: override?.cropMode ?? (centered ? "center-top" as const : "left-top" as const),
+      // The source catalogue images are centered character cutouts/full-body renders.
+      // Keep the crop anchored to the horizontal center and upper face region.
+      cropMode: override?.cropMode ?? ("center-top" as const),
     };
   })
   .sort((a, b) => a.label.localeCompare(b.label));
