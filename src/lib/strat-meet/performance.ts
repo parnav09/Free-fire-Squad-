@@ -89,7 +89,7 @@ export function getStratMeetPerformanceSnapshot(): {
   generated_at: string;
   metrics: Partial<Record<StratMeetMetricName, {
     count: number; p50: number; p95: number; p99: number; max: number;
-    scenario: string; measurement_source: "browser-local" | "network-backed";
+    scenario: string; measurement_source: "browser-local" | "network-backed" | "cross-device-clock-estimate";
     measurement_window: { started_at: string; ended_at: string; duration_ms: number };
   }>>;
   counters: Partial<Record<StratMeetCounterName, number>>;
@@ -97,10 +97,10 @@ export function getStratMeetPerformanceSnapshot(): {
 } {
   const metrics: Partial<Record<StratMeetMetricName, {
     count: number; p50: number; p95: number; p99: number; max: number;
-    scenario: string; measurement_source: "browser-local" | "network-backed";
+    scenario: string; measurement_source: "browser-local" | "network-backed" | "cross-device-clock-estimate";
     measurement_window: { started_at: string; ended_at: string; duration_ms: number };
   }>> = {};
-  const networkMetrics = new Set<StratMeetMetricName>([
+  const crossDeviceClockMetrics = new Set<StratMeetMetricName>(["server_accepted_to_remote_projection_ms","shared_focus_presenter_to_follower_ms","cursor_sender_to_remote_ms"]);\n  const networkMetrics = new Set<StratMeetMetricName>([
     "sender_action_to_server_ack_ms", "operation_rpc_ms", "checkpoint_rpc_ms",
     "server_accepted_to_remote_projection_ms", "realtime_reconnect_ms",
     "shared_focus_commit_rpc_ms", "shared_focus_presenter_to_follower_ms",
@@ -117,7 +117,7 @@ export function getStratMeetPerformanceSnapshot(): {
       p99: percentile(sorted, 0.99)!,
       max: sorted[sorted.length - 1],
       scenario: name,
-      measurement_source: networkMetrics.has(name) ? "network-backed" : "browser-local",
+      measurement_source: crossDeviceClockMetrics.has(name) ? "cross-device-clock-estimate" : networkMetrics.has(name) ? "network-backed" : "browser-local",
       measurement_window: {
         started_at: new Date(startedAt).toISOString(),
         ended_at: new Date(endedAt).toISOString(),
