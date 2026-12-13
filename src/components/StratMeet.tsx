@@ -293,6 +293,7 @@ export default function StratMeet({ teamId, userId, members, canEdit, isOwner, a
   const [status, setStatus] = useState("");
   const [clearConfirmOpen, setClearConfirmOpen] = useState(false);
   const [clearBusy,setClearBusy]=useState(false);
+  const clearBusyRef=useRef(false);
   const [pendingExport,setPendingExport]=useState<{id:string;generation:number;sequence:number;filename:string;handoffCompleted:boolean}|null>(null);
   const [exportSaveConfirmed,setExportSaveConfirmed]=useState(false);
   const clearSharedBoardRef=useRef<((action:ExportLifecycleAction)=>Promise<{generation:number;sequence:number}|void>)|null>(null);
@@ -1740,15 +1741,15 @@ export default function StratMeet({ teamId, userId, members, canEdit, isOwner, a
   };
 
   const clearSharedBoardWithoutExport=async()=>{
-    if(!liveMeetingActive||!isOwner||!clearSharedBoardRef.current||clearBusy)return;
-    setClearBusy(true);
+    if(!liveMeetingActive||!isOwner||!clearSharedBoardRef.current||clearBusyRef.current)return;
+    clearBusyRef.current=true;setClearBusy(true);
     try{
       if(pendingExport)try{await clearSharedBoardRef.current({type:"cancel-export",exportId:pendingExport.id});}catch{}
       await clearSharedBoardRef.current({type:"clear-without-export"});
       setSelectedId(null);setSelectedIds([]);setClearConfirmOpen(false);setPendingExport(null);setExportSaveConfirmed(false);
       setStatus("Shared board cleared by Owner without export. Old-generation offline edits cannot replay.");
     }catch(error){setStatus(error instanceof Error?error.message:"The shared board could not be cleared. Your board remains unchanged.");}
-    finally{setClearBusy(false);}
+    finally{clearBusyRef.current=false;setClearBusy(false);}
   };
 
   const clearCurrentMap = async() => {
@@ -1756,11 +1757,11 @@ export default function StratMeet({ teamId, userId, members, canEdit, isOwner, a
     if(liveMeetingActive){
       if(!isOwner||!clearSharedBoardRef.current){setStatus("Only the Team Owner can clear the shared board.");return;}
       if(!pendingExport||!pendingExport.handoffCompleted||!exportSaveConfirmed){setStatus("Complete the PNG export handoff and confirm that you saved it before clearing.");return;}
-      if(clearBusy)return;
-      setClearBusy(true);
+      if(clearBusyRef.current)return;
+      clearBusyRef.current=true;setClearBusy(true);
       try{await clearSharedBoardRef.current({type:"confirm-and-clear",exportId:pendingExport.id,expectedGeneration:pendingExport.generation,expectedOperationSequence:pendingExport.sequence});setSelectedId(null);setSelectedIds([]);setClearConfirmOpen(false);setPendingExport(null);setExportSaveConfirmed(false);}
       catch(error){const message=error instanceof Error?error.message:"The shared board could not be cleared. Your board remains unchanged.";if(/board_changed_after_export|board_generation_conflict|export_handoff_not_found/i.test(message)){setPendingExport(null);setExportSaveConfirmed(false);}setStatus(message);}
-      finally{setClearBusy(false);}
+      finally{clearBusyRef.current=false;setClearBusy(false);}
       return;
     }
     const lockedCount=annotations.filter(item=>item.locked).length;
