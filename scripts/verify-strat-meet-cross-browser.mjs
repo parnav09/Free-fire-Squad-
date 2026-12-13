@@ -226,6 +226,24 @@ for (const [name, engine] of engines) {
     await waitForTouchCameraChange(beforeTwoToOne,"the surviving touch did not receive a fresh single-pointer pan baseline.");
     await dispatchTouch("pointerup",812,touchB.x+94,touchB.y+44);
 
+    // A cancelled touch must not keep pinch ownership, and the surviving finger
+    // must receive a fresh one-finger pan baseline without inheriting old deltas.
+    point=await center();
+    const cancelTouchA={x:point.x-34,y:point.y-18},cancelTouchB={x:point.x+34,y:point.y+18};
+    const beforeTouchCancel=await camera();
+    await dispatchTouch("pointerdown",821,cancelTouchA.x,cancelTouchA.y);
+    await dispatchTouch("pointerdown",822,cancelTouchB.x,cancelTouchB.y);
+    await dispatchTouch("pointermove",822,cancelTouchB.x+24,cancelTouchB.y+12);
+    await waitForTouchCameraChange(beforeTouchCancel,"touch-cancel setup did not establish a pinch.");
+    const afterTouchCancelSetup=await camera();
+    await dispatchTouch("pointercancel",821,cancelTouchA.x,cancelTouchA.y);
+    assert.equal(await camera(),afterTouchCancelSetup,name+": cancelling one touch must not jump the camera.");
+    await dispatchTouch("pointermove",821,cancelTouchA.x+160,cancelTouchA.y+120);
+    assert.equal(await camera(),afterTouchCancelSetup,name+": cancelled touch movement must not retain gesture ownership.");
+    await dispatchTouch("pointermove",822,cancelTouchB.x+42,cancelTouchB.y+22);
+    await waitForTouchCameraChange(afterTouchCancelSetup,"the surviving touch did not continue from a fresh pan baseline.");
+    await dispatchTouch("pointerup",822,cancelTouchB.x+42,cancelTouchB.y+22);
+
     // Exercise native browser pointer capture and its real lostpointercapture event.
     point=await center();
     await stage.evaluate(node=>{
