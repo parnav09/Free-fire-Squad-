@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { readFile } from "node:fs/promises";
+import { readFile, writeFile } from "node:fs/promises";
 import { getStratMeetPerformanceSnapshot, incrementStratMeetCounter, recordStratMeetMetric, resetStratMeetPerformanceMetrics } from "../src/lib/strat-meet/performance.ts";
 import { projectionFromSnapshot, replayBoardOperations, diffBoardObjects, writePendingOperationQueue, readPendingOperationQueue } from "../src/lib/strat-meet/operations.ts";
 
@@ -183,5 +183,7 @@ test("reproducible synthetic collaboration workload benchmarks", () => {
     if(!Number.isSafeInteger(scenario.samples)||![scenario.p50_ms,scenario.max_ms].every(Number.isFinite)||(scenario.samples>=20&&!Number.isFinite(scenario.p95_ms))||(scenario.samples<20&&scenario.p95_ms!==null)||(scenario.samples>=100&&!Number.isFinite(scenario.p99_ms))||(scenario.samples<100&&scenario.p99_ms!==null))
       throw new Error("Synthetic benchmark scenario is missing bounded percentile measurements: "+scenario.name);
   }
-  console.log("SYNTHETIC_STRAT_MEET_BENCHMARK "+JSON.stringify({environment:"Node.js synthetic in-process projection/replay; no Supabase or network calls",measured_at:new Date().toISOString(),scenarios:scenarios.map(({name,samples,p50_ms,p95_ms,p99_ms,max_ms,window_started_at,window_ended_at,window_duration_ms,operation_count,payload_bytes,synthetic_database_writes,error_count,conflict_count,duplicate_count,gap_count})=>({name,samples,p50_ms,p95_ms,p99_ms,max_ms,window_started_at,window_ended_at,window_duration_ms,measurement_source:"synthetic",operation_count,payload_bytes,synthetic_database_writes,error_count,conflict_count,duplicate_count,gap_count,rpc_duration_ms:null}))}));
+  const report={environment:"Node.js synthetic in-process projection/replay; no Supabase or network calls",measured_at:new Date().toISOString(),scenarios:scenarios.map(({name,samples,p50_ms,p95_ms,p99_ms,max_ms,window_started_at,window_ended_at,window_duration_ms,participant_count,operation_count,payload_bytes,synthetic_database_writes,error_count,conflict_count,duplicate_count,gap_count})=>({name,samples,p50_ms,p95_ms,p99_ms,max_ms,window_started_at,window_ended_at,window_duration_ms,measurement_source:"synthetic",participant_count:participant_count??null,operation_count,payload_bytes,synthetic_database_writes,error_count,conflict_count,duplicate_count,gap_count,rpc_duration_ms:null}))};
+  await writeFile("strat-meet-synthetic-performance-report.json",JSON.stringify(report,null,2)+"\\n","utf8");
+  console.log("SYNTHETIC_STRAT_MEET_BENCHMARK "+JSON.stringify(report));
 });
