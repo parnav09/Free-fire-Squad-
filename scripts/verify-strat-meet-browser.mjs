@@ -66,19 +66,12 @@ try {
       const matrix=stage?new DOMMatrixReadOnly(getComputedStyle(stage).transform):null;
       return {
         stageStyle:stage?.getAttribute("style")??null,
-        stageCameraZoom:stage?.getAttribute("data-camera-zoom")??null,
-        toolbarCameraZoom:stage?.closest(".strat-map-viewport")?.parentElement?.querySelector(".strat-canvas-toolbar")?.getAttribute("data-camera-zoom")??null,
-        layoutEffectZoom:stage?.getAttribute("data-layout-effect-zoom")??null,
-        layoutEffectOffsetX:stage?.getAttribute("data-layout-effect-offset-x")??null,
-        layoutEffectOffsetY:stage?.getAttribute("data-layout-effect-offset-y")??null,
-        requestedCameraTransform:stage?.getAttribute("data-requested-camera-transform")??null,
-        layoutEffectTransform:stage?.getAttribute("data-layout-effect-transform")??null,
         computedTransform:stage?getComputedStyle(stage).transform:null,
+        transformOrigin:stage?getComputedStyle(stage).transformOrigin:null,
         computedScale:matrix?.a??null,
         zoomLabel:label?.textContent??null,
         zoomInDisabled:button instanceof HTMLButtonElement?button.disabled:null,
         mapImageReady:!!document.querySelector(".strat-annotation-layer"),
-        allStages:Array.from(document.querySelectorAll(".strat-map-stage")).map(node=>({rects:node.getClientRects().length,style:node.getAttribute("style"),zoomLabel:node.closest(".strat-map-viewport")?.parentElement?.querySelector(".strat-canvas-toolbar strong")?.textContent})),
       };
     });
     throw new Error("Zoom in did not commit a 1.2 camera scale after map hydration. "+JSON.stringify(diagnostics));
