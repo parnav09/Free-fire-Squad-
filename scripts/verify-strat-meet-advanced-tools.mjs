@@ -488,6 +488,7 @@ test("selected objects expose pointer-captured resize and rotation handles backe
  const ui=await read("../src/components/StratMeet.tsx");
  const css=await read("../src/components/StratMeet.css");
  assert.match(ui,/annotationTransformHandlePoints/);
+ assert.match(ui,/!\["route","draw","pin","marker"\]\.includes\(selectedTransformItems\[0\]\.kind\)/,"Point-like pins and markers must not render resize handles over their own hit targets.");
  assert.match(ui,/selectedTransformHandles&&/);
  assert.match(ui,/strat-transform-resize-handle/);
  assert.match(ui,/strat-transform-rotate-handle/);
