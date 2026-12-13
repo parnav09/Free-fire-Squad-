@@ -48,7 +48,7 @@ try{
   entry.channel=await channelPromise;
  }
  const ephemeralAck=[],ephemeralDelivery=[],deliveriesByType={cursor:0,"object-preview":0};
- const eventsPerClient=25;
+ const eventsPerClient=60; // sustained multi-editor ephemeral stream; p95/p99 need >=20/100 observations.
  for(let n=0;n<eventsPerClient;n++){
   const batch=await Promise.all(clients.map(async(sender,senderIndex)=>{
    const eventId=crypto.randomUUID(),before=performance.now(),eventType=n<15?"cursor":"object-preview";
@@ -78,7 +78,7 @@ try{
  if(!generation)throw new Error("Live session did not expose a valid board generation.");
  const durableRpcLatencies=[],durablePayloadBytes=[],operationIds=[];
  const durableStarted=performance.now();
- const objectsPerEditor=4;
+ const objectsPerEditor=12; // 36 revision-checked durable edits per authenticated editor, including cleanup.
  await Promise.all(clients.map(async(entry,editorIndex)=>{
   const clientId=crypto.randomUUID();let clientSequence=0,stage=0;
   const objectIds=Array.from({length:objectsPerEditor},(_,n)=>"qa_"+crypto.randomUUID().replaceAll("-","").slice(0,24)+"_"+editorIndex+"_"+n);
@@ -143,9 +143,9 @@ try{
   ephemeral:{events_sent:clients.length*eventsPerClient,expected_remote_deliveries:expectedEphemeral,actual_remote_deliveries:ephemeralDelivery.length,remote_deliveries_by_type:deliveriesByType,sender_ack_ms:stats(ephemeralAck),receiver_delivery_elapsed_ms:stats(ephemeralDelivery)},
   durable_operations:{
    operations_per_editor:objectsPerEditor*3,total_operations:operationIds.length,journal_rows_read_back:selected.length,
-   writes_per_active_user:operationIds.length/clients.length,total_batch_rpc_calls:durableRpcLatencies.length,
+   accepted_operations_per_active_user:operationIds.length/clients.length,total_batch_rpc_calls:durableRpcLatencies.length,batch_rpcs_per_active_user:durableRpcLatencies.length/clients.length,
    batch_rpc_ack_ms:stats(durableRpcLatencies),batch_payload_bytes_total:durablePayloadBytes.reduce((sum,value)=>sum+value,0),
-   operations_per_second:durableElapsed>0?Math.round(operationIds.length/(durableElapsed/1000)*100)/100:0
+   operations_per_second:durableElapsed>0?Math.round(operationIds.length/(durableElapsed/1000)*100)/100:0,workload_duration_ms:durableElapsed
   },
   operation_broadcast:{expected_remote_deliveries:expectedOperations,actual_remote_deliveries:operationDeliveryLatencies.length,ack_ms:stats(operationAckLatencies),receiver_delivery_elapsed_ms:stats(operationDeliveryLatencies)},
   measured_at:new Date().toISOString()
