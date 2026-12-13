@@ -823,17 +823,47 @@ export function splitStratMeetExportRegion(region:TacticalExportRegion,objects:E
   const byId=new Map(objects.map(item=>[item.id,item]));
   const selected=region.objectIds.map(id=>byId.get(id)).filter((item):item is ExportObject=>Boolean(item));
   if(selected.length<2)return [region];
-  const width=region.bounds.right-region.bounds.left,height=region.bounds.bottom-region.bounds.top;
-  const axis: "x"|"y"=width>=height?"x":"y";
-  const sorted=[...selected].sort((a,b)=>axis==="x"?a.x-b.x:a.y-b.y);
-  const middle=sorted.length/2;
-  const first=sorted.slice(0,Math.floor(middle)),second=sorted.slice(Math.floor(middle));
-  const splitValue=axis==="x"?second[0].x:second[0].y;
-  const previousValue=axis==="x"?first[first.length-1].x:first[first.length-1].y;
-  if(Math.abs(splitValue-previousValue)<.004)return [region];
+  // Keep explicit editor groups together while selecting a split that minimizes
+  // the combined child footprint and avoids a lopsided regional page.
+  const bundles=new Map<string,ExportObject[]>();
+  for(const item of selected){
+    const key=item.groupId?"group:"+item.groupId:"object:"+item.id;
+    bundles.set(key,[...(bundles.get(key)??[]),item]);
+  }
+  const clusters=[...bundles.values()].map(items=>{
+    const bounds=items.map(getStratMeetExportObjectBounds);
+    const box={left:Math.min(...bounds.map(value=>value.left)),top:Math.min(...bounds.map(value=>value.top)),
+      right:Math.max(...bounds.map(value=>value.right)),bottom:Math.max(...bounds.map(value=>value.bottom))};
+    return {items,bounds:box,cx:(box.left+box.right)/2,cy:(box.top+box.bottom)/2};
+  });
+  if(clusters.length<2)return [region];
+  const axes:Array<"x"|"y">=["x","y"];
+  let best:{axis:"x"|"y";index:number;cost:number}|null=null;
+  for(const axis of axes){
+    const sorted=[...clusters].sort((a,b)=>axis==="x"?a.cx-b.cx:a.cy-b.cy);
+    for(let index=1;index<sorted.length;index++){
+      const first=sorted.slice(0,index),second=sorted.slice(index);
+      const unionBounds=(items:typeof sorted)=>({
+        left:Math.min(...items.map(item=>item.bounds.left)),top:Math.min(...items.map(item=>item.bounds.top)),
+        right:Math.max(...items.map(item=>item.bounds.right)),bottom:Math.max(...items.map(item=>item.bounds.bottom))
+      });
+      const a=unionBounds(first),b=unionBounds(second);
+      const areaA=Math.max(.0001,a.right-a.left)*Math.max(.0001,a.bottom-a.top);
+      const areaB=Math.max(.0001,b.right-b.left)*Math.max(.0001,b.bottom-b.top);
+      const balance=Math.abs(first.reduce((sum,item)=>sum+item.items.length,0)-second.reduce((sum,item)=>sum+item.items.length,0))/selected.length;
+      const gap=axis==="x"?Math.max(0,b.left-a.right):Math.max(0,b.top-a.bottom);
+      const cost=areaA+areaB+balance*balance*.12-gap*.025;
+      if(!best||cost<best.cost)best={axis,index,cost};
+    }
+  }
+  if(!best)return [region];
+  const sorted=[...clusters].sort((a,b)=>best!.axis==="x"?a.cx-b.cx:a.cy-b.cy);
+  const first=sorted.slice(0,best.index).flatMap(cluster=>cluster.items);
+  const second=sorted.slice(best.index).flatMap(cluster=>cluster.items);
+  if(!first.length||!second.length)return [region];
   const build=(items:ExportObject[],index:number):TacticalExportRegion=>{
     const bounds=items.map(getStratMeetExportObjectBounds);
-    const padding=.05;
+    const padding=.035;
     return {
       id:region.id+"-split-"+index,
       label:region.label+" · View "+index,
@@ -854,9 +884,13 @@ export function canCombineStratMeetExportRegions(regions:TacticalExportRegion[])
   const bounds=regions.map(region=>region.bounds);
   const left=Math.min(...bounds.map(value=>value.left)),top=Math.min(...bounds.map(value=>value.top));
   const right=Math.max(...bounds.map(value=>value.right)),bottom=Math.max(...bounds.map(value=>value.bottom));
-  const unionArea=Math.max(0,right-left)*Math.max(0,bottom-top);
+  const unionWidth=Math.max(0,right-left),unionHeight=Math.max(0,bottom-top);
+  const unionArea=unionWidth*unionHeight;
   const sourceArea=bounds.reduce((sum,value)=>sum+Math.max(0,value.right-value.left)*Math.max(0,value.bottom-value.top),0);
-  return right-left<=.55&&bottom-top<=.55&&sourceArea>0&&unionArea/sourceArea<=4;
+  const aspect=Math.max(unionWidth,unionHeight)/Math.max(.001,Math.min(unionWidth,unionHeight));
+  // Combining is allowed only when the union remains a compact, readable page.
+  // Very elongated or whitespace-heavy combinations stay as separate details.
+  return unionWidth<=.55&&unionHeight<=.55&&unionArea<=.24&&aspect<=4.2&&sourceArea>0&&unionArea/sourceArea<=3.2;
 }
 export function combineStratMeetExportRegions(regions:TacticalExportRegion[],label?:string):TacticalExportRegion {
   if(!canCombineStratMeetExportRegions(regions))throw new Error("These regions are too far apart to combine without losing tactical readability. Keep them as separate detail views.");
