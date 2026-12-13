@@ -16,6 +16,24 @@ VALUES
  ('20000000-0000-0000-0000-000000000001','10000000-0000-0000-0000-000000000003','active','Viewer',2),
  ('20000000-0000-0000-0000-000000000001','10000000-0000-0000-0000-000000000004','active','Player Four',3),
  ('20000000-0000-0000-0000-000000000001','10000000-0000-0000-0000-000000000005','active','Player Five',1);
+UPDATE public.team_members
+SET display_name='Collision Player'
+WHERE team_id='20000000-0000-0000-0000-000000000001'
+  AND user_id IN ('10000000-0000-0000-0000-000000000003','10000000-0000-0000-0000-000000000004');
+DO $duplicate_display_identity$
+DECLARE v_count integer; v_distinct_ids integer;
+BEGIN
+ SELECT count(*),count(DISTINCT user_id) INTO v_count,v_distinct_ids
+ FROM public.team_members
+ WHERE team_id='20000000-0000-0000-0000-000000000001' AND display_name='Collision Player';
+ IF v_count<>2 OR v_distinct_ids<>2 THEN
+  RAISE EXCEPTION 'duplicate display names must remain distinct member identities';
+ END IF;
+ IF '10000000-0000-0000-0000-000000000001'::uuid='10000000-0000-0000-0000-000000000002'::uuid THEN
+  RAISE EXCEPTION 'Owner and assigned IGL must retain distinct user identities';
+ END IF;
+END $duplicate_display_identity$;
+
 INSERT INTO public.team_settings(team_id,setting_key,setting_value)
 VALUES ('20000000-0000-0000-0000-000000000001','igl_user_id',to_jsonb('10000000-0000-0000-0000-000000000002'::text));
 
@@ -904,6 +922,17 @@ SELECT set_config('request.jwt.claim.sub','10000000-0000-0000-0000-000000000001'
 SELECT public.strat_meet_set_tool_access(current_setting('test.selected_session_id')::uuid,'10000000-0000-0000-0000-000000000003'::uuid,true);
 -- Repeated grants do not create duplicate permission rows.
 SELECT public.strat_meet_set_tool_access(current_setting('test.selected_session_id')::uuid,'10000000-0000-0000-0000-000000000003'::uuid,true);
+-- A second active player is granted independently; both grants coexist.
+SELECT public.strat_meet_set_tool_access(current_setting('test.selected_session_id')::uuid,'10000000-0000-0000-0000-000000000004'::uuid,true);
+SELECT set_config('request.jwt.claim.sub','10000000-0000-0000-0000-000000000004',false);
+SELECT public.strat_meet_append_operation_v2(
+ current_setting('test.selected_session_id')::uuid,
+ '30000000-0000-0000-0000-000000000065'::uuid,
+ '40000000-0000-0000-0000-000000000065'::uuid,
+ 1,1,0,'create','tool-access-pin-b',
+ '{"id":"tool-access-pin-b","kind":"pin","x":0.6,"y":0.6,"label":"SECOND GRANTED EDITOR"}'::jsonb
+);
+SELECT set_config('request.jwt.claim.sub','10000000-0000-0000-0000-000000000001',false);
 SELECT public.strat_meet_assign_presenter(current_setting('test.selected_session_id')::uuid,'10000000-0000-0000-0000-000000000003'::uuid);
 -- Snapshot writes are board edits, not Presenter-only meeting controls; journal-backed boards use durable operations only.
 -- Owner, assigned IGL and granted editors retain durable edit authority.
@@ -961,7 +990,7 @@ BEGIN
   RAISE EXCEPTION 'Owner lost permanent board edit access after granting a player';
  END IF;
  SELECT count(*) INTO v_count FROM public.strat_meet_list_tool_access(current_setting('test.selected_session_id')::uuid);
- IF v_count<>1 THEN RAISE EXCEPTION 'duplicate grants created inconsistent Tool Access rows'; END IF;
+ IF v_count<>2 THEN RAISE EXCEPTION 'multiple independent grants or idempotent duplicate grant handling failed'; END IF;
 END $owner_and_roster$;
 
 -- Owner revocation blocks future operations, realtime edits and stale snapshot commits.
@@ -1065,6 +1094,26 @@ BEGIN
   RAISE EXCEPTION 'Assigned IGL revocation did not remove player edit access';
  END IF;
 END $igl_revoke$;
+
+-- No Access removes all extra editor grants while preserving permanent Owner/IGL edit rights.
+SELECT set_config('request.jwt.claim.sub','10000000-0000-0000-0000-000000000001',false);
+SELECT public.strat_meet_set_tool_access(current_setting('test.selected_session_id')::uuid,'10000000-0000-0000-0000-000000000004'::uuid,false);
+DO $no_access$
+DECLARE v_count integer;
+BEGIN
+ SELECT count(*) INTO v_count FROM public.strat_meet_list_tool_access(current_setting('test.selected_session_id')::uuid);
+ IF v_count<>0 THEN RAISE EXCEPTION 'No Access did not remove all additional editor grants'; END IF;
+ IF NOT public.strat_meet_can_edit_board(current_setting('test.selected_session_id')::uuid) THEN
+  RAISE EXCEPTION 'Owner lost permanent edit access after No Access';
+ END IF;
+END $no_access$;
+SELECT set_config('request.jwt.claim.sub','10000000-0000-0000-0000-000000000002',false);
+DO $igl_after_no_access$
+BEGIN
+ IF NOT public.strat_meet_can_edit_board(current_setting('test.selected_session_id')::uuid) THEN
+  RAISE EXCEPTION 'Assigned IGL lost permanent edit access after No Access';
+ END IF;
+END $igl_after_no_access$;
 
 -- Team IGL reassignment changes the active meeting authority without removing Owner access.
 RESET ROLE;
