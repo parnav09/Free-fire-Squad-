@@ -246,17 +246,42 @@ export function createStratMeetOverviewPage(overview:HTMLCanvasElement,regions:T
   return page;
 }
 
+export type StratMeetDetailPageLayout={
+  orientation:"portrait"|"landscape";
+  pageWidth:number;
+  pageHeight:number;
+  layoutScale:number;
+  frame:{x:number;y:number;width:number;height:number};
+  locator:{x:number;y:number;width:number;height:number};
+};
+export function getStratMeetDetailPageLayout(sourceWidth:number,sourceHeight:number,overviewWidth:number,overviewHeight:number):StratMeetDetailPageLayout {
+  const aspect=sourceWidth/Math.max(1,sourceHeight);
+  if(aspect<.72){
+    const locatorScale=Math.min(300/Math.max(1,overviewWidth),300/Math.max(1,overviewHeight));
+    return {
+      orientation:"portrait",pageWidth:1400,pageHeight:1800,layoutScale:1400/1800,
+      frame:{x:48,y:132,width:850,height:1500},
+      locator:{x:1020,y:150,width:Math.max(1,overviewWidth*locatorScale),height:Math.max(1,overviewHeight*locatorScale)}
+    };
+  }
+  const layoutScale=1;
+  const frame={x:40,y:132,width:1320,height:Math.max(620,Math.min(1320,1320/aspect))};
+  const locatorScale=Math.min(350/Math.max(1,overviewWidth),350/Math.max(1,overviewHeight));
+  return {
+    orientation:"landscape",pageWidth:1800,pageHeight:Math.ceil(frame.y+frame.height+40),layoutScale,frame,
+    locator:{x:1400,y:150,width:Math.max(1,overviewWidth*locatorScale),height:Math.max(1,overviewHeight*locatorScale)}
+  };
+}
+
 export function createStratMeetDetailPage(overview:HTMLCanvasElement,region:TacticalExportRegion,mapName="",pageNumber=2):HTMLCanvasElement {
   const sourceX=Math.max(0,Math.floor(region.bounds.left*overview.width));
   const sourceY=Math.max(0,Math.floor(region.bounds.top*overview.height));
   const sourceW=Math.max(1,Math.min(overview.width-sourceX,Math.ceil((region.bounds.right-region.bounds.left)*overview.width)));
   const sourceH=Math.max(1,Math.min(overview.height-sourceY,Math.ceil((region.bounds.bottom-region.bounds.top)*overview.height)));
-  const aspect=sourceW/sourceH;
-  const pageWidth=Math.max(1024,Math.min(1800,Math.round(overview.width*.88)));
-  const layoutScale=pageWidth/1800;
-  const frame={x:40*layoutScale,y:132*layoutScale,width:1320*layoutScale,height:Math.max(620*layoutScale,Math.min(1320*layoutScale,1320*layoutScale/aspect))};
+  const layout=getStratMeetDetailPageLayout(sourceW,sourceH,overview.width,overview.height);
+  const {pageWidth,pageHeight,layoutScale,frame,locator}=layout;
   const page=document.createElement("canvas");
-  page.width=pageWidth;page.height=Math.ceil(frame.y+frame.height+40*layoutScale);
+  page.width=pageWidth;page.height=pageHeight;
   const context=page.getContext("2d");
   if(!context)throw new Error("Export detail renderer is unavailable.");
   context.fillStyle="#070b13";context.fillRect(0,0,page.width,page.height);
@@ -270,8 +295,6 @@ export function createStratMeetDetailPage(overview:HTMLCanvasElement,region:Tact
   const drawW=sourceW*scale,drawH=sourceH*scale;
   context.drawImage(overview,sourceX,sourceY,sourceW,sourceH,frame.x+(frame.width-drawW)/2,frame.y+(frame.height-drawH)/2,drawW,drawH);
   context.strokeStyle="rgba(112,216,237,.55)";context.lineWidth=2*layoutScale;context.strokeRect(frame.x,frame.y,frame.width,frame.height);
-  const locatorScale=Math.min(350*layoutScale/overview.width,350*layoutScale/overview.height);
-  const locator={x:pageWidth-400*layoutScale,y:150*layoutScale,width:Math.max(1,overview.width*locatorScale),height:Math.max(1,overview.height*locatorScale)};
   context.fillStyle="#101b2b";context.fillRect(locator.x-8*layoutScale,locator.y-8*layoutScale,locator.width+16*layoutScale,locator.height+16*layoutScale);
   context.drawImage(overview,locator.x,locator.y,locator.width,locator.height);
   context.strokeStyle="rgba(112,216,237,.9)";context.lineWidth=3*layoutScale;
