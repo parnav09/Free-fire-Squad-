@@ -61,6 +61,22 @@ test("camera paints coalesce high-frequency input and cancel stale frames",()=>{
  assert.equal(paints,2,"flush must paint exactly once when a frame is pending");
 });
 
+test("camera scheduler flush commits a pending frame before gesture rebasing",()=>{
+ const frames=new Map(),cancelled=new Set();let nextId=0,paints=0;
+ const scheduler=createStratMeetFrameCoalescer(
+  callback=>{const id=++nextId;frames.set(id,callback);return id;},
+  id=>{cancelled.add(id);frames.delete(id);},
+  ()=>{paints++;},
+ );
+ scheduler.schedule();
+ scheduler.schedule();
+ const pending=[...frames.keys()][0];
+ scheduler.flush();
+ assert.equal(frames.size,0,"flush must cancel the queued animation frame.");
+ assert.ok(cancelled.has(pending),"flush must retire the old frame ID.");
+ assert.equal(paints,1,"flush must synchronously paint the latest camera exactly once.");
+});
+
 test("cursor publication remains independent during tools but excludes camera pan",()=>{
  const base={pointerType:"mouse",meetingActive:true,canEdit:true,cameraPanActive:false};
  for(const interaction of ["selection","drawing","object-transform","eraser","idle"]){
