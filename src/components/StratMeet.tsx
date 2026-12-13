@@ -573,6 +573,11 @@ export default function StratMeet({ teamId, userId, members, canEdit, isOwner, a
     }
   };
   const cancelPointerGestures=useCallback(()=>{
+    // Commit the last already-accepted camera sample before retiring its pointer
+    // owner. Otherwise a queued RAF can paint after blur/Escape and make a
+    // cancelled gesture appear to keep moving (or leave the camera ref ahead
+    // of the rendered stage).
+    cameraPaintSchedulerRef.current?.flush();
     gestureEpochRef.current+=1;
     spacePanRef.current=false;
     const cancelledBefore=dragRef.current?.before??transformDragRef.current?.before??vertexDragRef.current?.before;
