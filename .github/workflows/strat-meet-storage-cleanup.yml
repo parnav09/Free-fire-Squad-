@@ -43,10 +43,14 @@ jobs:
             (.retried | type == "number") and
             (.failed | type == "number") and
             (.pruned | type == "object") and
+            (.queue | type == "object") and
+            (.queue.pending | type == "number") and
+            (.queue.processing | type == "number") and
+            (.queue.failed | type == "number") and
             .failed == 0
           ' >/dev/null || {
             echo "::error::Storage cleanup returned an unexpected or unsuccessful response."
             printf '%s\n' "$response"
             exit 1
           }
-          printf '%s\n' "$response" | jq '{ok, expiry, pruned, claimed, completed, retried, failed}'
+          printf '%s\n' "$response" | jq '{ok, expiry, pruned, queue, claimed, completed, retried, failed}'
