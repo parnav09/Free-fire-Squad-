@@ -42,7 +42,7 @@ for (const [name, engine] of engines) {
       const centerX=rect.left-matrix.e+node.clientWidth*matrix.a/2-(view.left+viewport.clientWidth/2);
       const centerY=rect.top-matrix.f+node.clientHeight*matrix.a/2-(view.top+viewport.clientHeight/2);
       const minX=-travelX-centerX,maxX=travelX-centerX,minY=-travelY-centerY,maxY=travelY-centerY;
-      return {x:matrix.e>minX+1?-dx:matrix.e<maxX-1?dx:0,y:matrix.f>minY+1?-dy:matrix.f<maxY-1?dy:0};
+      return {x:matrix.e>minX+1?-dx:matrix.e<maxX-1?dx:0,y:matrix.f>minY+1?-dy:matrix.f<maxY-1?dy:0,currentX:matrix.e,currentY:matrix.f,minX,maxX,minY,maxY,centerX,centerY,travelX,travelY};
     },{dx,dy});
     const panPoint=async(start,dx=24,dy=16)=>{
       const delta=await panDirection(dx,dy);
@@ -159,13 +159,14 @@ for (const [name, engine] of engines) {
       for(const type of ["pointerdown","pointermove","pointerup","lostpointercapture"]){
         node.addEventListener(type,event=>window.__stratMeetMiddleButtonTrace.push({
           type,button:event.button,buttons:event.buttons,pointerId:event.pointerId,
-          pointerType:event.pointerType,isTrusted:event.isTrusted,target:event.target?.className?.baseVal??event.target?.className??""
+          pointerType:event.pointerType,isTrusted:event.isTrusted,clientX:event.clientX,clientY:event.clientY,target:event.target?.className?.baseVal??event.target?.className??""
         }),{capture:true});
       }
     });
     await page.mouse.move(point.x, point.y);
     await page.mouse.down({ button: "middle" });
-    const middleEnd=await panPoint(point,28,18);
+    const middleDiagnostics=await panDirection(28,18);
+    const middleEnd={x:point.x+(middleDiagnostics.x?Math.sign(middleDiagnostics.x)*28:0),y:point.y+(middleDiagnostics.y?Math.sign(middleDiagnostics.y)*18:0)};
     await page.mouse.move(middleEnd.x,middleEnd.y,{steps:3});
     await page.mouse.up({ button: "middle" });
     const middleCamera=await camera();
