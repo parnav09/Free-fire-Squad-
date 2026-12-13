@@ -373,8 +373,8 @@ export function validateStratMeetExportSnapshot(objects:ExportObject[],regions:T
   }
   const labelObjects=objects.filter(item=>Boolean(item.label?.trim())&&["text","marker","pin","player"].includes(item.kind));
   const labelBounds=(item:ExportObject)=>{
-    const width=Math.min(.24,Math.max(.025,(item.label?.length??1)*(item.kind==="text"?.0058:.0048)));
-    const height=item.kind==="text"?.038:.026;
+    const width=Math.min(.24,Math.max(.025,(item.label?.length??1)*(item.kind==="text" ? .0058 : .0048)));
+    const height=item.kind==="text" ? .038 : .026;
     const left=item.kind==="text"?item.x+.014:item.x+.02;
     const top=item.kind==="text"?item.y-.045:item.y-.018;
     return {left,top,right:left+width,bottom:top+height};
