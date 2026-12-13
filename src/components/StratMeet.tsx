@@ -1528,7 +1528,17 @@ export default function StratMeet({ teamId, userId, members, canEdit, isOwner, a
     if(previewOnly)setExportStudioNotice(null);
     const useCompressed=requestedFormat!=="pdf"&&preferCompressed;
     try {
-    const source = imageRef.current;
+    // Capture every user-visible input before the first asynchronous handoff.
+    const source=imageRef.current;
+    const snapshotAnnotations=JSON.parse(JSON.stringify(annotations)) as Annotation[];
+    const snapshotLegend=JSON.parse(JSON.stringify(legendItems)) as TacticalLegendItem[];
+    const exportViewportSnapshot=requestedLayout==="current"
+      ?(()=>{const stage=stageRef.current?.getBoundingClientRect(),viewport=viewportRef.current?.getBoundingClientRect();return stage&&viewport?getStratMeetExportViewport(stage,viewport):null;})()
+      :null;
+    if(requestedLayout==="current"&&!exportViewportSnapshot)throw new Error("The current visible map area could not be measured safely.");
+    const layerInspection=inspectStratMeetExportLayers();
+    if(layerInspection.issues.length)throw new Error(layerInspection.issues.map(issue=>issue.label+": "+issue.reason).join(" "));
+    const registeredExportLayers=layerInspection.layers.map(layer=>({...layer,objects:JSON.parse(JSON.stringify(layer.objects)) as ExportObject[]}));
     if (!source?.complete || !source.naturalWidth || !source.naturalHeight) {
       setStatus("Map is still loading. Try export again in a moment.");
       updateProgress("Map image is not ready",0,"error");
@@ -1541,8 +1551,6 @@ export default function StratMeet({ teamId, userId, members, canEdit, isOwner, a
       setPendingExport(null);setExportSaveConfirmed(false);
     }
     const exportId=crypto.randomUUID();
-    const snapshotAnnotations=JSON.parse(JSON.stringify(annotations)) as Annotation[];
-    const snapshotLegend=JSON.parse(JSON.stringify(legendItems)) as TacticalLegendItem[];
     let registeredExport:{generation:number;sequence:number}|undefined;
     if(!previewOnly&&liveMeetingActive&&isOwner&&clearSharedBoardRef.current){
       try{
@@ -1553,9 +1561,7 @@ export default function StratMeet({ teamId, userId, members, canEdit, isOwner, a
       }catch(error){setStatus(error instanceof Error?"Could not prepare a generation-bound export: "+error.message:"Could not prepare a generation-bound export.");updateProgress("Export could not be prepared",0,"error");return;}
     }
     updateProgress("Preparing visible map layers…",2);
-    const layerInspection=inspectStratMeetExportLayers();
-    if(layerInspection.issues.length)throw new Error(layerInspection.issues.map(issue=>issue.label+": "+issue.reason).join(" "));
-    const registeredExportLayers=layerInspection.layers;
+
     const exportObjects=[
       ...snapshotAnnotations.filter(item=>isStratMeetBoardObject(item)&&item.visible!==false),
       ...registeredExportLayers.flatMap(layer=>layer.objects.map(item=>({...item,layer:item.layer??layer.label}))),
@@ -1788,9 +1794,7 @@ export default function StratMeet({ teamId, userId, members, canEdit, isOwner, a
     }
     let exportBaseCanvas=canvas;
     if(requestedLayout==="current"){
-      const stage=stageRef.current?.getBoundingClientRect(),viewport=viewportRef.current?.getBoundingClientRect();
-      if(!stage||!viewport)throw new Error("The current map view is unavailable. Return to the board and retry.");
-      const crop=getStratMeetExportViewport(stage,viewport);
+      const crop=exportViewportSnapshot;
       if(!crop)throw new Error("The current visible map area could not be measured safely.");
       exportBaseCanvas=cropStratMeetCanvasToViewport(canvas,crop);
     }
@@ -1813,7 +1817,7 @@ export default function StratMeet({ teamId, userId, members, canEdit, isOwner, a
       const nextPreviewUrl=URL.createObjectURL(previewBlob);
       if(exportPreviewUrlRef.current)URL.revokeObjectURL(exportPreviewUrlRef.current);
       exportPreviewUrlRef.current=nextPreviewUrl;
-      setExportPreviewSnapshotKey(JSON.stringify({mapId:map.id,objects:exportObjects,legend:exportLegend,format:requestedFormat,layout:requestedLayout,compressed:useCompressed,currentViewport:requestedLayout==="current"?(()=>{const stage=stageRef.current?.getBoundingClientRect(),viewport=viewportRef.current?.getBoundingClientRect();return stage&&viewport?getStratMeetExportViewport(stage,viewport):null;})():null}));
+      setExportPreviewSnapshotKey(JSON.stringify({mapId:map.id,objects:exportObjects,legend:exportLegend,format:requestedFormat,layout:requestedLayout,compressed:useCompressed,currentViewport:exportViewportSnapshot}));
       setExportPreviewCanvases(previewCanvases);setExportPreviewUrl(nextPreviewUrl);
       setExportPreviewIndex(0);setExportPreviewZoom(1);setExportPreviewOpen(true);setExportStudioOpen(false);setExportProgress(null);
       setStatus("Tactical export preview is ready.");
