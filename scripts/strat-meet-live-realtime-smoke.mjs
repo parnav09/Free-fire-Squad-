@@ -1,4 +1,5 @@
 import { createClient } from "@supabase/supabase-js";
+import { writeFile } from "node:fs/promises";
 import {
  createStratMeetChannel,broadcastStratMeetEphemeral,broadcastStratMeetOperation,
  appendStratMeetOperationsBatch,loadStratMeetOperationCursor,loadStratMeetOperations
@@ -153,5 +154,6 @@ try{
   measured_at:new Date().toISOString()
  };
  if(ephemeralDelivery.length!==expectedEphemeral||operationDeliveryLatencies.length!==expectedOperations)throw new Error("Live multi-editor Realtime fan-out mismatch: "+JSON.stringify(report));
+ await writeFile(process.env.STRAT_MEET_REPORT_PATH??"strat-meet-live-load-report.json",JSON.stringify(report,null,2)+"\n");
  console.log("STRAT_MEET_LIVE_COLLABORATION_LOAD "+JSON.stringify(report));
 }finally{await cleanup();}
