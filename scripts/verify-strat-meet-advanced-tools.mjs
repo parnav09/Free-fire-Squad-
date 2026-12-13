@@ -406,7 +406,7 @@ test("PNG export validates dimensions, MIME and non-zero bytes before handoff an
  const exportEnd=ui.indexOf("  useEffect(() => {",exportStart);
  assert.ok(exportStart>=0&&exportEnd>exportStart,"The export callback boundary must be identifiable before checking shared-image behavior.");
  const exportBlock=ui.slice(exportStart,exportEnd);
- assert.match(exportBlock,/item\.asset_path\?imageAssetUrls/,"Shared images must resolve from their private asset path, not only imageData.");
+ assert.match(exportBlock,/item\.asset_path\?snapshotImageAssetUrls\[item\.asset_path\]/,"Shared images must resolve from the captured private asset URL cache before requesting a fresh signed URL.");
  assert.match(exportBlock,/createSignedUrl\(item\.asset_path,86400\)/);
  assert.match(exportBlock,/await image\.decode\(\)/,"Export must wait for signed image decoding before drawing.");
  assert.match(exportBlock,/An image on this board has no usable source/);
@@ -427,7 +427,9 @@ test("shared Clear is Owner-only, generation-checked and queues exact scoped ass
  assert.match(live,/Only the Team Owner can manage the shared-board export and clear lifecycle/);
  assert.match(live,/const clearSharedBoard=useCallback/);
  assert.match(client,/strat_meet_clear_board/);
- assert.match(client,/strat_meet_confirm_export_and_clear_board/);
+ assert.match(live,/strat_meet_confirm_export_and_clear_board/,"The owner-confirmed clear RPC belongs to the live-control handoff coordinator.");
+ assert.match(live,/strat_meet_register_export_handoff/);
+ assert.match(live,/p_expected_operation_sequence:action\.expectedOperationSequence/);
  assert.match(clearCore,/strat_meet_clear_board_core/);
  assert.match(clearCore,/board_generation_conflict/);
  assert.match(clearCore,/strat_meet_storage_cleanup_outbox/);
@@ -663,7 +665,7 @@ test("tactical markers come from a named data-driven vector library with labels 
  assert.match(assets,/artwork: "squad-os-vector"/);
 
  assert.match(assets,/artwork: "squad-os-vector"/);
- assert.match(ui,/<label>Custom tactical marker<\/label>/);
+ assert.match(ui,/<label>Free Fire map-reference marker library<\/label>/);
  assert.match(ui,/function TacticalMarkerGlyph/);
  assert.match(ui,/TACTICAL_MARKERS\.map\(marker/);
  assert.match(ui,/TacticalMarkerGlyph type=\{item\.variant/);
@@ -747,7 +749,8 @@ test("semantic tactical legend is collaborative, editable, visible on-board and 
  for(const label of ["Legend label","Legend color","Legend symbol","Show","Export","Add legend item","Reset default legend"])assert.ok(ui.includes(label),"Missing legend control: "+label);
  assert.match(ui,/className="strat-map-legend"/);
  assert.match(ui,/item\.visible&&item\.includeInExport/);
- assert.match(ui,/snapshotAnnotations\.filter\(item=>item\.visible!==false&&item\.id!==STRAT_MEET_LEGEND_META_ID/,"Hidden metadata must never be drawn as a text annotation in PNG exports.");
+ assert.match(ui,/sourceAnnotations\.filter\(item=>isStratMeetBoardObject\(item\)&&item\.visible!==false\)/,"Hidden metadata must be excluded from the visible export-layer snapshot.");
+ assert.match(ui,/item\.id!==STRAT_MEET_LEGEND_META_ID&&!item\.id\.startsWith\(STRAT_MEET_LAYER_META_PREFIX\)/,"Hidden legend and layer metadata must not enter the PNG annotation renderer.");
  assert.match(ui,/context\.roundRect\(panelX,panelY,panelWidth,panelHeight/,"PNG export must render the configured semantic legend.");
  assert.match(css,/\.strat-map-legend/);
  assert.match(css,/\.strat-legend-manager/);
@@ -925,8 +928,8 @@ test("image export preserves the 112px preview frame at the source map aspect ra
  const exportStart=ui.indexOf("const runTacticalExport");
  const exportEnd=ui.indexOf("  useEffect(() => {",exportStart);
  const block=ui.slice(exportStart,exportEnd);
- assert.match(block,/previewStageWidth=Math\.max\(1,stageRef\.current\?\.clientWidth\?\?1000\)/);
- assert.match(block,/previewStageHeight=Math\.max\(1,stageRef\.current\?\.clientHeight\?\?1000\)/);
+ assert.match(block,/snapshotPreviewStageWidth=Math\.max\(1,Number\(savedStage\?\.width\?\?snapshotStageRect\?\.width\?\?1000\)\)/);
+ assert.match(block,/snapshotPreviewStageHeight=Math\.max\(1,Number\(savedStage\?\.height\?\?snapshotStageRect\?\.height\?\?1000\)\)/);
  assert.match(block,/canvas\.width \* 112 \/ previewStageWidth/);
  assert.match(block,/canvas\.height \* 112 \/ previewStageHeight/);
 });
