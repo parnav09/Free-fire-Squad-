@@ -67,7 +67,9 @@ test("Phase 1 map workstation remains additive and viewer mode is enforced", asy
   const app = await read("../src/App.tsx");
   const maps = await read("../src/data/stratMeetMaps.ts");
   assert.match(component, /STRAT_MEET_MAPS/);
-  assert.match(component, /exportPng/);
+  assert.match(component, /runTacticalExport/);
+  assert.match(component, /createStratMeetPngPagesZip/);
+  assert.match(component, /createStratMeetPdfBlob/);
   assert.match(component, /const canEditCanvas = !isArchivedPreview && \(canEdit \|\| \(liveMeetingActive && canEditLiveBoard\)\) && \(!liveMeetingActive \|\| \(canEditLiveBoard && liveMapMatches\)\)/);
   assert.match(component, /<StratMeetLiveControls/);
   assert.ok(app.includes('team.membership_role === "owner" || iglUserId === sessionUserId'));
