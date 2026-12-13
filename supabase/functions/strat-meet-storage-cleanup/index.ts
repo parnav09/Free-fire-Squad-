@@ -30,12 +30,17 @@ Deno.serve(async(req)=>{
     let completed=0,retried=0,failed=0;
     for(const item of Array.isArray(items)?items:[]){
       let errorMessage:string|null=null;
-      // The database only queues paths under the exact session-scoped prefix.
-      if(typeof item.object_path!=="string"||!item.object_path.startsWith("strat-meet/"+item.session_id+"/")){
+      // Never permit a database row to redirect cleanup into another bucket
+      // or another session's keyspace.
+      if(item.bucket_id!=="strat-meet-assets"||typeof item.session_id!=="string"
+        ||typeof item.object_path!=="string"||!item.object_path.startsWith("strat-meet/"+item.session_id+"/")
+        ||!/^strat-meet\/[0-9a-f-]{36}\/[0-9a-f-]{36}\/[a-z0-9._-]{1,120}$/i.test(item.object_path)){
         errorMessage="cleanup_path_scope_invalid";
       }else{
-        const {error}=await admin.storage.from(item.bucket_id).remove([item.object_path]);
-        if(error&&!(String(error.statusCode??"")==="404"||/not found/i.test(error.message)))errorMessage=error.message;
+        try{
+          const {error}=await admin.storage.from("strat-meet-assets").remove([item.object_path]);
+          if(error&&!(String(error.statusCode??"")==="404"||/not found/i.test(error.message)))errorMessage=error.message;
+        }catch(error){errorMessage=error instanceof Error?error.message:"storage_remove_failed";}
       }
       const {data:result,error:completeError}=await admin.rpc("strat_meet_complete_storage_cleanup",{
         p_id:item.id,p_error:errorMessage,
