@@ -278,6 +278,103 @@ export function getStratMeetDetailPageLayout(sourceWidth:number,sourceHeight:num
   };
 }
 
+
+type StratMeetCanvasCommand =
+  | {type:"call";name:string;args:unknown[]}
+  | {type:"set";name:string;value:unknown};
+
+/**
+ * Records the actual map/layer/annotation drawing commands while still drawing
+ * the overview normally. Regional pages replay these commands under a
+ * map-space transform, so vector tactical objects and the original map asset
+ * are rendered again at the detail page's target resolution instead of
+ * enlarging pixels cropped from the overview.
+ */
+export function createStratMeetCanvasRecorder(context:CanvasRenderingContext2D):{
+  context:CanvasRenderingContext2D;
+  commands:StratMeetCanvasCommand[];
+} {
+  const commands:StratMeetCanvasCommand[]=[];
+  const recorded=new Proxy(context,{
+    get(target,property){
+      const value=Reflect.get(target,property,target) as unknown;
+      if(typeof value==="function"){
+        return (...args:unknown[])=>{
+          commands.push({type:"call",name:String(property),args});
+          return (value as (...values:unknown[])=>unknown).apply(target,args);
+        };
+      }
+      return value;
+    },
+    set(target,property,value){
+      commands.push({type:"set",name:String(property),value});
+      return Reflect.set(target,property,value,target);
+    }
+  });
+  return {context:recorded,commands};
+}
+
+function replayStratMeetCanvasCommands(context:CanvasRenderingContext2D,commands:StratMeetCanvasCommand[]):void {
+  const target=context as unknown as Record<string,unknown>;
+  for(const command of commands){
+    if(command.type==="set"){
+      target[command.name]=command.value;
+      continue;
+    }
+    const method=target[command.name];
+    if(typeof method!=="function")throw new Error("A recorded tactical drawing command is unavailable: "+command.name);
+    (method as (...args:unknown[])=>unknown).apply(context,command.args);
+  }
+}
+
+export function createStratMeetDetailPageFromCommands(
+  overview:HTMLCanvasElement,
+  commands:StratMeetCanvasCommand[],
+  region:TacticalExportRegion,
+  mapName="",
+  pageNumber=2
+):HTMLCanvasElement {
+  const sourceX=Math.max(0,Math.floor(region.bounds.left*overview.width));
+  const sourceY=Math.max(0,Math.floor(region.bounds.top*overview.height));
+  const sourceW=Math.max(1,Math.min(overview.width-sourceX,Math.ceil((region.bounds.right-region.bounds.left)*overview.width)));
+  const sourceH=Math.max(1,Math.min(overview.height-sourceY,Math.ceil((region.bounds.bottom-region.bounds.top)*overview.height)));
+  const layout=getStratMeetDetailPageLayout(sourceW,sourceH,overview.width,overview.height);
+  const {pageWidth,pageHeight,layoutScale,frame,locator}=layout;
+  const page=document.createElement("canvas");page.width=pageWidth;page.height=pageHeight;
+  const context=page.getContext("2d");
+  if(!context)throw new Error("Export detail renderer is unavailable.");
+  context.fillStyle="#070b13";context.fillRect(0,0,page.width,page.height);
+  context.fillStyle="#eaf4ff";context.font="700 "+(32*layoutScale)+"px system-ui, sans-serif";
+  context.fillText("REGION "+String(region.regionNumber??pageNumber-1).padStart(2,"0")+" · "+region.label,48*layoutScale,54*layoutScale,Math.max(120,pageWidth-96*layoutScale));
+  context.fillStyle="#91a4bf";context.font="500 "+(16*layoutScale)+"px system-ui, sans-serif";
+  context.fillText("STRAT MEET · "+(mapName?mapName.toUpperCase()+" · ":"")+"REGIONAL TACTICAL DETAIL",48*layoutScale,84*layoutScale);
+  context.fillStyle="#0d1625";context.fillRect(frame.x,frame.y,frame.width,frame.height);
+  const scale=Math.min(frame.width/sourceW,frame.height/sourceH);
+  const drawW=sourceW*scale,drawH=sourceH*scale;
+  const drawX=frame.x+(frame.width-drawW)/2,drawY=frame.y+(frame.height-drawH)/2;
+  context.save();
+  context.beginPath();context.rect(frame.x,frame.y,frame.width,frame.height);context.clip();
+  context.setTransform(scale,0,0,scale,drawX-sourceX*scale,drawY-sourceY*scale);
+  replayStratMeetCanvasCommands(context,commands);
+  context.restore();
+  context.strokeStyle="rgba(112,216,237,.55)";context.lineWidth=2*layoutScale;context.strokeRect(frame.x,frame.y,frame.width,frame.height);
+  context.fillStyle="#101b2b";context.fillRect(locator.x-8*layoutScale,locator.y-8*layoutScale,locator.width+16*layoutScale,locator.height+16*layoutScale);
+  context.drawImage(overview,locator.x,locator.y,locator.width,locator.height);
+  context.strokeStyle="rgba(112,216,237,.9)";context.lineWidth=3*layoutScale;
+  context.strokeRect(locator.x+region.bounds.left*locator.width,locator.y+region.bounds.top*locator.height,
+    Math.max(3*layoutScale,(region.bounds.right-region.bounds.left)*locator.width),
+    Math.max(3*layoutScale,(region.bounds.bottom-region.bounds.top)*locator.height));
+  context.fillStyle="#d9e8f7";context.font="700 "+(14*layoutScale)+"px system-ui, sans-serif";
+  context.fillText("GLOBAL MAP LOCATOR",locator.x,locator.y+locator.height+30*layoutScale);
+  context.fillStyle="#91a4bf";context.font="500 "+(13*layoutScale)+"px system-ui, sans-serif";
+  context.fillText(region.objectIds.length+" tactical objects · PAGE "+String(pageNumber).padStart(2,"0"),locator.x,locator.y+locator.height+52*layoutScale);
+  if(region.routeContinuationCount){
+    context.fillStyle="#72d8ee";context.font="600 "+(12*layoutScale)+"px system-ui, sans-serif";
+    context.fillText(region.routeContinuationCount+" route"+(region.routeContinuationCount===1?"":"s")+" continue beyond this view",locator.x,locator.y+locator.height+72*layoutScale);
+  }
+  return page;
+}
+
 export function createStratMeetDetailPage(overview:HTMLCanvasElement,region:TacticalExportRegion,mapName="",pageNumber=2):HTMLCanvasElement {
   const sourceX=Math.max(0,Math.floor(region.bounds.left*overview.width));
   const sourceY=Math.max(0,Math.floor(region.bounds.top*overview.height));
