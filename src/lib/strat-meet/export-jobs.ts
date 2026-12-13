@@ -23,7 +23,7 @@ export type StratMeetExportJob = {
 export async function createStratMeetExportJob(
   client:SupabaseClient,
   input:{
-    id:string;sessionId:string;teamId:string;actorId:string;mapId:string;
+    id:string;sessionId:string|null;teamId:string;actorId:string;mapId:string;
     format:StratMeetExportJob["format"];layout:StratMeetExportJob["layout"];
     fileName:string;snapshot:Record<string,unknown>;
   }
@@ -65,9 +65,10 @@ export async function persistStratMeetExportArtifact(
   return {path,size:file.size};
 }
 
-export async function cleanupExpiredStratMeetExportJobs(client:SupabaseClient,sessionId:string):Promise<void>{
-  const {data,error}=await client.from("strat_meet_export_jobs")
-    .select("id,artifact_path").eq("session_id",sessionId).lt("expires_at",new Date().toISOString());
+export async function cleanupExpiredStratMeetExportJobs(client:SupabaseClient,sessionId:string|null,teamId:string):Promise<void>{
+  let query=client.from("strat_meet_export_jobs").select("id,artifact_path");
+  query=sessionId?query.eq("session_id",sessionId):query.is("session_id",null).eq("team_id",teamId);
+  const {data,error}=await query.lt("expires_at",new Date().toISOString());
   if(error)throw new Error("Expired export history could not be cleaned up: "+error.message);
   const paths=(data??[]).map((row:{artifact_path?:string|null})=>row.artifact_path).filter((path):path is string=>Boolean(path));
   if(paths.length){const {error:storageError}=await client.storage.from("strat-meet-exports").remove(paths);if(storageError)throw new Error("Expired export files could not be removed: "+storageError.message);}
@@ -78,12 +79,13 @@ export async function cleanupExpiredStratMeetExportJobs(client:SupabaseClient,se
 }
 
 export async function listStratMeetExportJobs(
-  client:SupabaseClient,sessionId:string
+  client:SupabaseClient,sessionId:string|null,teamId:string
 ):Promise<StratMeetExportJob[]>{
-  await cleanupExpiredStratMeetExportJobs(client,sessionId);
-  const {data,error}=await client.from("strat_meet_export_jobs")
-    .select("id,session_id,map_id,format,layout,status,progress,stage,file_name,content_type,artifact_path,artifact_size,error_message,snapshot,created_at,completed_at")
-    .eq("session_id",sessionId).order("created_at",{ascending:false}).limit(8);
+  await cleanupExpiredStratMeetExportJobs(client,sessionId,teamId);
+  let query=client.from("strat_meet_export_jobs")
+    .select("id,session_id,map_id,format,layout,status,progress,stage,file_name,content_type,artifact_path,artifact_size,error_message,snapshot,created_at,completed_at");
+  query=sessionId?query.eq("session_id",sessionId):query.is("session_id",null).eq("team_id",teamId);
+  const {data,error}=await query.order("created_at",{ascending:false}).limit(8);
   if(error)throw new Error("Export history is unavailable: "+error.message);
   return (data??[]) as StratMeetExportJob[];
 }
