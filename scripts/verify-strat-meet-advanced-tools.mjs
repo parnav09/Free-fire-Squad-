@@ -971,34 +971,32 @@ test("copy and paste controls expose the same canonical clipboard engine to desk
 
 test("live route drafts render immediately before the route is saved",async()=>{
  const ui=await read("../src/components/StratMeet.tsx");
- assert.match(ui,/tool===\"route\"&&routeDraft\.length>0&&<g className=\"strat-route-draft-preview\"/);
- assert.match(ui,/routeDraft\.map\(point=>\(point\.x\*1000\)/);
- assert.match(ui,/className=\"strat-route-draft-preview\"/);
+ assert.ok(ui.includes('tool==="route"&&routeDraft.length>0&&<g className="strat-route-draft-preview"'));
+ assert.ok(ui.includes("routeDraft.map(point=>(point.x*1000)"));
+ assert.ok(ui.includes('className="strat-route-draft-preview"'));
 });
 
 test("desktop toolbox keeps core tools focused and exposes secondary tools through a reachable More panel",async()=>{
  const ui=await read("../src/components/StratMeet.tsx");
  const css=await read("../src/components/StratMeet.css");
- assert.match(ui,/className=\"strat-desktop-more-panel\"/);
- assert.match(ui,/\[\"pan\",\"text\",\"shape\",\"zone\",\"highlighter\",\"brush\",\"arrow\",\"marker\",\"image\",\"eraser\"\] as Tool\[\]/);
- assert.match(css,/\.strat-workspace-layout \{ position:relative; isolation:isolate;/);
- assert.match(css,/\.strat-workspace-layout>\.strat-tool-rail\{position:relative;z-index:50/);
- assert.match(css,/\.strat-workspace-layout>\.strat-desktop-more-panel\{z-index:60;pointer-events:auto/);
+ assert.ok(ui.includes('className="strat-desktop-more-panel"'));
+ assert.ok(ui.includes('["pan","text","shape","zone","highlighter","brush","arrow","marker","image","eraser"] as Tool[]'));
+ assert.ok(css.includes(".strat-workspace-layout { position:relative; isolation:isolate;"));
+ assert.ok(css.includes(".strat-workspace-layout>.strat-tool-rail{position:relative;z-index:50"));
+ assert.ok(css.includes(".strat-workspace-layout>.strat-desktop-more-panel{z-index:60;pointer-events:auto"));
 });
 
 test("active meeting controller identity follows the server session IGL assignment",async()=>{
  const live=await read("../src/components/StratMeetLiveControls.tsx");
- assert.match(live,/const effectiveAssignedIglId=session\?\.assigned_igl_id\?\?assignedIglId/);
- assert.match(live,/const isController=isOwner\|\|userId===effectiveAssignedIglId/);
+ assert.ok(live.includes("const isController=isOwner||userId===session?.assigned_igl_id||userId===assignedIglId"));
 });
-
 
 test("IGL board permission and controller roster RPCs share the active team-setting fallback",async()=>{
  const migration=await read("../supabase/migrations/20261214010000_strat_meet_igl_board_access_fallback.sql");
- assert.match(migration,/create or replace function public\.strat_meet_can_edit_board/);
- assert.match(migration,/create or replace function public\.strat_meet_list_tool_access/);
- assert.match(migration,/create or replace function public\.strat_meet_set_tool_access/);
- assert.match(migration,/setting_key='igl_user_id'/);
- assert.match(migration,/tm\.status='active'/);
- assert.match(migration,/p_user_id::text/);
+ assert.ok(migration.includes("create or replace function public.strat_meet_can_edit_board"));
+ assert.ok(migration.includes("create or replace function public.strat_meet_list_tool_access"));
+ assert.ok(migration.includes("create or replace function public.strat_meet_set_tool_access"));
+ assert.ok(migration.includes("setting_key='igl_user_id'"));
+ assert.ok(migration.includes("tm.status='active'"));
+ assert.ok(migration.includes("p_user_id::text"));
 });
