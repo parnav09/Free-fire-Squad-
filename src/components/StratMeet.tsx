@@ -11,7 +11,7 @@ import { recordStratMeetMetric } from "../lib/strat-meet/performance";
 import { getStratMeetParticipantHueMap } from "../lib/strat-meet/ephemeral";
 import { classifyStratMeetPointerInput, createStratMeetFrameCoalescer, createStratMeetPinchBaseline, getStratMeetWheelZoomFactor, normalizeStratMeetWheelDelta, shouldPublishStratMeetCursor } from "../lib/strat-meet/camera-gestures";
 import { canStartStratMeetFocusMarker, getStratMeetFocusCoachStorageKey, hasStratMeetFocusLongPressElapsed, normalizeStratMeetFocusPoint, shouldCancelStratMeetFocusPress, shouldShowStratMeetFocusCoach, STRAT_MEET_FOCUS_COACH_AUTO_DISMISS_MS, STRAT_MEET_FOCUS_LONG_PRESS_MS, type FocusMarkerPress } from "../lib/strat-meet/focus-marker";
-import { buildStratMeetExportManifest, composeStratMeetSmartPng, createStratMeetDetailPage, createStratMeetOverviewPage, createStratMeetPdfBlob, createStratMeetPngPagesZip, cropStratMeetCanvasToViewport, detectStratMeetExportRegions, getStratMeetExportLayerSnapshots, getStratMeetExportViewport } from "../lib/strat-meet/export";
+import { buildStratMeetExportManifest, composeStratMeetSmartPng, createStratMeetDetailPage, createStratMeetOverviewPage, createStratMeetPdfBlob, createStratMeetPngPagesZip, cropStratMeetCanvasToViewport, detectStratMeetExportRegions, getStratMeetExportLayerSnapshots, getStratMeetExportViewport, inspectStratMeetExportLayers } from "../lib/strat-meet/export";
 
 type Tool = "select" | "pan" | "pin" | "player" | "text" | "route" | "draw" | "highlighter" | "brush" | "arrow" | "shape" | "zone" | "marker" | "image" | "eraser";
 type AnnotationKind = "pin" | "player" | "text" | "route" | "draw" | "shape" | "zone" | "marker" | "image";
@@ -298,6 +298,8 @@ export default function StratMeet({ teamId, userId, members, canEdit, isOwner, a
   const [pendingExport,setPendingExport]=useState<{id:string;generation:number;sequence:number;filename:string;handoffCompleted:boolean}|null>(null);
   const [exportSaveConfirmed,setExportSaveConfirmed]=useState(false);
   const [exportStudioOpen,setExportStudioOpen]=useState(false);
+  const [exportConfirmOpen,setExportConfirmOpen]=useState(false);
+  const [exportPreviewZoom,setExportPreviewZoom]=useState(1);
   const [exportFormat,setExportFormat]=useState<"pdf"|"png-pages"|"complete-image">("pdf");
   const [exportLayout,setExportLayout]=useState<"smart"|"overview"|"current">("smart");
   const [exportCompressed,setExportCompressed]=useState(false);
@@ -325,8 +327,10 @@ export default function StratMeet({ teamId, userId, members, canEdit, isOwner, a
     const onKeyDown=(event:KeyboardEvent)=>{
       if(event.key==="Escape"){
         if(exportProgress?.status==="processing")return;
+        if(exportConfirmOpen){event.preventDefault();setExportConfirmOpen(false);return;}
         event.preventDefault();
         if(exportPreviewOpen){clearExportPreview();setExportStudioOpen(true);}
+        else if(exportConfirmOpen){setExportConfirmOpen(false);}
         else if(exportProgress){setExportProgress(null);setExportStudioOpen(false);}
         else setExportStudioOpen(false);
         return;
@@ -340,7 +344,7 @@ export default function StratMeet({ teamId, userId, members, canEdit, isOwner, a
     };
     dialog.addEventListener("keydown",onKeyDown);
     return ()=>dialog.removeEventListener("keydown",onKeyDown);
-  },[exportStudioOpen,exportPreviewOpen,exportProgress?.status]);
+  },[exportStudioOpen,exportConfirmOpen,exportPreviewOpen,exportProgress?.status]);
 
   const clearSharedBoardRef=useRef<((action:ExportLifecycleAction)=>Promise<{generation:number;sequence:number}|void>)|null>(null);
   const registerClearSharedBoard=useCallback((clear:((action:ExportLifecycleAction)=>Promise<{generation:number;sequence:number}|void>)|null)=>{clearSharedBoardRef.current=clear;},[]);
@@ -1541,11 +1545,13 @@ export default function StratMeet({ teamId, userId, members, canEdit, isOwner, a
         const registration=await clearSharedBoardRef.current({type:"register",exportId});
         if(!registration||!Number.isSafeInteger(registration.generation)||!Number.isSafeInteger(registration.sequence)){setStatus("Could not bind this export to the current board state.");updateProgress("Export could not be prepared",0,"error");return;}
         registeredExport=registration;
-        setPendingExport({id:exportId,generation:registration.generation,sequence:registration.sequence,filename:"strat-meet-"+map.id+(requestedLayout==="smart"?"-tactical":"")+"."+requestedFormat,handoffCompleted:false});
+        setPendingExport({id:exportId,generation:registration.generation,sequence:registration.sequence,filename:"strat-meet-"+map.id+(requestedLayout==="smart"?"-tactical":requestedLayout==="current"?"-current-view":"-overview")+(requestedFormat==="pdf"?".pdf":requestedFormat==="png-pages"?"-pages.zip":"-complete.png"),handoffCompleted:false});
       }catch(error){setStatus(error instanceof Error?"Could not prepare a generation-bound export: "+error.message:"Could not prepare a generation-bound export.");updateProgress("Export could not be prepared",0,"error");return;}
     }
     updateProgress("Preparing visible map layers…",2);
-    const registeredExportLayers=getStratMeetExportLayerSnapshots();
+    const layerInspection=inspectStratMeetExportLayers();
+    if(layerInspection.issues.length)throw new Error(layerInspection.issues.map(issue=>issue.label+": "+issue.reason).join(" "));
+    const registeredExportLayers=layerInspection.layers;
     const exportObjects=[
       ...snapshotAnnotations.filter(item=>isStratMeetBoardObject(item)&&item.visible!==false),
       ...registeredExportLayers.flatMap(layer=>layer.objects.map(item=>({...item,layer:item.layer??layer.label}))),
@@ -1783,7 +1789,7 @@ export default function StratMeet({ teamId, userId, members, canEdit, isOwner, a
       :requestedLayout==="current"?exportBaseCanvas:canvas;
     const pdfPages=requestedLayout==="smart"?[overviewPage,...detailPages]:[overviewPage];
     const completeImage=requestedFormat==="complete-image"
-      ?(requestedLayout==="smart"?composeStratMeetSmartPng(overviewPage,detailPages,Math.max(2048,canvas.width),exportRegions,map.name):overviewPage)
+      ?(requestedLayout==="smart"?composeStratMeetSmartPng(overviewPage,detailPages,useCompressed?Math.max(1024,canvas.width):Math.max(2048,canvas.width),exportRegions,map.name):overviewPage)
       :null;
     if(previewOnly){
       const previewCanvases=requestedFormat==="complete-image"?[completeImage!]:pdfPages;
@@ -1799,7 +1805,7 @@ export default function StratMeet({ teamId, userId, members, canEdit, isOwner, a
       exportPreviewUrlRef.current=nextPreviewUrl;
       setExportPreviewSnapshotKey(JSON.stringify({mapId:map.id,objects:exportObjects,legend:exportLegend,format:requestedFormat,layout:requestedLayout,compressed:useCompressed,currentViewport:requestedLayout==="current"?(()=>{const stage=stageRef.current?.getBoundingClientRect(),viewport=viewportRef.current?.getBoundingClientRect();return stage&&viewport?getStratMeetExportViewport(stage,viewport):null;})():null}));
       setExportPreviewCanvases(previewCanvases);setExportPreviewUrl(nextPreviewUrl);
-      setExportPreviewIndex(0);setExportPreviewOpen(true);setExportStudioOpen(false);setExportProgress(null);
+      setExportPreviewIndex(0);setExportPreviewZoom(1);setExportPreviewOpen(true);setExportStudioOpen(false);setExportProgress(null);
       setStatus("Tactical export preview is ready.");
       return;
     }
@@ -2756,18 +2762,26 @@ export default function StratMeet({ teamId, userId, members, canEdit, isOwner, a
         {exportFormat!=="pdf"&&<div className="strat-export-quality-row"><span>Image quality</span><div><button type="button" className={!exportCompressed?"is-selected":""} onClick={()=>{setExportStudioNotice(null);setExportCompressed(false);}}>High Resolution</button><button type="button" className={exportCompressed?"is-selected":""} onClick={()=>{setExportStudioNotice(null);setExportCompressed(true);}}>Compressed</button></div></div>}
         {exportStudioNotice&&<div className="strat-export-notice" role="status">{exportStudioNotice}</div>}
         <div className="strat-export-included"><span className="strat-export-choice-label">INCLUDED LAYERS</span><div className="strat-export-layer-chips">{(()=>{const layers=buildStratMeetExportManifest([...annotations.filter(item=>isStratMeetBoardObject(item)&&item.visible!==false),...getStratMeetExportLayerSnapshots().flatMap(layer=>layer.objects.map(item=>({...item,layer:item.layer??layer.label})))]);return layers.length?layers.map(layer=><span key={layer.id}>{layer.label} <i>{layer.count}</i></span>):<span className="strat-export-empty-layers">Base map · no visible tactical edits</span>;})()}</div><small>Only layers currently visible on this map are included.</small></div>
-        <button type="button" className="strat-export-preview-button" onClick={()=>{setExportStudioNotice(null);void runTacticalExport(exportCompressed,exportFormat,exportLayout,true);}}>Preview Layout</button><button type="button" className="strat-export-start" onClick={()=>{setExportStudioNotice(null);void runTacticalExport(exportCompressed,exportFormat,exportLayout);}}>Export Plan</button>
+        <button type="button" className="strat-export-preview-button" onClick={()=>{setExportStudioNotice(null);void runTacticalExport(exportCompressed,exportFormat,exportLayout,true);}}>Preview Full Layout</button><button type="button" className="strat-export-start" onClick={()=>{setExportStudioNotice(null);setExportConfirmOpen(true);}}>Export Tactical Plan</button>
+      </section></div>}
+      {exportConfirmOpen&&<div className="strat-export-studio-backdrop" role="presentation" onMouseDown={event=>{if(event.target===event.currentTarget)setExportConfirmOpen(false);}}><section ref={exportDialogRef} tabIndex={-1} className="strat-export-confirm" role="dialog" aria-modal="true" aria-labelledby="strat-export-confirm-title">
+        <header className="strat-export-studio-header"><div><span className="strat-export-kicker">STRAT MEET · EXPORT</span><h3 id="strat-export-confirm-title">Export visible map state?</h3><p>{map.name} · Visible layers and tactical edits</p></div><button type="button" className="strat-export-close" aria-label="Close export confirmation" onClick={()=>setExportConfirmOpen(false)}><svg className="strat-action-glyph" viewBox="0 0 24 24" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12"/></svg></button></header>
+        <p className="strat-export-confirm-copy">Only implemented and currently visible map features and tactical annotations will be included. Hidden layers remain excluded.</p>
+        <div className="strat-export-included"><span className="strat-export-choice-label">AVAILABLE CONTENT</span><div className="strat-export-layer-chips">{(()=>{const inspection=inspectStratMeetExportLayers();const layers=buildStratMeetExportManifest([...annotations.filter(item=>isStratMeetBoardObject(item)&&item.visible!==false),...inspection.layers.flatMap(layer=>layer.objects.map(item=>({...item,layer:item.layer??layer.label})))]);return layers.length?layers.map(layer=><span key={layer.id}>{layer.label} <i>{layer.count}</i></span>):<span className="strat-export-empty-layers">Base map · no visible tactical edits</span>;})()}</div>
+          {inspectStratMeetExportLayers().issues.length>0&&<div className="strat-export-notice" role="alert">{inspectStratMeetExportLayers().issues.map(issue=>issue.label+": "+issue.reason).join(" ")}</div>}
+        </div>
+        <div className="strat-export-confirm-actions"><button type="button" onClick={()=>setExportConfirmOpen(false)}>Back</button><button type="button" className="strat-export-start" disabled={inspectStratMeetExportLayers().issues.length>0} onClick={()=>{setExportConfirmOpen(false);void runTacticalExport(exportCompressed,exportFormat,exportLayout,false);}}>Confirm &amp; Export</button></div>
       </section></div>}
       {exportPreviewOpen&&exportPreviewCanvases.length>0&&exportPreviewUrl&&<div className="strat-export-studio-backdrop" role="presentation"><section ref={exportDialogRef} tabIndex={-1} className="strat-export-preview" role="dialog" aria-modal="true" aria-busy={exportPreviewLoading} aria-labelledby="strat-export-preview-title">
         <header className="strat-export-studio-header"><div><span className="strat-export-kicker">STRAT MEET · PREVIEW</span><h3 id="strat-export-preview-title">Review your tactical plan</h3><p>{map.name} · {exportFormat==="pdf"?"PDF":exportFormat==="png-pages"?"PNG Pages":"Complete Image"} layout</p></div><button type="button" className="strat-export-close" aria-label="Close preview" onClick={()=>{clearExportPreview();setExportStudioOpen(true);}}><svg className="strat-action-glyph" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M18 6 6 18M6 6l12 12"/></svg></button></header>
-        <div className="strat-export-preview-page"><img src={exportPreviewUrl??undefined} alt={"Tactical export preview page "+(exportPreviewIndex+1)}/></div>
+        <div className="strat-export-preview-tools"><button type="button" aria-label="Zoom out" disabled={exportPreviewZoom<=0.6} onClick={()=>setExportPreviewZoom(value=>Math.max(.6,Number((value-.2).toFixed(2))))}>−</button><button type="button" onClick={()=>setExportPreviewZoom(1)}>Fit to Screen</button><button type="button" aria-label="Zoom in" disabled={exportPreviewZoom>=2.4} onClick={()=>setExportPreviewZoom(value=>Math.min(2.4,Number((value+.2).toFixed(2))))}>+</button></div><div className="strat-export-preview-page"><img style={{width:(exportPreviewZoom*100)+"%",maxWidth:"none"}} src={exportPreviewUrl??undefined} alt={"Tactical export preview page "+(exportPreviewIndex+1)}/></div>
         <div className="strat-export-preview-navigation"><button type="button" disabled={exportPreviewIndex===0||exportPreviewLoading} onClick={()=>void loadExportPreviewPage(Math.max(0,exportPreviewIndex-1))}>Previous</button><span aria-live="polite">Page {exportPreviewLoading?"Preparing preview page…":"Page "+(exportPreviewIndex+1)+" of "+exportPreviewCanvases.length}</span><button type="button" disabled={exportPreviewIndex>=exportPreviewCanvases.length-1||exportPreviewLoading} onClick={()=>void loadExportPreviewPage(Math.min(exportPreviewCanvases.length-1,exportPreviewIndex+1))}>Next</button></div>
         <div className="strat-export-preview-actions"><button type="button" onClick={()=>{clearExportPreview();setExportStudioOpen(true);}}>Back to settings</button><button type="button" className="strat-export-start" onClick={()=>{
           if(getCurrentExportSnapshotKey()!==exportPreviewSnapshotKey){
             setExportStudioNotice("The board changed after this preview. Preview the latest plan before exporting.");
             clearExportPreview();setExportStudioOpen(true);return;
           }
-          clearExportPreview();void runTacticalExport(exportCompressed,exportFormat,exportLayout,false);
+          clearExportPreview();setExportStudioOpen(true);setExportConfirmOpen(true);
         }}>Export this plan</button></div>
       </section></div>}
     </section>
