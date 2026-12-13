@@ -5,7 +5,7 @@ import { buildStratMeetExportManifest, detectStratMeetExportRegions, registerStr
 const marker=(id,x,y,layer="Objects",groupId)=>({id,kind:"marker",x,y,label:id,layer,groupId});
 
 test("export manifest includes only layers with actual supplied visible objects",()=>{
-  const visible=[marker("vending-a",.12,.14,"Vending Machines"),marker("loot-a",.72,.78,"Loot Boxes")];
+  const visible=[marker("vending-a",.12,.14,"Vending Machines"),marker("loot-a",.72,.78,"Loot Boxes"),{...marker("hidden-launchpad",.5,.5,"Launch Pads"),visible:false}];
   const manifest=buildStratMeetExportManifest(visible);
   assert.deepEqual(manifest.map(layer=>[layer.id,layer.count]),[["Vending Machines",1],["Loot Boxes",1]]);
   assert.equal(manifest.some(layer=>layer.id==="Launch Pads"),false,"unimplemented empty layers must not appear");
