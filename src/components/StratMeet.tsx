@@ -11,7 +11,7 @@ import { recordStratMeetMetric } from "../lib/strat-meet/performance";
 import { getStratMeetParticipantHueMap } from "../lib/strat-meet/ephemeral";
 import { classifyStratMeetPointerInput, createStratMeetFrameCoalescer, createStratMeetPinchBaseline, getStratMeetWheelZoomFactor, normalizeStratMeetWheelDelta, shouldPublishStratMeetCursor } from "../lib/strat-meet/camera-gestures";
 import { canStartStratMeetFocusMarker, getStratMeetFocusCoachStorageKey, hasStratMeetFocusLongPressElapsed, normalizeStratMeetFocusPoint, shouldCancelStratMeetFocusPress, shouldShowStratMeetFocusCoach, STRAT_MEET_FOCUS_COACH_AUTO_DISMISS_MS, STRAT_MEET_FOCUS_LONG_PRESS_MS, type FocusMarkerPress } from "../lib/strat-meet/focus-marker";
-import { buildStratMeetExportManifest, composeStratMeetSmartPng, createStratMeetCanvasRecorder, createStratMeetDetailPageFromCommands, createStratMeetDetailPage, createStratMeetOverviewPage, resolveStratMeetExportLabelPositions, createStratMeetPdfBlob, createStratMeetPngPagesZip, cropStratMeetCanvasToViewport, createStratMeetBuiltinExportLayerAdapters, detectStratMeetExportRegions, getStratMeetExportViewport, inspectStratMeetExportLayers, validateStratMeetExportSnapshot, validateStratMeetRenderedPage, splitStratMeetExportRegion, combineStratMeetExportRegions, canCombineStratMeetExportRegions, createStratMeetExportDetailViews, attachCrossRegionTacticalContext, type TacticalExportRegion } from "../lib/strat-meet/export";
+import { buildStratMeetExportManifest, composeStratMeetSmartPng, createStratMeetCanvasRecorder, createStratMeetDetailPageFromCommands, createStratMeetDetailPage, createStratMeetOverviewPage, resolveStratMeetExportLabelPositions, validateStratMeetPngArchive, createStratMeetPdfBlob, createStratMeetPngPagesZip, cropStratMeetCanvasToViewport, createStratMeetBuiltinExportLayerAdapters, detectStratMeetExportRegions, getStratMeetExportViewport, inspectStratMeetExportLayers, validateStratMeetExportSnapshot, validateStratMeetRenderedPage, splitStratMeetExportRegion, combineStratMeetExportRegions, canCombineStratMeetExportRegions, createStratMeetExportDetailViews, attachCrossRegionTacticalContext, type TacticalExportRegion } from "../lib/strat-meet/export";
 
 type Tool = "select" | "pan" | "pin" | "player" | "text" | "route" | "draw" | "highlighter" | "brush" | "arrow" | "shape" | "zone" | "marker" | "image" | "eraser";
 type AnnotationKind = "pin" | "player" | "text" | "route" | "draw" | "shape" | "zone" | "marker" | "image";
@@ -1940,10 +1940,14 @@ export default function StratMeet({ teamId, userId, members, canEdit, isOwner, a
       outputBlob=await createStratMeetPngPagesZip(pdfPages,(completed,total)=>{assertExportActive();updateProgress("Preparing image pages…",80+Math.round(12*(completed/total)));},abortController.signal);
       updateProgress("Validating final export…",94);
       if(!outputBlob||outputBlob.size<=0||outputBlob.type!=="application/zip")throw new Error("PNG pages archive could not be prepared.");
+      const archiveIssues=await validateStratMeetPngArchive(outputBlob,pdfPages.length);
+      if(archiveIssues.length)throw new Error(archiveIssues.map(issue=>issue.message).join(" "));
     }else if(completeImageSegmented){
       outputBlob=await createStratMeetPngPagesZip(pdfPages,(completed,total)=>{assertExportActive();updateProgress("Preparing full-resolution image tiles…",80+Math.round(12*(completed/total)));},abortController.signal);
       updateProgress("Validating final export…",94);
       if(!outputBlob||outputBlob.size<=0||outputBlob.type!=="application/zip")throw new Error("The segmented complete image could not be prepared.");
+      const archiveIssues=await validateStratMeetPngArchive(outputBlob,pdfPages.length);
+      if(archiveIssues.length)throw new Error(archiveIssues.map(issue=>issue.message).join(" "));
     }else{
       const outputCanvas=completeImage??overviewPage;
       outputBlob=await new Promise<Blob|null>((resolve,reject)=>{try{outputCanvas.toBlob(resolve,"image/png");}catch(error){reject(error);}});
