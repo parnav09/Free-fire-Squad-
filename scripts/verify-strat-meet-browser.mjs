@@ -1041,13 +1041,15 @@ try {
     const rect=stage.getBoundingClientRect();
     for(let y=.12;y<=.88;y+=.035)for(let x=.12;x<=.88;x+=.035){
       const clientX=rect.left+rect.width*x,clientY=rect.top+rect.height*y;
-      if(document.elementFromPoint(clientX,clientY)===stage)return{clientX,clientY};
+      if(document.elementFromPoint(clientX,clientY)===stage)return{x:rect.width*x,y:rect.height*y};
     }
     return null;
   });
   assert.ok(freeTextPoint,"Text transform fixture must find an unobstructed map point.");
-  await desktop.mouse.click(freeTextPoint.clientX,freeTextPoint.clientY);
-  await desktop.waitForFunction(()=>/Saved locally/.test(document.querySelector(".strat-status")?.textContent??""),"Text fixture must be saved before transform acceptance begins.");
+  // Target the stage locator directly so Playwright performs its normal
+  // actionability checks and dispatches the complete native pointer sequence.
+  await desktop.locator(".strat-map-viewport .strat-map-stage").filter({visible:true}).first().click({position:freeTextPoint});
+  await desktop.waitForFunction(()=>document.querySelectorAll('button[data-strat-annotation-id].strat-annotation-text').length>0,"Text fixture must be committed before transform acceptance begins.");
   const selectedText=desktop.locator('button[data-strat-annotation-id].strat-annotation-text.is-selected').last();
   await selectedText.waitFor();
   await desktop.locator(".strat-transform-handle-layer").waitFor();
