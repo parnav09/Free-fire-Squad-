@@ -70,14 +70,14 @@ export function getStratMeetExportObjectBounds(item:ExportObject):ExportBounds {
   const points=[{x:item.x,y:item.y},...(item.points??[])];
   const minX=Math.min(...points.map(point=>point.x)),maxX=Math.max(...points.map(point=>point.x));
   const minY=Math.min(...points.map(point=>point.y)),maxY=Math.max(...points.map(point=>point.y));
-  const width=Math.max(0,item.width??3);
+  const width=Math.max(0,item.width??3,...(item.segmentStyles??[]).map(style=>style.width??0));
   let halfX=.017*Math.max(1,item.size??1),halfY=halfX;
   if(item.kind==="image"){
     halfX=.056*Math.max(.1,item.imageWidth??1)*Math.max(.1,item.size??1);
     halfY=.056*Math.max(.1,item.imageHeight??1)*Math.max(.1,item.size??1);
   }else if(["route","draw","shape","zone"].includes(item.kind)){
-    halfX=Math.max(.003,width/2000);
-    halfY=Math.max(.003,width/2000);
+    halfX=Math.max(.003,width/2000)+(item.kind==="route"&&item.arrowhead!==false ? .012 : 0);
+    halfY=Math.max(.003,width/2000)+(item.kind==="route"&&item.arrowhead!==false?.012:0);
   }
   const centerX=(minX+maxX)/2,centerY=(minY+maxY)/2;
   const rawW=(maxX-minX)/2+halfX,rawH=(maxY-minY)/2+halfY;
