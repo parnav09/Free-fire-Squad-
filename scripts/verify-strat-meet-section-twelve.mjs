@@ -50,6 +50,15 @@ test("camera and focus acceptance protects independent framing, pause/resume and
   has(component, /applySharedFocus/, "shared camera receiver must be connected to the live canvas");
 });
 
+test("Focus Marker and ephemeral cursor lifecycle covers two-page delivery, expiry, disconnect and revocation", async () => {
+  const focusBrowser = await read("scripts/verify-strat-meet-focus-browser.mjs");
+  const ephemeral = await read("scripts/verify-strat-meet-ephemeral-multiclient.mjs");
+  const focus = await read("src/lib/strat-meet/focus-marker.ts");
+  for (const token of ["hasStratMeetFocusLongPressElapsed", "550", "expires_at", "two independent browser pages"]) has(focusBrowser, new RegExp(token, "i"), token + " Focus Marker acceptance is missing");
+  for (const token of ["Disconnect/presence departure", "Tool Presenter Access revoke", "Reconnect", "session teardown", "no durable operation rows"]) has(ephemeral, new RegExp(token, "i"), token + " ephemeral lifecycle acceptance is missing");
+  has(focus, /450/, "Android Focus Marker long-press threshold must remain explicitly tested");
+});
+
 test("desktop gesture acceptance covers pointer ownership, wheel, pinch, cancellation and cursor independence", async () => {
   const gestures = await read("scripts/verify-strat-meet-section-six.mjs");
   const advanced = await read("scripts/verify-strat-meet-advanced-tools.mjs");
@@ -87,6 +96,8 @@ test("performance acceptance distinguishes synthetic benchmark results from real
   const workflow = await read(".github/workflows/strat-meet-phase-two.yml");
   has(workflow, /strat-meet-synthetic-performance-report\.json/, "CI must upload the Section 12 synthetic performance report");
   has(workflow, /verify-strat-meet-cross-browser\.mjs/, "CI must execute the cross-browser acceptance matrix");
+  has(workflow, /verify-strat-meet-focus-browser\.mjs/, "CI must execute the Focus Marker browser acceptance");
+  has(workflow, /test:strat-meet-ephemeral-multiclient/, "CI must execute two-client cursor/focus lifecycle acceptance");
 });
 
 test("Section 12 keeps physical-device QA explicitly separate from automated CI", async () => {
