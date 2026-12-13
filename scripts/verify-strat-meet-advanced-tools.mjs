@@ -967,3 +967,27 @@ test("copy and paste controls expose the same canonical clipboard engine to desk
  assert.match(engine,/export function pasteTacticalObjects/);
  assert.match(ui,/className="strat-mobile-selection-sheet"/);
 });
+
+
+test("live route drafts render immediately before the route is saved",async()=>{
+ const ui=await read("../src/components/StratMeet.tsx");
+ assert.match(ui,/tool===\"route\"&&routeDraft\.length>0&&<g className=\"strat-route-draft-preview\"/);
+ assert.match(ui,/routeDraft\.map\(point=>\(point\.x\*1000\)/);
+ assert.match(ui,/className=\"strat-route-draft-preview\"/);
+});
+
+test("desktop toolbox keeps core tools focused and exposes secondary tools through a reachable More panel",async()=>{
+ const ui=await read("../src/components/StratMeet.tsx");
+ const css=await read("../src/components/StratMeet.css");
+ assert.match(ui,/className=\"strat-desktop-more-panel\"/);
+ assert.match(ui,/\[\"pan\",\"text\",\"shape\",\"zone\",\"highlighter\",\"brush\",\"arrow\",\"marker\",\"image\",\"eraser\"\] as Tool\[\]/);
+ assert.match(css,/\.strat-workspace-layout \{ position:relative; isolation:isolate;/);
+ assert.match(css,/\.strat-workspace-layout>\.strat-tool-rail\{position:relative;z-index:50/);
+ assert.match(css,/\.strat-workspace-layout>\.strat-desktop-more-panel\{z-index:60;pointer-events:auto/);
+});
+
+test("active meeting controller identity follows the server session IGL assignment",async()=>{
+ const live=await read("../src/components/StratMeetLiveControls.tsx");
+ assert.match(live,/const effectiveAssignedIglId=session\?\.assigned_igl_id\?\?assignedIglId/);
+ assert.match(live,/const isController=isOwner\|\|userId===effectiveAssignedIglId/);
+});
