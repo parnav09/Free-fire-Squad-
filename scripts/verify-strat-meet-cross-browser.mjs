@@ -185,6 +185,10 @@ for (const [name, engine] of engines) {
     // Exercise the actual React pointer handlers with touch PointerEvents in every engine.
     // Playwright's touchscreen API is single-contact only, so these deterministic
     // PointerEvents cover two-finger pinch/pan plus three-to-two-to-one rebasing.
+    const waitForTouchCameraChange=async(previous,message)=>page.waitForFunction(
+      value=>document.querySelector(".strat-map-stage")?.getAttribute("style")!==value,
+      previous,{timeout:3000},
+    ).catch(()=>{throw new Error(name+": "+message);});
     const dispatchTouch=async(type,id,x,y)=>stage.evaluate((node,args)=>{
       node.dispatchEvent(new PointerEvent(args.type,{
         bubbles:true,cancelable:true,pointerId:args.id,pointerType:"touch",button:0,
@@ -199,13 +203,13 @@ for (const [name, engine] of engines) {
     await dispatchTouch("pointerdown",812,touchB.x,touchB.y);
     assert.equal(await camera(),beforeTouchStart,name+": adding the second touch must not jump the camera.");
     await dispatchTouch("pointermove",812,touchB.x+42,touchB.y+8);
-    await waitForCameraChange(beforeTouchStart,"two-finger pinch did not update the camera.");
+    await waitForTouchCameraChange(beforeTouchStart,"two-finger pinch did not update the camera.");
     const afterPinch=await camera();
     assert.notEqual(afterPinch,beforeTouchStart,name+": two-finger pinch must zoom the map.");
     const beforeTouchPan=await camera();
     await dispatchTouch("pointermove",811,touchA.x+16,touchA.y+12);
     await dispatchTouch("pointermove",812,touchB.x+58,touchB.y+20);
-    await waitForCameraChange(beforeTouchPan,"two-finger translation did not update the camera.");
+    await waitForTouchCameraChange(beforeTouchPan,"two-finger translation did not update the camera.");
     const beforeThirdTouch=await camera();
     await dispatchTouch("pointerdown",813,point.x,point.y+80);
     assert.equal(await camera(),beforeThirdTouch,name+": a third finger must rebase without a camera jump.");
@@ -214,12 +218,12 @@ for (const [name, engine] of engines) {
     assert.equal(afterThreeToTwo,beforeThirdTouch,name+": removing one finger from a three-touch gesture must not jump.");
     await dispatchTouch("pointermove",812,touchB.x+72,touchB.y+30);
     await dispatchTouch("pointermove",813,point.x+14,point.y+92);
-    await waitForCameraChange(afterThreeToTwo,"remaining two touches did not retain pinch control.");
+    await waitForTouchCameraChange(afterThreeToTwo,"remaining two touches did not retain pinch control.");
     const beforeTwoToOne=await camera();
     await dispatchTouch("pointerup",813,point.x+14,point.y+92);
     assert.equal(await camera(),beforeTwoToOne,name+": transitioning from two touches to one must not jump.");
     await dispatchTouch("pointermove",812,touchB.x+94,touchB.y+44);
-    await waitForCameraChange(beforeTwoToOne,"the surviving touch did not receive a fresh single-pointer pan baseline.");
+    await waitForTouchCameraChange(beforeTwoToOne,"the surviving touch did not receive a fresh single-pointer pan baseline.");
     await dispatchTouch("pointerup",812,touchB.x+94,touchB.y+44);
 
     // Exercise native browser pointer capture and its real lostpointercapture event.
