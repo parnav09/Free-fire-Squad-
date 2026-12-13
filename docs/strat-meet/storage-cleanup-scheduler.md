@@ -27,3 +27,10 @@ Replacing or deleting a shared image records the previous private asset path fro
 
 
 New uploads are registered as cleanup candidates with a 24-hour grace period. If placement never becomes a durable board operation, the worker can reclaim the unattached object; accepted board operations and undoable history keep referenced paths protected.
+
+
+## Export handoff and cleanup metadata retention
+
+A shared-board Owner must export the current generation, complete the browser share/download handoff, and explicitly attest that the PNG has been saved outside the board before Clear Board is enabled. The export handoff is registered against the current board generation. The final Owner confirmation and generation-checked atomic clear run in one database transaction; a changed generation, stale export, wrong owner, or failed clear rejects the transition without clearing the board. The attestation is an explicit Owner confirmation, not a claim that the browser can inspect Gallery or Files.
+
+The cleanup worker also prunes bounded metadata batches: completed outbox rows after 30 days, exhausted failed rows after 90 days, and stale export handoffs after 30 days. Failed cleanup rows remain available for operational investigation during that retention window. The worker reports the pruned row counts with its normal claimed/completed/retried/failed summary.
