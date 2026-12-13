@@ -1031,13 +1031,22 @@ try {
   // A transformable text object exposes real resize/rotation handles.
   // Use a single pointer sequence so this acceptance focuses on transform input,
   // not the separate two-point shape-construction workflow.
-  await desktop.locator('.strat-tool-rail button[title="Add text"]').click();
+  const addTextTool=desktop.locator('.strat-tool-rail button[title="Add text"]');
+  await addTextTool.click();
+  await desktop.waitForFunction(()=>document.querySelector('.strat-tool-rail button[title="Add text"]')?.classList.contains("active"));
   await desktop.locator("#strat-text").fill("Resize acceptance object");
-  const textStage=await svgStage.boundingBox();assert.ok(textStage);
-  // Use Playwright's real mouse input here: synthetic PointerEvents do not
-  // reproduce browser pointer capture/lifecycle and can leave React's gesture
-  // bookkeeping in a state unlike an actual user placing a text annotation.
-  await desktop.mouse.click(textStage.x+textStage.width*.72,textStage.y+textStage.height*.72);
+  const freeTextPoint=await desktop.evaluate(()=>{
+    const stage=Array.from(document.querySelectorAll(".strat-map-viewport .strat-map-stage")).find(node=>node.getClientRects().length>0);
+    if(!stage)return null;
+    const rect=stage.getBoundingClientRect();
+    for(let y=.12;y<=.88;y+=.035)for(let x=.12;x<=.88;x+=.035){
+      const clientX=rect.left+rect.width*x,clientY=rect.top+rect.height*y;
+      if(document.elementFromPoint(clientX,clientY)===stage)return{clientX,clientY};
+    }
+    return null;
+  });
+  assert.ok(freeTextPoint,"Text transform fixture must find an unobstructed map point.");
+  await desktop.mouse.click(freeTextPoint.clientX,freeTextPoint.clientY);
   await desktop.waitForFunction(()=>/Saved locally/.test(document.querySelector(".strat-status")?.textContent??""),"Text fixture must be saved before transform acceptance begins.");
   const selectedText=desktop.locator('button[data-strat-annotation-id].strat-annotation-text.is-selected').last();
   await selectedText.waitFor();
