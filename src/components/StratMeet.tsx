@@ -2654,7 +2654,7 @@ export default function StratMeet({ teamId, userId, members, canEdit, isOwner, a
                     const rotateAround=(value:{x:number;y:number},center:{x:number;y:number},angle:number)=>{const dx=value.x-center.x,dy=value.y-center.y;return{x:center.x+dx*Math.cos(angle)-dy*Math.sin(angle),y:center.y+dx*Math.sin(angle)+dy*Math.cos(angle)};};
                     const nextById=new Map(transformDrag.startItems.map(start=>{
                       const center=transformDrag.mode==="rotate"?rotateAround({x:start.x,y:start.y},pivot,radians):{x:pivot.x+(start.x-pivot.x)*factor,y:pivot.y+(start.y-pivot.y)*factor};
-                      const points=start.points?.map(vertex=>transformDrag.mode==="rotate"?rotateAround(vertex,pivot,radians):({x:pivot.x+(vertex.x-pivot.x)*factor,y:pivot.y+(vertex.y-pivot.y)*factor}));
+                      const points=start.points?.map(vertex=>transformDrag.mode==="rotate"?({ ...vertex,x:vertex.x+(center.x-start.x),y:vertex.y+(center.y-start.y) }):({ ...vertex,x:pivot.x+(vertex.x-pivot.x)*factor,y:pivot.y+(vertex.y-pivot.y)*factor }));
                       const resizePatch:Partial<Annotation>=transformDrag.mode==="resize"
                         ? start.kind==="text"||start.kind==="image"
                           // Text and images are scaled by their annotation wrapper. Also
