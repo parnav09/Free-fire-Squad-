@@ -249,7 +249,7 @@ export default function StratMeetLiveControls(props: Props) {
     if(!session||!canEditBoard||connection!=="online"||!channel)return;
     const now=Date.now();
     if(draft.event_type==="preview"&&draft.intent!=="settled-camera"&&now-lastPreviewPublishRef.current<(adaptiveRateRef.current?.snapshot().intervalMs??50)){incrementStratMeetCounter("shared_focus_preview_rate_drops");return;}
-    if(draft.event_type==="object-preview"&&now-lastObjectPreviewPublishRef.current<50)return;
+    if(draft.event_type==="object-preview"&&now-lastObjectPreviewPublishRef.current<(adaptiveRateRef.current?.snapshot().intervalMs??50))return;
     if(draft.event_type==="preview")lastPreviewPublishRef.current=now;
     if(draft.event_type==="object-preview")lastObjectPreviewPublishRef.current=now;
     const member=members.find(row=>row.user_id===userId);
