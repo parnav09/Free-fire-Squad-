@@ -112,6 +112,13 @@ assert.notEqual(recomputed.zoom,portraitZoom,"The same map-space region must be 
 const stalePreview=makeEvent("user-a","preview",.1,.1,previewAt-20,{intent:"gesture",focus_sequence_number:0,region:{x:.02,y:.02,width:.1,height:.1}});
 await broadcastStratMeetEphemeral(channelA,stalePreview);
 assert.ok(Math.abs(latestFollowerCamera.center.x-(sharedRegion.x+sharedRegion.width/2))<1e-9,"Stale preview must not move the follower backwards.");
+const cameraBeforeCursor=structuredClone(latestFollowerCamera);
+await broadcastStratMeetEphemeral(channelA,makeEvent("user-a","cursor",.66,.44));
+assert.deepEqual(latestFollowerCamera,cameraBeforeCursor,"A cursor broadcast after camera follow is active must not change the follower camera.");
+const cameraBeforeFocusMarker=structuredClone(latestFollowerCamera);
+await broadcastStratMeetEphemeral(channelA,makeEvent("user-a","focus",.71,.48));
+assert.deepEqual(latestFollowerCamera,cameraBeforeFocusMarker,"A touch Focus Marker is an attention overlay, not a camera command.");
+
 assert.equal(bus.durableOperations.length,0,"Transient camera previews must not create durable operation rows.");
 
 const t=Date.now();
