@@ -1041,11 +1041,14 @@ try {
   const shapeAfterResize=await selectedShape.evaluate(node=>node.getBBox().width);
   assert.ok(Math.abs(shapeAfterResize-shapeBeforeResize)>8,"Dragging a transformable shape's resize handle must change its actual SVG geometry.");
   const shapeRotate=await desktop.locator(".strat-transform-rotate-handle").boundingBox();assert.ok(shapeRotate);
+  const centerBeforeRotate=await selectedShape.evaluate(node=>{const rect=node.getBoundingClientRect();return{x:rect.left+rect.width/2,y:rect.top+rect.height/2};});
   await desktop.mouse.move(shapeRotate.x+shapeRotate.width/2,shapeRotate.y+shapeRotate.height/2);
   await desktop.mouse.down();
   await desktop.mouse.move(shapeRotate.x+shapeRotate.width/2+36,shapeRotate.y+shapeRotate.height/2+18,{steps:4});
   await desktop.mouse.up();
   assert.match(await selectedShape.getAttribute("transform")??"",/rotate\(/,"Dragging the rotation handle must update the SVG object's rotation transform.");
+  const centerAfterRotate=await selectedShape.evaluate(node=>{const rect=node.getBoundingClientRect();return{x:rect.left+rect.width/2,y:rect.top+rect.height/2};});
+  assert.ok(Math.hypot(centerAfterRotate.x-centerBeforeRotate.x,centerAfterRotate.y-centerBeforeRotate.y)<3,"Rotation must occur around the shape's visual center instead of its first stored vertex.");
 
   for (const viewport of [
     { name: "compact Android phone", width: 360, height: 800 },
