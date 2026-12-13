@@ -54,8 +54,10 @@ export class StratMeetAdaptiveRateController {
     const degraded=effectiveType==="3g"||(this.hints.rtt??0)>300||(this.estimatedRtt??0)>300||
       (this.hints.downlink!==undefined&&this.hints.downlink<1)||this.failureStreak>=2||this.queueDepth>24;
     let target=offline?250:constrained?180:degraded?120:50;
-    if((this.hints.rtt??0)>600||(this.estimatedRtt??0)>600)target=Math.max(target,180);
-    if(this.queueDepth>64)target=Math.max(target,180);
+    const severeRtt=(this.hints.rtt??0)>600||(this.estimatedRtt??0)>600;
+    if(severeRtt)target=Math.max(target,this.failureStreak>0||this.queueDepth>64?250:180);
+    if(this.queueDepth>256)target=250;
+    else if(this.queueDepth>64)target=Math.max(target,180);
     if(this.peers>12)target=Math.max(target,Math.min(220,50+(this.peers-12)*8));
     if(this.failureStreak>=4)target=250;
 
