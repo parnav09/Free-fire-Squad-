@@ -29,6 +29,15 @@ test("editor grouping does not merge geographically distant tactical regions",()
   assert.equal(regions.length,2);
 });
 
+test("registered map regions retain their real location labels instead of generic area names",()=>{
+  const regions=detectStratMeetExportRegions([
+    {...marker("observatory-a",.2,.2,"Observatory"),regionLabel:"Observatory"},
+    {...marker("observatory-b",.22,.21,"Hold"),regionLabel:"Observatory"},
+  ]);
+  assert.equal(regions.length,1);
+  assert.equal(regions[0].label,"Observatory");
+});
+
 test("nearby but geometrically distinct tactical areas keep separate detail crops",()=>{
   const regions=detectStratMeetExportRegions([
     marker("observatory",.2,.2,"Observatory"),
