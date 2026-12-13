@@ -241,7 +241,7 @@ test("export validation detects overlapping tactical labels before composition",
 
 
 test("cross-region context retains the same tactical object identity in intersecting detail views",()=>{
-  const route={...marker("cross-route",.5,.5),kind:"route",points:[{x:.15,y:.5},{x:.5,y:.5},{x:.85,y:.5}],width:3};
+  const route={...marker("cross-route",.5,.5,"Routes"),kind:"route",points:[{x:.15,y:.5},{x:.5,y:.5},{x:.85,y:.5}],width:3};
   const regions=[
     {id:"region-1",label:"West",objectIds:["west"],bounds:{left:.1,top:.3,right:.55,bottom:.7}},
     {id:"region-2",label:"East",objectIds:["east"],bounds:{left:.45,top:.3,right:.9,bottom:.7}},
