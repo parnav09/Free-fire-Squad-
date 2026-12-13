@@ -2844,7 +2844,7 @@ export default function StratMeet({ teamId, userId, members, canEdit, isOwner, a
                 if(drawPointerRef.current===event.pointerId){drawPointerRef.current=null;drawPointsRef.current=[];}
                 // WebKit can drop mouse capture during an active Space-pan. Keep
                 // its primary-button baseline while the pointer remains in-board.
-                if(event.pointerType==="mouse"&&panRef.current?.pointerId===event.pointerId&&panRef.current.buttonMask===1&&pointersRef.current.has(event.pointerId)){
+                if(event.pointerType==="mouse"&&(event.buttons&1)!==0&&panRef.current?.pointerId===event.pointerId&&panRef.current.buttonMask===1&&pointersRef.current.has(event.pointerId)){
                   try{event.currentTarget.setPointerCapture(event.pointerId);return;}catch{/* Keep the in-board baseline until pointerleave. */}
                   return;
                 }
