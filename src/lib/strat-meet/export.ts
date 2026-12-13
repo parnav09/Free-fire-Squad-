@@ -1,6 +1,6 @@
 export type ExportPoint = { x:number; y:number };
 export type ExportObject = {
-  id:string; kind:string; x:number; y:number; label?:string; layer?:string; groupId?:string;
+  id:string; kind:string; x:number; y:number; label?:string; layer?:string; groupId?:string; regionLabel?:string;
   points?:ExportPoint[]; width?:number; size?:number; imageWidth?:number; imageHeight?:number; visible?:boolean; rotation?:number;
 };
 export type ExportBounds = { left:number; top:number; right:number; bottom:number };
