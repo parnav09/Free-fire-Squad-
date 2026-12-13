@@ -1423,6 +1423,17 @@ export default function StratMeet({ teamId, userId, members, canEdit, isOwner, a
       setStatus("Map is still loading. Try export again in a moment.");
       return;
     }
+    // Capture the authoritative board generation before rendering. Any edit or
+    // Clear that races this export makes its later save confirmation stale.
+    const exportId=crypto.randomUUID();
+    let registeredExportGeneration:number|undefined;
+    if(liveMeetingActive&&isOwner&&clearSharedBoardRef.current){
+      try{
+        const generation=await clearSharedBoardRef.current({type:"register",exportId});
+        if(typeof generation!=="number"){setStatus("Could not bind this export to the current board generation.");return;}
+        registeredExportGeneration=generation;
+      }catch(error){setStatus(error instanceof Error?"Could not prepare a generation-bound export: "+error.message:"Could not prepare a generation-bound export.");return;}
+    }
     const canvas = document.createElement("canvas");
     const exportScale = Math.max(1, 2048 / Math.max(source.naturalWidth, source.naturalHeight));
     canvas.width = Math.round(source.naturalWidth * exportScale);
@@ -1653,10 +1664,8 @@ export default function StratMeet({ teamId, userId, members, canEdit, isOwner, a
     if (navigator.share && navigator.canShare?.({ files: [file] })) {
       try {
         await navigator.share({ files: [file], title: `Strat Meet · ${map.name}` });
-        if(liveMeetingActive&&isOwner&&clearSharedBoardRef.current){
-          try{const id=crypto.randomUUID();const generation=await clearSharedBoardRef.current({type:"register",exportId:id});if(typeof generation==="number"){setPendingExport({id,generation,filename:file.name});setExportSaveConfirmed(false);setStatus("PNG share handoff completed. Save it, then confirm below before clearing the shared board.");}else setStatus("PNG share handoff completed, but the export could not be registered for Clear Board.");}
-          catch(error){setStatus(error instanceof Error?`PNG shared, but Clear Board handoff registration failed: ${error.message}`:"PNG shared, but Clear Board handoff registration failed.");}
-        }else setStatus("Share handoff completed. The app cannot confirm a Gallery save.");
+        if(registeredExportGeneration!==undefined){setPendingExport({id:exportId,generation:registeredExportGeneration,filename:file.name});setExportSaveConfirmed(false);setStatus("PNG share handoff completed. Save it, then confirm below before clearing the shared board.");}
+        else setStatus("Share handoff completed. The app cannot confirm a Gallery save.");
         return;
       } catch (error) {
         if (error instanceof Error && error.name === "AbortError") {
@@ -1671,10 +1680,8 @@ export default function StratMeet({ teamId, userId, members, canEdit, isOwner, a
     link.download = `strat-meet-${map.id}.png`;
     link.click();
     window.setTimeout(() => URL.revokeObjectURL(url), 1000);
-    if(liveMeetingActive&&isOwner&&clearSharedBoardRef.current){
-      try{const id=crypto.randomUUID();const generation=await clearSharedBoardRef.current({type:"register",exportId:id});if(typeof generation==="number"){setPendingExport({id,generation,filename:file.name});setExportSaveConfirmed(false);setStatus("PNG download handoff started. Save it, then confirm below before clearing the shared board.");}else setStatus("PNG download started, but the export could not be registered for Clear Board.");}
-      catch(error){setStatus(error instanceof Error?`PNG download started, but Clear Board handoff registration failed: ${error.message}`:"PNG download started, but Clear Board handoff registration failed.");}
-    }else setStatus(outputCanvas===canvas
+    if(registeredExportGeneration!==undefined){setPendingExport({id:exportId,generation:registeredExportGeneration,filename:file.name});setExportSaveConfirmed(false);setStatus("PNG download handoff started. Save it, then confirm below before clearing the shared board.");}
+    else setStatus(outputCanvas===canvas
       ? "PNG download handoff started. Check Downloads; Gallery saving is not confirmed."
       : "Compressed PNG download handoff started after a full-size export check. Check Downloads; Gallery saving is not confirmed.");
   }, [annotations, map, imageAssetUrls, legendItems, liveMeetingActive, isOwner]);
