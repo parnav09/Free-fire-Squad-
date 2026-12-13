@@ -82,7 +82,9 @@ export default function StratMeetLiveControls(props: Props) {
   const [toolAccessBusy,setToolAccessBusy]=useState(false);
   const [ephemeralEvents,setEphemeralEvents]=useState<StratMeetEphemeralEvent[]>([]);
   const lastPreviewPublishRef=useRef(0);
-  const lastObjectPreviewPublishRef=useRef(0);\n  const adaptiveRateRef=useRef<StratMeetAdaptiveRateController|null>(null);\n  if(!adaptiveRateRef.current)adaptiveRateRef.current=new StratMeetAdaptiveRateController();
+  const lastObjectPreviewPublishRef=useRef(0);
+  const adaptiveRateRef=useRef<StratMeetAdaptiveRateController|null>(null);
+  if(!adaptiveRateRef.current)adaptiveRateRef.current=new StratMeetAdaptiveRateController();
 
   const boardGestureActiveRef=useRef(boardGestureActive);
   const cameraSequenceRef=useRef(0);
