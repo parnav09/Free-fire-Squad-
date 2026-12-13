@@ -186,7 +186,14 @@ const annotationTransformHandlePoints=(item:Annotation)=>{
   let farthest=outline[0]??pivot,maxDistance=0;
   for(const point of outline){const distance=Math.hypot(point.x-pivot.x,point.y-pivot.y);if(distance>maxDistance){maxDistance=distance;farthest=point;}}
   const radius=Math.max(maxDistance,.035*(item.size??1));
-  const resizePoint=maxDistance>.004?farthest:{x:clamp(pivot.x+radius*.72,0,1),y:clamp(pivot.y+radius*.72,0,1)};
+  // Keep the resize hit area outside the selected object's visible outline.
+  // A large transparent SVG stroke centered on the outline otherwise intercepts
+  // ordinary clicks on compact markers and text objects.
+  const radialLength=Math.max(maxDistance,.001);
+  const resizeGap=.04;
+  const resizePoint=maxDistance>.004
+    ?{x:clamp(farthest.x+(farthest.x-pivot.x)/radialLength*resizeGap,0,1),y:clamp(farthest.y+(farthest.y-pivot.y)/radialLength*resizeGap,0,1)}
+    :{x:clamp(pivot.x+radius*.72+resizeGap,0,1),y:clamp(pivot.y+radius*.72+resizeGap,0,1)};
   const direction=Math.atan2(resizePoint.y-pivot.y,resizePoint.x-pivot.x)-Math.PI/2;
   const rotatePoint={x:clamp(pivot.x+(radius+.045)*Math.cos(direction),0,1),y:clamp(pivot.y+(radius+.045)*Math.sin(direction),0,1)};
   return{pivot,resizePoint,rotatePoint};
@@ -2875,7 +2882,7 @@ export default function StratMeet({ teamId, userId, members, canEdit, isOwner, a
                 {focusCoachMarkVisible&&<><div className="strat-focus-coach-scrim" aria-hidden="true"><span className="strat-focus-coach-demo"><i/></span></div><div className="strat-focus-coach" role="status" aria-live="polite"><strong>Quick focus</strong><span>Press and hold the map to share a focus point with your team.</span><button type="button" onClick={()=>dismissFocusCoachMark("dismissed")}>Skip</button></div></>}
                 {selectedTransformHandles&&<svg className="strat-transform-handle-layer" viewBox="0 0 1000 1000" preserveAspectRatio="none" aria-label="Selected object transform handles">
                   <line className="strat-transform-handle-stem" x1={selectedTransformHandles.pivot.x*1000} y1={selectedTransformHandles.pivot.y*1000} x2={selectedTransformHandles.rotatePoint.x*1000} y2={selectedTransformHandles.rotatePoint.y*1000}/>
-                  {selectedTransformHandles.canResize&&<><circle className="strat-transform-hit-target" cx={selectedTransformHandles.resizePoint.x*1000} cy={selectedTransformHandles.resizePoint.y*1000} r={10} fill="transparent" stroke="transparent" strokeWidth={44} vectorEffect="non-scaling-stroke" pointerEvents="stroke" aria-label="Resize selected object" onPointerDown={event=>beginTransformGesture("resize",event)}/><circle className="strat-transform-handle strat-transform-resize-handle" cx={selectedTransformHandles.resizePoint.x*1000} cy={selectedTransformHandles.resizePoint.y*1000} r={10} pointerEvents="none"/></>}
+                  {selectedTransformHandles.canResize&&<><circle className="strat-transform-hit-target" cx={selectedTransformHandles.resizePoint.x*1000} cy={selectedTransformHandles.resizePoint.y*1000} r={8} fill="transparent" stroke="transparent" strokeWidth={20} vectorEffect="non-scaling-stroke" pointerEvents="stroke" aria-label="Resize selected object" onPointerDown={event=>beginTransformGesture("resize",event)}/><circle className="strat-transform-handle strat-transform-resize-handle" cx={selectedTransformHandles.resizePoint.x*1000} cy={selectedTransformHandles.resizePoint.y*1000} r={10} pointerEvents="none"/></>}
                   <circle className="strat-transform-hit-target" cx={selectedTransformHandles.rotatePoint.x*1000} cy={selectedTransformHandles.rotatePoint.y*1000} r={10} fill="transparent" stroke="transparent" strokeWidth={44} vectorEffect="non-scaling-stroke" pointerEvents="stroke" aria-label="Rotate selected object" onPointerDown={event=>beginTransformGesture("rotate",event)}/><circle className="strat-transform-handle strat-transform-rotate-handle" cx={selectedTransformHandles.rotatePoint.x*1000} cy={selectedTransformHandles.rotatePoint.y*1000} r={10} pointerEvents="none"/>
                 </svg>}
               </div>}
