@@ -49,7 +49,7 @@ test("camera and focus acceptance protects independent framing, pause/resume and
   for (const token of ["const sizes", "monotonically", "pause", "stale"]) has(camera, new RegExp(token, "i"), token + " viewport scenario is missing");
   has(component, /aria-label="Resume Follow Focus"/, "accessible Resume Follow Focus must remain available");
   has(component, /applySharedFocus/, "shared camera receiver must be connected to the live canvas");
-  has(component, /transformOrigin\.split\(\/\\s\+\/\)/, "camera transform-origin parsing must split both axes and prevent NaN offsets");
+  has(component, /transformOrigin\.trim\(\)\.split\(\/\\s\+\/\)/, "camera transform-origin parsing must split both axes and prevent NaN offsets");
   has(component, /resolveOrigin/, "camera transform-origin values must resolve percentages and keywords safely");
   has(component, /Number\.isFinite\(parsed\)/, "invalid camera transform-origin values must fall back to a finite center");
 });
