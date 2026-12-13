@@ -427,7 +427,7 @@ export default function StratMeet({ teamId, userId, members, canEdit, isOwner, a
   const [boardGestureActive,setBoardGestureActive]=useState(false);
 
   const vertexDragRef=useRef<{pointerId:number;objectId:string;vertexIndex:number;before:Annotation[];moved:boolean}|null>(null);
-  const transformDragRef=useRef<{pointerId:number;objectId:string;mode:"resize"|"rotate";before:Annotation[];startItem:Annotation;startDistance:number;startAngle:number;moved:boolean}|null>(null);
+  const transformDragRef=useRef<{pointerId:number;mode:"resize"|"rotate";before:Annotation[];startItems:Annotation[];pivot:{x:number;y:number};startDistance:number;startAngle:number;moved:boolean}|null>(null);
   const dragRef = useRef<{ pointerId:number; anchorId:string; startClientX:number; startClientY:number; ids:string[]; before:Annotation[]; startItems:Annotation[]; moved:boolean } | null>(null);
   const clipboardRef = useRef<Annotation[]>([]);
   const panRef = useRef<{ pointerId: number; x: number; y: number; offsetX: number; offsetY: number; buttonMask?: number; moved?: boolean } | null>(null);
@@ -667,14 +667,27 @@ export default function StratMeet({ teamId, userId, members, canEdit, isOwner, a
 
 
   const selected = annotations.find((item) => item.id === selectedId) ?? null;
-  const selectedTransformHandles=selected&&selectedIds.length<=1&&tool==="select"&&canEditCanvas&&!selected.locked&&selected.visible!==false&&selected.kind!=="route"&&selected.kind!=="draw"
-    ?{...annotationTransformHandlePoints(selected),canResize:true}:null;
+  const selectedTransformItems=annotations.filter(item=>selectedIds.includes(item.id)&&!item.locked&&item.visible!==false);
+  const selectedTransformHandles=tool==="select"&&canEditCanvas&&selectedTransformItems.length>0&&
+    (selectedTransformItems.length>1||!["route","draw"].includes(selectedTransformItems[0].kind))
+    ?(()=>{
+      if(selectedTransformItems.length===1)return{...annotationTransformHandlePoints(selectedTransformItems[0]),canResize:true};
+      const bounds=selectedTransformItems.map(annotationBounds);
+      const left=Math.min(...bounds.map(item=>item.left)),right=Math.max(...bounds.map(item=>item.right));
+      const top=Math.min(...bounds.map(item=>item.top)),bottom=Math.max(...bounds.map(item=>item.bottom));
+      const pivot={x:(left+right)/2,y:(top+bottom)/2};
+      const resizePoint={x:right,y:bottom};
+      const rotatePoint={x:pivot.x,y:clamp(top-.055,0,1)};
+      return{pivot,resizePoint,rotatePoint,canResize:true};
+    })():null;
   const beginTransformGesture=(mode:"resize"|"rotate",event:React.PointerEvent<SVGCircleElement>)=>{
-    if((event.pointerType==="mouse"&&(event.button!==0||spacePanRef.current))||tool!=="select"||!canEditCanvas||!selected||selected.locked)return;
+    if((event.pointerType==="mouse"&&(event.button!==0||spacePanRef.current))||tool!=="select"||!canEditCanvas||!selectedTransformHandles)return;
     const bounds=stageRef.current?.getBoundingClientRect();if(!bounds||bounds.width<=0||bounds.height<=0)return;
     const point={x:clamp((event.clientX-bounds.left)/bounds.width,0,1),y:clamp((event.clientY-bounds.top)/bounds.height,0,1)};
-    const startDistance=Math.max(.001,Math.hypot(point.x-selected.x,point.y-selected.y));
-    transformDragRef.current={pointerId:event.pointerId,objectId:selected.id,mode,before:annotationsRef.current,startItem:selected,startDistance,startAngle:Math.atan2(point.y-selected.y,point.x-selected.x),moved:false};
+    const pivot=selectedTransformHandles.pivot;
+    const startItems=selectedTransformItems.map(item=>({...item,points:item.points?.map(vertex=>({...vertex}))}));
+    const startDistance=Math.max(.001,Math.hypot(point.x-pivot.x,point.y-pivot.y));
+    transformDragRef.current={pointerId:event.pointerId,mode,before:annotationsRef.current,startItems,pivot,startDistance,startAngle:Math.atan2(point.y-pivot.y,point.x-pivot.x),moved:false};
     setBoardGestureActive(true);
     event.stopPropagation();event.preventDefault();
     try{event.currentTarget.setPointerCapture(event.pointerId);}catch{}
@@ -2087,20 +2100,27 @@ export default function StratMeet({ teamId, userId, members, canEdit, isOwner, a
                   const bounds=stageRef.current?.getBoundingClientRect();
                   if(bounds&&bounds.width>0&&bounds.height>0){
                     const point={x:clamp((event.clientX-bounds.left)/bounds.width,0,1),y:clamp((event.clientY-bounds.top)/bounds.height,0,1)};
-                    const start=transformDrag.startItem;
-                    let patch:Partial<Annotation>;
-                    if(transformDrag.mode==="rotate"){
-                      const angle=Math.atan2(point.y-start.y,point.x-start.x),delta=(angle-transformDrag.startAngle)*180/Math.PI;
-                      patch={rotation:((Number(start.rotation??0)+delta)%360+360)%360};
-                    }else{
-                      const factor=clamp(Math.hypot(point.x-start.x,point.y-start.y)/transformDrag.startDistance,.2,4);
-                      if(start.points?.length)patch={points:start.points.map(vertex=>({x:clamp(start.x+(vertex.x-start.x)*factor,0,1),y:clamp(start.y+(vertex.y-start.y)*factor,0,1)}))};
-                      else if(typeof start.fontSize==="number")patch={fontSize:clamp(start.fontSize*factor,8,72)};
-                      else patch={size:clamp((start.size??1)*factor,.25,4)};
-                    }
-                    if(start.shape==="polygon"&&patch.points&&!validatePolygonGeometry(patch.points).valid){setStatus("Resize blocked · keep the polygon boundary valid and non-crossing.");return;}
+                    const pivot=transformDrag.pivot;
+                    const deltaAngle=transformDrag.mode==="rotate"?(Math.atan2(point.y-pivot.y,point.x-pivot.x)-transformDrag.startAngle)*180/Math.PI:0;
+                    const factor=transformDrag.mode==="resize"?clamp(Math.hypot(point.x-pivot.x,point.y-pivot.y)/transformDrag.startDistance,.2,4):1;
+                    const radians=deltaAngle*Math.PI/180;
+                    const rotateAround=(value:{x:number;y:number},center:{x:number;y:number},angle:number)=>{const dx=value.x-center.x,dy=value.y-center.y;return{x:center.x+dx*Math.cos(angle)-dy*Math.sin(angle),y:center.y+dx*Math.sin(angle)+dy*Math.cos(angle)};};
+                    const nextById=new Map(transformDrag.startItems.map(start=>{
+                      const center=transformDrag.mode==="rotate"?rotateAround({x:start.x,y:start.y},pivot,radians):{x:pivot.x+(start.x-pivot.x)*factor,y:pivot.y+(start.y-pivot.y)*factor};
+                      const points=start.points?.map(vertex=>transformDrag.mode==="rotate"?rotateAround(vertex,{x:start.x,y:start.y},radians):({x:start.x+(vertex.x-start.x)*factor,y:start.y+(vertex.y-start.y)*factor}));
+                      const next:Annotation={...start,x:center.x,y:center.y,points,rotation:transformDrag.mode==="rotate"?((Number(start.rotation??0)+deltaAngle)%360+360)%360:start.rotation,
+                        ...(transformDrag.mode==="resize"?{size:typeof start.size==="number"?clamp(start.size*factor,.25,4):start.size,fontSize:typeof start.fontSize==="number"?clamp(start.fontSize*factor,8,72):start.fontSize,imageWidth:typeof start.imageWidth==="number"?clamp(start.imageWidth*factor,.1,4):start.imageWidth,imageHeight:typeof start.imageHeight==="number"?clamp(start.imageHeight*factor,.1,4):start.imageHeight}: {})};
+                      return[start.id,next] as const;
+                    }));
+                    const transformed=[...nextById.values()];
+                    if(transformed.some(item=>item.shape==="polygon"&&item.points&&!validatePolygonGeometry(item.points).valid)){setStatus("Transform blocked · keep polygon geometry valid.");return;}
+                    const transformedBounds=transformed.map(annotationBounds);
+                    const minX=Math.min(...transformedBounds.map(item=>item.left)),maxX=Math.max(...transformedBounds.map(item=>item.right));
+                    const minY=Math.min(...transformedBounds.map(item=>item.top)),maxY=Math.max(...transformedBounds.map(item=>item.bottom));
+                    const correctionX=clamp(0,-minX,1-maxX),correctionY=clamp(0,-minY,1-maxY);
+                    if(correctionX||correctionY)for(const [id,item] of nextById)nextById.set(id,translateAnnotation(item,correctionX,correctionY));
                     setAnnotations(current=>{
-                      const next=current.map(row=>row.id===transformDrag.objectId?{...row,...patch}:row);
+                      const next=current.map(row=>nextById.get(row.id)??row);
                       if(!transformDrag.moved){undoStackRef.current=[...undoStackRef.current.slice(-39),{before:transformDrag.before,after:next}];redoStackRef.current=[];transformDrag.moved=true;}
                       else{const previous=undoStackRef.current.at(-1);if(previous)undoStackRef.current[undoStackRef.current.length-1]={...previous,after:next};}
                       annotationsRef.current=next;return next;
