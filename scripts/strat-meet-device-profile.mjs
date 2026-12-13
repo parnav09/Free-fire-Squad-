@@ -1,4 +1,5 @@
 import { chromium } from "playwright";
+import { writeFile } from "node:fs/promises";
 const endpoint=process.env.STRAT_MEET_ANDROID_CDP_URL;
 if(!endpoint){console.log(JSON.stringify({status:"SKIPPED",reason:"Connect a physical Android Chrome debugging endpoint to collect device-specific frame data."}));process.exit(0);}
 const browser=await chromium.connectOverCDP(endpoint);
@@ -41,5 +42,6 @@ try{
    measured_at:new Date().toISOString()
   };
  });
+ await writeFile(process.env.STRAT_MEET_DEVICE_REPORT_PATH??"strat-meet-android-device-profile.json",JSON.stringify(result,null,2)+"\n");
  console.log("STRAT_MEET_ANDROID_DEVICE_PROFILE "+JSON.stringify(result));
 }finally{await browser.close();}
