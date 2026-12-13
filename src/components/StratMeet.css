@@ -807,6 +807,8 @@ button.strat-mode-card:hover { border-color: rgba(112,216,237,.62); transform: t
  .strat-mobile-route-controls input[type=range],.strat-mobile-segment-controls input[type=range]{width:100%;min-height:28px}
  .strat-mobile-route-controls select,.strat-mobile-segment-controls select{min-height:40px;min-width:0;width:100%}
  .strat-mobile-segment-controls{grid-column:1/-1;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+ .strat-mobile-route-controls>button{grid-column:1/-1;min-height:44px}
+
  .strat-mobile-asset-source{font-size:10px;color:#91a9c1}
 }
 @media(max-width:380px) and (pointer:coarse){
