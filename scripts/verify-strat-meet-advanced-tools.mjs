@@ -438,7 +438,8 @@ test("shared Clear is Owner-only, generation-checked and queues exact scoped ass
  assert.match(handoff,/strat_meet_export_handoffs/);
  assert.match(retry,/recovery_cycles>=3/);
  assert.match(worker,/x-strat-meet-cleanup-secret/);
- assert.match(worker,/storage\.from\(item\.bucket_id\)\.remove\(\[item\.object_path\]\)/);
+ assert.match(worker,/admin\.storage\.from\("strat-meet-assets"\)\.remove\(\[item\.object_path\]\)/);
+ assert.match(worker,/item\.object_path\.startsWith\("strat-meet\/"\+item\.session_id\+"\/"\)/,"Cleanup must reject paths outside the exact session keyspace.");
 });
 
 test("authorized editor focus previews drive follower framing without self-follow or stale replay",async()=>{
@@ -667,7 +668,8 @@ test("tactical markers come from a named data-driven vector library with labels 
  assert.match(assets,/artwork: "squad-os-vector"/);
  assert.match(ui,/<label>Free Fire map-reference marker library<\/label>/);
  assert.match(ui,/function TacticalMarkerGlyph/);
- assert.match(ui,/TACTICAL_MARKERS\.map\(marker/);
+ assert.match(ui,/STRAT_MEET_GARENA_CONCEPT_REFERENCE_MARKERS\.map\(marker/);
+ assert.match(ui,/STRAT_MEET_OBJECT_MARKERS\.map\(marker/);
  assert.match(ui,/TacticalMarkerGlyph type=\{item\.variant/);
  assert.match(css,/\.strat-tactical-marker-glyph/);
 });
@@ -740,6 +742,7 @@ test("semantic tactical legend is collaborative, editable, visible on-board and 
  const ui=await read("../src/components/StratMeet.tsx");
  const engine=await read("../src/lib/strat-meet/advanced-engine.ts");
  const css=await read("../src/components/StratMeet.css");
+ const exportModule=await read("../src/lib/strat-meet/export.ts");
   const camera=await read("../src/lib/strat-meet/camera-gestures.ts");
  assert.match(engine,/export type TacticalLegendItem\s*=\s*\{[^}]*includeInExport:\s*boolean[^}]*order:\s*number/s);
  assert.match(engine,/TACTICAL_LEGEND_DEFAULTS:TacticalLegendItem\[\]/);
@@ -751,7 +754,9 @@ test("semantic tactical legend is collaborative, editable, visible on-board and 
  assert.match(ui,/item\.visible&&item\.includeInExport/);
  assert.match(ui,/sourceAnnotations\.filter\(item=>isStratMeetBoardObject\(item\)&&item\.visible!==false\)/,"Hidden metadata must be excluded from the visible export-layer snapshot.");
  assert.match(ui,/item\.id!==STRAT_MEET_LEGEND_META_ID&&!item\.id\.startsWith\(STRAT_MEET_LAYER_META_PREFIX\)/,"Hidden legend and layer metadata must not enter the PNG annotation renderer.");
- assert.match(ui,/context\.roundRect\(panelX,panelY,panelWidth,panelHeight/,"PNG export must render the configured semantic legend.");
+ assert.match(exportModule,/context\.roundRect\(panelX,panelY,panelWidth,panelHeight/,"PNG export must render the configured semantic legend.");
+ assert.match(exportModule,/legend\.filter\(item=>item\.visible&&item\.includeInExport\)/,"Only visible legend entries opted into export should be drawn.");
+ assert.match(ui,/createStratMeetBuiltinExportLayerAdapters\(map\?\.id,source,visibleObjects,legendSnapshot\?\?legendItems\)/,"The configured legend must be passed into the export snapshot.");
  assert.match(css,/\.strat-map-legend/);
  assert.match(css,/\.strat-legend-manager/);
 });
