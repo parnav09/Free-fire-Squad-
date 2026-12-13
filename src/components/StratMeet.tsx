@@ -2256,7 +2256,7 @@ export default function StratMeet({ teamId, userId, members, canEdit, isOwner, a
                 }
                 if(transformDragRef.current?.pointerId===event.pointerId){
                   const active=transformDragRef.current;transformDragRef.current=null;
-                  if(active.moved&&liveMeetingActive){const region=focusRegionForAnnotations(annotationsRef.current.filter(item=>item.id===active.objectId));if(region)sharedFocusPublisherRef.current?.(region);}
+                  if(active.moved&&liveMeetingActive){const selectedIds=new Set(active.startItems.map(item=>item.id));const region=focusRegionForAnnotations(annotationsRef.current.filter(item=>selectedIds.has(item.id)));if(region)sharedFocusPublisherRef.current?.(region);}
                   setBoardGestureActive(false);clearPointerTracking(event.pointerId);
                   return;
                 }
