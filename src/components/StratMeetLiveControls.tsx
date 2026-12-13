@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { supabase } from "../lib/supabase/client";
 import {
-  appendStratMeetOperationsBatch, clearStratMeetBoard, loadStratMeetHistoryStatus, performStratMeetHistoryAction, broadcastStratMeetBoard, broadcastStratMeetOperation, broadcastStratMeetAccessChange, broadcastStratMeetEphemeral, canEditStratMeetBoard, listStratMeetToolAccess, setStratMeetToolAccess, checkpointStratMeetBoard, commitStratMeetBoard, commitStratMeetFocus, createStratMeet, createStratMeetChannel,
+  appendStratMeetOperationsBatch, clearStratMeetBoard, broadcastStratMeetBoardCleared, loadStratMeetHistoryStatus, performStratMeetHistoryAction, broadcastStratMeetBoard, broadcastStratMeetOperation, broadcastStratMeetAccessChange, broadcastStratMeetEphemeral, canEditStratMeetBoard, listStratMeetToolAccess, setStratMeetToolAccess, checkpointStratMeetBoard, commitStratMeetBoard, commitStratMeetFocus, createStratMeet, createStratMeetChannel,
   endStratMeet, failoverStratMeetToSelf, heartbeatStratMeet, loadActiveStratMeet, loadRecentEndedStratMeet, loadStratMeetState,
   takeoverStratMeet, assignStratMeetPresenter, requestStratMeetPresenterAccess, resolveStratMeetPresenterRequest,
   findAcceptedStratMeetOperations, loadStratMeetOperations, loadStratMeetOperationCursor, trackStratMeetPresence, type StratMeetAccessEvent, type StratMeetBoardEvent, type StratMeetEphemeralDraft, type StratMeetEphemeralEvent, type StratMeetHandoverRequest, type StratMeetOperation, type StratMeetToolAccessGrant,
@@ -158,7 +158,7 @@ export default function StratMeetLiveControls(props: Props) {
       onAnnotationsChangeRef.current([]);
       setHistoryStatus({can_undo:false,undo_op_id:null,can_redo:false,redo_op_id:null});
       if(channelRef.current&&connectionRef.current==="online"){
-        try{await broadcastStratMeetBoard(channelRef.current,{session_id:session.id,event_id:crypto.randomUUID(),actor_id:userId,sequence_number:sequenceRef.current,event_type:"snapshot",snapshot:[],sent_at:new Date().toISOString()});}
+        try{await broadcastStratMeetBoardCleared(channelRef.current,{session_id:session.id,event_id:crypto.randomUUID(),actor_id:userId,sequence_number:sequenceRef.current,event_type:"board-cleared",snapshot:[],sent_at:new Date().toISOString()});}
         catch{setNotice("Board cleared on the server. Other participants will receive the new generation when they reconnect.");}
       }
       setNotice("Shared board cleared by Owner without export. Old-generation operations cannot replay.");
@@ -198,7 +198,7 @@ export default function StratMeetLiveControls(props: Props) {
     onAnnotationsChangeRef.current([]);
     setHistoryStatus({can_undo:false,undo_op_id:null,can_redo:false,redo_op_id:null});
     if(channelRef.current&&connectionRef.current==="online"){
-      try{await broadcastStratMeetBoard(channelRef.current,{session_id:session.id,event_id:crypto.randomUUID(),actor_id:userId,sequence_number:sequenceRef.current,event_type:"snapshot",snapshot:[],sent_at:new Date().toISOString()});}
+      try{await broadcastStratMeetBoardCleared(channelRef.current,{session_id:session.id,event_id:crypto.randomUUID(),actor_id:userId,sequence_number:sequenceRef.current,event_type:"board-cleared",snapshot:[],sent_at:new Date().toISOString()});}
       catch{setNotice("Board cleared on the server. Other participants will receive the new generation when they reconnect.");}
     }
     setNotice("Owner-confirmed PNG save recorded. Shared board cleared; old-generation operations cannot replay.");
