@@ -91,11 +91,16 @@ try{
   await pageA.evaluate(op=>window.appendToPostgres(op),updateFirst);
   await assert.rejects(pageB.evaluate(op=>window.appendToPostgres(op),staleDelete),/object_revision_conflict/);
 
-  // Both clients keep local recovery data. Owner Clear advances the server epoch atomically.
+  // Keep browser A online while browser B is genuinely offline; Owner Clear must invalidate its queued generation.
+  await contextB.setOffline(true);
+  assert.equal(await pageA.evaluate(()=>navigator.onLine),true);
+  assert.equal(await pageB.evaluate(()=>navigator.onLine),false);
   const oldGenerationOp=mkOp(session,igl,clientB,3,1,0,"create","offline-old-epoch",{id:"offline-old-epoch",kind:"pin"});
   await pageB.evaluate(op=>localStorage.setItem("section-seven-recovery",JSON.stringify([op])),oldGenerationOp);
   const clear=lastJson(runAs(owner,`SELECT public.strat_meet_clear_board(${quote(session)},'bermuda',1);`));
   assert.equal(Number(clear.board_generation),2);
+  await contextB.setOffline(false);
+  assert.equal(await pageB.evaluate(()=>navigator.onLine),true);
   const clearRetry=lastJson(runAs(owner,`SELECT public.strat_meet_clear_board(${quote(session)},'bermuda',1);`));
   assert.equal(clearRetry.duplicate,true,"Retrying the same clear generation must be idempotent.");
   assert.equal(Number(clearRetry.board_generation),2);
