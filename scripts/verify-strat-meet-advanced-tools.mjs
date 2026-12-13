@@ -923,3 +923,17 @@ test("image export preserves the 112px preview frame at the source map aspect ra
  assert.match(block,/canvas\.width \* 112 \/ previewStageWidth/);
  assert.match(block,/canvas\.height \* 112 \/ previewStageHeight/);
 });
+
+test("copy and paste controls expose the same canonical clipboard engine to desktop shortcuts, context menu and mobile selection sheet",async()=>{
+ const ui=await read("../src/components/StratMeet.tsx");
+ const engine=await read("../src/lib/strat-meet/advanced-engine.ts");
+ assert.match(ui,/copyTacticalObjects\(annotations,ids\)/);
+ assert.match(ui,/pasteTacticalObjects\(clipboardRef\.current,makeId/);
+ assert.match(ui,/clipboardRef\.current=copyTacticalObjects\(annotations,\[contextMenuObject\.id\]\)/);
+ assert.match(ui,/role="menuitem" disabled=\{!canEditCanvas\|\|!clipboardRef\.current\.length\} onClick=\{\(\)=>\{pasteClipboard\(\)/);
+ assert.match(ui,/event\.key\.toLowerCase\(\)==="c"\)\{event\.preventDefault\(\);copySelected\(\)/);
+ assert.match(ui,/event\.key\.toLowerCase\(\)==="v"\)\{event\.preventDefault\(\);pasteClipboard\(\)/);
+ assert.match(engine,/export function copyTacticalObjects/);
+ assert.match(engine,/export function pasteTacticalObjects/);
+ assert.match(ui,/className="strat-mobile-selection-sheet"/);
+});
