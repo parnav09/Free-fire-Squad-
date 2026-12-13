@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { buildStratMeetExportManifest, createStratMeetBuiltinExportLayerAdapters, detectStratMeetExportRegions, registerStratMeetExportLayer, getStratMeetExportLayerSnapshots, inspectStratMeetExportLayers, getStratMeetExportViewport, validateStratMeetExportSnapshot, validateStratMeetRenderedPage, getStratMeetPdfPageSize, splitStratMeetExportRegion, combineStratMeetExportRegions, canCombineStratMeetExportRegions, createStratMeetExportDetailViews, attachCrossRegionTacticalContext, createStratMeetPngPagesZip, createStratMeetPdfBlob } from "../src/lib/strat-meet/export.ts";
+import { buildStratMeetExportManifest, createStratMeetBuiltinExportLayerAdapters, detectStratMeetExportRegions, registerStratMeetExportLayer, getStratMeetExportLayerSnapshots, inspectStratMeetExportLayers, getStratMeetExportViewport, validateStratMeetExportSnapshot, validateStratMeetRenderedPage, getStratMeetPdfPageSize, getStratMeetDetailPageLayout, splitStratMeetExportRegion, combineStratMeetExportRegions, canCombineStratMeetExportRegions, createStratMeetExportDetailViews, attachCrossRegionTacticalContext, createStratMeetPngPagesZip, createStratMeetPdfBlob } from "../src/lib/strat-meet/export.ts";
 
 const marker=(id,x,y,layer="Objects",groupId)=>({id,kind:"marker",x,y,label:id,layer,groupId});
 
@@ -342,4 +342,16 @@ test("final rendered-page validation checks actual header pixels and rejects bla
   assert.deepEqual(validateStratMeetRenderedPage(canvas),[]);
   const blank={width,height,getContext:()=>({getImageData:()=>({data:new Uint8ClampedArray(width*height*4)})})};
   assert.ok(validateStratMeetRenderedPage(blank).some(issue=>issue.code==="rendered-header-unreadable"));
+});
+
+
+test("tall regional detail views use portrait pages with a separate global locator",()=>{
+  const layout=getStratMeetDetailPageLayout(420,1000,1800,1800);
+  assert.equal(layout.orientation,"portrait");
+  assert.ok(layout.pageWidth<layout.pageHeight);
+  assert.ok(layout.frame.x+layout.frame.width<layout.locator.x);
+  assert.ok(layout.frame.height>layout.frame.width);
+  const wide=getStratMeetDetailPageLayout(1200,700,1800,1800);
+  assert.equal(wide.orientation,"landscape");
+  assert.ok(wide.pageWidth>wide.pageHeight);
 });
