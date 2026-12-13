@@ -30,7 +30,7 @@ function buildPdf(images: EncodedPage[]): Blob {
     objects[contentId] = [ascii("<< /Length " + stream.byteLength + " >>\nstream\n"), stream, ascii("\nendstream")];
     objects[imageId] = [
       ascii("<< /Type /XObject /Subtype /Image /Width " + page.width + " /Height " + page.height + " /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /DCTDecode /Length " + page.bytes.byteLength + " >>\nstream\n"),
-      page.bytes,
+      new Uint8Array(page.bytes),
       ascii("\nendstream")
     ];
   });
