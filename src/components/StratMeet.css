@@ -4,7 +4,10 @@
   --strat-motion-control: 160ms;
   --strat-motion-panel: 180ms;
   --strat-motion-progress: 170ms;
+  --strat-motion-modal-exit: 130ms;
+  --strat-motion-selection: 120ms;
   --strat-ease-out: cubic-bezier(.2,.7,.2,1);
+  --strat-ease-in: cubic-bezier(.4,0,1,1);
   display: grid;
   gap: 18px;
   min-width: 0;
@@ -848,6 +851,7 @@ button.strat-mode-card:hover { border-color: rgba(112,216,237,.62); transform: t
 .strat-export-studio-header p{margin:0;color:#91a4bf;font-size:11px;line-height:1.45}
 .strat-export-close{display:grid;flex:0 0 44px;width:44px;height:44px;place-items:center;border:1px solid rgba(135,160,200,.22);border-radius:12px;background:rgba(255,255,255,.035);color:#d8e7f7;font-size:25px;line-height:1;cursor:pointer;transition:background-color var(--strat-motion-control) var(--strat-ease-out),border-color var(--strat-motion-control) var(--strat-ease-out)}
 .strat-export-close:hover,.strat-export-close:focus-visible{border-color:rgba(112,216,237,.55);background:rgba(112,216,237,.09)}
+.strat-export-close:active{background:rgba(112,216,237,.14)}
 .strat-export-close:focus-visible,.strat-export-studio button:focus-visible,.strat-export-progress button:focus-visible{outline:2px solid #8be5f3;outline-offset:3px}
 .strat-export-map-preview{display:grid;grid-template-columns:156px minmax(0,1fr);align-items:center;gap:15px;margin-bottom:20px;padding:11px;border:1px solid rgba(135,160,200,.15);border-radius:13px;background:rgba(255,255,255,.025)}
 .strat-export-map-preview img{display:block;width:156px;height:92px;object-fit:contain;border-radius:8px;background:#050912}
@@ -861,7 +865,8 @@ button.strat-mode-card:hover { border-color: rgba(112,216,237,.62); transform: t
 .strat-export-choice-grid button strong{font-size:12px;font-weight:850}
 .strat-export-choice-grid button small,.strat-export-format-row button small{color:#91a4bf;font-size:9px;line-height:1.35}
 .strat-export-choice-grid button.is-selected,.strat-export-format-row button.is-selected,.strat-export-quality-row button.is-selected{border-color:rgba(112,216,237,.66);background:rgba(112,216,237,.09);box-shadow:inset 0 0 0 1px rgba(112,216,237,.1)}
-.strat-export-choice-grid button:active,.strat-export-format-row button:active,.strat-export-quality-row button:active{transform:translateY(1px)}
+.strat-export-choice-grid button:hover,.strat-export-format-row button:hover,.strat-export-quality-row button:hover{border-color:rgba(112,216,237,.38);background-color:rgba(112,216,237,.055)}
+.strat-export-choice-grid button:active,.strat-export-format-row button:active,.strat-export-quality-row button:active,.strat-export-close:active,.strat-export-preview-button:active{transform:translateY(1px)}
 .strat-export-format-row{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:9px}
 .strat-export-format-row button{min-height:52px;display:flex;align-items:center;justify-content:space-between;font-size:13px;font-weight:900}
 .strat-export-quality-row{display:flex;align-items:center;justify-content:space-between;gap:12px;margin:12px 0;color:#b8c8dc;font-size:10px}
@@ -873,18 +878,19 @@ button.strat-mode-card:hover { border-color: rgba(112,216,237,.62); transform: t
 .strat-export-layer-chips i{color:#83dcec;font-size:9px;font-style:normal;font-variant-numeric:tabular-nums}
 .strat-export-included>small{color:#8498b2;font-size:9px;line-height:1.5}\n.strat-export-empty-layers{color:#8fa3bd;font-size:10px;padding:6px 2px}
 .strat-export-start{display:flex;align-items:center;justify-content:center;width:100%;min-height:48px;margin-top:10px;padding:0 18px;border:1px solid rgba(112,216,237,.55);border-radius:11px;background:linear-gradient(135deg,#a9eff8,#70d8ed);color:#07121a;font-size:12px;font-weight:950;letter-spacing:.015em;cursor:pointer;transition:filter var(--strat-motion-control) var(--strat-ease-out),transform var(--strat-motion-control) var(--strat-ease-out),box-shadow var(--strat-motion-control) var(--strat-ease-out)}
-.strat-export-start:hover{filter:brightness(1.04);box-shadow:0 7px 20px rgba(72,190,215,.16)}
+.strat-export-start:hover{filter:brightness(1.04)}
 .strat-export-start:active{transform:translateY(1px)}
+.strat-export-start:disabled,.strat-export-preview-button:disabled{opacity:.45;cursor:not-allowed;filter:saturate(.45)}
 .strat-export-progress{width:min(480px,calc(100vw - 32px));padding:28px}
 .strat-export-progress h3{margin:10px 0 25px}
 .strat-export-progress-value{margin:0 0 12px;color:#f2f8ff;font-size:46px;font-weight:850;line-height:1;font-variant-numeric:tabular-nums;letter-spacing:-.045em}
 .strat-export-progress-track{position:relative;height:7px;overflow:hidden;border-radius:999px;background:rgba(135,160,200,.16);box-shadow:inset 0 1px 2px rgba(0,0,0,.3)}
-.strat-export-progress-track>span{position:relative;display:block;height:100%;border-radius:inherit;background:linear-gradient(90deg,#62cfe6 0%,#8a8df5 55%,#b5a2ff 100%);box-shadow:0 0 14px rgba(112,216,237,.24);transition:width var(--strat-motion-progress) var(--strat-ease-out)}
+.strat-export-progress-track>span{position:relative;display:block;height:100%;border-radius:inherit;background:#72d8ee;box-shadow:none;transition:width var(--strat-motion-progress) var(--strat-ease-out)}
 .strat-export-progress-stage>span{display:block;animation:strat-export-stage-in var(--strat-motion-control) var(--strat-ease-out) both}
 .strat-export-progress-stage{display:flex;align-items:center;gap:10px;min-height:32px;margin-top:15px;color:#d7e7f7;font-size:12px;font-weight:750}
-.strat-export-progress-stage>i{display:block;flex:0 0 7px;width:7px;height:7px;border-radius:50%;background:#70d8ed;box-shadow:0 0 12px rgba(112,216,237,.48)}
-.strat-export-progress-stage>i.is-active{background:#70d8ed;box-shadow:0 0 10px rgba(112,216,237,.35)}
-.strat-export-progress-stage>i.is-complete{background:#79d9b2;box-shadow:0 0 10px rgba(121,217,178,.4)}
+.strat-export-progress-stage>i{display:block;flex:0 0 7px;width:7px;height:7px;border-radius:50%;background:#70d8ed;box-shadow:none}
+.strat-export-progress-stage>i.is-active{background:#70d8ed;box-shadow:none}
+.strat-export-progress-stage>i.is-complete{background:#79d9b2;box-shadow:none}
 .strat-export-progress-stage>i.is-error{background:#ff8999;box-shadow:none}
 .strat-export-progress-note{margin:8px 0 0;color:#8498b2;font-size:10px;line-height:1.5}
 .strat-export-progress-actions{display:flex;gap:9px;margin-top:20px}
@@ -893,6 +899,14 @@ button.strat-mode-card:hover { border-color: rgba(112,216,237,.62); transform: t
 @keyframes strat-export-enter{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:translateY(0)}}
 @keyframes strat-export-sheen{from{background-position:100% 0}to{background-position:-120% 0}}
 @keyframes strat-export-pulse{0%,100%{opacity:1}50%{opacity:.48}}
+@media(min-width:1441px){
+ .strat-export-studio{width:min(680px,calc(100vw - 56px))}
+ .strat-export-preview{width:min(1040px,calc(100vw - 64px))}
+}
+@media(min-width:701px) and (max-width:1100px){
+ .strat-export-studio{width:min(640px,calc(100vw - 40px));padding:22px}
+ .strat-export-preview{width:min(820px,calc(100vw - 40px));padding:20px}
+}
 @media(max-width:700px){
  .strat-export-studio-backdrop{align-items:end;padding:0}
  .strat-export-studio,.strat-export-progress{width:100%;max-height:94dvh;padding:20px 17px calc(18px + env(safe-area-inset-bottom));border-radius:20px 20px 0 0;border-bottom:0;animation:strat-export-enter var(--strat-motion-panel) var(--strat-ease-out) both}
@@ -912,12 +926,6 @@ button.strat-mode-card:hover { border-color: rgba(112,216,237,.62); transform: t
  .strat-export-choice-grid button small{font-size:8px}
  .strat-export-quality-row{align-items:flex-start;flex-direction:column}
 }
-@media(prefers-reduced-motion:reduce){
- .strat-export-studio,.strat-export-progress{animation:none}
- .strat-export-progress-track>span{transition:none}
- .strat-export-progress-stage>span{animation:none}.strat-export-progress-stage>i.is-active{animation:none}
- .strat-export-choice-grid button,.strat-export-format-row button,.strat-export-quality-row button,.strat-export-start,.strat-export-close{transition:none}
-}
 
 
 .strat-export-preview-button{display:flex;align-items:center;justify-content:center;width:100%;min-height:46px;margin-top:10px;padding:0 16px;border:1px solid rgba(135,160,200,.24);border-radius:11px;background:rgba(255,255,255,.035);color:#dce9f8;font-size:11px;font-weight:850;cursor:pointer;transition:background-color var(--strat-motion-control) var(--strat-ease-out),border-color var(--strat-motion-control) var(--strat-ease-out)}
@@ -930,6 +938,8 @@ button.strat-mode-card:hover { border-color: rgba(112,216,237,.62); transform: t
 .strat-export-preview-navigation button:last-child{justify-self:end}
 .strat-export-preview-navigation button:first-child{justify-self:start}
 .strat-export-preview-navigation button:disabled{opacity:.35;cursor:not-allowed}
+.strat-export-preview-navigation button:not(:disabled):hover,.strat-export-preview-actions>button:first-child:hover{border-color:rgba(112,216,237,.42);background:rgba(112,216,237,.07)}
+.strat-export-preview-navigation button:not(:disabled):active,.strat-export-preview-actions>button:first-child:active{transform:translateY(1px)}
 .strat-export-preview-actions{display:grid;grid-template-columns:1fr 1fr;gap:9px}
 .strat-export-preview-actions .strat-export-start{margin:0}
 .strat-export-preview button:focus-visible{outline:2px solid #8be5f3;outline-offset:3px}
@@ -937,7 +947,4 @@ button.strat-mode-card:hover { border-color: rgba(112,216,237,.62); transform: t
  .strat-export-preview{width:100%;max-height:94dvh;padding:18px 14px calc(16px + env(safe-area-inset-bottom));border-radius:20px 20px 0 0;border-bottom:0}
  .strat-export-preview-page{max-height:56dvh}
  .strat-export-preview-navigation button{min-height:44px;padding:0 9px}
-}
-@media(prefers-reduced-motion:reduce){
- .strat-export-preview,.strat-export-preview-button{animation:none;transition:none}
 }
