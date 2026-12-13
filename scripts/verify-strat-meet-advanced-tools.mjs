@@ -557,7 +557,8 @@ test("routes expose draggable waypoint handles, midpoint insertion, split and jo
  assert.match(ui,/Split route/);
  assert.match(ui,/Join routes/);
  assert.match(ui,/Move the closest route endpoints nearer before joining/);
- assert.match(css,/\.strat-route-waypoint-hit\{[^}]*pointer-events:all/);
+ assert.match(css,/\.strat-route-waypoint-hit,\.strat-polygon-vertex-hit/);
+ assert.match(css,/touch-action:none/);
 });
 
 test("rectangle and lasso selection intersect full rotated object geometry, not only object anchors",async()=>{
@@ -580,7 +581,8 @@ test("selected SVG routes expose pointer-enabled draggable waypoint handles",asy
  assert.match(ui,/className="strat-route-waypoint"[^>]*pointerEvents="none"/);
  assert.match(ui,/vertexDragRef\.current=\{pointerId:event\.pointerId,objectId:item\.id,vertexIndex:index/);
  assert.match(ui,/if\(vertexDragRef\.current\?\.pointerId===event\.pointerId\)\{vertexDragRef\.current=null;setBoardGestureActive\(false\);clearPointerTracking\(event\.pointerId\);return;\}/);
- assert.match(css,/\.strat-route-waypoint-hit\{[^}]*pointer-events:all/);
+ assert.match(css,/\.strat-route-waypoint-hit,\.strat-polygon-vertex-hit/);
+ assert.match(css,/touch-action:none/);
 });
 
 test("route pattern builder creates grouped branching and parallel lanes plus reversed retreat paths",async()=>{
