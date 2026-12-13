@@ -74,7 +74,7 @@ Run:
 npm run profile:strat-meet-android
 ```
 
-The profiler records viewport/device pixel ratio, hardware concurrency, device memory when exposed, animation-frame interval p50/p95/p99, estimated dropped frames, and long tasks. Keep the board visible during the 15-second sample and actively pan/zoom or edit during that window. Repeat during a real pan/zoom and multi-editor session to capture interaction load. This does not replace physical touch/gesture acceptance.
+The profiler records viewport/device pixel ratio, hardware concurrency, device memory when exposed, Chromium JS heap usage when available, animation-frame interval p50/p95/p99, estimated dropped frames, and long-task p95/max plus main-thread long-task occupancy (a responsiveness proxy, not OS CPU utilization). Keep the board visible during the 15-second sample and actively pan/zoom or edit during that window. Repeat during a real pan/zoom and multi-editor session to capture interaction load. This does not replace physical touch/gesture acceptance.
 
 ## 5. Measurement interpretation
 
