@@ -1377,7 +1377,7 @@ export default function StratMeet({ teamId, userId, members, canEdit, isOwner, a
   const layerObjects=(layer:string)=>annotations.filter(item=>isStratMeetBoardObject(item)&&(item.layer??"Objects")===layer);
   const makeLayerMeta=(name:string):Annotation=>({id:STRAT_MEET_LAYER_META_PREFIX+makeId(),kind:"text",x:0,y:0,label:name,visible:false,layer:name,variant:"layer-meta"});
   const layerIsVisible=(layer:string)=>layerObjects(layer).every(item=>item.visible!==false);
-  const getCurrentExportLayerInspection=(snapshot?:Annotation[],snapshotPlayerLabelId?:string,sourceOverride?:HTMLImageElement|null)=>{
+  const getCurrentExportLayerInspection=(snapshot?:Annotation[],snapshotPlayerLabelId?:string,sourceOverride?:HTMLImageElement|HTMLCanvasElement|null)=>{
     const source=sourceOverride??imageRef.current;
     const sourceAnnotations=snapshot??annotations;
     const playerLabelId=snapshotPlayerLabelId===undefined?playerLabelVisibleId:snapshotPlayerLabelId;
@@ -1563,7 +1563,14 @@ export default function StratMeet({ teamId, userId, members, canEdit, isOwner, a
       updateProgress("Map image is not ready",0,"error");
       return;
     }
-    const layerInspection=getCurrentExportLayerInspection(snapshotAnnotations,snapshotPlayerLabelVisibleId,source);
+    // Freeze the source map pixels before any asynchronous registration or
+    // image-asset loading. Every export page now reads the same immutable map.
+    const snapshotBaseMap=document.createElement("canvas");
+    snapshotBaseMap.width=source.naturalWidth;snapshotBaseMap.height=source.naturalHeight;
+    const snapshotMapContext=snapshotBaseMap.getContext("2d");
+    if(!snapshotMapContext)throw new Error("The selected map could not be snapshotted for export.");
+    snapshotMapContext.drawImage(source,0,0);
+    const layerInspection=getCurrentExportLayerInspection(snapshotAnnotations,snapshotPlayerLabelVisibleId,snapshotBaseMap);
     if(layerInspection.issues.length)throw new Error(layerInspection.issues.map(issue=>issue.label+": "+issue.reason).join(" "));
     const registeredExportLayers=layerInspection.layers.map(layer=>({...layer,objects:JSON.parse(JSON.stringify(layer.objects)) as typeof layer.objects}));
     // Capture the authoritative board generation before rendering. Any edit or
