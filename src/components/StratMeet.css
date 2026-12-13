@@ -1017,3 +1017,5 @@ button.strat-mode-card:hover { border-color: rgba(112,216,237,.62); transform: t
 .strat-export-history-row button:focus-visible{outline:2px solid #8be5f3;outline-offset:3px}
 @media(max-width:520px){.strat-export-history-row{align-items:flex-start}.strat-export-history-row button{min-height:42px}}
 @media(prefers-reduced-motion:reduce){.strat-export-history-row button{transition:none}}
+
+.strat-export-history-note{margin:2px 1px 0;color:#8498b2;font-size:9px;line-height:1.45}
