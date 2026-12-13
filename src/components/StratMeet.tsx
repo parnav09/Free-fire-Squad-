@@ -2832,7 +2832,7 @@ export default function StratMeet({ teamId, userId, members, canEdit, isOwner, a
                 if(drawPointerRef.current===event.pointerId){drawPointerRef.current=null;drawPointsRef.current=[];}
                 // WebKit may synthesize pointercancel on Space key release while
                 // the primary mouse button remains held. Preserve only active pan.
-                if(event.pointerType==="mouse"&&panRef.current?.pointerId===event.pointerId&&panRef.current.buttonMask===1&&pointersRef.current.has(event.pointerId))return;
+                if(event.isTrusted&&event.pointerType==="mouse"&&!spacePanRef.current&&panRef.current?.pointerId===event.pointerId&&panRef.current.buttonMask===1&&pointersRef.current.has(event.pointerId))return;
                 clearPointerTracking(event.pointerId);
               }}
               onLostPointerCapture={(event) => {
