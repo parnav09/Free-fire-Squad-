@@ -917,6 +917,25 @@ BEGIN
 EXCEPTION WHEN SQLSTATE '42501' THEN NULL;
 END $unauthorized_tool_access_revoke$;
 
+-- Permanent Owner/IGL identities cannot be duplicated as grant-only player rows.
+SELECT set_config('request.jwt.claim.sub','10000000-0000-0000-0000-000000000001',false);
+DO $owner_not_grant_target$
+BEGIN
+ PERFORM public.strat_meet_set_tool_access(current_setting('test.selected_session_id')::uuid,'10000000-0000-0000-0000-000000000001'::uuid,true);
+ RAISE EXCEPTION 'Owner identity was incorrectly duplicated as a player grant';
+EXCEPTION WHEN invalid_parameter_value THEN
+ IF SQLERRM NOT LIKE '%controller_already_has_tool_access%' THEN RAISE; END IF;
+END $owner_not_grant_target$;
+SELECT set_config('request.jwt.claim.sub','10000000-0000-0000-0000-000000000002',false);
+DO $igl_not_grant_target$
+BEGIN
+ PERFORM public.strat_meet_set_tool_access(current_setting('test.selected_session_id')::uuid,'10000000-0000-0000-0000-000000000002'::uuid,true);
+ RAISE EXCEPTION 'Assigned IGL identity was incorrectly duplicated as a player grant';
+EXCEPTION WHEN invalid_parameter_value THEN
+ IF SQLERRM NOT LIKE '%controller_already_has_tool_access%' THEN RAISE; END IF;
+END $igl_not_grant_target$;
+SELECT set_config('request.jwt.claim.sub','10000000-0000-0000-0000-000000000001',false);
+
 -- Tool Access is independent of the single Presenter lease and supports multiple editors.
 SELECT set_config('request.jwt.claim.sub','10000000-0000-0000-0000-000000000001',false);
 SELECT public.strat_meet_set_tool_access(current_setting('test.selected_session_id')::uuid,'10000000-0000-0000-0000-000000000003'::uuid,true);
