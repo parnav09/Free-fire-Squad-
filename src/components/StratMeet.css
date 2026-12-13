@@ -820,3 +820,8 @@ button.strat-mode-card:hover { border-color: rgba(112,216,237,.62); transform: t
 .strat-trusted-asset-sources{display:grid;gap:5px;padding:8px;border:1px solid rgba(114,216,238,.16);border-radius:9px;background:rgba(114,216,238,.035)}
 .strat-trusted-asset-sources strong{font-size:10px;color:#d8f5ff;text-transform:uppercase;letter-spacing:.04em}
 .strat-trusted-asset-sources a{font-size:10px;color:#91dced;text-decoration:underline;text-underline-offset:2px}
+
+
+.strat-export-save-confirm{display:flex;align-items:flex-start;gap:10px;margin:18px 0;padding:12px 14px;border:1px solid rgba(114,216,238,.28);border-radius:12px;background:rgba(114,216,238,.06);color:#dceaf5;font-size:13px;line-height:1.5}
+.strat-export-save-confirm input{flex:0 0 auto;width:17px;height:17px;margin:1px 0 0;accent-color:#72d8ee}
+.strat-confirm-danger:disabled{opacity:.42;cursor:not-allowed;filter:saturate(.35)}
