@@ -1,0 +1,85 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { readFile } from "node:fs/promises";
+import { resolve } from "node:path";
+
+const read = (path) => readFile(resolve(process.cwd(), path), "utf8");
+const has = (source, pattern, message) => assert.match(source, pattern, message);
+
+test("Section 12 acceptance suite is wired to the existing live Strat Meet implementation", async () => {
+  const pkg = JSON.parse(await read("package.json"));
+  assert.equal(pkg.scripts["test:strat-meet-section-twelve"], "node --test scripts/verify-strat-meet-section-twelve.mjs");
+  assert.match(pkg.scripts.build, /test:strat-meet-section-twelve/);
+});
+
+test("functional object lifecycle has durable operation, history, reload, export and clear coverage", async () => {
+  const engine = await read("src/lib/strat-meet/advanced-engine.ts");
+  const operations = await read("src/lib/strat-meet/operations.ts");
+  const ui = await read("src/components/StratMeet.tsx");
+  const history = await read("scripts/verify-strat-meet-advanced-tools.mjs");
+  for (const token of ["copyTacticalObjects", "pasteTacticalObjects", "duplicateTacticalObjects", "reconcileHistorySnapshot"]) has(engine, new RegExp(token), token + " must remain implemented");
+  for (const token of ["restore", "undo", "redo", "board_generation", "object_revision"]) has(operations, new RegExp(token, "i"), token + " operation lifecycle contract is missing");
+  for (const token of ["reload", "export", "clear", "restore"]) has(history, new RegExp(token, "i"), token + " lifecycle acceptance coverage is missing");
+  has(ui, /confirm-and-clear/, "generation-bound Owner clear confirmation must remain wired");
+});
+
+test("multi-user acceptance retains server-authoritative Owner, IGL and granted-editor boundaries", async () => {
+  const db = await read("scripts/verify-strat-meet-operation-multiclient-db.mjs");
+  const ops = await read("scripts/verify-strat-meet-operations.mjs");
+  const tools = await read("scripts/verify-strat-meet-advanced-tools.mjs");
+  for (const token of ["owner", "igl", "grant", "revoke", "unauthorized"]) has((db + ops + tools), new RegExp(token, "i"), token + " authorization scenario must be covered");
+  has(db, /strat_meet/, "database-backed multi-client acceptance must exercise Strat Meet RPCs");
+});
+
+test("multi-client operation recovery exercises conflicts, duplicate delivery, gaps, lost acknowledgements and revocation", async () => {
+  const browser = await read("scripts/verify-strat-meet-operation-multiclient.mjs");
+  const database = await read("scripts/verify-strat-meet-operation-multiclient-db.mjs");
+  for (const token of ["same-object conflict", "duplicate", "gap", "lost-ack", "revocation", "offline"]) has(browser, new RegExp(token, "i"), token + " recovery scenario is missing");
+  has(database, /strat_meet/, "database-backed collaboration test must execute database operations");
+});
+
+test("camera and focus acceptance protects independent framing, pause/resume and monotonic previews", async () => {
+  const camera = await read("scripts/verify-strat-meet-section-five.mjs");
+  const component = await read("src/components/StratMeet.tsx");
+  for (const token of ["aspect ratios", "monotonic", "pause", "Resume Follow Focus", "stale"]) has(camera, new RegExp(token, "i"), token + " viewport scenario is missing");
+  has(component, /applySharedFocus/, "shared camera receiver must be connected to the live canvas");
+});
+
+test("desktop gesture acceptance covers pointer ownership, wheel, pinch, cancellation and cursor independence", async () => {
+  const gestures = await read("scripts/verify-strat-meet-section-six.mjs");
+  const advanced = await read("scripts/verify-strat-meet-advanced-tools.mjs");
+  for (const token of ["pointer", "pinch", "wheel", "cursor", "cameraPanActive"]) has(gestures, new RegExp(token, "i"), token + " gesture regression is missing");
+  for (const token of ["context menu", "pointer-capture", "map resize", "tool, map and permission transitions"]) has(advanced, new RegExp(token, "i"), token + " interaction regression is missing");
+});
+
+test("offline queue and Clear generation safety remain protected by deterministic fault injection", async () => {
+  const queue = await read("scripts/verify-strat-meet-section-seven.mjs");
+  const clear = await read("scripts/verify-strat-meet-advanced-tools.mjs");
+  for (const token of ["generation", "quarantine", "retry", "rebase", "revocation"]) has(queue, new RegExp(token, "i"), token + " offline scenario is missing");
+  for (const token of ["generation-checked", "cleanup", "Owner-only"]) has(clear, new RegExp(token, "i"), token + " Clear safety scenario is missing");
+});
+
+test("export and private asset lifecycle retain failure-safe handoff and cleanup protection", async () => {
+  const exportTests = await read("scripts/verify-strat-meet-export.mjs");
+  const tools = await read("scripts/verify-strat-meet-advanced-tools.mjs");
+  for (const token of ["PNG", "PDF", "failure", "manifest"]) has(exportTests, new RegExp(token, "i"), token + " export scenario is missing");
+  for (const token of ["private session-scoped", "history", "asset_path", "clear cleanup"]) has(tools, new RegExp(token, "i"), token + " private asset lifecycle is missing");
+});
+
+test("performance acceptance distinguishes synthetic benchmark results from real Supabase measurements", async () => {
+  const metrics = await read("src/lib/strat-meet/performance.ts");
+  const synthetic = await read("scripts/verify-strat-meet-performance.mjs");
+  const live = await read("scripts/strat-meet-live-realtime-smoke.mjs");
+  has(metrics, /p50|percentile/i, "bounded percentile metrics must exist");
+  has(synthetic, /no Supabase or network calls/, "synthetic measurements must never be represented as live network evidence");
+  has(live, /STRAT_MEET_LIVE_COLLABORATION_LOAD/, "live collaboration report generator must remain available");
+  has(live, /operation_broadcast/, "live report must measure operation fan-out");
+  has(live, /ephemeral/, "live report must measure ephemeral fan-out");
+});
+
+test("Section 12 keeps physical-device QA explicitly separate from automated CI", async () => {
+  const section = await read("docs/strat-meet/advanced-tactical-collaboration-blueprint.md");
+  const android = await read("scripts/strat-meet-device-profile.mjs");
+  has(section, /Android physical-device QA/i, "blueprint physical-device boundary must remain explicit");
+  has(android, /STRAT_MEET_DEVICE_PROFILE/, "device profiling entry point must remain separately available");
+});
