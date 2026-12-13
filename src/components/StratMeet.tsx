@@ -796,7 +796,9 @@ export default function StratMeet({ teamId, userId, members, canEdit, isOwner, a
     transformDragRef.current={pointerId:event.pointerId,mode,before:annotationsRef.current,startItems,pivot,startDistance,startAngle:Math.atan2(point.y-pivot.y,point.x-pivot.x),moved:false};
     setBoardGestureActive(true);
     event.stopPropagation();event.preventDefault();
-    try{event.currentTarget.setPointerCapture(event.pointerId);}catch{}
+    // Capture on the board stage itself so the shared stage pointer-move/up
+    // handlers own the full transform gesture even when the handle is an SVG child.
+    try{stageRef.current?.setPointerCapture(event.pointerId);}catch{}
   };
   const livePointerHueByActor=useMemo(()=>getStratMeetParticipantHueMap(ephemeralEvents),[ephemeralEvents]);
   const contextMenuObject=contextMenu?.targetId?annotations.find(item=>item.id===contextMenu.targetId)??null:null;
