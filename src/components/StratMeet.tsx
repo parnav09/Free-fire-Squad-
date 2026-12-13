@@ -500,8 +500,8 @@ export default function StratMeet({ teamId, userId, members, canEdit, isOwner, a
     const cancelWhenHidden=()=>{if(document.visibilityState!=="visible")cancelFocusPress();};
     window.addEventListener("orientationchange",cancelForViewportChange);
     window.addEventListener("resize",cancelForViewportChange);
-    document.addEventListener("visibilitychange",onVisibilityChange);
-    return()=>{window.removeEventListener("orientationchange",cancelForViewportChange);window.removeEventListener("resize",cancelForViewportChange);document.removeEventListener("visibilitychange",onVisibilityChange);};
+    document.addEventListener("visibilitychange",cancelWhenHidden);
+    return()=>{window.removeEventListener("orientationchange",cancelForViewportChange);window.removeEventListener("resize",cancelForViewportChange);document.removeEventListener("visibilitychange",cancelWhenHidden);};
   },[cancelFocusPress]);
   useEffect(()=>{
     if(!liveMeetingActive||!canEditCanvas||(tool!=="select"&&tool!=="pan"))cancelFocusPress();
@@ -2150,11 +2150,11 @@ export default function StratMeet({ teamId, userId, members, canEdit, isOwner, a
 
   // Keep lifecycle cancellation listeners stable while annotations and selection rerender.
   useEffect(()=>{
-    const onWindowBlur=()=>{pointerInsideViewportRef.current=false;cancelPointerGestures();};
-    const onVisibilityChange=()=>{if(document.visibilityState!=="visible"){pointerInsideViewportRef.current=false;cancelPointerGestures();}};
-    window.addEventListener("blur",onWindowBlur);
+    const cancelOnBlur=()=>{pointerInsideViewportRef.current=false;cancelPointerGestures();};
+    const cancelWhenHidden=()=>{if(document.visibilityState!=="visible"){pointerInsideViewportRef.current=false;cancelPointerGestures();}};
+    window.addEventListener("blur",cancelOnBlur);
     document.addEventListener("visibilitychange",cancelWhenHidden);
-    return()=>{window.removeEventListener("blur",onWindowBlur);document.removeEventListener("visibilitychange",cancelWhenHidden);};
+    return()=>{window.removeEventListener("blur",cancelOnBlur);document.removeEventListener("visibilitychange",cancelWhenHidden);};
   },[cancelPointerGestures]);
 
   const cancelPendingExport=async()=>{
