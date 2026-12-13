@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { buildStratMeetExportManifest, detectStratMeetExportRegions, registerStratMeetExportLayer, getStratMeetExportLayerSnapshots } from "../src/lib/strat-meet/export.ts";
+import { buildStratMeetExportManifest, detectStratMeetExportRegions, registerStratMeetExportLayer, getStratMeetExportLayerSnapshots, createStratMeetPdfBlob } from "../src/lib/strat-meet/export.ts";
 
 const marker=(id,x,y,layer="Objects",groupId)=>({id,kind:"marker",x,y,label:id,layer,groupId});
 
@@ -48,7 +48,7 @@ test("region output order is stable by map-space position",()=>{
 test("only implemented, visible map layers with a real export renderer are detected",()=>{
   const unregister=registerStratMeetExportLayer({
     id:"vending-machines",label:"Vending Machines",
-    getSnapshot:()=>({implemented:true,visible:true,objects:[marker("vm-1",.3,.4,"Vending Machines")],render:()=>{}})
+    getSnapshot:()=>({implemented:true,visible:true,objects:[marker("vm-1",.3,.4,"Vending Machines"),{...marker("vm-hidden",.4,.5,"Vending Machines"),visible:false}],render:()=>{}})
   });
   const hiddenUnregister=registerStratMeetExportLayer({
     id:"loot-boxes",label:"Loot Boxes",
@@ -68,5 +68,27 @@ test("only implemented, visible map layers with a real export renderer are detec
     assert.equal(layers[0].objects.length,1);
   }finally{
     unregister();hiddenUnregister();pendingUnregister();noRendererUnregister();
+  }
+});
+
+test("multi-page PDF writer emits a valid indexed document and reports real page completion",async()=>{
+  const original=globalThis.createImageBitmap;
+  globalThis.createImageBitmap=async()=>({width:800,height:600,close(){}});
+  const progress=[];
+  const page=()=>({width:800,height:600,toBlob(callback,type){callback(new Blob([new Uint8Array([255,216,255,217])],{type}));}});
+  try{
+    const pdf=await createStratMeetPdfBlob([page(),page()],(completed,total)=>progress.push([completed,total]));
+    assert.equal(pdf.type,"application/pdf");
+    assert.ok(pdf.size>200);
+    const header=await pdf.slice(0,8).text();
+    assert.ok(header.startsWith("%PDF-1.4"));
+    const source=await pdf.text();
+    assert.match(source,/\\/Count 2/);
+    assert.match(source,/startxref/);
+    assert.match(source,/%%EOF/);
+    assert.deepEqual(progress,[[1,2],[2,2]]);
+  }finally{
+    if(original===undefined)delete globalThis.createImageBitmap;
+    else globalThis.createImageBitmap=original;
   }
 });
