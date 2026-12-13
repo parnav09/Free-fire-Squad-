@@ -24,10 +24,9 @@ test("objects in different locations are never absorbed by a distant region",()=
   assert.notDeepEqual(regions[0].objectIds,regions[1].objectIds);
 });
 
-test("explicit groups stay together even when objects are geographically separated",()=>{
-  const regions=detectStratMeetExportRegions([marker("route-start",.1,.1,"Routes","rotation-1"),marker("route-end",.8,.8,"Routes","rotation-1")]);
-  assert.equal(regions.length,1);
-  assert.equal(regions[0].objectIds.length,2);
+test("editor grouping does not merge geographically distant tactical regions",()=>{
+  const regions=detectStratMeetExportRegions([marker("north-a",.1,.1,"Routes","rotation-1"),marker("south-b",.8,.8,"Routes","rotation-1")]);
+  assert.equal(regions.length,2);
 });
 
 test("long cross-map routes do not merge otherwise independent detail regions",()=>{
