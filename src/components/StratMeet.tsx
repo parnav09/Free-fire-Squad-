@@ -591,6 +591,8 @@ export default function StratMeet({ teamId, userId, members, canEdit, isOwner, a
     const stage=stageRef.current;
     if(!stage)return;
     stage.style.transform=`translate(${offset.x}px, ${offset.y}px) scale(${zoom})`;
+    stage.dataset.layoutEffectZoom=String(zoom);
+    stage.dataset.layoutEffectTransform=stage.style.transform;
   },[zoom,offset.x,offset.y]);
   const [followPaused,setFollowPaused]=useState(false);
   const [sharedFocus,setSharedFocus]=useState<{x:number;y:number;width:number;height:number}|null>(null);
