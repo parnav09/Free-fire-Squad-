@@ -76,6 +76,8 @@ test("performance acceptance distinguishes synthetic benchmark results from real
   const live = await read("scripts/strat-meet-live-realtime-smoke.mjs");
   has(metrics, /p50|percentile/i, "bounded percentile metrics must exist");
   has(synthetic, /no Supabase or network calls/, "synthetic measurements must never be represented as live network evidence");
+  has(synthetic, /\[2,4,5,8\]/, "synthetic workload must cover 2, 4, 5 and larger participant counts");
+  has(synthetic, /sustained drawing and drag geometry updates/, "sustained drawing and drag workload is missing");
   has(live, /STRAT_MEET_LIVE_COLLABORATION_LOAD/, "live collaboration report generator must remain available");
   has(live, /operation_broadcast/, "live report must measure operation fan-out");
   has(live, /ephemeral/, "live report must measure ephemeral fan-out");
