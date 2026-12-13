@@ -1956,6 +1956,29 @@ export default function StratMeet({ teamId, userId, members, canEdit, isOwner, a
                   const bounds=stageRef.current?.getBoundingClientRect();
                   if(bounds){const point=normalizeStratMeetPointer(event.clientX,event.clientY,bounds);if(point)ephemeralPublisherRef.current({event_type:"cursor",x:point.x,y:point.y});}
                 }
+                if(pointersRef.current.has(event.pointerId)){
+                  const tracked=pointersRef.current.get(event.pointerId)!;
+                  pointersRef.current.set(event.pointerId,{...tracked,x:event.clientX,y:event.clientY});
+                }
+                const focusPress=focusPressStartRef.current;
+                if(focusPress&&shouldCancelStratMeetFocusPress(focusPress,event.pointerId,event.clientX,event.clientY)){cancelFocusPress();touchTapRef.current=null;}
+                // Camera pan owns its pointer before tool-specific handlers. This
+                // prevents a stale draw/selection ref from consuming a reused ID.
+                const activePan=panRef.current;
+                if(activePan?.pointerId===event.pointerId){
+                  if(focusPressStartRef.current?.pointerId===event.pointerId)return;
+                  const trackedPointer=pointersRef.current.get(event.pointerId);
+                  if(trackedPointer?.pointerType==="mouse"&&activePan.buttonMask&&(event.buttons&activePan.buttonMask)===0){panRef.current=null;return;}
+                  const deltaX=event.clientX-activePan.x,deltaY=event.clientY-activePan.y;
+                  if(!activePan.moved&&Math.hypot(deltaX,deltaY)<=3)return;
+                  activePan.moved=true;
+                  pauseSharedFollow();
+                  const currentZoom=cameraStateRef.current.zoom;
+                  const nextOffset=clampOffset(activePan.offsetX+deltaX,activePan.offsetY+deltaY,currentZoom);
+                  cameraStateRef.current={zoom:currentZoom,offset:nextOffset};
+                  scheduleCameraPaint();
+                  return;
+                }
                 const box=selectionBoxRef.current;
                 if(box?.pointerId===event.pointerId){
                   const bounds=stageRef.current?.getBoundingClientRect();
@@ -2021,12 +2044,6 @@ export default function StratMeet({ teamId, userId, members, canEdit, isOwner, a
                 }
                 const activeAnnotationDrag=dragRef.current;
                 if(activeAnnotationDrag?.pointerId===event.pointerId)moveAnnotation(activeAnnotationDrag.anchorId,event);
-                if (pointersRef.current.has(event.pointerId)) {
-                  const tracked=pointersRef.current.get(event.pointerId)!;
-                  pointersRef.current.set(event.pointerId, { ...tracked, x: event.clientX, y: event.clientY });
-                }
-                const focusPress=focusPressStartRef.current;
-                if(focusPress&&shouldCancelStratMeetFocusPress(focusPress,event.pointerId,event.clientX,event.clientY)){cancelFocusPress();touchTapRef.current=null;}
                 const activeTouchPointers=[...pointersRef.current.values()].filter(point=>point.pointerType==="touch");
                 if (pinchRef.current && activeTouchPointers.length >= 2) {
                   const points = activeTouchPointers.slice(0, 2);
@@ -2055,34 +2072,6 @@ export default function StratMeet({ teamId, userId, members, canEdit, isOwner, a
                     if ((!last || Math.hypot(point.x - last.x, point.y - last.y) > .0025) && drawPointsRef.current.length<2048) drawPointsRef.current.push(point);
                   }
                   return;
-                }
-                const activePan = panRef.current;
-                if (activePan?.pointerId === event.pointerId) {
-                  // While a single-touch Focus Marker press is pending, do not let
-                  // the map's smaller pan slop consume a stationary long-press.
-                  // Movement beyond the focus tolerance cancels the marker first,
-                  // after which the same gesture may continue as a normal pan.
-                  if(focusPressStartRef.current?.pointerId===event.pointerId)return;
-                  const trackedPointer=pointersRef.current.get(event.pointerId);
-                  // WebKit can deliver a post-click pointermove while the primary
-                  // button is already released. A select-background press is only
-                  // a pan candidate; it must remain a click unless its initiating
-                  // initiating primary/middle button is still held (the matching DOM buttons bit must remain set) and the pointer crosses drag slop.
-                  if(trackedPointer?.pointerType==="mouse"&&activePan.buttonMask&&(event.buttons&activePan.buttonMask)===0){
-                    panRef.current=null;
-                    return;
-                  }
-                  const deltaX=event.clientX-activePan.x,deltaY=event.clientY-activePan.y;
-                  if(!activePan.moved&&Math.hypot(deltaX,deltaY)<=3)return;
-                  activePan.moved=true;
-                  pauseSharedFollow();
-                  const currentZoom=cameraStateRef.current.zoom;
-                  // Pointer client deltas and CSS translate offsets are both CSS pixels.
-                  // Do not divide by zoom or multiply by devicePixelRatio: doing so
-                  // makes pan speed change with magnification or high-DPI displays.
-                  const nextOffset = clampOffset(activePan.offsetX + deltaX, activePan.offsetY + deltaY, currentZoom);
-                  cameraStateRef.current={zoom:currentZoom,offset:nextOffset};
-                  scheduleCameraPaint();
                 }
               }}
               onPointerUp={(event) => {
