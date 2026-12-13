@@ -1411,6 +1411,7 @@ export default function StratMeet({ teamId, userId, members, canEdit, isOwner, a
     mapId:map?.id,
     currentViewport:exportLayout==="current"?(()=>{const stage=stageRef.current?.getBoundingClientRect(),viewport=viewportRef.current?.getBoundingClientRect();return stage&&viewport?getStratMeetExportViewport(stage,viewport):null;})():null,
     regionOverrides:{split:exportSplitRegionIds,merge:exportMergeGroups},
+    layers:inspectStratMeetExportLayers(map?.id).layers.map(layer=>({id:layer.id,mapId:layer.mapId,implemented:layer.implemented,visible:layer.visible,dataAvailable:layer.dataAvailable,exportSupported:layer.exportSupported,objects:layer.objects})),
     objects:[
       ...annotations.filter(item=>isStratMeetBoardObject(item)&&item.visible!==false),
       ...getStratMeetExportLayerSnapshots(map?.id).flatMap(layer=>layer.objects.map(item=>({...item,layer:item.layer??layer.label}))),
@@ -1876,7 +1877,7 @@ export default function StratMeet({ teamId, userId, members, canEdit, isOwner, a
       const nextPreviewUrl=URL.createObjectURL(previewBlob);
       if(exportPreviewUrlRef.current)URL.revokeObjectURL(exportPreviewUrlRef.current);
       exportPreviewUrlRef.current=nextPreviewUrl;
-      setExportPreviewSnapshotKey(JSON.stringify({mapId:map.id,objects:exportObjects,legend:exportLegend,format:requestedFormat,layout:requestedLayout,compressed:useCompressed,currentViewport:exportViewportSnapshot,regionOverrides:{split:snapshotSplitRegionIds,merge:snapshotMergeGroups}}));
+      setExportPreviewSnapshotKey(JSON.stringify({mapId:map.id,layers:registeredExportLayers.map(layer=>({id:layer.id,mapId:layer.mapId,implemented:layer.implemented,visible:layer.visible,dataAvailable:layer.dataAvailable,exportSupported:layer.exportSupported,objects:layer.objects})),objects:exportObjects,legend:exportLegend,format:requestedFormat,layout:requestedLayout,compressed:useCompressed,currentViewport:exportViewportSnapshot,regionOverrides:{split:snapshotSplitRegionIds,merge:snapshotMergeGroups}}));
       setExportPreviewCanvases(previewCanvases);setExportPreviewUrl(nextPreviewUrl);
       setExportPreviewIndex(0);setExportPreviewZoom(1);setExportPreviewOpen(true);setExportStudioOpen(false);setExportProgress(null);
       setStatus("Tactical export preview is ready.");
