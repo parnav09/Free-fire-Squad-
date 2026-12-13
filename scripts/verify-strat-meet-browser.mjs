@@ -1050,8 +1050,13 @@ try {
   // actionability checks and dispatches the complete native pointer sequence.
   await desktop.locator(".strat-map-viewport .strat-map-stage").filter({visible:true}).first().click({position:freeTextPoint});
   await desktop.waitForFunction(()=>document.querySelectorAll('button[data-strat-annotation-id].strat-annotation-text').length>0,"Text fixture must be committed before transform acceptance begins.");
-  const selectedText=desktop.locator('button[data-strat-annotation-id].strat-annotation-text.is-selected').last();
-  await selectedText.waitFor();
+  const textObject=desktop.locator('button[data-strat-annotation-id].strat-annotation-text').last();
+  await textObject.waitFor();
+  const textObjectId=await textObject.getAttribute("data-strat-annotation-id");
+  assert.ok(textObjectId,"New text object must expose its stable annotation ID.");
+  const selectedText=desktop.locator('button[data-strat-annotation-id="'+textObjectId+'"]');
+  await selectedText.click();
+  await desktop.waitForFunction((id)=>document.querySelector('button[data-strat-annotation-id="'+id+'"]')?.classList.contains("is-selected"),textObjectId);
   await desktop.locator(".strat-transform-handle-layer").waitFor();
   const textBeforeResize=await selectedText.getAttribute("style");
   const textResize=await desktop.locator(".strat-transform-resize-handle").boundingBox();assert.ok(textResize);
