@@ -279,6 +279,10 @@ for (const [name, engine] of engines) {
         clientX:args.x,clientY:args.y,pressure:args.type==="pointerup"?0:.5,
       }));
     },{type,id,x,y});
+    // Let any coalesced wheel/trackpad paint settle before recording the
+    // touch baseline. The second pointer intentionally flushes pending camera
+    // work, so it must not be mistaken for a jump caused by pinch activation.
+    await page.evaluate(()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve))));
     point=await center();
     const touchA={x:point.x-42,y:point.y},touchB={x:point.x+42,y:point.y};
     const beforeTouchStart=await camera();
