@@ -400,8 +400,8 @@ test("PNG export validates dimensions, MIME and non-zero bytes before handoff an
  assert.match(ui,/createImageBitmap\(outputBlob\)/);
  assert.match(ui,/useCompressed\?Math\.min\(1,1024/);
  assert.match(ui,/error\.name==="AbortError"/);
- assert.match(ui,/Share cancelled/);
- assert.match(ui,/download handoff started/);
+ assert.match(ui,/Sharing was cancelled/);
+ assert.match(ui,/Export handoff started/);
  const exportStart=ui.indexOf("const runTacticalExport");
  const exportEnd=ui.indexOf("  useEffect(() => {",exportStart);
  assert.ok(exportStart>=0&&exportEnd>exportStart,"The export callback boundary must be identifiable before checking shared-image behavior.");
