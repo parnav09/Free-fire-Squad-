@@ -1648,7 +1648,7 @@ export default function StratMeet({ teamId, userId, members, canEdit, isOwner, a
           regionOverrides:{split:snapshotSplitRegionIds,merge:snapshotMergeGroups},capturedAt:new Date().toISOString(),
         };
         try{
-          await createStratMeetExportJob(supabase,{id:exportId,sessionId:liveSessionId,teamId,actorId:userId,mapId:map.id,format:requestedFormat,layout:requestedLayout,fileName,snapshot:durableSnapshot});
+          await createStratMeetExportJob(supabase,{id:exportId,sessionId:liveMeetingActive?liveSessionId:null,teamId,actorId:userId,mapId:map.id,format:requestedFormat,layout:requestedLayout,fileName,snapshot:durableSnapshot});
           persistentJobId=exportId;exportJobIdRef.current=exportId;
           updateProgress("Saved a recoverable export job…",3);
         }catch(error){setStatus(error instanceof Error?error.message:"A durable export job could not be created.");}
@@ -2020,7 +2020,7 @@ export default function StratMeet({ teamId, userId, members, canEdit, isOwner, a
       await exportJobWriteRef.current;
       const contentType=requestedFormat==="pdf"?"application/pdf":requestedFormat==="png-pages"||completeImageSegmented?"application/zip":"image/png";
       await persistStratMeetExportArtifact(supabase,persistentJobId,userId,outputBlob,outputFilename,contentType);
-      setExportJobHistory(current=>[{id:persistentJobId!,session_id:liveSessionId!,map_id:map.id,format:requestedFormat,layout:requestedLayout,status:"complete",progress:100,stage:"Export saved",file_name:outputFilename,content_type:contentType,artifact_path:userId+"/"+persistentJobId+"/"+outputFilename,artifact_size:outputBlob!.size,error_message:null,snapshot:{},created_at:new Date().toISOString(),completed_at:new Date().toISOString()},...current.filter(job=>job.id!==persistentJobId)].slice(0,8));
+      setExportJobHistory(current=>[{id:persistentJobId!,session_id:liveMeetingActive?liveSessionId:null,map_id:map.id,format:requestedFormat,layout:requestedLayout,status:"complete",progress:100,stage:"Export saved",file_name:outputFilename,content_type:contentType,artifact_path:userId+"/"+persistentJobId+"/"+outputFilename,artifact_size:outputBlob!.size,error_message:null,snapshot:{},created_at:new Date().toISOString(),completed_at:new Date().toISOString()},...current.filter(job=>job.id!==persistentJobId)].slice(0,8));
     }
     setExportReadyInfo({
       file,filename:outputFilename,
