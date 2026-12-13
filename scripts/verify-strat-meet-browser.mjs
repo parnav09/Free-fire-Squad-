@@ -703,7 +703,11 @@ try {
     const node=document.querySelector(".strat-annotation-pin");if(!node)return false;
     const rect=node.getBoundingClientRect();return Math.abs(rect.x-x)>18||Math.abs(rect.y-y)>12;
   },{x:beforeToolCancel.x,y:beforeToolCancel.y});
-  await desktop.locator('.strat-tool-rail button[title="Add text"]').evaluate(node=>node.click());
+  await desktop.locator('.strat-tool-rail button[title="More tools"]').evaluate(node=>node.click());
+  const textToolInMore=desktop.locator(".strat-desktop-more-panel button").filter({hasText:"Text label"});
+  await textToolInMore.waitFor({state:"visible"});
+  await textToolInMore.evaluate(node=>node.click());
+  await desktop.waitForSelector("#strat-text");
   await desktop.waitForFunction(({x,y})=>{
     const node=document.querySelector(".strat-annotation-pin");if(!node)return false;
     const rect=node.getBoundingClientRect();return Math.abs(rect.x-x)<1.5&&Math.abs(rect.y-y)<1.5;
