@@ -506,6 +506,8 @@ test("selected objects expose pointer-captured resize and rotation handles backe
  assert.match(ui,/item\.shape==="polygon"&&item\.points&&!validatePolygonGeometry\(item\.points\)\.valid/);
  assert.match(ui,/if\(transformDragRef\.current\?\.pointerId===event\.pointerId\)/);
  assert.match(css,/\.strat-transform-handle-layer/);
+ assert.match(css,/\.strat-transform-handle\{[^}]*pointer-events:none/,"Visible transform glyphs must not intercept the dedicated transparent gesture hit targets.");
+ assert.match(ui,/className="strat-transform-hit-target"[\s\S]{0,300}pointerEvents="stroke"/,"Only the dedicated resize/rotation hit targets may receive pointer input.");
  assert.match(css,/\.strat-transform-resize-handle/);
  assert.match(css,/\.strat-transform-rotate-handle/);
 });
