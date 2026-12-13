@@ -15,6 +15,7 @@ export type StratMeetExportJob = {
   artifact_path:string|null;
   artifact_size:number|null;
   error_message:string|null;
+  snapshot:Record<string,unknown>;
   created_at:string;
   completed_at:string|null;
 };
@@ -68,7 +69,7 @@ export async function listStratMeetExportJobs(
   client:SupabaseClient,sessionId:string
 ):Promise<StratMeetExportJob[]>{
   const {data,error}=await client.from("strat_meet_export_jobs")
-    .select("id,session_id,map_id,format,layout,status,progress,stage,file_name,content_type,artifact_path,artifact_size,error_message,created_at,completed_at")
+    .select("id,session_id,map_id,format,layout,status,progress,stage,file_name,content_type,artifact_path,artifact_size,error_message,snapshot,created_at,completed_at")
     .eq("session_id",sessionId).order("created_at",{ascending:false}).limit(8);
   if(error)throw new Error("Export history is unavailable: "+error.message);
   return (data??[]) as StratMeetExportJob[];
