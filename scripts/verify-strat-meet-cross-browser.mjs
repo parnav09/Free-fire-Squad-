@@ -510,7 +510,7 @@ for (const [name, engine] of engines) {
     await viewport.focus();
     // Use a confirmed unobstructed stage pixel so this keyboard-modified pan
     // begins on the board background in every engine, not on an annotation.
-    lifecyclePoint=await lifecycleStage.evaluate(node=>{
+    lifecyclePoint=await stage.evaluate(node=>{
       const rect=node.getBoundingClientRect();
       for(let y=.2;y<=.8;y+=.04)for(let x=.2;x<=.8;x+=.04){
         const clientX=rect.left+rect.width*x,clientY=rect.top+rect.height*y;
