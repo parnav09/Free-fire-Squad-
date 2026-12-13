@@ -205,35 +205,35 @@ export function createStratMeetDetailPage(overview:HTMLCanvasElement,region:Tact
   const sourceW=Math.max(1,Math.min(overview.width-sourceX,Math.ceil((region.bounds.right-region.bounds.left)*overview.width)));
   const sourceH=Math.max(1,Math.min(overview.height-sourceY,Math.ceil((region.bounds.bottom-region.bounds.top)*overview.height)));
   const aspect=sourceW/sourceH;
-  const pageWidth=1800,frame={x:40,y:132,width:1320,height:Math.max(620,Math.min(1320,1320/aspect))};
+  const pageWidth=Math.max(1024,Math.min(1800,Math.round(overview.width*.88)));
+  const layoutScale=pageWidth/1800;
+  const frame={x:40*layoutScale,y:132*layoutScale,width:1320*layoutScale,height:Math.max(620*layoutScale,Math.min(1320*layoutScale,1320*layoutScale/aspect))};
   const page=document.createElement("canvas");
-  page.width=pageWidth;page.height=Math.ceil(frame.y+frame.height+40);
+  page.width=pageWidth;page.height=Math.ceil(frame.y+frame.height+40*layoutScale);
   const context=page.getContext("2d");
   if(!context)throw new Error("Export detail renderer is unavailable.");
   context.fillStyle="#070b13";context.fillRect(0,0,page.width,page.height);
-  context.fillStyle="#eaf4ff";context.font="700 32px system-ui, sans-serif";
-  context.fillText(region.label,48,54);
-  context.fillStyle="#91a4bf";context.font="500 16px system-ui, sans-serif";
-  context.fillText("STRAT MEET · "+(mapName?mapName.toUpperCase()+" · ":"")+"REGIONAL TACTICAL DETAIL",48,84);
+  context.fillStyle="#eaf4ff";context.font="700 "+(32*layoutScale)+"px system-ui, sans-serif";
+  context.fillText(region.label,48*layoutScale,54*layoutScale);
+  context.fillStyle="#91a4bf";context.font="500 "+(16*layoutScale)+"px system-ui, sans-serif";
+  context.fillText("STRAT MEET · "+(mapName?mapName.toUpperCase()+" · ":"")+"REGIONAL TACTICAL DETAIL",48*layoutScale,84*layoutScale);
   context.fillStyle="#0d1625";context.fillRect(frame.x,frame.y,frame.width,frame.height);
   const scale=Math.min(frame.width/sourceW,frame.height/sourceH);
   const drawW=sourceW*scale,drawH=sourceH*scale;
   context.drawImage(overview,sourceX,sourceY,sourceW,sourceH,frame.x+(frame.width-drawW)/2,frame.y+(frame.height-drawH)/2,drawW,drawH);
-  context.strokeStyle="rgba(112,216,237,.55)";context.lineWidth=2;context.strokeRect(frame.x,frame.y,frame.width,frame.height);
-  // Every detail page carries a global locator. Long routes and cross-region context
-  // remain visible here even when the local detail crop focuses on one area.
-  const locatorScale=Math.min(350/overview.width,350/overview.height);
-  const locator={x:1400,y:150,width:Math.max(1,overview.width*locatorScale),height:Math.max(1,overview.height*locatorScale)};
-  context.fillStyle="#101b2b";context.fillRect(locator.x-8,locator.y-8,locator.width+16,locator.height+16);
+  context.strokeStyle="rgba(112,216,237,.55)";context.lineWidth=2*layoutScale;context.strokeRect(frame.x,frame.y,frame.width,frame.height);
+  const locatorScale=Math.min(350*layoutScale/overview.width,350*layoutScale/overview.height);
+  const locator={x:pageWidth-400*layoutScale,y:150*layoutScale,width:Math.max(1,overview.width*locatorScale),height:Math.max(1,overview.height*locatorScale)};
+  context.fillStyle="#101b2b";context.fillRect(locator.x-8*layoutScale,locator.y-8*layoutScale,locator.width+16*layoutScale,locator.height+16*layoutScale);
   context.drawImage(overview,locator.x,locator.y,locator.width,locator.height);
-  context.strokeStyle="rgba(112,216,237,.9)";context.lineWidth=3;
+  context.strokeStyle="rgba(112,216,237,.9)";context.lineWidth=3*layoutScale;
   context.strokeRect(locator.x+region.bounds.left*locator.width,locator.y+region.bounds.top*locator.height,
-    Math.max(3,(region.bounds.right-region.bounds.left)*locator.width),
-    Math.max(3,(region.bounds.bottom-region.bounds.top)*locator.height));
-  context.fillStyle="#d9e8f7";context.font="700 14px system-ui, sans-serif";
-  context.fillText("GLOBAL MAP LOCATOR",locator.x,locator.y+locator.height+30);
-  context.fillStyle="#91a4bf";context.font="500 13px system-ui, sans-serif";
-  context.fillText(region.objectIds.length+" tactical objects · PAGE "+String(pageNumber).padStart(2,"0"),locator.x,locator.y+locator.height+52);
+    Math.max(3*layoutScale,(region.bounds.right-region.bounds.left)*locator.width),
+    Math.max(3*layoutScale,(region.bounds.bottom-region.bounds.top)*locator.height));
+  context.fillStyle="#d9e8f7";context.font="700 "+(14*layoutScale)+"px system-ui, sans-serif";
+  context.fillText("GLOBAL MAP LOCATOR",locator.x,locator.y+locator.height+30*layoutScale);
+  context.fillStyle="#91a4bf";context.font="500 "+(13*layoutScale)+"px system-ui, sans-serif";
+  context.fillText(region.objectIds.length+" tactical objects · PAGE "+String(pageNumber).padStart(2,"0"),locator.x,locator.y+locator.height+52*layoutScale);
   return page;
 }
 
