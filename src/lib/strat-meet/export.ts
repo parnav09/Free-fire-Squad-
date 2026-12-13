@@ -66,8 +66,11 @@ export function getStratMeetExportObjectBounds(item:ExportObject):ExportBounds {
   }
   if(item.kind==="text"){
     const labelWidth=Math.min(.32,Math.max(.035,(item.label?.length??8)*.0085*Math.max(.6,(item.fontSize??14)/14)));
-    const left=item.x+.014,top=item.y-.045;
-    return {left,top,right:left+labelWidth,bottom:top+.055};
+    const left=item.x+.014,top=item.y-.045,width=labelWidth,height=.055;
+    const centerX=left+width/2,centerY=top+height/2,radians=(item.rotation??0)*Math.PI/180;
+    const rotatedX=Math.abs(Math.cos(radians))*width/2+Math.abs(Math.sin(radians))*height/2;
+    const rotatedY=Math.abs(Math.sin(radians))*width/2+Math.abs(Math.cos(radians))*height/2;
+    return {left:centerX-rotatedX,top:centerY-rotatedY,right:centerX+rotatedX,bottom:centerY+rotatedY};
   }
   if(["marker","pin","player"].includes(item.kind)){
     const radius=.017*Math.max(1,item.size??1);
