@@ -1068,14 +1068,16 @@ try {
   const textAfterResize=await selectedText.getAttribute("style");
   const scaleFromTextStyle=value=>Number(value?.match(/scale\(([-\d.]+)/)?.[1]??0);
   assert.ok(scaleFromTextStyle(textAfterResize)>scaleFromTextStyle(textBeforeResize),"Dragging a text resize hit target must change its actual rendered scale. "+JSON.stringify({before:textBeforeResize,after:textAfterResize,target:textResize}));
-  const textRotate=await desktop.locator(".strat-transform-rotate-handle").boundingBox();assert.ok(textRotate);
+  const textRotateTarget=desktop.locator('.strat-transform-hit-target[aria-label="Rotate selected object"]');
+  const textRotate=await textRotateTarget.boundingBox();assert.ok(textRotate);
   const textCenterBeforeRotate=await selectedText.evaluate(node=>{const rect=node.getBoundingClientRect();return{x:rect.left+rect.width/2,y:rect.top+rect.height/2};});
   await desktop.mouse.move(textRotate.x+textRotate.width/2,textRotate.y+textRotate.height/2);
   await desktop.mouse.down();
-  await desktop.mouse.move(textRotate.x+textRotate.width/2+36,textRotate.y+textRotate.height/2+18,{steps:4});
+  await desktop.mouse.move(textRotate.x+textRotate.width/2+62,textRotate.y+textRotate.height/2+46,{steps:6});
   await desktop.mouse.up();
   const textAfterRotate=await selectedText.getAttribute("style");
-  assert.notEqual(textAfterRotate,textAfterResize,"Dragging a text rotation handle must update the rendered rotation.");
+  const rotationFromTextStyle=value=>Number(value?.match(/rotate\(([-\d.]+)deg\)/)?.[1]??0);
+  assert.ok(Math.abs(rotationFromTextStyle(textAfterRotate)-rotationFromTextStyle(textAfterResize))>2,"Dragging a text rotation hit target must update the rendered angle. "+JSON.stringify({before:textAfterResize,after:textAfterRotate,target:textRotate}));
   const textCenterAfterRotate=await selectedText.evaluate(node=>{const rect=node.getBoundingClientRect();return{x:rect.left+rect.width/2,y:rect.top+rect.height/2};});
   assert.ok(Math.hypot(textCenterAfterRotate.x-textCenterBeforeRotate.x,textCenterAfterRotate.y-textCenterBeforeRotate.y)<3,"Text rotation must preserve the visual center.");
 
