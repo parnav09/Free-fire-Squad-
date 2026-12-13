@@ -825,3 +825,7 @@ button.strat-mode-card:hover { border-color: rgba(112,216,237,.62); transform: t
 .strat-export-save-confirm{display:flex;align-items:flex-start;gap:10px;margin:18px 0;padding:12px 14px;border:1px solid rgba(114,216,238,.28);border-radius:12px;background:rgba(114,216,238,.06);color:#dceaf5;font-size:13px;line-height:1.5}
 .strat-export-save-confirm input{flex:0 0 auto;width:17px;height:17px;margin:1px 0 0;accent-color:#72d8ee}
 .strat-confirm-danger:disabled{opacity:.42;cursor:not-allowed;filter:saturate(.35)}
+
+.strat-ended-board-actions{display:flex;align-items:center;gap:9px;flex-wrap:wrap}
+.strat-ended-board-actions button{min-height:44px;padding:0 15px;border:1px solid rgba(112,216,237,.28);border-radius:10px;color:#d8f6fb;background:rgba(112,216,237,.09);font-size:11px;font-weight:800}
+@media(max-width:700px){.strat-ended-board-actions{width:100%;flex-direction:column}.strat-ended-board-actions button{width:100%}}
