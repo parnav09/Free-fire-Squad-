@@ -116,12 +116,18 @@ export function detectStratMeetExportRegions(objects:ExportObject[]):TacticalExp
     .map((region,index)=>({...region,id:"region-"+(index+1),label:"Tactical Area "+String(index+1).padStart(2,"0")}));
 }
 
-export function createStratMeetOverviewPage(overview:HTMLCanvasElement,regions:TacticalExportRegion[]):HTMLCanvasElement {
+export function createStratMeetOverviewPage(overview:HTMLCanvasElement,regions:TacticalExportRegion[],mapName=""):HTMLCanvasElement {
   const page=document.createElement("canvas");
   page.width=overview.width;page.height=overview.height;
   const context=page.getContext("2d");
   if(!context)throw new Error("Export overview renderer is unavailable.");
   context.drawImage(overview,0,0);
+  if(mapName){
+    const labelWidth=Math.min(page.width-40,Math.max(320,mapName.length*13+250));
+    context.fillStyle="rgba(7,11,19,.88)";context.fillRect(20,20,labelWidth,48);
+    context.fillStyle="#eaf4ff";context.font="700 17px system-ui, sans-serif";
+    context.fillText(mapName+" · FULL MAP OVERVIEW",36,50);
+  }
   const scale=Math.max(1,overview.width/1800);
   regions.forEach((region,index)=>{
     const x=region.bounds.left*page.width,y=region.bounds.top*page.height;
@@ -145,7 +151,7 @@ export function createStratMeetOverviewPage(overview:HTMLCanvasElement,regions:T
   return page;
 }
 
-export function createStratMeetDetailPage(overview:HTMLCanvasElement,region:TacticalExportRegion):HTMLCanvasElement {
+export function createStratMeetDetailPage(overview:HTMLCanvasElement,region:TacticalExportRegion,mapName=""):HTMLCanvasElement {
   const page=document.createElement("canvas");
   page.width=1600;page.height=1100;
   const context=page.getContext("2d");
@@ -154,7 +160,7 @@ export function createStratMeetDetailPage(overview:HTMLCanvasElement,region:Tact
   context.fillStyle="#eaf4ff";context.font="700 38px system-ui, sans-serif";
   context.fillText(region.label,64,72);
   context.fillStyle="#91a4bf";context.font="500 18px system-ui, sans-serif";
-  context.fillText("STRAT MEET · REGIONAL TACTICAL DETAIL",64,108);
+  context.fillText("STRAT MEET · "+(mapName?mapName.toUpperCase()+" · ":"")+"REGIONAL TACTICAL DETAIL",64,108);
   const sourceX=Math.floor(region.bounds.left*overview.width);
   const sourceY=Math.floor(region.bounds.top*overview.height);
   const sourceW=Math.max(1,Math.ceil((region.bounds.right-region.bounds.left)*overview.width));
@@ -169,7 +175,7 @@ export function createStratMeetDetailPage(overview:HTMLCanvasElement,region:Tact
   return page;
 }
 
-export function composeStratMeetSmartPng(overview:HTMLCanvasElement,detailPages:HTMLCanvasElement[],targetWidth=Math.max(2048,overview.width),regions:TacticalExportRegion[]=[]):HTMLCanvasElement {
+export function composeStratMeetSmartPng(overview:HTMLCanvasElement,detailPages:HTMLCanvasElement[],targetWidth=Math.max(2048,overview.width),regions:TacticalExportRegion[]=[],mapName=""):HTMLCanvasElement {
   const width=Math.max(1,Math.floor(targetWidth));
   const overviewHeight=Math.max(1,Math.round(overview.height*(width/overview.width))),scale=width/2048;
   const gap=32,header=132,overviewGap=48,cardWidth=Math.floor((width-144-gap)/2),cardHeight=Math.round(cardWidth*.70);
@@ -180,7 +186,7 @@ export function composeStratMeetSmartPng(overview:HTMLCanvasElement,detailPages:
   const context=output.getContext("2d");
   if(!context)throw new Error("Smart export composition is unavailable.");
   context.fillStyle="#070b13";context.fillRect(0,0,width,height);
-  context.fillStyle="#eaf4ff";context.font="700 42px system-ui, sans-serif";context.fillText("STRAT MEET · TACTICAL PLAN",64,62);
+  context.fillStyle="#eaf4ff";context.font="700 42px system-ui, sans-serif";context.fillText("STRAT MEET · "+(mapName?mapName.toUpperCase()+" · ":"")+"TACTICAL PLAN",64,62);
   context.fillStyle="#91a4bf";context.font="500 20px system-ui, sans-serif";context.fillText("FULL MAP OVERVIEW"+(detailPages.length?"  ·  "+detailPages.length+" REGIONAL DETAILS":""),64,100);
   context.drawImage(overview,0,header,width,overviewHeight);
   if(detailPages.length){
