@@ -1926,21 +1926,23 @@ export default function StratMeet({ teamId, userId, members, canEdit, isOwner, a
     }
     if(!outputBlob||outputBlob.size<=0)throw new Error("The export file is empty.");
     const mimeType=requestedFormat==="pdf"?"application/pdf":requestedFormat==="png-pages"?"application/zip":"image/png";
-    // Release large page canvases after the final file is safely encoded; preview canvases
-    // are retained only on the explicit preview-only path above.
-    for(const page of new Set([...pdfPages,...detailPages,...(completeImage?[completeImage]:[]),exportBaseCanvas,canvas])){
-      try{page.width=1;page.height=1;}catch{}
-    }
     assertExportActive();
     const file=new File([outputBlob],outputFilename,{type:mimeType});
     updateProgress("Preparing final preview…",96);
     const readyCanvas=requestedFormat==="complete-image"?(completeImage??overviewPage):pdfPages[0];
+    // Capture the ready preview before releasing the large render surfaces.
+    const readyPreviewWidth=readyCanvas.width,readyPreviewHeight=readyCanvas.height;
     const readyPreviewBlob=await new Promise<Blob|null>((resolve,reject)=>{try{readyCanvas.toBlob(resolve,"image/png");}catch(error){reject(error);}});
     assertExportActive();
     if(!readyPreviewBlob||readyPreviewBlob.size<=0||readyPreviewBlob.type!=="image/png")throw new Error("The final export preview could not be prepared.");
     const readyBitmap=await createImageBitmap(readyPreviewBlob);
-    const readyPreviewValid=readyBitmap.width===readyCanvas.width&&readyBitmap.height===readyCanvas.height;readyBitmap.close();
+    const readyPreviewValid=readyBitmap.width===readyPreviewWidth&&readyBitmap.height===readyPreviewHeight;readyBitmap.close();
     if(!readyPreviewValid)throw new Error("The final export preview failed validation.");
+    // Release large page canvases only after both the export file and its ready
+    // preview have been encoded and dimension-checked.
+    for(const page of new Set([...pdfPages,...detailPages,...(completeImage?[completeImage]:[]),exportBaseCanvas,canvas])){
+      try{page.width=1;page.height=1;}catch{}
+    }
     const readyPreviewUrl=URL.createObjectURL(readyPreviewBlob);
     exportReadyPreviewUrlRef.current=readyPreviewUrl;
     setExportReadyInfo({
