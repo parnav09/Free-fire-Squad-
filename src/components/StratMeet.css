@@ -932,6 +932,9 @@ button.strat-mode-card:hover { border-color: rgba(112,216,237,.62); transform: t
  .strat-export-close{min-width:44px;min-height:44px}
  .strat-export-choice-grid button{min-height:72px;padding:10px}
  .strat-export-start,.strat-export-progress-actions button{min-height:48px}
+ .strat-export-preview{width:100%;max-height:94dvh;padding:18px 14px calc(16px + env(safe-area-inset-bottom));border-radius:20px 20px 0 0;border-bottom:0}
+ .strat-export-preview-page{max-height:56dvh}
+ .strat-export-preview-navigation button{min-height:44px;padding:0 9px}
 }
 @media(max-width:380px){
  .strat-export-studio,.strat-export-progress{padding-left:13px;padding-right:13px}
@@ -940,9 +943,7 @@ button.strat-mode-card:hover { border-color: rgba(112,216,237,.62); transform: t
  .strat-export-choice-grid button strong{font-size:11px}
  .strat-export-choice-grid button small{font-size:9px}
  .strat-export-quality-row{align-items:flex-start;flex-direction:column}
- .strat-export-preview{width:100%;max-height:94dvh;padding:18px 14px calc(16px + env(safe-area-inset-bottom));border-radius:20px 20px 0 0;border-bottom:0}
- .strat-export-preview-page{max-height:56dvh}
- .strat-export-preview-navigation button{min-height:44px;padding:0 9px}
+ .strat-export-preview{padding-left:13px;padding-right:13px}
 }
 
 
