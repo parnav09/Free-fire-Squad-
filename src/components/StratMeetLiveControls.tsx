@@ -26,7 +26,7 @@ type Props = {
   onRegisterSharedFocusPublisher:(publish:((region:{x:number;y:number;width:number;height:number})=>void)|null)=>void;
   onRegisterAssetUploader:(upload:((file:File,signal?:AbortSignal)=>Promise<{asset_path:string;signed_url:string;cleanup?:()=>Promise<void>}>)|null)=>void;
   onRegisterHistoryActions: (actions:{undo:()=>void;redo:()=>void}|null)=>void;
-  onRegisterClearBoard: (clear:((action:{type:"register";exportId:string}|{type:"confirm-and-clear";exportId:string;expectedGeneration:number;expectedOperationSequence:number})=>Promise<{generation:number;sequence:number}|void>)|null)=>void;
+  onRegisterClearBoard: (clear:((action:{type:"register";exportId:string}|{type:"cancel-export";exportId:string}|{type:"confirm-and-clear";exportId:string;expectedGeneration:number;expectedOperationSequence:number})=>Promise<{generation:number;sequence:number}|void>)|null)=>void;
   getNormalizedViewport:()=>{x:number;y:number;width:number;height:number}|null;
   onFollowFocus:(region:{x:number;y:number;width:number;height:number}|null,intent?:"gesture"|"settled-camera")=>void;
   onOpenMap: (mapId: string) => void;
@@ -127,9 +127,14 @@ export default function StratMeetLiveControls(props: Props) {
 
   const isPresenter=session?.current_presenter_id===userId;
   const isController=isOwner||userId===assignedIglId;
-  const clearSharedBoard=useCallback(async(action:{type:"register";exportId:string}|{type:"confirm-and-clear";exportId:string;expectedGeneration:number;expectedOperationSequence:number}):Promise<{generation:number;sequence:number}|void>=>{
+  const clearSharedBoard=useCallback(async(action:{type:"register";exportId:string}|{type:"cancel-export";exportId:string}|{type:"confirm-and-clear";exportId:string;expectedGeneration:number;expectedOperationSequence:number}):Promise<{generation:number;sequence:number}|void>=>{
     if(!supabase||!session||!isOwner)throw new Error("Only the Team Owner can manage the shared-board export and clear lifecycle.");
     if(connectionRef.current!=="online")throw new Error("Reconnect before confirming the shared-board export.");
+    if(action.type==="cancel-export"){
+      const {error}=await supabase.rpc("strat_meet_cancel_export_handoff",{p_session_id:session.id,p_export_id:action.exportId});
+      if(error)throw new Error(error.message);
+      return;
+    }
     if(action.type==="register"){
       if(pendingOperationsRef.current.length||operationSyncBusyRef.current)throw new Error("Wait for pending edits to sync before exporting the shared board.");
       const expectedGeneration=boardGenerationRef.current;
