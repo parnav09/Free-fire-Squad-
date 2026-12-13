@@ -11,7 +11,7 @@ import { recordStratMeetMetric } from "../lib/strat-meet/performance";
 import { getStratMeetParticipantHueMap } from "../lib/strat-meet/ephemeral";
 import { classifyStratMeetPointerInput, createStratMeetFrameCoalescer, createStratMeetPinchBaseline, getStratMeetWheelZoomFactor, normalizeStratMeetWheelDelta, shouldPublishStratMeetCursor } from "../lib/strat-meet/camera-gestures";
 import { canStartStratMeetFocusMarker, getStratMeetFocusCoachStorageKey, hasStratMeetFocusLongPressElapsed, normalizeStratMeetFocusPoint, shouldCancelStratMeetFocusPress, shouldShowStratMeetFocusCoach, STRAT_MEET_FOCUS_COACH_AUTO_DISMISS_MS, STRAT_MEET_FOCUS_LONG_PRESS_MS, type FocusMarkerPress } from "../lib/strat-meet/focus-marker";
-import { buildStratMeetExportManifest, composeStratMeetSmartPng, createStratMeetDetailPage, createStratMeetOverviewPage, createStratMeetPdfBlob, createStratMeetPngPagesZip, cropStratMeetCanvasToViewport, detectStratMeetExportRegions, getStratMeetExportLayerSnapshots, getStratMeetExportViewport, inspectStratMeetExportLayers, validateStratMeetExportSnapshot, splitStratMeetExportRegion, combineStratMeetExportRegions, createStratMeetExportDetailViews, type TacticalExportRegion } from "../lib/strat-meet/export";
+import { buildStratMeetExportManifest, composeStratMeetSmartPng, createStratMeetDetailPage, createStratMeetOverviewPage, createStratMeetPdfBlob, createStratMeetPngPagesZip, cropStratMeetCanvasToViewport, detectStratMeetExportRegions, getStratMeetExportLayerSnapshots, getStratMeetExportViewport, inspectStratMeetExportLayers, validateStratMeetExportSnapshot, splitStratMeetExportRegion, combineStratMeetExportRegions, createStratMeetExportDetailViews, attachCrossRegionTacticalContext, type TacticalExportRegion } from "../lib/strat-meet/export";
 
 type Tool = "select" | "pan" | "pin" | "player" | "text" | "route" | "draw" | "highlighter" | "brush" | "arrow" | "shape" | "zone" | "marker" | "image" | "eraser";
 type AnnotationKind = "pin" | "player" | "text" | "route" | "draw" | "shape" | "zone" | "marker" | "image";
@@ -1592,7 +1592,7 @@ export default function StratMeet({ teamId, userId, members, canEdit, isOwner, a
     }
     for(const region of detectedRegions)if(!consumedRegionIds.has(region.id))composedRegions.push(region);
     const splitRegions=composedRegions.flatMap(region=>snapshotSplitRegionIds.includes(region.id)?splitStratMeetExportRegion(region,exportObjects):[region]);
-    const exportRegions=requestedLayout==="smart"?createStratMeetExportDetailViews(exportObjects,splitRegions):[];
+    const exportRegions=requestedLayout==="smart"?attachCrossRegionTacticalContext(exportObjects,createStratMeetExportDetailViews(exportObjects,splitRegions)):[];
     const validationIssues=validateStratMeetExportSnapshot(exportObjects,exportRegions);
     if(validationIssues.length)throw new Error(validationIssues.map(issue=>issue.message).join(" "));
     updateProgress("Building the map overview…",16);
