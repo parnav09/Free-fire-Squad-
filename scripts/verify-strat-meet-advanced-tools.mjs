@@ -891,8 +891,8 @@ test("image editing exposes crop position, aspect-ratio locking, safe replacemen
 
 test("image export matches crop framing and independently verifies each decoded asset before PNG handoff",async()=>{
  const ui=await read("../src/components/StratMeet.tsx");
- const exportStart=ui.indexOf("const exportPng");
- const exportEnd=ui.indexOf("}, [annotations, map, imageAssetUrls, legendItems]);",exportStart);
+ const exportStart=ui.indexOf("const runTacticalExport");
+ const exportEnd=ui.indexOf("  useEffect(() => {",exportStart);
  assert.ok(exportStart>=0&&exportEnd>exportStart);
  const block=ui.slice(exportStart,exportEnd);
  assert.match(block,/const baseDrawWidth=image\.naturalWidth\*fitScale/);
@@ -905,8 +905,8 @@ test("image export matches crop framing and independently verifies each decoded 
 
 test("image export preserves the 112px preview frame at the source map aspect ratio",async()=>{
  const ui=await read("../src/components/StratMeet.tsx");
- const exportStart=ui.indexOf("const exportPng");
- const exportEnd=ui.indexOf("}, [annotations, map, imageAssetUrls, legendItems]);",exportStart);
+ const exportStart=ui.indexOf("const runTacticalExport");
+ const exportEnd=ui.indexOf("  useEffect(() => {",exportStart);
  const block=ui.slice(exportStart,exportEnd);
  assert.match(block,/previewStageWidth=Math\.max\(1,stageRef\.current\?\.clientWidth\?\?1000\)/);
  assert.match(block,/previewStageHeight=Math\.max\(1,stageRef\.current\?\.clientHeight\?\?1000\)/);
