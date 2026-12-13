@@ -1394,12 +1394,12 @@ export default function StratMeet({ teamId, userId, members, canEdit, isOwner, a
   const getStudioExportObjects=()=>getCurrentExportLayerInspection().layers.flatMap(layer=>layer.objects.map(item=>({...item,layer:item.layer??layer.label})));
   const getStudioExportRegions=()=>detectStratMeetExportRegions(getStudioExportObjects());
   useEffect(()=>{
-    if(!exportStudioOpen||!liveSessionId||!supabase)return;
+    if(!exportStudioOpen||!teamId||!supabase)return;
     let active=true;
     setExportHistoryLoading(true);
-    void listStratMeetExportJobs(supabase,liveSessionId).then(rows=>{if(active)setExportJobHistory(rows);}).catch(error=>{if(active)setStatus(error instanceof Error?error.message:"Export history could not be loaded.");}).finally(()=>{if(active)setExportHistoryLoading(false);});
+    void listStratMeetExportJobs(supabase,liveSessionId,teamId).then(rows=>{if(active)setExportJobHistory(rows);}).catch(error=>{if(active)setStatus(error instanceof Error?error.message:"Export history could not be loaded.");}).finally(()=>{if(active)setExportHistoryLoading(false);});
     return()=>{active=false;};
-  },[exportStudioOpen,liveSessionId]);
+  },[exportStudioOpen,liveSessionId,teamId]);
   const downloadSavedExport=async(job:StratMeetExportJob)=>{
     if(!supabase||!job.artifact_path)return;
     try{
@@ -1632,10 +1632,10 @@ export default function StratMeet({ teamId, userId, members, canEdit, isOwner, a
       }catch(error){setStatus(error instanceof Error?"Could not prepare a generation-bound export: "+error.message:"Could not prepare a generation-bound export.");updateProgress("Export could not be prepared",0,"error");return;}
     }
     updateProgress("Capturing visible layers…",2);
-    if(!previewOnly&&liveMeetingActive&&liveSessionId&&supabase){
+    if(!previewOnly&&teamId&&supabase){
       const fileName=resumeJob?.file_name??("strat-meet-"+map.id+(requestedLayout==="smart"?"-tactical":requestedLayout==="current"?"-current-view":"-overview")+(requestedFormat==="pdf"?".pdf":requestedFormat==="png-pages"?"-pages.zip":"-complete.png"));
       if(resumeJob){
-        if(resumeJob.session_id!==liveSessionId)throw new Error("This saved export belongs to a different meeting.");
+        if(liveMeetingActive&&resumeJob.session_id!==liveSessionId)throw new Error("This saved export belongs to a different meeting.");
         persistentJobId=resumeJob.id;exportJobIdRef.current=resumeJob.id;
         await updateStratMeetExportJob(supabase,resumeJob.id,userId,{status:"processing",progress:0,stage:"Resuming saved snapshot",error_message:null});
         updateProgress("Resuming saved export snapshot…",3);
@@ -1643,7 +1643,7 @@ export default function StratMeet({ teamId, userId, members, canEdit, isOwner, a
         const durableSnapshot={
           version:1,mapId:map.id,mapName:map.name,mapSource:map.src,format:requestedFormat,layout:requestedLayout,compressed:useCompressed,
           boardGeneration:registeredExport?.generation??null,operationSequence:registeredExport?.sequence??null,
-          layers:registeredExportLayers.map(layer=>({id:layer.id,label:layer.label,mapId:layer.mapId,visible:layer.visible,implemented:layer.implemented,dataAvailable:layer.dataAvailable,exportSupported:layer.exportSupported,renderer:layer.renderer,objects:layer.objects.map(item=>{const copy={...item} as Record<string,unknown>;delete copy.imageData;if(typeof copy.assetUrl==="string"&&copy.assetUrl.startsWith("data:"))delete copy.assetUrl;return copy;})})),
+          layers:registeredExportLayers.map(layer=>({id:layer.id,label:layer.label,mapId:layer.mapId,visible:layer.visible,implemented:layer.implemented,dataAvailable:layer.dataAvailable,exportSupported:layer.exportSupported,renderer:layer.renderer,objects:layer.objects.map(item=>({...item}))})),
           legend:snapshotLegend,members:snapshotMembers,viewport:exportViewportSnapshot,stage:{width:snapshotPreviewStageWidth,height:snapshotPreviewStageHeight},
           regionOverrides:{split:snapshotSplitRegionIds,merge:snapshotMergeGroups},capturedAt:new Date().toISOString(),
         };
@@ -2986,7 +2986,7 @@ export default function StratMeet({ teamId, userId, members, canEdit, isOwner, a
           </>;})()}
         </details>
         <div className="strat-export-included"><span className="strat-export-choice-label">INCLUDED LAYERS</span><div className="strat-export-layer-chips">{(()=>{const inspection=getCurrentExportLayerInspection();const layers=buildStratMeetExportManifest(inspection.layers.flatMap(layer=>layer.objects.map(item=>({...item,layer:item.layer??layer.label}))));return <>{inspection.layers.some(layer=>layer.id==="base-map")&&<span>Base Map</span>}{inspection.layers.some(layer=>layer.id==="tactical-legend")&&<span>Tactical Legend</span>}{layers.length?layers.map(layer=><span key={layer.id}>{layer.label} <i>{layer.count}</i></span>):<span className="strat-export-empty-layers">No visible tactical edits</span>}</>;})()}</div><small>Only implemented and currently visible map layers and annotations are included.</small></div>
-        {liveSessionId&&<section className="strat-export-history" aria-label="Saved export history"><div className="strat-export-history-heading"><strong>Saved exports</strong><span>{exportHistoryLoading?"Syncing…":exportJobHistory.length+" recent"}</span></div>{exportJobHistory.length===0&&!exportHistoryLoading?<p>No saved exports for this meeting yet.</p>:exportJobHistory.map(job=><div className="strat-export-history-row" key={job.id}><div><strong>{job.file_name}</strong><span>{job.status==="complete"?"Ready to download":job.status==="processing"?"Processing · "+job.progress+"%":job.status==="queued"?"Queued":job.status==="cancelled"?"Cancelled":job.error_message??"Needs retry"}</span></div>{job.status==="complete"&&job.artifact_path?<button type="button" onClick={()=>void downloadSavedExport(job)}>Download</button>:["queued","processing","failed"].includes(job.status)&&<button type="button" onClick={()=>void runTacticalExport(Boolean(job.snapshot?.compressed),job.format,job.layout,false,job)}>Resume</button>}</div>)}</section>}
+        {teamId&&supabase&&<section className="strat-export-history" aria-label="Saved export history"><div className="strat-export-history-heading"><strong>Saved exports</strong><span>{exportHistoryLoading?"Syncing…":exportJobHistory.length+" recent"}</span></div>{exportJobHistory.length===0&&!exportHistoryLoading?<p>No saved exports for this meeting yet.</p>:exportJobHistory.map(job=><div className="strat-export-history-row" key={job.id}><div><strong>{job.file_name}</strong><span>{job.status==="complete"?"Ready to download":job.status==="processing"?"Processing · "+job.progress+"%":job.status==="queued"?"Queued":job.status==="cancelled"?"Cancelled":job.error_message??"Needs retry"}</span></div>{job.status==="complete"&&job.artifact_path?<button type="button" onClick={()=>void downloadSavedExport(job)}>Download</button>:["queued","processing","failed"].includes(job.status)&&<button type="button" onClick={()=>void runTacticalExport(Boolean(job.snapshot?.compressed),job.format,job.layout,false,job)}>Resume</button>}</div>)}</section>}
         <button type="button" className="strat-export-preview-button" onClick={()=>{setExportStudioNotice(null);void runTacticalExport(exportCompressed,exportFormat,exportLayout,true);}}>Preview Full Layout</button><button type="button" className="strat-export-start" onClick={()=>{setExportStudioNotice(null);setExportConfirmOpen(true);}}>Export Tactical Plan</button>
       </section></div>}
       {exportConfirmOpen&&<div className="strat-export-studio-backdrop" role="presentation" onMouseDown={event=>{if(event.target===event.currentTarget)setExportConfirmOpen(false);}}><section ref={exportDialogRef} tabIndex={-1} className="strat-export-confirm" role="dialog" aria-modal="true" aria-labelledby="strat-export-confirm-title">
