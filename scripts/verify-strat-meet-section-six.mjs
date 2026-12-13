@@ -68,6 +68,8 @@ test("camera scheduler flush commits a pending frame before gesture rebasing",()
   id=>{cancelled.add(id);frames.delete(id);},
   ()=>{paints++;},
  );
+ scheduler.flush();
+ assert.equal(paints,0,"flush without a queued frame must not force a redundant camera render.");
  scheduler.schedule();
  scheduler.schedule();
  const pending=[...frames.keys()][0];
