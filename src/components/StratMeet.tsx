@@ -1684,7 +1684,7 @@ export default function StratMeet({ teamId, userId, members, canEdit, isOwner, a
       updateProgress("Preparing full-map export…",78);
     }
     const overviewPage=requestedLayout==="smart"&&exportRegions.length?createStratMeetOverviewPage(canvas,exportRegions):canvas;
-    const smartPng=requestedFormat==="png"&&requestedLayout==="smart"?composeStratMeetSmartPng(overviewPage,detailPages,useCompressed?1024:Math.max(2048,canvas.width),exportRegions):canvas;
+    const smartPng=requestedFormat==="png"&&requestedLayout==="smart"?composeStratMeetSmartPng(overviewPage,detailPages,useCompressed?Math.max(1024,canvas.width):Math.max(2048,canvas.width),exportRegions):canvas;
     const pdfPages=requestedLayout==="smart"?[overviewPage,...detailPages]:[canvas];
     let outputBlob:Blob|null=null;
     const outputFilename="strat-meet-"+map.id+(requestedLayout==="smart"?"-tactical":"")+"."+requestedFormat;
@@ -1695,17 +1695,7 @@ export default function StratMeet({ teamId, userId, members, canEdit, isOwner, a
       const bytes=new Uint8Array(await outputBlob.slice(0,8).arrayBuffer());
       if(outputBlob.size<32||String.fromCharCode(...bytes.slice(0,5))!=="%PDF-")throw new Error("The generated PDF did not pass file validation.");
     }else{
-      let outputCanvas=smartPng;
-      if(useCompressed&&Math.max(outputCanvas.width,outputCanvas.height)>1024){
-        const compressed=document.createElement("canvas");
-        const factor=1024/Math.max(outputCanvas.width,outputCanvas.height);
-        compressed.width=Math.max(1,Math.round(outputCanvas.width*factor));
-        compressed.height=Math.max(1,Math.round(outputCanvas.height*factor));
-        const compressedContext=compressed.getContext("2d");
-        if(!compressedContext)throw new Error("Compressed PNG rendering is unavailable.");
-        compressedContext.drawImage(outputCanvas,0,0,compressed.width,compressed.height);
-        outputCanvas=compressed;
-      }
+      const outputCanvas=smartPng;
       outputBlob=await new Promise<Blob|null>((resolve,reject)=>{try{outputCanvas.toBlob(resolve,"image/png");}catch(error){reject(error);}});
       updateProgress("Validating export file…",94);
       if(!outputBlob||outputBlob.size<=0||outputBlob.type!=="image/png")throw new Error("PNG export could not be encoded.");
