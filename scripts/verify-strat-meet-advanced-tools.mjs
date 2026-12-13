@@ -418,16 +418,23 @@ test("shared Clear is Owner-only, generation-checked and queues exact scoped ass
  const ui=await read("../src/components/StratMeet.tsx");
  const live=await read("../src/components/StratMeetLiveControls.tsx");
  const client=await read("../src/lib/strat-meet/realtime.ts");
- const sql=await read("../supabase/migrations/20261211170000_strat_meet_atomic_clear_outbox.sql");
+ const clearCore=await read("../supabase/migrations/20261213110000_strat_meet_shared_atomic_clear_core.sql");
+ const handoff=await read("../supabase/migrations/20261213010000_strat_meet_export_confirmed_clear_and_cleanup_retention.sql");
+ const queue=await read("../supabase/migrations/20261213020000_strat_meet_export_sequence_and_cleanup_recovery.sql");
+ const retry=await read("../supabase/migrations/20261213050000_strat_meet_cleanup_retry_history.sql");
  const worker=await read("../supabase/functions/strat-meet-storage-cleanup/index.ts");
  assert.match(ui,/liveMeetingActive\?"Clear Board"/);
  assert.match(live,/Only the Team Owner can manage the shared-board export and clear lifecycle/);
- assert.match(live,/clearStratMeetBoard/);
+ assert.match(live,/const clearSharedBoard=useCallback/);
  assert.match(client,/strat_meet_clear_board/);
- assert.match(sql,/board_generation_conflict/);
- assert.match(sql,/strat_meet_storage_cleanup_outbox/);
- assert.match(sql,/for update skip locked/);
- assert.match(sql,/attempts<8/);
+ assert.match(client,/strat_meet_confirm_export_and_clear_board/);
+ assert.match(clearCore,/strat_meet_clear_board_core/);
+ assert.match(clearCore,/board_generation_conflict/);
+ assert.match(clearCore,/strat_meet_storage_cleanup_outbox/);
+ assert.match(queue,/for update skip locked/i);
+ assert.match(queue,/attempts\s*<\s*8/);
+ assert.match(handoff,/strat_meet_export_handoffs/);
+ assert.match(retry,/recovery_cycles>=3/);
  assert.match(worker,/x-strat-meet-cleanup-secret/);
  assert.match(worker,/storage\.from\(item\.bucket_id\)\.remove\(\[item\.object_path\]\)/);
 });
@@ -475,17 +482,17 @@ test("deleting a layer safely reassigns its objects through the durable annotati
 test("selected objects expose pointer-captured resize and rotation handles backed by annotation geometry",async()=>{
  const ui=await read("../src/components/StratMeet.tsx");
  const css=await read("../src/components/StratMeet.css");
-  const camera=await read("../src/lib/strat-meet/camera-gestures.ts");
  assert.match(ui,/annotationTransformHandlePoints/);
  assert.match(ui,/selectedTransformHandles&&/);
  assert.match(ui,/strat-transform-resize-handle/);
  assert.match(ui,/strat-transform-rotate-handle/);
  assert.match(ui,/beginTransformGesture\("resize",event\)/);
  assert.match(ui,/beginTransformGesture\("rotate",event\)/);
- assert.match(ui,/transformDragRef\.current=\{pointerId:event\.pointerId,objectId:selected\.id,mode/);
+ assert.match(ui,/transformDragRef\.current=\{pointerId:event\.pointerId,mode,before:annotationsRef\.current,startItems,pivot,startDistance/);
  assert.match(ui,/transformDrag\.mode==="rotate"/);
- assert.match(ui,/start\.points\.map\(vertex=>\(\{x:clamp\(start\.x\+\(vertex\.x-start\.x\)\*factor/);
- assert.match(ui,/patch=\{size:clamp\(\(start\.size\?\?1\)\*factor/);
+ assert.match(ui,/transformDrag\.mode==="resize"/);
+ assert.match(ui,/const transformed=\[\.\.\.nextById\.values\(\)\]/);
+ assert.match(ui,/item\.shape==="polygon"&&item\.points&&!validatePolygonGeometry\(item\.points\)\.valid/);
  assert.match(ui,/if\(transformDragRef\.current\?\.pointerId===event\.pointerId\)/);
  assert.match(css,/\.strat-transform-handle-layer/);
  assert.match(css,/\.strat-transform-resize-handle/);
@@ -532,7 +539,8 @@ test("SVG route waypoint handles are selectable-only and retain pointer-capture 
  const ui=await read("../src/components/StratMeet.tsx");
  assert.match(ui,/item\.kind==="route"&&tool==="select"&&selectedId===item\.id/);
  assert.match(ui,/item\.shape==="polygon"&&tool==="select"&&selectedId===item\.id/);
- assert.match(ui,/className="strat-polygon-vertex"[^>]*pointerEvents="all"/);
+ assert.match(ui,/className="strat-polygon-vertex-hit"[^>]*pointerEvents="stroke"/);
+ assert.match(ui,/className="strat-polygon-vertex"[^>]*pointerEvents="none"/);
  assert.match(ui,/if\(\(event\.pointerType==="mouse"&&\(event\.button!==0\|\|spacePanRef\.current\)\)\|\|tool!=="select"\|\|!canEditCanvas\|\|item\.locked\)return/);
  assert.match(ui,/event\.currentTarget\.setPointerCapture\(event\.pointerId\)/);
  assert.equal((ui.match(/setBoardGestureActive\(true\);vertexDragRef\.current=/g)||[]).length,2,"route and polygon vertex drags must each enter gesture mode exactly once");
@@ -543,14 +551,13 @@ test("SVG route waypoint handles are selectable-only and retain pointer-capture 
 test("routes expose draggable waypoint handles, midpoint insertion, split and join actions",async()=>{
  const ui=await read("../src/components/StratMeet.tsx");
  const css=await read("../src/components/StratMeet.css");
-  const camera=await read("../src/lib/strat-meet/camera-gestures.ts");
  assert.match(ui,/strat-route-waypoint/);
  assert.match(ui,/vertexDragRef\.current=\{pointerId:event\.pointerId,objectId:item\.id,vertexIndex:index/);
  assert.match(ui,/const next=points\[best\+1\]/);
  assert.match(ui,/Split route/);
  assert.match(ui,/Join routes/);
- assert.match(ui,/Move the first route end and second route start closer before joining/);
- assert.match(css,/\.strat-route-waypoint\{[^}]*pointer-events:all/);
+ assert.match(ui,/Move the closest route endpoints nearer before joining/);
+ assert.match(css,/\.strat-route-waypoint-hit\{[^}]*pointer-events:all/);
 });
 
 test("rectangle and lasso selection intersect full rotated object geometry, not only object anchors",async()=>{
@@ -566,14 +573,14 @@ test("rectangle and lasso selection intersect full rotated object geometry, not 
 test("selected SVG routes expose pointer-enabled draggable waypoint handles",async()=>{
  const ui=await read("../src/components/StratMeet.tsx");
  const css=await read("../src/components/StratMeet.css");
-  const camera=await read("../src/lib/strat-meet/camera-gestures.ts");
- assert.match(ui,/<><path d=/);
- assert.match(ui,/item.kind==="route"&&tool==="select"&&selectedId===item.id&&!item.locked&&canEditCanvas/);
- assert.match(ui,/className="strat-route-waypoint"/);
- assert.match(ui,/pointerEvents="auto"/);
+ assert.match(ui,/item\.kind==="route"\? <>{\(item\.points\?\?\[\]\)\.slice\(1\)/);
+ assert.match(ui,/item\.kind==="route"&&tool==="select"&&selectedId===item\.id&&!item\.locked&&canEditCanvas/);
+ assert.match(ui,/className="strat-route-waypoint-hit"/);
+ assert.match(ui,/pointerEvents="stroke"/);
+ assert.match(ui,/className="strat-route-waypoint"[^>]*pointerEvents="none"/);
  assert.match(ui,/vertexDragRef\.current=\{pointerId:event\.pointerId,objectId:item\.id,vertexIndex:index/);
  assert.match(ui,/if\(vertexDragRef\.current\?\.pointerId===event\.pointerId\)\{vertexDragRef\.current=null;setBoardGestureActive\(false\);clearPointerTracking\(event\.pointerId\);return;\}/);
- assert.match(css,/\.strat-route-waypoint\{[^}]*pointer-events:all/);
+ assert.match(css,/\.strat-route-waypoint-hit\{[^}]*pointer-events:all/);
 });
 
 test("route pattern builder creates grouped branching and parallel lanes plus reversed retreat paths",async()=>{
@@ -642,11 +649,12 @@ test("layer management is persisted through board object operations, not compone
 test("tactical markers come from a named data-driven vector library with labels and descriptions",async()=>{
  const ui=await read("../src/components/StratMeet.tsx");
  const css=await read("../src/components/StratMeet.css");
-  const camera=await read("../src/lib/strat-meet/camera-gestures.ts");
+ const assets=await read("../src/data/stratMeetAssetLibrary.ts");
  assert.match(ui,/const TACTICAL_MARKERS:TacticalMarkerDefinition\[\]/);
- assert.match(ui,/description:"Primary tactical objective"/);
+ assert.match(assets,/export const STRAT_MEET_OFFICIAL_REFERENCE_MARKERS/);
+ assert.match(assets,/description: "Squad starting point"/);
+ assert.match(assets,/artwork: "squad-os-vector"/);
  assert.match(ui,/<label>Custom tactical marker<\/label>/);
- assert.match(ui,/Generic team markers · not verified in-game icons/);
  assert.match(ui,/function TacticalMarkerGlyph/);
  assert.match(ui,/TACTICAL_MARKERS\.map\(marker/);
  assert.match(ui,/TacticalMarkerGlyph type=\{item\.variant/);
@@ -754,8 +762,8 @@ test("polygons expose resize handles and reject geometry-breaking resize preview
  const ui=await read("../src/components/StratMeet.tsx");
  const engine=await read("../src/lib/strat-meet/advanced-engine.ts");
  assert.match(ui,/canResize:true/);
- assert.match(ui,/start\.shape==="polygon"&&patch\.points&&!validatePolygonGeometry\(patch\.points\)\.valid/);
- assert.match(engine,/distanceToSegment\(p,point,pts\[\(index\+1\)%pts\.length\]\)/);
+ assert.match(ui,/transformed\.some\(item=>item\.shape==="polygon"&&item\.points&&!validatePolygonGeometry\(item\.points\)\.valid\)/);
+ assert.match(engine,/pts\.some\(\(point,index\)=>distanceToSegment\(p,point,pts\[\(index\+1\)%pts\.length\]\)/);
 });
 
 test("drawing and eraser input are bounded, previews are visible, and polygon edits reject invalid geometry",async()=>{
