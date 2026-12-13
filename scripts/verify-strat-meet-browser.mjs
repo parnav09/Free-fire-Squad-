@@ -481,8 +481,12 @@ try {
     Object.defineProperty(document,"visibilityState",{configurable:true,value:"hidden"});
     document.dispatchEvent(new Event("visibilitychange"));
   });
+  // Visibility changes cancel input immediately, while any camera paint
+  // queued before the transition still drains through the frame coalescer.
+  await desktop.evaluate(()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve))));
   const afterHidden=await lifecycleStage.getAttribute("style");
   await dispatchStagePointer("pointermove",805,{x:lifecycleOrigin.x+170,y:lifecycleOrigin.y+120});
+  await desktop.evaluate(()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve))));
   assert.equal(await lifecycleStage.getAttribute("style"),afterHidden,"A hidden-tab transition must invalidate the active pointer sequence.");
   await desktop.evaluate(()=>{
     delete document.visibilityState;
