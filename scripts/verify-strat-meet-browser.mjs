@@ -1034,12 +1034,10 @@ try {
   await desktop.locator('.strat-tool-rail button[title="Add text"]').click();
   await desktop.locator("#strat-text").fill("Resize acceptance object");
   const textStage=await svgStage.boundingBox();assert.ok(textStage);
-  await desktop.evaluate(({pointerId,x,y})=>{
-    const stage=Array.from(document.querySelectorAll(".strat-map-viewport .strat-map-stage")).find(node=>node.getClientRects().length>0);
-    if(!stage)throw new Error("Visible map stage unavailable for text fixture.");
-    stage.dispatchEvent(new PointerEvent("pointerdown",{bubbles:true,cancelable:true,pointerId,pointerType:"mouse",button:0,buttons:1,clientX:x,clientY:y}));
-    stage.dispatchEvent(new PointerEvent("pointerup",{bubbles:true,cancelable:true,pointerId,pointerType:"mouse",button:0,buttons:0,clientX:x,clientY:y}));
-  },{pointerId:820,x:textStage.x+textStage.width*.72,y:textStage.y+textStage.height*.72});
+  // Use Playwright's real mouse input here: synthetic PointerEvents do not
+  // reproduce browser pointer capture/lifecycle and can leave React's gesture
+  // bookkeeping in a state unlike an actual user placing a text annotation.
+  await desktop.mouse.click(textStage.x+textStage.width*.72,textStage.y+textStage.height*.72);
   await desktop.waitForFunction(()=>/Saved locally/.test(document.querySelector(".strat-status")?.textContent??""),"Text fixture must be saved before transform acceptance begins.");
   const selectedText=desktop.locator('button[data-strat-annotation-id].strat-annotation-text.is-selected').last();
   await selectedText.waitFor();
