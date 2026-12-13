@@ -653,8 +653,15 @@ test("tactical markers come from a named data-driven vector library with labels 
  const css=await read("../src/components/StratMeet.css");
  const assets=await read("../src/data/stratMeetAssetLibrary.ts");
  assert.match(ui,/const TACTICAL_MARKERS:TacticalMarkerDefinition\[\]/);
- assert.match(assets,/export const STRAT_MEET_OFFICIAL_REFERENCE_MARKERS/);
+ assert.match(assets,/export const STRAT_MEET_GARENA_CONCEPT_REFERENCE_MARKERS/);
  assert.match(assets,/description: "Squad starting point"/);
+ assert.match(assets,/id: "airdrop"/);
+ assert.match(assets,/id: "revival-point"/);
+ assert.match(assets,/id: "vending-machine"/);
+ assert.match(assets,/id: "arsenal"/);
+ assert.match(assets,/sourceUrl: "https:\/\/ff\.garena\.com\/en\/article\//);
+ assert.match(assets,/artwork: "squad-os-vector"/);
+
  assert.match(assets,/artwork: "squad-os-vector"/);
  assert.match(ui,/<label>Custom tactical marker<\/label>/);
  assert.match(ui,/function TacticalMarkerGlyph/);
