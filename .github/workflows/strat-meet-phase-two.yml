@@ -113,6 +113,11 @@ jobs:
         run: psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f scripts/verify-strat-meet-phase-two-db.sql
       - name: TypeScript check
         run: npm run typecheck
+      - name: Section 2 live load, region and Android profiler syntax
+        run: |
+          node --check scripts/strat-meet-live-realtime-smoke.mjs
+          node --check scripts/strat-meet-region-audit.mjs
+          node --check scripts/strat-meet-device-profile.mjs
       - name: Section 9 advanced tactical engine regressions
         run: npm run test:strat-meet-advanced-engine
       - name: Section 8 adaptive tactical export regressions
