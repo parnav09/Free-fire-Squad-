@@ -5,6 +5,28 @@ export type ExportObject = {
 };
 export type ExportBounds = { left:number; top:number; right:number; bottom:number };
 export type TacticalExportRegion = { id:string; label:string; objectIds:string[]; bounds:ExportBounds };
+export type StratMeetExportLayerSnapshot = {
+  implemented:boolean; visible:boolean; objects:ExportObject[];
+  render?:(context:CanvasRenderingContext2D,canvas:HTMLCanvasElement)=>void;
+};
+export type StratMeetExportLayerAdapter = {
+  id:string; label:string; getSnapshot:()=>StratMeetExportLayerSnapshot;
+};
+const exportLayerAdapters=new Map<string,StratMeetExportLayerAdapter>();
+export function registerStratMeetExportLayer(adapter:StratMeetExportLayerAdapter):()=>void {
+  if(!adapter.id.trim()||typeof adapter.getSnapshot!=="function")throw new Error("A valid Strat Meet export layer adapter is required.");
+  exportLayerAdapters.set(adapter.id,adapter);
+  return ()=>{if(exportLayerAdapters.get(adapter.id)===adapter)exportLayerAdapters.delete(adapter.id);};
+}
+export function getStratMeetExportLayerSnapshots():Array<StratMeetExportLayerAdapter&StratMeetExportLayerSnapshot> {
+  const snapshots:Array<StratMeetExportLayerAdapter&StratMeetExportLayerSnapshot>=[];
+  for(const adapter of exportLayerAdapters.values()){
+    const snapshot=adapter.getSnapshot();
+    if(!snapshot.implemented||!snapshot.visible)continue;
+    snapshots.push({...adapter,...snapshot});
+  }
+  return snapshots;
+}
 
 const clamp=(value:number,min:number,max:number)=>Math.min(max,Math.max(min,value));
 const overlaps=(a:ExportBounds,b:ExportBounds)=>a.left<=b.right&&a.right>=b.left&&a.top<=b.bottom&&a.bottom>=b.top;
@@ -116,7 +138,7 @@ export function createStratMeetDetailPage(overview:HTMLCanvasElement,region:Tact
 export function composeStratMeetSmartPng(overview:HTMLCanvasElement,detailPages:HTMLCanvasElement[]):HTMLCanvasElement {
   const width=2048;
   const overviewHeight=Math.max(1,Math.round(overview.height*(width/overview.width)));
-  const cardWidth=976,cardHeight=690,gap=32,header=132,overviewGap=48;
+  const gap=32,header=132,overviewGap=48,cardWidth=Math.floor((width-144-gap)/2),cardHeight=Math.round(cardWidth*.70);
   const rows=Math.ceil(detailPages.length/2);
   const height=header+overviewHeight+overviewGap+(detailPages.length?rows*(cardHeight+gap)+48:48);
   if(width*height>48_000_000||height>24000)throw new Error("This tactical plan is too large for one PNG. Choose PDF to preserve every detail across pages.");
