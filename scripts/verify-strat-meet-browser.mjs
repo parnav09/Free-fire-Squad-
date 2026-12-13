@@ -1059,14 +1059,15 @@ try {
   await desktop.waitForFunction((id)=>document.querySelector('button[data-strat-annotation-id="'+id+'"]')?.classList.contains("is-selected"),textObjectId);
   await desktop.locator(".strat-transform-handle-layer").waitFor();
   const textBeforeResize=await selectedText.getAttribute("style");
-  const textResize=await desktop.locator(".strat-transform-resize-handle").boundingBox();assert.ok(textResize);
+  const textResizeTarget=desktop.locator('.strat-transform-hit-target[aria-label="Resize selected object"]');
+  const textResize=await textResizeTarget.boundingBox();assert.ok(textResize);
   await desktop.mouse.move(textResize.x+textResize.width/2,textResize.y+textResize.height/2);
   await desktop.mouse.down();
-  await desktop.mouse.move(textResize.x+textResize.width/2+34,textResize.y+textResize.height/2+30,{steps:4});
+  await desktop.mouse.move(textResize.x+textResize.width/2+54,textResize.y+textResize.height/2+42,{steps:5});
   await desktop.mouse.up();
   const textAfterResize=await selectedText.getAttribute("style");
   const scaleFromTextStyle=value=>Number(value?.match(/scale\(([-\d.]+)/)?.[1]??0);
-  assert.ok(scaleFromTextStyle(textAfterResize)>scaleFromTextStyle(textBeforeResize),"Dragging a text resize handle must change its actual rendered scale.");
+  assert.ok(scaleFromTextStyle(textAfterResize)>scaleFromTextStyle(textBeforeResize),"Dragging a text resize hit target must change its actual rendered scale. "+JSON.stringify({before:textBeforeResize,after:textAfterResize,target:textResize}));
   const textRotate=await desktop.locator(".strat-transform-rotate-handle").boundingBox();assert.ok(textRotate);
   const textCenterBeforeRotate=await selectedText.evaluate(node=>{const rect=node.getBoundingClientRect();return{x:rect.left+rect.width/2,y:rect.top+rect.height/2};});
   await desktop.mouse.move(textRotate.x+textRotate.width/2,textRotate.y+textRotate.height/2);
