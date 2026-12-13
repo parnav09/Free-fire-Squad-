@@ -4,7 +4,7 @@ export type ExportObject = {
   points?:ExportPoint[]; width?:number; size?:number; fontSize?:number; imageWidth?:number; imageHeight?:number; visible?:boolean; rotation?:number; color?:string; fill?:string; opacity?:number; dash?:string; arrowhead?:boolean; direction?:"forward"|"reverse"|"both"|"none"; variant?:string; shape?:string; segmentStyles?:Array<{color?:string;width?:number;dash?:string;opacity?:number;direction?:"forward"|"reverse"|"both"|"none"}>;
 };
 export type ExportBounds = { left:number; top:number; right:number; bottom:number };
-export type TacticalExportRegion = { id:string; label:string; objectIds:string[]; bounds:ExportBounds; regionNumber?:number };
+export type TacticalExportRegion = { id:string; label:string; objectIds:string[]; bounds:ExportBounds; regionNumber?:number; routeContinuationCount?:number };
 export type StratMeetExportLayerSnapshot = {
   implemented:boolean; visible:boolean; mapId?:string; dataAvailable?:boolean; exportSupported?:boolean; objects:ExportObject[];
   /** "tactical-objects" uses the shared native annotation renderer after snapshot capture. */
@@ -310,6 +310,10 @@ export function createStratMeetDetailPage(overview:HTMLCanvasElement,region:Tact
   context.fillText("GLOBAL MAP LOCATOR",locator.x,locator.y+locator.height+30*layoutScale);
   context.fillStyle="#91a4bf";context.font="500 "+(13*layoutScale)+"px system-ui, sans-serif";
   context.fillText(region.objectIds.length+" tactical objects · PAGE "+String(pageNumber).padStart(2,"0"),locator.x,locator.y+locator.height+52*layoutScale);
+  if(region.routeContinuationCount){
+    context.fillStyle="#72d8ee";context.font="600 "+(12*layoutScale)+"px system-ui, sans-serif";
+    context.fillText(region.routeContinuationCount+" route"+(region.routeContinuationCount===1?"":"s")+" continue beyond this view",locator.x,locator.y+locator.height+72*layoutScale);
+  }
   return page;
 }
 
@@ -684,15 +688,26 @@ export function attachCrossRegionTacticalContext(objects:ExportObject[],regions:
       bounds.bottom=Math.min(1,Math.max(bounds.bottom,footprint.bottom));
     };
     for(const id of ids){const existing=objects.find(item=>item.id===id);if(existing)includeFootprint(existing);}
+    let routeContinuationCount=0;
     for(const item of objects){
       if(ids.has(item.id))continue;
       const semanticLabel=item.regionLabel?.trim()??"";
       if(semanticLabel&&region.label&&!region.label.startsWith(semanticLabel)&&!region.label.split(" + ").includes(semanticLabel))continue;
-      if(overlaps(getStratMeetExportObjectBounds(item),region.bounds)){
-        ids.add(item.id);
-        includeFootprint(item);
+      const footprint=getStratMeetExportObjectBounds(item);
+      if(!overlaps(footprint,region.bounds))continue;
+      // A long route is contextual geometry, not a reason to zoom a detail page
+      // back out to the route's distant endpoint. The overview crop already
+      // contains the locally visible segment; retain its identity as a
+      // continuation hint while keeping the regional bounds geometry-safe.
+      if(item.kind==="route"||item.kind==="draw"){
+        const extendsBeyond=footprint.left<region.bounds.left||footprint.top<region.bounds.top
+          ||footprint.right>region.bounds.right||footprint.bottom>region.bounds.bottom;
+        if(extendsBeyond)routeContinuationCount++;
+        continue;
       }
+      ids.add(item.id);
+      includeFootprint(item);
     }
-    return {...region,objectIds:[...ids],bounds};
+    return {...region,objectIds:[...ids],bounds,routeContinuationCount};
   });
 }
