@@ -1457,15 +1457,15 @@ export default function StratMeet({ teamId, userId, members, canEdit, isOwner, a
         setPendingExport({id:exportId,generation:registration.generation,sequence:registration.sequence,filename:"strat-meet-"+map.id+(requestedLayout==="smart"?"-tactical":"")+"."+requestedFormat,handoffCompleted:false});
       }catch(error){setStatus(error instanceof Error?"Could not prepare a generation-bound export: "+error.message:"Could not prepare a generation-bound export.");updateProgress("Export could not be prepared",0,"error");return;}
     }
-    updateProgress("Detecting implemented and visible layers…",2);
+    updateProgress("Preparing visible map layers…",2);
     const registeredExportLayers=getStratMeetExportLayerSnapshots();
     const exportObjects=[
       ...annotations.filter(item=>isStratMeetBoardObject(item)&&item.visible!==false),
       ...registeredExportLayers.flatMap(layer=>layer.objects.map(item=>({...item,layer:item.layer??layer.label}))),
     ];
-    updateProgress("Analyzing tactical regions…",8);
+    updateProgress("Finding edited areas…",8);
     const exportRegions=requestedLayout==="smart"?detectStratMeetExportRegions(exportObjects):[];
-    updateProgress("Preparing full-map render…",16);
+    updateProgress("Rendering the full map…",16);
     const canvas = document.createElement("canvas");
     const exportScale = useCompressed?Math.min(1,1024/Math.max(source.naturalWidth,source.naturalHeight)):Math.max(1,2048/Math.max(source.naturalWidth,source.naturalHeight));
     canvas.width = Math.round(source.naturalWidth * exportScale);
@@ -1477,16 +1477,16 @@ export default function StratMeet({ teamId, userId, members, canEdit, isOwner, a
       return;
     }
     context.drawImage(source, 0, 0, canvas.width, canvas.height);
-    updateProgress("Rendering map layers…",20);
+    updateProgress("Rendering map details…",20);
     for(const [layerIndex,layer] of registeredExportLayers.entries()){
       layer.render(context,canvas,layer.objects);
-      updateProgress("Rendering map layers…",20+Math.round(4*((layerIndex+1)/Math.max(1,registeredExportLayers.length))));
+      updateProgress("Rendering map details…",20+Math.round(4*((layerIndex+1)/Math.max(1,registeredExportLayers.length))));
     }
     const scale = canvas.width / 1000;
     const previewStageWidth=Math.max(1,stageRef.current?.clientWidth??1000);
     const previewStageHeight=Math.max(1,stageRef.current?.clientHeight??1000);
     for (const [itemIndex,item] of annotations.entries()) {
-      updateProgress("Rendering map and tactical edits…",24+Math.round(34*(itemIndex/Math.max(1,annotations.length))));
+      updateProgress("Rendering tactical edits…",24+Math.round(34*(itemIndex/Math.max(1,annotations.length))));
       if(item.visible===false||item.id===STRAT_MEET_LEGEND_META_ID||isStratMeetLayerMeta(item))continue;
       const x = item.x * canvas.width;
       const y = item.y * canvas.height;
@@ -1649,7 +1649,7 @@ export default function StratMeet({ teamId, userId, members, canEdit, isOwner, a
       context.strokeText(label,labelX,labelY);
       context.fillText(label,labelX,labelY);
     }
-    updateProgress("Finalizing visible legend…",58);
+    updateProgress("Finishing map labels…",58);
     const exportLegend=legendItems.filter(item=>item.visible&&item.includeInExport).sort((a,b)=>a.order-b.order);
     if(exportLegend.length){
       const fontSize=Math.max(12,13*scale),rowHeight=Math.max(22,24*scale),padding=Math.max(9,11*scale),swatch=Math.max(10,12*scale);
@@ -1675,29 +1675,29 @@ export default function StratMeet({ teamId, userId, members, canEdit, isOwner, a
     }
     const detailPages:HTMLCanvasElement[]=[];
     if(requestedLayout==="smart"&&exportRegions.length){
-      updateProgress("Composing regional detail views…",60);
+      updateProgress("Building regional details…",60);
       for(let index=0;index<exportRegions.length;index++){
         detailPages.push(createStratMeetDetailPage(canvas,exportRegions[index]));
-        updateProgress("Composing regional detail views…",60+Math.round(18*((index+1)/exportRegions.length)));
+        updateProgress("Building regional details…",60+Math.round(18*((index+1)/exportRegions.length)));
       }
     }else{
-      updateProgress("Preparing full-map export…",78);
+      updateProgress("Finishing full-map layout…",78);
     }
     const overviewPage=requestedLayout==="smart"&&exportRegions.length?createStratMeetOverviewPage(canvas,exportRegions):canvas;
     const smartPng=requestedFormat==="png"&&requestedLayout==="smart"?composeStratMeetSmartPng(overviewPage,detailPages,useCompressed?Math.max(1024,canvas.width):Math.max(2048,canvas.width),exportRegions):canvas;
     const pdfPages=requestedLayout==="smart"?[overviewPage,...detailPages]:[canvas];
     let outputBlob:Blob|null=null;
     const outputFilename="strat-meet-"+map.id+(requestedLayout==="smart"?"-tactical":"")+"."+requestedFormat;
-    updateProgress("Encoding high-resolution export…",80);
+    updateProgress("Preparing high-resolution file…",80);
     if(requestedFormat==="pdf"){
-      outputBlob=await createStratMeetPdfBlob(pdfPages,(completed,total)=>updateProgress("Encoding PDF pages…",80+Math.round(12*(completed/total))));
-      updateProgress("Validating export file…",94);
+      outputBlob=await createStratMeetPdfBlob(pdfPages,(completed,total)=>updateProgress("Preparing PDF pages…",80+Math.round(12*(completed/total))));
+      updateProgress("Checking export file…",94);
       const bytes=new Uint8Array(await outputBlob.slice(0,8).arrayBuffer());
       if(outputBlob.size<32||String.fromCharCode(...bytes.slice(0,5))!=="%PDF-")throw new Error("The generated PDF did not pass file validation.");
     }else{
       const outputCanvas=smartPng;
       outputBlob=await new Promise<Blob|null>((resolve,reject)=>{try{outputCanvas.toBlob(resolve,"image/png");}catch(error){reject(error);}});
-      updateProgress("Validating export file…",94);
+      updateProgress("Checking export file…",94);
       if(!outputBlob||outputBlob.size<=0||outputBlob.type!=="image/png")throw new Error("PNG export could not be encoded.");
       const bitmap=await createImageBitmap(outputBlob);
       const valid=bitmap.width===outputCanvas.width&&bitmap.height===outputCanvas.height;
@@ -1707,7 +1707,7 @@ export default function StratMeet({ teamId, userId, members, canEdit, isOwner, a
     if(!outputBlob||outputBlob.size<=0)throw new Error("The export file is empty.");
     const mimeType=requestedFormat==="pdf"?"application/pdf":"image/png";
     const file=new File([outputBlob],outputFilename,{type:mimeType});
-    updateProgress("Preparing file handoff…",98);
+    updateProgress("Preparing download…",98);
     if(navigator.share&&navigator.canShare?.({files:[file]})){
       try{
         await navigator.share({files:[file],title:"Strat Meet · "+map.name});
@@ -2601,7 +2601,7 @@ export default function StratMeet({ teamId, userId, members, canEdit, isOwner, a
         <div className="strat-export-choice-group"><span className="strat-export-choice-label">LAYOUT</span><div className="strat-export-choice-grid"><button type="button" className={exportLayout==="smart"?"is-selected":""} onClick={()=>setExportLayout("smart")}><strong>Smart Tactical</strong><small>Full map + automatic regional details</small></button><button type="button" className={exportLayout==="overview"?"is-selected":""} onClick={()=>setExportLayout("overview")}><strong>Full Map</strong><small>Complete map and visible edits</small></button></div></div>
         <div className="strat-export-choice-group"><span className="strat-export-choice-label">FORMAT</span><div className="strat-export-format-row"><button type="button" className={exportFormat==="pdf"?"is-selected":""} onClick={()=>setExportFormat("pdf")}>PDF <small>Multi-page</small></button><button type="button" className={exportFormat==="png"?"is-selected":""} onClick={()=>setExportFormat("png")}>PNG <small>High-resolution image</small></button></div></div>
         {exportFormat==="png"&&<div className="strat-export-quality-row"><span>Image quality</span><div><button type="button" className={!exportCompressed?"is-selected":""} onClick={()=>setExportCompressed(false)}>High Resolution</button><button type="button" className={exportCompressed?"is-selected":""} onClick={()=>setExportCompressed(true)}>Compressed</button></div></div>}
-        <div className="strat-export-included"><span className="strat-export-choice-label">DETECTED VISIBLE CONTENT</span><div className="strat-export-layer-chips">{(()=>{const layers=buildStratMeetExportManifest([...annotations.filter(item=>isStratMeetBoardObject(item)&&item.visible!==false),...getStratMeetExportLayerSnapshots().flatMap(layer=>layer.objects.map(item=>({...item,layer:item.layer??layer.label})))]);return layers.length?layers.map(layer=><span key={layer.id}>{layer.label} <i>{layer.count}</i></span>):<span className="strat-export-empty-layers">Base map · no visible tactical edits</span>;})()}</div><small>Only implemented, visible board layers and their supported objects are included. Hidden layers are excluded.</small></div>
+        <div className="strat-export-included"><span className="strat-export-choice-label">INCLUDED LAYERS</span><div className="strat-export-layer-chips">{(()=>{const layers=buildStratMeetExportManifest([...annotations.filter(item=>isStratMeetBoardObject(item)&&item.visible!==false),...getStratMeetExportLayerSnapshots().flatMap(layer=>layer.objects.map(item=>({...item,layer:item.layer??layer.label})))]);return layers.length?layers.map(layer=><span key={layer.id}>{layer.label} <i>{layer.count}</i></span>):<span className="strat-export-empty-layers">Base map · no visible tactical edits</span>;})()}</div><small>Only layers currently visible on this map are included.</small></div>
         <button type="button" className="strat-export-start" onClick={()=>void runTacticalExport(exportCompressed,exportFormat,exportLayout)}>Export Plan</button>
       </section></div>}
       {exportProgress&&<div className="strat-export-studio-backdrop" role="presentation"><section className="strat-export-progress" role="dialog" aria-modal="true" aria-labelledby="strat-export-progress-title">
