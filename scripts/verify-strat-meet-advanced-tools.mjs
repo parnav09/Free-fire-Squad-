@@ -302,10 +302,10 @@ test("shared viewport focus reports the visible map intersection and keeps manua
  assert.match(viewport,/\(right-left\)\/map\.width/);
  assert.match(viewport,/\(bottom-top\)\/map\.height/);
  const follow=ui.slice(ui.indexOf("const applySharedFocus"),ui.indexOf("const selected = annotations"));
- assert.match(follow,/setSharedFocus\(region\);[\s\S]*if\(followPaused&&!force\)return/);
+ assert.match(follow,/setSharedFocus\(region\);[\s\S]*if\(followPausedRef\.current&&!force\)return/);
  assert.match(follow,/setFollowPaused\(true\);followTargetRef\.current=null/);
  assert.match(ui,/applySharedFocus\(sharedFocus,"settled-camera",true\)/);
- assert.match(ui,/if\(region&&!followPausedRef\.current\)applySharedFocusRef\.current\(region,"settled-camera",true\)/);
+ assert.match(ui,/if\(region&&!followPausedRef\.current\)applySharedFocusRef\.current\(region,"settled-camera"\)/);
   const zoomAt=ui.slice(ui.indexOf("const zoomAt"),ui.indexOf("const sortedMembers"));
   assert.match(zoomAt,/pauseSharedFollow\(\)/,"Manual wheel zoom must pause local Follow Focus.");
   assert.match(ui,/getStratMeetWheelZoomFactor\(normalized\.y\)/,"Ctrl/Meta wheel zoom must use normalized, bounded deltas.");
@@ -455,7 +455,7 @@ test("authorized editor focus previews drive follower framing without self-follo
  assert.match(policy,/board_preview/);
  assert.match(policy,/public\.strat_meet_can_edit_board/);
  assert.match(ui,/const applySharedFocus=useCallback/);
- assert.match(ui,/if\(followPaused&&!force\)return/);
+ assert.match(ui,/if\(followPausedRef\.current&&!force\)return/);
  assert.match(ui,/cancelAnimationFrame\(followAnimationRef\.current\)/);
  assert.match(ui,/focusCameraForRegion\(region,dimensions,maxZoomRef\.current\)/,"Every follower must fit the normalized map-space region to its own viewport.");
  assert.match(ui,/followTargetRef\.current=\{region,intent:intent\?\?"settled-camera"\}/);
@@ -465,8 +465,8 @@ test("authorized editor focus previews drive follower framing without self-follo
  assert.match(ui,/interpolateFocusCamera\(current,targetCamera,delta,smoothingMs\)/,"Follower motion must interpolate map-space focal position and logarithmic zoom.");
  assert.match(ui,/getFocusOffset\(next,activeDimensions\)/);
  assert.match(ui,/followMapCenterRef\.current=next\.center/);
- assert.match(ui,/setFollowPaused\(false\);setSharedFocus\(null\)/,"A new map must not inherit a paused or stale focus state.");
- assert.match(ui,/const refreshGeometry=\(\)=>\{[\s\S]{0,2200}applySharedFocusRef\.current\(region,"settled-camera",true\)/,"A viewport or stage geometry change must refresh camera bounds and refit the latest shared focus unless following is paused.");
+ assert.match(ui,/followPausedRef\.current=false;setFollowPaused\(false\);setSharedFocus\(null\)/,"A new map or meeting session must not inherit a paused or stale focus state.");
+ assert.match(ui,/const refreshGeometry=\(\)=>\{[\s\S]{0,2200}if\(region&&!followPausedRef\.current\)applySharedFocusRef\.current\(region,"settled-camera"\)/,"A viewport or stage geometry change must refit the latest shared focus only while Follow Focus remains active.");
  assert.match(ui,/new ResizeObserver\(refreshGeometry\)/,"Element size changes must use the same geometry refresh path.");
  assert.match(ui,/window\.addEventListener\("resize",refreshGeometry\)/,"Viewport bounding-box changes must also refresh camera geometry.");
  assert.match(ui,/window\.matchMedia\("\(prefers-reduced-motion: reduce\)"\)/);
