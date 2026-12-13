@@ -1382,13 +1382,13 @@ export default function StratMeet({ teamId, userId, members, canEdit, isOwner, a
   const layerObjects=(layer:string)=>annotations.filter(item=>isStratMeetBoardObject(item)&&(item.layer??"Objects")===layer);
   const makeLayerMeta=(name:string):Annotation=>({id:STRAT_MEET_LAYER_META_PREFIX+makeId(),kind:"text",x:0,y:0,label:name,visible:false,layer:name,variant:"layer-meta"});
   const layerIsVisible=(layer:string)=>layerObjects(layer).every(item=>item.visible!==false);
-  const getCurrentExportLayerInspection=(snapshot?:Annotation[],snapshotPlayerLabelId?:string,sourceOverride?:HTMLImageElement|HTMLCanvasElement|null)=>{
+  const getCurrentExportLayerInspection=(snapshot?:Annotation[],snapshotPlayerLabelId?:string,sourceOverride?:HTMLImageElement|HTMLCanvasElement|null,legendSnapshot?:TacticalLegendItem[])=>{
     const source=sourceOverride??imageRef.current;
     const sourceAnnotations=snapshot??annotations;
     const playerLabelId=snapshotPlayerLabelId===undefined?playerLabelVisibleId:snapshotPlayerLabelId;
     const visibleObjects=sourceAnnotations.filter(item=>isStratMeetBoardObject(item)&&item.visible!==false)
       .map(item=>({...item,labelVisible:item.kind!=="player"||playerLabelId===item.id}));
-    return inspectStratMeetExportLayers(map?.id,createStratMeetBuiltinExportLayerAdapters(map?.id,source,visibleObjects));
+    return inspectStratMeetExportLayers(map?.id,createStratMeetBuiltinExportLayerAdapters(map?.id,source,visibleObjects,legendSnapshot??legendItems));
   };
   const getStudioExportObjects=()=>getCurrentExportLayerInspection().layers.flatMap(layer=>layer.objects.map(item=>({...item,layer:item.layer??layer.label})));
   const getStudioExportRegions=()=>detectStratMeetExportRegions(getStudioExportObjects());
@@ -1601,7 +1601,7 @@ export default function StratMeet({ teamId, userId, members, canEdit, isOwner, a
     const snapshotMapContext=snapshotBaseMap.getContext("2d");
     if(!snapshotMapContext)throw new Error("The selected map could not be snapshotted for export.");
     snapshotMapContext.drawImage(source,0,0);
-    const layerInspection=getCurrentExportLayerInspection(snapshotAnnotations,snapshotPlayerLabelVisibleId,snapshotBaseMap);
+    const layerInspection=getCurrentExportLayerInspection(snapshotAnnotations,snapshotPlayerLabelVisibleId,snapshotBaseMap,snapshotLegend);
     if(layerInspection.issues.length)throw new Error(layerInspection.issues.map(issue=>issue.label+": "+issue.reason).join(" "));
     const registeredExportLayers=layerInspection.layers.map(layer=>({...layer,objects:JSON.parse(JSON.stringify(layer.objects)) as typeof layer.objects}));
     // Capture the authoritative board generation before rendering. Any edit or
@@ -1882,29 +1882,6 @@ export default function StratMeet({ teamId, userId, members, canEdit, isOwner, a
       }
     }
     updateProgress("Finishing tactical annotations…",58);
-    const exportLegend=snapshotLegend.filter(item=>item.visible&&item.includeInExport).sort((a,b)=>a.order-b.order);
-    if(exportLegend.length){
-      const fontSize=Math.max(12,13*scale),rowHeight=Math.max(22,24*scale),padding=Math.max(9,11*scale),swatch=Math.max(10,12*scale);
-      context.save();context.font="700 "+fontSize+"px Arial, sans-serif";
-      const labelWidths=exportLegend.map(item=>context.measureText(item.label.slice(0,40)).width);
-      const panelWidth=Math.min(canvas.width*.48,Math.max(150*scale,...labelWidths.map(width=>width+swatch+padding*3)));
-      const panelHeight=padding*2+rowHeight*exportLegend.length;
-      const panelX=padding, panelY=canvas.height-panelHeight-padding;
-      context.fillStyle="rgba(5,10,18,.88)";context.strokeStyle="rgba(114,216,238,.42)";context.lineWidth=Math.max(1,scale);
-      context.beginPath();context.roundRect(panelX,panelY,panelWidth,panelHeight,Math.max(7,9*scale));context.fill();context.stroke();
-      exportLegend.forEach((item,index)=>{
-        const cy=panelY+padding+rowHeight*index+rowHeight/2;
-        context.save();context.fillStyle=item.color;context.strokeStyle=item.color;context.lineWidth=Math.max(2,2*scale);
-        if(item.symbol==="zone"){context.globalAlpha=.28;context.fillRect(panelX+padding,cy-swatch/2,swatch*1.6,swatch);context.globalAlpha=1;context.strokeRect(panelX+padding,cy-swatch/2,swatch*1.6,swatch);}
-        else if(item.symbol==="square")context.fillRect(panelX+padding,cy-swatch/2,swatch,swatch);
-        else if(item.symbol==="triangle"){context.beginPath();context.moveTo(panelX+padding+swatch/2,cy-swatch/2);context.lineTo(panelX+padding+swatch,cy+swatch/2);context.lineTo(panelX+padding,cy+swatch/2);context.closePath();context.fill();}
-        else if(item.symbol==="arrow"||item.symbol==="dashed-arrow"){context.setLineDash(item.symbol==="dashed-arrow"?[5*scale,3*scale]:[]);context.beginPath();context.moveTo(panelX+padding,cy);context.lineTo(panelX+padding+swatch*1.6,cy);context.stroke();context.setLineDash([]);context.beginPath();context.moveTo(panelX+padding+swatch*1.6,cy);context.lineTo(panelX+padding+swatch*1.1,cy-swatch*.45);context.lineTo(panelX+padding+swatch*1.1,cy+swatch*.45);context.closePath();context.fill();}
-        else{context.beginPath();context.arc(panelX+padding+swatch/2,cy,swatch/2,0,Math.PI*2);context.fill();}
-        context.restore();
-        context.fillStyle="#e8f3ff";context.fillText(item.label.slice(0,40),panelX+padding+swatch*2.1,cy+fontSize*.34,Math.max(20,panelWidth-padding*3-swatch*2));
-      });
-      context.restore();
-    }
     const detailPages:HTMLCanvasElement[]=[];
     if(requestedLayout==="smart"&&exportRegions.length){
       updateProgress("Composing regional detail views…",60);
@@ -2990,14 +2967,14 @@ export default function StratMeet({ teamId, userId, members, canEdit, isOwner, a
             <div className="strat-export-region-actions"><button type="button" disabled={!canCombineStratMeetExportRegions(getStudioExportRegions().filter(region=>exportMergeSelection.includes(region.id)))} onClick={()=>{setExportMergeGroups(current=>[...current.filter(group=>!group.some(id=>exportMergeSelection.includes(id))),exportMergeSelection]);setExportSplitRegionIds(current=>current.filter(id=>!exportMergeSelection.includes(id)));setExportMergeSelection([]);}}>Combine Selected</button><button type="button" onClick={()=>{setExportSplitRegionIds([]);setExportMergeGroups([]);setExportMergeSelection([]);}}>Reset Automatic</button></div>
           </>;})()}
         </details>
-        <div className="strat-export-included"><span className="strat-export-choice-label">INCLUDED LAYERS</span><div className="strat-export-layer-chips">{(()=>{const inspection=getCurrentExportLayerInspection();const layers=buildStratMeetExportManifest(inspection.layers.flatMap(layer=>layer.objects.map(item=>({...item,layer:item.layer??layer.label}))));return <>{inspection.layers.some(layer=>layer.id==="base-map")&&<span>Base Map</span>}{layers.length?layers.map(layer=><span key={layer.id}>{layer.label} <i>{layer.count}</i></span>):<span className="strat-export-empty-layers">No visible tactical edits</span>}</>;})()}</div><small>Only implemented and currently visible map layers and annotations are included.</small></div>
+        <div className="strat-export-included"><span className="strat-export-choice-label">INCLUDED LAYERS</span><div className="strat-export-layer-chips">{(()=>{const inspection=getCurrentExportLayerInspection();const layers=buildStratMeetExportManifest(inspection.layers.flatMap(layer=>layer.objects.map(item=>({...item,layer:item.layer??layer.label}))));return <>{inspection.layers.some(layer=>layer.id==="base-map")&&<span>Base Map</span>}{inspection.layers.some(layer=>layer.id==="tactical-legend")&&<span>Tactical Legend</span>}{layers.length?layers.map(layer=><span key={layer.id}>{layer.label} <i>{layer.count}</i></span>):<span className="strat-export-empty-layers">No visible tactical edits</span>}</>;})()}</div><small>Only implemented and currently visible map layers and annotations are included.</small></div>
         {liveMeetingActive&&liveSessionId&&<section className="strat-export-history" aria-label="Saved export history"><div className="strat-export-history-heading"><strong>Saved exports</strong><span>{exportHistoryLoading?"Syncing…":exportJobHistory.length+" recent"}</span></div>{exportJobHistory.length===0&&!exportHistoryLoading?<p>No saved exports for this meeting yet.</p>:exportJobHistory.map(job=><div className="strat-export-history-row" key={job.id}><div><strong>{job.file_name}</strong><span>{job.status==="complete"?"Ready to download":job.status==="processing"?"Processing · "+job.progress+"%":job.status==="queued"?"Queued":job.status==="cancelled"?"Cancelled":job.error_message??"Needs retry"}</span></div>{job.status==="complete"&&job.artifact_path&&<button type="button" onClick={()=>void downloadSavedExport(job)}>Download</button>}</div>)}</section>}
         <button type="button" className="strat-export-preview-button" onClick={()=>{setExportStudioNotice(null);void runTacticalExport(exportCompressed,exportFormat,exportLayout,true);}}>Preview Full Layout</button><button type="button" className="strat-export-start" onClick={()=>{setExportStudioNotice(null);setExportConfirmOpen(true);}}>Export Tactical Plan</button>
       </section></div>}
       {exportConfirmOpen&&<div className="strat-export-studio-backdrop" role="presentation" onMouseDown={event=>{if(event.target===event.currentTarget)setExportConfirmOpen(false);}}><section ref={exportDialogRef} tabIndex={-1} className="strat-export-confirm" role="dialog" aria-modal="true" aria-labelledby="strat-export-confirm-title">
         <header className="strat-export-studio-header"><div><span className="strat-export-kicker">STRAT MEET · EXPORT</span><h3 id="strat-export-confirm-title">Export visible map state?</h3><p>{map.name} · Visible layers and tactical edits</p></div><button type="button" className="strat-export-close" aria-label="Close export confirmation" onClick={()=>setExportConfirmOpen(false)}><svg className="strat-action-glyph" viewBox="0 0 24 24" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12"/></svg></button></header>
         <p className="strat-export-confirm-copy">Only implemented and currently visible map features and tactical annotations will be included. Hidden layers remain excluded.</p>
-        <div className="strat-export-included"><span className="strat-export-choice-label">AVAILABLE CONTENT</span><div className="strat-export-layer-chips">{(()=>{const inspection=getCurrentExportLayerInspection();const layers=buildStratMeetExportManifest(inspection.layers.flatMap(layer=>layer.objects.map(item=>({...item,layer:item.layer??layer.label}))));return <>{inspection.layers.some(layer=>layer.id==="base-map")&&<span>Base Map</span>}{layers.length?layers.map(layer=><span key={layer.id}>{layer.label} <i>{layer.count}</i></span>):<span className="strat-export-empty-layers">No visible tactical edits</span>}</>;})()}</div>
+        <div className="strat-export-included"><span className="strat-export-choice-label">AVAILABLE CONTENT</span><div className="strat-export-layer-chips">{(()=>{const inspection=getCurrentExportLayerInspection();const layers=buildStratMeetExportManifest(inspection.layers.flatMap(layer=>layer.objects.map(item=>({...item,layer:item.layer??layer.label}))));return <>{inspection.layers.some(layer=>layer.id==="base-map")&&<span>Base Map</span>}{inspection.layers.some(layer=>layer.id==="tactical-legend")&&<span>Tactical Legend</span>}{layers.length?layers.map(layer=><span key={layer.id}>{layer.label} <i>{layer.count}</i></span>):<span className="strat-export-empty-layers">No visible tactical edits</span>}</>;})()}</div>
           {getCurrentExportLayerInspection().issues.length>0&&<div className="strat-export-notice" role="alert">{getCurrentExportLayerInspection().issues.map(issue=>issue.label+": "+issue.reason).join(" ")}</div>}
         </div>
         <div className="strat-export-confirm-actions"><button type="button" onClick={()=>setExportConfirmOpen(false)}>Back</button><button type="button" className="strat-export-start" disabled={getCurrentExportLayerInspection().issues.length>0} onClick={()=>{setExportConfirmOpen(false);void runTacticalExport(exportCompressed,exportFormat,exportLayout,false);}}>Confirm &amp; Export</button></div>
