@@ -12,7 +12,23 @@ test("operations enforce sequence, ID and coordinate validity",()=>{const o=base
 test("undo cannot reverse another actor or a superseded edit",()=>{const h=new OperationHistory(),o=base("o","pin"),op={opId:"op1",actorId:"a",sequence:1,at:1,type:"update",objectId:"o",before:{label:"old"},after:{label:"new"}};h.record(op);assert.equal(h.undo("b",[o],new Map([["o","op1"]])).conflict,"not-owner");assert.equal(h.undo("a",[o],new Map([["o","op2"]])).conflict,"superseded");assert.equal(h.undo("a",[o],new Map([["o","op1"]])).objects[0].label,"old");});
 test("grouping, alignment, distribution and layer ordering work",()=>{const a=[base("a","pin",{x:.1,y:.2}),base("b","pin",{x:.3,y:.4}),base("c","pin",{x:.8,y:.6})];assert.equal(groupObjects(a,["a","b"],"g")[0].groupId,"g");assert.equal(ungroupObjects(groupObjects(a,["a","b"],"g"),"g")[0].groupId,undefined);assert.equal(alignObjects(a,["a","b"],"top")[1].y,.2);assert.ok(Math.abs(distributeObjects(a,["a","b","c"],"x")[1].x-.45)<1e-9);assert.deepEqual(reorderLayer([{id:"a",name:"A",visible:true,locked:false,order:0},{id:"b",name:"B",visible:true,locked:false,order:1}],"b",-1).map(x=>x.id),["b","a"]);});
 test("image validation and palette/legend data are bounded",()=>{assert.equal(validateImageUpload({type:"image/png",size:1024}).ok,true);assert.equal(validateImageUpload({type:"image/gif",size:1024}).ok,false);assert.equal(validateImageUpload({type:"image/png",size:9*1024*1024}).ok,false);assert.ok(TEAM_PALETTES.squad.length>=5);assert.ok(TACTICAL_LEGEND_DEFAULTS.every(x=>x.label&&x.color&&x.symbol));});
-test("zone overlap detection returns intersecting pairs",()=>{const z=[base("a","zone",{points:[{x:.1,y:.1},{x:.5,y:.5}]}),base("b","zone",{points:[{x:.4,y:.4},{x:.8,y:.8}]}),base("c","zone",{points:[{x:.8,y:.1},{x:.9,y:.2}]})];assert.deepEqual(detectZoneOverlaps(z),[["a","b"]]);});
+test("zone overlap detection returns intersecting pairs",()=>{
+ const z=[base("a","zone",{shape:"rectangle",points:[{x:.1,y:.1},{x:.5,y:.5}]}),base("b","zone",{shape:"rectangle",points:[{x:.4,y:.4},{x:.8,y:.8}]}),base("c","zone",{shape:"rectangle",points:[{x:.8,y:.1},{x:.9,y:.2}]})];
+ assert.deepEqual(detectZoneOverlaps(z),[["a","b"]]);
+});
+test("zone overlap detection rejects false positives from disjoint polygons with overlapping bounding boxes",()=>{
+ const upperLeft=base("upper-left","zone",{shape:"polygon",points:[{x:.1,y:.1},{x:.5,y:.1},{x:.1,y:.5}]});
+ const lowerRight=base("lower-right","zone",{shape:"polygon",points:[{x:.9,y:.9},{x:.5,y:.9},{x:.9,y:.5}]});
+ assert.deepEqual(detectZoneOverlaps([upperLeft,lowerRight]),[]);
+});
+test("zone overlap detection recognizes containment and rotated boundaries",()=>{
+ const outer=base("outer","zone",{shape:"rectangle",points:[{x:.1,y:.1},{x:.9,y:.9}]});
+ const inner=base("inner","zone",{shape:"polygon",points:[{x:.3,y:.3},{x:.6,y:.3},{x:.45,y:.6}]});
+ assert.deepEqual(detectZoneOverlaps([outer,inner]),[["outer","inner"]]);
+ const rotated=base("rotated","zone",{shape:"rectangle",x:.5,y:.5,rotation:45,points:[{x:.4,y:.4},{x:.6,y:.6}]});
+ const target=base("target","zone",{shape:"rectangle",points:[{x:.63,y:.48},{x:.7,y:.55}]});
+ assert.deepEqual(detectZoneOverlaps([rotated,target]),[["rotated","target"]]);
+});
 
 test("object selection hit-testing chooses the topmost visible target and ignores locked targets",()=>{
  const objects=[base("lower","pin",{points:undefined,x:.5,y:.5}),base("top","pin",{points:undefined,x:.5,y:.5}),base("locked","pin",{points:undefined,x:.5,y:.5,locked:true})];
