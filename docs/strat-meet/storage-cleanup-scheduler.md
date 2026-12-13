@@ -44,4 +44,4 @@ The worker stops an individual object after eight bounded attempts and keeps its
 select public.strat_meet_requeue_failed_storage_cleanup('<outbox-item-uuid>');
 ```
 
-This resets that item's bounded retry cycle and preserves a truncated record of the previous failure in `last_error`. It is deliberately not automatic: persistent permission, bucket, or path problems must be diagnosed before retrying. The Edge Function and GitHub workflow cannot be fully activated from a repository commit alone; Supabase deployment and repository secrets remain required operational actions.
+This resets that item's bounded eight-attempt retry cycle and preserves a truncated record of the previous failure in `last_error`. Up to three explicit recovery cycles are allowed; unresolved failed rows are retained indefinitely and are never automatically pruned. It is deliberately not automatic: persistent permission, bucket, or path problems must be diagnosed before retrying. The Edge Function and GitHub workflow cannot be fully activated from a repository commit alone; Supabase deployment and repository secrets remain required operational actions.
