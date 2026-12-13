@@ -292,7 +292,7 @@ export default function StratMeet({ teamId, userId, members, canEdit, isOwner, a
   const cameraStateRef=useRef({zoom,offset});
   const [status, setStatus] = useState("");
   const [clearConfirmOpen, setClearConfirmOpen] = useState(false);
-  const [pendingExport,setPendingExport]=useState<{id:string;generation:number;sequence:number;filename:string}|null>(null);
+  const [pendingExport,setPendingExport]=useState<{id:string;generation:number;sequence:number;filename:string;handoffCompleted:boolean}|null>(null);
   const [exportSaveConfirmed,setExportSaveConfirmed]=useState(false);
   const clearSharedBoardRef=useRef<((action:ExportLifecycleAction)=>Promise<{generation:number;sequence:number}|void>)|null>(null);
   const registerClearSharedBoard=useCallback((clear:((action:ExportLifecycleAction)=>Promise<{generation:number;sequence:number}|void>)|null)=>{clearSharedBoardRef.current=clear;},[]);
@@ -1432,7 +1432,7 @@ export default function StratMeet({ teamId, userId, members, canEdit, isOwner, a
         const registration=await clearSharedBoardRef.current({type:"register",exportId});
         if(!registration||!Number.isSafeInteger(registration.generation)||!Number.isSafeInteger(registration.sequence)){setStatus("Could not bind this export to the current board state.");return;}
         registeredExport=registration;
-        setPendingExport({id:exportId,generation:registration.generation,sequence:registration.sequence,filename:"strat-meet-"+map.id+".png"});
+        setPendingExport({id:exportId,generation:registration.generation,sequence:registration.sequence,filename:"strat-meet-"+map.id+".png",handoffCompleted:false});
       }catch(error){setStatus(error instanceof Error?"Could not prepare a generation-bound export: "+error.message:"Could not prepare a generation-bound export.");return;}
     }
     const canvas = document.createElement("canvas");
@@ -1665,7 +1665,7 @@ export default function StratMeet({ teamId, userId, members, canEdit, isOwner, a
     if (navigator.share && navigator.canShare?.({ files: [file] })) {
       try {
         await navigator.share({ files: [file], title: `Strat Meet · ${map.name}` });
-        if(registeredExport){setPendingExport({id:exportId,generation:registeredExport.generation,sequence:registeredExport.sequence,filename:file.name});setExportSaveConfirmed(false);setStatus("PNG share handoff completed. Save it, then confirm below before clearing the shared board.");}
+        if(registeredExport){setPendingExport({id:exportId,generation:registeredExport.generation,sequence:registeredExport.sequence,filename:file.name,handoffCompleted:true});setExportSaveConfirmed(false);setStatus("PNG share handoff completed. Save it, then confirm below before clearing the shared board.");}
         else setStatus("Share handoff completed. The app cannot confirm a Gallery save.");
         return;
       } catch (error) {
@@ -1681,7 +1681,7 @@ export default function StratMeet({ teamId, userId, members, canEdit, isOwner, a
     link.download = `strat-meet-${map.id}.png`;
     link.click();
     window.setTimeout(() => URL.revokeObjectURL(url), 1000);
-    if(registeredExport){setPendingExport({id:exportId,generation:registeredExport.generation,sequence:registeredExport.sequence,filename:file.name});setExportSaveConfirmed(false);setStatus("PNG download handoff started. Save it, then confirm below before clearing the shared board.");}
+    if(registeredExport){setPendingExport({id:exportId,generation:registeredExport.generation,sequence:registeredExport.sequence,filename:file.name,handoffCompleted:true});setExportSaveConfirmed(false);setStatus("PNG download handoff started. Save it, then confirm below before clearing the shared board.");}
     else setStatus(outputCanvas===canvas
       ? "PNG download handoff started. Check Downloads; Gallery saving is not confirmed."
       : "Compressed PNG download handoff started after a full-size export check. Check Downloads; Gallery saving is not confirmed.");
@@ -1731,7 +1731,7 @@ export default function StratMeet({ teamId, userId, members, canEdit, isOwner, a
     if (!canEditCanvas) return;
     if(liveMeetingActive){
       if(!isOwner||!clearSharedBoardRef.current){setStatus("Only the Team Owner can clear the shared board.");return;}
-      if(!pendingExport||!exportSaveConfirmed){setStatus("Export the current board and confirm that you saved the PNG before clearing.");return;}
+      if(!pendingExport||!pendingExport.handoffCompleted||!exportSaveConfirmed){setStatus("Complete the PNG export handoff and confirm that you saved it before clearing.");return;}
       try{await clearSharedBoardRef.current({type:"confirm-and-clear",exportId:pendingExport.id,expectedGeneration:pendingExport.generation,expectedSequence:pendingExport.sequence});setSelectedId(null);setSelectedIds([]);setClearConfirmOpen(false);setPendingExport(null);setExportSaveConfirmed(false);}
       catch(error){setStatus(error instanceof Error?error.message:"The shared board could not be cleared. Your board remains unchanged.");}
       return;
@@ -2520,7 +2520,7 @@ export default function StratMeet({ teamId, userId, members, canEdit, isOwner, a
           <div className="strat-panel-foot"><span>{annotations.filter(isStratMeetBoardObject).length} items</span><span>Saved on this device</span></div>
         </aside>
       </div>
-      {clearConfirmOpen && <div className="strat-confirm-backdrop" role="presentation" onMouseDown={(event) => { if (event.target === event.currentTarget) setClearConfirmOpen(false); }}><section className="strat-confirm-dialog" role="dialog" aria-modal="true" aria-labelledby="strat-clear-title"><span className="strat-confirm-kicker">MAP RESET</span><h3 id="strat-clear-title">{liveMeetingActive?"Clear shared board?":"Clear "+map.name+"?"}</h3><p>{liveMeetingActive?"This advances the shared board generation for every participant. Old offline edits will not replay. Your personal drafts and reference data remain untouched.":"This removes the annotations on this map only. Your other maps and their saved discussions stay untouched."}</p>{liveMeetingActive&&isOwner&&<label className="strat-export-save-confirm"><input type="checkbox" checked={exportSaveConfirmed} disabled={!pendingExport} onChange={event=>setExportSaveConfirmed(event.target.checked)}/><span>{pendingExport?`I saved ${pendingExport.filename} and confirm it is safely stored outside this board.`:"Export the current board first. A generation-bound save confirmation will appear here."}</span></label>}<div className="strat-confirm-actions"><button type="button" className="strat-confirm-cancel" onClick={() => {setClearConfirmOpen(false);setExportSaveConfirmed(false);}}>Cancel</button><button type="button" className="strat-confirm-danger" disabled={liveMeetingActive&&(!isOwner||!pendingExport||!exportSaveConfirmed)} onClick={() => void clearCurrentMap()}>{liveMeetingActive?"Confirm Save & Clear Board":"Clear Map"}</button></div></section></div>}
+      {clearConfirmOpen && <div className="strat-confirm-backdrop" role="presentation" onMouseDown={(event) => { if (event.target === event.currentTarget) setClearConfirmOpen(false); }}><section className="strat-confirm-dialog" role="dialog" aria-modal="true" aria-labelledby="strat-clear-title"><span className="strat-confirm-kicker">MAP RESET</span><h3 id="strat-clear-title">{liveMeetingActive?"Clear shared board?":"Clear "+map.name+"?"}</h3><p>{liveMeetingActive?"This advances the shared board generation for every participant. Old offline edits will not replay. Your personal drafts and reference data remain untouched.":"This removes the annotations on this map only. Your other maps and their saved discussions stay untouched."}</p>{liveMeetingActive&&isOwner&&<label className="strat-export-save-confirm"><input type="checkbox" checked={exportSaveConfirmed} disabled={!pendingExport||!pendingExport.handoffCompleted} onChange={event=>setExportSaveConfirmed(event.target.checked)}/><span>{pendingExport?.handoffCompleted?`I saved ${pendingExport.filename} and confirm it is safely stored outside this board.`:pendingExport?"PNG export is not complete. Finish a successful download/share handoff before confirming.":"Export the current board first. A generation-bound save confirmation will appear here."}</span></label>}<div className="strat-confirm-actions"><button type="button" className="strat-confirm-cancel" onClick={() => {setClearConfirmOpen(false);setExportSaveConfirmed(false);}}>Cancel</button><button type="button" className="strat-confirm-danger" disabled={liveMeetingActive&&(!isOwner||!pendingExport||!pendingExport.handoffCompleted||!exportSaveConfirmed)} onClick={() => void clearCurrentMap()}>{liveMeetingActive?"Confirm Save & Clear Board":"Clear Map"}</button></div></section></div>}
     </section>
     {typeof document !== "undefined" && !(liveMeetingActive && !canEditLiveBoard) && createPortal(
       <>
