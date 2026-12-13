@@ -67,11 +67,17 @@ const getStratMeetMapLayoutCenter=(viewport:HTMLElement,stage:HTMLElement)=>{
     const view=viewport.getBoundingClientRect();
     return {x:view.left+viewport.clientLeft+viewport.clientWidth/2,y:view.top+viewport.clientTop+viewport.clientHeight/2};
   }
-  // Remove the currently rendered CSS translation from the transformed stage
-  // center. Both values come from the same layout frame, so this stays stable
-  // even when several wheel events arrive before React paints the next frame.
-  const matrix=new DOMMatrixReadOnly(getComputedStyle(stage).transform);
-  return {x:bounds.left+bounds.width/2-matrix.e,y:bounds.top+bounds.height/2-matrix.f};
+  // A CSS transform's matrix translation includes the transform-origin
+  // compensation (origin * (1 - scale)), not just our camera offset. Remove
+  // that compensation before recovering the untransformed layout center.
+  // Subtracting matrix.e/f directly shifts the inferred center whenever zoom
+  // differs from 1, which makes cursor-anchored wheel zoom drift.
+  const style=getComputedStyle(stage);
+  const matrix=new DOMMatrixReadOnly(style.transform);
+  const [originX,originY]=style.transformOrigin.split(/\\s+/).map(value=>Number.parseFloat(value)||0);
+  const offsetX=matrix.e-originX*(1-matrix.a);
+  const offsetY=matrix.f-originY*(1-matrix.d);
+  return {x:bounds.left+bounds.width/2-offsetX,y:bounds.top+bounds.height/2-offsetY};
 };
 const getStratMeetMapCenterDelta=(viewport:HTMLElement,stage:HTMLElement)=>{
   const bounds=viewport.getBoundingClientRect(),center=getStratMeetMapLayoutCenter(viewport,stage);
