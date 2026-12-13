@@ -11,7 +11,7 @@ import { recordStratMeetMetric } from "../lib/strat-meet/performance";
 import { getStratMeetParticipantHueMap } from "../lib/strat-meet/ephemeral";
 import { classifyStratMeetPointerInput, createStratMeetFrameCoalescer, createStratMeetPinchBaseline, getStratMeetWheelZoomFactor, normalizeStratMeetWheelDelta, shouldPublishStratMeetCursor } from "../lib/strat-meet/camera-gestures";
 import { canStartStratMeetFocusMarker, getStratMeetFocusCoachStorageKey, hasStratMeetFocusLongPressElapsed, normalizeStratMeetFocusPoint, shouldCancelStratMeetFocusPress, shouldShowStratMeetFocusCoach, STRAT_MEET_FOCUS_COACH_AUTO_DISMISS_MS, STRAT_MEET_FOCUS_LONG_PRESS_MS, type FocusMarkerPress } from "../lib/strat-meet/focus-marker";
-import { buildStratMeetExportManifest, composeStratMeetSmartPng, createStratMeetDetailPage, createStratMeetPdfBlob, detectStratMeetExportRegions } from "../lib/strat-meet/export";
+import { buildStratMeetExportManifest, composeStratMeetSmartPng, createStratMeetDetailPage, createStratMeetPdfBlob, detectStratMeetExportRegions, getStratMeetExportLayerSnapshots } from "../lib/strat-meet/export";
 
 type Tool = "select" | "pan" | "pin" | "player" | "text" | "route" | "draw" | "highlighter" | "brush" | "arrow" | "shape" | "zone" | "marker" | "image" | "eraser";
 type AnnotationKind = "pin" | "player" | "text" | "route" | "draw" | "shape" | "zone" | "marker" | "image";
@@ -1451,8 +1451,12 @@ export default function StratMeet({ teamId, userId, members, canEdit, isOwner, a
       }catch(error){setStatus(error instanceof Error?"Could not prepare a generation-bound export: "+error.message:"Could not prepare a generation-bound export.");return;}
     }
     updateProgress("Detecting implemented and visible layers…",8);
-    const exportObjects=annotations.filter(item=>isStratMeetBoardObject(item)&&item.visible!==false);
-    const exportManifest=buildStratMeetExportManifest(exportObjects);
+    const registeredExportLayers=getStratMeetExportLayerSnapshots();
+    const exportObjects=[
+      ...annotations.filter(item=>isStratMeetBoardObject(item)&&item.visible!==false),
+      ...registeredExportLayers.flatMap(layer=>layer.objects.filter(item=>item.visible!==false).map(item=>({...item,layer:item.layer??layer.label}))),
+    ];
+    buildStratMeetExportManifest(exportObjects);
     updateProgress("Analyzing tactical regions…",16);
     const exportRegions=requestedLayout==="smart"?detectStratMeetExportRegions(exportObjects):[];
     const canvas = document.createElement("canvas");
@@ -1465,6 +1469,8 @@ export default function StratMeet({ teamId, userId, members, canEdit, isOwner, a
       return;
     }
     context.drawImage(source, 0, 0, canvas.width, canvas.height);
+    updateProgress("Rendering map layers…",20);
+    for(const layer of registeredExportLayers)layer.render?.(context,canvas);
     const scale = canvas.width / 1000;
     const previewStageWidth=Math.max(1,stageRef.current?.clientWidth??1000);
     const previewStageHeight=Math.max(1,stageRef.current?.clientHeight??1000);
