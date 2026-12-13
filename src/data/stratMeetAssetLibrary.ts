@@ -83,4 +83,3 @@ export const STRAT_MEET_OBJECT_MARKERS: StratMeetMarkerDefinition[] = [
   { id: "observation", label: "Observation", symbol: "O", description: "Observation point", fill: "#29364a", stroke: "#a7c5f4", sourceLabel: "Garena — official map/minimap updates", sourceUrl: "https://ff.garena.com/en/article/1385/", artwork: "squad-os-vector", category: "object" },
 ];
 
-export const STRAT_MEET_UNVERIFIED_CHARACTER_COUNT = rawCharacters.length - STRAT_MEET_VERIFIED_CHARACTERS.length;
