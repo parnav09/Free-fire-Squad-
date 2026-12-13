@@ -138,7 +138,7 @@ export function detectStratMeetExportRegions(objects:ExportObject[]):TacticalExp
     const selected=indices.map(index=>eligible[index]);
     const bounds=indices.map(index=>rawBounds[index]);
     const named=[...new Set(selected.map(item=>item.regionLabel?.trim()).filter((value):value is string=>Boolean(value)))];
-    const padding=.05;
+    const padding=.025;
     return {
       id:"",
       label:named.length===1?named[0]:"",
