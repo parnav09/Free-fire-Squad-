@@ -845,7 +845,7 @@ try {
   const png = await readFile(exportedPath);
   assert.deepEqual([...png.subarray(0, 8)], [137, 80, 78, 71, 13, 10, 26, 10]);
   assert.equal(png.readUInt32BE(16), 4096, "PNG export must retain the full original map width.");
-  assert.equal(png.readUInt32BE(20), 4096, "PNG export must retain the full original map height.");
+  assert.ok(png.readUInt32BE(20) >= 4096, "Complete-image Smart layout must retain the full original map height while allowing additional tactical detail panels.");
 
   await desktop.reload({ waitUntil: "networkidle" });
   await desktop.locator(".strat-mode-full").click();
