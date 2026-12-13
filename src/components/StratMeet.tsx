@@ -11,7 +11,7 @@ import { recordStratMeetMetric } from "../lib/strat-meet/performance";
 import { getStratMeetParticipantHueMap } from "../lib/strat-meet/ephemeral";
 import { classifyStratMeetPointerInput, createStratMeetFrameCoalescer, createStratMeetPinchBaseline, getStratMeetWheelZoomFactor, normalizeStratMeetWheelDelta, shouldPublishStratMeetCursor } from "../lib/strat-meet/camera-gestures";
 import { canStartStratMeetFocusMarker, getStratMeetFocusCoachStorageKey, hasStratMeetFocusLongPressElapsed, normalizeStratMeetFocusPoint, shouldCancelStratMeetFocusPress, shouldShowStratMeetFocusCoach, STRAT_MEET_FOCUS_COACH_AUTO_DISMISS_MS, STRAT_MEET_FOCUS_LONG_PRESS_MS, type FocusMarkerPress } from "../lib/strat-meet/focus-marker";
-import { buildStratMeetExportManifest, composeStratMeetSmartPng, createStratMeetDetailPage, createStratMeetOverviewPage, createStratMeetPdfBlob, createStratMeetPngPagesZip, cropStratMeetCanvasToViewport, createStratMeetBuiltinExportLayerAdapters, detectStratMeetExportRegions, getStratMeetExportViewport, inspectStratMeetExportLayers, validateStratMeetExportSnapshot, validateStratMeetRenderedPage, splitStratMeetExportRegion, combineStratMeetExportRegions, canCombineStratMeetExportRegions, createStratMeetExportDetailViews, attachCrossRegionTacticalContext, type TacticalExportRegion } from "../lib/strat-meet/export";
+import { buildStratMeetExportManifest, composeStratMeetSmartPng, createStratMeetCanvasRecorder, createStratMeetDetailPageFromCommands, createStratMeetDetailPage, createStratMeetOverviewPage, createStratMeetPdfBlob, createStratMeetPngPagesZip, cropStratMeetCanvasToViewport, createStratMeetBuiltinExportLayerAdapters, detectStratMeetExportRegions, getStratMeetExportViewport, inspectStratMeetExportLayers, validateStratMeetExportSnapshot, validateStratMeetRenderedPage, splitStratMeetExportRegion, combineStratMeetExportRegions, canCombineStratMeetExportRegions, createStratMeetExportDetailViews, attachCrossRegionTacticalContext, type TacticalExportRegion } from "../lib/strat-meet/export";
 
 type Tool = "select" | "pan" | "pin" | "player" | "text" | "route" | "draw" | "highlighter" | "brush" | "arrow" | "shape" | "zone" | "marker" | "image" | "eraser";
 type AnnotationKind = "pin" | "player" | "text" | "route" | "draw" | "shape" | "zone" | "marker" | "image";
@@ -1608,12 +1608,14 @@ export default function StratMeet({ teamId, userId, members, canEdit, isOwner, a
     const exportScale = useCompressed?Math.min(1,1024/Math.max(source.naturalWidth,source.naturalHeight)):Math.max(1,2048/Math.max(source.naturalWidth,source.naturalHeight));
     canvas.width = Math.round(source.naturalWidth * exportScale);
     canvas.height = Math.round(source.naturalHeight * exportScale);
-    const context = canvas.getContext("2d");
-    if (!context) {
+    const rawContext = canvas.getContext("2d");
+    if (!rawContext) {
       setStatus("Tactical export rendering is not available in this browser.");
       updateProgress("Canvas rendering is unavailable",0,"error");
       return;
     }
+    const exportDrawingRecorder=createStratMeetCanvasRecorder(rawContext);
+    const context=exportDrawingRecorder.context;
     updateProgress("Rendering map features…",20);
     for(const [layerIndex,layer] of registeredExportLayers.entries()){
       assertExportActive();
@@ -1851,11 +1853,14 @@ export default function StratMeet({ teamId, userId, members, canEdit, isOwner, a
     if(requestedLayout==="smart"&&exportRegions.length){
       updateProgress("Composing regional detail views…",60);
       for(let index=0;index<exportRegions.length;index++){
-        detailPages.push(createStratMeetDetailPage(canvas,exportRegions[index],map.name,index+2));
+        detailPages.push(createStratMeetDetailPageFromCommands(canvas,exportDrawingRecorder.commands,exportRegions[index],map.name,index+2));
         assertExportActive();
         await new Promise<void>(resolve=>{if(typeof requestAnimationFrame==="function")requestAnimationFrame(()=>resolve());else setTimeout(resolve,0);});
         updateProgress("Composing regional detail views…",60+Math.round(18*((index+1)/exportRegions.length)));
       }
+      // The detail pages now own their rendered pixels; release recorded image
+      // and path references before file encoding to keep mobile memory bounded.
+      exportDrawingRecorder.commands.length=0;
     }else{
       updateProgress("Composing export layout…",78);
     }
