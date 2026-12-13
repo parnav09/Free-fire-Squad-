@@ -83,7 +83,7 @@ test("multi-page PDF writer emits a valid indexed document and reports real page
     const header=await pdf.slice(0,8).text();
     assert.ok(header.startsWith("%PDF-1.4"));
     const source=await pdf.text();
-    assert.match(source,/\\/Count 2/);
+    assert.ok(source.includes("/Count 2"));
     assert.match(source,/startxref/);
     assert.match(source,/%%EOF/);
     assert.deepEqual(progress,[[1,2],[2,2]]);
