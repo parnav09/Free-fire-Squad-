@@ -15,6 +15,7 @@ on:
       - 'scripts/verify-strat-meet-phase-two.mjs'
       - 'scripts/verify-strat-meet-section-five.mjs'
       - 'scripts/verify-strat-meet-section-six.mjs'
+      - 'scripts/verify-strat-meet-export.mjs'
       - 'scripts/verify-strat-meet-cross-browser.mjs'
       - 'scripts/verify-strat-meet-advanced-tools.mjs'
       - 'scripts/verify-strat-meet-advanced-engine.mjs'
@@ -110,6 +111,8 @@ jobs:
         run: npm run typecheck
       - name: Section 9 advanced tactical engine regressions
         run: npm run test:strat-meet-advanced-engine
+      - name: Section 8 adaptive tactical export regressions
+        run: npm run test:strat-meet-export
       - name: Section 9 UI, selection, route, eraser, polygon, layer, legend and image contracts
         run: npm run test:strat-meet-advanced
       - name: Durable operations, deterministic replay and collaborative history contracts
