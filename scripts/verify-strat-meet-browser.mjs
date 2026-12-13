@@ -68,6 +68,8 @@ try {
         stageStyle:stage?.getAttribute("style")??null,
         stageCameraZoom:stage?.getAttribute("data-camera-zoom")??null,
         toolbarCameraZoom:stage?.closest(".strat-map-viewport")?.parentElement?.querySelector(".strat-canvas-toolbar")?.getAttribute("data-camera-zoom")??null,
+        layoutEffectZoom:stage?.getAttribute("data-layout-effect-zoom")??null,
+        layoutEffectTransform:stage?.getAttribute("data-layout-effect-transform")??null,
         computedTransform:stage?getComputedStyle(stage).transform:null,
         computedScale:matrix?.a??null,
         zoomLabel:label?.textContent??null,
