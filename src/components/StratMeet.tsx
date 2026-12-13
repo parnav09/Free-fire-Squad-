@@ -302,7 +302,12 @@ export default function StratMeet({ teamId, userId, members, canEdit, isOwner, a
   const [exportLayout,setExportLayout]=useState<"smart"|"overview">("smart");
   const [exportCompressed,setExportCompressed]=useState(false);
   const [exportProgress,setExportProgress]=useState<{percent:number;stage:string;status:"processing"|"complete"|"error"}|null>(null);
+  const [exportPreviewOpen,setExportPreviewOpen]=useState(false);
+  const [exportPreviewPages,setExportPreviewPages]=useState<string[]>([]);
+  const [exportPreviewIndex,setExportPreviewIndex]=useState(0);
+  const [exportIntent,setExportIntent]=useState<"export"|"preview">("export");
   const exportBusyRef=useRef(false);
+  useEffect(()=>()=>exportPreviewPages.forEach(url=>URL.revokeObjectURL(url)),[exportPreviewPages]);
   const clearSharedBoardRef=useRef<((action:ExportLifecycleAction)=>Promise<{generation:number;sequence:number}|void>)|null>(null);
   const registerClearSharedBoard=useCallback((clear:((action:ExportLifecycleAction)=>Promise<{generation:number;sequence:number}|void>)|null)=>{clearSharedBoardRef.current=clear;},[]);
   const [contextMenu,setContextMenu]=useState<{left:number;top:number;mapX:number;mapY:number;targetId:string|null}|null>(null);
@@ -1425,7 +1430,7 @@ export default function StratMeet({ teamId, userId, members, canEdit, isOwner, a
     setContextMenu(null);
   },[tool,map?.id,screen,canEditCanvas,liveSessionId,cancelPointerGestures]);
 
-  const runTacticalExport = useCallback(async (preferCompressed=exportCompressed,requestedFormat: "pdf"|"png"=exportFormat,requestedLayout: "smart"|"overview"=exportLayout) => {
+  const runTacticalExport = useCallback(async (preferCompressed=exportCompressed,requestedFormat: "pdf"|"png"=exportFormat,requestedLayout: "smart"|"overview"=exportLayout,previewOnly=false) => {
     if (!map || exportBusyRef.current) return;
     exportBusyRef.current=true;
     let lastProgress=0;
@@ -1435,7 +1440,9 @@ export default function StratMeet({ teamId, userId, members, canEdit, isOwner, a
       setExportProgress({stage,percent:bounded,status});
     };
     updateProgress("Preparing map layers…",0);
+    setExportIntent(previewOnly?"preview":"export");
     const useCompressed=requestedFormat==="png"&&preferCompressed;
+    let previewUrls:string[]=[];
     try {
     const source = imageRef.current;
     if (!source?.complete || !source.naturalWidth || !source.naturalHeight) {
@@ -1445,11 +1452,13 @@ export default function StratMeet({ teamId, userId, members, canEdit, isOwner, a
     }
     // Capture the authoritative board generation before rendering. Any edit or
     // Clear that races this export makes its later save confirmation stale.
-    if(pendingExport&&clearSharedBoardRef.current){try{await clearSharedBoardRef.current({type:"cancel-export",exportId:pendingExport.id});}catch{}}
-    setPendingExport(null);setExportSaveConfirmed(false);
+    if(!previewOnly){
+      if(pendingExport&&clearSharedBoardRef.current){try{await clearSharedBoardRef.current({type:"cancel-export",exportId:pendingExport.id});}catch{}}
+      setPendingExport(null);setExportSaveConfirmed(false);
+    }
     const exportId=crypto.randomUUID();
     let registeredExport:{generation:number;sequence:number}|undefined;
-    if(liveMeetingActive&&isOwner&&clearSharedBoardRef.current){
+    if(!previewOnly&&liveMeetingActive&&isOwner&&clearSharedBoardRef.current){
       try{
         const registration=await clearSharedBoardRef.current({type:"register",exportId});
         if(!registration||!Number.isSafeInteger(registration.generation)||!Number.isSafeInteger(registration.sequence)){setStatus("Could not bind this export to the current board state.");updateProgress("Export could not be prepared",0,"error");return;}
