@@ -86,7 +86,18 @@ const getStratMeetMapLayoutCenter=(viewport:HTMLElement,stage:HTMLElement)=>{
   // differs from 1, which makes cursor-anchored wheel zoom drift.
   const style=getComputedStyle(stage);
   const matrix=new DOMMatrixReadOnly(style.transform);
-  const [originX,originY]=style.transformOrigin.split(/\s+/).map(value=>Number.parseFloat(value)||0);
+  const [originXRaw="50%",originYRaw="50%"]=style.transformOrigin.trim().split(/\s+/);
+  const resolveOrigin=(raw:string,extent:number)=>{
+    const value=raw.toLowerCase();
+    if(value==="left"||value==="top")return 0;
+    if(value==="right"||value==="bottom")return extent;
+    if(value==="center")return extent/2;
+    const parsed=Number.parseFloat(value);
+    if(!Number.isFinite(parsed))return extent/2;
+    return value.endsWith("%")?extent*parsed/100:parsed;
+  };
+  const originX=resolveOrigin(originXRaw,stage.offsetWidth||bounds.width);
+  const originY=resolveOrigin(originYRaw,stage.offsetHeight||bounds.height);
   const offsetX=matrix.e-originX*(1-matrix.a);
   const offsetY=matrix.f-originY*(1-matrix.d);
   return {x:bounds.left+bounds.width/2-offsetX,y:bounds.top+bounds.height/2-offsetY};
