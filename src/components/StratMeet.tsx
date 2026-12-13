@@ -1891,7 +1891,7 @@ export default function StratMeet({ teamId, userId, members, canEdit, isOwner, a
         </div>
         <div className="strat-workstation-actions">
           <span className="strat-save-state"><i/>{liveMeetingActive?"Live board":"Cloud + offline autosave"}</span>
-          {!isArchivedPreview && canEditCanvas && (!liveMeetingActive||isOwner) && <button className="strat-clear-button" type="button" onClick={() => {if(liveMeetingActive&&isOwner&&!pendingExport){void exportPng();return;}setClearConfirmOpen(true);}}>{liveMeetingActive?"Clear Board":"Clear Map"}</button>}
+          {!isArchivedPreview && canEditCanvas && (!liveMeetingActive||isOwner) && <button className="strat-clear-button" type="button" onClick={() => {if(liveMeetingActive&&isOwner&&(!pendingExport||!pendingExport.handoffCompleted)){void exportPng();return;}setClearConfirmOpen(true);}}>{liveMeetingActive?"Clear Board":"Clear Map"}</button>}
           {!liveMeetingActive || canEditLiveBoard ? <button className="strat-export-button" type="button" onClick={() => void exportPng()}><span className="strat-icon-export" aria-hidden="true" />Export PNG</button> : null}
         </div>
       </header>
