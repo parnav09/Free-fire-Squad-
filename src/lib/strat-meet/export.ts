@@ -171,7 +171,7 @@ export function createStratMeetDetailPage(overview:HTMLCanvasElement,region:Tact
 
 export function composeStratMeetSmartPng(overview:HTMLCanvasElement,detailPages:HTMLCanvasElement[],targetWidth=Math.max(2048,overview.width),regions:TacticalExportRegion[]=[]):HTMLCanvasElement {
   const width=Math.max(1,Math.floor(targetWidth));
-  const overviewHeight=Math.max(1,Math.round(overview.height*(width/overview.width)));
+  const overviewHeight=Math.max(1,Math.round(overview.height*(width/overview.width))),scale=width/2048;
   const gap=32,header=132,overviewGap=48,cardWidth=Math.floor((width-144-gap)/2),cardHeight=Math.round(cardWidth*.70);
   const rows=Math.ceil(detailPages.length/2);
   const height=header+overviewHeight+overviewGap+(detailPages.length?rows*(cardHeight+gap)+48:48);
