@@ -188,28 +188,32 @@ test("desktop cursor uses stable normalized map coordinates across transformed v
   assert.doesNotMatch(boardCursorCoordinates, /lastCursorPublishRef/);
 });
 
-test("desktop cursor broadcasts coalesce to the latest point at a bounded 20Hz rate", async () => {
+test("desktop cursor broadcasts coalesce at adaptive bounded network rates", async () => {
   const live = await read("../src/components/StratMeetLiveControls.tsx");
   const ephemeral = await read("../src/lib/strat-meet/ephemeral.ts");
   const metrics = await read("../src/lib/strat-meet/performance.ts");
+  const adaptive = await read("../src/lib/strat-meet/adaptive-rate.ts");
   assert.match(live, /createStratMeetEphemeralCoalescer/);
-  assert.match(live, /cursorCoalescerRef\.current\?\.push\(draft,getEphemeralPublishIntervalMs\(\)\)/);
-  assert.match(live, /getEphemeralPublishIntervalMs/);
-  assert.match(live, /network\?\.saveData===true/);
-  assert.match(live, /return constrained\?100:50/);
+  assert.match(live, /cursorCoalescerRef\\.current\\?\\.push\\(draft,adaptiveRateRef\\.current\\?\\.snapshot\\(\\)\\.intervalMs\\?\\?50\\)/);
+  assert.match(live, /lastObjectPreviewPublishRef\\.current<\\(adaptiveRateRef\\.current\\?\\.snapshot\\(\\)\\.intervalMs\\?\\?50\\)/);
+  assert.match(live, /getEphemeralNetworkHints/);
+  assert.match(live, /sendLatencyMs/);
+  assert.match(adaptive, /target=offline\\?250:constrained\\?180:degraded\\?120:50/);
+  assert.match(adaptive, /this\\.hints\\.saveData===true/);
+  assert.match(adaptive, /healthySamples>=4/);
+  assert.match(adaptive, /clamp\\(Math\\.round\\(this\\.interval\\),40,250\\)/);
   assert.match(live, /cursor_broadcasts_coalesced/);
-  assert.match(live, /draft\.event_type!==\"cursor\"&&draft\.event_type!==\"object-preview\"/);
+  assert.match(live, /draft\\.event_type!==\\"cursor\\"&&draft\\.event_type!==\\"object-preview\\"/);
   assert.match(live, /object_preview_broadcasts_coalesced/);
   assert.match(live, /cursor_broadcasts_sent/);
-  assert.match(live, /sendEphemeralRef\.current\(draft\)/);
+  assert.match(live, /sendEphemeralRef\\.current\\(draft\\)/);
   assert.match(ephemeral, /export function createStratMeetEphemeralCoalescer/);
-  assert.match(ephemeral, /pending=value;onCoalesced\?\.\(value\)/);
+  assert.match(ephemeral, /pending=value;onCoalesced\\?\\.\\(value\\)/);
   assert.match(ephemeral, /lastSentAt=-Infinity/);
   assert.match(metrics, /cursor_receive_to_paint_ms/);
   assert.match(metrics, /cursor_sender_to_remote_ms/);
   assert.match(metrics, /cursor_stale_events_dropped/);
 });
-
 test("desktop cursor lifecycle clears every pointer and attention event on disconnect, departure, revoke, session change and expiry", async () => {
   const live = await read("../src/components/StratMeetLiveControls.tsx");
   const ephemeral = await read("../src/lib/strat-meet/ephemeral.ts");
