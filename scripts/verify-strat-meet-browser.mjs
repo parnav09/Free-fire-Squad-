@@ -106,6 +106,10 @@ try {
   await desktop.waitForFunction((previous)=>Array.from(document.querySelectorAll(".strat-map-viewport .strat-map-stage")).find(node=>node.getClientRects().length>0)??null?.getAttribute("style")!==previous,beforeTrackpadPan);
   const afterTrackpadPan=await desktop.locator(".strat-map-viewport:visible .strat-map-stage").first().getAttribute("style");
   assert.notEqual(afterTrackpadPan,beforeTrackpadPan,"Real wheel/trackpad input must translate the enlarged map.");
+  const beforeFitGeometry=await desktop.locator(".strat-map-viewport:visible .strat-map-stage").first().evaluate(node=>{
+    const rect=node.getBoundingClientRect(),viewport=node.parentElement,view=viewport.getBoundingClientRect(),matrix=new DOMMatrixReadOnly(getComputedStyle(node).transform);
+    return {rect:{left:rect.left,top:rect.top,width:rect.width,height:rect.height},matrix:{a:matrix.a,d:matrix.d,e:matrix.e,f:matrix.f},origin:getComputedStyle(node).transformOrigin,layout:{left:node.offsetLeft,top:node.offsetTop,width:node.offsetWidth,height:node.offsetHeight},viewport:{left:view.left,top:view.top,width:viewport.clientWidth,height:viewport.clientHeight}};
+  });
   await desktop.locator(".strat-canvas-toolbar button").filter({ hasText: "Fit" }).click();
   const fitWheelStage=desktop.locator(".strat-map-viewport:visible .strat-map-stage").first();
   const fitWheelStyle=await fitWheelStage.getAttribute("style");
@@ -117,7 +121,7 @@ try {
     const rect=node.getBoundingClientRect(),viewport=node.parentElement,view=viewport.getBoundingClientRect(),matrix=new DOMMatrixReadOnly(getComputedStyle(node).transform),parent=node.offsetParent;
     return {fitCenter:{x:rect.left+rect.width/2-(view.left+viewport.clientLeft+viewport.clientWidth/2),y:rect.top+rect.height/2-(view.top+viewport.clientTop+viewport.clientHeight/2)},offset:{x:matrix.e,y:matrix.f},layout:{left:node.offsetLeft,top:node.offsetTop,width:node.offsetWidth,height:node.offsetHeight},offsetParent:parent?.className,viewport:{left:view.left,top:view.top,clientLeft:viewport.clientLeft,clientTop:viewport.clientTop,width:viewport.clientWidth,height:viewport.clientHeight}};
   });
-  assert.ok(Math.abs(fitCenter.x)<1&&Math.abs(fitCenter.y)<1,"Fit must center the actual map stage inside its viewport. "+JSON.stringify(fitGeometry));
+  assert.ok(Math.abs(fitCenter.x)<1&&Math.abs(fitCenter.y)<1,"Fit must center the actual map stage inside its viewport. "+JSON.stringify({beforeFitGeometry,fitGeometry}));
   const fitWheelPrevented=await desktop.evaluate(({x,y})=>{
     const target=document.querySelector(".strat-map-viewport");
     const event=new WheelEvent("wheel",{deltaY:-360,bubbles:true,cancelable:true,clientX:x,clientY:y});
