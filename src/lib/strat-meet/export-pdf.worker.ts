@@ -27,28 +27,28 @@ function buildPdf(images: EncodedPage[]): Blob {
     const x = (box.width - drawWidth) / 2, y = (box.height - drawHeight) / 2;
     const stream = ascii("q " + drawWidth.toFixed(3) + " 0 0 " + drawHeight.toFixed(3) + " " + x.toFixed(3) + " " + y.toFixed(3) + " cm /Im0 Do Q");
     objects[pageId] = [ascii("<< /Type /Page /Parent 2 0 R /MediaBox [0 0 " + box.width + " " + box.height + "] /Resources << /XObject << /Im0 " + imageId + " 0 R >> >> /Contents " + contentId + " 0 R >>")];
-    objects[contentId] = [ascii("<< /Length " + stream.byteLength + " >>\\nstream\\n"), stream, ascii("\\nendstream")];
+    objects[contentId] = [ascii("<< /Length " + stream.byteLength + " >>\nstream\n"), stream, ascii("\nendstream")];
     objects[imageId] = [
-      ascii("<< /Type /XObject /Subtype /Image /Width " + page.width + " /Height " + page.height + " /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /DCTDecode /Length " + page.bytes.byteLength + " >>\\nstream\\n"),
+      ascii("<< /Type /XObject /Subtype /Image /Width " + page.width + " /Height " + page.height + " /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /DCTDecode /Length " + page.bytes.byteLength + " >>\nstream\n"),
       page.bytes,
-      ascii("\\nendstream")
+      ascii("\nendstream")
     ];
   });
 
-  const header = ascii("%PDF-1.4\\n%âãÏÓ\\n");
+  const header = ascii("%PDF-1.4\n%âãÏÓ\n");
   const parts: BlobPart[] = [header];
   const offsets: number[] = [0];
   let byteOffset = header.byteLength;
   for (let id = 1; id < objects.length; id++) {
     offsets[id] = byteOffset;
-    const prefix = ascii(id + " 0 obj\\n"), suffix = ascii("\\nendobj\\n");
+    const prefix = ascii(id + " 0 obj\n"), suffix = ascii("\nendobj\n");
     parts.push(prefix, ...objects[id], suffix);
     byteOffset += prefix.byteLength + objects[id].reduce((sum, part) => sum + part.byteLength, 0) + suffix.byteLength;
   }
   const xrefOffset = byteOffset;
-  let xref = "xref\\n0 " + objects.length + "\\n0000000000 65535 f \\n";
-  for (let id = 1; id < objects.length; id++) xref += String(offsets[id]).padStart(10, "0") + " 00000 n \\n";
-  parts.push(ascii(xref + "trailer\\n<< /Size " + objects.length + " /Root 1 0 R >>\\nstartxref\\n" + xrefOffset + "\\n%%EOF"));
+  let xref = "xref\n0 " + objects.length + "\n0000000000 65535 f \n";
+  for (let id = 1; id < objects.length; id++) xref += String(offsets[id]).padStart(10, "0") + " 00000 n \n";
+  parts.push(ascii(xref + "trailer\n<< /Size " + objects.length + " /Root 1 0 R >>\nstartxref\n" + xrefOffset + "\n%%EOF"));
   return new Blob(parts, { type: "application/pdf" });
 }
 
