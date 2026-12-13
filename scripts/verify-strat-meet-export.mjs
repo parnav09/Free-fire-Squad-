@@ -238,7 +238,7 @@ test("cross-region context retains the same tactical object identity in intersec
   const attached=attachCrossRegionTacticalContext([route],regions);
   assert.ok(attached.every(region=>region.objectIds.includes("cross-route")));
   assert.ok(attached.every(region=>region.bounds.left<=.15&&region.bounds.right>=.85),"Every detail crop must include the complete cross-region route footprint.");
-  const issues=validateStratMeetExportSnapshot([route,...regions.flatMap(region=>region.objectIds.filter(id=>id!=="cross-route").map(id=>marker(id,.3,.5)))],attached);
+  const issues=validateStratMeetExportSnapshot([route,marker("west",.3,.5),marker("east",.7,.5)],attached);
   assert.equal(issues.some(issue=>issue.code==="region-object-footprint-clipped"),false);
 });
 
