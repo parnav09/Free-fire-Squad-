@@ -18,7 +18,7 @@ test("functional object lifecycle has durable operation, history, reload, export
   const history = await read("scripts/verify-strat-meet-operations.mjs");
   const ui = await read("src/components/StratMeet.tsx");
   const advancedTools = await read("scripts/verify-strat-meet-advanced-tools.mjs");
-  for (const token of ["copyTacticalObjects", "pasteTacticalObjects", "duplicateTacticalObjects", "reconcileHistorySnapshot"]) has(engine, new RegExp(token), token + " must remain implemented");
+  for (const token of ["copyTacticalObjects", "pasteTacticalObjects", "duplicateTacticalObjects", "reconcileHistorySnapshot", "groupObjects", "ungroupObjects", "reorderLayer", "insertPolygonVertex", "removePolygonVertex", "eraseStrokeAlongPath"]) has(engine, new RegExp(token), token + " must remain implemented");
   for (const token of ["restore", "board_generation", "object_revision"]) has(operations, new RegExp(token, "i"), token + " operation lifecycle contract is missing");
   for (const token of ["undo", "redo", "restore", "reload", "export", "clear"]) has(history + ui, new RegExp(token, "i"), token + " lifecycle acceptance coverage is missing");
   has(ui, /confirm-and-clear/, "generation-bound Owner clear confirmation must remain wired");
@@ -39,6 +39,7 @@ test("multi-client operation recovery exercises conflicts, duplicate delivery, g
   const database = await read("scripts/verify-strat-meet-operation-multiclient-db.mjs");
   for (const token of ["same-object conflict", "duplicate", "gap", "lost-ack", "revocation", "offline"]) has(browser, new RegExp(token, "i"), token + " recovery scenario is missing");
   has(database, /strat_meet/, "database-backed collaboration test must execute database operations");
+  has(database, /contextB\.setOffline\(true\)/, "Owner Clear must be exercised while a collaborator is genuinely offline");
 });
 
 test("camera and focus acceptance protects independent framing, pause/resume and monotonic previews", async () => {
@@ -78,6 +79,7 @@ test("performance acceptance distinguishes synthetic benchmark results from real
   has(synthetic, /no Supabase or network calls/, "synthetic measurements must never be represented as live network evidence");
   has(synthetic, /\[2,4,5,8\]/, "synthetic workload must cover 2, 4, 5 and larger participant counts");
   has(synthetic, /sustained drawing and drag geometry updates/, "sustained drawing and drag workload is missing");
+  has(synthetic, /eight-editor reconnect storm queue restore/, "reconnect storm recovery workload is missing");
   has(synthetic, /strat-meet-synthetic-performance-report\.json/, "synthetic performance results must be persisted for CI review");
   has(live, /STRAT_MEET_LIVE_COLLABORATION_LOAD/, "live collaboration report generator must remain available");
   has(live, /operation_broadcast/, "live report must measure operation fan-out");
