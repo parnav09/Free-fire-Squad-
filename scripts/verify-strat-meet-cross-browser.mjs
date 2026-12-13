@@ -498,6 +498,15 @@ for (const [name, engine] of engines) {
     assert.equal(await camera(),lifecycleAfter,name+": changing tools must invalidate the old pan sequence.");
     await page.locator('.strat-tool-rail button[title="Select and move"]').click();
 
+    // Reset to a centered enlarged camera so earlier lifecycle gestures cannot
+    // leave this regression at a pan boundary. The post-keyup pointer move must
+    // have real remaining travel on every axis it exercises.
+    await fit.click();
+    await zoomIn.click();
+    await zoomIn.click();
+    await zoomIn.click();
+    await page.evaluate(()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve))));
+
     // Space keyup does not reinterpret or prematurely terminate the active drag.
     await page.evaluate(()=>{
       const stage=Array.from(document.querySelectorAll(".strat-map-viewport .strat-map-stage")).find(node=>node.getClientRects().length>0);
@@ -520,7 +529,11 @@ for (const [name, engine] of engines) {
     });
     const spacePanDelta=await panDirection(18,12);
     const spacePanSignX=Math.sign(spacePanDelta.x),spacePanSignY=Math.sign(spacePanDelta.y);
-    if(!spacePanSignX&&!spacePanSignY)throw new Error(name+": Space-pan regression needs at least one legal camera axis.");
+    const remainingX=spacePanDelta.x<0?spacePanDelta.currentX-spacePanDelta.minX:spacePanDelta.maxX-spacePanDelta.currentX;
+    const remainingY=spacePanDelta.y<0?spacePanDelta.currentY-spacePanDelta.minY:spacePanDelta.maxY-spacePanDelta.currentY;
+    if((!spacePanSignX&&!spacePanSignY)||(spacePanSignX&&remainingX<36)||(spacePanSignY&&remainingY<26)){
+      throw new Error(name+": Space-pan regression requires at least 36px horizontal and 26px vertical travel after centering. "+JSON.stringify(spacePanDelta));
+    }
     await page.keyboard.down("Space");
     await page.mouse.move(lifecyclePoint.x,lifecyclePoint.y);
     await page.mouse.down();
