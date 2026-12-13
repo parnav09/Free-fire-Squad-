@@ -1,7 +1,7 @@
 export type ExportPoint = { x:number; y:number };
 export type ExportObject = {
   id:string; kind:string; x:number; y:number; label?:string; layer?:string; groupId?:string; regionLabel?:string;
-  points?:ExportPoint[]; width?:number; size?:number; imageWidth?:number; imageHeight?:number; visible?:boolean; rotation?:number;
+  points?:ExportPoint[]; width?:number; size?:number; fontSize?:number; imageWidth?:number; imageHeight?:number; visible?:boolean; rotation?:number;
 };
 export type ExportBounds = { left:number; top:number; right:number; bottom:number };
 export type TacticalExportRegion = { id:string; label:string; objectIds:string[]; bounds:ExportBounds };
@@ -182,7 +182,7 @@ export function createStratMeetDetailPage(overview:HTMLCanvasElement,region:Tact
   const sourceW=Math.max(1,Math.min(overview.width-sourceX,Math.ceil((region.bounds.right-region.bounds.left)*overview.width)));
   const sourceH=Math.max(1,Math.min(overview.height-sourceY,Math.ceil((region.bounds.bottom-region.bounds.top)*overview.height)));
   const aspect=sourceW/sourceH;
-  const pageWidth=1800,headerHeight=116,frame={x:40,y:132,width:1320,height:Math.max(620,Math.min(1320,1320/aspect))};
+  const pageWidth=1800,frame={x:40,y:132,width:1320,height:Math.max(620,Math.min(1320,1320/aspect))};
   const page=document.createElement("canvas");
   page.width=pageWidth;page.height=Math.ceil(frame.y+frame.height+40);
   const context=page.getContext("2d");
@@ -213,10 +213,9 @@ export function createStratMeetDetailPage(overview:HTMLCanvasElement,region:Tact
   return page;
 }
 
-export function composeStratMeetSmartPng(overview:HTMLCanvasElement,detailPages:HTMLCanvasElement[],targetWidth=Math.max(2048,overview.width),regions:TacticalExportRegion[]=[],mapName=""):HTMLCanvasElement {
+export function composeStratMeetSmartPng(overview:HTMLCanvasElement,detailPages:HTMLCanvasElement[],targetWidth=Math.max(2048,overview.width),_regions:TacticalExportRegion[]=[],mapName=""):HTMLCanvasElement {
   const width=Math.max(1,Math.floor(targetWidth));
   const overviewHeight=Math.max(1,Math.round(overview.height*(width/overview.width)));
-  const pageWidths=detailPages.map(page=>width);
   const detailHeights=detailPages.map(page=>Math.max(1,Math.round(page.height*(width/page.width))));
   const header=124,gap=44;
   const height=header+overviewHeight+(detailPages.length?gap+detailHeights.reduce((sum,value)=>sum+value+gap,0):gap);
@@ -331,7 +330,7 @@ export async function createStratMeetPngPagesZip(pages:HTMLCanvasElement[],onPag
     write32(view,0,0x04034b50);write16(view,4,20);write16(view,6,0);write16(view,8,0);
     write32(view,14,file.crc);write32(view,18,file.bytes.length);write32(view,22,file.bytes.length);
     write16(view,26,name.length);write16(view,28,0);header.set(name,30);
-    parts.push(header,file.bytes);
+    parts.push(header.buffer as ArrayBuffer,file.bytes.buffer as ArrayBuffer);
     const directory=new Uint8Array(46+name.length),directoryView=new DataView(directory.buffer);
     write32(directoryView,0,0x02014b50);write16(directoryView,4,20);write16(directoryView,6,20);
     write16(directoryView,8,0);write16(directoryView,10,0);write32(directoryView,16,file.crc);
@@ -347,7 +346,7 @@ export async function createStratMeetPngPagesZip(pages:HTMLCanvasElement[],onPag
   write32(endView,0,0x06054b50);write16(endView,4,0);write16(endView,6,0);
   write16(endView,8,files.length);write16(endView,10,files.length);
   write32(endView,12,centralSize);write32(endView,16,centralOffset);write16(endView,20,0);
-  parts.push(end);
+  parts.push(end.buffer as ArrayBuffer);
   return new Blob(parts,{type:"application/zip"});
 }
 
