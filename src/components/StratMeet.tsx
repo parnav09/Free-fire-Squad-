@@ -1786,7 +1786,7 @@ export default function StratMeet({ teamId, userId, members, canEdit, isOwner, a
     try{
       await clearSharedBoardRef.current({type:"cancel-export",exportId:pendingExport.id});
       setPendingExport(null);setExportSaveConfirmed(false);setClearConfirmOpen(false);
-      setStatus("PNG export handoff cancelled. The shared board is unchanged.");
+      setStatus("Export handoff cancelled. The shared board is unchanged.");
     }catch(error){setStatus(error instanceof Error?error.message:"The export handoff could not be cancelled.");}
   };
 
@@ -1806,7 +1806,7 @@ export default function StratMeet({ teamId, userId, members, canEdit, isOwner, a
     if (!canEditCanvas) return;
     if(liveMeetingActive){
       if(!isOwner||!clearSharedBoardRef.current){setStatus("Only the Team Owner can clear the shared board.");return;}
-      if(!pendingExport||!pendingExport.handoffCompleted||!exportSaveConfirmed){setStatus("Complete the PNG export handoff and confirm that you saved it before clearing.");return;}
+      if(!pendingExport||!pendingExport.handoffCompleted||!exportSaveConfirmed){setStatus("Complete the export handoff and confirm that you saved it before clearing.");return;}
       if(clearBusyRef.current)return;
       clearBusyRef.current=true;setClearBusy(true);
       try{await clearSharedBoardRef.current({type:"confirm-and-clear",exportId:pendingExport.id,expectedGeneration:pendingExport.generation,expectedOperationSequence:pendingExport.sequence});setSelectedId(null);setSelectedIds([]);setClearConfirmOpen(false);setPendingExport(null);setExportSaveConfirmed(false);}
@@ -2564,7 +2564,7 @@ export default function StratMeet({ teamId, userId, members, canEdit, isOwner, a
           {tool==="eraser"&&<div className="strat-eraser-mode"><label>Erase mode<select aria-label="Erase mode" value={eraserMode} onChange={event=>setEraserMode(event.target.value as "stroke"|"lasso")}><option value="stroke">Partial stroke</option><option value="lasso">Lasso erase</option></select></label><small>{eraserMode==="stroke"?"Erase only the stroke segments under your path.":"Draw a closed loop to remove intersecting drawing strokes only."}</small></div>}
           <div className="strat-legend-manager">
             <strong>TACTICAL LEGEND</strong>
-            <p>Shared symbols shown on the board and included in PNG exports when enabled.</p>
+            <p>Shared symbols shown on the board and included in tactical exports when enabled.</p>
             {legendItems.map((item,index)=><div className="strat-legend-row" key={item.id}>
               <label>Label<input aria-label={"Legend label "+item.label} disabled={!canEditCanvas} value={item.label} maxLength={40} onChange={event=>updateLegendItems(items=>items.map(row=>row.id===item.id?{...row,label:event.target.value}:row))}/></label>
               <label>Color<input aria-label={"Legend color "+item.label} disabled={!canEditCanvas} type="color" value={item.color} onChange={event=>updateLegendItems(items=>items.map(row=>row.id===item.id?{...row,color:event.target.value}:row))}/></label>
