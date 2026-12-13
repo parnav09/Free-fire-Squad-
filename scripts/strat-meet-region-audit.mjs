@@ -1,3 +1,4 @@
+import { writeFile } from "node:fs/promises";
 const required=["SUPABASE_ACCESS_TOKEN","SUPABASE_PROJECT_REF","VERCEL_TOKEN","VERCEL_PROJECT_ID"];
 const missing=required.filter(key=>!process.env[key]);
 if(missing.length){console.log(JSON.stringify({status:"SKIPPED",reason:"Management API credentials are not configured",missing}));process.exit(0);}
@@ -32,5 +33,6 @@ const report={
  region_mapping:"Known Vercel region codes only; configured deployment/project regions are not proof of runtime placement or measured user-to-function RTT.",
  measured_at:new Date().toISOString()
 };
+await writeFile(process.env.STRAT_MEET_REGION_REPORT_PATH??"strat-meet-region-audit-report.json",JSON.stringify(report,null,2)+"\n");
 console.log("STRAT_MEET_REGION_AUDIT "+JSON.stringify(report));
 if(report.status==="REVIEW_REQUIRED")process.exitCode=2;
