@@ -1507,7 +1507,6 @@ export default function StratMeet({ teamId, userId, members, canEdit, isOwner, a
     setExportIntent(previewOnly?"preview":"export");
     if(previewOnly)setExportStudioNotice(null);
     const useCompressed=requestedFormat==="png"&&preferCompressed;
-    let previewUrls:string[]=[];
     try {
     const source = imageRef.current;
     if (!source?.complete || !source.naturalWidth || !source.naturalHeight) {
@@ -1762,18 +1761,18 @@ export default function StratMeet({ teamId, userId, members, canEdit, isOwner, a
     const pdfPages=requestedFormat==="pdf"?(requestedLayout==="smart"?[overviewPage,...detailPages]:[overviewPage]):[canvas];
     if(previewOnly){
       const previewCanvases=requestedFormat==="pdf"?pdfPages:[smartPng];
-      for(let index=0;index<previewCanvases.length;index++){
-        updateProgress("Preparing preview…",80+Math.round(18*((index+1)/previewCanvases.length)));
-        const previewBlob=await new Promise<Blob|null>((resolve,reject)=>{try{previewCanvases[index].toBlob(resolve,"image/png");}catch(error){reject(error);}});
-        if(!previewBlob||previewBlob.size<=0||previewBlob.type!=="image/png")throw new Error("The export preview could not be prepared.");
-        const bitmap=await createImageBitmap(previewBlob);
-        const valid=bitmap.width===previewCanvases[index].width&&bitmap.height===previewCanvases[index].height;
-        bitmap.close();
-        if(!valid)throw new Error("The export preview failed image validation.");
-        previewUrls.push(URL.createObjectURL(previewBlob));
-      }
+      updateProgress("Preparing preview…",96);
+      const firstPage=previewCanvases[0];
+      const previewBlob=await new Promise<Blob|null>((resolve,reject)=>{try{firstPage.toBlob(resolve,"image/png");}catch(error){reject(error);}});
+      if(!previewBlob||previewBlob.size<=0||previewBlob.type!=="image/png")throw new Error("The export preview could not be prepared.");
+      const bitmap=await createImageBitmap(previewBlob);
+      const valid=bitmap.width===firstPage.width&&bitmap.height===firstPage.height;bitmap.close();
+      if(!valid)throw new Error("The export preview failed image validation.");
+      const nextPreviewUrl=URL.createObjectURL(previewBlob);
+      if(exportPreviewUrlRef.current)URL.revokeObjectURL(exportPreviewUrlRef.current);
+      exportPreviewUrlRef.current=nextPreviewUrl;
       setExportPreviewSnapshotKey(JSON.stringify({mapId:map.id,objects:exportObjects,legend:exportLegend,format:requestedFormat,layout:requestedLayout,compressed:useCompressed}));
-      setExportPreviewPages(previewUrls);previewUrls=[];
+      setExportPreviewCanvases(previewCanvases);setExportPreviewUrl(nextPreviewUrl);
       setExportPreviewIndex(0);setExportPreviewOpen(true);setExportStudioOpen(false);setExportProgress(null);
       setStatus("Tactical export preview is ready.");
       return;
@@ -1823,7 +1822,6 @@ export default function StratMeet({ teamId, userId, members, canEdit, isOwner, a
     setStatus(outputFilename+" download handoff started. Check Downloads; Gallery saving is not confirmed.");
     updateProgress("Export complete",100,"complete");
   } catch(error) {
-    previewUrls.forEach(url=>URL.revokeObjectURL(url));
     const message=error instanceof Error?error.message:"Export could not be completed.";
     setStatus(message+" Your shared board remains unchanged. Retry when ready.");
     updateProgress("Export couldn’t be completed",0,"error",message);
