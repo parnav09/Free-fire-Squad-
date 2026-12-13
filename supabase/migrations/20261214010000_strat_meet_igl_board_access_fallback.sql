@@ -104,7 +104,10 @@ begin
   if v_actor is distinct from v_owner and not v_is_igl then
     raise exception 'meeting_controller_required' using errcode='42501';
   end if;
-  if p_user_id=v_owner or p_user_id is not distinct from v_session.assigned_igl_id then
+  if p_user_id=v_owner or p_user_id is not distinct from v_session.assigned_igl_id
+    or exists(select 1 from public.team_settings ts
+      where ts.team_id=v_session.team_id and ts.setting_key='igl_user_id'
+        and nullif(trim(ts.setting_value #>> '{}'),'')=p_user_id::text) then
     raise exception 'controller_already_has_tool_access' using errcode='22023';
   end if;
   if not exists(select 1 from public.team_members tm
