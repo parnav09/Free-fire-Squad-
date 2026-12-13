@@ -899,8 +899,21 @@ button.strat-mode-card:hover { border-color: rgba(112,216,237,.62); transform: t
 .strat-export-progress-actions button{flex:1;min-height:46px;padding:0 12px;border:1px solid rgba(135,160,200,.2);border-radius:10px;background:rgba(255,255,255,.035);color:#dce9f8;font-size:11px;font-weight:800}
 .strat-export-progress-actions .strat-export-start{margin:0;border-color:rgba(112,216,237,.55);background:linear-gradient(135deg,#a9eff8,#70d8ed);color:#07121a}
 @keyframes strat-export-enter{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:translateY(0)}}
-@keyframes strat-export-sheen{from{background-position:100% 0}to{background-position:-120% 0}}
-@keyframes strat-export-pulse{0%,100%{opacity:1}50%{opacity:.48}}
+.strat-export-preview-button{display:flex;align-items:center;justify-content:center;width:100%;min-height:46px;margin-top:10px;padding:0 16px;border:1px solid rgba(135,160,200,.24);border-radius:11px;background:rgba(255,255,255,.035);color:#dce9f8;font-size:11px;font-weight:850;cursor:pointer;transition:background-color var(--strat-motion-control) var(--strat-ease-out),border-color var(--strat-motion-control) var(--strat-ease-out)}
+.strat-export-preview-button:hover{border-color:rgba(112,216,237,.42);background:rgba(112,216,237,.07)}
+.strat-export-preview{width:min(920px,calc(100vw - 32px));max-height:min(92dvh,980px);overflow:hidden;padding:22px;border:1px solid rgba(135,160,200,.2);border-radius:19px;background:#080e19;color:#eaf4ff;box-shadow:0 24px 72px rgba(0,0,0,.62);animation:strat-export-enter var(--strat-motion-panel) var(--strat-ease-out) both}
+.strat-export-preview-page{max-height:62dvh;overflow:auto;overscroll-behavior:contain;border:1px solid rgba(135,160,200,.17);border-radius:11px;background:#050912}
+.strat-export-preview-page img{display:block;width:100%;height:auto;object-fit:contain}
+.strat-export-preview-navigation{display:grid;grid-template-columns:1fr auto 1fr;align-items:center;gap:10px;margin:12px 0;color:#91a4bf;font-size:11px;font-variant-numeric:tabular-nums;text-align:center}
+.strat-export-preview-navigation button,.strat-export-preview-actions>button:first-child{min-height:44px;padding:0 13px;border:1px solid rgba(135,160,200,.2);border-radius:10px;background:rgba(255,255,255,.035);color:#dce9f8;font-size:10px;font-weight:800}
+.strat-export-preview-navigation button:last-child{justify-self:end}
+.strat-export-preview-navigation button:first-child{justify-self:start}
+.strat-export-preview-navigation button:disabled{opacity:.35;cursor:not-allowed}
+.strat-export-preview-navigation button:not(:disabled):hover,.strat-export-preview-actions>button:first-child:hover{border-color:rgba(112,216,237,.42);background:rgba(112,216,237,.07)}
+.strat-export-preview-navigation button:not(:disabled):active,.strat-export-preview-actions>button:first-child:active{transform:translateY(1px)}
+.strat-export-preview-actions{display:grid;grid-template-columns:1fr 1fr;gap:9px}
+.strat-export-preview-actions .strat-export-start{margin:0}
+.strat-export-preview button:focus-visible{outline:2px solid #8be5f3;outline-offset:3px}
 @media(min-width:1441px){
  .strat-export-studio{width:min(680px,calc(100vw - 56px))}
  .strat-export-preview{width:min(1040px,calc(100vw - 64px))}
@@ -927,26 +940,9 @@ button.strat-mode-card:hover { border-color: rgba(112,216,237,.62); transform: t
  .strat-export-choice-grid button strong{font-size:11px}
  .strat-export-choice-grid button small{font-size:9px}
  .strat-export-quality-row{align-items:flex-start;flex-direction:column}
-}
-
-
-.strat-export-preview-button{display:flex;align-items:center;justify-content:center;width:100%;min-height:46px;margin-top:10px;padding:0 16px;border:1px solid rgba(135,160,200,.24);border-radius:11px;background:rgba(255,255,255,.035);color:#dce9f8;font-size:11px;font-weight:850;cursor:pointer;transition:background-color var(--strat-motion-control) var(--strat-ease-out),border-color var(--strat-motion-control) var(--strat-ease-out)}
-.strat-export-preview-button:hover{border-color:rgba(112,216,237,.42);background:rgba(112,216,237,.07)}
-.strat-export-preview{width:min(920px,calc(100vw - 32px));max-height:min(92dvh,980px);overflow:hidden;padding:22px;border:1px solid rgba(135,160,200,.2);border-radius:19px;background:#080e19;color:#eaf4ff;box-shadow:0 24px 72px rgba(0,0,0,.62);animation:strat-export-enter var(--strat-motion-panel) var(--strat-ease-out) both}
-.strat-export-preview-page{max-height:62dvh;overflow:auto;overscroll-behavior:contain;border:1px solid rgba(135,160,200,.17);border-radius:11px;background:#050912}
-.strat-export-preview-page img{display:block;width:100%;height:auto;object-fit:contain}
-.strat-export-preview-navigation{display:grid;grid-template-columns:1fr auto 1fr;align-items:center;gap:10px;margin:12px 0;color:#91a4bf;font-size:11px;font-variant-numeric:tabular-nums;text-align:center}
-.strat-export-preview-navigation button,.strat-export-preview-actions>button:first-child{min-height:44px;padding:0 13px;border:1px solid rgba(135,160,200,.2);border-radius:10px;background:rgba(255,255,255,.035);color:#dce9f8;font-size:10px;font-weight:800}
-.strat-export-preview-navigation button:last-child{justify-self:end}
-.strat-export-preview-navigation button:first-child{justify-self:start}
-.strat-export-preview-navigation button:disabled{opacity:.35;cursor:not-allowed}
-.strat-export-preview-navigation button:not(:disabled):hover,.strat-export-preview-actions>button:first-child:hover{border-color:rgba(112,216,237,.42);background:rgba(112,216,237,.07)}
-.strat-export-preview-navigation button:not(:disabled):active,.strat-export-preview-actions>button:first-child:active{transform:translateY(1px)}
-.strat-export-preview-actions{display:grid;grid-template-columns:1fr 1fr;gap:9px}
-.strat-export-preview-actions .strat-export-start{margin:0}
-.strat-export-preview button:focus-visible{outline:2px solid #8be5f3;outline-offset:3px}
-@media(max-width:700px){
  .strat-export-preview{width:100%;max-height:94dvh;padding:18px 14px calc(16px + env(safe-area-inset-bottom));border-radius:20px 20px 0 0;border-bottom:0}
  .strat-export-preview-page{max-height:56dvh}
  .strat-export-preview-navigation button{min-height:44px;padding:0 9px}
 }
+
+
