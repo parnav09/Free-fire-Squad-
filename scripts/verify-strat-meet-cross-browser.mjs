@@ -285,10 +285,16 @@ for (const [name, engine] of engines) {
     await page.evaluate(()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve))));
     point=await center();
     const touchA={x:point.x-42,y:point.y},touchB={x:point.x+42,y:point.y};
-    const beforeTouchStart=await camera();
+    const beforeFirstTouch=await camera();
     await dispatchTouch("pointerdown",811,touchA.x,touchA.y);
+    await page.evaluate(()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve))));
+    assert.equal(await camera(),beforeFirstTouch,name+": the first touch must not jump the camera.");
+    // Isolate the second-pointer transition from any unrelated camera frame
+    // that may have completed while the first pointer was being registered.
+    const beforeSecondTouch=await camera();
     await dispatchTouch("pointerdown",812,touchB.x,touchB.y);
-    assert.equal(await camera(),beforeTouchStart,name+": adding the second touch must not jump the camera.");
+    assert.equal(await camera(),beforeSecondTouch,name+": adding the second touch must not jump the camera.");
+    const beforeTouchStart=beforeSecondTouch;
     await dispatchTouch("pointermove",812,touchB.x+42,touchB.y+8);
     await waitForTouchCameraChange(beforeTouchStart,"two-finger pinch did not update the camera.");
     const afterPinch=await camera();
