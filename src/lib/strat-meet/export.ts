@@ -159,7 +159,11 @@ export function detectStratMeetExportRegions(objects:ExportObject[]):TacticalExp
       },
     };
   }).sort((a,b)=>a.bounds.top-b.bounds.top||a.bounds.left-b.bounds.left);
-  return regions.map((region,index)=>({...region,id:"region-"+(index+1),label:region.label||"Tactical Area "+String(index+1).padStart(2,"0")}));
+  return regions.map((region,index)=>{
+    let hash=2166136261;
+    for(const character of [...region.objectIds].sort().join("|")){hash^=character.charCodeAt(0);hash=Math.imul(hash,16777619);}
+    return {...region,id:"region-"+(hash>>>0).toString(36),label:region.label||"Tactical Area "+String(index+1).padStart(2,"0")};
+  });
 }
 
 export function createStratMeetOverviewPage(overview:HTMLCanvasElement,regions:TacticalExportRegion[],mapName="",pageNumber=1):HTMLCanvasElement {
