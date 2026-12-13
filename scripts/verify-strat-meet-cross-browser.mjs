@@ -499,6 +499,11 @@ for (const [name, engine] of engines) {
     await page.locator('.strat-tool-rail button[title="Select and move"]').click();
 
     // Space keyup does not reinterpret or prematurely terminate the active drag.
+    await page.evaluate(()=>{
+      const stage=Array.from(document.querySelectorAll(".strat-map-viewport .strat-map-stage")).find(node=>node.getClientRects().length>0);
+      window.__stratSpacePanEvents=[];
+      for(const type of ["pointerdown","pointermove","pointerup","pointercancel","lostpointercapture"])stage?.addEventListener(type,event=>window.__stratSpacePanEvents.push({type,pointerId:event.pointerId,pointerType:event.pointerType,buttons:event.buttons,x:event.clientX,y:event.clientY}),true);
+    });
     await viewport.focus();
     lifecyclePoint=await center();
     const spacePanDelta=await panDirection(18,12);
@@ -511,7 +516,9 @@ for (const [name, engine] of engines) {
     const afterSpaceStart=await camera();
     await page.keyboard.up("Space");
     await page.mouse.move(lifecyclePoint.x+spacePanSignX*34,lifecyclePoint.y+spacePanSignY*24,{steps:2});
-    assert.notEqual(await camera(),afterSpaceStart,name+": Space release while the pointer is down must preserve the active gesture baseline.");
+    const afterSpaceReleaseMove=await camera();
+    const spacePanEvents=await page.evaluate(()=>window.__stratSpacePanEvents??[]);
+    assert.notEqual(afterSpaceReleaseMove,afterSpaceStart,name+": Space release while the pointer is down must preserve the active gesture baseline. "+JSON.stringify(spacePanEvents));
     await page.mouse.up();
 
     // Blur while Space is held cancels the active camera gesture.
