@@ -1523,7 +1523,7 @@ export default function StratMeet({ teamId, userId, members, canEdit, isOwner, a
       lastStage=stage;lastStatus=status;
       setExportProgress({stage,percent:bounded,status,message});
     };
-    updateProgress("Preparing map layers…",0);
+    updateProgress("Checking map content…",0);
     setExportRetryConfig({compressed:preferCompressed,format:requestedFormat,layout:requestedLayout,previewOnly});
     if(previewOnly)setExportStudioNotice(null);
     const useCompressed=requestedFormat!=="pdf"&&preferCompressed;
@@ -1560,17 +1560,17 @@ export default function StratMeet({ teamId, userId, members, canEdit, isOwner, a
         setPendingExport({id:exportId,generation:registration.generation,sequence:registration.sequence,filename:"strat-meet-"+map.id+(requestedLayout==="smart"?"-tactical":requestedLayout==="current"?"-current-view":"-overview")+(requestedFormat==="pdf"?".pdf":requestedFormat==="png-pages"?"-pages.zip":"-complete.png"),handoffCompleted:false});
       }catch(error){setStatus(error instanceof Error?"Could not prepare a generation-bound export: "+error.message:"Could not prepare a generation-bound export.");updateProgress("Export could not be prepared",0,"error");return;}
     }
-    updateProgress("Preparing visible map layers…",2);
+    updateProgress("Capturing visible layers…",2);
 
     const exportObjects=[
       ...snapshotAnnotations.filter(item=>isStratMeetBoardObject(item)&&item.visible!==false),
       ...registeredExportLayers.flatMap(layer=>layer.objects.map(item=>({...item,layer:item.layer??layer.label}))),
     ];
-    updateProgress("Finding edited areas…",8);
+    updateProgress("Analyzing tactical regions…",8);
     const exportRegions=requestedLayout==="smart"?detectStratMeetExportRegions(exportObjects):[];
     const validationIssues=validateStratMeetExportSnapshot(exportObjects,exportRegions);
     if(validationIssues.length)throw new Error(validationIssues.map(issue=>issue.message).join(" "));
-    updateProgress("Rendering the full map…",16);
+    updateProgress("Building the map overview…",16);
     const canvas = document.createElement("canvas");
     const exportScale = useCompressed?Math.min(1,1024/Math.max(source.naturalWidth,source.naturalHeight)):Math.max(1,2048/Math.max(source.naturalWidth,source.naturalHeight));
     canvas.width = Math.round(source.naturalWidth * exportScale);
@@ -1582,20 +1582,20 @@ export default function StratMeet({ teamId, userId, members, canEdit, isOwner, a
       return;
     }
     context.drawImage(source, 0, 0, canvas.width, canvas.height);
-    updateProgress("Rendering map details…",20);
+    updateProgress("Rendering map features…",20);
     for(const [layerIndex,layer] of registeredExportLayers.entries()){
       assertExportActive();
       layer.render(context,canvas,layer.objects);
       assertExportActive();
-      updateProgress("Rendering map details…",20+Math.round(4*((layerIndex+1)/Math.max(1,registeredExportLayers.length))));
+      updateProgress("Rendering map features…",20+Math.round(4*((layerIndex+1)/Math.max(1,registeredExportLayers.length))));
     }
     const scale = canvas.width / 1000;
     const previewStageWidth=Math.max(1,stageRef.current?.clientWidth??1000);
     const previewStageHeight=Math.max(1,stageRef.current?.clientHeight??1000);
-    for (const [itemIndex,item] of snapshotAnnotations.entries()) {
+    const renderableAnnotations=snapshotAnnotations.filter(item=>item.visible!==false&&item.id!==STRAT_MEET_LEGEND_META_ID&&!isStratMeetLayerMeta(item));
+    for (const [itemIndex,item] of renderableAnnotations.entries()) {
       assertExportActive();
-      updateProgress("Rendering tactical edits…",24+Math.round(34*(itemIndex/Math.max(1,annotations.length))));
-      if(item.visible===false||item.id===STRAT_MEET_LEGEND_META_ID||isStratMeetLayerMeta(item))continue;
+      updateProgress("Rendering tactical annotations…",24+Math.round(34*(itemIndex/Math.max(1,renderableAnnotations.length))));
       const x = item.x * canvas.width;
       const y = item.y * canvas.height;
       if (item.kind === "image") {
@@ -1758,7 +1758,7 @@ export default function StratMeet({ teamId, userId, members, canEdit, isOwner, a
       context.strokeText(label,labelX,labelY);
       context.fillText(label,labelX,labelY);
     }
-    updateProgress("Finishing map labels…",58);
+    updateProgress("Finishing tactical annotations…",58);
     const exportLegend=snapshotLegend.filter(item=>item.visible&&item.includeInExport).sort((a,b)=>a.order-b.order);
     if(exportLegend.length){
       const fontSize=Math.max(12,13*scale),rowHeight=Math.max(22,24*scale),padding=Math.max(9,11*scale),swatch=Math.max(10,12*scale);
@@ -1784,13 +1784,13 @@ export default function StratMeet({ teamId, userId, members, canEdit, isOwner, a
     }
     const detailPages:HTMLCanvasElement[]=[];
     if(requestedLayout==="smart"&&exportRegions.length){
-      updateProgress("Building regional details…",60);
+      updateProgress("Composing regional detail views…",60);
       for(let index=0;index<exportRegions.length;index++){
         detailPages.push(createStratMeetDetailPage(canvas,exportRegions[index],map.name));
-        updateProgress("Building regional details…",60+Math.round(18*((index+1)/exportRegions.length)));
+        updateProgress("Composing regional detail views…",60+Math.round(18*((index+1)/exportRegions.length)));
       }
     }else{
-      updateProgress("Finishing full-map layout…",78);
+      updateProgress("Composing export layout…",78);
     }
     let exportBaseCanvas=canvas;
     if(requestedLayout==="current"){
@@ -1807,7 +1807,7 @@ export default function StratMeet({ teamId, userId, members, canEdit, isOwner, a
       :null;
     if(previewOnly){
       const previewCanvases=requestedFormat==="complete-image"?[completeImage!]:pdfPages;
-      updateProgress("Preparing preview…",96);
+      updateProgress("Preparing your preview…",96);
       const firstPage=previewCanvases[0];
       const previewBlob=await new Promise<Blob|null>((resolve,reject)=>{try{firstPage.toBlob(resolve,"image/png");}catch(error){reject(error);}});
       if(!previewBlob||previewBlob.size<=0||previewBlob.type!=="image/png")throw new Error("The export preview could not be prepared.");
@@ -1826,20 +1826,20 @@ export default function StratMeet({ teamId, userId, members, canEdit, isOwner, a
     let outputBlob:Blob|null=null;
     const outputFilename="strat-meet-"+map.id+(requestedLayout==="smart"?"-tactical":requestedLayout==="current"?"-current-view":"-overview")+(requestedFormat==="pdf"?".pdf":requestedFormat==="png-pages"?"-pages.zip":"-complete.png");
     assertExportActive();
-    updateProgress("Preparing high-resolution file…",80);
+    updateProgress("Preparing high-resolution export…",80);
     if(requestedFormat==="pdf"){
       outputBlob=await createStratMeetPdfBlob(pdfPages,(completed,total)=>{assertExportActive();updateProgress("Preparing presentation pages…",80+Math.round(12*(completed/total)));});
-      updateProgress("Checking export file…",94);
+      updateProgress("Validating final export…",94);
       const bytes=new Uint8Array(await outputBlob.slice(0,8).arrayBuffer());
       if(outputBlob.size<32||String.fromCharCode(...bytes.slice(0,5))!=="%PDF-")throw new Error("The generated PDF did not pass file validation.");
     }else if(requestedFormat==="png-pages"){
       outputBlob=await createStratMeetPngPagesZip(pdfPages,(completed,total)=>{assertExportActive();updateProgress("Preparing image pages…",80+Math.round(12*(completed/total)));});
-      updateProgress("Checking export file…",94);
+      updateProgress("Validating final export…",94);
       if(!outputBlob||outputBlob.size<=0||outputBlob.type!=="application/zip")throw new Error("PNG pages archive could not be prepared.");
     }else{
       const outputCanvas=completeImage??overviewPage;
       outputBlob=await new Promise<Blob|null>((resolve,reject)=>{try{outputCanvas.toBlob(resolve,"image/png");}catch(error){reject(error);}});
-      updateProgress("Checking export file…",94);
+      updateProgress("Validating final export…",94);
       if(!outputBlob||outputBlob.size<=0||outputBlob.type!=="image/png")throw new Error("Complete tactical image could not be encoded.");
       const bitmap=await createImageBitmap(outputBlob);
       const valid=bitmap.width===outputCanvas.width&&bitmap.height===outputCanvas.height;
@@ -1850,7 +1850,7 @@ export default function StratMeet({ teamId, userId, members, canEdit, isOwner, a
     const mimeType=requestedFormat==="pdf"?"application/pdf":requestedFormat==="png-pages"?"application/zip":"image/png";
     assertExportActive();
     const file=new File([outputBlob],outputFilename,{type:mimeType});
-    updateProgress("Preparing download…",98);
+    updateProgress("Preparing your file…",98);
     if(navigator.share&&navigator.canShare?.({files:[file]})){
       try{
         await navigator.share({files:[file],title:"Strat Meet · "+map.name});
