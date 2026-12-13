@@ -34,7 +34,7 @@ try{
   const longTaskDurations=longTasks.map(item=>item.duration_ms).sort((a,b)=>a-b);
   const longTaskP95=longTaskDurations.length?longTaskDurations[Math.min(longTaskDurations.length-1,Math.ceil(longTaskDurations.length*.95)-1)]:null;
   const nav=navigator,elapsed=performance.now()-started;
-  const memory=(performance as Performance & {memory?:{usedJSHeapSize:number;totalJSHeapSize:number;jsHeapSizeLimit:number}}).memory;
+  const memory=performance.memory??null;
   const longTaskTotal=longTasks.reduce((sum,item)=>sum+item.duration_ms,0);
   return {
    user_agent:nav.userAgent,viewport:{width:innerWidth,height:innerHeight,devicePixelRatio},
