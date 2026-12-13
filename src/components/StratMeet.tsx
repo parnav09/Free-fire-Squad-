@@ -1429,7 +1429,7 @@ export default function StratMeet({ teamId, userId, members, canEdit, isOwner, a
     if (!map || exportBusyRef.current) return;
     exportBusyRef.current=true;
     const updateProgress=(stage:string,percent:number,status:"processing"|"complete"|"error"="processing")=>setExportProgress({stage,percent:Math.max(0,Math.min(100,Math.round(percent))),status});
-    updateProgress("Preparing map layers…",2);
+    updateProgress("Preparing map layers…",0);
     const useCompressed=requestedFormat==="png"&&preferCompressed;
     try {
     const source = imageRef.current;
@@ -1472,8 +1472,8 @@ export default function StratMeet({ teamId, userId, members, canEdit, isOwner, a
     }
     context.drawImage(source, 0, 0, canvas.width, canvas.height);
     for(const [layerIndex,layer] of registeredExportLayers.entries()){
+      layer.render(context,canvas,layer.objects);
       updateProgress("Rendering map layers…",20+Math.round(4*((layerIndex+1)/Math.max(1,registeredExportLayers.length))));
-      layer.render?.(context,canvas);
     }
     const scale = canvas.width / 1000;
     const previewStageWidth=Math.max(1,stageRef.current?.clientWidth??1000);
