@@ -42,6 +42,7 @@ jobs:
             (.completed | type == "number") and
             (.retried | type == "number") and
             (.failed | type == "number") and
+            .failed == 0
           ' >/dev/null || {
             echo "::error::Storage cleanup returned an unexpected or unsuccessful response."
             printf '%s\n' "$response"
