@@ -1027,9 +1027,10 @@ try {
   // must resize its normalized geometry and rotate around its own pivot.
   await desktop.locator('.strat-tool-rail button[title="Shape"]').click();
   const shapeStage=await svgStage.boundingBox();assert.ok(shapeStage);
-  await desktop.mouse.click(shapeStage.x+shapeStage.width*.40,shapeStage.y+shapeStage.height*.40);
-  await desktop.mouse.click(shapeStage.x+shapeStage.width*.53,shapeStage.y+shapeStage.height*.53);
-  const selectedShape=desktop.locator('svg[aria-label="Tactical routes and zones"] g.is-selected').last();
+  await desktop.mouse.click(shapeStage.x+shapeStage.width*.66,shapeStage.y+shapeStage.height*.64);
+  await desktop.mouse.click(shapeStage.x+shapeStage.width*.80,shapeStage.y+shapeStage.height*.78);
+  await desktop.waitForFunction(()=>/Shape added/.test(document.querySelector(".strat-status")?.textContent??""),"Shape creation must commit before transform acceptance begins.");
+  const selectedShape=desktop.locator('svg[aria-label="Tactical routes and zones"] g[data-strat-annotation-id].is-selected').last();
   await selectedShape.waitFor();
   await desktop.locator(".strat-transform-handle-layer").waitFor();
   const shapeBeforeResize=await selectedShape.evaluate(node=>node.getBBox().width);
