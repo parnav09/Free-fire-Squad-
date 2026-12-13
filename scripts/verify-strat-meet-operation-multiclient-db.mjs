@@ -7,7 +7,7 @@ const databaseUrl=process.env.DATABASE_URL;
 if(!databaseUrl)throw new Error("DATABASE_URL is required for PostgreSQL-backed multi-client verification.");
 const psql=(sql)=>execFileSync("psql",[databaseUrl,"-XqAt","-v","ON_ERROR_STOP=1","-c",sql],{encoding:"utf8"}).trim();
 const quote=value=>"'"+String(value).replaceAll("'","''")+"'";
-const owner=randomUUID(),igl=randomUUID(),team=randomUUID(),clientA=randomUUID(),clientB=randomUUID();
+const owner=randomUUID(),igl=randomUUID(),playerA=randomUUID(),playerB=randomUUID(),team=randomUUID(),clientA=randomUUID(),clientB=randomUUID(),clientC=randomUUID(),clientD=randomUUID();
 const baseUrl="http://127.0.0.1:5173/tests/strat-meet-smoke.html";
 const runAs=(actor,sql)=>psql(`SET ROLE authenticated; SELECT set_config('request.jwt.claim.sub',${quote(actor)},false); ${sql}`);
 const lastJson=output=>JSON.parse(output.split("\n").at(-1));
@@ -17,7 +17,7 @@ const mkOp=(session,actor,client,sequence,generation,revision,type,object,payloa
 psql(`INSERT INTO auth.users(id) VALUES (${quote(owner)}),(${quote(igl)}) ON CONFLICT(id) DO NOTHING;
 INSERT INTO public.teams(id,owner_id) VALUES (${quote(team)},${quote(owner)});
 INSERT INTO public.team_members(team_id,user_id,status,display_name,player_number)
-VALUES (${quote(team)},${quote(igl)},'active','Section Seven IGL',4);
+VALUES (${quote(team)},${quote(igl)},'active','Section Twelve IGL',4);\nINSERT INTO auth.users(id) VALUES (${quote(playerA)}),(${quote(playerB)}) ON CONFLICT(id) DO NOTHING;\nINSERT INTO public.team_members(team_id,user_id,status,display_name,player_number) VALUES (${quote(team)},${quote(playerA)},'active','Granted Player A',2),(${quote(team)},${quote(playerB)},'active','Granted Player B',3);
 INSERT INTO public.team_settings(team_id,setting_key,setting_value)
 VALUES (${quote(team)},'igl_user_id',to_jsonb(${quote(igl)}::text));`);
 const session=runAs(owner,`SELECT (public.strat_meet_create_session(${quote(team)},'bermuda')).id;`).split("\n").at(-1);
@@ -91,6 +91,29 @@ try{
   await pageA.evaluate(op=>window.appendToPostgres(op),updateFirst);
   await assert.rejects(pageB.evaluate(op=>window.appendToPostgres(op),staleDelete),/object_revision_conflict/);
 
+  // Two separately granted players commit distinct objects concurrently through real PostgreSQL RPCs.
+  const grantA=lastJson(runAs(owner, "SELECT public.strat_meet_set_tool_access("+quote(session)+","+quote(playerA)+",true);"));
+  const grantB=lastJson(runAs(owner, "SELECT public.strat_meet_set_tool_access("+quote(session)+","+quote(playerB)+",true);"));
+  assert.equal(grantA.granted,true);assert.equal(grantB.granted,true);
+  await pageA.exposeFunction("appendAsPlayerA",op=>rpcAppend(playerA,op));
+  await pageB.exposeFunction("appendAsPlayerB",op=>rpcAppend(playerB,op));
+  const grantCreateA=mkOp(session,playerA,clientC,1,1,0,"create","grant-pin-a",{id:"grant-pin-a",kind:"pin",label:"Granted A"});
+  const grantCreateB=mkOp(session,playerB,clientD,1,1,0,"create","grant-pin-b",{id:"grant-pin-b",kind:"pin",label:"Granted B"});
+  const [grantAckA,grantAckB]=await Promise.all([
+    pageA.evaluate(op=>window.appendAsPlayerA(op),grantCreateA),
+    pageB.evaluate(op=>window.appendAsPlayerB(op),grantCreateB)
+  ]);
+  assert.equal(grantAckA.accepted,true);assert.equal(grantAckB.accepted,true);
+  const grantEditA=mkOp(session,playerA,clientC,2,1,1,"update","grant-pin-a",{label:"Concurrent grant A"});
+  const grantEditB=mkOp(session,playerB,clientD,2,1,1,"update","grant-pin-b",{label:"Concurrent grant B"});
+  const [grantEditAckA,grantEditAckB]=await Promise.all([
+    pageA.evaluate(op=>window.appendAsPlayerA(op),grantEditA),
+    pageB.evaluate(op=>window.appendAsPlayerB(op),grantEditB)
+  ]);
+  assert.equal(grantEditAckA.accepted,true);assert.equal(grantEditAckB.accepted,true,
+    "Two granted players must edit different objects concurrently in the server journal.");
+  assert.ok(readJournal(owner,session).some(row=>row.op_id===grantEditA.op_id));
+  assert.ok(readJournal(owner,session).some(row=>row.op_id===grantEditB.op_id));
   // Keep browser A online while browser B is genuinely offline; Owner Clear must invalidate its queued generation.
   await contextB.setOffline(true);
   assert.equal(await pageA.evaluate(()=>navigator.onLine),true);
@@ -120,5 +143,5 @@ try{
 DELETE FROM public.team_members WHERE team_id=${quote(team)};
 DELETE FROM public.team_settings WHERE team_id=${quote(team)};
 DELETE FROM public.teams WHERE id=${quote(team)};
-DELETE FROM auth.users WHERE id IN (${quote(owner)},${quote(igl)});`);
+DELETE FROM auth.users WHERE id IN (${quote(owner)},${quote(igl)},${quote(playerA)},${quote(playerB)});`);
 }
