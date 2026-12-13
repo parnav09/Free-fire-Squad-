@@ -489,6 +489,9 @@ test("selected objects expose pointer-captured resize and rotation handles backe
  const css=await read("../src/components/StratMeet.css");
  assert.match(ui,/annotationTransformHandlePoints/);
   assert.match(ui,/const TRANSFORMABLE_ANNOTATION_KINDS = new Set<AnnotationKind>\(\["text","shape","zone","image"\]\)/,"Only text, shapes, zones and images support whole-object resize/rotation handles.");
+  assert.match(ui,/const annotationStageBounds=\(item:Annotation,stage:HTMLElement\|null\)/,"Transform handles must use measured rendered bounds for text and images, not estimated point radii.");
+  assert.match(ui,/data-strat-annotation-id=\{item\.id\}/,"Rendered SVG and HTML annotations must expose stable IDs for measured hit geometry.");
+  assert.match(ui,/annotationTransformHandlePoints\(selectedTransformItems\[0\],stageRef\.current\)/,"Single-object handles must be positioned outside the actual rendered object bounds.");
   assert.match(ui,/selectedTransformItems\.length===selectedIds\.length&&selectedTransformItems\.every\(canTransformAnnotation\)/,"Mixed selections containing pins, players, markers, routes or strokes must not expose group transform hit targets.");
  assert.match(ui,/selectedTransformHandles&&/);
  assert.match(ui,/strat-transform-resize-handle/);
