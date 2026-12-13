@@ -49,6 +49,8 @@ Deno.serve(async(req)=>{
       const status=(result as {status?:string}|null)?.status;
       if(status==="completed")completed++;else if(status==="pending")retried++;else failed++;
     }
-    return json(200,{ok:true,expiry,pruned,claimed:Array.isArray(items)?items.length:0,completed,retried,failed});
+    const {data:queue,error:statsError}=await admin.rpc("strat_meet_storage_cleanup_stats");
+    if(statsError)return json(500,{error:"cleanup_queue_stats_failed"});
+    return json(200,{ok:true,expiry,pruned,queue,claimed:Array.isArray(items)?items.length:0,completed,retried,failed});
   }catch(error){return json(500,{error:error instanceof Error?error.message:"cleanup_worker_failed"});}
 });
