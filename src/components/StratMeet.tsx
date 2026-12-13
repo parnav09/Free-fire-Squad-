@@ -1397,9 +1397,9 @@ export default function StratMeet({ teamId, userId, members, canEdit, isOwner, a
     if(!exportStudioOpen||!teamId||!supabase)return;
     let active=true;
     setExportHistoryLoading(true);
-    void listStratMeetExportJobs(supabase,liveSessionId,teamId).then(rows=>{if(active)setExportJobHistory(rows);}).catch(error=>{if(active)setStatus(error instanceof Error?error.message:"Export history could not be loaded.");}).finally(()=>{if(active)setExportHistoryLoading(false);});
+    void listStratMeetExportJobs(supabase,liveMeetingActive?liveSessionId:null,teamId).then(rows=>{if(active)setExportJobHistory(rows);}).catch(error=>{if(active)setStatus(error instanceof Error?error.message:"Export history could not be loaded.");}).finally(()=>{if(active)setExportHistoryLoading(false);});
     return()=>{active=false;};
-  },[exportStudioOpen,liveSessionId,teamId]);
+  },[exportStudioOpen,liveMeetingActive,liveSessionId,teamId]);
   const downloadSavedExport=async(job:StratMeetExportJob)=>{
     if(!supabase||!job.artifact_path)return;
     try{
