@@ -60,3 +60,22 @@ The scheduled expiry RPC also transitions an abandoned session from `active` to 
 ## Session tombstone retention
 
 After a board has passed its 24-hour grace period and its content is scrubbed, the minimal ended-session tombstone remains for 90 days so reconnects, authorization checks, and cleanup retries can settle. The scheduled metadata-prune RPC removes that session metadata only after the 90-day window and only when no pending, processing, or failed Storage cleanup item still references the session. Failed cleanup items therefore keep the minimum session reference alive until resolved. Completed outbox records and export-handoff records have their shorter 30-day retention windows.
+
+
+## Centrally configurable retention settings
+
+The `public.strat_meet_retention_config` singleton is the source of truth for lifecycle windows. Defaults are a 24-hour Owner export grace, 30-day completed-outbox retention, 30-day export-handoff retention, and 90-day expired-session tombstone retention. The export deadline is persisted on the session when it transitions to ended, so reads and cursor activity do not extend it; the Owner banner and RLS/storage policies use that exact server deadline. The scheduled expiry worker uses the same configured deadline.
+
+Authorized operators can adjust the settings centrally in the Supabase SQL editor, within database-enforced bounds:
+
+```sql
+update public.strat_meet_retention_config
+set ended_board_grace_hours = 24,
+    completed_cleanup_retention_days = 30,
+    export_handoff_retention_days = 30,
+    session_tombstone_retention_days = 90,
+    updated_at = now()
+where singleton = true;
+```
+
+Expired session metadata is pruned only after its configured tombstone window and only when no pending, processing, or failed cleanup item still references the session. Failed cleanup rows remain until successfully resolved.
