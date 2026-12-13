@@ -396,6 +396,7 @@ try {
     const centerY=stageRect.top-matrix.f+node.clientHeight*matrix.a/2-(viewportRect.top+viewport.clientHeight/2);
     return {x:matrix.e>=-centerX?-22:22,y:matrix.f>=-centerY?-14:14};
   });
+  await lifecycleStage.evaluate(node=>{node.setPointerCapture=()=>{throw new DOMException("test disables native capture for this pointer","NotFoundError");};});
   const leaveStart={x:lifecycleOrigin.x,y:lifecycleOrigin.y};
   const leaveEnd={x:leaveStart.x+leaveDelta.x,y:leaveStart.y+leaveDelta.y};
   await dispatchStagePointer("pointerdown",808,leaveStart);
@@ -409,6 +410,7 @@ try {
   await dispatchStagePointer("pointermove",808,{x:leaveEnd.x+240,y:leaveEnd.y+190});
   await desktop.evaluate(()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve))));
   assert.equal(await lifecycleStage.getAttribute("style"),afterPointerLeave,"Leaving the board without capture must invalidate the pending gesture.");
+  await lifecycleStage.evaluate(node=>{delete node.setPointerCapture;});
   const leaveReuseStart={x:lifecycleOrigin.x+5,y:lifecycleOrigin.y+5};
   const leaveReuseDelta=await lifecycleStage.evaluate(node=>{
     const viewport=node.closest(".strat-map-viewport"),matrix=new DOMMatrixReadOnly(getComputedStyle(node).transform);
