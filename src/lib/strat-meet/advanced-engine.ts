@@ -2,10 +2,13 @@ export type TacticalPoint = { x: number; y: number };
 export type TacticalKind = "pin" | "player" | "text" | "route" | "draw" | "shape" | "zone" | "marker" | "image";
 export type TacticalObject = {
   id: string; kind: TacticalKind; x: number; y: number; label: string;
-  points?: TacticalPoint[]; color?: string; fill?: string; opacity?: number; width?: number;
+  points?: (TacticalPoint & { pressure?: number })[]; color?: string; fill?: string; opacity?: number; width?: number;
   variant?: string; shape?: string; dash?: string; arrowhead?: boolean; locked?: boolean;
   layer?: string; groupId?: string; rotation?: number; size?: number; fontSize?: number;
   playerId?: string; pinType?: "PLAN" | "HOLD" | "DANGER"; layerOrder?: number;
+  segmentStyles?: { color?: string; width?: number; dash?: string; opacity?: number; direction?: "forward" | "reverse" | "both" | "none" }[];
+  asset_path?: string; cropX?: number; cropY?: number; cropZoom?: number; flipX?: boolean; flipY?: boolean;
+  imageAlt?: string; imageWidth?: number; imageHeight?: number; aspectRatioLocked?: boolean;
 };
 export type TacticalLayer = { id: string; name: string; visible: boolean; locked: boolean; order: number };
 export type TacticalLegendItem = { id: string; label: string; color: string; symbol: string; visible: boolean; includeInExport: boolean; order: number };
