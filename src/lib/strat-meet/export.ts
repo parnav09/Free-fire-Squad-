@@ -395,6 +395,7 @@ async function createStratMeetPdfInWorker(pages:HTMLCanvasElement[],onPageProgre
       };
       worker.onerror=()=>reject(new Error("Background PDF rendering is unavailable."));
     });
+    void completion.catch(()=>{});
     for(let index=0;index<pages.length;index++){
       const bitmap=await createImageBitmap(pages[index]);
       await new Promise<void>((resolve,reject)=>{
@@ -512,11 +513,15 @@ export function validateStratMeetRenderedPage(canvas:HTMLCanvasElement,minimumHe
     if(minimumHeaderInkHeight>0&&(inkPixels<10||maxY-minY+1<minimumHeaderInkHeight)){
       issues.push({code:"rendered-header-unreadable",message:"The final page title failed the pixel-level readability check. Increase the export detail or retry."});
     }else if(minimumHeaderInkHeight<=0){
-      const sample=context.getImageData(0,0,canvas.width,canvas.height).data;
+      const sampleCanvas=document.createElement("canvas");
+      sampleCanvas.width=64;sampleCanvas.height=64;
+      const sampleContext=sampleCanvas.getContext("2d",{willReadFrequently:true});
+      if(!sampleContext)throw new Error("Pixel sampling is unavailable.");
+      sampleContext.drawImage(canvas,0,0,64,64);
+      const sample=sampleContext.getImageData(0,0,64,64).data;
       const colors=new Set<string>();
-      const stride=Math.max(1,Math.floor(Math.sqrt(canvas.width*canvas.height/4096)));
-      for(let y=0;y<canvas.height;y+=stride)for(let x=0;x<canvas.width;x+=stride){
-        const offset=(y*canvas.width+x)*4;
+      for(let y=0;y<64;y+=2)for(let x=0;x<64;x+=2){
+        const offset=(y*64+x)*4;
         colors.add(sample[offset]+","+sample[offset+1]+","+sample[offset+2]);
         if(colors.size>3)break;
       }
