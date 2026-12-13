@@ -531,7 +531,7 @@ export default function StratMeet({ teamId, userId, members, canEdit, isOwner, a
   const transformDragRef=useRef<{pointerId:number;mode:"resize"|"rotate";before:Annotation[];startItems:Annotation[];pivot:{x:number;y:number};startDistance:number;startAngle:number;moved:boolean}|null>(null);
   const dragRef = useRef<{ pointerId:number; anchorId:string; startClientX:number; startClientY:number; ids:string[]; before:Annotation[]; startItems:Annotation[]; moved:boolean } | null>(null);
   const clipboardRef = useRef<Annotation[]>([]);
-  const panRef = useRef<{ pointerId: number; x: number; y: number; offsetX: number; offsetY: number; buttonMask?: number; moved?: boolean } | null>(null);
+  const panRef = useRef<{ pointerId: number; x: number; y: number; offsetX: number; offsetY: number; buttonMask?: number; spacePan?: boolean; moved?: boolean } | null>(null);
   const pointersRef = useRef(new Map<number, { x: number; y: number; pointerType: string }>());
   const gestureEpochRef=useRef(0);
   const gestureEpochByPointerRef=useRef(new Map<number,number>());
@@ -2569,7 +2569,7 @@ export default function StratMeet({ teamId, userId, members, canEdit, isOwner, a
                   if(forcePan||(tool==="pan"&&event.pointerType==="mouse"))pauseSharedFollow();
                   event.preventDefault();
                   const camera=cameraStateRef.current;
-                  const nextPan = { pointerId: event.pointerId, x: event.clientX, y: event.clientY, offsetX: camera.offset.x, offsetY: camera.offset.y, buttonMask: event.pointerType==="mouse"?(event.button===1?4:1):0, moved: false };
+                  const nextPan = { pointerId: event.pointerId, x: event.clientX, y: event.clientY, offsetX: camera.offset.x, offsetY: camera.offset.y, buttonMask: event.pointerType==="mouse"?(event.button===1?4:1):0, spacePan:forcePan&&event.button===0, moved: false };
                   panRef.current = nextPan;
                   return;
                 }
@@ -2610,7 +2610,7 @@ export default function StratMeet({ teamId, userId, members, canEdit, isOwner, a
                 if(activePan?.pointerId===event.pointerId){
                   if(focusPressStartRef.current?.pointerId===event.pointerId)return;
                   const trackedPointer=pointersRef.current.get(event.pointerId);
-                  if(trackedPointer?.pointerType==="mouse"&&activePan.buttonMask&&(event.buttons&activePan.buttonMask)===0){panRef.current=null;return;}
+                  if(trackedPointer?.pointerType==="mouse"&&activePan.buttonMask&&(event.buttons&activePan.buttonMask)===0&&!activePan.spacePan){panRef.current=null;return;}
                   const deltaX=event.clientX-activePan.x,deltaY=event.clientY-activePan.y;
                   if(!activePan.moved&&Math.hypot(deltaX,deltaY)<=3)return;
                   activePan.moved=true;
@@ -2832,7 +2832,7 @@ export default function StratMeet({ teamId, userId, members, canEdit, isOwner, a
                 if(drawPointerRef.current===event.pointerId){drawPointerRef.current=null;drawPointsRef.current=[];}
                 // WebKit may synthesize pointercancel on Space key release while
                 // the primary mouse button remains held. Preserve only active pan.
-                if(event.isTrusted&&event.pointerType==="mouse"&&!spacePanRef.current&&panRef.current?.pointerId===event.pointerId&&panRef.current.buttonMask===1&&pointersRef.current.has(event.pointerId))return;
+                if(event.isTrusted&&event.pointerType==="mouse"&&!spacePanRef.current&&panRef.current?.pointerId===event.pointerId&&panRef.current.spacePan===true&&pointersRef.current.has(event.pointerId))return;
                 clearPointerTracking(event.pointerId);
               }}
               onLostPointerCapture={(event) => {
