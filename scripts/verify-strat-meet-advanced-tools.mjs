@@ -488,11 +488,14 @@ test("selected objects expose pointer-captured resize and rotation handles backe
  const ui=await read("../src/components/StratMeet.tsx");
  const css=await read("../src/components/StratMeet.css");
  assert.match(ui,/annotationTransformHandlePoints/);
-  assert.match(ui,/const TRANSFORMABLE_ANNOTATION_KINDS = new Set<AnnotationKind>\(\["text","shape","zone","image"\]\)/,"Only text, shapes, zones and images support whole-object resize/rotation handles.");
+  assert.match(ui,/const TRANSFORMABLE_ANNOTATION_KINDS = new Set<AnnotationKind>\(\["pin","player","text","route","draw","shape","zone","marker","image"\]\)/,"Every durable board object family must expose whole-object resize/rotation handles.");
+  assert.match(ui,/start.kind==="text"\|\|start.kind==="image"\|\|start.kind==="pin"\|\|start.kind==="player"\|\|start.kind==="marker"/,"Point markers, player markers, text and images must resize through their visual size property.");
+  assert.match(ui,/start.kind==="route"\|\|start.kind==="draw"[\s\S]{0,500}segmentStyles:start.segmentStyles.map/,"Route and stroke transforms must scale segment widths as well as normalized points.");
+  assert.match(ui,/strokeWidth=\{44\} vectorEffect="non-scaling-stroke" pointerEvents="stroke" aria-label="Resize selected object"/,"Resize hit targets must be finger-sized on touch screens.");
   assert.match(ui,/const annotationStageBounds=\(item:Annotation,stage:HTMLElement\|null\)/,"Transform handles must use measured rendered bounds for text and images, not estimated point radii.");
   assert.match(ui,/data-strat-annotation-id=\{item\.id\}/,"Rendered SVG and HTML annotations must expose stable IDs for measured hit geometry.");
   assert.match(ui,/annotationTransformHandlePoints\(selectedTransformItems\[0\],stageRef\.current\)/,"Single-object handles must be positioned outside the actual rendered object bounds.");
-  assert.match(ui,/selectedTransformItems\.length===selectedIds\.length&&selectedTransformItems\.every\(canTransformAnnotation\)/,"Mixed selections containing pins, players, markers, routes or strokes must not expose group transform hit targets.");
+  assert.match(ui,/selectedTransformItems\.length===selectedIds\.length&&selectedTransformItems\.every\(canTransformAnnotation\)/,"Mixed selections of supported durable board objects must expose group transform hit targets.");
  assert.match(ui,/selectedTransformHandles&&/);
  assert.match(ui,/strat-transform-resize-handle/);
  assert.match(ui,/strat-transform-rotate-handle/);
