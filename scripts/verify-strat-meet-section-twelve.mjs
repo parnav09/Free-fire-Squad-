@@ -50,6 +50,8 @@ test("camera and focus acceptance protects independent framing, pause/resume and
   has(component, /aria-label="Resume Follow Focus"/, "accessible Resume Follow Focus must remain available");
   has(component, /applySharedFocus/, "shared camera receiver must be connected to the live canvas");
   has(component, /transformOrigin\.split\(\/\\s\+\/\)/, "camera transform-origin parsing must split both axes and prevent NaN offsets");
+  has(component, /resolveOrigin/, "camera transform-origin values must resolve percentages and keywords safely");
+  has(component, /Number\.isFinite\(parsed\)/, "invalid camera transform-origin values must fall back to a finite center");
 });
 
 test("Focus Marker and ephemeral cursor lifecycle covers two-page delivery, expiry, disconnect and revocation", async () => {
