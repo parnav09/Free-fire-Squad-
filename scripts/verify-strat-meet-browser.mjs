@@ -402,8 +402,12 @@ try {
   await dispatchStagePointer("pointermove",808,leaveEnd);
   await waitForCameraChange(beforePointerLeave,"Pointer-leave regression did not establish an active pan.");
   await dispatchStagePointer("pointerout",808,{x:leaveEnd.x+200,y:leaveEnd.y+150});
+  // Camera writes are frame-coalesced; settle any already-scheduled paint
+  // before taking the post-cancellation baseline.
+  await desktop.evaluate(()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve))));
   const afterPointerLeave=await lifecycleStage.getAttribute("style");
   await dispatchStagePointer("pointermove",808,{x:leaveEnd.x+240,y:leaveEnd.y+190});
+  await desktop.evaluate(()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve))));
   assert.equal(await lifecycleStage.getAttribute("style"),afterPointerLeave,"Leaving the board without capture must invalidate the pending gesture.");
   const leaveReuseStart={x:lifecycleOrigin.x+5,y:lifecycleOrigin.y+5};
   const leaveReuseDelta=await lifecycleStage.evaluate(node=>{
