@@ -1,7 +1,7 @@
 export type ExportPoint = { x:number; y:number };
 export type ExportObject = {
   id:string; kind:string; x:number; y:number; label?:string; layer?:string; groupId?:string;
-  points?:ExportPoint[]; width?:number; size?:number; imageWidth?:number; imageHeight?:number;
+  points?:ExportPoint[]; width?:number; size?:number; imageWidth?:number; imageHeight?:number; visible?:boolean;
 };
 export type ExportBounds = { left:number; top:number; right:number; bottom:number };
 export type TacticalExportRegion = { id:string; label:string; objectIds:string[]; bounds:ExportBounds };
