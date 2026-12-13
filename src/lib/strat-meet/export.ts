@@ -432,7 +432,6 @@ export function combineStratMeetExportRegions(regions:TacticalExportRegion[],lab
 }
 
 export function createStratMeetExportDetailViews(objects:ExportObject[],regions:TacticalExportRegion[],maxObjectsPerView=18):TacticalExportRegion[] {
-  const byId=new Map(objects.map(item=>[item.id,item]));
   const output:TacticalExportRegion[]=[];
   const visit=(region:TacticalExportRegion,depth:number)=>{
     if(region.objectIds.length<=maxObjectsPerView||depth>=4){output.push(region);return;}
