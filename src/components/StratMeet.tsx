@@ -11,7 +11,7 @@ import { recordStratMeetMetric } from "../lib/strat-meet/performance";
 import { getStratMeetParticipantHueMap } from "../lib/strat-meet/ephemeral";
 import { classifyStratMeetPointerInput, createStratMeetFrameCoalescer, createStratMeetPinchBaseline, getStratMeetWheelZoomFactor, normalizeStratMeetWheelDelta, shouldPublishStratMeetCursor } from "../lib/strat-meet/camera-gestures";
 import { canStartStratMeetFocusMarker, getStratMeetFocusCoachStorageKey, hasStratMeetFocusLongPressElapsed, normalizeStratMeetFocusPoint, shouldCancelStratMeetFocusPress, shouldShowStratMeetFocusCoach, STRAT_MEET_FOCUS_COACH_AUTO_DISMISS_MS, STRAT_MEET_FOCUS_LONG_PRESS_MS, type FocusMarkerPress } from "../lib/strat-meet/focus-marker";
-import { buildStratMeetExportManifest, composeStratMeetSmartPng, createStratMeetCanvasRecorder, createStratMeetDetailPageFromCommands, createStratMeetDetailPage, createStratMeetOverviewPage, createStratMeetPdfBlob, createStratMeetPngPagesZip, cropStratMeetCanvasToViewport, createStratMeetBuiltinExportLayerAdapters, detectStratMeetExportRegions, getStratMeetExportViewport, inspectStratMeetExportLayers, validateStratMeetExportSnapshot, validateStratMeetRenderedPage, splitStratMeetExportRegion, combineStratMeetExportRegions, canCombineStratMeetExportRegions, createStratMeetExportDetailViews, attachCrossRegionTacticalContext, type TacticalExportRegion } from "../lib/strat-meet/export";
+import { buildStratMeetExportManifest, composeStratMeetSmartPng, createStratMeetCanvasRecorder, createStratMeetDetailPageFromCommands, createStratMeetDetailPage, createStratMeetOverviewPage, resolveStratMeetExportLabelPositions, createStratMeetPdfBlob, createStratMeetPngPagesZip, cropStratMeetCanvasToViewport, createStratMeetBuiltinExportLayerAdapters, detectStratMeetExportRegions, getStratMeetExportViewport, inspectStratMeetExportLayers, validateStratMeetExportSnapshot, validateStratMeetRenderedPage, splitStratMeetExportRegion, combineStratMeetExportRegions, canCombineStratMeetExportRegions, createStratMeetExportDetailViews, attachCrossRegionTacticalContext, type TacticalExportRegion } from "../lib/strat-meet/export";
 
 type Tool = "select" | "pan" | "pin" | "player" | "text" | "route" | "draw" | "highlighter" | "brush" | "arrow" | "shape" | "zone" | "marker" | "image" | "eraser";
 type AnnotationKind = "pin" | "player" | "text" | "route" | "draw" | "shape" | "zone" | "marker" | "image";
@@ -1636,6 +1636,7 @@ export default function StratMeet({ teamId, userId, members, canEdit, isOwner, a
     const previewStageHeight=Math.max(1,stageRef.current?.clientHeight??1000);
     const renderableAnnotations=(registeredExportLayers.find(layer=>layer.id==="tactical-annotations")?.objects??[])
       .filter(item=>item.visible!==false&&item.id!==STRAT_MEET_LEGEND_META_ID&&!isStratMeetLayerMeta(item)) as Annotation[];
+    const resolvedLabelPositions=resolveStratMeetExportLabelPositions(renderableAnnotations).positions;
     for (const [itemIndex,item] of renderableAnnotations.entries()) {
       assertExportActive();
       updateProgress("Rendering tactical annotations…",24+Math.round(34*(itemIndex/Math.max(1,renderableAnnotations.length))));
@@ -1781,8 +1782,9 @@ export default function StratMeet({ teamId, userId, members, canEdit, isOwner, a
         context.translate(x,y);context.rotate((item.rotation??0)*Math.PI/180);context.translate(-x,-y);
         context.font = "700 " + Math.max(18,(item.fontSize??14)*scale) + "px Arial, sans-serif";
         const labelWidth=context.measureText(item.label).width;
-        const labelX=clamp(x+14*scale,8*scale,canvas.width-labelWidth-8*scale);
-        const labelY=clamp(y-12*scale,20*scale,canvas.height-8*scale);
+        const resolvedLabel=resolvedLabelPositions.get(item.id);
+        const labelX=resolvedLabel?resolvedLabel.x*canvas.width:clamp(x+14*scale,8*scale,canvas.width-labelWidth-8*scale);
+        const labelY=resolvedLabel?resolvedLabel.y*canvas.height:clamp(y-12*scale,20*scale,canvas.height-8*scale);
         if(item.fill&&item.variant!=="plain"&&item.variant!=="heading"){
           context.fillStyle=item.fill;context.fillRect(labelX-7*scale,labelY-20*scale,labelWidth+14*scale,28*scale);
         }
@@ -1826,8 +1828,9 @@ export default function StratMeet({ teamId, userId, members, canEdit, isOwner, a
       if(label){
         context.font="800 "+Math.max(13,15*scale)+"px Arial, sans-serif";
         const labelWidth=context.measureText(label).width;
-        const labelX=clamp(x+radius+7*scale,8*scale,canvas.width-labelWidth-8*scale);
-        const labelY=clamp(y+5*scale,20*scale,canvas.height-8*scale);
+        const resolvedLabel=resolvedLabelPositions.get(item.id);
+        const labelX=resolvedLabel?resolvedLabel.x*canvas.width:clamp(x+radius+7*scale,8*scale,canvas.width-labelWidth-8*scale);
+        const labelY=resolvedLabel?resolvedLabel.y*canvas.height:clamp(y+5*scale,20*scale,canvas.height-8*scale);
         context.lineWidth=Math.max(3,4*scale);context.strokeStyle="rgba(5,8,16,.94)";context.fillStyle="#ffffff";
         context.strokeText(label,labelX,labelY);context.fillText(label,labelX,labelY);
       }
