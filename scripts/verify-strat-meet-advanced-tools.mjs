@@ -991,3 +991,14 @@ test("active meeting controller identity follows the server session IGL assignme
  assert.match(live,/const effectiveAssignedIglId=session\?\.assigned_igl_id\?\?assignedIglId/);
  assert.match(live,/const isController=isOwner\|\|userId===effectiveAssignedIglId/);
 });
+
+
+test("IGL board permission and controller roster RPCs share the active team-setting fallback",async()=>{
+ const migration=await read("../supabase/migrations/20261214010000_strat_meet_igl_board_access_fallback.sql");
+ assert.match(migration,/create or replace function public\.strat_meet_can_edit_board/);
+ assert.match(migration,/create or replace function public\.strat_meet_list_tool_access/);
+ assert.match(migration,/create or replace function public\.strat_meet_set_tool_access/);
+ assert.match(migration,/setting_key='igl_user_id'/);
+ assert.match(migration,/tm\.status='active'/);
+ assert.match(migration,/p_user_id::text/);
+});
