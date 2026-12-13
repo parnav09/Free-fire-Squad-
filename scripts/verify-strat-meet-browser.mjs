@@ -1023,6 +1023,30 @@ try {
   }
   await desktop.getByLabel("Multi-select").uncheck();
 
+  // Transformable geometry still receives functional handles. A circle shape
+  // must resize its normalized geometry and rotate around its own pivot.
+  await desktop.locator('.strat-tool-rail button[title="Shape"]').click();
+  const shapeStage=await svgStage.boundingBox();assert.ok(shapeStage);
+  await desktop.mouse.click(shapeStage.x+shapeStage.width*.40,shapeStage.y+shapeStage.height*.40);
+  await desktop.mouse.click(shapeStage.x+shapeStage.width*.53,shapeStage.y+shapeStage.height*.53);
+  const selectedShape=desktop.locator('svg[aria-label="Tactical routes and zones"] g.is-selected').last();
+  await selectedShape.waitFor();
+  await desktop.locator(".strat-transform-handle-layer").waitFor();
+  const shapeBeforeResize=await selectedShape.evaluate(node=>node.getBBox().width);
+  const shapeResize=await desktop.locator(".strat-transform-resize-handle").boundingBox();assert.ok(shapeResize);
+  await desktop.mouse.move(shapeResize.x+shapeResize.width/2,shapeResize.y+shapeResize.height/2);
+  await desktop.mouse.down();
+  await desktop.mouse.move(shapeResize.x+shapeResize.width/2+34,shapeResize.y+shapeResize.height/2+30,{steps:4});
+  await desktop.mouse.up();
+  const shapeAfterResize=await selectedShape.evaluate(node=>node.getBBox().width);
+  assert.ok(Math.abs(shapeAfterResize-shapeBeforeResize)>8,"Dragging a transformable shape's resize handle must change its actual SVG geometry.");
+  const shapeRotate=await desktop.locator(".strat-transform-rotate-handle").boundingBox();assert.ok(shapeRotate);
+  await desktop.mouse.move(shapeRotate.x+shapeRotate.width/2,shapeRotate.y+shapeRotate.height/2);
+  await desktop.mouse.down();
+  await desktop.mouse.move(shapeRotate.x+shapeRotate.width/2+36,shapeRotate.y+shapeRotate.height/2+18,{steps:4});
+  await desktop.mouse.up();
+  assert.match(await selectedShape.getAttribute("transform")??"",/rotate\(/,"Dragging the rotation handle must update the SVG object's rotation transform.");
+
   for (const viewport of [
     { name: "compact Android phone", width: 360, height: 800 },
     { name: "android-sized phone", width: 390, height: 844 },
