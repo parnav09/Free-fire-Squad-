@@ -133,6 +133,9 @@ test("export UI keeps one live progress line and responsive platform layouts",as
   assert.match(tsx,/Save \/ Share Export/);
   assert.match(tsx,/Cancel Export/);
   assert.match(tsx,/Fit to Screen/);
+  assert.match(tsx,/item\.segmentStyles/);
+  assert.match(tsx,/direction==="reverse"/);
+  assert.match(tsx,/saveOrShareTacticalExport/);
   assert.match(tsx,/Retry Preview/);
   assert.match(css,/@media\(min-width:1441px\)/);
   assert.match(css,/@media\(min-width:701px\) and \(max-width:1100px\)/);
@@ -228,4 +231,21 @@ test("cross-region context retains the same tactical object identity in intersec
   ];
   const attached=attachCrossRegionTacticalContext([route],regions);
   assert.ok(attached.every(region=>region.objectIds.includes("cross-route")));
+});
+
+
+test("registered visible layers with unavailable data or export support are blocked",()=>{
+  const unregisterData=registerStratMeetExportLayer({
+    id:"missing-data",label:"Missing Data",
+    getSnapshot:()=>({implemented:true,visible:true,dataAvailable:false,objects:[],render:()=>{}})
+  });
+  const unregisterRenderer=registerStratMeetExportLayer({
+    id:"missing-contract",label:"Missing Contract",
+    getSnapshot:()=>({implemented:true,visible:true,exportSupported:false,objects:[marker("no-contract",.4,.4)],render:()=>{}})
+  });
+  try{
+    const issues=inspectStratMeetExportLayers().issues;
+    assert.ok(issues.some(issue=>issue.id==="missing-data"));
+    assert.ok(issues.some(issue=>issue.id==="missing-contract"));
+  }finally{unregisterData();unregisterRenderer();}
 });
