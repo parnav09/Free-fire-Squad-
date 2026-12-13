@@ -39,7 +39,7 @@ try{
     if(status==="online"){clearTimeout(timeout);resolve(channel);}
     if(status==="offline"){clearTimeout(timeout);reject(new Error("Realtime channel closed for test user "+index));}
    },event=>{
-    operationEvents.push({receiver:index,eventId:event.event_id,operationId:event.operation.op_id,actorId:event.actor_id});
+    operationEvents.push({receiver:index,eventId:event.event_id,operationId:event.operation.op_id,actorId:event.actor_id,receivedAt:performance.now()});
    },event=>{
     if(event.event_type==="cursor"||event.event_type==="object-preview")received.push({receiver:index,sender:event.actor_id,eventType:event.event_type,eventId:event.event_id,receivedAt:performance.now()});
    });
@@ -126,7 +126,7 @@ try{
   });
   operationAckLatencies.push(performance.now()-before);
   await waitFor(()=>operationEvents.filter(item=>item.eventId===eventId).length===clients.length-1,8000);
-  for(const item of operationEvents.filter(item=>item.eventId===eventId))operationDeliveryLatencies.push(Math.max(0,performance.now()-before));
+  for(const item of operationEvents.filter(item=>item.eventId===eventId))operationDeliveryLatencies.push(Math.max(0,item.receivedAt-before));
  }
 
  const expectedEphemeral=clients.length*eventsPerClient*(clients.length-1);
