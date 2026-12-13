@@ -147,5 +147,23 @@ jobs:
         run: npm run test:strat-meet-operation-multiclient
       - name: Ephemeral multi-client event regression
         run: npm run test:strat-meet-ephemeral-multiclient
+      - name: Optional staging authenticated Supabase Realtime multi-editor load acceptance
+        env:
+          SUPABASE_URL: ${{ secrets.STRAT_MEET_SUPABASE_URL }}
+          SUPABASE_ANON_KEY: ${{ secrets.STRAT_MEET_SUPABASE_ANON_KEY }}
+          STRAT_MEET_TEST_SESSION_ID: ${{ secrets.STRAT_MEET_STAGING_SESSION_ID }}
+          STRAT_MEET_TEST_USERS_JSON: ${{ secrets.STRAT_MEET_STAGING_TEST_USERS_JSON }}
+          STRAT_MEET_ENV: ${{ vars.STRAT_MEET_ENV }}
+          STRAT_MEET_ALLOW_LIVE_LOAD_TEST: ${{ vars.STRAT_MEET_ALLOW_LIVE_LOAD_TEST }}
+        run: npm run test:strat-meet-live-realtime
+      - name: Optional Supabase and Vercel region alignment audit
+        env:
+          SUPABASE_ACCESS_TOKEN: ${{ secrets.STRAT_MEET_SUPABASE_ACCESS_TOKEN }}
+          SUPABASE_PROJECT_REF: ${{ vars.STRAT_MEET_SUPABASE_PROJECT_REF }}
+          VERCEL_TOKEN: ${{ secrets.STRAT_MEET_VERCEL_TOKEN }}
+          VERCEL_PROJECT_ID: ${{ vars.STRAT_MEET_VERCEL_PROJECT_ID }}
+          VERCEL_TEAM_ID: ${{ vars.STRAT_MEET_VERCEL_TEAM_ID }}
+          VERCEL_DEPLOYMENT_ID: ${{ vars.STRAT_MEET_VERCEL_DEPLOYMENT_ID }}
+        run: npm run audit:strat-meet-regions
       - name: Production bundle
         run: npx vite build
