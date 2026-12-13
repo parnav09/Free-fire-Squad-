@@ -29,7 +29,10 @@ returns trigger language plpgsql security definer set search_path=''
 as $$
 begin
  if new.status='ended' then
-  if TG_OP='INSERT' or old.status is distinct from 'ended' then
+  if TG_OP='INSERT' then
+   new.ended_at:=coalesce(new.ended_at,now());
+   new.board_export_deadline:=coalesce(new.board_export_deadline,new.ended_at+public.strat_meet_ended_board_grace_interval());
+  elsif old.status is distinct from 'ended' then
    new.ended_at:=coalesce(new.ended_at,now());
    new.board_export_deadline:=coalesce(new.board_export_deadline,new.ended_at+public.strat_meet_ended_board_grace_interval());
   elsif new.board_export_deadline is null and new.ended_at is not null then
@@ -157,7 +160,7 @@ begin
   if found then v_expired:=v_expired+1; end if;
  end loop;
  return jsonb_build_object('expired_sessions',v_expired,'expired_active_sessions_marked',v_marked_ended,
-  'cleanup_items_queued',v_cleanup_items,'grace_period_hours',24);
+  'cleanup_items_queued',v_cleanup_items,'grace_period_hours',extract(epoch from public.strat_meet_ended_board_grace_interval())/3600);
 end;
 $$;
 revoke all on function public.strat_meet_expire_ended_boards(integer) from public,anon,authenticated;
