@@ -312,6 +312,7 @@ export default function StratMeet({ teamId, userId, members, canEdit, isOwner, a
   const [exportIntent,setExportIntent]=useState<"export"|"preview">("export");
   const exportDialogRef=useRef<HTMLElement|null>(null);
   const exportPreviewUrlRef=useRef<string|null>(null);
+  const exportPreviewLoadingRef=useRef(false);
   const exportBusyRef=useRef(false);
   useEffect(()=>()=>{if(exportPreviewUrlRef.current)URL.revokeObjectURL(exportPreviewUrlRef.current);},[]);
   useEffect(()=>{
@@ -1369,9 +1370,10 @@ export default function StratMeet({ teamId, userId, members, canEdit, isOwner, a
     setExportPreviewUrl(null);setExportPreviewCanvases([]);setExportPreviewIndex(0);setExportPreviewSnapshotKey(null);setExportPreviewOpen(false);setExportPreviewLoading(false);
   };
   const loadExportPreviewPage=async(index:number)=>{
-    if(exportPreviewLoading)return;
+    if(exportPreviewLoadingRef.current)return;
     const page=exportPreviewCanvases[index];
     if(!page)return;
+    exportPreviewLoadingRef.current=true;
     setExportPreviewLoading(true);
     try{
       const blob=await new Promise<Blob|null>((resolve,reject)=>{try{page.toBlob(resolve,"image/png");}catch(error){reject(error);}});
@@ -1383,7 +1385,7 @@ export default function StratMeet({ teamId, userId, members, canEdit, isOwner, a
       if(exportPreviewUrlRef.current)URL.revokeObjectURL(exportPreviewUrlRef.current);
       exportPreviewUrlRef.current=nextUrl;setExportPreviewUrl(nextUrl);setExportPreviewIndex(index);
     }catch(error){setStatus(error instanceof Error?error.message:"This preview page could not be prepared.");}
-    finally{setExportPreviewLoading(false);}
+    finally{exportPreviewLoadingRef.current=false;setExportPreviewLoading(false);}
   };
   const getCurrentExportSnapshotKey=()=>JSON.stringify({
     mapId:map?.id,
