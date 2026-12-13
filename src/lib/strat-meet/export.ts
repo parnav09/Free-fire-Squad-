@@ -678,7 +678,7 @@ export function attachCrossRegionTacticalContext(objects:ExportObject[],regions:
     for(const id of ids){const existing=objects.find(item=>item.id===id);if(existing)includeFootprint(existing);}
     for(const item of objects){
       if(ids.has(item.id))continue;
-      const semanticLabel=item.regionLabel?.trim()||(item.layer&&item.layer!=="Objects"?item.layer:"");
+      const semanticLabel=item.regionLabel?.trim()??"";
       if(semanticLabel&&region.label&&!region.label.startsWith(semanticLabel)&&!region.label.split(" + ").includes(semanticLabel))continue;
       if(overlaps(getStratMeetExportObjectBounds(item),region.bounds)){
         ids.add(item.id);
