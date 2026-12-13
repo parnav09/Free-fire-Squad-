@@ -157,7 +157,20 @@ export function buildStratMeetExportManifest(objects:ExportObject[]) {
  * remain contextual overlays instead of joining otherwise distant clusters.
  */
 export function detectStratMeetExportRegions(objects:ExportObject[]):TacticalExportRegion[] {
-  const eligible=objects.filter(item=>item.visible!==false&&!["route","draw"].includes(item.kind));
+  // Heading annotations act as map-space place labels. Nearby objects inherit the
+  // closest unambiguous heading; explicit region labels always take precedence.
+  const headings=objects.filter(item=>item.visible!==false&&item.kind==="text"&&item.variant==="heading"&&Boolean(item.label?.trim()));
+  const labeledObjects=objects.map(item=>{
+    if(item.regionLabel?.trim())return item;
+    if(item.kind==="text"&&item.variant==="heading"&&item.label?.trim())return {...item,regionLabel:item.label.trim()};
+    if(headings.length){
+      const nearest=headings.filter(heading=>heading.id!==item.id).map(heading=>({heading,distance:Math.hypot(heading.x-item.x,heading.y-item.y)})).sort((a,b)=>a.distance-b.distance);
+      const first=nearest[0],second=nearest[1];
+      if(first&&first.distance<=.14&&(!second||second.distance-first.distance>=.025))return {...item,regionLabel:first.heading.label!.trim()};
+    }
+    return item;
+  });
+  const eligible=labeledObjects.filter(item=>item.visible!==false&&!["route","draw"].includes(item.kind));
   if(!eligible.length)return [];
   const rawBounds=eligible.map(objectBounds);
   const clusterBounds=rawBounds.map(raw=>({left:clamp(raw.left-.012,0,1),top:clamp(raw.top-.012,0,1),right:clamp(raw.right+.012,0,1),bottom:clamp(raw.bottom+.012,0,1)}));
