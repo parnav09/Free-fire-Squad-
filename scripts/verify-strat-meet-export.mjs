@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { buildStratMeetExportManifest, createStratMeetBuiltinExportLayerAdapters, detectStratMeetExportRegions, registerStratMeetExportLayer, getStratMeetExportLayerSnapshots, inspectStratMeetExportLayers, getStratMeetExportViewport, validateStratMeetExportSnapshot, validateStratMeetRenderedPage, getStratMeetPdfPageSize, getStratMeetDetailPageLayout, splitStratMeetExportRegion, combineStratMeetExportRegions, canCombineStratMeetExportRegions, createStratMeetExportDetailViews, attachCrossRegionTacticalContext, createStratMeetPngPagesZip, createStratMeetPdfBlob } from "../src/lib/strat-meet/export.ts";
+import { buildStratMeetExportManifest, createStratMeetBuiltinExportLayerAdapters, detectStratMeetExportRegions, registerStratMeetExportLayer, getStratMeetExportLayerSnapshots, inspectStratMeetExportLayers, getStratMeetExportViewport, validateStratMeetExportSnapshot, resolveStratMeetExportLabelPositions, validateStratMeetRenderedPage, getStratMeetPdfPageSize, getStratMeetDetailPageLayout, splitStratMeetExportRegion, combineStratMeetExportRegions, canCombineStratMeetExportRegions, createStratMeetExportDetailViews, attachCrossRegionTacticalContext, createStratMeetPngPagesZip, createStratMeetPdfBlob } from "../src/lib/strat-meet/export.ts";
 
 const marker=(id,x,y,layer="Objects",groupId)=>({id,kind:"marker",x,y,label:id,layer,groupId});
 
@@ -231,12 +231,24 @@ test("dense adaptive regions can become multiple detail views without losing obj
 });
 
 
-test("export validation detects overlapping tactical labels before composition",()=>{
-  const issues=validateStratMeetExportSnapshot([
+test("export label layout resolves overlapping tactical labels before composition",()=>{
+  const objects=[
     {...marker("label-a",.4,.4),kind:"text",label:"Observatory entry"},
     {...marker("label-b",.405,.405),kind:"text",label:"Hold position"},
-  ],[]);
-  assert.ok(issues.some(issue=>issue.code==="label-collision"));
+  ];
+  const layout=resolveStratMeetExportLabelPositions(objects);
+  assert.equal(layout.positions.size,2,"Both overlapping labels must receive visible collision-free positions.");
+  assert.deepEqual(layout.unresolvedIds,[]);
+  const boxes=objects.map(item=>{
+    const position=layout.positions.get(item.id);
+    assert.ok(position);
+    const width=Math.min(.34,Math.max(.035,item.label.length*.0095));
+    return {left:position.x,top:position.y,right:position.x+width,bottom:position.y+.042};
+  });
+  const [first,second]=boxes;
+  assert.ok(first.right<=second.left+.003||second.right<=first.left+.003||first.bottom<=second.top+.003||second.bottom<=first.top+.003);
+  const issues=validateStratMeetExportSnapshot(objects,[]);
+  assert.equal(issues.some(issue=>issue.code==="label-layout-exhausted"),false);
 });
 
 
