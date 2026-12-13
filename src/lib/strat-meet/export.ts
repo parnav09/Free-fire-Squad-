@@ -107,9 +107,10 @@ export function detectStratMeetExportRegions(objects:ExportObject[]):TacticalExp
   return [...groups.values()].map((indices,index)=>{
     const selected=indices.map(i=>eligible[i]);
     const selectedBounds=indices.map(i=>objectBoundsList[i]);
+    const explicitLabels=[...new Set(selected.map(item=>item.regionLabel?.trim()).filter((label):label is string=>Boolean(label)))];
     return {
       id:"region-"+(index+1),
-      label:"Tactical Area "+String(index+1).padStart(2,"0"),
+      label:explicitLabels.length===1?explicitLabels[0]:"",
       objectIds:selected.map(item=>item.id),
       bounds:(()=>{
         const padding=.045;
@@ -122,7 +123,7 @@ export function detectStratMeetExportRegions(objects:ExportObject[]):TacticalExp
       })(),
     };
   }).sort((a,b)=>a.bounds.top-b.bounds.top||a.bounds.left-b.bounds.left)
-    .map((region,index)=>({...region,id:"region-"+(index+1),label:"Tactical Area "+String(index+1).padStart(2,"0")}));
+    .map((region,index)=>({...region,id:"region-"+(index+1),label:region.label||"Tactical Area "+String(index+1).padStart(2,"0")}));
 }
 
 export function createStratMeetOverviewPage(overview:HTMLCanvasElement,regions:TacticalExportRegion[],mapName=""):HTMLCanvasElement {
