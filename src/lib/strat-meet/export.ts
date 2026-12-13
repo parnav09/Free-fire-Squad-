@@ -727,6 +727,26 @@ export async function createStratMeetPngPagesZip(pages:HTMLCanvasElement[],onPag
 }
 
 
+export async function validateStratMeetPngArchive(blob:Blob,expectedPageCount:number):Promise<StratMeetExportValidationIssue[]> {
+  if(blob.type!=="application/zip"||blob.size<22)return [{code:"invalid-png-archive",message:"The PNG page archive is incomplete or has an invalid file type."}];
+  try{
+    const header=new DataView(await blob.slice(0,4).arrayBuffer());
+    const endBytes=await blob.slice(blob.size-22).arrayBuffer();
+    const end=new DataView(endBytes);
+    if(header.getUint32(0,true)!==0x04034b50||end.getUint32(0,true)!==0x06054b50){
+      return [{code:"invalid-png-archive-signature",message:"The PNG page archive failed its ZIP structure check."}];
+    }
+    const entries=end.getUint16(10,true);
+    const centralSize=end.getUint32(12,true),centralOffset=end.getUint32(16,true);
+    if(entries!==expectedPageCount+1||centralOffset+centralSize>blob.size-22){
+      return [{code:"incomplete-png-archive",message:"The PNG page archive is missing one or more pages or its export manifest."}];
+    }
+    return [];
+  }catch{
+    return [{code:"unreadable-png-archive",message:"The PNG page archive could not be read back for integrity validation."}];
+  }
+}
+
 export type StratMeetExportValidationIssue={code:string;objectId?:string;regionId?:string;message:string};
 
 export function validateStratMeetRenderedPage(canvas:HTMLCanvasElement,minimumHeaderInkHeight=8):StratMeetExportValidationIssue[] {
