@@ -98,6 +98,7 @@ test("performance acceptance distinguishes synthetic benchmark results from real
   has(workflow, /verify-strat-meet-cross-browser\.mjs/, "CI must execute the cross-browser acceptance matrix");
   has(workflow, /verify-strat-meet-focus-browser\.mjs/, "CI must execute the Focus Marker browser acceptance");
   has(workflow, /test:strat-meet-ephemeral-multiclient/, "CI must execute two-client cursor/focus lifecycle acceptance");
+  has(workflow, /test:strat-meet-cloud-drafts/, "CI must protect Personal Drafts from shared-board lifecycle changes");
 });
 
 test("Section 12 keeps physical-device QA explicitly separate from automated CI", async () => {
