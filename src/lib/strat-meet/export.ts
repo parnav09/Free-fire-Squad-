@@ -15,6 +15,14 @@ export type StratMeetExportLayerAdapter = {
   id:string; label:string; getSnapshot:()=>StratMeetExportLayerSnapshot;
 };
 const exportLayerAdapters=new Map<string,StratMeetExportLayerAdapter>();
+const isStratMeetCanvasSource=(source:HTMLImageElement|HTMLCanvasElement):source is HTMLCanvasElement=>
+  typeof HTMLCanvasElement!=="undefined"&&source instanceof HTMLCanvasElement;
+const isStratMeetBaseMapSourceReady=(source:HTMLImageElement|HTMLCanvasElement|null):boolean=>{
+  if(!source)return false;
+  if(isStratMeetCanvasSource(source))return source.width>0&&source.height>0;
+  const image=source as HTMLImageElement;
+  return image.complete===true&&image.naturalWidth>0&&image.naturalHeight>0;
+};
 /**
  * Feature modules register only implemented map layers. Snapshots are read at
  * export time; the renderer receives the filtered visible objects and must draw
@@ -38,9 +46,9 @@ export function createStratMeetBuiltinExportLayerAdapters(
       id:"base-map",
       label:"Base Map",
       getSnapshot:()=>({
-        implemented:true,visible:true,mapId,dataAvailable:Boolean(source&&(source instanceof HTMLCanvasElement?source.width>0&&source.height>0:source.complete&&source.naturalWidth&&source.naturalHeight)),
+        implemented:true,visible:true,mapId,dataAvailable:isStratMeetBaseMapSourceReady(source),
         exportSupported:true,objects:[],
-        render:(context,canvas)=>{const ready=source&&(source instanceof HTMLCanvasElement?source.width>0&&source.height>0:source.complete&&source.naturalWidth&&source.naturalHeight);if(!ready)throw new Error("The selected base map is not ready for export.");context.drawImage(source,0,0,canvas.width,canvas.height);}
+        render:(context,canvas)=>{if(!source||!isStratMeetBaseMapSourceReady(source))throw new Error("The selected base map is not ready for export.");context.drawImage(source,0,0,canvas.width,canvas.height);}
       })
     },
     {
@@ -1076,6 +1084,8 @@ export function attachCrossRegionTacticalContext(objects:ExportObject[],regions:
       const footprint=getStratMeetExportObjectBounds(item);
       if(item.kind==="route"||item.kind==="draw"){
         if(pathIntersectsBounds(item,region.bounds)){
+          ids.add(item.id);
+          includeFootprint(item);
           routeIds.push(item.id);
           const crossings=getPathBoundaryIntersections(item,region.bounds);
           if(crossings.length){routeContinuationPoints.push(...crossings);routeContinuationCount++;}
