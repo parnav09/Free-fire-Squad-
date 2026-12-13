@@ -690,6 +690,48 @@ export function validateStratMeetRenderedPage(canvas:HTMLCanvasElement,minimumHe
   }
   return issues;
 }
+export type StratMeetExportLabelPosition={x:number;y:number};
+export function resolveStratMeetExportLabelPositions(objects:ExportObject[]):{
+  positions:Map<string,StratMeetExportLabelPosition>;
+  unresolvedIds:string[];
+} {
+  const candidates=objects.filter(item=>item.visible!==false&&item.labelVisible!==false
+    &&!(item.kind==="marker"&&item.assetCategory==="character")
+    &&Boolean(item.label?.trim())&&["text","marker","pin","player"].includes(item.kind));
+  const placed:Array<{id:string;bounds:ExportBounds}>=[];
+  const positions=new Map<string,StratMeetExportLabelPosition>();
+  const unresolvedIds:string[]=[];
+  const intersects=(a:ExportBounds,b:ExportBounds)=>a.left<b.right+.003&&a.right>b.left-.003&&a.top<b.bottom+.003&&a.bottom>b.top-.003;
+  const ordered=[...candidates].sort((a,b)=>{
+    const priority=(item:ExportObject)=>item.kind==="text"&&item.variant==="heading"?0:item.kind==="player"?1:2;
+    return priority(a)-priority(b);
+  });
+  for(const item of ordered){
+    const text=item.kind==="pin"?(item.pinType==="HOLD"?"Hold":item.pinType==="DANGER"?"Danger":"Plan"):item.label??"";
+    const width=Math.min(.34,Math.max(.035,text.length*(item.kind==="text"?.0095:.0085)));
+    const height=item.kind==="text"?.042:.032;
+    const anchorX=item.x,anchorY=item.y;
+    const baseX=item.kind==="text"?anchorX+.014:anchorX+.024;
+    const baseY=item.kind==="text"?anchorY-.045:anchorY-.018;
+    const alternatives=[
+      {x:baseX,y:baseY},
+      {x:baseX,y:baseY+height+.012},
+      {x:anchorX-width-.025,y:baseY},
+      {x:anchorX-width-.025,y:baseY+height+.012},
+      {x:baseX,y:anchorY-.085},
+      {x:anchorX-width-.025,y:anchorY-.085}
+    ];
+    let chosen:StratMeetExportLabelPosition|undefined;
+    for(const candidate of alternatives){
+      const x=clamp(candidate.x,0,Math.max(0,1-width)),y=clamp(candidate.y,0,Math.max(0,1-height));
+      const bounds={left:x,top:y,right:x+width,bottom:y+height};
+      if(!placed.some(previous=>intersects(bounds,previous.bounds))){chosen={x,y};placed.push({id:item.id,bounds});break;}
+    }
+    if(chosen)positions.set(item.id,chosen);else unresolvedIds.push(item.id);
+  }
+  return {positions,unresolvedIds};
+}
+
 export function validateStratMeetExportSnapshot(objects:ExportObject[],regions:TacticalExportRegion[]):StratMeetExportValidationIssue[] {
   const issues:StratMeetExportValidationIssue[]=[];
   const ids=new Set<string>();
@@ -718,17 +760,9 @@ export function validateStratMeetExportSnapshot(objects:ExportObject[],regions:T
     const top=item.kind==="text"?item.y-.045:item.y-.018;
     return {left,top,right:left+width,bottom:top+height};
   };
-  for(let i=0;i<labelObjects.length;i++)for(let j=i+1;j<labelObjects.length;j++){
-    const a=labelObjects[i],b=labelObjects[j];
-    if(a.groupId&&a.groupId===b.groupId)continue;
-    const aa=labelBounds(a),bb=labelBounds(b);
-    const overlapWidth=Math.max(0,Math.min(aa.right,bb.right)-Math.max(aa.left,bb.left));
-    const overlapHeight=Math.max(0,Math.min(aa.bottom,bb.bottom)-Math.max(aa.top,bb.top));
-    const overlapArea=overlapWidth*overlapHeight;
-    const smallerArea=Math.min((aa.right-aa.left)*(aa.bottom-aa.top),(bb.right-bb.left)*(bb.bottom-bb.top));
-    if(smallerArea>0&&overlapArea/smallerArea>=.35){
-      issues.push({code:"label-collision",objectId:b.id,message:"Two tactical labels overlap. Move one label or separate the annotations before exporting."});
-    }
+  const labelLayout=resolveStratMeetExportLabelPositions(objects);
+  for(const objectId of labelLayout.unresolvedIds){
+    issues.push({code:"label-layout-exhausted",objectId,message:"A tactical label has no collision-free position in the map area. Move the label or separate nearby annotations before exporting."});
   }
   const regionIds=new Set<string>();
   const objectsById=new Map(objects.map(item=>[item.id,item]));
@@ -744,7 +778,15 @@ export function validateStratMeetExportSnapshot(objects:ExportObject[],regions:T
       if(!item){issues.push({code:"missing-region-object",regionId:region.id,objectId:id,message:"A regional detail references a tactical object missing from the export snapshot."});continue;}
       const footprint=getStratMeetExportObjectBounds(item);
       if(footprint.left<b.left-.001||footprint.top<b.top-.001||footprint.right>b.right+.001||footprint.bottom>b.bottom+.001){
-        issues.push({code:"region-object-footprint-clipped",regionId:region.id,objectId:id,message:"A regional detail would crop part of a tactical object or route. Keep the complete object visible in every detail view."});
+        issues.push({code:"region-object-footprint-clipped",regionId:region.id,objectId:id,message:"A regional detail would crop part of a tactical object. Keep the complete object visible in every detail view."});
+      }
+    }
+    for(const id of region.routeIds??[]){
+      const route=objectsById.get(id);
+      if(!route||!["route","draw"].includes(route.kind)){
+        issues.push({code:"missing-region-route",regionId:region.id,objectId:id,message:"A regional detail references a route continuation missing from the export snapshot."});
+      }else if(!pathIntersectsBounds(route,b)){
+        issues.push({code:"invalid-region-route-context",regionId:region.id,objectId:id,message:"A route continuation does not intersect its assigned regional detail."});
       }
     }
   }
