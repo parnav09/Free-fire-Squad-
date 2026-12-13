@@ -1543,6 +1543,8 @@ export default function StratMeet({ teamId, userId, members, canEdit, isOwner, a
     const source=imageRef.current;
     const snapshotAnnotations=JSON.parse(JSON.stringify(annotations)) as Annotation[];
     const snapshotLegend=JSON.parse(JSON.stringify(legendItems)) as TacticalLegendItem[];
+    const snapshotMembers=[...members];
+    const snapshotPlayerLabelVisibleId=playerLabelVisibleId;
     const snapshotSplitRegionIds=[...exportSplitRegionIds];
     const snapshotMergeGroups=JSON.parse(JSON.stringify(exportMergeGroups)) as string[][];
     const exportViewportSnapshot=requestedLayout==="current"
@@ -1624,8 +1626,9 @@ export default function StratMeet({ teamId, userId, members, canEdit, isOwner, a
       updateProgress("Rendering tactical annotations…",24+Math.round(34*(itemIndex/Math.max(1,renderableAnnotations.length))));
       const x = item.x * canvas.width;
       const y = item.y * canvas.height;
-      if (item.kind === "image") {
-        let imageSource=item.imageData??(item.asset_path?imageAssetUrls[item.asset_path]??"": "");
+      const isCharacterAsset=item.kind==="marker"&&item.assetCategory==="character"&&Boolean(item.assetUrl);
+      if (item.kind === "image" || isCharacterAsset) {
+        let imageSource=item.imageData??(item.asset_path?imageAssetUrls[item.asset_path]??"":item.assetUrl??"");
         if(!imageSource&&item.asset_path){
           if(!supabase){setStatus("Supabase is unavailable, so the shared image cannot be loaded for export. Your board is unchanged.");updateProgress("A shared image is unavailable",0,"error");return;}
           const client=supabase;
@@ -1654,10 +1657,11 @@ export default function StratMeet({ teamId, userId, members, canEdit, isOwner, a
         context.rotate((item.rotation ?? 0) * Math.PI / 180);
         context.scale(item.flipX?-1:1,item.flipY?-1:1);
         const cropZoom=Math.max(1,Math.min(3,item.cropZoom??1));
-        const fitScale=cropZoom>1?Math.max(width/image.naturalWidth,height/image.naturalHeight):Math.min(width/image.naturalWidth,height/image.naturalHeight);
+        const fitScale=isCharacterAsset||cropZoom>1?Math.max(width/image.naturalWidth,height/image.naturalHeight):Math.min(width/image.naturalWidth,height/image.naturalHeight);
         const baseDrawWidth=image.naturalWidth*fitScale,baseDrawHeight=image.naturalHeight*fitScale;
         const drawWidth=baseDrawWidth*cropZoom,drawHeight=baseDrawHeight*cropZoom;
-        const cropX=clamp(item.cropX??.5,0,1),cropY=clamp(item.cropY??.5,0,1);
+        const defaultCrop=item.assetCropMode==="left-top"?{x:0,y:0}:item.assetCropMode==="center-top"?{x:.5,y:0}:item.assetCropMode==="split-left"?{x:.25,y:.5}:item.assetCropMode==="split-right"?{x:.75,y:.5}:{x:.5,y:.5};
+        const cropX=clamp(item.cropX??defaultCrop.x,0,1),cropY=clamp(item.cropY??defaultCrop.y,0,1);
         const drawX=-width/2+(width-baseDrawWidth)*cropX*cropZoom,drawY=-height/2+(height-baseDrawHeight)*cropY*cropZoom;
         const verificationCanvas=document.createElement("canvas");verificationCanvas.width=32;verificationCanvas.height=32;
         const verificationContext=verificationCanvas.getContext("2d");
@@ -1773,23 +1777,42 @@ export default function StratMeet({ teamId, userId, members, canEdit, isOwner, a
         continue;
       }
       const radius=Math.max(12,17*scale*(item.kind==="player"?item.size??1:1));
-      context.beginPath();
-      context.arc(x,y,radius,0,Math.PI*2);
-      context.fillStyle=item.kind==="player"?"#70d8ed":item.kind==="marker"?(item.color??"#72d8ee"):item.pinType==="DANGER"?"#ff8999":item.pinType==="HOLD"?"#9b86f4":"#79d9b2";
-      context.fill();
-      context.lineWidth=Math.max(2,3*scale);
-      context.strokeStyle="#07101c";
-      context.stroke();
-      const label=item.kind==="player"?item.label:item.kind==="marker"?item.label:item.pinType??"PLAN";
-      context.font="800 "+Math.max(13,15*scale)+"px Arial, sans-serif";
-      const labelWidth=context.measureText(label).width;
-      const labelX=clamp(x+radius+7*scale,8*scale,canvas.width-labelWidth-8*scale);
-      const labelY=clamp(y+5*scale,20*scale,canvas.height-8*scale);
-      context.lineWidth=Math.max(3,4*scale);
-      context.strokeStyle="rgba(5,8,16,.94)";
-      context.fillStyle="#ffffff";
-      context.strokeText(label,labelX,labelY);
-      context.fillText(label,labelX,labelY);
+      if(item.kind==="marker"){
+        const definition=TACTICAL_MARKERS.find(marker=>marker.id===item.variant)??TACTICAL_MARKERS[1];
+        context.save();context.beginPath();
+        for(let side=0;side<6;side++){const angle=-Math.PI/2+side*Math.PI/3,px=x+Math.cos(angle)*radius,py=y+Math.sin(angle)*radius;if(side===0)context.moveTo(px,py);else context.lineTo(px,py);}
+        context.closePath();context.fillStyle=definition.fill;context.strokeStyle=definition.stroke;context.lineWidth=Math.max(2,1.8*scale);context.fill();context.stroke();
+        context.beginPath();context.arc(x,y,radius*.51,0,Math.PI*2);context.strokeStyle=definition.stroke;context.globalAlpha=.55;context.lineWidth=Math.max(1,scale);context.stroke();context.globalAlpha=1;
+        context.fillStyle="#f4fbff";context.font="800 "+Math.max(9,11*scale)+"px Arial, sans-serif";context.textAlign="center";context.textBaseline="middle";context.fillText(definition.symbol,x,y+1*scale);context.restore();
+      }else{
+        context.save();context.beginPath();
+        if(item.kind==="pin"&&item.pinType==="DANGER"){
+          context.moveTo(x,y-radius);context.lineTo(x+radius,y+radius*.78);context.lineTo(x-radius,y+radius*.78);context.closePath();
+        }else if(item.kind==="pin"&&item.pinType==="HOLD"){
+          for(let side=0;side<6;side++){const angle=-Math.PI/2+side*Math.PI/3,px=x+Math.cos(angle)*radius,py=y+Math.sin(angle)*radius;if(side===0)context.moveTo(px,py);else context.lineTo(px,py);}context.closePath();
+        }else context.arc(x,y,radius,0,Math.PI*2);
+        context.fillStyle=item.kind==="player"?"#70d8ed":item.pinType==="DANGER"?"#ff8999":item.pinType==="HOLD"?"#9b86f4":"#79d9b2";
+        context.fill();context.lineWidth=Math.max(2,3*scale);context.strokeStyle="#07101c";context.stroke();
+        if(item.kind==="pin"){
+          context.fillStyle="#07101c";context.font="900 "+Math.max(10,14*scale)+"px Arial, sans-serif";context.textAlign="center";context.textBaseline="middle";
+          context.fillText(item.pinType==="DANGER"?"⚠":item.pinType==="HOLD"?"⬟":"⚑",x,y+1*scale);
+        }
+        if(item.kind==="player"){
+          const member=snapshotMembers.find(candidate=>candidate.user_id===item.playerId);
+          const playerTag=member?.player_number?"P"+member.player_number:item.label.slice(0,1).toUpperCase();
+          context.fillStyle="#07101c";context.font="900 "+Math.max(10,13*scale)+"px Arial, sans-serif";context.textAlign="center";context.textBaseline="middle";context.fillText(playerTag,x,y+1*scale);
+        }
+        context.restore();
+      }
+      const label=item.kind==="player"?(snapshotPlayerLabelVisibleId===item.id?item.label:""):item.kind==="marker"?item.label:item.kind==="pin"?(item.pinType==="HOLD"?"Hold":item.pinType==="DANGER"?"Danger":"Plan"):"";
+      if(label){
+        context.font="800 "+Math.max(13,15*scale)+"px Arial, sans-serif";
+        const labelWidth=context.measureText(label).width;
+        const labelX=clamp(x+radius+7*scale,8*scale,canvas.width-labelWidth-8*scale);
+        const labelY=clamp(y+5*scale,20*scale,canvas.height-8*scale);
+        context.lineWidth=Math.max(3,4*scale);context.strokeStyle="rgba(5,8,16,.94)";context.fillStyle="#ffffff";
+        context.strokeText(label,labelX,labelY);context.fillText(label,labelX,labelY);
+      }
     }
     updateProgress("Finishing tactical annotations…",58);
     const exportLegend=snapshotLegend.filter(item=>item.visible&&item.includeInExport).sort((a,b)=>a.order-b.order);
