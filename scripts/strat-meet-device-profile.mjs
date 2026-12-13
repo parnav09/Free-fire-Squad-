@@ -31,14 +31,19 @@ try{
   observer?.disconnect();
   const sorted=[...frameIntervals].sort((a,b)=>a-b);
   const pct=p=>sorted.length?sorted[Math.min(sorted.length-1,Math.ceil(sorted.length*p)-1)]:null;
-  const nav=navigator;
+  const longTaskDurations=longTasks.map(item=>item.duration_ms).sort((a,b)=>a-b);
+  const longTaskP95=longTaskDurations.length?longTaskDurations[Math.min(longTaskDurations.length-1,Math.ceil(longTaskDurations.length*.95)-1)]:null;
+  const nav=navigator,elapsed=performance.now()-started;
+  const memory=(performance as Performance & {memory?:{usedJSHeapSize:number;totalJSHeapSize:number;jsHeapSizeLimit:number}}).memory;
+  const longTaskTotal=longTasks.reduce((sum,item)=>sum+item.duration_ms,0);
   return {
    user_agent:nav.userAgent,viewport:{width:innerWidth,height:innerHeight,devicePixelRatio},
    hardware_concurrency:nav.hardwareConcurrency??null,device_memory_gb:nav.deviceMemory??null,
-   duration_ms:performance.now()-started,frames:frameCount,
+   duration_ms:elapsed,frames:frameCount,
    frame_interval_ms:{p50:pct(.5),p95:pct(.95),p99:pct(.99),max:sorted.at(-1)??null},
    estimated_dropped_frames:frameIntervals.filter(value=>value>25).length,
-   long_tasks:{count:longTasks.length,total_ms:longTasks.reduce((sum,item)=>sum+item.duration_ms,0),max_ms:Math.max(0,...longTasks.map(item=>item.duration_ms))},
+   long_tasks:{count:longTasks.length,total_ms:longTaskTotal,p95_ms:longTaskP95,max_ms:Math.max(0,...longTaskDurations),main_thread_long_task_occupancy_percent:elapsed>0?Math.min(100,longTaskTotal/elapsed*100):0},
+   js_heap:{used_mb:memory?Math.round(memory.usedJSHeapSize/1048576*100)/100:null,total_mb:memory?Math.round(memory.totalJSHeapSize/1048576*100)/100:null,limit_mb:memory?Math.round(memory.jsHeapSizeLimit/1048576*100)/100:null},
    measured_at:new Date().toISOString()
   };
  });
