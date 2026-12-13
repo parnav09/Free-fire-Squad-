@@ -1,7 +1,7 @@
 -- Durable, resumable tactical export artifacts for live Strat Meet sessions.
 create table if not exists public.strat_meet_export_jobs (
   id uuid primary key,
-  session_id uuid references public.strat_meet_sessions(id) on delete cascade,
+  session_id uuid,
   team_id uuid not null,
   actor_id uuid not null references auth.users(id) on delete cascade,
   map_id text not null,
@@ -45,7 +45,7 @@ create policy strat_meet_export_jobs_delete_own on public.strat_meet_export_jobs
   for delete to authenticated using (actor_id=auth.uid());
 
 revoke all on public.strat_meet_export_jobs from anon;
-grant select,insert,update on public.strat_meet_export_jobs to authenticated;
+grant select,insert,update,delete on public.strat_meet_export_jobs to authenticated;
 
 insert into storage.buckets(id,name,public,file_size_limit,allowed_mime_types)
 values('strat-meet-exports','strat-meet-exports',false,104857600,
