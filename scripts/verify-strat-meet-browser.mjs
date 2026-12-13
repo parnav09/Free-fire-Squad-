@@ -51,11 +51,32 @@ try {
   assert.equal(await zoomInButton.isDisabled(),false,"Zoom in must be enabled after the selected map is hydrated.");
   assert.equal(await desktop.locator(".strat-map-viewport").evaluate((node) => getComputedStyle(node).overflow), "hidden");
   await zoomInButton.click();
-  await desktop.waitForFunction(() => {
-    const stage=document.querySelector(".strat-map-stage");
-    return stage?.getAttribute("style")?.includes("scale(1.2)");
-  },{timeout:3000});
-  assert.match(await desktop.locator(".strat-map-stage").getAttribute("style"), /scale\(1\.2\)/);
+  try {
+    await desktop.waitForFunction(() => {
+      const stage=document.querySelector(".strat-map-stage");
+      if(!stage)return false;
+      const matrix=new DOMMatrixReadOnly(getComputedStyle(stage).transform);
+      return Math.abs(matrix.a-1.2)<.001;
+    },{timeout:3000});
+  } catch {
+    const diagnostics=await desktop.evaluate(()=>{
+      const stage=document.querySelector(".strat-map-stage");
+      const button=document.querySelector('[aria-label="Zoom in"]');
+      const label=document.querySelector(".strat-canvas-toolbar strong");
+      const matrix=stage?new DOMMatrixReadOnly(getComputedStyle(stage).transform):null;
+      return {
+        stageStyle:stage?.getAttribute("style")??null,
+        computedTransform:stage?getComputedStyle(stage).transform:null,
+        computedScale:matrix?.a??null,
+        zoomLabel:label?.textContent??null,
+        zoomInDisabled:button instanceof HTMLButtonElement?button.disabled:null,
+        mapImageReady:!!document.querySelector(".strat-annotation-layer"),
+      };
+    });
+    throw new Error("Zoom in did not commit a 1.2 camera scale after map hydration. "+JSON.stringify(diagnostics));
+  }
+  const zoomScale=await desktop.locator(".strat-map-stage").evaluate(node=>new DOMMatrixReadOnly(getComputedStyle(node).transform).a);
+  assert.ok(Math.abs(zoomScale-1.2)<.001,"Zoom in must commit 1.2 scale; actual: "+zoomScale);
 
   // At enlarged zoom, ordinary wheel / two-finger trackpad scroll pans the map.
   // At 1x (or a clamped edge), it must remain normal page scrolling.
