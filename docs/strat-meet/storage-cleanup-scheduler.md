@@ -55,3 +55,8 @@ Each successful worker response includes a queue snapshot with pending, processi
 ## Abandoned active-session expiry
 
 The scheduled expiry RPC also transitions an abandoned session from `active` to `ended` once its server-managed `expires_at` is reached. The Owner's 24-hour export grace is measured from that expiry timestamp. This prevents a session that silently timed out (without an explicit End Meeting action or a later meeting creation) from keeping its board and private image references indefinitely. Session metadata remains available; board snapshots, operation history, access grants, and queued private assets follow the normal expiry/cleanup lifecycle.
+
+
+## Session tombstone retention
+
+After a board has passed its 24-hour grace period and its content is scrubbed, the minimal ended-session tombstone remains for 90 days so reconnects, authorization checks, and cleanup retries can settle. The scheduled metadata-prune RPC removes that session metadata only after the 90-day window and only when no pending, processing, or failed Storage cleanup item still references the session. Failed cleanup items therefore keep the minimum session reference alive until resolved. Completed outbox records and export-handoff records have their shorter 30-day retention windows.
