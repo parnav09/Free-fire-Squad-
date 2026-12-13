@@ -141,6 +141,9 @@ test("manual Follow Focus pause survives resize and same-map session replacement
   // ResizeObserver may recompute geometry, but it must never force-follow over a
   // participant's manually chosen camera after that participant has paused.
   assert.match(component,/if\(followPausedRef\.current&&!force\)return;/);
+  assert.match(component,/const pauseSharedFollow=useCallback\(\(\)=>\{[\s\S]{0,220}followPausedRef\.current=true;[\s\S]{0,120}setFollowPaused\(true\)/);
+  assert.match(component,/onClick=\{\(\)=>\{followPausedRef\.current=false;setFollowPaused\(false\)/);
+  assert.match(component,/followPausedRef\.current=false;setFollowPaused\(false\);setSharedFocus\(null\)/);
   assert.match(component,/if\(region&&!followPausedRef\.current\)applySharedFocusRef\.current\(region,"settled-camera"\);/);
   assert.doesNotMatch(component,/if\(region&&!followPausedRef\.current\)applySharedFocusRef\.current\(region,"settled-camera",true\);/);
   // A replacement meeting on the same map is still a new camera lifecycle.
