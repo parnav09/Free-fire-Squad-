@@ -45,3 +45,8 @@ select public.strat_meet_requeue_failed_storage_cleanup('<outbox-item-uuid>');
 ```
 
 This resets that item's bounded eight-attempt retry cycle and preserves a truncated record of the previous failure in `last_error`. Up to three explicit recovery cycles are allowed; unresolved failed rows are retained indefinitely and are never automatically pruned. It is deliberately not automatic: persistent permission, bucket, or path problems must be diagnosed before retrying. The Edge Function and GitHub workflow cannot be fully activated from a repository commit alone; Supabase deployment and repository secrets remain required operational actions.
+
+
+## Queue monitoring
+
+Each successful worker response includes a queue snapshot with pending, processing, failed, completed, total, and oldest-pending/failed timestamps. The workflow prints these aggregate values on every scheduled run. Operators can inspect failed item IDs and their exact paths with the service-role-only `strat_meet_list_failed_storage_cleanup(p_limit)` RPC, then explicitly recover one item with `strat_meet_requeue_failed_storage_cleanup(p_id)`. Failed paths are retained until the object is successfully removed; up to three manual eight-attempt recovery cycles are permitted.
