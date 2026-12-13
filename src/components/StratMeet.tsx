@@ -2650,8 +2650,16 @@ export default function StratMeet({ teamId, userId, members, canEdit, isOwner, a
                     const nextById=new Map(transformDrag.startItems.map(start=>{
                       const center=transformDrag.mode==="rotate"?rotateAround({x:start.x,y:start.y},pivot,radians):{x:pivot.x+(start.x-pivot.x)*factor,y:pivot.y+(start.y-pivot.y)*factor};
                       const points=start.points?.map(vertex=>transformDrag.mode==="rotate"?rotateAround(vertex,{x:start.x,y:start.y},radians):({x:start.x+(vertex.x-start.x)*factor,y:start.y+(vertex.y-start.y)*factor}));
-                      const next:Annotation={...start,x:center.x,y:center.y,points,rotation:transformDrag.mode==="rotate"?((Number(start.rotation??0)+deltaAngle)%360+360)%360:start.rotation,
-                        ...(transformDrag.mode==="resize"?{size:typeof start.size==="number"?clamp(start.size*factor,.25,4):start.size,fontSize:typeof start.fontSize==="number"?clamp(start.fontSize*factor,8,72):start.fontSize,imageWidth:typeof start.imageWidth==="number"?clamp(start.imageWidth*factor,.1,4):start.imageWidth,imageHeight:typeof start.imageHeight==="number"?clamp(start.imageHeight*factor,.1,4):start.imageHeight}: {})};
+                      const resizePatch:Partial<Annotation>=transformDrag.mode==="resize"
+                        ? start.kind==="text"||start.kind==="image"
+                          // Text and images are scaled by their annotation wrapper. Also
+                          // scaling fontSize/imageWidth here would apply the factor twice.
+                          ?{size:clamp((start.size??1)*factor,.25,4)}
+                          // Shape and zone geometry is stored as normalized vertices;
+                          // scale those vertices around the object's own center instead.
+                          :{}
+                        :{};
+                      const next:Annotation={...start,...resizePatch,x:center.x,y:center.y,points,rotation:transformDrag.mode==="rotate"?((Number(start.rotation??0)+deltaAngle)%360+360)%360:start.rotation};
                       return[start.id,next] as const;
                     }));
                     const transformed=[...nextById.values()];
