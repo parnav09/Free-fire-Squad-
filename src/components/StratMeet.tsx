@@ -2838,14 +2838,14 @@ export default function StratMeet({ teamId, userId, members, canEdit, isOwner, a
                 clearPointerTracking(event.pointerId);
               }}
               onLostPointerCapture={(event) => {
+                gestureEpochByPointerRef.current.delete(event.pointerId);
+                cancelAnnotationGesture(event.pointerId);
                 // WebKit may transiently release capture during an active
                 // primary-button Space-pan. Reacquire while the physical pointer
                 // is still tracked so subsequent moves/up keep the same owner.
                 if(event.pointerType==="mouse"&&panRef.current?.pointerId===event.pointerId&&panRef.current.buttonMask===1&&pointersRef.current.has(event.pointerId)){
                   try{event.currentTarget.setPointerCapture(event.pointerId);return;}catch{/* Fall through to the uncaptured in-board fallback. */}
                 }
-                gestureEpochByPointerRef.current.delete(event.pointerId);
-                cancelAnnotationGesture(event.pointerId);
                 if(selectionBoxRef.current?.pointerId===event.pointerId){selectionBoxRef.current=null;setSelectionBox(null);setSelectionLasso([]);}
                 if(eraserPointerRef.current===event.pointerId){eraserPointerRef.current=null;eraserPointsRef.current=[];setSelectionLasso([]);}
                 if(focusPressStartRef.current?.pointerId===event.pointerId)cancelFocusPress();
