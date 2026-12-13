@@ -222,7 +222,8 @@ test("desktop wheel and trackpad navigation pan only when the zoomed map can mov
  assert.match(css,/\.strat-map-stage\s*\{[^}]*transform-origin:\s*center center/,"Pan and zoom must share the stage's center transform origin.");
  assert.match(css,/\.strat-map-stage\s*\{[^}]*touch-action:\s*none/,"Touch gestures must be arbitrated by the board, not browser page zoom.");
  assert.match(css,/\.strat-map-stage\s*\{[^}]*transition:\s*none !important/,"Direct manipulation must not wait on CSS transform transitions.");
- const wheel=ui.slice(ui.indexOf("onWheel={(event) => {",ui.indexOf('className="strat-map-viewport"')),ui.indexOf("\n            }}",ui.indexOf("onWheel={(event) => {",ui.indexOf('className="strat-map-viewport"'))));
+ const wheel=ui.slice(ui.indexOf("const handleBoardWheel"),ui.indexOf("const sortedMembers",ui.indexOf("const handleBoardWheel")));
+ assert.match(ui,/addEventListener\("wheel",handleBoardWheel,\{passive:false\}\)/,"The board must use a native non-passive wheel listener so browser page zoom can be cancelled reliably.");
  assert.match(wheel,/if\(event\.ctrlKey\|\|event\.metaKey\)/,"Ctrl/Meta+wheel must remain centroid-based zoom.");
  assert.match(wheel,/const current=cameraStateRef\.current/,"Wheel handling must read the authoritative camera ref.");
  assert.match(wheel,/if\(current\.zoom<=1\.001\)return/,"At fit zoom, wheel must remain available for page scrolling.");
