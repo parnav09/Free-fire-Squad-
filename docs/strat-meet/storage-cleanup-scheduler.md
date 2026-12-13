@@ -31,6 +31,17 @@ New uploads are registered as cleanup candidates with a 24-hour grace period. If
 
 ## Export handoff and cleanup metadata retention
 
-A shared-board Owner must export the current generation, complete the browser share/download handoff, and explicitly attest that the PNG has been saved outside the board before Clear Board is enabled. The export handoff is registered against the current board generation. The final Owner confirmation and generation-checked atomic clear run in one database transaction; a changed generation, stale export, wrong owner, or failed clear rejects the transition without clearing the board. The attestation is an explicit Owner confirmation, not a claim that the browser can inspect Gallery or Files.
+A shared-board Owner must export the current generation, complete the browser share/download handoff, and explicitly attest that the PNG has been saved outside the board before Clear Board is enabled. The export handoff is registered against the exact durable board generation and sequence number before rendering. The final Owner confirmation and sequence-checked atomic clear run in one database transaction; any intervening durable edit, changed generation, stale export, wrong owner, or failed clear rejects the transition without clearing the board. The attestation is an explicit Owner confirmation, not a claim that the browser can inspect Gallery or Files.
 
 The cleanup worker also prunes bounded metadata batches: completed outbox rows after 30 days, exhausted failed rows after 90 days, and stale export handoffs after 30 days. Failed cleanup rows remain available for operational investigation during that retention window. The worker reports the pruned row counts with its normal claimed/completed/retried/failed summary.
+
+
+## Exhausted cleanup retry recovery
+
+The worker stops an individual object after eight bounded attempts and keeps its failed outbox row for investigation. An operator can explicitly requeue one inspected failed row with the service-role-only RPC:
+
+```sql
+select public.strat_meet_requeue_failed_storage_cleanup('<outbox-item-uuid>');
+```
+
+This resets that item's bounded retry cycle and preserves a truncated record of the previous failure in `last_error`. It is deliberately not automatic: persistent permission, bucket, or path problems must be diagnosed before retrying. The Edge Function and GitHub workflow cannot be fully activated from a repository commit alone; Supabase deployment and repository secrets remain required operational actions.
