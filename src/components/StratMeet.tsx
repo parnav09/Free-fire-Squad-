@@ -1578,7 +1578,7 @@ export default function StratMeet({ teamId, userId, members, canEdit, isOwner, a
     updateProgress("Capturing visible layers…",2);
 
     const exportObjects=[
-      ...snapshotAnnotations.filter(item=>isStratMeetBoardObject(item)&&item.visible!==false),
+      ...snapshotAnnotations.filter(item=>isStratMeetBoardObject(item)&&item.visible!==false).map(item=>({...item,labelVisible:item.kind!=="player"||snapshotPlayerLabelVisibleId===item.id})),
       ...registeredExportLayers.flatMap(layer=>layer.objects.map(item=>({...item,layer:item.layer??layer.label}))),
     ];
     updateProgress("Analyzing tactical regions…",8);
@@ -1628,7 +1628,7 @@ export default function StratMeet({ teamId, userId, members, canEdit, isOwner, a
       const y = item.y * canvas.height;
       const isCharacterAsset=item.kind==="marker"&&item.assetCategory==="character"&&Boolean(item.assetUrl);
       if (item.kind === "image" || isCharacterAsset) {
-        let imageSource=item.imageData??(item.asset_path?imageAssetUrls[item.asset_path]??"":item.assetUrl??"");
+        let imageSource=item.imageData||(item.asset_path?imageAssetUrls[item.asset_path]??"":item.assetUrl??"");
         if(!imageSource&&item.asset_path){
           if(!supabase){setStatus("Supabase is unavailable, so the shared image cannot be loaded for export. Your board is unchanged.");updateProgress("A shared image is unavailable",0,"error");return;}
           const client=supabase;
