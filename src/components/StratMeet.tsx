@@ -301,11 +301,12 @@ export default function StratMeet({ teamId, userId, members, canEdit, isOwner, a
   const [exportFormat,setExportFormat]=useState<"pdf"|"png">("pdf");
   const [exportLayout,setExportLayout]=useState<"smart"|"overview">("smart");
   const [exportCompressed,setExportCompressed]=useState(false);
-  const [exportProgress,setExportProgress]=useState<{percent:number;stage:string;status:"processing"|"complete"|"error"}|null>(null);
+  const [exportProgress,setExportProgress]=useState<{percent:number;stage:string;status:"processing"|"complete"|"error";message?:string}|null>(null);
   const [exportPreviewOpen,setExportPreviewOpen]=useState(false);
   const [exportPreviewPages,setExportPreviewPages]=useState<string[]>([]);
   const [exportPreviewIndex,setExportPreviewIndex]=useState(0);
   const [exportPreviewSnapshotKey,setExportPreviewSnapshotKey]=useState<string|null>(null);
+  const [exportStudioNotice,setExportStudioNotice]=useState<string|null>(null);
   const [exportIntent,setExportIntent]=useState<"export"|"preview">("export");
   const exportDialogRef=useRef<HTMLElement|null>(null);
   const exportBusyRef=useRef(false);
@@ -1471,13 +1472,14 @@ export default function StratMeet({ teamId, userId, members, canEdit, isOwner, a
     if (!map || exportBusyRef.current) return;
     exportBusyRef.current=true;
     let lastProgress=0;
-    const updateProgress=(stage:string,percent:number,status:"processing"|"complete"|"error"="processing")=>{
+    const updateProgress=(stage:string,percent:number,status:"processing"|"complete"|"error"="processing",message?:string)=>{
       const bounded=status==="error"?0:Math.max(lastProgress,Math.max(0,Math.min(100,Math.round(percent))));
       if(status!=="error")lastProgress=bounded;
-      setExportProgress({stage,percent:bounded,status});
+      setExportProgress({stage,percent:bounded,status,message});
     };
     updateProgress("Preparing map layers…",0);
     setExportIntent(previewOnly?"preview":"export");
+    if(previewOnly)setExportStudioNotice(null);
     const useCompressed=requestedFormat==="png"&&preferCompressed;
     let previewUrls:string[]=[];
     try {
@@ -1798,7 +1800,7 @@ export default function StratMeet({ teamId, userId, members, canEdit, isOwner, a
     previewUrls.forEach(url=>URL.revokeObjectURL(url));
     const message=error instanceof Error?error.message:"Export could not be completed.";
     setStatus(message+" Your shared board remains unchanged. Retry when ready.");
-    updateProgress("Export couldn’t be completed",0,"error");
+    updateProgress("Export couldn’t be completed",0,"error",message);
   } finally {
     exportBusyRef.current=false;
   }
