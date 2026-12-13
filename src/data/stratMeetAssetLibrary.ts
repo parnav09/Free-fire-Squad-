@@ -51,6 +51,12 @@ export const STRAT_MEET_CHARACTER_PORTRAITS: StratMeetCharacterAsset[] = rawChar
   })
   .sort((a, b) => a.label.localeCompare(b.label));
 
+export const STRAT_MEET_TRUSTED_ASSET_SOURCES = [
+  { label: "Garena Free Fire — official character catalogue", url: "https://ff.garena.com/en/chars/" },
+  { label: "Free Fire Center — official creator asset library", url: "https://creators.sea.ff.garena.com/en/models" },
+  { label: "Garena Free Fire — official brand assets", url: "https://ff.garena.com/en/brand/" },
+] as const;
+
 export type StratMeetMarkerDefinition = {
   id: string; label: string; symbol: string; description: string; fill: string; stroke: string;
   sourceLabel: string; sourceUrl?: string; artwork: "squad-os-vector"; category: "object" | "tactical";
