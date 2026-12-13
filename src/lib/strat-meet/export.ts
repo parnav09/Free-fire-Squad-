@@ -486,8 +486,18 @@ export function validateStratMeetRenderedPage(canvas:HTMLCanvasElement,minimumHe
       const r=pixels[offset],g=pixels[offset+1],b=pixels[offset+2],alpha=pixels[offset+3];
       if(alpha>180&&r>155&&g>165&&b>175){inkPixels++;minY=Math.min(minY,y);maxY=Math.max(maxY,y);}
     }
-    if(inkPixels<10||maxY-minY+1<minimumHeaderInkHeight){
+    if(minimumHeaderInkHeight>0&&(inkPixels<10||maxY-minY+1<minimumHeaderInkHeight)){
       issues.push({code:"rendered-header-unreadable",message:"The final page title failed the pixel-level readability check. Increase the export detail or retry."});
+    }else if(minimumHeaderInkHeight<=0){
+      const sample=context.getImageData(0,0,canvas.width,canvas.height).data;
+      const colors=new Set<string>();
+      const stride=Math.max(1,Math.floor(Math.sqrt(canvas.width*canvas.height/4096)));
+      for(let y=0;y<canvas.height;y+=stride)for(let x=0;x<canvas.width;x+=stride){
+        const offset=(y*canvas.width+x)*4;
+        colors.add(sample[offset]+","+sample[offset+1]+","+sample[offset+2]);
+        if(colors.size>3)break;
+      }
+      if(colors.size<2)issues.push({code:"rendered-page-empty",message:"The selected map view appears blank and cannot be exported."});
     }
   }catch{
     issues.push({code:"rendered-page-readback-unavailable",message:"The final export page could not be checked for clipping or readability."});
