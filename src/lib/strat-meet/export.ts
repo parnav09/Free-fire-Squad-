@@ -178,8 +178,9 @@ export function createStratMeetDetailPage(overview:HTMLCanvasElement,region:Tact
 export function composeStratMeetSmartPng(overview:HTMLCanvasElement,detailPages:HTMLCanvasElement[],targetWidth=Math.max(2048,overview.width),regions:TacticalExportRegion[]=[],mapName=""):HTMLCanvasElement {
   const width=Math.max(1,Math.floor(targetWidth));
   const overviewHeight=Math.max(1,Math.round(overview.height*(width/overview.width))),scale=width/2048;
-  const gap=32,header=132,overviewGap=48,cardWidth=Math.floor((width-144-gap)/2),cardHeight=Math.round(cardWidth*.70);
-  const rows=Math.ceil(detailPages.length/2);
+  const gap=32,header=132,overviewGap=48,columns=width<1440?1:2;
+  const cardWidth=columns===1?width-96:Math.floor((width-144-gap)/2),cardHeight=Math.round(cardWidth*.70);
+  const rows=Math.ceil(detailPages.length/columns);
   const height=header+overviewHeight+overviewGap+(detailPages.length?rows*(cardHeight+gap)+48:48);
   if(width*height>48_000_000||height>24000)throw new Error("This tactical plan is too large for one PNG. Choose PDF to preserve every detail across pages.");
   const output=document.createElement("canvas");output.width=width;output.height=height;
@@ -192,13 +193,13 @@ export function composeStratMeetSmartPng(overview:HTMLCanvasElement,detailPages:
   if(detailPages.length){
     const top=header+overviewHeight+overviewGap;
     regions.forEach((region,index)=>{
-      const column=index%2,row=Math.floor(index/2),targetX=48+column*(cardWidth+gap)+cardWidth/2,targetY=top+row*(cardHeight+gap);
+      const column=index%columns,row=Math.floor(index/columns),targetX=48+column*(cardWidth+gap)+cardWidth/2,targetY=top+row*(cardHeight+gap);
       const sourceX=(region.bounds.left+region.bounds.right)/2*width,sourceY=header+(region.bounds.top+region.bounds.bottom)/2*overviewHeight;
       context.beginPath();context.moveTo(sourceX,sourceY);context.bezierCurveTo(sourceX,sourceY+28*scale,targetX,targetY-36*scale,targetX,targetY);
       context.strokeStyle="rgba(112,216,237,.28)";context.lineWidth=Math.max(1.5,width/1400);context.stroke();
     });
     detailPages.forEach((page,index)=>{
-      const column=index%2,row=Math.floor(index/2),x=48+column*(cardWidth+gap),y=top+row*(cardHeight+gap);
+      const column=index%columns,row=Math.floor(index/columns),x=48+column*(cardWidth+gap),y=top+row*(cardHeight+gap);
       context.drawImage(page,x,y,cardWidth,cardHeight);
       context.strokeStyle="rgba(112,216,237,.38)";context.lineWidth=2;context.strokeRect(x,y,cardWidth,cardHeight);
     });
