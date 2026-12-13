@@ -116,6 +116,35 @@ export function detectStratMeetExportRegions(objects:ExportObject[]):TacticalExp
     .map((region,index)=>({...region,id:"region-"+(index+1),label:"Tactical Area "+String(index+1).padStart(2,"0")}));
 }
 
+export function createStratMeetOverviewPage(overview:HTMLCanvasElement,regions:TacticalExportRegion[]):HTMLCanvasElement {
+  const page=document.createElement("canvas");
+  page.width=overview.width;page.height=overview.height;
+  const context=page.getContext("2d");
+  if(!context)throw new Error("Export overview renderer is unavailable.");
+  context.drawImage(overview,0,0);
+  const scale=Math.max(1,overview.width/1800);
+  regions.forEach((region,index)=>{
+    const x=region.bounds.left*page.width,y=region.bounds.top*page.height;
+    const width=Math.max(1,(region.bounds.right-region.bounds.left)*page.width);
+    const height=Math.max(1,(region.bounds.bottom-region.bounds.top)*page.height);
+    const centerX=x+width/2,centerY=y+height/2,radius=18*scale;
+    context.save();
+    context.strokeStyle="rgba(112,216,237,.92)";
+    context.fillStyle="rgba(7,15,27,.82)";
+    context.lineWidth=Math.max(2,2.5*scale);
+    context.setLineDash([8*scale,6*scale]);
+    context.strokeRect(x,y,width,height);
+    context.setLineDash([]);
+    context.beginPath();context.arc(centerX,centerY,radius,0,Math.PI*2);context.fill();context.stroke();
+    context.fillStyle="#effaff";
+    context.font="800 "+Math.max(13,15*scale)+"px system-ui, sans-serif";
+    context.textAlign="center";context.textBaseline="middle";
+    context.fillText(String(index+1).padStart(2,"0"),centerX,centerY);
+    context.restore();
+  });
+  return page;
+}
+
 export function createStratMeetDetailPage(overview:HTMLCanvasElement,region:TacticalExportRegion):HTMLCanvasElement {
   const page=document.createElement("canvas");
   page.width=1600;page.height=1100;
@@ -140,7 +169,7 @@ export function createStratMeetDetailPage(overview:HTMLCanvasElement,region:Tact
   return page;
 }
 
-export function composeStratMeetSmartPng(overview:HTMLCanvasElement,detailPages:HTMLCanvasElement[],targetWidth=Math.max(2048,overview.width)):HTMLCanvasElement {
+export function composeStratMeetSmartPng(overview:HTMLCanvasElement,detailPages:HTMLCanvasElement[],targetWidth=Math.max(2048,overview.width),regions:TacticalExportRegion[]=[]):HTMLCanvasElement {
   const width=Math.max(1,Math.floor(targetWidth));
   const overviewHeight=Math.max(1,Math.round(overview.height*(width/overview.width)));
   const gap=32,header=132,overviewGap=48,cardWidth=Math.floor((width-144-gap)/2),cardHeight=Math.round(cardWidth*.70);
@@ -156,6 +185,12 @@ export function composeStratMeetSmartPng(overview:HTMLCanvasElement,detailPages:
   context.drawImage(overview,0,header,width,overviewHeight);
   if(detailPages.length){
     const top=header+overviewHeight+overviewGap;
+    regions.forEach((region,index)=>{
+      const column=index%2,row=Math.floor(index/2),targetX=48+column*(cardWidth+gap)+cardWidth/2,targetY=top+row*(cardHeight+gap);
+      const sourceX=(region.bounds.left+region.bounds.right)/2*width,sourceY=header+(region.bounds.top+region.bounds.bottom)/2*overviewHeight;
+      context.beginPath();context.moveTo(sourceX,sourceY);context.bezierCurveTo(sourceX,sourceY+28*scale,targetX,targetY-36*scale,targetX,targetY);
+      context.strokeStyle="rgba(112,216,237,.28)";context.lineWidth=Math.max(1.5,width/1400);context.stroke();
+    });
     detailPages.forEach((page,index)=>{
       const column=index%2,row=Math.floor(index/2),x=48+column*(cardWidth+gap),y=top+row*(cardHeight+gap);
       context.drawImage(page,x,y,cardWidth,cardHeight);
