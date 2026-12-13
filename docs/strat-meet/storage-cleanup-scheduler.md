@@ -50,3 +50,8 @@ This resets that item's bounded eight-attempt retry cycle and preserves a trunca
 ## Queue monitoring
 
 Each successful worker response includes a queue snapshot with pending, processing, failed, completed, total, and oldest-pending/failed timestamps. The workflow prints these aggregate values on every scheduled run. Operators can inspect failed item IDs and their exact paths with the service-role-only `strat_meet_list_failed_storage_cleanup(p_limit)` RPC, then explicitly recover one item with `strat_meet_requeue_failed_storage_cleanup(p_id)`. Failed paths are retained until the object is successfully removed; up to three manual eight-attempt recovery cycles are permitted.
+
+
+## Abandoned active-session expiry
+
+The scheduled expiry RPC also transitions an abandoned session from `active` to `ended` once its server-managed `expires_at` is reached. The Owner's 24-hour export grace is measured from that expiry timestamp. This prevents a session that silently timed out (without an explicit End Meeting action or a later meeting creation) from keeping its board and private image references indefinitely. Session metadata remains available; board snapshots, operation history, access grants, and queued private assets follow the normal expiry/cleanup lifecycle.
