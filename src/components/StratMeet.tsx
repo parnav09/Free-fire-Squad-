@@ -756,7 +756,7 @@ export default function StratMeet({ teamId, userId, members, canEdit, isOwner, a
   const selected = annotations.find((item) => item.id === selectedId) ?? null;
   const selectedTransformItems=annotations.filter(item=>selectedIds.includes(item.id)&&!item.locked&&item.visible!==false);
   const selectedTransformHandles=tool==="select"&&canEditCanvas&&selectedTransformItems.length>0&&
-    (selectedTransformItems.length>1||!["route","draw"].includes(selectedTransformItems[0].kind))
+    (selectedTransformItems.length>1||!["route","draw","pin","marker"].includes(selectedTransformItems[0].kind))
     ?(()=>{
       if(selectedTransformItems.length===1)return{...annotationTransformHandlePoints(selectedTransformItems[0]),canResize:true};
       const bounds=selectedTransformItems.map(annotationBounds);
