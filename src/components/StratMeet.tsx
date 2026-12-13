@@ -303,6 +303,7 @@ export default function StratMeet({ teamId, userId, members, canEdit, isOwner, a
   const [exportSplitRegionIds,setExportSplitRegionIds]=useState<string[]>([]);
   const [exportMergeGroups,setExportMergeGroups]=useState<string[][]>([]);
   const [exportMergeSelection,setExportMergeSelection]=useState<string[]>([]);
+  useEffect(()=>{setExportSplitRegionIds([]);setExportMergeGroups([]);setExportMergeSelection([]);},[map?.id]);
   const [exportFormat,setExportFormat]=useState<"pdf"|"png-pages"|"complete-image">("pdf");
   const [exportLayout,setExportLayout]=useState<"smart"|"overview"|"current">("smart");
   const [exportCompressed,setExportCompressed]=useState(false);
