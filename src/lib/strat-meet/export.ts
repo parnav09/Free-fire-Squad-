@@ -371,6 +371,26 @@ export function validateStratMeetExportSnapshot(objects:ExportObject[],regions:T
       issues.push({code:"incomplete-path",objectId:item.id,message:"A route or drawing is missing part of its path."});
     }
   }
+  const labelObjects=objects.filter(item=>Boolean(item.label?.trim())&&["text","marker","pin","player"].includes(item.kind));
+  const labelBounds=(item:ExportObject)=>{
+    const width=Math.min(.24,Math.max(.025,(item.label?.length??1)*(item.kind==="text"?.0058:.0048)));
+    const height=item.kind==="text"?.038:.026;
+    const left=item.kind==="text"?item.x+.014:item.x+.02;
+    const top=item.kind==="text"?item.y-.045:item.y-.018;
+    return {left,top,right:left+width,bottom:top+height};
+  };
+  for(let i=0;i<labelObjects.length;i++)for(let j=i+1;j<labelObjects.length;j++){
+    const a=labelObjects[i],b=labelObjects[j];
+    if(a.groupId&&a.groupId===b.groupId)continue;
+    const aa=labelBounds(a),bb=labelBounds(b);
+    const overlapWidth=Math.max(0,Math.min(aa.right,bb.right)-Math.max(aa.left,bb.left));
+    const overlapHeight=Math.max(0,Math.min(aa.bottom,bb.bottom)-Math.max(aa.top,bb.top));
+    const overlapArea=overlapWidth*overlapHeight;
+    const smallerArea=Math.min((aa.right-aa.left)*(aa.bottom-aa.top),(bb.right-bb.left)*(bb.bottom-bb.top));
+    if(smallerArea>0&&overlapArea/smallerArea>=.35){
+      issues.push({code:"label-collision",objectId:b.id,message:"Two tactical labels overlap. Move one label or separate the annotations before exporting."});
+    }
+  }
   const regionIds=new Set<string>();
   for(const region of regions){
     if(!region.id||regionIds.has(region.id)){issues.push({code:"duplicate-region-id",regionId:region.id,message:"A regional detail has a duplicate identity."});continue;}
