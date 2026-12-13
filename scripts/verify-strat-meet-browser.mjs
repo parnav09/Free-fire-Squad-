@@ -1031,23 +1031,20 @@ try {
   // Transformable geometry still receives functional handles. A circle shape
   // must resize its normalized geometry and rotate around its own pivot.
   await desktop.locator('.strat-tool-rail button[title="Shape"]').click();
-  const freeShapePoints=await desktop.evaluate(()=>{
-    const stage=Array.from(document.querySelectorAll(".strat-map-viewport .strat-map-stage")).find(node=>node.getClientRects().length>0);
-    if(!stage)return null;
-    const rect=stage.getBoundingClientRect(),free=[];
-    for(let y=.12;y<=.88;y+=.035)for(let x=.12;x<=.88;x+=.035){
-      const clientX=rect.left+rect.width*x,clientY=rect.top+rect.height*y;
-      if(document.elementFromPoint(clientX,clientY)===stage)free.push({x,y,clientX,clientY});
-    }
-    for(let i=0;i<free.length;i++)for(let j=i+1;j<free.length;j++){
-      const distance=Math.hypot(free[i].x-free[j].x,free[i].y-free[j].y);
-      if(distance>.13&&distance<.24)return[free[i],free[j]];
-    }
-    return null;
-  });
-  assert.ok(freeShapePoints,"Browser fixture must find two unobstructed map points for shape creation.");
-  await desktop.mouse.click(freeShapePoints[0].clientX,freeShapePoints[0].clientY);
-  await desktop.mouse.click(freeShapePoints[1].clientX,freeShapePoints[1].clientY);
+  const shapeStage=await svgStage.boundingBox();assert.ok(shapeStage);
+  const shapePointA={x:shapeStage.x+shapeStage.width*.70,y:shapeStage.y+shapeStage.height*.65};
+  const shapePointB={x:shapeStage.x+shapeStage.width*.83,y:shapeStage.y+shapeStage.height*.80};
+  // Dispatch two primary pointer sequences directly to the board background so
+  // unrelated pre-existing tactical objects cannot steal the fixture clicks.
+  for(const [index,point] of [shapePointA,shapePointB].entries()){
+    await desktop.evaluate(({pointerId,x,y})=>{
+      const stage=Array.from(document.querySelectorAll(".strat-map-viewport .strat-map-stage")).find(node=>node.getClientRects().length>0);
+      if(!stage)throw new Error("Visible map stage unavailable for shape fixture.");
+      stage.dispatchEvent(new PointerEvent("pointerdown",{bubbles:true,cancelable:true,pointerId,pointerType:"mouse",button:0,buttons:1,clientX:x,clientY:y}));
+      stage.dispatchEvent(new PointerEvent("pointerup",{bubbles:true,cancelable:true,pointerId,pointerType:"mouse",button:0,buttons:0,clientX:x,clientY:y}));
+    },{pointerId:810+index,x:point.x,y:point.y});
+    if(index===0)await desktop.waitForFunction(()=>/Start point set/.test(document.querySelector(".strat-status")?.textContent??""),"First shape point must be accepted.");
+  }
   await desktop.waitForFunction(()=>/Shape added/.test(document.querySelector(".strat-status")?.textContent??""),"Shape creation must commit before transform acceptance begins.");
   const selectedShape=desktop.locator('svg[aria-label="Tactical routes and zones"] g[data-strat-annotation-id].is-selected').last();
   await selectedShape.waitFor();
