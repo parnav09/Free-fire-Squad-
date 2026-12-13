@@ -364,6 +364,10 @@ export function validateStratMeetExportSnapshot(objects:ExportObject[],regions:T
       issues.push({code:"invalid-map-coordinate",objectId:item.id,message:"A tactical object contains coordinates outside the selected map."});
       continue;
     }
+    const footprint=getStratMeetExportObjectBounds(item);
+    if(footprint.left<0||footprint.top<0||footprint.right>1||footprint.bottom>1){
+      issues.push({code:"clipped-object-footprint",objectId:item.id,message:"A tactical object reaches beyond the map edge and cannot be exported without clipping. Move it slightly inside the map and retry."});
+    }
     if((item.kind==="route"||item.kind==="draw")&&(item.points?.length??0)<2){
       issues.push({code:"incomplete-path",objectId:item.id,message:"A route or drawing is missing part of its path."});
     }
