@@ -1707,8 +1707,13 @@ export default function StratMeet({ teamId, userId, members, canEdit, isOwner, a
           if(item.kind==="route"&&item.arrowhead!==false){
             const direction=style.direction??item.direction??"forward";
             const angle=Math.atan2((point.y-previous.y)*canvas.height,(point.x-previous.x)*canvas.width);
-            if(direction==="forward"||direction==="both")drawArrow(point,angle,color);
-            if(direction==="reverse"||direction==="both")drawArrow(previous,angle+Math.PI,color);
+            if(item.segmentStyles?.length){
+              if(direction==="forward"||direction==="both")drawArrow(point,angle,color);
+              if(direction==="reverse"||direction==="both")drawArrow(previous,angle+Math.PI,color);
+            }else{
+              if(segmentIndex===points.length-2&&(direction==="forward"||direction==="both"))drawArrow(point,angle,color);
+              if(segmentIndex===0&&(direction==="reverse"||direction==="both"))drawArrow(previous,angle+Math.PI,color);
+            }
           }
           context.restore();
         };
