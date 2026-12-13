@@ -4,7 +4,7 @@ export type ExportObject = {
   points?:ExportPoint[]; width?:number; size?:number; fontSize?:number; imageWidth?:number; imageHeight?:number; visible?:boolean; rotation?:number; color?:string; fill?:string; opacity?:number; dash?:string; arrowhead?:boolean; direction?:"forward"|"reverse"|"both"|"none"; variant?:string; shape?:string; segmentStyles?:Array<{color?:string;width?:number;dash?:string;opacity?:number;direction?:"forward"|"reverse"|"both"|"none"}>;
 };
 export type ExportBounds = { left:number; top:number; right:number; bottom:number };
-export type TacticalExportRegion = { id:string; label:string; objectIds:string[]; bounds:ExportBounds; regionNumber?:number; routeContinuationCount?:number; routeIds?:string[] };
+export type TacticalExportRegion = { id:string; label:string; objectIds:string[]; bounds:ExportBounds; regionNumber?:number; routeContinuationCount?:number; routeIds?:string[]; routeContinuationPoints?:Array<{x:number;y:number;angle:number}> };
 export type StratMeetExportLayerSnapshot = {
   implemented:boolean; visible:boolean; mapId?:string; dataAvailable?:boolean; exportSupported?:boolean; objects:ExportObject[];
   /** "tactical-objects" uses the shared native annotation renderer after snapshot capture. */
@@ -107,6 +107,36 @@ const pathIntersectsBounds=(item:ExportObject,bounds:ExportBounds)=>{
   const points=[{x:item.x,y:item.y},...(item.points??[])];
   return points.some(point=>point.x>=bounds.left&&point.x<=bounds.right&&point.y>=bounds.top&&point.y<=bounds.bottom)
     ||points.slice(1).some((point,index)=>segmentIntersectsBounds(points[index],point,bounds));
+};
+const getPathBoundaryIntersections=(item:ExportObject,bounds:ExportBounds)=>{
+  const points=[{x:item.x,y:item.y},...(item.points??[])];
+  const found:Array<{x:number;y:number;angle:number}>=[];
+  for(let index=1;index<points.length;index++){
+    const start=points[index-1],end=points[index],dx=end.x-start.x,dy=end.y-start.y;
+    const candidates:Array<{t:number;x:number;y:number}>=[];
+    if(Math.abs(dx)>1e-9){
+      for(const x of [bounds.left,bounds.right]){
+        const t=(x-start.x)/dx,y=start.y+t*dy;
+        if(t>=0&&t<=1&&y>=bounds.top-.001&&y<=bounds.bottom+.001)candidates.push({t,x,y});
+      }
+    }
+    if(Math.abs(dy)>1e-9){
+      for(const y of [bounds.top,bounds.bottom]){
+        const t=(y-start.y)/dy,x=start.x+t*dx;
+        if(t>=0&&t<=1&&x>=bounds.left-.001&&x<=bounds.right+.001)candidates.push({t,x,y});
+      }
+    }
+    const startInside=start.x>=bounds.left&&start.x<=bounds.right&&start.y>=bounds.top&&start.y<=bounds.bottom;
+    const endInside=end.x>=bounds.left&&end.x<=bounds.right&&end.y>=bounds.top&&end.y<=bounds.bottom;
+    if(startInside!==endInside||candidates.length>0){
+      for(const candidate of candidates){
+        if(!found.some(point=>Math.hypot(point.x-candidate.x,point.y-candidate.y)<.002)){
+          found.push({x:candidate.x,y:candidate.y,angle:Math.atan2(dy,dx)});
+        }
+      }
+    }
+  }
+  return found;
 };
 
 export function getStratMeetExportObjectBounds(item:ExportObject):ExportBounds {
@@ -405,6 +435,17 @@ export function createStratMeetDetailPageFromCommands(
   context.strokeRect(locator.x+region.bounds.left*locator.width,locator.y+region.bounds.top*locator.height,
     Math.max(3*layoutScale,(region.bounds.right-region.bounds.left)*locator.width),
     Math.max(3*layoutScale,(region.bounds.bottom-region.bounds.top)*locator.height));
+  // Route exits are marked at the exact regional boundary, preserving the
+  // route's direction without expanding the detail crop to distant endpoints.
+  for(const crossing of region.routeContinuationPoints??[]){
+    const px=drawX+(crossing.x*overview.width-sourceX)*scale;
+    const py=drawY+(crossing.y*overview.height-sourceY)*scale;
+    const size=13*layoutScale,angle=crossing.angle;
+    context.save();context.translate(px,py);context.rotate(angle);
+    context.fillStyle="#72d8ee";context.strokeStyle="#06101d";context.lineWidth=2*layoutScale;
+    context.beginPath();context.moveTo(size,0);context.lineTo(-size*.7,-size*.72);context.lineTo(-size*.35,0);context.lineTo(-size*.7,size*.72);context.closePath();context.fill();context.stroke();
+    context.restore();
+  }
   context.fillStyle="#d9e8f7";context.font="700 "+(14*layoutScale)+"px system-ui, sans-serif";
   context.fillText("GLOBAL MAP LOCATOR",locator.x,locator.y+locator.height+30*layoutScale);
   context.fillStyle="#91a4bf";context.font="500 "+(13*layoutScale)+"px system-ui, sans-serif";
@@ -948,6 +989,7 @@ export function attachCrossRegionTacticalContext(objects:ExportObject[],regions:
     for(const id of ids){const existing=objects.find(item=>item.id===id);if(existing)includeFootprint(existing);}
     let routeContinuationCount=0;
     const routeIds:string[]=[];
+    const routeContinuationPoints:Array<{x:number;y:number;angle:number}>=[];
     for(const item of objects){
       if(ids.has(item.id))continue;
       const semanticLabel=item.regionLabel?.trim()??"";
@@ -956,9 +998,8 @@ export function attachCrossRegionTacticalContext(objects:ExportObject[],regions:
       if(item.kind==="route"||item.kind==="draw"){
         if(pathIntersectsBounds(item,region.bounds)){
           routeIds.push(item.id);
-          const extendsBeyond=footprint.left<region.bounds.left||footprint.top<region.bounds.top
-            ||footprint.right>region.bounds.right||footprint.bottom>region.bounds.bottom;
-          if(extendsBeyond)routeContinuationCount++;
+          const crossings=getPathBoundaryIntersections(item,region.bounds);
+          if(crossings.length){routeContinuationPoints.push(...crossings);routeContinuationCount++;}
         }
         continue;
       }
@@ -966,6 +1007,6 @@ export function attachCrossRegionTacticalContext(objects:ExportObject[],regions:
       ids.add(item.id);
       includeFootprint(item);
     }
-    return {...region,objectIds:[...ids],bounds,routeContinuationCount,routeIds};
+    return {...region,objectIds:[...ids],bounds,routeContinuationCount,routeIds,routeContinuationPoints};
   });
 }
