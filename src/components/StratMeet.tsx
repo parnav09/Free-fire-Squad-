@@ -11,7 +11,7 @@ import { recordStratMeetMetric } from "../lib/strat-meet/performance";
 import { getStratMeetParticipantHueMap } from "../lib/strat-meet/ephemeral";
 import { classifyStratMeetPointerInput, createStratMeetFrameCoalescer, createStratMeetPinchBaseline, getStratMeetWheelZoomFactor, normalizeStratMeetWheelDelta, shouldPublishStratMeetCursor } from "../lib/strat-meet/camera-gestures";
 import { canStartStratMeetFocusMarker, getStratMeetFocusCoachStorageKey, hasStratMeetFocusLongPressElapsed, normalizeStratMeetFocusPoint, shouldCancelStratMeetFocusPress, shouldShowStratMeetFocusCoach, STRAT_MEET_FOCUS_COACH_AUTO_DISMISS_MS, STRAT_MEET_FOCUS_LONG_PRESS_MS, type FocusMarkerPress } from "../lib/strat-meet/focus-marker";
-import { buildStratMeetExportManifest, composeStratMeetSmartPng, createStratMeetDetailPage, createStratMeetPdfBlob, detectStratMeetExportRegions, getStratMeetExportLayerSnapshots } from "../lib/strat-meet/export";
+import { buildStratMeetExportManifest, composeStratMeetSmartPng, createStratMeetDetailPage, createStratMeetOverviewPage, createStratMeetPdfBlob, detectStratMeetExportRegions, getStratMeetExportLayerSnapshots } from "../lib/strat-meet/export";
 
 type Tool = "select" | "pan" | "pin" | "player" | "text" | "route" | "draw" | "highlighter" | "brush" | "arrow" | "shape" | "zone" | "marker" | "image" | "eraser";
 type AnnotationKind = "pin" | "player" | "text" | "route" | "draw" | "shape" | "zone" | "marker" | "image";
@@ -1676,8 +1676,9 @@ export default function StratMeet({ teamId, userId, members, canEdit, isOwner, a
     }else{
       updateProgress("Preparing full-map export…",78);
     }
-    const smartPng=requestedLayout==="smart"?composeStratMeetSmartPng(canvas,detailPages,useCompressed?1024:Math.max(2048,canvas.width)):canvas;
-    const pdfPages=requestedLayout==="smart"?[canvas,...detailPages]:[canvas];
+    const overviewPage=requestedLayout==="smart"&&exportRegions.length?createStratMeetOverviewPage(canvas,exportRegions):canvas;
+    const smartPng=requestedLayout==="smart"?composeStratMeetSmartPng(overviewPage,detailPages,useCompressed?1024:Math.max(2048,canvas.width),exportRegions):canvas;
+    const pdfPages=requestedLayout==="smart"?[overviewPage,...detailPages]:[canvas];
     let outputBlob:Blob|null=null;
     const outputFilename="strat-meet-"+map.id+(requestedLayout==="smart"?"-tactical":"")+"."+requestedFormat;
     updateProgress("Encoding high-resolution export…",80);
