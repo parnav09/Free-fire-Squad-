@@ -2700,10 +2700,10 @@ export default function StratMeet({ teamId, userId, members, canEdit, isOwner, a
         <header className="strat-export-studio-header"><div><span className="strat-export-kicker">STRAT MEET · PREVIEW</span><h3 id="strat-export-preview-title">Review your tactical plan</h3><p>{map.name} · {exportFormat.toUpperCase()} layout</p></div><button type="button" className="strat-export-close" aria-label="Close preview" onClick={()=>{clearExportPreview();setExportStudioOpen(true);}}><svg className="strat-action-glyph" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M18 6 6 18M6 6l12 12"/></svg></button></header>
         <div className="strat-export-preview-page"><img src={exportPreviewUrl??undefined} alt={"Tactical export preview page "+(exportPreviewIndex+1)}/></div>
         <div className="strat-export-preview-navigation"><button type="button" disabled={exportPreviewIndex===0||exportPreviewLoading} onClick={()=>void loadExportPreviewPage(Math.max(0,exportPreviewIndex-1))}>Previous</button><span>Page {exportPreviewLoading?"Preparing preview page…":"Page "+(exportPreviewIndex+1)+" of "+exportPreviewCanvases.length}</span><button type="button" disabled={exportPreviewIndex>=exportPreviewCanvases.length-1||exportPreviewLoading} onClick={()=>void loadExportPreviewPage(Math.min(exportPreviewCanvases.length-1,exportPreviewIndex+1))}>Next</button></div>
-        <div className="strat-export-preview-actions"><button type="button" onClick={()=>{setExportPreviewOpen(false);setExportPreviewPages([]);setExportStudioOpen(true);}}>Back to settings</button><button type="button" className="strat-export-start" onClick={()=>{
+        <div className="strat-export-preview-actions"><button type="button" onClick={()=>{clearExportPreview();setExportStudioOpen(true);}}>Back to settings</button><button type="button" className="strat-export-start" onClick={()=>{
           if(getCurrentExportSnapshotKey()!==exportPreviewSnapshotKey){
             setExportStudioNotice("The board changed after this preview. Preview the latest plan before exporting.");
-            setExportPreviewOpen(false);setExportPreviewPages([]);setExportStudioOpen(true);return;
+            clearExportPreview();setExportStudioOpen(true);return;
           }
           clearExportPreview();void runTacticalExport(exportCompressed,exportFormat,exportLayout,false);
         }}>Export this plan</button></div>
