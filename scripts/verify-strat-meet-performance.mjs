@@ -174,6 +174,24 @@ test("reproducible synthetic collaboration workload benchmarks", () => {
   const offline=measure("offline queue persistence roundtrip",()=>{writePendingOperationQueue(memory,"queue",queue);return readPendingOperationQueue(memory,"queue");});
   assert.equal(offline.result.length,1);
   scenarios.push({...offline,name:offline.name,operation_count:1,payload_bytes:Buffer.byteLength(JSON.stringify(queue)),synthetic_database_writes:0,error_count:0,conflict_count:0,duplicate_count:0,gap_count:0});
+  // Reconnect-storm simulation restores eight independently partitioned queues without cross-session mixing.
+  const reconnectStores=Array.from({length:8},()=>({value:null,getItem(){return this.value;},setItem(_key,value){this.value=value;},removeItem(){this.value=null;}}));
+  const reconnectQueues=reconnectStores.map((store,actor)=>{
+    const before=Array.from({length:50},(_,i)=>({id:"reconnect-"+actor+"-"+i,label:"base"}));
+    const after=before.map(item=>({...item,label:"offline edit"}));
+    const revisions=Object.fromEntries(before.map(item=>[item.id,0]));
+    const pending=diffBoardObjects(before,after,revisions,{sessionId:"reconnect-session",actorId:"editor-"+actor,clientId:"client-"+actor,firstClientSequence:1,boardGeneration:1,createdAt:Date.now()});
+    writePendingOperationQueue(store,"session-queue",pending);
+    return {store,pending};
+  });
+  const reconnect=measure("eight-editor reconnect storm queue restore",()=>reconnectQueues.map(({store,pending},actor)=>{
+    writePendingOperationQueue(store,"session-queue",pending);
+    return readPendingOperationQueue(store,"session-queue");
+  }),100);
+  assert.equal(reconnect.result.reduce((sum,queue)=>sum+queue.length,0),400);
+  scenarios.push({...reconnect,name:reconnect.name,participant_count:8,operation_count:400,
+    payload_bytes:Buffer.byteLength(JSON.stringify(reconnectQueues.map(item=>item.pending))),synthetic_database_writes:0,
+    error_count:0,conflict_count:0,duplicate_count:0,gap_count:0});
   const geometry={id:"geometry",kind:"draw",x:.1,y:.1,label:"path",points:Array.from({length:100},(_,i)=>({x:i/100,y:(100-i)/100}))};
   const geometryBytes=Buffer.byteLength(JSON.stringify(geometry));
   const geometryRun=measure("maximum valid geometry projection",()=>replayBoardOperations(projectionFromSnapshot([],0,1),[{session_id:"s",operation_sequence:1,op_id:"geometry",actor_id:"u",client_id:"c",client_sequence:1,board_generation:1,schema_version:1,operation_type:"create",object_id:"geometry",object_revision:1,payload:geometry,accepted_at:"2026-12-12T00:00:00.000Z"}]));
