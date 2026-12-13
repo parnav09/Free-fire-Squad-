@@ -230,21 +230,21 @@ export async function createStratMeetPdfBlob(pages:HTMLCanvasElement[],onPagePro
     const scale=Math.min(842/page.width,595/page.height),drawW=page.width*scale,drawH=page.height*scale,x=(842-drawW)/2,y=(595-drawH)/2;
     const stream=ascii("q "+drawW.toFixed(3)+" 0 0 "+drawH.toFixed(3)+" "+x.toFixed(3)+" "+y.toFixed(3)+" cm /Im0 Do Q");
     objects[pageId]=[ascii("<< /Type /Page /Parent 2 0 R /MediaBox [0 0 842 595] /Resources << /XObject << /Im0 "+imageId+" 0 R >> >> /Contents "+contentId+" 0 R >>")];
-    objects[contentId]=[ascii("<< /Length "+stream.length+" >>\\nstream\\n"),stream,ascii("\\nendstream")];
-    objects[imageId]=[ascii("<< /Type /XObject /Subtype /Image /Width "+page.width+" /Height "+page.height+" /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /DCTDecode /Length "+images[index].length+" >>\\nstream\\n"),images[index],ascii("\\nendstream")];
+    objects[contentId]=[ascii("<< /Length "+stream.length+" >>\nstream\n"),stream,ascii("\nendstream")];
+    objects[imageId]=[ascii("<< /Type /XObject /Subtype /Image /Width "+page.width+" /Height "+page.height+" /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /DCTDecode /Length "+images[index].length+" >>\nstream\n"),images[index],ascii("\nendstream")];
   });
-  const header=ascii("%PDF-1.4\\n%âãÏÓ\\n"),parts:BlobPart[]=[header],offsets:number[]=[0];
+  const header=ascii("%PDF-1.4\n%âãÏÓ\n"),parts:BlobPart[]=[header],offsets:number[]=[0];
   let byteOffset=header.length;
   for(let id=1;id<objects.length;id++){
     offsets[id]=byteOffset;
-    const prefix=ascii(id+" 0 obj\\n"),suffix=ascii("\\nendobj\\n");
+    const prefix=ascii(id+" 0 obj\n"),suffix=ascii("\nendobj\n");
     parts.push(prefix,...objects[id],suffix);
     byteOffset+=prefix.length+objects[id].reduce((sum,part)=>sum+part.length,0)+suffix.length;
   }
   const xrefOffset=byteOffset;
-  let xref="xref\\n0 "+objects.length+"\\n0000000000 65535 f \\n";
-  for(let id=1;id<objects.length;id++)xref+=String(offsets[id]).padStart(10,"0")+" 00000 n \\n";
-  const trailer=ascii(xref+"trailer\\n<< /Size "+objects.length+" /Root 1 0 R >>\\nstartxref\\n"+xrefOffset+"\\n%%EOF");
+  let xref="xref\n0 "+objects.length+"\n0000000000 65535 f \n";
+  for(let id=1;id<objects.length;id++)xref+=String(offsets[id]).padStart(10,"0")+" 00000 n \n";
+  const trailer=ascii(xref+"trailer\n<< /Size "+objects.length+" /Root 1 0 R >>\nstartxref\n"+xrefOffset+"\n%%EOF");
   parts.push(trailer);
   return new Blob(parts,{type:"application/pdf"});
 }
