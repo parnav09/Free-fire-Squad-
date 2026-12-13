@@ -1,0 +1,83 @@
+import type { SupabaseClient } from "@supabase/supabase-js";
+
+export type StratMeetExportJobStatus = "queued"|"processing"|"complete"|"failed"|"cancelled";
+export type StratMeetExportJob = {
+  id:string;
+  session_id:string;
+  map_id:string;
+  format:"pdf"|"png-pages"|"complete-image";
+  layout:"smart"|"overview"|"current";
+  status:StratMeetExportJobStatus;
+  progress:number;
+  stage:string;
+  file_name:string;
+  content_type:string|null;
+  artifact_path:string|null;
+  artifact_size:number|null;
+  error_message:string|null;
+  created_at:string;
+  completed_at:string|null;
+};
+
+export async function createStratMeetExportJob(
+  client:SupabaseClient,
+  input:{
+    id:string;sessionId:string;teamId:string;actorId:string;mapId:string;
+    format:StratMeetExportJob["format"];layout:StratMeetExportJob["layout"];
+    fileName:string;snapshot:Record<string,unknown>;
+  }
+):Promise<void>{
+  const {error}=await client.from("strat_meet_export_jobs").insert({
+    id:input.id,session_id:input.sessionId,team_id:input.teamId,actor_id:input.actorId,
+    map_id:input.mapId,format:input.format,layout:input.layout,file_name:input.fileName,
+    snapshot:input.snapshot,status:"queued",progress:0,stage:"Queued",
+  });
+  if(error)throw new Error("The export job could not be saved for recovery: "+error.message);
+}
+
+export async function updateStratMeetExportJob(
+  client:SupabaseClient,id:string,actorId:string,
+  patch:Partial<Pick<StratMeetExportJob,"status"|"progress"|"stage"|"error_message"|"completed_at">>
+):Promise<void>{
+  const {error}=await client.from("strat_meet_export_jobs").update({...patch,updated_at:new Date().toISOString()})
+    .eq("id",id).eq("actor_id",actorId);
+  if(error)throw new Error("Export recovery state could not be updated: "+error.message);
+}
+
+export async function persistStratMeetExportArtifact(
+  client:SupabaseClient,id:string,actorId:string,file:Blob,fileName:string,contentType:string
+):Promise<{path:string;size:number}>{
+  const path=actorId+"/"+id+"/"+fileName.replace(/[^a-zA-Z0-9._-]/g,"-");
+  const {error:uploadError}=await client.storage.from("strat-meet-exports").upload(path,file,{
+    contentType,cacheControl:"3600",upsert:false,
+  });
+  if(uploadError)throw new Error("The validated export could not be saved to secure export history: "+uploadError.message);
+  const {error:updateError}=await client.from("strat_meet_export_jobs").update({
+    status:"complete",progress:100,stage:"Export saved",artifact_path:path,
+    content_type:contentType,artifact_size:file.size,error_message:null,
+    completed_at:new Date().toISOString(),updated_at:new Date().toISOString(),
+  }).eq("id",id).eq("actor_id",actorId);
+  if(updateError){
+    await client.storage.from("strat-meet-exports").remove([path]);
+    throw new Error("The export artifact was uploaded but its recovery record could not be finalized.");
+  }
+  return {path,size:file.size};
+}
+
+export async function listStratMeetExportJobs(
+  client:SupabaseClient,sessionId:string
+):Promise<StratMeetExportJob[]>{
+  const {data,error}=await client.from("strat_meet_export_jobs")
+    .select("id,session_id,map_id,format,layout,status,progress,stage,file_name,content_type,artifact_path,artifact_size,error_message,created_at,completed_at")
+    .eq("session_id",sessionId).order("created_at",{ascending:false}).limit(8);
+  if(error)throw new Error("Export history is unavailable: "+error.message);
+  return (data??[]) as StratMeetExportJob[];
+}
+
+export async function getStratMeetExportDownloadUrl(
+  client:SupabaseClient,path:string
+):Promise<string>{
+  const {data,error}=await client.storage.from("strat-meet-exports").createSignedUrl(path,300);
+  if(error||!data?.signedUrl)throw new Error("The saved export could not be opened. "+(error?.message??""));
+  return data.signedUrl;
+}
