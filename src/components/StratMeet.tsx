@@ -590,8 +590,12 @@ export default function StratMeet({ teamId, userId, members, canEdit, isOwner, a
   useLayoutEffect(()=>{
     const stage=stageRef.current;
     if(!stage)return;
-    stage.style.transform=`translate(${offset.x}px, ${offset.y}px) scale(${zoom})`;
+    const requestedTransform=`translate(${offset.x}px, ${offset.y}px) scale(${zoom})`;
     stage.dataset.layoutEffectZoom=String(zoom);
+    stage.dataset.layoutEffectOffsetX=String(offset.x);
+    stage.dataset.layoutEffectOffsetY=String(offset.y);
+    stage.dataset.requestedCameraTransform=requestedTransform;
+    stage.style.transform=requestedTransform;
     stage.dataset.layoutEffectTransform=stage.style.transform;
   },[zoom,offset.x,offset.y]);
   const [followPaused,setFollowPaused]=useState(false);
