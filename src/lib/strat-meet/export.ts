@@ -91,32 +91,35 @@ export function detectStratMeetExportRegions(objects:ExportObject[]):TacticalExp
     return Math.max(width,height)>.32;
   })()));
   if(!eligible.length)return [];
-  const bounds=eligible.map(item=>{
-    const raw=objectBounds(item);
-    const padding=.045;
-    return {left:clamp(raw.left-padding,0,1),top:clamp(raw.top-padding,0,1),right:clamp(raw.right+padding,0,1),bottom:clamp(raw.bottom+padding,0,1)};
+  const objectBoundsList=eligible.map(objectBounds);
+  const clusterBounds=objectBoundsList.map(raw=>{
+    const tolerance=.02;
+    return {left:clamp(raw.left-tolerance,0,1),top:clamp(raw.top-tolerance,0,1),right:clamp(raw.right+tolerance,0,1),bottom:clamp(raw.bottom+tolerance,0,1)};
   });
   const parent=eligible.map((_,index)=>index);
   const find=(index:number):number=>parent[index]===index?index:(parent[index]=find(parent[index]));
   const union=(a:number,b:number)=>{const rootA=find(a),rootB=find(b);if(rootA!==rootB)parent[rootB]=rootA;};
   for(let i=0;i<eligible.length;i++)for(let j=i+1;j<eligible.length;j++){
-    if(overlaps(bounds[i],bounds[j]))union(i,j);
+    if(overlaps(clusterBounds[i],clusterBounds[j]))union(i,j);
   }
   const groups=new Map<number,number[]>();
   eligible.forEach((_,index)=>{const root=find(index);groups.set(root,[...(groups.get(root)??[]),index]);});
   return [...groups.values()].map((indices,index)=>{
     const selected=indices.map(i=>eligible[i]);
-    const selectedBounds=indices.map(i=>bounds[i]);
+    const selectedBounds=indices.map(i=>objectBoundsList[i]);
     return {
       id:"region-"+(index+1),
       label:"Tactical Area "+String(index+1).padStart(2,"0"),
       objectIds:selected.map(item=>item.id),
-      bounds:{
-        left:Math.min(...selectedBounds.map(value=>value.left)),
-        top:Math.min(...selectedBounds.map(value=>value.top)),
-        right:Math.max(...selectedBounds.map(value=>value.right)),
-        bottom:Math.max(...selectedBounds.map(value=>value.bottom)),
-      },
+      bounds:(()=>{
+        const padding=.045;
+        return {
+          left:clamp(Math.min(...selectedBounds.map(value=>value.left))-padding,0,1),
+          top:clamp(Math.min(...selectedBounds.map(value=>value.top))-padding,0,1),
+          right:clamp(Math.max(...selectedBounds.map(value=>value.right))+padding,0,1),
+          bottom:clamp(Math.max(...selectedBounds.map(value=>value.bottom))+padding,0,1),
+        };
+      })(),
     };
   }).sort((a,b)=>a.bounds.top-b.bounds.top||a.bounds.left-b.bounds.left)
     .map((region,index)=>({...region,id:"region-"+(index+1),label:"Tactical Area "+String(index+1).padStart(2,"0")}));
