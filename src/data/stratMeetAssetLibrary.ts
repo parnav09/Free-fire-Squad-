@@ -1,32 +1,55 @@
 import characterProfiles from "./characterProfiles.json";
 
-type CharacterSource = { label: string; url: string };
-type CharacterProfile = { id: string; name: string; image: string; source?: CharacterSource[] };
+type CharacterSource = { label: string; url?: string };
+type CharacterProfile = { id: string; name: string; image: string; artworkMode?: string; source?: CharacterSource[] };
 
 export type StratMeetCharacterAsset = {
-  id: string; label: string; imageUrl: string; sourceLabel: string; sourceUrl: string;
-  sourceStatus: "garena-official";
+  id: string;
+  label: string;
+  imageUrl: string;
+  sourceLabel: string;
+  sourceUrl?: string;
+  sourceKind: "character-catalogue" | "community-reference";
+  cropMode: "left-top" | "center-top" | "split-left" | "split-right";
 };
 
-const TRUSTED_HOSTS = new Set(["ff.garena.com", "creators.sea.ff.garena.com", "dl.dir.freefiremobile.com"]);
-
-export function isTrustedFreeFireAssetUrl(value: string): boolean {
-  try { const url = new URL(value); return url.protocol === "https:" && TRUSTED_HOSTS.has(url.hostname); }
-  catch { return false; }
-}
-
-export const STRAT_MEET_TRUSTED_ASSET_SOURCES = [
-  { label: "Garena Free Fire — official character catalogue", url: "https://ff.garena.com/en/chars/", host: "ff.garena.com" },
-  { label: "Free Fire Center — official creator asset library", url: "https://creators.sea.ff.garena.com/en/models", host: "creators.sea.ff.garena.com" },
-  { label: "Garena Free Fire — official brand assets", url: "https://ff.garena.com/en/brand/", host: "ff.garena.com" },
-] as const;
-
 const rawCharacters = characterProfiles as CharacterProfile[];
-export const STRAT_MEET_VERIFIED_CHARACTERS: StratMeetCharacterAsset[] = rawCharacters.flatMap((profile) => {
-  const source = profile.source?.find((entry) => isTrustedFreeFireAssetUrl(entry.url));
-  if (!profile.id || !profile.name || !isTrustedFreeFireAssetUrl(profile.image) || !source) return [];
-  return [{ id: profile.id, label: profile.name, imageUrl: profile.image, sourceLabel: source.label, sourceUrl: source.url, sourceStatus: "garena-official" as const }];
-}).sort((a, b) => a.label.localeCompare(b.label));
+
+// The existing Character Database remains the canonical source and is not modified.
+// Nulla and Primis share one combined community reference image in the catalogue;
+// crop the two separately labelled character panels for their board portraits.
+const portraitOverrides: Record<string, { imageUrl: string; sourceLabel: string; sourceUrl: string; cropMode: "split-left" | "split-right" }> = {
+  nulla: {
+    imageUrl: "https://www.freefiremania.com.br/prints/nulla-e-primis-free-fire-garena-altera-o-nome-dos-personagens-adam-e-eve.jpg",
+    sourceLabel: "Free Fire Mania · Nulla / Primis character selection reference",
+    sourceUrl: "https://www.freefiremania.com.br/noticia/nulla-e-primis-free-fire-garena-altera-o-nome-dos-personagens-adam-e-eve.html",
+    cropMode: "split-left",
+  },
+  primis: {
+    imageUrl: "https://www.freefiremania.com.br/prints/nulla-e-primis-free-fire-garena-altera-o-nome-dos-personagens-adam-e-eve.jpg",
+    sourceLabel: "Free Fire Mania · Nulla / Primis character selection reference",
+    sourceUrl: "https://www.freefiremania.com.br/noticia/nulla-e-primis-free-fire-garena-altera-o-nome-dos-personagens-adam-e-eve.html",
+    cropMode: "split-right",
+  },
+};
+
+export const STRAT_MEET_CHARACTER_PORTRAITS: StratMeetCharacterAsset[] = rawCharacters
+  .filter((profile) => Boolean(profile.id && profile.name && profile.image))
+  .map((profile) => {
+    const override = portraitOverrides[profile.id];
+    const source = profile.source?.find((entry) => Boolean(entry.url)) ?? profile.source?.[0];
+    const centered = profile.artworkMode === "contained" || profile.artworkMode === "official-fullbody";
+    return {
+      id: profile.id,
+      label: profile.name,
+      imageUrl: override?.imageUrl ?? profile.image,
+      sourceLabel: override?.sourceLabel ?? (source?.label ? `Character Database · ${source.label}` : "Existing Character Database artwork"),
+      sourceUrl: override?.sourceUrl ?? source?.url ?? profile.image,
+      sourceKind: override ? "community-reference" as const : "character-catalogue" as const,
+      cropMode: override?.cropMode ?? (centered ? "center-top" as const : "left-top" as const),
+    };
+  })
+  .sort((a, b) => a.label.localeCompare(b.label));
 
 export type StratMeetMarkerDefinition = {
   id: string; label: string; symbol: string; description: string; fill: string; stroke: string;
