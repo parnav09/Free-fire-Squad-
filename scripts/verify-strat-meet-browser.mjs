@@ -753,9 +753,11 @@ try {
   const playerAfterCenter=playerAfterSize?{x:playerAfterSize.x+playerAfterSize.width/2,y:playerAfterSize.y+playerAfterSize.height/2}:null;
   assert.ok(playerBeforeCenter&&playerAfterCenter&&scaleFromStyle(playerAfterStyle)>scaleFromStyle(playerBeforeStyle)&&Math.hypot(playerAfterCenter.x-playerBeforeCenter.x,playerAfterCenter.y-playerBeforeCenter.y)<2, "Player marker scale must increase while its visual center remains fixed. "+JSON.stringify({before:playerBeforeSize,after:playerAfterSize,beforeStyle:playerBeforeStyle,afterStyle:playerAfterStyle,input:await playerSize.inputValue(),diagnostics:playerSizeDiagnostics}));
 
-  const addTextTool=desktop.locator('.strat-tool-rail button[title="Add text"]');
+  // Secondary tools are intentionally grouped under the desktop More menu.
+  await desktop.locator('.strat-tool-rail button[title="More tools"]').click();
+  const addTextTool=desktop.locator('.strat-desktop-more-panel button').filter({hasText:"Text label"});
   await addTextTool.click();
-  await desktop.waitForFunction(()=>document.querySelector('.strat-tool-rail button[title="Add text"]')?.classList.contains("active"));
+  await desktop.waitForFunction(()=>document.querySelector("#strat-text")!==null);
   const textInput=desktop.locator("#strat-text");
   await textInput.fill("North Hold\nFallback Route");
   await desktop.waitForFunction(()=>document.querySelector("#strat-text")?.value==="North Hold\nFallback Route");
