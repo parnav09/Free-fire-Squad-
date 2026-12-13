@@ -6,8 +6,8 @@ export type ExportObject = {
 export type ExportBounds = { left:number; top:number; right:number; bottom:number };
 export type TacticalExportRegion = { id:string; label:string; objectIds:string[]; bounds:ExportBounds };
 export type StratMeetExportLayerSnapshot = {
-  implemented:boolean; visible:boolean; objects:ExportObject[];
-  render:(context:CanvasRenderingContext2D,canvas:HTMLCanvasElement,objects:ExportObject[])=>void;
+  implemented:boolean; visible:boolean; dataAvailable?:boolean; exportSupported?:boolean; objects:ExportObject[];
+  render?:(context:CanvasRenderingContext2D,canvas:HTMLCanvasElement,objects:ExportObject[])=>void;
 };
 export type StratMeetExportLayerAdapter = {
   id:string; label:string; getSnapshot:()=>StratMeetExportLayerSnapshot;
@@ -35,6 +35,8 @@ export function inspectStratMeetExportLayers():{
     try{snapshot=adapter.getSnapshot();}
     catch{issues.push({id:adapter.id,label:adapter.label,reason:"The map layer could not provide a stable export snapshot."});continue;}
     if(!snapshot.implemented||!snapshot.visible)continue;
+    if(snapshot.dataAvailable===false){issues.push({id:adapter.id,label:adapter.label,reason:"This visible map feature has no available map data for the selected map."});continue;}
+    if(snapshot.exportSupported===false){issues.push({id:adapter.id,label:adapter.label,reason:"This visible map feature has not implemented the export rendering contract."});continue;}
     if(typeof snapshot.render!=="function"){
       if(snapshot.objects.length)issues.push({id:adapter.id,label:adapter.label,reason:"This visible map feature has no compatible export renderer."});
       continue;
