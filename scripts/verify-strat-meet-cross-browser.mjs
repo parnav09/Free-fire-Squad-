@@ -214,9 +214,12 @@ for (const [name, engine] of engines) {
       const viewBox=await viewport.boundingBox();assert.ok(viewBox,name+": viewport must be measurable for anchored zoom.");
       const anchor={x:viewBox.x+viewBox.width*.32,y:viewBox.y+viewBox.height*.38};
       const mapPointAtAnchor=async()=>stage.evaluate((node,p)=>{
+        // getBoundingClientRect is already transformed. Relative to its visible
+        // top-left, dividing by the current scale yields the same local map point.
+        // Avoid subtracting the computed matrix translation twice (which caused
+        // a false failure, especially on Meta-modified wheel events).
         const matrix=new DOMMatrixReadOnly(getComputedStyle(node).transform),rect=node.getBoundingClientRect();
-        const originX=rect.left+rect.width/2-matrix.e,originY=rect.top+rect.height/2-matrix.f;
-        return{x:(p.x-originX-matrix.e)/matrix.a,y:(p.y-originY-matrix.f)/matrix.a};
+        return{x:(p.x-rect.left)/matrix.a,y:(p.y-rect.top)/matrix.a};
       },anchor);
       const beforeAnchor=await mapPointAtAnchor();wheelBefore=await camera();
       const prevented=await dispatchWheel({deltaY:-18.5,[modifier]:true,x:anchor.x,y:anchor.y});
