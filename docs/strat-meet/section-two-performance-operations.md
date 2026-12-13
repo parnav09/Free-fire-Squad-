@@ -32,7 +32,7 @@ Configure these repository variables:
 
 The script authenticates each user independently, joins the real private session Realtime channel, verifies cursor and object-preview fan-out, creates/updates/deletes temporary marker objects through the revision-checked database RPC, reads back the operation journal from another authenticated client, then verifies operation broadcast fan-out. The temporary board objects are deleted in the same run. The operation journal retains its audit rows by design.
 
-The harness supports 2–8 simultaneous editors and reports p50/p95/p99 for broadcast acknowledgements, durable batch RPC acknowledgements, and remote delivery elapsed time; it also reports payload bytes, writes per active editor, operation throughput, fan-out counts, and channel status.
+The harness supports 2–8 simultaneous editors. Each editor sends 60 cursor/object-preview events and creates, updates, then deletes 10 temporary objects (30 durable operations) using batches no larger than the server's 10-operation limit. It reports p50/p95/p99 for broadcast acknowledgements, durable batch RPC acknowledgements, and remote delivery elapsed time; it also reports payload bytes, operation rows/minute, batch RPCs per active editor, events per active editor/minute, operation throughput, fan-out counts, and channel status. A successful run writes `strat-meet-live-load-report.json`.
 
 Run manually only against the staging session:
 
@@ -59,7 +59,7 @@ Run:
 npm run audit:strat-meet-regions
 ```
 
-The audit reads Supabase project region metadata and Vercel project/deployment region metadata using management APIs. It reports ALIGNED, REVIEW_REQUIRED, INSUFFICIENT_REGION_METADATA, or SKIPPED. Known region-code mappings are explicit; unknown codes are never guessed. It does not change infrastructure or deployment settings.
+The audit reads Supabase project region metadata and Vercel project region metadata; deployment metadata is included when a deployment ID is supplied. It reports ALIGNED, REVIEW_REQUIRED, INSUFFICIENT_REGION_METADATA, or SKIPPED. Known region-code mappings are explicit; unknown codes are never guessed. It writes `strat-meet-region-audit-report.json`. This is configuration alignment evidence, not proof of runtime placement or measured RTT. It does not change infrastructure or deployment settings.
 
 ## 4. Real Android frame/long-task profiling
 
@@ -84,6 +84,10 @@ The profiler records viewport/device pixel ratio, hardware concurrency, device m
 - Compare stable same-region results with the blueprint's initial targets: local optimistic feedback within one or two animation frames; remote operation visibility p50 around/below 100 ms and p95 around/below 250 ms. These are diagnostic targets, not internet SLAs.
 - Report sample counts and measurement windows with every percentile. Do not hide misses by averaging across devices or network conditions.
 
-## 6. Infrastructure and release safety
+## 6. Server-load tuning rules
+
+Do not tune from synthetic replay timings. Use the authenticated staging report and preserve per-editor and per-network-condition samples. Keep durable batches at or below 10 operations and payloads bounded by the RPC contract. Keep ephemeral traffic at or below 20 Hz on healthy networks; the adaptive controller reduces it toward 4 Hz under severe pressure. If same-region remote-operation p95 exceeds 250 ms, inspect RPC latency, batch size, Realtime delivery, and client projection separately before changing one variable. If write/message rates grow without corresponding committed edits, fix the sender path rather than increasing server capacity. Repeat the same workload after each change and compare p50/p95/p99, payload bytes, operation rows/minute, batch RPCs/editor, and dropped/duplicate/gap counts. No production tuning is inferred from a missing or skipped staging report.
+
+## 7. Infrastructure and release safety
 
 No production region change, Vercel deployment, Supabase production migration, PR merge, or paid infrastructure change is performed by these scripts. Review any proposed region move and its cost/availability impact separately before authorizing it.
