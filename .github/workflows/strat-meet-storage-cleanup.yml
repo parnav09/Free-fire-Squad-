@@ -47,7 +47,8 @@ jobs:
             (.queue.pending | type == "number") and
             (.queue.processing | type == "number") and
             (.queue.failed | type == "number") and
-            .failed == 0
+            .failed == 0 and
+            .queue.failed == 0
           ' >/dev/null || {
             echo "::error::Storage cleanup returned an unexpected or unsuccessful response."
             printf '%s\n' "$response"
