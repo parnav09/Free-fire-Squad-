@@ -1452,14 +1452,15 @@ export default function StratMeet({ teamId, userId, members, canEdit, isOwner, a
         setPendingExport({id:exportId,generation:registration.generation,sequence:registration.sequence,filename:"strat-meet-"+map.id+(requestedLayout==="smart"?"-tactical":"")+"."+requestedFormat,handoffCompleted:false});
       }catch(error){setStatus(error instanceof Error?"Could not prepare a generation-bound export: "+error.message:"Could not prepare a generation-bound export.");updateProgress("Export could not be prepared",0,"error");return;}
     }
-    updateProgress("Detecting implemented and visible layers…",8);
+    updateProgress("Detecting implemented and visible layers…",2);
     const registeredExportLayers=getStratMeetExportLayerSnapshots();
     const exportObjects=[
       ...annotations.filter(item=>isStratMeetBoardObject(item)&&item.visible!==false),
-      ...registeredExportLayers.flatMap(layer=>layer.objects.filter(item=>item.visible!==false).map(item=>({...item,layer:item.layer??layer.label}))),
+      ...registeredExportLayers.flatMap(layer=>layer.objects.map(item=>({...item,layer:item.layer??layer.label}))),
     ];
-    updateProgress("Analyzing tactical regions…",16);
+    updateProgress("Analyzing tactical regions…",8);
     const exportRegions=requestedLayout==="smart"?detectStratMeetExportRegions(exportObjects):[];
+    updateProgress("Preparing full-map render…",16);
     const canvas = document.createElement("canvas");
     const exportScale = useCompressed?Math.min(1,1024/Math.max(source.naturalWidth,source.naturalHeight)):Math.max(1,2048/Math.max(source.naturalWidth,source.naturalHeight));
     canvas.width = Math.round(source.naturalWidth * exportScale);
@@ -1471,6 +1472,7 @@ export default function StratMeet({ teamId, userId, members, canEdit, isOwner, a
       return;
     }
     context.drawImage(source, 0, 0, canvas.width, canvas.height);
+    updateProgress("Rendering map layers…",20);
     for(const [layerIndex,layer] of registeredExportLayers.entries()){
       layer.render(context,canvas,layer.objects);
       updateProgress("Rendering map layers…",20+Math.round(4*((layerIndex+1)/Math.max(1,registeredExportLayers.length))));
@@ -1677,7 +1679,7 @@ export default function StratMeet({ teamId, userId, members, canEdit, isOwner, a
       updateProgress("Preparing full-map export…",78);
     }
     const overviewPage=requestedLayout==="smart"&&exportRegions.length?createStratMeetOverviewPage(canvas,exportRegions):canvas;
-    const smartPng=requestedLayout==="smart"?composeStratMeetSmartPng(overviewPage,detailPages,useCompressed?1024:Math.max(2048,canvas.width),exportRegions):canvas;
+    const smartPng=requestedFormat==="png"&&requestedLayout==="smart"?composeStratMeetSmartPng(overviewPage,detailPages,useCompressed?1024:Math.max(2048,canvas.width),exportRegions):canvas;
     const pdfPages=requestedLayout==="smart"?[overviewPage,...detailPages]:[canvas];
     let outputBlob:Blob|null=null;
     const outputFilename="strat-meet-"+map.id+(requestedLayout==="smart"?"-tactical":"")+"."+requestedFormat;
