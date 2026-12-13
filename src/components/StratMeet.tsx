@@ -1901,12 +1901,12 @@ export default function StratMeet({ teamId, userId, members, canEdit, isOwner, a
     assertExportActive();
     updateProgress("Preparing high-resolution export…",80);
     if(requestedFormat==="pdf"){
-      outputBlob=await createStratMeetPdfBlob(pdfPages,(completed,total)=>{assertExportActive();updateProgress("Preparing presentation pages…",80+Math.round(12*(completed/total)));});
+      outputBlob=await createStratMeetPdfBlob(pdfPages,(completed,total)=>{assertExportActive();updateProgress("Preparing presentation pages…",80+Math.round(12*(completed/total)));},abortController.signal);
       updateProgress("Validating final export…",94);
       const bytes=new Uint8Array(await outputBlob.slice(0,8).arrayBuffer());
       if(outputBlob.size<32||String.fromCharCode(...bytes.slice(0,5))!=="%PDF-")throw new Error("The generated PDF did not pass file validation.");
     }else if(requestedFormat==="png-pages"){
-      outputBlob=await createStratMeetPngPagesZip(pdfPages,(completed,total)=>{assertExportActive();updateProgress("Preparing image pages…",80+Math.round(12*(completed/total)));});
+      outputBlob=await createStratMeetPngPagesZip(pdfPages,(completed,total)=>{assertExportActive();updateProgress("Preparing image pages…",80+Math.round(12*(completed/total)));},abortController.signal);
       updateProgress("Validating final export…",94);
       if(!outputBlob||outputBlob.size<=0||outputBlob.type!=="application/zip")throw new Error("PNG pages archive could not be prepared.");
     }else{
