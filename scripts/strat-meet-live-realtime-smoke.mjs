@@ -20,7 +20,7 @@ const waitFor=(predicate,timeoutMs=8000)=>new Promise((resolve,reject)=>{
  const started=Date.now(),timer=setInterval(()=>{if(predicate()){clearInterval(timer);resolve();}else if(Date.now()-started>timeoutMs){clearInterval(timer);reject(new Error("Timed out waiting for authenticated Realtime delivery."));}},20);
 });
 const percentile=(values,p)=>{const sorted=[...values].sort((a,b)=>a-b);return sorted.length?sorted[Math.min(sorted.length-1,Math.ceil(sorted.length*p)-1)]:null;};
-const stats=values=>({p50:percentile(values,.5),p95:percentile(values,.95),p99:percentile(values,.99),max:values.length?Math.max(...values):null});
+const stats=values=>({sample_count:values.length,p50:percentile(values,.5),p95:values.length>=20?percentile(values,.95):null,p99:values.length>=100?percentile(values,.99):null,max:values.length?Math.max(...values):null});
 const cleanup=async()=>Promise.all(clients.map(async entry=>{
  try{if(entry.channel)await entry.client.removeChannel(entry.channel);}catch{}
  try{await entry.client.auth.signOut();}catch{}
