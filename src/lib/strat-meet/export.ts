@@ -125,10 +125,10 @@ export function detectStratMeetExportRegions(objects:ExportObject[]):TacticalExp
   const parent=eligible.map((_,index)=>index);
   const find=(index:number):number=>parent[index]===index?index:(parent[index]=find(parent[index]));
   const union=(a:number,b:number)=>{const ra=find(a),rb=find(b);if(ra!==rb)parent[rb]=ra;};
-  const labels=eligible.map(item=>item.regionLabel?.trim()||"");
+  const labels=eligible.map(item=>item.regionLabel?.trim()||(item.layer&&item.layer!=="Objects"?item.layer:""));
   for(let i=0;i<eligible.length;i++)for(let j=i+1;j<eligible.length;j++){
     // Explicitly named tactical regions remain separate even when their geometry touches.
-    if(labels[i]&&labels[j]&&labels[i]!==labels[j])continue;
+    if((labels[i]||labels[j])&&labels[i]!==labels[j])continue;
     if(overlaps(clusterBounds[i],clusterBounds[j]))union(i,j);
   }
   const groups=new Map<number,number[]>();
