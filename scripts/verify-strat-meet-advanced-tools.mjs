@@ -488,7 +488,8 @@ test("selected objects expose pointer-captured resize and rotation handles backe
  const ui=await read("../src/components/StratMeet.tsx");
  const css=await read("../src/components/StratMeet.css");
  assert.match(ui,/annotationTransformHandlePoints/);
- assert.match(ui,/!\["route","draw","pin","marker","player"\]\.includes\(selectedTransformItems\[0\]\.kind\)/,"Point-like pins and markers must not render resize handles over their own hit targets.");
+  assert.match(ui,/const TRANSFORMABLE_ANNOTATION_KINDS = new Set<AnnotationKind>\(\["text","shape","zone","image"\]\)/,"Only text, shapes, zones and images support whole-object resize/rotation handles.");
+  assert.match(ui,/selectedTransformItems\.length===selectedIds\.length&&selectedTransformItems\.every\(canTransformAnnotation\)/,"Mixed selections containing pins, players, markers, routes or strokes must not expose group transform hit targets.");
  assert.match(ui,/selectedTransformHandles&&/);
  assert.match(ui,/strat-transform-resize-handle/);
  assert.match(ui,/strat-transform-rotate-handle/);
