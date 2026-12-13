@@ -147,7 +147,7 @@ const selectionSegmentsIntersect=(a:{x:number;y:number},b:{x:number;y:number},c:
 };
 const annotationSelectionOutline=(item:Annotation)=>{
   let points=item.points?.length?[...item.points]:[{x:item.x,y:item.y}];
-  if(["rectangle","rounded-rectangle","ellipse","triangle"].includes(item.shape??"")&&points.length>=2){
+  if(["rectangle","rounded-rectangle","ellipse","circle","triangle"].includes(item.shape??"")&&points.length>=2){
     const a=points[0],b=points[1],left=Math.min(a.x,b.x),right=Math.max(a.x,b.x),top=Math.min(a.y,b.y),bottom=Math.max(a.y,b.y);
     if(item.shape==="triangle")points=[{x:(left+right)/2,y:top},{x:right,y:bottom},{x:left,y:bottom}];
     else if(item.shape==="ellipse")points=Array.from({length:24},(_,index)=>{const angle=index*Math.PI/12;return{x:(left+right)/2+Math.cos(angle)*(right-left)/2,y:(top+bottom)/2+Math.sin(angle)*(bottom-top)/2};});
@@ -184,7 +184,12 @@ const reverseRouteAnnotation=(item:Annotation):Annotation=>{
 const TRANSFORMABLE_ANNOTATION_KINDS = new Set<AnnotationKind>(["text","shape","zone","image"]);
 const canTransformAnnotation = (item:Annotation) => TRANSFORMABLE_ANNOTATION_KINDS.has(item.kind);
 const annotationTransformHandlePoints=(item:Annotation)=>{
-  const pivot={x:item.x,y:item.y},outline=annotationSelectionOutline(item);
+  const outline=annotationSelectionOutline(item),bounds=annotationBounds(item);
+  // SVG shapes store their first vertex in x/y, not their visual center. Use
+  // the actual geometry center so resize and rotation behave like object handles.
+  const pivot=item.kind==="shape"||item.kind==="zone"
+    ?{x:(bounds.left+bounds.right)/2,y:(bounds.top+bounds.bottom)/2}
+    :{x:item.x,y:item.y};
   let farthest=outline[0]??pivot,maxDistance=0;
   for(const point of outline){const distance=Math.hypot(point.x-pivot.x,point.y-pivot.y);if(distance>maxDistance){maxDistance=distance;farthest=point;}}
   const radius=Math.max(maxDistance,.035*(item.size??1));
@@ -2649,7 +2654,7 @@ export default function StratMeet({ teamId, userId, members, canEdit, isOwner, a
                     const rotateAround=(value:{x:number;y:number},center:{x:number;y:number},angle:number)=>{const dx=value.x-center.x,dy=value.y-center.y;return{x:center.x+dx*Math.cos(angle)-dy*Math.sin(angle),y:center.y+dx*Math.sin(angle)+dy*Math.cos(angle)};};
                     const nextById=new Map(transformDrag.startItems.map(start=>{
                       const center=transformDrag.mode==="rotate"?rotateAround({x:start.x,y:start.y},pivot,radians):{x:pivot.x+(start.x-pivot.x)*factor,y:pivot.y+(start.y-pivot.y)*factor};
-                      const points=start.points?.map(vertex=>transformDrag.mode==="rotate"?rotateAround(vertex,{x:start.x,y:start.y},radians):({x:start.x+(vertex.x-start.x)*factor,y:start.y+(vertex.y-start.y)*factor}));
+                      const points=start.points?.map(vertex=>transformDrag.mode==="rotate"?rotateAround(vertex,pivot,radians):({x:pivot.x+(vertex.x-pivot.x)*factor,y:pivot.y+(vertex.y-pivot.y)*factor}));
                       const resizePatch:Partial<Annotation>=transformDrag.mode==="resize"
                         ? start.kind==="text"||start.kind==="image"
                           // Text and images are scaled by their annotation wrapper. Also
