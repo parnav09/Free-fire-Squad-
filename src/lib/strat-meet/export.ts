@@ -6,7 +6,7 @@ export type ExportObject = {
 export type ExportBounds = { left:number; top:number; right:number; bottom:number };
 export type TacticalExportRegion = { id:string; label:string; objectIds:string[]; bounds:ExportBounds };
 export type StratMeetExportLayerSnapshot = {
-  implemented:boolean; visible:boolean; dataAvailable?:boolean; exportSupported?:boolean; objects:ExportObject[];
+  implemented:boolean; visible:boolean; mapId?:string; dataAvailable?:boolean; exportSupported?:boolean; objects:ExportObject[];
   render?:(context:CanvasRenderingContext2D,canvas:HTMLCanvasElement,objects:ExportObject[])=>void;
 };
 export type StratMeetExportLayerAdapter = {
@@ -24,7 +24,7 @@ export function registerStratMeetExportLayer(adapter:StratMeetExportLayerAdapter
   return ()=>{if(exportLayerAdapters.get(adapter.id)===adapter)exportLayerAdapters.delete(adapter.id);};
 }
 export type StratMeetExportLayerIssue = { id:string; label:string; reason:string };
-export function inspectStratMeetExportLayers():{
+export function inspectStratMeetExportLayers(mapId?:string):{
   layers:Array<StratMeetExportLayerAdapter&StratMeetExportLayerSnapshot>;
   issues:StratMeetExportLayerIssue[];
 } {
@@ -35,6 +35,7 @@ export function inspectStratMeetExportLayers():{
     try{snapshot=adapter.getSnapshot();}
     catch{issues.push({id:adapter.id,label:adapter.label,reason:"The map layer could not provide a stable export snapshot."});continue;}
     if(!snapshot.implemented||!snapshot.visible)continue;
+    if(snapshot.mapId&&mapId&&snapshot.mapId!==mapId)continue;
     if(snapshot.dataAvailable===false||!Array.isArray(snapshot.objects)){
       issues.push({id:adapter.id,label:adapter.label,reason:"This visible map feature has no available map data for the selected map."});continue;
     }
@@ -50,8 +51,8 @@ export function inspectStratMeetExportLayers():{
   }
   return {layers,issues};
 }
-export function getStratMeetExportLayerSnapshots():Array<StratMeetExportLayerAdapter&StratMeetExportLayerSnapshot> {
-  return inspectStratMeetExportLayers().layers;
+export function getStratMeetExportLayerSnapshots(mapId?:string):Array<StratMeetExportLayerAdapter&StratMeetExportLayerSnapshot> {
+  return inspectStratMeetExportLayers(mapId).layers;
 }
 
 const clamp=(value:number,min:number,max:number)=>Math.min(max,Math.max(min,value));
