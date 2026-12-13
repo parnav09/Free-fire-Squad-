@@ -504,7 +504,7 @@ test("selected objects expose pointer-captured resize and rotation handles backe
  assert.match(ui,/transformDragRef\.current=\{pointerId:event\.pointerId,mode,before:annotationsRef\.current,startItems,pivot,startDistance/);
  assert.match(ui,/transformDrag\.mode==="rotate"/);
  assert.match(ui,/transformDrag\.mode==="resize"/);
-  assert.match(ui,/start\.kind==="text"\|\|start\.kind==="image"[\s\S]{0,240}scaling fontSize\/imageWidth here would apply the factor twice[\s\S]{0,240}size:clamp\(\(start\.size\?\?1\)\*factor/,"Text and image transforms must use one visual scale path, not scale both wrapper and intrinsic dimensions.");
+  assert.match(ui,/start\.kind==="text"\|\|start\.kind==="image"\|\|start\.kind==="pin"[\s\S]{0,320}Intrinsic image dimensions remain untouched[\s\S]{0,240}size:clamp\(\(start\.size\?\?1\)\*factor/,"Text and image transforms must scale through their wrapper size without mutating intrinsic crop/aspect dimensions.");
  assert.match(ui,/const transformed=\[\.\.\.nextById\.values\(\)\]/);
  assert.match(ui,/item\.shape==="polygon"&&item\.points&&!validatePolygonGeometry\(item\.points\)\.valid/);
  assert.match(ui,/if\(transformDragRef\.current\?\.pointerId===event\.pointerId\)/);
