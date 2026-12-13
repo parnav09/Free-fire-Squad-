@@ -153,7 +153,7 @@ export function detectStratMeetExportRegions(objects:ExportObject[]):TacticalExp
   return regions.map((region,index)=>({...region,id:"region-"+(index+1),label:region.label||"Tactical Area "+String(index+1).padStart(2,"0")}));
 }
 
-export function createStratMeetOverviewPage(overview:HTMLCanvasElement,regions:TacticalExportRegion[],mapName=""):HTMLCanvasElement {
+export function createStratMeetOverviewPage(overview:HTMLCanvasElement,regions:TacticalExportRegion[],mapName="",pageNumber=1):HTMLCanvasElement {
   const page=document.createElement("canvas");
   page.width=overview.width;page.height=overview.height;
   const context=page.getContext("2d");
@@ -165,6 +165,8 @@ export function createStratMeetOverviewPage(overview:HTMLCanvasElement,regions:T
     context.fillStyle="#eaf4ff";context.font="700 17px system-ui, sans-serif";
     context.fillText(mapName+" · FULL MAP OVERVIEW",36,50);
   }
+  context.fillStyle="rgba(7,11,19,.82)";context.fillRect(page.width-120,20,100,42);
+  context.fillStyle="#91a4bf";context.font="700 13px system-ui, sans-serif";context.textAlign="right";context.fillText("PAGE "+String(pageNumber).padStart(2,"0"),page.width-34,46);context.textAlign="left";
   const scale=Math.max(1,overview.width/1800);
   regions.forEach((region,index)=>{
     const x=region.bounds.left*page.width,y=region.bounds.top*page.height;
@@ -188,7 +190,7 @@ export function createStratMeetOverviewPage(overview:HTMLCanvasElement,regions:T
   return page;
 }
 
-export function createStratMeetDetailPage(overview:HTMLCanvasElement,region:TacticalExportRegion,mapName=""):HTMLCanvasElement {
+export function createStratMeetDetailPage(overview:HTMLCanvasElement,region:TacticalExportRegion,mapName="",pageNumber=2):HTMLCanvasElement {
   const sourceX=Math.max(0,Math.floor(region.bounds.left*overview.width));
   const sourceY=Math.max(0,Math.floor(region.bounds.top*overview.height));
   const sourceW=Math.max(1,Math.min(overview.width-sourceX,Math.ceil((region.bounds.right-region.bounds.left)*overview.width)));
@@ -221,7 +223,7 @@ export function createStratMeetDetailPage(overview:HTMLCanvasElement,region:Tact
   context.fillStyle="#d9e8f7";context.font="700 14px system-ui, sans-serif";
   context.fillText("GLOBAL MAP LOCATOR",locator.x,locator.y+locator.height+30);
   context.fillStyle="#91a4bf";context.font="500 13px system-ui, sans-serif";
-  context.fillText(region.objectIds.length+" tactical objects · Region "+region.id.replace("region-",""),locator.x,locator.y+locator.height+52);
+  context.fillText(region.objectIds.length+" tactical objects · PAGE "+String(pageNumber).padStart(2,"0"),locator.x,locator.y+locator.height+52);
   return page;
 }
 
