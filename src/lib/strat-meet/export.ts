@@ -335,43 +335,48 @@ function write16(view:DataView,offset:number,value:number){view.setUint16(offset
 function write32(view:DataView,offset:number,value:number){view.setUint32(offset,value>>>0,true);}
 export async function createStratMeetPngPagesZip(pages:HTMLCanvasElement[],onPageProgress?:(completed:number,total:number)=>void):Promise<Blob> {
   if(!pages.length)throw new Error("There are no PNG pages to export.");
-  const files:Array<{name:string;bytes:Uint8Array;crc:number}>=[];
-  for(let index=0;index<pages.length;index++){
-    const page=pages[index];
-    const blob=await new Promise<Blob|null>((resolve,reject)=>{try{page.toBlob(resolve,"image/png");}catch(error){reject(error);}});
-    if(!blob||blob.size<=0||blob.type!=="image/png")throw new Error("PNG page "+(index+1)+" could not be encoded.");
-    const bitmap=await createImageBitmap(blob);
-    const valid=bitmap.width===page.width&&bitmap.height===page.height;bitmap.close();
-    if(!valid)throw new Error("PNG page "+(index+1)+" failed dimension validation.");
-    const bytes=new Uint8Array(await blob.arrayBuffer());
-    files.push({name:"page-"+String(index+1).padStart(2,"0")+".png",bytes,crc:crc32(bytes)});
-    onPageProgress?.(index+1,pages.length);
-  }
-  const encoder=new TextEncoder(),parts:BlobPart[]=[],central:ArrayBuffer[]=[];
+  const encoder=new TextEncoder();
+  const central:Array<{bytes:Uint8Array;length:number}>=[];
   let offset=0;
-  for(const file of files){
-    const name=encoder.encode(file.name),header=new Uint8Array(30+name.length),view=new DataView(header.buffer);
-    write32(view,0,0x04034b50);write16(view,4,20);write16(view,6,0);write16(view,8,0);
-    write32(view,14,file.crc);write32(view,18,file.bytes.length);write32(view,22,file.bytes.length);
-    write16(view,26,name.length);write16(view,28,0);header.set(name,30);
-    parts.push(header.buffer as ArrayBuffer,file.bytes.buffer as ArrayBuffer);
-    const directory=new Uint8Array(46+name.length),directoryView=new DataView(directory.buffer);
-    write32(directoryView,0,0x02014b50);write16(directoryView,4,20);write16(directoryView,6,20);
-    write16(directoryView,8,0);write16(directoryView,10,0);write32(directoryView,16,file.crc);
-    write32(directoryView,20,file.bytes.length);write32(directoryView,24,file.bytes.length);
-    write16(directoryView,28,name.length);write16(directoryView,30,0);write16(directoryView,32,0);
-    write16(directoryView,34,0);write16(directoryView,36,0);write32(directoryView,38,0);write32(directoryView,42,offset);
-    directory.set(name,46);central.push(directory.buffer);
-    offset+=header.length+file.bytes.length;
-  }
-  const centralSize=central.reduce((sum,item)=>sum+item.byteLength,0),centralOffset=offset;
-  parts.push(...central);
-  const end=new Uint8Array(22),endView=new DataView(end.buffer);
-  write32(endView,0,0x06054b50);write16(endView,4,0);write16(endView,6,0);
-  write16(endView,8,files.length);write16(endView,10,files.length);
-  write32(endView,12,centralSize);write32(endView,16,centralOffset);write16(endView,20,0);
-  parts.push(end.buffer as ArrayBuffer);
-  return new Blob(parts,{type:"application/zip"});
+  const stream=new ReadableStream<Uint8Array>({
+    async start(controller){
+      try{
+        for(let index=0;index<pages.length;index++){
+          const page=pages[index];
+          const blob=await new Promise<Blob|null>((resolve,reject)=>{try{page.toBlob(resolve,"image/png");}catch(error){reject(error);}});
+          if(!blob||blob.size<=0||blob.type!=="image/png")throw new Error("PNG page "+(index+1)+" could not be encoded.");
+          const bitmap=await createImageBitmap(blob);
+          const valid=bitmap.width===page.width&&bitmap.height===page.height;bitmap.close();
+          if(!valid)throw new Error("PNG page "+(index+1)+" failed dimension validation.");
+          const bytes=new Uint8Array(await blob.arrayBuffer());
+          const name=encoder.encode("page-"+String(index+1).padStart(2,"0")+".png");
+          const crc=crc32(bytes);
+          const header=new Uint8Array(30+name.length),view=new DataView(header.buffer);
+          write32(view,0,0x04034b50);write16(view,4,20);write16(view,6,0);write16(view,8,0);
+          write32(view,14,crc);write32(view,18,bytes.length);write32(view,22,bytes.length);
+          write16(view,26,name.length);write16(view,28,0);header.set(name,30);
+          controller.enqueue(header);controller.enqueue(bytes);
+          const directory=new Uint8Array(46+name.length),directoryView=new DataView(directory.buffer);
+          write32(directoryView,0,0x02014b50);write16(directoryView,4,20);write16(directoryView,6,20);
+          write16(directoryView,8,0);write16(directoryView,10,0);write32(directoryView,16,crc);
+          write32(directoryView,20,bytes.length);write32(directoryView,24,bytes.length);
+          write16(directoryView,28,name.length);write16(directoryView,30,0);write16(directoryView,32,0);
+          write16(directoryView,34,0);write16(directoryView,36,0);write32(directoryView,38,0);write32(directoryView,42,offset);
+          directory.set(name,46);central.push({bytes:directory,length:directory.length});
+          offset+=header.length+bytes.length;
+          onPageProgress?.(index+1,pages.length);
+        }
+        const centralOffset=offset,centralSize=central.reduce((sum,item)=>sum+item.length,0);
+        for(const item of central)controller.enqueue(item.bytes);
+        const endRecord=new Uint8Array(22),endView=new DataView(endRecord.buffer);
+        write32(endView,0,0x06054b50);write16(endView,4,0);write16(endView,6,0);
+        write16(endView,8,pages.length);write16(endView,10,pages.length);
+        write32(endView,12,centralSize);write32(endView,16,centralOffset);write16(endView,20,0);
+        controller.enqueue(endRecord);controller.close();
+      }catch(error){controller.error(error);}
+    }
+  });
+  return new Response(stream,{headers:{"Content-Type":"application/zip"}}).blob();
 }
 
 
