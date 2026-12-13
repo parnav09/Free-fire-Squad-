@@ -1031,9 +1031,23 @@ try {
   // Transformable geometry still receives functional handles. A circle shape
   // must resize its normalized geometry and rotate around its own pivot.
   await desktop.locator('.strat-tool-rail button[title="Shape"]').click();
-  const shapeStage=await svgStage.boundingBox();assert.ok(shapeStage);
-  await desktop.mouse.click(shapeStage.x+shapeStage.width*.66,shapeStage.y+shapeStage.height*.64);
-  await desktop.mouse.click(shapeStage.x+shapeStage.width*.80,shapeStage.y+shapeStage.height*.78);
+  const freeShapePoints=await desktop.evaluate(()=>{
+    const stage=Array.from(document.querySelectorAll(".strat-map-viewport .strat-map-stage")).find(node=>node.getClientRects().length>0);
+    if(!stage)return null;
+    const rect=stage.getBoundingClientRect(),free=[];
+    for(let y=.12;y<=.88;y+=.035)for(let x=.12;x<=.88;x+=.035){
+      const clientX=rect.left+rect.width*x,clientY=rect.top+rect.height*y;
+      if(document.elementFromPoint(clientX,clientY)===stage)free.push({x,y,clientX,clientY});
+    }
+    for(let i=0;i<free.length;i++)for(let j=i+1;j<free.length;j++){
+      const distance=Math.hypot(free[i].x-free[j].x,free[i].y-free[j].y);
+      if(distance>.13&&distance<.24)return[free[i],free[j]];
+    }
+    return null;
+  });
+  assert.ok(freeShapePoints,"Browser fixture must find two unobstructed map points for shape creation.");
+  await desktop.mouse.click(freeShapePoints[0].clientX,freeShapePoints[0].clientY);
+  await desktop.mouse.click(freeShapePoints[1].clientX,freeShapePoints[1].clientY);
   await desktop.waitForFunction(()=>/Shape added/.test(document.querySelector(".strat-status")?.textContent??""),"Shape creation must commit before transform acceptance begins.");
   const selectedShape=desktop.locator('svg[aria-label="Tactical routes and zones"] g[data-strat-annotation-id].is-selected').last();
   await selectedShape.waitFor();
