@@ -1434,6 +1434,7 @@ export default function StratMeet({ teamId, userId, members, canEdit, isOwner, a
     const source = imageRef.current;
     if (!source?.complete || !source.naturalWidth || !source.naturalHeight) {
       setStatus("Map is still loading. Try export again in a moment.");
+      updateProgress("Map image is not ready",0,"error");
       return;
     }
     // Capture the authoritative board generation before rendering. Any edit or
@@ -1445,10 +1446,10 @@ export default function StratMeet({ teamId, userId, members, canEdit, isOwner, a
     if(liveMeetingActive&&isOwner&&clearSharedBoardRef.current){
       try{
         const registration=await clearSharedBoardRef.current({type:"register",exportId});
-        if(!registration||!Number.isSafeInteger(registration.generation)||!Number.isSafeInteger(registration.sequence)){setStatus("Could not bind this export to the current board state.");return;}
+        if(!registration||!Number.isSafeInteger(registration.generation)||!Number.isSafeInteger(registration.sequence)){setStatus("Could not bind this export to the current board state.");updateProgress("Export could not be prepared",0,"error");return;}
         registeredExport=registration;
         setPendingExport({id:exportId,generation:registration.generation,sequence:registration.sequence,filename:"strat-meet-"+map.id+(requestedLayout==="smart"?"-tactical":"")+"."+requestedFormat,handoffCompleted:false});
-      }catch(error){setStatus(error instanceof Error?"Could not prepare a generation-bound export: "+error.message:"Could not prepare a generation-bound export.");return;}
+      }catch(error){setStatus(error instanceof Error?"Could not prepare a generation-bound export: "+error.message:"Could not prepare a generation-bound export.");updateProgress("Export could not be prepared",0,"error");return;}
     }
     updateProgress("Detecting implemented and visible layers…",8);
     const registeredExportLayers=getStratMeetExportLayerSnapshots();
@@ -1466,6 +1467,7 @@ export default function StratMeet({ teamId, userId, members, canEdit, isOwner, a
     const context = canvas.getContext("2d");
     if (!context) {
       setStatus("PNG export is not available in this browser.");
+      updateProgress("Canvas rendering is unavailable",0,"error");
       return;
     }
     context.drawImage(source, 0, 0, canvas.width, canvas.height);
@@ -1482,14 +1484,14 @@ export default function StratMeet({ teamId, userId, members, canEdit, isOwner, a
       if (item.kind === "image") {
         let imageSource=item.imageData??(item.asset_path?imageAssetUrls[item.asset_path]??"": "");
         if(!imageSource&&item.asset_path){
-          if(!supabase){setStatus("Supabase is unavailable, so the shared image cannot be loaded for export. Your board is unchanged.");return;}
+          if(!supabase){setStatus("Supabase is unavailable, so the shared image cannot be loaded for export. Your board is unchanged.");updateProgress("A shared image is unavailable",0,"error");return;}
           const client=supabase;
           const {data,error}=await client.storage.from("strat-meet-assets").createSignedUrl(item.asset_path,86400);
-          if(error||!data?.signedUrl){setStatus("A shared image could not be loaded for export. Your board is unchanged; reconnect and retry.");return;}
+          if(error||!data?.signedUrl){setStatus("A shared image could not be loaded for export. Your board is unchanged; reconnect and retry.");updateProgress("A shared image could not be loaded",0,"error");return;}
           imageSource=data.signedUrl;
           setImageAssetUrls(current=>({...current,[item.asset_path!]:imageSource}));
         }
-        if(!imageSource){setStatus("An image on this board has no usable source. Export was stopped; your board is unchanged.");return;}
+        if(!imageSource){setStatus("An image on this board has no usable source. Export was stopped; your board is unchanged.");updateProgress("A board image has no source",0,"error");return;}
         const image = new Image();
         image.crossOrigin="anonymous";
         image.src=imageSource;
@@ -1497,9 +1499,10 @@ export default function StratMeet({ teamId, userId, members, canEdit, isOwner, a
           await image.decode();
         }catch{
           setStatus("A board image could not be decoded for export. No image was silently omitted; your board is unchanged.");
+          updateProgress("A board image could not be decoded",0,"error");
           return;
         }
-        if(!image.naturalWidth||!image.naturalHeight){setStatus("A board image is unavailable for export. Your board is unchanged; retry after reconnecting.");return;}
+        if(!image.naturalWidth||!image.naturalHeight){setStatus("A board image is unavailable for export. Your board is unchanged; retry after reconnecting.");updateProgress("A board image is unavailable",0,"error");return;}
         const width = canvas.width * 112 / previewStageWidth * (item.size ?? 1) * (item.imageWidth??1);
         const height = canvas.height * 112 / previewStageHeight * (item.size ?? 1) * (item.imageHeight??1);
         context.save();
@@ -1514,15 +1517,15 @@ export default function StratMeet({ teamId, userId, members, canEdit, isOwner, a
         const drawX=-width/2+(width-baseDrawWidth)*cropX*cropZoom,drawY=-height/2+(height-baseDrawHeight)*cropY*cropZoom;
         const verificationCanvas=document.createElement("canvas");verificationCanvas.width=32;verificationCanvas.height=32;
         const verificationContext=verificationCanvas.getContext("2d");
-        if(!verificationContext){setStatus("Image export verification is unavailable. Your board is unchanged.");return;}
+        if(!verificationContext){setStatus("Image export verification is unavailable. Your board is unchanged.");updateProgress("Image validation is unavailable",0,"error");return;}
         try{
           verificationContext.drawImage(image,0,0,32,32);
           const verificationBlob=await new Promise<Blob|null>(resolve=>verificationCanvas.toBlob(resolve,"image/png"));
-          if(!verificationBlob||verificationBlob.size<=0){setStatus("A board image failed raster verification. Export stopped; your board is unchanged.");return;}
+          if(!verificationBlob||verificationBlob.size<=0){setStatus("A board image failed raster verification. Export stopped; your board is unchanged.");updateProgress("A board image failed validation",0,"error");return;}
           const verifiedBitmap=await createImageBitmap(verificationBlob);
           const verified=verifiedBitmap.width===32&&verifiedBitmap.height===32;verifiedBitmap.close();
-          if(!verified){setStatus("A board image failed raster verification. Export stopped; your board is unchanged.");return;}
-        }catch{setStatus("A board image failed raster verification. Export stopped; your board is unchanged.");return;}
+          if(!verified){setStatus("A board image failed raster verification. Export stopped; your board is unchanged.");updateProgress("A board image failed validation",0,"error");return;}
+        }catch{setStatus("A board image failed raster verification. Export stopped; your board is unchanged.");updateProgress("A board image failed validation",0,"error");return;}
         context.beginPath();context.rect(-width/2,-height/2,width,height);context.clip();
         context.drawImage(image,drawX,drawY,drawWidth,drawHeight);
         context.restore();
