@@ -463,8 +463,12 @@ try {
   await dispatchStagePointer("pointermove",803,blurPanEnd);
   await waitForCameraChange(beforeBlur,"Window-blur regression did not establish an active pan.");
   await desktop.evaluate(()=>window.dispatchEvent(new Event("blur")));
+  // Blur may arrive between a pointer sample and its scheduled paint. Let the
+  // cancellation boundary settle before taking the stable camera baseline.
+  await desktop.evaluate(()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve))));
   const afterBlur=await lifecycleStage.getAttribute("style");
   await dispatchStagePointer("pointermove",803,{x:lifecycleOrigin.x+190,y:lifecycleOrigin.y+140});
+  await desktop.evaluate(()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve))));
   assert.equal(await lifecycleStage.getAttribute("style"),afterBlur,"Window blur must invalidate the active pointer sequence.");
   const blurRecoveryStart={x:lifecycleOrigin.x+5,y:lifecycleOrigin.y+5},blurRecoveryEnd=await panEndFrom(blurRecoveryStart,22,12);
   await dispatchStagePointer("pointerdown",803,blurRecoveryStart);
