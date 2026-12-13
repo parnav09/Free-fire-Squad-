@@ -1654,61 +1654,78 @@ export default function StratMeet({ teamId, userId, members, canEdit, isOwner, a
       });
       context.restore();
     }
-    const encodePng = (target:HTMLCanvasElement) => new Promise<Blob|null>((resolve,reject)=>{
-      try{target.toBlob(resolve,"image/png");}catch(error){reject(error);}
-    });
-    const validatePng = async(candidate:Blob|null,width:number,height:number) => {
-      if(!candidate||candidate.size<=0||candidate.type!=="image/png")return false;
+    updateProgress("Composing regional detail views…",60);
+    const detailPages:HTMLCanvasElement[]=[];
+    if(requestedLayout==="smart"){
+      for(let index=0;index<exportRegions.length;index++){
+        detailPages.push(createStratMeetDetailPage(canvas,exportRegions[index]));
+        updateProgress("Composing regional detail views…",60+Math.round(18*((index+1)/Math.max(1,exportRegions.length))));
+      }
+    }
+    const smartPng=requestedLayout==="smart"?composeStratMeetSmartPng(canvas,detailPages):canvas;
+    const pdfPages=requestedLayout==="smart"?[canvas,...detailPages]:[canvas];
+    let outputBlob:Blob|null=null;
+    const outputFilename="strat-meet-"+map.id+(requestedLayout==="smart"?"-tactical":"")+"."+requestedFormat;
+    updateProgress("Encoding high-resolution export…",80);
+    if(requestedFormat==="pdf"){
+      outputBlob=await createStratMeetPdfBlob(pdfPages);
+      updateProgress("Validating export file…",94);
+      const bytes=new Uint8Array(await outputBlob.slice(0,8).arrayBuffer());
+      if(outputBlob.size<32||String.fromCharCode(...bytes.slice(0,5))!=="%PDF-")throw new Error("The generated PDF did not pass file validation.");
+    }else{
+      let outputCanvas=smartPng;
+      if(preferCompressed&&Math.max(outputCanvas.width,outputCanvas.height)>1024){
+        const compressed=document.createElement("canvas");
+        const factor=1024/Math.max(outputCanvas.width,outputCanvas.height);
+        compressed.width=Math.max(1,Math.round(outputCanvas.width*factor));
+        compressed.height=Math.max(1,Math.round(outputCanvas.height*factor));
+        const compressedContext=compressed.getContext("2d");
+        if(!compressedContext)throw new Error("Compressed PNG rendering is unavailable.");
+        compressedContext.drawImage(outputCanvas,0,0,compressed.width,compressed.height);
+        outputCanvas=compressed;
+      }
+      outputBlob=await new Promise<Blob|null>((resolve,reject)=>{try{outputCanvas.toBlob(resolve,"image/png");}catch(error){reject(error);}});
+      updateProgress("Validating export file…",94);
+      if(!outputBlob||outputBlob.size<=0||outputBlob.type!=="image/png")throw new Error("PNG export could not be encoded.");
+      const bitmap=await createImageBitmap(outputBlob);
+      const valid=bitmap.width===outputCanvas.width&&bitmap.height===outputCanvas.height;
+      bitmap.close();
+      if(!valid)throw new Error("PNG export failed its dimension validation.");
+    }
+    if(!outputBlob||outputBlob.size<=0)throw new Error("The export file is empty.");
+    const mimeType=requestedFormat==="pdf"?"application/pdf":"image/png";
+    const file=new File([outputBlob],outputFilename,{type:mimeType});
+    updateProgress("Preparing file handoff…",98);
+    if(navigator.share&&navigator.canShare?.({files:[file]})){
       try{
-        const decoded=await createImageBitmap(candidate);
-        const valid=decoded.width===width&&decoded.height===height;
-        decoded.close();
-        return valid;
-      }catch{return false;}
-    };
-    let outputCanvas=canvas;
-    let blob:Blob|null=await encodePng(outputCanvas).catch(()=>null);
-    if(!await validatePng(blob,outputCanvas.width,outputCanvas.height)){
-      const retryScale=Math.min(1,1024/Math.max(canvas.width,canvas.height));
-      const retryCanvas=document.createElement("canvas");
-      retryCanvas.width=Math.max(1,Math.round(canvas.width*retryScale));
-      retryCanvas.height=Math.max(1,Math.round(canvas.height*retryScale));
-      const retryContext=retryCanvas.getContext("2d");
-      if(retryContext)retryContext.drawImage(canvas,0,0,retryCanvas.width,retryCanvas.height);
-      outputCanvas=retryCanvas;
-      blob=retryContext?await encodePng(retryCanvas).catch(()=>null):null;
-    }
-    if(!await validatePng(blob,outputCanvas.width,outputCanvas.height)){
-      setStatus("PNG export could not be validated. Your board is unchanged. Retry Export PNG; the next attempt will render again.");
-      return;
-    }
-    const exportFilename=`strat-meet-${map.id}${preferCompressed?"-compressed":""}.png`;
-    const file = new File([blob!], exportFilename, { type: "image/png" });
-    if (navigator.share && navigator.canShare?.({ files: [file] })) {
-      try {
-        await navigator.share({ files: [file], title: `Strat Meet · ${map.name}` });
-        if(registeredExport){setPendingExport({id:exportId,generation:registeredExport.generation,sequence:registeredExport.sequence,filename:file.name,handoffCompleted:true});setExportSaveConfirmed(false);setStatus((preferCompressed?"Compressed PNG":"PNG")+" share handoff completed. Save it, then confirm below before clearing the shared board.");}
-        else setStatus("Share handoff completed. The app cannot confirm a Gallery save.");
+        await navigator.share({files:[file],title:"Strat Meet · "+map.name});
+        if(registeredExport){setPendingExport({id:exportId,generation:registeredExport.generation,sequence:registeredExport.sequence,filename:file.name,handoffCompleted:true});setExportSaveConfirmed(false);}
+        setStatus("Export handoff completed. Check the selected destination; the app cannot independently verify Gallery storage.");
+        updateProgress("Export complete",100,"complete");
         return;
-      } catch (error) {
-        if (error instanceof Error && error.name === "AbortError") {
+      }catch(error){
+        if(error instanceof Error&&error.name==="AbortError"){
           setStatus("Share cancelled. The board is unchanged; export again when ready.");
+          updateProgress("Export cancelled",0,"error");
           return;
         }
       }
     }
-    const url = URL.createObjectURL(blob!);
-    const link = document.createElement("a");
-    link.href = url;
-    link.download = exportFilename;
-    link.click();
-    window.setTimeout(() => URL.revokeObjectURL(url), 1000);
-    if(registeredExport){setPendingExport({id:exportId,generation:registeredExport.generation,sequence:registeredExport.sequence,filename:file.name,handoffCompleted:true});setExportSaveConfirmed(false);setStatus((preferCompressed?"Compressed PNG":"PNG")+" download handoff started. Save it, then confirm below before clearing the shared board.");}
-    else setStatus(outputCanvas===canvas
-      ? "PNG download handoff started. Check Downloads; Gallery saving is not confirmed."
-      : "Compressed PNG download handoff started after a full-size export check. Check Downloads; Gallery saving is not confirmed.");
-  }, [annotations, map, imageAssetUrls, legendItems, liveMeetingActive, isOwner, pendingExport]);
-
+    const url=URL.createObjectURL(outputBlob);
+    const link=document.createElement("a");
+    link.href=url;link.download=outputFilename;link.click();
+    window.setTimeout(()=>URL.revokeObjectURL(url),1000);
+    if(registeredExport){setPendingExport({id:exportId,generation:registeredExport.generation,sequence:registeredExport.sequence,filename:file.name,handoffCompleted:true});setExportSaveConfirmed(false);}
+    setStatus(outputFilename+" download handoff started. Check Downloads; Gallery saving is not confirmed.");
+    updateProgress("Export complete",100,"complete");
+  } catch(error) {
+    const message=error instanceof Error?error.message:"Export could not be completed.";
+    setStatus(message+" Your shared board remains unchanged. Retry when ready.");
+    updateProgress("Export couldn’t be completed",0,"error");
+  } finally {
+    exportBusyRef.current=false;
+  }
+  }, [annotations, map, imageAssetUrls, legendItems, liveMeetingActive, isOwner, pendingExport, exportCompressed, exportFormat, exportLayout]);
   useEffect(() => {
     if (!playerLabelVisibleId) return;
     const timer = window.setTimeout(() => setPlayerLabelVisibleId(null), 1500);
