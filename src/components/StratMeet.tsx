@@ -2833,13 +2833,12 @@ export default function StratMeet({ teamId, userId, members, canEdit, isOwner, a
                 clearPointerTracking(event.pointerId);
               }}
               onLostPointerCapture={(event) => {
-                // WebKit can drop explicit mouse capture while a primary-button
-                // Space-pan is still held. Keep that in-board pan baseline alive;
-                // pointerleave/out still cancels it if the mouse exits the stage,
-                // while pointercancel/blur remain authoritative cancellation paths.
-                if(event.pointerType==="mouse"&&panRef.current?.pointerId===event.pointerId&&pointersRef.current.has(event.pointerId))return;
                 gestureEpochByPointerRef.current.delete(event.pointerId);
                 cancelAnnotationGesture(event.pointerId);
+                // WebKit can drop explicit mouse capture while a primary-button
+                // Space-pan is still held. Keep that in-board pan baseline alive;
+                // pointerleave/out still cancels it if the mouse exits the stage.
+                if(event.pointerType==="mouse"&&panRef.current?.pointerId===event.pointerId&&pointersRef.current.has(event.pointerId))return;
                 if(selectionBoxRef.current?.pointerId===event.pointerId){selectionBoxRef.current=null;setSelectionBox(null);setSelectionLasso([]);}
                 if(eraserPointerRef.current===event.pointerId){eraserPointerRef.current=null;eraserPointsRef.current=[];setSelectionLasso([]);}
                 if(focusPressStartRef.current?.pointerId===event.pointerId)cancelFocusPress();
