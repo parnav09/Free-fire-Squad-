@@ -18,7 +18,8 @@ Deno.serve(async(req)=>{
   if(req.method!=="POST")return json(405,{error:"method_not_allowed"});
   const expected=Deno.env.get("STRAT_MEET_STORAGE_CLEANUP_SECRET")??"";
   const supplied=req.headers.get("x-strat-meet-cleanup-secret")??"";
-  if(!expected||!constantTimeEquals(expected,supplied))return json(401,{error:"invalid_scheduler_credential"});
+  if(expected.length<32)return json(500,{error:"scheduler_secret_not_configured"});
+  if(!constantTimeEquals(expected,supplied))return json(401,{error:"invalid_scheduler_credential"});
   try{
     const admin=adminClient();
     const {data:expiry,error:expiryError}=await admin.rpc("strat_meet_expire_ended_boards",{p_limit:20});
