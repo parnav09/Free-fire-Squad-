@@ -241,12 +241,12 @@ export async function createStratMeetPdfBlob(pages:HTMLCanvasElement[],onPagePro
     objects[imageId]=[ascii("<< /Type /XObject /Subtype /Image /Width "+page.width+" /Height "+page.height+" /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /DCTDecode /Length "+images[index].byteLength+" >>\nstream\n"),images[index],ascii("\nendstream")];
   });
   const header=ascii("%PDF-1.4\n%âãÏÓ\n"),parts:BlobPart[]=[header],offsets:number[]=[0];
-  let byteOffset=header.length;
+  let byteOffset=header.byteLength;
   for(let id=1;id<objects.length;id++){
     offsets[id]=byteOffset;
     const prefix=ascii(id+" 0 obj\n"),suffix=ascii("\nendobj\n");
     parts.push(prefix,...objects[id],suffix);
-    byteOffset+=prefix.length+objects[id].reduce((sum,part)=>sum+part.byteLength,0)+suffix.length;
+    byteOffset+=prefix.byteLength+objects[id].reduce((sum,part)=>sum+part.byteLength,0)+suffix.byteLength;
   }
   const xrefOffset=byteOffset;
   let xref="xref\n0 "+objects.length+"\n0000000000 65535 f \n";
