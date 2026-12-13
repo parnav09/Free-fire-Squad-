@@ -689,6 +689,9 @@ export default function StratMeet({ teamId, userId, members, canEdit, isOwner, a
   },[followPaused,getNormalizedViewport,getFocusOffset]);
   const applySharedFocusRef=useRef(applySharedFocus);applySharedFocusRef.current=applySharedFocus;
   const pauseSharedFollow=useCallback(()=>{
+    // Update the ref synchronously so a Realtime preview or ResizeObserver callback
+    // in the same frame cannot restart following before React commits the state.
+    followPausedRef.current=true;
     const visible=getNormalizedViewport();
     if(visible)followMapCenterRef.current={x:visible.x+visible.width/2,y:visible.y+visible.height/2};
     setFollowPaused(true);followTargetRef.current=null;
@@ -697,7 +700,7 @@ export default function StratMeet({ teamId, userId, members, canEdit, isOwner, a
     followCameraRef.current={...cameraStateRef.current,offset:{...cameraStateRef.current.offset}};
   },[getNormalizedViewport]);
   useEffect(()=>{
-    setFollowPaused(false);setSharedFocus(null);followTargetRef.current=null;
+    followPausedRef.current=false;setFollowPaused(false);setSharedFocus(null);followTargetRef.current=null;
     if(followAnimationRef.current!==undefined)cancelAnimationFrame(followAnimationRef.current);
     followAnimationRef.current=undefined;followFrameTimeRef.current=undefined;
     followCameraRef.current={zoom,offset};
@@ -2379,7 +2382,7 @@ export default function StratMeet({ teamId, userId, members, canEdit, isOwner, a
         <div className="strat-canvas-column">
           <div className="strat-canvas-toolbar">
             <span>{liveMeetingActive && !canEditLiveBoard ? "Following the active Presenter’s shared map view" : tool === "pan" ? "Drag to move the map" : tool === "select" ? "Select a marker to move or edit" : "Tap the map to place your item"}</span>
-            <div><button type="button" aria-label="Zoom out" disabled={zoom <= 1} onClick={() => zoomAt(clamp(Number((zoom - 0.2).toFixed(2)), 1, maxZoom))}><StratZoomGlyph mode="out" /></button><strong>{Math.round(zoom * 100)}%</strong><button type="button" aria-label="Zoom in" disabled={zoom >= maxZoom - 0.01} onClick={() => zoomAt(clamp(Number((zoom + 0.2).toFixed(2)), 1, maxZoom))}><StratZoomGlyph mode="in" /></button><button type="button" onClick={() => { pauseSharedFollow();followMapCenterRef.current={x:.5,y:.5};const fitOffset=getCenteredMapOffset(1);cameraStateRef.current={zoom:1,offset:fitOffset};setZoom(1);setOffset(fitOffset);pinchRef.current=null; }}>Fit</button>{liveMeetingActive&&canEditCanvas&&<button type="button" onClick={()=>{const region=getNormalizedViewport();if(region)sharedFocusPublisherRef.current?.(region);}}>Share view</button>}{liveMeetingActive&&(followPaused?<button type="button" aria-label="Resume Follow Focus" title="Resume following the latest shared map focus" aria-pressed="true" onClick={()=>{setFollowPaused(false);if(sharedFocus)applySharedFocus(sharedFocus,"settled-camera",true);}}>Resume Follow</button>:<button type="button" aria-label="Pause Follow Focus" title="Pause automatic shared map following" aria-pressed="false" onClick={pauseSharedFollow}>Pause Follow</button>)}</div>
+            <div><button type="button" aria-label="Zoom out" disabled={zoom <= 1} onClick={() => zoomAt(clamp(Number((zoom - 0.2).toFixed(2)), 1, maxZoom))}><StratZoomGlyph mode="out" /></button><strong>{Math.round(zoom * 100)}%</strong><button type="button" aria-label="Zoom in" disabled={zoom >= maxZoom - 0.01} onClick={() => zoomAt(clamp(Number((zoom + 0.2).toFixed(2)), 1, maxZoom))}><StratZoomGlyph mode="in" /></button><button type="button" onClick={() => { pauseSharedFollow();followMapCenterRef.current={x:.5,y:.5};const fitOffset=getCenteredMapOffset(1);cameraStateRef.current={zoom:1,offset:fitOffset};setZoom(1);setOffset(fitOffset);pinchRef.current=null; }}>Fit</button>{liveMeetingActive&&canEditCanvas&&<button type="button" onClick={()=>{const region=getNormalizedViewport();if(region)sharedFocusPublisherRef.current?.(region);}}>Share view</button>}{liveMeetingActive&&(followPaused?<button type="button" aria-label="Resume Follow Focus" title="Resume following the latest shared map focus" aria-pressed="true" onClick={()=>{followPausedRef.current=false;setFollowPaused(false);if(sharedFocus)applySharedFocus(sharedFocus,"settled-camera",true);}}>Resume Follow</button>:<button type="button" aria-label="Pause Follow Focus" title="Pause automatic shared map following" aria-pressed="false" onClick={pauseSharedFollow}>Pause Follow</button>)}</div>
           </div>
           <div
             className="strat-map-viewport"
