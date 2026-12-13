@@ -54,7 +54,8 @@ export type StratMeetCounterName =
   | "cursor_broadcasts_coalesced"
   | "object_preview_broadcasts_coalesced"
   | "cursor_broadcast_payload_bytes"
-  | "cursor_stale_events_dropped";
+  | "cursor_stale_events_dropped"
+  | "ephemeral_broadcast_failures";
 
 const SAMPLE_LIMIT = 512;
 type TimedSample = { value: number; at: number };
@@ -88,7 +89,7 @@ function percentile(sorted: number[], fraction: number): number | null {
 export function getStratMeetPerformanceSnapshot(): {
   generated_at: string;
   metrics: Partial<Record<StratMeetMetricName, {
-    count: number; p50: number; p95: number; p99: number; max: number;
+    count: number; p50: number; p95: number | null; p99: number | null; max: number;
     scenario: string; measurement_source: "browser-local" | "network-backed" | "cross-device-clock-estimate";
     measurement_window: { started_at: string; ended_at: string; duration_ms: number };
   }>>;
