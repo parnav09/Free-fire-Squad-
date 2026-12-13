@@ -4,7 +4,7 @@ export type ExportObject = {
   points?:ExportPoint[]; width?:number; size?:number; fontSize?:number; imageWidth?:number; imageHeight?:number; visible?:boolean; rotation?:number; color?:string; fill?:string; opacity?:number; dash?:string; arrowhead?:boolean; direction?:"forward"|"reverse"|"both"|"none"; variant?:string; shape?:string; segmentStyles?:Array<{color?:string;width?:number;dash?:string;opacity?:number;direction?:"forward"|"reverse"|"both"|"none"}>;
 };
 export type ExportBounds = { left:number; top:number; right:number; bottom:number };
-export type TacticalExportRegion = { id:string; label:string; objectIds:string[]; bounds:ExportBounds; regionNumber?:number; routeContinuationCount?:number };
+export type TacticalExportRegion = { id:string; label:string; objectIds:string[]; bounds:ExportBounds; regionNumber?:number; routeContinuationCount?:number; routeIds?:string[] };
 export type StratMeetExportLayerSnapshot = {
   implemented:boolean; visible:boolean; mapId?:string; dataAvailable?:boolean; exportSupported?:boolean; objects:ExportObject[];
   /** "tactical-objects" uses the shared native annotation renderer after snapshot capture. */
@@ -87,6 +87,27 @@ export function getStratMeetExportLayerSnapshots(mapId?:string,additionalAdapter
 
 const clamp=(value:number,min:number,max:number)=>Math.min(max,Math.max(min,value));
 const overlaps=(a:ExportBounds,b:ExportBounds)=>a.left<=b.right&&a.right>=b.left&&a.top<=b.bottom&&a.bottom>=b.top;
+const boundsGap=(a:ExportBounds,b:ExportBounds)=>{
+  const dx=Math.max(0,a.left-b.right,b.left-a.right);
+  const dy=Math.max(0,a.top-b.bottom,b.top-a.bottom);
+  return Math.hypot(dx,dy);
+};
+const segmentIntersectsBounds=(a:ExportPoint,b:ExportPoint,bounds:ExportBounds)=>{
+  const dx=b.x-a.x,dy=b.y-a.y;
+  let low=0,high=1;
+  for(const [p,q] of [[-dx,a.x-bounds.left],[dx,bounds.right-a.x],[-dy,a.y-bounds.top],[dy,bounds.bottom-a.y]] as const){
+    if(Math.abs(p)<1e-10){if(q<0)return false;continue;}
+    const ratio=q/p;
+    if(p<0){if(ratio>high)return false;low=Math.max(low,ratio);}
+    else{if(ratio<low)return false;high=Math.min(high,ratio);}
+  }
+  return low<=high;
+};
+const pathIntersectsBounds=(item:ExportObject,bounds:ExportBounds)=>{
+  const points=[{x:item.x,y:item.y},...(item.points??[])];
+  return points.some(point=>point.x>=bounds.left&&point.x<=bounds.right&&point.y>=bounds.top&&point.y<=bounds.bottom)
+    ||points.slice(1).some((point,index)=>segmentIntersectsBounds(points[index],point,bounds));
+};
 
 export function getStratMeetExportObjectBounds(item:ExportObject):ExportBounds {
   if(item.kind==="marker"&&item.assetCategory==="character"){
@@ -181,7 +202,14 @@ export function detectStratMeetExportRegions(objects:ExportObject[]):TacticalExp
   for(let i=0;i<eligible.length;i++)for(let j=i+1;j<eligible.length;j++){
     // Explicitly named tactical regions remain separate even when their geometry touches.
     if((labels[i]||labels[j])&&labels[i]!==labels[j])continue;
-    if(overlaps(clusterBounds[i],clusterBounds[j]))union(i,j);
+    const sameEditorGroup=Boolean(eligible[i].groupId&&eligible[i].groupId===eligible[j].groupId);
+    const sharedSemanticLabel=Boolean(labels[i]&&labels[i]===labels[j]);
+    const touches=overlaps(clusterBounds[i],clusterBounds[j]);
+    // Group identity is a semantic relationship, but it must still be spatially
+    // bounded; unrelated distant objects are never pulled into one giant detail.
+    const nearbyGrouped=sameEditorGroup&&boundsGap(rawBounds[i],rawBounds[j])<=.075;
+    const nearbySameArea=sharedSemanticLabel&&boundsGap(rawBounds[i],rawBounds[j])<=.035;
+    if(touches||nearbyGrouped||nearbySameArea)union(i,j);
   }
   const groups=new Map<number,number[]>();
   eligible.forEach((_,index)=>{const root=find(index);groups.set(root,[...(groups.get(root)??[]),index]);});
@@ -257,24 +285,26 @@ export type StratMeetDetailPageLayout={
 export function getStratMeetDetailPageLayout(sourceWidth:number,sourceHeight:number,overviewWidth:number,overviewHeight:number):StratMeetDetailPageLayout {
   const aspect=sourceWidth/Math.max(1,sourceHeight);
   if(aspect<.72){
-    const pageWidth=Math.max(1024,Math.min(1400,Math.round(overviewWidth*.68)));
-    const layoutScale=pageWidth/1400;
-    const pageHeight=Math.ceil(pageWidth*1800/1400);
+    const pageWidth=Math.max(1400,Math.min(1900,Math.round(Math.max(overviewWidth*.72,sourceWidth*1.35))));
+    const layoutScale=pageWidth/1900;
+    const pageHeight=Math.max(1900,Math.round(pageWidth*1.52));
     const locatorScale=Math.min(300*layoutScale/Math.max(1,overviewWidth),300*layoutScale/Math.max(1,overviewHeight));
     return {
       orientation:"portrait",pageWidth,pageHeight,layoutScale,
-      frame:{x:48*layoutScale,y:132*layoutScale,width:850*layoutScale,height:1500*layoutScale},
-      locator:{x:1020*layoutScale,y:150*layoutScale,width:Math.max(1,overviewWidth*locatorScale),height:Math.max(1,overviewHeight*locatorScale)}
+      frame:{x:48*layoutScale,y:132*layoutScale,width:1180*layoutScale,height:Math.min(1900*layoutScale,pageHeight-180*layoutScale)},
+      locator:{x:1390*layoutScale,y:150*layoutScale,width:Math.max(1,overviewWidth*locatorScale),height:Math.max(1,overviewHeight*locatorScale)}
     };
   }
-  const pageWidth=Math.max(1024,Math.min(1800,Math.round(overviewWidth*.88)));
-  const layoutScale=pageWidth/1800;
-  const frame={x:40*layoutScale,y:132*layoutScale,width:1320*layoutScale,height:Math.max(620*layoutScale,Math.min(1320*layoutScale,1320*layoutScale/aspect))};
-  const pageHeight=Math.ceil(frame.y+frame.height+40*layoutScale);
-  const locatorScale=Math.min(350*layoutScale/Math.max(1,overviewWidth),350*layoutScale/Math.max(1,overviewHeight));
+  const pageWidth=Math.max(1600,Math.min(2600,Math.round(Math.max(overviewWidth*.9,sourceWidth*1.45))));
+  const layoutScale=pageWidth/2600;
+  const frameWidth=1880*layoutScale;
+  const frameHeight=Math.max(720*layoutScale,Math.min(1680*layoutScale,frameWidth/Math.max(.18,aspect)));
+  const frame={x:48*layoutScale,y:132*layoutScale,width:frameWidth,height:frameHeight};
+  const pageHeight=Math.ceil(frame.y+frame.height+64*layoutScale);
+  const locatorScale=Math.min(420*layoutScale/Math.max(1,overviewWidth),420*layoutScale/Math.max(1,overviewHeight));
   return {
     orientation:"landscape",pageWidth,pageHeight,layoutScale,frame,
-    locator:{x:1400*layoutScale,y:150*layoutScale,width:Math.max(1,overviewWidth*locatorScale),height:Math.max(1,overviewHeight*locatorScale)}
+    locator:{x:1980*layoutScale,y:150*layoutScale,width:Math.max(1,overviewWidth*locatorScale),height:Math.max(1,overviewHeight*locatorScale)}
   };
 }
 
@@ -805,25 +835,25 @@ export function attachCrossRegionTacticalContext(objects:ExportObject[],regions:
     };
     for(const id of ids){const existing=objects.find(item=>item.id===id);if(existing)includeFootprint(existing);}
     let routeContinuationCount=0;
+    const routeIds:string[]=[];
     for(const item of objects){
       if(ids.has(item.id))continue;
       const semanticLabel=item.regionLabel?.trim()??"";
       if(semanticLabel&&region.label&&!region.label.startsWith(semanticLabel)&&!region.label.split(" + ").includes(semanticLabel))continue;
       const footprint=getStratMeetExportObjectBounds(item);
-      if(!overlaps(footprint,region.bounds))continue;
-      // A long route is contextual geometry, not a reason to zoom a detail page
-      // back out to the route's distant endpoint. The overview crop already
-      // contains the locally visible segment; retain its identity as a
-      // continuation hint while keeping the regional bounds geometry-safe.
       if(item.kind==="route"||item.kind==="draw"){
-        const extendsBeyond=footprint.left<region.bounds.left||footprint.top<region.bounds.top
-          ||footprint.right>region.bounds.right||footprint.bottom>region.bounds.bottom;
-        if(extendsBeyond)routeContinuationCount++;
+        if(pathIntersectsBounds(item,region.bounds)){
+          routeIds.push(item.id);
+          const extendsBeyond=footprint.left<region.bounds.left||footprint.top<region.bounds.top
+            ||footprint.right>region.bounds.right||footprint.bottom>region.bounds.bottom;
+          if(extendsBeyond)routeContinuationCount++;
+        }
         continue;
       }
+      if(!overlaps(footprint,region.bounds))continue;
       ids.add(item.id);
       includeFootprint(item);
     }
-    return {...region,objectIds:[...ids],bounds,routeContinuationCount};
+    return {...region,objectIds:[...ids],bounds,routeContinuationCount,routeIds};
   });
 }
