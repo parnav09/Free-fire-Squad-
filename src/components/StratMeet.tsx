@@ -1377,10 +1377,12 @@ export default function StratMeet({ teamId, userId, members, canEdit, isOwner, a
   const layerObjects=(layer:string)=>annotations.filter(item=>isStratMeetBoardObject(item)&&(item.layer??"Objects")===layer);
   const makeLayerMeta=(name:string):Annotation=>({id:STRAT_MEET_LAYER_META_PREFIX+makeId(),kind:"text",x:0,y:0,label:name,visible:false,layer:name,variant:"layer-meta"});
   const layerIsVisible=(layer:string)=>layerObjects(layer).every(item=>item.visible!==false);
-  const getCurrentExportLayerInspection=()=>{
-    const source=imageRef.current;
-    const visibleObjects=annotations.filter(item=>isStratMeetBoardObject(item)&&item.visible!==false)
-      .map(item=>({...item,labelVisible:item.kind!=="player"||playerLabelVisibleId===item.id}));
+  const getCurrentExportLayerInspection=(snapshot?:Annotation[],snapshotPlayerLabelId?:string,sourceOverride?:HTMLImageElement|null)=>{
+    const source=sourceOverride??imageRef.current;
+    const sourceAnnotations=snapshot??annotations;
+    const playerLabelId=snapshotPlayerLabelId===undefined?playerLabelVisibleId:snapshotPlayerLabelId;
+    const visibleObjects=sourceAnnotations.filter(item=>isStratMeetBoardObject(item)&&item.visible!==false)
+      .map(item=>({...item,labelVisible:item.kind!=="player"||playerLabelId===item.id}));
     return inspectStratMeetExportLayers(map?.id,createStratMeetBuiltinExportLayerAdapters(map?.id,source,visibleObjects));
   };
   const getStudioExportObjects=()=>getCurrentExportLayerInspection().layers.flatMap(layer=>layer.objects.map(item=>({...item,layer:item.layer??layer.label})));
@@ -1561,7 +1563,7 @@ export default function StratMeet({ teamId, userId, members, canEdit, isOwner, a
       updateProgress("Map image is not ready",0,"error");
       return;
     }
-    const layerInspection=getCurrentExportLayerInspection();
+    const layerInspection=getCurrentExportLayerInspection(snapshotAnnotations,snapshotPlayerLabelVisibleId,source);
     if(layerInspection.issues.length)throw new Error(layerInspection.issues.map(issue=>issue.label+": "+issue.reason).join(" "));
     const registeredExportLayers=layerInspection.layers.map(layer=>({...layer,objects:JSON.parse(JSON.stringify(layer.objects)) as typeof layer.objects}));
     // Capture the authoritative board generation before rendering. Any edit or
