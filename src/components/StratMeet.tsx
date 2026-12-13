@@ -841,6 +841,42 @@ export default function StratMeet({ teamId, userId, members, canEdit, isOwner, a
     else{setZoom(boundedZoom);setOffset(nextOffset);}
   },[clampOffset,pauseSharedFollow,scheduleCameraPaint]);
 
+  // React delegates wheel events through a passive root listener in supported
+  // browsers. A native non-passive listener is required to reliably suppress
+  // browser page zoom for Ctrl/Meta+trackpad pinch while keeping normal scrolling.
+  const handleBoardWheel=useCallback((event:WheelEvent)=>{
+    const viewport=viewportRef.current;
+    if(!viewport)return;
+    const normalized=normalizeStratMeetWheelDelta(
+      event.deltaX,event.deltaY,event.deltaMode,
+      viewport.clientWidth||1,viewport.clientHeight||1,
+    );
+    if(event.ctrlKey||event.metaKey){
+      if(event.cancelable)event.preventDefault();
+      const current=cameraStateRef.current;
+      const factor=getStratMeetWheelZoomFactor(normalized.y);
+      zoomAt(clamp(current.zoom*factor,1,maxZoomRef.current),event.clientX,event.clientY,true);
+      return;
+    }
+    const current=cameraStateRef.current;
+    if(current.zoom<=1.001)return;
+    let deltaX=normalized.x,deltaY=normalized.y;
+    if(event.shiftKey&&Math.abs(deltaX)<.5){deltaX=deltaY;deltaY=0;}
+    const next=clampOffset(current.offset.x-deltaX,current.offset.y-deltaY,current.zoom);
+    if(Math.abs(next.x-current.offset.x)<.1&&Math.abs(next.y-current.offset.y)<.1)return;
+    if(event.cancelable)event.preventDefault();
+    pauseSharedFollow();
+    cameraStateRef.current={zoom:current.zoom,offset:next};
+    scheduleCameraPaint();
+  },[clampOffset,pauseSharedFollow,scheduleCameraPaint,zoomAt]);
+
+  useEffect(()=>{
+    const viewport=viewportRef.current;
+    if(!viewport)return;
+    viewport.addEventListener("wheel",handleBoardWheel,{passive:false});
+    return()=>viewport.removeEventListener("wheel",handleBoardWheel);
+  },[handleBoardWheel,map?.id,screen]);
+
   const sortedMembers = useMemo(
     () => [...members].sort((a, b) => (a.player_number ?? 99) - (b.player_number ?? 99)),
     [members],
@@ -1764,28 +1800,7 @@ export default function StratMeet({ teamId, userId, members, canEdit, isOwner, a
             tabIndex={0}
             onPointerEnter={()=>{pointerInsideViewportRef.current=true;}}
             onPointerLeave={()=>{pointerInsideViewportRef.current=false;}}
-            onWheel={(event) => {
-              const viewport=viewportRef.current;
-              const normalized=normalizeStratMeetWheelDelta(event.deltaX,event.deltaY,event.deltaMode,viewport?.clientWidth??1,viewport?.clientHeight??1);
-              // Ctrl/Meta+wheel is the browser-standard trackpad pinch path. Normalize
-              // line/page deltas and bound each sample so one spike cannot jump zoom.
-              if(event.ctrlKey||event.metaKey){
-                event.preventDefault();
-                const current=cameraStateRef.current;
-                const factor=getStratMeetWheelZoomFactor(normalized.y);
-                zoomAt(clamp(current.zoom*factor,1,maxZoomRef.current),event.clientX,event.clientY,true);
-                return;
-              }
-              // Ordinary wheel / two-finger scrolling pans only an enlarged map.
-              // At fit or a clamped edge, preserve normal document scrolling.
-              const current=cameraStateRef.current;
-              if(current.zoom<=1.001)return;
-              let deltaX=normalized.x,deltaY=normalized.y;
-              if(event.shiftKey&&Math.abs(deltaX)<.5){deltaX=deltaY;deltaY=0;}
-              const next=clampOffset(current.offset.x-deltaX,current.offset.y-deltaY,current.zoom);
-              if(Math.abs(next.x-current.offset.x)<.1&&Math.abs(next.y-current.offset.y)<.1)return;
-              event.preventDefault();pauseSharedFollow();cameraStateRef.current={zoom:current.zoom,offset:next};scheduleCameraPaint();
-            }}
+
           >
             <div
               className={"strat-map-stage" + (tool === "pan" || tool === "select" ? " is-panning" : "")}
