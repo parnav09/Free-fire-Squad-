@@ -780,8 +780,8 @@ export default function StratMeet({ teamId, userId, members, canEdit, isOwner, a
 
   const selected = annotations.find((item) => item.id === selectedId) ?? null;
   const selectedTransformItems=annotations.filter(item=>(selectedIds.includes(item.id)||item.id===selectedId)&&!item.locked&&item.visible!==false);
-  // Every selected object must support whole-object geometry transforms. Mixed
-  // selections never expose group hit targets over point markers or route handles.
+  // Every durable selected object family supports the same transform affordances.
+  // Locked/hidden metadata and unsupported internal records never receive handles.
   const selectedTransformHandles=tool==="select"&&canEditCanvas&&selectedTransformItems.length>0&&
     selectedTransformItems.length===selectedIds.length&&selectedTransformItems.every(canTransformAnnotation)
     ?(()=>{
@@ -2677,7 +2677,7 @@ export default function StratMeet({ teamId, userId, members, canEdit, isOwner, a
                           : start.kind==="route"||start.kind==="draw"
                             // Paths scale through normalized vertices. Scale stroke width
                             // by sqrt(scale) to keep line weight visually balanced.
-                            ?{width:clamp((start.width??3)*Math.sqrt(factor),.5,32)}
+                            ?{width:clamp((start.width??3)*Math.sqrt(factor),.5,32),...(start.segmentStyles?{segmentStyles:start.segmentStyles.map(style=>({...style,width:style.width===undefined?undefined:clamp(style.width*Math.sqrt(factor),.5,32)}))}:{})}
                             // Shape/zone geometry scales through normalized vertices.
                             :{}
                         :{};
