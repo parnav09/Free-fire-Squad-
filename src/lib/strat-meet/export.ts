@@ -349,9 +349,10 @@ export function getStratMeetPdfPageSize(width:number,height:number):{width:numbe
   return width>=height?{width:842,height:595}:{width:595,height:842};
 }
 
-async function createStratMeetPdfOnMainThread(pages:HTMLCanvasElement[],onPageProgress?:(completed:number,total:number)=>void):Promise<Blob> {
+async function createStratMeetPdfOnMainThread(pages:HTMLCanvasElement[],onPageProgress?:(completed:number,total:number)=>void,signal?:AbortSignal):Promise<Blob> {
   const images:ArrayBuffer[]=[];
   for(const [index,page] of pages.entries()){
+    if(signal?.aborted)throw new DOMException("Export cancelled","AbortError");
     await new Promise<void>(resolve=>setTimeout(resolve,0));
     const blob=await new Promise<Blob|null>((resolve,reject)=>{try{page.toBlob(resolve,"image/jpeg",.9);}catch(error){reject(error);}});
     if(!blob||blob.size===0||blob.type!=="image/jpeg")throw new Error("A PDF page could not be encoded.");
@@ -389,11 +390,20 @@ async function createStratMeetPdfOnMainThread(pages:HTMLCanvasElement[],onPagePr
   return new Blob(parts,{type:"application/pdf"});
 }
 
-async function createStratMeetPdfInWorker(pages:HTMLCanvasElement[],onPageProgress?:(completed:number,total:number)=>void):Promise<Blob> {
+async function createStratMeetPdfInWorker(pages:HTMLCanvasElement[],onPageProgress?:(completed:number,total:number)=>void,signal?:AbortSignal):Promise<Blob> {
   const worker=new Worker(new URL("./export-pdf.worker.ts",import.meta.url),{type:"module"});
+  let rejectCompletion:((error:Error)=>void)|null=null;
+  let rejectPage:((error:Error)=>void)|null=null;
+  const onAbort=()=>{
+    const error=new DOMException("Export cancelled","AbortError");
+    rejectPage?.(error);rejectCompletion?.(error);
+  };
   try{
-    let resolvePage:(()=>void)|null=null,rejectPage:((error:Error)=>void)|null=null;
+    if(signal?.aborted)throw new DOMException("Export cancelled","AbortError");
+    signal?.addEventListener("abort",onAbort,{once:true});
+    let resolvePage:(()=>void)|null=null;
     const completion=new Promise<Blob>((resolve,reject)=>{
+      rejectCompletion=reject;
       worker.onmessage=event=>{
         const message=event.data as {type:string;index?:number;buffer?:ArrayBuffer;error?:string};
         if(message.type==="page-ready"){
@@ -409,24 +419,31 @@ async function createStratMeetPdfInWorker(pages:HTMLCanvasElement[],onPageProgre
     });
     void completion.catch(()=>{});
     for(let index=0;index<pages.length;index++){
+      if(signal?.aborted)throw new DOMException("Export cancelled","AbortError");
       const bitmap=await createImageBitmap(pages[index]);
+      if(signal?.aborted){bitmap.close();throw new DOMException("Export cancelled","AbortError");}
       await new Promise<void>((resolve,reject)=>{
         resolvePage=resolve;rejectPage=reject;
         worker.postMessage({type:"page",index,width:pages[index].width,height:pages[index].height,bitmap},[bitmap]);
       });
     }
+    if(signal?.aborted)throw new DOMException("Export cancelled","AbortError");
     worker.postMessage({type:"finish"});
     return await completion;
-  }finally{worker.terminate();}
+  }finally{
+    signal?.removeEventListener("abort",onAbort);
+    worker.terminate();
+  }
 }
 
-export async function createStratMeetPdfBlob(pages:HTMLCanvasElement[],onPageProgress?:(completed:number,total:number)=>void):Promise<Blob> {
+export async function createStratMeetPdfBlob(pages:HTMLCanvasElement[],onPageProgress?:(completed:number,total:number)=>void,signal?:AbortSignal):Promise<Blob> {
   if(!pages.length)throw new Error("There are no export pages.");
+  if(signal?.aborted)throw new DOMException("Export cancelled","AbortError");
   if(typeof Worker!=="undefined"&&typeof OffscreenCanvas!=="undefined"&&typeof createImageBitmap==="function"){
-    try{return await createStratMeetPdfInWorker(pages,onPageProgress);}
+    try{return await createStratMeetPdfInWorker(pages,onPageProgress,signal);}
     catch(error){if(error instanceof Error&&error.name==="AbortError")throw error;}
   }
-  return createStratMeetPdfOnMainThread(pages,onPageProgress);
+  return createStratMeetPdfOnMainThread(pages,onPageProgress,signal);
 }
 
 
@@ -457,7 +474,7 @@ function crc32(bytes:Uint8Array):number {
 }
 function write16(view:DataView,offset:number,value:number){view.setUint16(offset,value,true);}
 function write32(view:DataView,offset:number,value:number){view.setUint32(offset,value>>>0,true);}
-export async function createStratMeetPngPagesZip(pages:HTMLCanvasElement[],onPageProgress?:(completed:number,total:number)=>void):Promise<Blob> {
+export async function createStratMeetPngPagesZip(pages:HTMLCanvasElement[],onPageProgress?:(completed:number,total:number)=>void,signal?:AbortSignal):Promise<Blob> {
   if(!pages.length)throw new Error("There are no PNG pages to export.");
   const encoder=new TextEncoder();
   const central:Array<{bytes:Uint8Array;length:number}>=[];
@@ -466,12 +483,14 @@ export async function createStratMeetPngPagesZip(pages:HTMLCanvasElement[],onPag
     async start(controller){
       try{
         for(let index=0;index<pages.length;index++){
+          if(signal?.aborted)throw new DOMException("Export cancelled","AbortError");
           const page=pages[index];
           const blob=await new Promise<Blob|null>((resolve,reject)=>{try{page.toBlob(resolve,"image/png");}catch(error){reject(error);}});
           if(!blob||blob.size<=0||blob.type!=="image/png")throw new Error("PNG page "+(index+1)+" could not be encoded.");
           const bitmap=await createImageBitmap(blob);
           const valid=bitmap.width===page.width&&bitmap.height===page.height;bitmap.close();
           if(!valid)throw new Error("PNG page "+(index+1)+" failed dimension validation.");
+          if(signal?.aborted)throw new DOMException("Export cancelled","AbortError");
           const bytes=new Uint8Array(await blob.arrayBuffer());
           const name=encoder.encode("page-"+String(index+1).padStart(2,"0")+".png");
           const crc=crc32(bytes);
