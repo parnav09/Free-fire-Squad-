@@ -214,7 +214,8 @@ export function createStratMeetDetailPage(overview:HTMLCanvasElement,region:Tact
   context.strokeStyle="rgba(112,216,237,.55)";context.lineWidth=2;context.strokeRect(frame.x,frame.y,frame.width,frame.height);
   // Every detail page carries a global locator. Long routes and cross-region context
   // remain visible here even when the local detail crop focuses on one area.
-  const locator={x:1400,y:150,width:350,height:Math.max(180,350*overview.height/overview.width)};
+  const locatorScale=Math.min(350/overview.width,350/overview.height);
+  const locator={x:1400,y:150,width:Math.max(1,overview.width*locatorScale),height:Math.max(1,overview.height*locatorScale)};
   context.fillStyle="#101b2b";context.fillRect(locator.x-8,locator.y-8,locator.width+16,locator.height+16);
   context.drawImage(overview,locator.x,locator.y,locator.width,locator.height);
   context.strokeStyle="rgba(112,216,237,.9)";context.lineWidth=3;
