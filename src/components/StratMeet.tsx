@@ -622,7 +622,7 @@ export default function StratMeet({ teamId, userId, members, canEdit, isOwner, a
     if(!region||![region.x,region.y,region.width,region.height].every(Number.isFinite)
       ||region.width<=0||region.height<=0||region.x<0||region.y<0||region.x+region.width>1.000001||region.y+region.height>1.000001)return;
     setSharedFocus(region);
-    if(followPaused&&!force)return;
+    if(followPausedRef.current&&!force)return;
     const stage=stageRef.current,viewport=viewportRef.current;
     if(!stage||!viewport)return;
     const dimensions={mapWidth:stage.offsetWidth,mapHeight:stage.offsetHeight,viewWidth:viewport.clientWidth,viewHeight:viewport.clientHeight};
@@ -707,7 +707,7 @@ export default function StratMeet({ teamId, userId, members, canEdit, isOwner, a
       if(followAnimationRef.current!==undefined)cancelAnimationFrame(followAnimationRef.current);
       followAnimationRef.current=undefined;followTargetRef.current=null;followFrameTimeRef.current=undefined;
     };
-  },[map?.id,liveMeetingActive,getNormalizedViewport]);
+  },[map?.id,liveMeetingActive,liveSessionId,getNormalizedViewport]);
   useEffect(()=>{
     const viewport=viewportRef.current,stage=stageRef.current;
     if(!viewport||typeof ResizeObserver==="undefined")return;
@@ -730,7 +730,7 @@ export default function StratMeet({ teamId, userId, members, canEdit, isOwner, a
         }
       }
       const region=sharedFocusRef.current;
-      if(region&&!followPausedRef.current)applySharedFocusRef.current(region,"settled-camera",true);
+      if(region&&!followPausedRef.current)applySharedFocusRef.current(region,"settled-camera");
     };
     const observer=new ResizeObserver(refreshGeometry);
     observer.observe(viewport);if(stage)observer.observe(stage);
