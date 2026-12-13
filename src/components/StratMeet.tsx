@@ -2016,11 +2016,18 @@ export default function StratMeet({ teamId, userId, members, canEdit, isOwner, a
     }
     const readyPreviewUrl=URL.createObjectURL(readyPreviewBlob);
     exportReadyPreviewUrlRef.current=readyPreviewUrl;
+    let persistenceWarning:string|null=null;
     if(persistentJobId&&supabase){
       await exportJobWriteRef.current;
       const contentType=requestedFormat==="pdf"?"application/pdf":requestedFormat==="png-pages"||completeImageSegmented?"application/zip":"image/png";
-      await persistStratMeetExportArtifact(supabase,persistentJobId,userId,outputBlob,outputFilename,contentType);
-      setExportJobHistory(current=>[{id:persistentJobId!,session_id:liveMeetingActive?liveSessionId:null,map_id:map.id,format:requestedFormat,layout:requestedLayout,status:"complete",progress:100,stage:"Export saved",file_name:outputFilename,content_type:contentType,artifact_path:userId+"/"+persistentJobId+"/"+outputFilename,artifact_size:outputBlob!.size,error_message:null,snapshot:{},created_at:new Date().toISOString(),completed_at:new Date().toISOString()},...current.filter(job=>job.id!==persistentJobId)].slice(0,8));
+      try{
+        const saved=await persistStratMeetExportArtifact(supabase,persistentJobId,userId,outputBlob,outputFilename,contentType);
+        setExportJobHistory(current=>[{id:persistentJobId!,session_id:liveMeetingActive?liveSessionId:null,map_id:map.id,format:requestedFormat,layout:requestedLayout,status:"complete",progress:100,stage:"Export saved",file_name:outputFilename,content_type:contentType,artifact_path:saved.path,artifact_size:outputBlob!.size,error_message:null,snapshot:{},created_at:new Date().toISOString(),completed_at:new Date().toISOString()},...current.filter(job=>job.id!==persistentJobId)].slice(0,8));
+      }catch(error){
+        persistenceWarning=error instanceof Error?error.message:"Secure export history could not be saved.";
+        void updateStratMeetExportJob(supabase,persistentJobId,userId,{status:"failed",progress:94,stage:"Local export ready · secure save failed",error_message:persistenceWarning}).catch(()=>{});
+        setExportJobHistory(current=>current.map(job=>job.id===persistentJobId?{...job,status:"failed",progress:94,stage:"Local export ready · secure save failed",error_message:persistenceWarning}:job));
+      }
     }
     setExportReadyInfo({
       file,filename:outputFilename,
@@ -2028,7 +2035,7 @@ export default function StratMeet({ teamId, userId, members, canEdit, isOwner, a
       pages:pdfPages.length,previewUrl:readyPreviewUrl,exportId,mapName:map.name,
       generation:registeredExport?.generation,sequence:registeredExport?.sequence,
     });
-    setStatus("Your tactical plan is ready. Save or share the validated export when you are ready.");
+    setStatus(persistenceWarning?"Your export is ready on this device. Secure export history could not be saved: "+persistenceWarning:"Your tactical plan is ready. Save or share the validated export when you are ready.");
     updateProgress("Export ready",100,"complete");
   } catch(error) {
     const cancelled=abortController.signal.aborted||(error instanceof Error&&error.name==="AbortError");
