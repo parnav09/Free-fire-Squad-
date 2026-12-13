@@ -28,7 +28,7 @@ export function registerStratMeetExportLayer(adapter:StratMeetExportLayerAdapter
 export type StratMeetExportLayerIssue = { id:string; label:string; reason:string };
 export function createStratMeetBuiltinExportLayerAdapters(
   mapId:string|undefined,
-  source:HTMLImageElement|null,
+  source:HTMLImageElement|HTMLCanvasElement|null,
   annotations:ExportObject[]
 ):StratMeetExportLayerAdapter[] {
   return [
@@ -36,9 +36,9 @@ export function createStratMeetBuiltinExportLayerAdapters(
       id:"base-map",
       label:"Base Map",
       getSnapshot:()=>({
-        implemented:true,visible:true,mapId,dataAvailable:Boolean(source?.complete&&source.naturalWidth&&source.naturalHeight),
+        implemented:true,visible:true,mapId,dataAvailable:Boolean(source&&(source instanceof HTMLCanvasElement?source.width>0&&source.height>0:source.complete&&source.naturalWidth&&source.naturalHeight)),
         exportSupported:true,objects:[],
-        render:(context,canvas)=>{if(!source?.complete||!source.naturalWidth||!source.naturalHeight)throw new Error("The selected base map is not ready for export.");context.drawImage(source,0,0,canvas.width,canvas.height);}
+        render:(context,canvas)=>{const ready=source&&(source instanceof HTMLCanvasElement?source.width>0&&source.height>0:source.complete&&source.naturalWidth&&source.naturalHeight);if(!ready)throw new Error("The selected base map is not ready for export.");context.drawImage(source,0,0,canvas.width,canvas.height);}
       })
     },
     {
