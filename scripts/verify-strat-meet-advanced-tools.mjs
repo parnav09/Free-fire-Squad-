@@ -402,8 +402,8 @@ test("PNG export validates dimensions, MIME and non-zero bytes before handoff an
  assert.match(ui,/error\.name === "AbortError"/);
  assert.match(ui,/Share cancelled/);
  assert.match(ui,/download handoff started/);
- const exportStart=ui.indexOf("const exportPng");
- const exportEnd=ui.indexOf("}, [annotations, map, imageAssetUrls, legendItems]);",exportStart);
+ const exportStart=ui.indexOf("const runTacticalExport");
+ const exportEnd=ui.indexOf("  useEffect(() => {",exportStart);
  assert.ok(exportStart>=0&&exportEnd>exportStart,"The export callback boundary must be identifiable before checking shared-image behavior.");
  const exportBlock=ui.slice(exportStart,exportEnd);
  assert.match(exportBlock,/item\.asset_path\?imageAssetUrls/,"Shared images must resolve from their private asset path, not only imageData.");
