@@ -135,8 +135,8 @@ export function createStratMeetDetailPage(overview:HTMLCanvasElement,region:Tact
   return page;
 }
 
-export function composeStratMeetSmartPng(overview:HTMLCanvasElement,detailPages:HTMLCanvasElement[]):HTMLCanvasElement {
-  const width=2048;
+export function composeStratMeetSmartPng(overview:HTMLCanvasElement,detailPages:HTMLCanvasElement[],targetWidth=Math.max(2048,overview.width)):HTMLCanvasElement {
+  const width=Math.max(1,Math.floor(targetWidth));
   const overviewHeight=Math.max(1,Math.round(overview.height*(width/overview.width)));
   const gap=32,header=132,overviewGap=48,cardWidth=Math.floor((width-144-gap)/2),cardHeight=Math.round(cardWidth*.70);
   const rows=Math.ceil(detailPages.length/2);
@@ -167,7 +167,7 @@ const concat=(parts:Uint8Array[])=>{
 };
 const ascii=(value:string)=>encoder.encode(value);
 
-export async function createStratMeetPdfBlob(pages:HTMLCanvasElement[]):Promise<Blob> {
+export async function createStratMeetPdfBlob(pages:HTMLCanvasElement[],onPageProgress?:(completed:number,total:number)=>void):Promise<Blob> {
   if(!pages.length)throw new Error("There are no export pages.");
   const images:Uint8Array[]=[];
   for(const page of pages){
@@ -177,6 +177,7 @@ export async function createStratMeetPdfBlob(pages:HTMLCanvasElement[]):Promise<
     const valid=bitmap.width===page.width&&bitmap.height===page.height;bitmap.close();
     if(!valid)throw new Error("A PDF page failed image validation.");
     images.push(new Uint8Array(await blob.arrayBuffer()));
+    onPageProgress?.(images.length,pages.length);
   }
   const pageCount=pages.length,objects:Uint8Array[]=[];
   const pageIds=pages.map((_,index)=>3+index*3);
