@@ -1551,6 +1551,10 @@ export default function StratMeet({ teamId, userId, members, canEdit, isOwner, a
     const snapshotAnnotations=JSON.parse(JSON.stringify(annotations)) as Annotation[];
     const snapshotLegend=JSON.parse(JSON.stringify(legendItems)) as TacticalLegendItem[];
     const snapshotMembers=[...members];
+    const snapshotImageAssetUrls={...imageAssetUrls};
+    const snapshotStageRect=stageRef.current?.getBoundingClientRect();
+    const snapshotPreviewStageWidth=Math.max(1,snapshotStageRect?.width??1000);
+    const snapshotPreviewStageHeight=Math.max(1,snapshotStageRect?.height??1000);
     const snapshotPlayerLabelVisibleId=playerLabelVisibleId;
     const snapshotSplitRegionIds=[...exportSplitRegionIds];
     const snapshotMergeGroups=JSON.parse(JSON.stringify(exportMergeGroups)) as string[][];
@@ -1632,8 +1636,8 @@ export default function StratMeet({ teamId, userId, members, canEdit, isOwner, a
       updateProgress("Rendering map features…",20+Math.round(4*((layerIndex+1)/Math.max(1,registeredExportLayers.length))));
     }
     const scale = canvas.width / 1000;
-    const previewStageWidth=Math.max(1,stageRef.current?.clientWidth??1000);
-    const previewStageHeight=Math.max(1,stageRef.current?.clientHeight??1000);
+    const previewStageWidth=snapshotPreviewStageWidth;
+    const previewStageHeight=snapshotPreviewStageHeight;
     const renderableAnnotations=(registeredExportLayers.find(layer=>layer.id==="tactical-annotations")?.objects??[])
       .filter(item=>item.visible!==false&&item.id!==STRAT_MEET_LEGEND_META_ID&&!isStratMeetLayerMeta(item)) as Annotation[];
     const resolvedLabelPositions=resolveStratMeetExportLabelPositions(renderableAnnotations).positions;
@@ -1645,7 +1649,7 @@ export default function StratMeet({ teamId, userId, members, canEdit, isOwner, a
       const y = item.y * canvas.height;
       const isCharacterAsset=item.kind==="marker"&&item.assetCategory==="character"&&Boolean(item.assetUrl);
       if (item.kind === "image" || isCharacterAsset) {
-        let imageSource=item.imageData||(item.asset_path?imageAssetUrls[item.asset_path]??"":item.assetUrl??"");
+        let imageSource=item.imageData||(item.asset_path?snapshotImageAssetUrls[item.asset_path]??"":item.assetUrl??"");
         if(!imageSource&&item.asset_path){
           if(!supabase){setStatus("Supabase is unavailable, so the shared image cannot be loaded for export. Your board is unchanged.");updateProgress("A shared image is unavailable",0,"error");return;}
           const client=supabase;
