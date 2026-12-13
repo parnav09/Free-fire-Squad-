@@ -1731,7 +1731,7 @@ export default function StratMeet({ teamId, userId, members, canEdit, isOwner, a
     }
     const overviewPage=requestedFormat==="pdf"?createStratMeetOverviewPage(canvas,requestedLayout==="smart"?exportRegions:[],map.name):requestedLayout==="smart"&&exportRegions.length?createStratMeetOverviewPage(canvas,exportRegions):canvas;
     const smartPng=requestedFormat==="png"&&requestedLayout==="smart"?composeStratMeetSmartPng(overviewPage,detailPages,useCompressed?Math.max(1024,canvas.width):Math.max(2048,canvas.width),exportRegions,map.name):canvas;
-    const pdfPages=requestedLayout==="smart"?[overviewPage,...detailPages]:[canvas];
+    const pdfPages=requestedFormat==="pdf"?(requestedLayout==="smart"?[overviewPage,...detailPages]:[overviewPage]):[canvas];
     if(previewOnly){
       const previewCanvases=requestedFormat==="pdf"?pdfPages:[smartPng];
       for(let index=0;index<previewCanvases.length;index++){
