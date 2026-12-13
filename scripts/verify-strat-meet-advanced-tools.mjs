@@ -576,7 +576,7 @@ test("rectangle and lasso selection intersect full rotated object geometry, not 
 test("selected SVG routes expose pointer-enabled draggable waypoint handles",async()=>{
  const ui=await read("../src/components/StratMeet.tsx");
  const css=await read("../src/components/StratMeet.css");
- assert.match(ui,/item\.kind==="route"\? <>{\(item\.points\?\?\[\]\)\.slice\(1\)/);
+ assert.match(ui,/item\.kind==="route"\s*\? <>{\(item\.points\?\?\[\]\)\.slice\(1\)/);
  assert.match(ui,/item\.kind==="route"&&tool==="select"&&selectedId===item\.id&&!item\.locked&&canEditCanvas/);
  assert.match(ui,/className="strat-route-waypoint-hit"/);
  assert.match(ui,/pointerEvents="stroke"/);
