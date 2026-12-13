@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { STRAT_MEET_MAPS, type StratMeetMap } from "../data/stratMeetMaps";
 import { STRAT_MEET_CHARACTER_PORTRAITS, STRAT_MEET_GARENA_CONCEPT_REFERENCE_MARKERS, STRAT_MEET_OBJECT_MARKERS, STRAT_MEET_TRUSTED_ASSET_SOURCES } from "../data/stratMeetAssetLibrary";
@@ -586,6 +586,12 @@ export default function StratMeet({ teamId, userId, members, canEdit, isOwner, a
   const stageRef = useRef<HTMLDivElement>(null);
   const imageRef = useRef<HTMLImageElement>(null);
   const viewportRef = useRef<HTMLDivElement>(null);
+  // Commit the camera transform before paint for pointer, wheel and server-restored camera updates.
+  useLayoutEffect(()=>{
+    const stage=stageRef.current;
+    if(!stage)return;
+    stage.style.transform=`translate(${offset.x}px, ${offset.y}px) scale(${zoom})`;
+  },[zoom,offset.x,offset.y]);
   const [followPaused,setFollowPaused]=useState(false);
   const [sharedFocus,setSharedFocus]=useState<{x:number;y:number;width:number;height:number}|null>(null);
   const followPausedRef=useRef(followPaused);followPausedRef.current=followPaused;
