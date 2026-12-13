@@ -1676,45 +1676,47 @@ export default function StratMeet({ teamId, userId, members, canEdit, isOwner, a
         continue;
       }
       if (item.kind === "route" || item.kind === "draw") {
-        const points = item.points ?? [];
-        if (points.length < 2) continue;
-        context.save();
-        context.beginPath();
-        context.moveTo(points[0].x*canvas.width,points[0].y*canvas.height);
-        for(let index=1;index<points.length;index++){
-          const previous=points[index-1],point=points[index];
+        const points=item.points??[];
+        if(points.length<2)continue;
+        const setDash=(dash?:string)=>{
+          if(dash==="dashed")context.setLineDash([12*scale,8*scale]);
+          else if(dash==="dotted")context.setLineDash([2*scale,8*scale]);
+          else if(dash==="dash-dot")context.setLineDash([12*scale,6*scale,2*scale,6*scale]);
+          else context.setLineDash([]);
+        };
+        const drawArrow=(point:{x:number;y:number},angle:number,color:string)=>{
+          const px=point.x*canvas.width,py=point.y*canvas.height,size=12*scale;
+          context.setLineDash([]);context.beginPath();context.moveTo(px,py);
+          context.lineTo(px-size*Math.cos(angle-.48),py-size*Math.sin(angle-.48));
+          context.lineTo(px-size*Math.cos(angle+.48),py-size*Math.sin(angle+.48));
+          context.closePath();context.fillStyle=color;context.fill();
+        };
+        const drawSegment=(previous:{x:number;y:number},point:{x:number;y:number},segmentIndex:number)=>{
+          const style=item.kind==="route"?(item.segmentStyles?.[segmentIndex]??{}):{};
+          const color=style.color??item.color??"#72d8ee";
+          context.save();context.beginPath();context.moveTo(previous.x*canvas.width,previous.y*canvas.height);
           if(item.variant==="orthogonal"){
             context.lineTo(point.x*canvas.width,previous.y*canvas.height);
             context.lineTo(point.x*canvas.width,point.y*canvas.height);
-          } else if(item.variant==="curved"){
+          }else if(item.variant==="curved"){
             context.quadraticCurveTo((previous.x+point.x)*canvas.width/2,(previous.y+point.y)*canvas.height/2-22*scale,point.x*canvas.width,point.y*canvas.height);
-          } else {
-            context.lineTo(point.x*canvas.width,point.y*canvas.height);
+          }else context.lineTo(point.x*canvas.width,point.y*canvas.height);
+          context.strokeStyle=color;context.globalAlpha=style.opacity??item.opacity??1;
+          context.lineWidth=Math.max(2,(style.width??item.width??3)*scale);
+          context.lineCap="round";context.lineJoin="round";setDash(style.dash??item.dash);context.stroke();
+          if(item.kind==="route"&&item.arrowhead!==false){
+            const direction=style.direction??item.direction??"forward";
+            const angle=Math.atan2((point.y-previous.y)*canvas.height,(point.x-previous.x)*canvas.width);
+            if(direction==="forward"||direction==="both")drawArrow(point,angle,color);
+            if(direction==="reverse"||direction==="both")drawArrow(previous,angle+Math.PI,color);
           }
+          context.restore();
+        };
+        if(item.kind==="route"&&item.segmentStyles?.length){
+          for(let index=1;index<points.length;index++)drawSegment(points[index-1],points[index],index-1);
+        }else{
+          for(let index=1;index<points.length;index++)drawSegment(points[index-1],points[index],index-1);
         }
-        context.strokeStyle=item.color??"#72d8ee";
-        context.globalAlpha=item.opacity??1;
-        context.lineWidth=Math.max(2,(item.width??3)*scale);
-        context.lineCap="round";
-        context.lineJoin="round";
-        if(item.dash==="dashed")context.setLineDash([12*scale,8*scale]);
-        else if(item.dash==="dotted")context.setLineDash([2*scale,8*scale]);
-        else if(item.dash==="dash-dot")context.setLineDash([12*scale,6*scale,2*scale,6*scale]);
-        context.stroke();
-        if(item.kind==="route"&&item.arrowhead!==false){
-          const last=points[points.length-1],previous=points[points.length-2];
-          const angle=Math.atan2((last.y-previous.y)*canvas.height,(last.x-previous.x)*canvas.width);
-          const size=12*scale;
-          context.setLineDash([]);
-          context.beginPath();
-          context.moveTo(last.x*canvas.width,last.y*canvas.height);
-          context.lineTo(last.x*canvas.width-size*Math.cos(angle-.48),last.y*canvas.height-size*Math.sin(angle-.48));
-          context.lineTo(last.x*canvas.width-size*Math.cos(angle+.48),last.y*canvas.height-size*Math.sin(angle+.48));
-          context.closePath();
-          context.fillStyle=item.color??"#72d8ee";
-          context.fill();
-        }
-        context.restore();
         continue;
       }
       if (item.kind === "shape" || item.kind === "zone") {
