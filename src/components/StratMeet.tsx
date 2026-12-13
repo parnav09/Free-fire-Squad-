@@ -2144,7 +2144,19 @@ export default function StratMeet({ teamId, userId, members, canEdit, isOwner, a
                     const point={x:clamp((event.clientX-bounds.left)/bounds.width,0,1),y:clamp((event.clientY-bounds.top)/bounds.height,0,1)};
                     const pivot=transformDrag.pivot;
                     const deltaAngle=transformDrag.mode==="rotate"?(Math.atan2(point.y-pivot.y,point.x-pivot.x)-transformDrag.startAngle)*180/Math.PI:0;
-                    const factor=transformDrag.mode==="resize"?clamp(Math.hypot(point.x-pivot.x,point.y-pivot.y)/transformDrag.startDistance,.2,4):1;
+                    let factor=transformDrag.mode==="resize"?clamp(Math.hypot(point.x-pivot.x,point.y-pivot.y)/transformDrag.startDistance,.2,4):1;
+                    if(transformDrag.mode==="resize"){
+                      const startBounds=transformDrag.startItems.map(annotationBounds);
+                      const minX=Math.min(...startBounds.map(item=>item.left)),maxX=Math.max(...startBounds.map(item=>item.right));
+                      const minY=Math.min(...startBounds.map(item=>item.top)),maxY=Math.max(...startBounds.map(item=>item.bottom));
+                      const limits=[
+                        minX<pivot.x?(pivot.x/(pivot.x-minX)):Infinity,
+                        maxX>pivot.x?((1-pivot.x)/(maxX-pivot.x)):Infinity,
+                        minY<pivot.y?(pivot.y/(pivot.y-minY)):Infinity,
+                        maxY>pivot.y?((1-pivot.y)/(maxY-pivot.y)):Infinity,
+                      ];
+                      factor=Math.min(factor,...limits.filter(Number.isFinite));
+                    }
                     const radians=deltaAngle*Math.PI/180;
                     const rotateAround=(value:{x:number;y:number},center:{x:number;y:number},angle:number)=>{const dx=value.x-center.x,dy=value.y-center.y;return{x:center.x+dx*Math.cos(angle)-dy*Math.sin(angle),y:center.y+dx*Math.sin(angle)+dy*Math.cos(angle)};};
                     const nextById=new Map(transformDrag.startItems.map(start=>{
