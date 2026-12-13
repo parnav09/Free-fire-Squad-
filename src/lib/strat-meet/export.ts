@@ -63,6 +63,7 @@ function objectBounds(item:ExportObject):ExportBounds {
 export function buildStratMeetExportManifest(objects:ExportObject[]) {
   const layers=new Map<string,{id:string;label:string;objectIds:string[]}>();
   for(const item of objects) {
+    if(item.visible===false)continue;
     const id=(item.layer??"Objects").trim()||"Objects";
     const current=layers.get(id)??{id,label:id,objectIds:[]};
     current.objectIds.push(item.id);
@@ -77,7 +78,7 @@ export function buildStratMeetExportManifest(objects:ExportObject[]) {
  * remain contextual overlays instead of joining otherwise distant clusters.
  */
 export function detectStratMeetExportRegions(objects:ExportObject[]):TacticalExportRegion[] {
-  const eligible=objects.filter(item=>!(["route","draw"].includes(item.kind)&&(()=>{
+  const eligible=objects.filter(item=>item.visible!==false&&!(["route","draw"].includes(item.kind)&&(()=>{
     const points=[{x:item.x,y:item.y},...(item.points??[])];
     if(points.length<2)return false;
     const width=Math.max(...points.map(point=>point.x))-Math.min(...points.map(point=>point.x));
