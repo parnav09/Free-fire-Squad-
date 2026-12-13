@@ -13,7 +13,7 @@ test("performance metrics expose bounded p50/p95/p99 summaries and counters", ()
   assert.equal(snapshot.metrics.operation_rpc_ms?.p50,50);
   assert.equal(snapshot.metrics.operation_rpc_ms?.p95,95);
   assert.equal(snapshot.metrics.operation_rpc_ms?.p99,99);
-  assert.equal(snapshot.metrics.operation_rpc_ms?.max,10);
+  assert.equal(snapshot.metrics.operation_rpc_ms?.max,100);
   assert.equal(snapshot.metrics.operation_rpc_ms?.scenario,"operation_rpc_ms");
   assert.equal(snapshot.metrics.operation_rpc_ms?.measurement_source,"network-backed");
   recordStratMeetMetric("ephemeral_broadcast_ack_ms",12);
