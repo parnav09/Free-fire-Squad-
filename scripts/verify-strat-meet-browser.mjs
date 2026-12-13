@@ -1006,8 +1006,8 @@ try {
   assert.equal(await desktop.getByRole("button",{name:"Finish route"}).count(),0,"A pointer-down that began in Pin mode must not create a route point after switching tools.");
   assert.doesNotMatch(await desktop.locator(".strat-status").textContent(),/Route start set/,"Tool changes must cancel, not reinterpret, an in-flight canvas gesture.");
 
-  // Point-like pins must never expose resize/rotation hit targets. They keep
-  // their direct click and drag behavior, without a large overlay intercepting it.
+  // Point-like pins now participate in the shared transform system. Verify
+  // both visible handles and real rendered resize/rotation behavior.
   await desktop.getByLabel("Multi-select").uncheck();
   const pinsBeforeTransform=await desktop.locator(".strat-annotation-pin").count();
   await desktop.locator('.strat-tool-rail button[title="Add pin"]').click();
@@ -1019,8 +1019,27 @@ try {
   await desktop.locator('.strat-tool-rail button[title="Select and move"]').click();
   await transformPin.click();
   await desktop.waitForFunction((index)=>document.querySelectorAll(".strat-annotation-pin")[index]?.classList.contains("is-selected"),pinsBeforeTransform);
-  assert.equal(await desktop.locator(".strat-transform-handle-layer").count(),0,"A selected pin must not render resize/rotation handles.");
-  assert.equal(await desktop.locator(".strat-transform-hit-target").count(),0,"A selected pin must not receive overlapping invisible transform hit targets.");
+  await desktop.locator(".strat-transform-handle-layer").waitFor();
+  const pinBeforeResize=await transformPin.getAttribute("style");
+  const pinResizeTarget=desktop.locator('.strat-transform-hit-target[aria-label="Resize selected object"]');
+  const pinResize=await pinResizeTarget.boundingBox();assert.ok(pinResize);
+  await desktop.mouse.move(pinResize.x+pinResize.width/2,pinResize.y+pinResize.height/2);
+  await desktop.mouse.down();
+  await desktop.mouse.move(pinResize.x+pinResize.width/2+42,pinResize.y+pinResize.height/2+32,{steps:5});
+  await desktop.mouse.up();
+  const pinAfterResize=await transformPin.getAttribute("style");
+  const scaleFromPinStyle=value=>Number(value?.match(/scale\(([-\d.]+)/)?.[1]??0);
+  assert.ok(scaleFromPinStyle(pinAfterResize)>scaleFromPinStyle(pinBeforeResize),"Dragging a pin resize handle must change its rendered scale. "+JSON.stringify({before:pinBeforeResize,after:pinAfterResize}));
+  const pinRotateTarget=desktop.locator('.strat-transform-hit-target[aria-label="Rotate selected object"]');
+  const pinRotate=await pinRotateTarget.boundingBox();assert.ok(pinRotate);
+  const pinRotationBefore=Number((pinAfterResize??"").match(/rotate\(([-\d.]+)deg\)/)?.[1]??0);
+  await desktop.mouse.move(pinRotate.x+pinRotate.width/2,pinRotate.y+pinRotate.height/2);
+  await desktop.mouse.down();
+  await desktop.mouse.move(pinRotate.x+pinRotate.width/2+52,pinRotate.y+pinRotate.height/2+38,{steps:6});
+  await desktop.mouse.up();
+  const pinAfterRotate=await transformPin.getAttribute("style");
+  const pinRotationAfter=Number((pinAfterRotate??"").match(/rotate\(([-\d.]+)deg\)/)?.[1]??0);
+  assert.ok(Math.abs(pinRotationAfter-pinRotationBefore)>2,"Dragging a pin rotation handle must update its rendered angle. "+JSON.stringify({before:pinAfterResize,after:pinAfterRotate}));
   // Mixed selections are not transformable as a group: point-like objects must
   // not become hidden behind a transform overlay for an adjacent text/shape.
   await desktop.getByLabel("Multi-select").check();
