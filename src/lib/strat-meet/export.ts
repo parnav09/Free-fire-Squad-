@@ -7,7 +7,7 @@ export type ExportBounds = { left:number; top:number; right:number; bottom:numbe
 export type TacticalExportRegion = { id:string; label:string; objectIds:string[]; bounds:ExportBounds };
 export type StratMeetExportLayerSnapshot = {
   implemented:boolean; visible:boolean; objects:ExportObject[];
-  render?:(context:CanvasRenderingContext2D,canvas:HTMLCanvasElement)=>void;
+  render:(context:CanvasRenderingContext2D,canvas:HTMLCanvasElement,objects:ExportObject[])=>void;
 };
 export type StratMeetExportLayerAdapter = {
   id:string; label:string; getSnapshot:()=>StratMeetExportLayerSnapshot;
@@ -22,8 +22,8 @@ export function getStratMeetExportLayerSnapshots():Array<StratMeetExportLayerAda
   const snapshots:Array<StratMeetExportLayerAdapter&StratMeetExportLayerSnapshot>=[];
   for(const adapter of exportLayerAdapters.values()){
     const snapshot=adapter.getSnapshot();
-    if(!snapshot.implemented||!snapshot.visible)continue;
-    snapshots.push({...adapter,...snapshot});
+    if(!snapshot.implemented||!snapshot.visible||typeof snapshot.render!=="function")continue;
+    snapshots.push({...adapter,...snapshot,objects:snapshot.objects.filter(item=>item.visible!==false)});
   }
   return snapshots;
 }
