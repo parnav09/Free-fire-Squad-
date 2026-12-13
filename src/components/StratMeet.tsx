@@ -1819,7 +1819,7 @@ export default function StratMeet({ teamId, userId, members, canEdit, isOwner, a
     if(requestedLayout==="smart"&&exportRegions.length){
       updateProgress("Composing regional detail views…",60);
       for(let index=0;index<exportRegions.length;index++){
-        detailPages.push(createStratMeetDetailPage(canvas,exportRegions[index],map.name));
+        detailPages.push(createStratMeetDetailPage(canvas,exportRegions[index],map.name,index+2));
         updateProgress("Composing regional detail views…",60+Math.round(18*((index+1)/exportRegions.length)));
       }
     }else{
