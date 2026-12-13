@@ -206,6 +206,9 @@ for (const [name, engine] of engines) {
       assert.notEqual(await camera(),wheelBefore,name+": "+label+" wheel deltas must pan after normalization.");
     }
 
+    // Start from a centered, known camera state so the pointer-anchor check is
+    // not invalidated by a previous pan reaching the map-bound clamp.
+    await fit.click();await zoomIn.click();await zoomIn.click();await zoomIn.click();
     // Ctrl/Meta trackpad pinch must preserve the map coordinate under its pointer.
     for(const modifier of ["ctrlKey","metaKey"]){
       const viewBox=await viewport.boundingBox();assert.ok(viewBox,name+": viewport must be measurable for anchored zoom.");
