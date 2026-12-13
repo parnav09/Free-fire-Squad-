@@ -1156,9 +1156,28 @@ try {
       assert.equal(await page.locator(".strat-annotation-pin").count(), 1, "Touch input must place a marker on the mobile canvas.");
       await page.locator(".strat-mobile-tools button").filter({ hasText: "player" }).click();
       await page.locator("#strat-player").selectOption("member-1");
-      const playerCanvas = await page.locator(".strat-map-stage").boundingBox();
-      assert.ok(playerCanvas);
-      await page.touchscreen.tap(playerCanvas.x + playerCanvas.width * 0.72, playerCanvas.y + playerCanvas.height * 0.72);
+      assert.equal(await page.locator("#strat-player").inputValue(), "member-1", "The mobile player picker must retain the selected roster member.");
+      const playerCanvasPoint = await page.evaluate(() => {
+        const stage = document.querySelector(".strat-map-stage");
+        const viewport = stage?.parentElement;
+        if (!(stage instanceof HTMLElement) || !(viewport instanceof HTMLElement)) return null;
+        const stageRect = stage.getBoundingClientRect();
+        const viewportRect = viewport.getBoundingClientRect();
+        const left = Math.max(stageRect.left, viewportRect.left + viewport.clientLeft);
+        const top = Math.max(stageRect.top, viewportRect.top + viewport.clientTop);
+        const right = Math.min(stageRect.right, viewportRect.left + viewport.clientLeft + viewport.clientWidth);
+        const bottom = Math.min(stageRect.bottom, viewportRect.top + viewport.clientTop + viewport.clientHeight);
+        if (right <= left || bottom <= top) return null;
+        for (const [fx, fy] of [[.78,.78],[.78,.22],[.22,.78],[.22,.22],[.62,.82],[.82,.62],[.5,.5]]) {
+          const x = left + (right-left)*fx;
+          const y = top + (bottom-top)*fy;
+          const hit = document.elementFromPoint(x,y);
+          if (hit === stage || hit === stage.querySelector("img")) return {x,y};
+        }
+        return null;
+      });
+      assert.ok(playerCanvasPoint, "Mobile player placement must target an unobstructed point inside the visible map viewport, not a clipped part of the zoomed stage.");
+      await page.touchscreen.tap(playerCanvasPoint.x, playerCanvasPoint.y);
       await page.locator(".strat-annotation-player").waitFor();
       assert.equal(await page.locator(".strat-annotation-player").count(), 1, "Mobile player selection and placement must work after choosing a roster member.");
       const mobilePin=page.locator(".strat-annotation-pin").first();
