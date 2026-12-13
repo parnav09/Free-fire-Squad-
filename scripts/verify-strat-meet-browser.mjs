@@ -741,7 +741,8 @@ try {
   for (let step = 0; step < 6; step += 1) await playerSize.press("ArrowRight");
   await desktop.waitForFunction(() => document.querySelector('input[aria-label="Player marker size"]')?.value === "1.6");
   const playerAfterSize = await playerMarker.boundingBox();
-  assert.ok(playerBeforeSize && playerAfterSize && playerAfterSize.width > playerBeforeSize.width, "Player marker size must be adjustable without changing its map position.");
+  const playerSizeDiagnostics=await playerMarker.evaluate(node=>({style:node.getAttribute("style"),rect:node.getBoundingClientRect().toJSON(),text:node.textContent}));
+  assert.ok(playerBeforeSize && playerAfterSize && playerAfterSize.width > playerBeforeSize.width, "Player marker size must be adjustable without changing its map position. "+JSON.stringify({before:playerBeforeSize,after:playerAfterSize,input:await playerSize.inputValue(),diagnostics:playerSizeDiagnostics}));
 
   const addTextTool=desktop.locator('.strat-tool-rail button[title="Add text"]');
   await addTextTool.click();
