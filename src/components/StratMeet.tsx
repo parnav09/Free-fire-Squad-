@@ -307,7 +307,7 @@ export default function StratMeet({ teamId, userId, members, canEdit, isOwner, a
   const [exportLayout,setExportLayout]=useState<"smart"|"overview"|"current">("smart");
   const [exportCompressed,setExportCompressed]=useState(false);
   const [exportProgress,setExportProgress]=useState<{percent:number;stage:string;status:"processing"|"complete"|"error"|"cancelled";message?:string}|null>(null);
-  const [exportReadyInfo,setExportReadyInfo]=useState<{file:File;filename:string;format:string;pages:number;previewUrl:string;exportId:string;generation?:number;sequence?:number}|null>(null);
+  const [exportReadyInfo,setExportReadyInfo]=useState<{file:File;filename:string;format:string;pages:number;previewUrl:string;exportId:string;mapName:string;generation?:number;sequence?:number}|null>(null);
   const [exportHandoffBusy,setExportHandoffBusy]=useState(false);
   const [exportPreviewOpen,setExportPreviewOpen]=useState(false);
   const [exportPreviewCanvases,setExportPreviewCanvases]=useState<HTMLCanvasElement[]>([]);
@@ -1896,7 +1896,7 @@ export default function StratMeet({ teamId, userId, members, canEdit, isOwner, a
     setExportReadyInfo({
       file,filename:outputFilename,
       format:requestedFormat==="pdf"?"PDF":requestedFormat==="png-pages"?"PNG Pages":"Complete Tactical Image",
-      pages:pdfPages.length,previewUrl:readyPreviewUrl,exportId,
+      pages:pdfPages.length,previewUrl:readyPreviewUrl,exportId,mapName:map.name,
       generation:registeredExport?.generation,sequence:registeredExport?.sequence,
     });
     setStatus("Your tactical plan is ready. Save or share the validated export when you are ready.");
@@ -1925,7 +1925,7 @@ export default function StratMeet({ teamId, userId, members, canEdit, isOwner, a
       let handedOff=false;
       if(navigator.share&&navigator.canShare?.({files:[ready.file]})){
         try{
-          await navigator.share({files:[ready.file],title:"Strat Meet · "+map.name});
+          await navigator.share({files:[ready.file],title:"Strat Meet · "+ready.mapName});
           handedOff=true;
         }catch(error){
           if(error instanceof Error&&error.name==="AbortError"){
@@ -1949,7 +1949,7 @@ export default function StratMeet({ teamId, userId, members, canEdit, isOwner, a
     }catch(error){
       setStatus(error instanceof Error?error.message:"The export could not be handed off. It remains available to retry.");
     }finally{setExportHandoffBusy(false);}
-  },[exportReadyInfo,exportHandoffBusy,map]);
+  },[exportReadyInfo,exportHandoffBusy]);
 
   useEffect(() => {
     if (!playerLabelVisibleId) return;
