@@ -29,6 +29,16 @@ test("editor grouping does not merge geographically distant tactical regions",()
   assert.equal(regions.length,2);
 });
 
+test("nearby but geometrically distinct tactical areas keep separate detail crops",()=>{
+  const regions=detectStratMeetExportRegions([
+    marker("observatory",.2,.2,"Observatory"),
+    marker("peak",.35,.2,"Peak"),
+  ]);
+  assert.equal(regions.length,2);
+  assert.ok(regions[0].bounds.right<.35);
+  assert.ok(regions[1].bounds.left>.2);
+});
+
 test("long cross-map routes do not merge otherwise independent detail regions",()=>{
   const regions=detectStratMeetExportRegions([
     marker("north",.15,.16),
