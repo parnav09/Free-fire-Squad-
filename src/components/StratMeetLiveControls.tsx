@@ -26,7 +26,7 @@ type Props = {
   onRegisterSharedFocusPublisher:(publish:((region:{x:number;y:number;width:number;height:number})=>void)|null)=>void;
   onRegisterAssetUploader:(upload:((file:File,signal?:AbortSignal)=>Promise<{asset_path:string;signed_url:string;cleanup?:()=>Promise<void>}>)|null)=>void;
   onRegisterHistoryActions: (actions:{undo:()=>void;redo:()=>void}|null)=>void;
-  onRegisterClearBoard: (clear:((action:{type:"register";exportId:string}|{type:"cancel-export";exportId:string}|{type:"confirm-and-clear";exportId:string;expectedGeneration:number;expectedOperationSequence:number})=>Promise<{generation:number;sequence:number}|void>)|null)=>void;
+  onRegisterClearBoard: (clear:((action:{type:"register";exportId:string}|{type:"cancel-export";exportId:string}|{type:"clear-without-export"}|{type:"confirm-and-clear";exportId:string;expectedGeneration:number;expectedOperationSequence:number})=>Promise<{generation:number;sequence:number}|void>)|null)=>void;
   getNormalizedViewport:()=>{x:number;y:number;width:number;height:number}|null;
   onFollowFocus:(region:{x:number;y:number;width:number;height:number}|null,intent?:"gesture"|"settled-camera")=>void;
   onOpenMap: (mapId: string) => void;
@@ -127,12 +127,41 @@ export default function StratMeetLiveControls(props: Props) {
 
   const isPresenter=session?.current_presenter_id===userId;
   const isController=isOwner||userId===assignedIglId;
-  const clearSharedBoard=useCallback(async(action:{type:"register";exportId:string}|{type:"cancel-export";exportId:string}|{type:"confirm-and-clear";exportId:string;expectedGeneration:number;expectedOperationSequence:number}):Promise<{generation:number;sequence:number}|void>=>{
+  const clearSharedBoard=useCallback(async(action:{type:"register";exportId:string}|{type:"cancel-export";exportId:string}|{type:"clear-without-export"}|{type:"confirm-and-clear";exportId:string;expectedGeneration:number;expectedOperationSequence:number}):Promise<{generation:number;sequence:number}|void>=>{
     if(!supabase||!session||!isOwner)throw new Error("Only the Team Owner can manage the shared-board export and clear lifecycle.");
     if(connectionRef.current!=="online")throw new Error("Reconnect before confirming the shared-board export.");
     if(action.type==="cancel-export"){
       const {error}=await supabase.rpc("strat_meet_cancel_export_handoff",{p_session_id:session.id,p_export_id:action.exportId});
       if(error)throw new Error(error.message);
+      return;
+    }
+    if(action.type==="clear-without-export"){
+      if(pendingOperationsRef.current.length||operationSyncBusyRef.current)throw new Error("Wait for pending edits to sync before clearing the board.");
+      const expectedGeneration=boardGenerationRef.current;
+      const {data,error}=await supabase.rpc("strat_meet_clear_board",{
+        p_session_id:session.id,p_map_id:session.map_id,p_expected_generation:expectedGeneration,
+      });
+      if(error)throw new Error(error.message);
+      if(!data||typeof data!=="object"||!("board_generation" in data))throw new Error("The server did not acknowledge the shared-board clear.");
+      const state=await loadStratMeetState(supabase,session.id);
+      const generation=Number(state.board_generation)||expectedGeneration+1;
+      const checkpoint=Number(state.checkpoint_operation_sequence)||0;
+      const projection=projectionFromSnapshot(state.operation_checkpoint_snapshot??state.snapshot,checkpoint,generation,state.object_revisions??{});
+      boardGenerationRef.current=generation;checkpointSequenceRef.current=checkpoint;
+      checkpointSnapshotSequenceRef.current=Number(state.checkpoint_snapshot_sequence_number)||Number(state.sequence_number)||0;
+      sequenceRef.current=Number(state.sequence_number)||sequenceRef.current;
+      confirmedProjectionRef.current=projection;visibleProjectionRef.current=projection;
+      pendingOperationsRef.current=[];setPendingOperationCount(0);
+      operationConflictRef.current=false;setOperationConflict(false);setOperationReady(true);setReadySessionId(session.id);
+      lastRemoteRef.current="[]";
+      try{window.localStorage.removeItem(operationStorageKey);}catch{}
+      onAnnotationsChangeRef.current([]);
+      setHistoryStatus({can_undo:false,undo_op_id:null,can_redo:false,redo_op_id:null});
+      if(channelRef.current&&connectionRef.current==="online"){
+        try{await broadcastStratMeetBoard(channelRef.current,{session_id:session.id,event_id:crypto.randomUUID(),actor_id:userId,sequence_number:sequenceRef.current,event_type:"snapshot",snapshot:[],sent_at:new Date().toISOString()});}
+        catch{setNotice("Board cleared on the server. Other participants will receive the new generation when they reconnect.");}
+      }
+      setNotice("Shared board cleared by Owner without export. Old-generation operations cannot replay.");
       return;
     }
     if(action.type==="register"){
