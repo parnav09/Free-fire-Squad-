@@ -23,7 +23,7 @@ try{
    const sample=now=>{
     if(previous)frameIntervals.push(now-previous);
     previous=now;frameCount++;
-    if(now-started<5000)requestAnimationFrame(sample);else resolve();
+    if(now-started<15000)requestAnimationFrame(sample);else resolve();
    };
    requestAnimationFrame(sample);
   });
