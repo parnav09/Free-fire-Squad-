@@ -394,11 +394,11 @@ test("shared viewport focus uses normalized map coordinates, bounded ephemeral p
 
 test("PNG export validates dimensions, MIME and non-zero bytes before handoff and offers compressed fallback",async()=>{
  const ui=await read("../src/components/StratMeet.tsx");
- assert.match(ui,/target\.toBlob\(resolve,"image\/png"\)/);
- assert.match(ui,/candidate\.size<=0/);
- assert.match(ui,/candidate\.type!=="image\/png"/);
- assert.match(ui,/createImageBitmap\(candidate\)/);
- assert.match(ui,/retryScale=Math\.min\(1,1024/);
+ assert.match(ui,/outputCanvas\.toBlob\(resolve,"image\/png"\)/);
+ assert.match(ui,/outputBlob\.size<=0/);
+ assert.match(ui,/outputBlob\.type!=="image\/png"/);
+ assert.match(ui,/createImageBitmap\(outputBlob\)/);
+ assert.match(ui,/useCompressed\?Math\.min\(1,1024/);
  assert.match(ui,/error\.name === "AbortError"/);
  assert.match(ui,/Share cancelled/);
  assert.match(ui,/download handoff started/);
