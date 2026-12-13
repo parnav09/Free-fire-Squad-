@@ -152,6 +152,8 @@ for (const [name, engine] of engines) {
     await zoomIn.click();
     const zoomed = await camera();
     point = await center();
+    const middlePanDelta=await panDirection(28,18);
+    const middlePanEnd={x:point.x+middlePanDelta.x,y:point.y+middlePanDelta.y};
     await stage.evaluate(node=>{
       window.__stratMeetMiddleButtonTrace=[];
       for(const type of ["pointerdown","pointermove","pointerup","lostpointercapture"]){
@@ -168,7 +170,7 @@ for (const [name, engine] of engines) {
     await page.mouse.up({ button: "middle" });
     const middleCamera=await camera();
     const middleTrace=await page.evaluate(()=>window.__stratMeetMiddleButtonTrace);
-    assert.notEqual(middleCamera, zoomed, name + ": middle-button drag must pan at enlarged zoom. Trace: "+JSON.stringify(middleTrace));
+    assert.notEqual(middleCamera, zoomed, name + ": middle-button drag must pan at enlarged zoom. Delta: "+JSON.stringify(middlePanDelta)+" point: "+JSON.stringify(point)+" end: "+JSON.stringify(middlePanEnd)+" before: "+JSON.stringify(zoomed)+" after: "+JSON.stringify(middleCamera)+" Trace: "+JSON.stringify(middleTrace));
 
     const beforeTrackpadPan=await camera();
     point=await center();
