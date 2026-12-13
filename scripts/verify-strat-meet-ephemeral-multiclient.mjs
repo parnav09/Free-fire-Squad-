@@ -4,7 +4,7 @@ import { focusCameraForRegion } from "../src/lib/strat-meet/advanced-engine.ts";
 import { acceptStratMeetSharedFocusPreview, createStratMeetEphemeralCoalescer, getStratMeetParticipantHueMap, removeStratMeetEphemeralActor, retainPresentStratMeetEphemeralEvents, retainStratMeetEphemeralSession, upsertStratMeetEphemeralEvent } from "../src/lib/strat-meet/ephemeral.ts";
 
 const now=Date.now();
-const ttl={cursor:1600,focus:4500,preview:2200,"object-preview":700};
+const ttl={cursor:1600,focus:4500,preview:2200,"object-preview":700,"route-preview":300000};
 const makeEvent=(actor,type,x=.4,y=.6,at=Date.now(),extra={})=>({
  session_id:"meeting-live-a",event_id:actor+"-"+type+"-"+at,actor_id:actor,user_id:actor,
  display_name:actor==="user-a"?"Oscar":"Riya",player_number:actor==="user-a"?1:2,
@@ -143,6 +143,23 @@ await channelA.send({type:"broadcast",event:"board_focus",payload:expiredFocus})
 assert.equal(stateB.find(event=>event.actor_id==="user-a"&&event.event_type==="focus").x,.8,"expired Focus Marker events must not restore stale state");
 assert.ok(stateB.some(event=>event.event_type==="preview"));
 assert.ok(stateB.some(event=>event.event_type==="object-preview"));
+
+const routeDraftOne=makeEvent("user-a","route-preview",.22,.31,Date.now(),{
+ object_id:"route-draft-live-1",label:"Route draft",points:[{x:.22,y:.31}],color:"#72d8ee",dash:"solid",arrowhead:true,variant:"straight"
+});
+await broadcastStratMeetEphemeral(channelA,routeDraftOne);
+assert.deepEqual(stateB.find(event=>event.event_type==="route-preview")?.points,[{x:.22,y:.31}],"The first route waypoint must appear on the follower immediately.");
+const routeDraftThree=makeEvent("user-a","route-preview",.78,.82,Date.now()+1,{
+ object_id:"route-draft-live-1",label:"Route draft",points:[{x:.22,y:.31},{x:.48,y:.55},{x:.78,y:.82}],color:"#72d8ee",dash:"solid",arrowhead:true,variant:"straight"
+});
+await broadcastStratMeetEphemeral(channelA,routeDraftThree);
+assert.deepEqual(stateB.find(event=>event.event_type==="route-preview")?.points,[{x:.22,y:.31},{x:.48,y:.55},{x:.78,y:.82}],"Each new waypoint must update the shared connected polyline in order.");
+assert.equal(stateB.filter(event=>event.actor_id==="user-a"&&event.event_type==="route-preview").length,1,"A live route draft is a single replaceable transient per presenter, not duplicate board objects.");
+assert.equal(bus.durableOperations.length,0,"Live route waypoints must not create durable board operations before Finish route.");
+const clearRouteDraft=makeEvent("user-a","route-preview",0,0,Date.now()+2,{object_id:"route-draft-live-1",label:"Route draft",points:[],color:"#72d8ee"});
+await broadcastStratMeetEphemeral(channelA,clearRouteDraft);
+assert.ok(!stateB.some(event=>event.actor_id==="user-a"&&event.event_type==="route-preview"),"Finishing or cancelling a route clears its transient preview for peers.");
+
 const beforeBad=stateB.length;
 for(const bad of [
  {...makeEvent("user-a","cursor"),session_id:"another-session"},
@@ -153,6 +170,8 @@ for(const bad of [
  {...makeEvent("user-a","cursor"),event_type:"focus"},
  {...makeEvent("user-a","cursor"),actor_id:"forged-user"},
  {...makeEvent("user-a","object-preview"),object_id:"x".repeat(129)},
+ {...makeEvent("user-a","route-preview"),object_id:"route-bad",points:[{x:.2,y:1.2}]},
+ {...makeEvent("user-a","route-preview"),object_id:"route-bad",points:Array.from({length:101},()=>({x:.2,y:.2}))},
 ]){
  await channelA.send({type:"broadcast",event:"board_cursor",payload:bad});
 }
