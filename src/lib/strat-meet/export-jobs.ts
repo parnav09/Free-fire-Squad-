@@ -3,7 +3,7 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 export type StratMeetExportJobStatus = "queued"|"processing"|"complete"|"failed"|"cancelled";
 export type StratMeetExportJob = {
   id:string;
-  session_id:string;
+  session_id:string|null;
   map_id:string;
   format:"pdf"|"png-pages"|"complete-image";
   layout:"smart"|"overview"|"current";
