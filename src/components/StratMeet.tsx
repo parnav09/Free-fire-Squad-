@@ -181,6 +181,8 @@ const reverseRouteAnnotation=(item:Annotation):Annotation=>{
     segmentStyles:item.segmentStyles?.slice().reverse().map(style=>({...style,direction:reverseRouteDirection(style.direction)})),
   };
 };
+const TRANSFORMABLE_ANNOTATION_KINDS = new Set<AnnotationKind>(["text","shape","zone","image"]);
+const canTransformAnnotation = (item:Annotation) => TRANSFORMABLE_ANNOTATION_KINDS.has(item.kind);
 const annotationTransformHandlePoints=(item:Annotation)=>{
   const pivot={x:item.x,y:item.y},outline=annotationSelectionOutline(item);
   let farthest=outline[0]??pivot,maxDistance=0;
@@ -762,8 +764,10 @@ export default function StratMeet({ teamId, userId, members, canEdit, isOwner, a
 
   const selected = annotations.find((item) => item.id === selectedId) ?? null;
   const selectedTransformItems=annotations.filter(item=>selectedIds.includes(item.id)&&!item.locked&&item.visible!==false);
+  // Every selected object must support whole-object geometry transforms. Mixed
+  // selections never expose group hit targets over point markers or route handles.
   const selectedTransformHandles=tool==="select"&&canEditCanvas&&selectedTransformItems.length>0&&
-    (selectedTransformItems.length>1||!["route","draw","pin","marker","player"].includes(selectedTransformItems[0].kind))
+    selectedTransformItems.length===selectedIds.length&&selectedTransformItems.every(canTransformAnnotation)
     ?(()=>{
       if(selectedTransformItems.length===1)return{...annotationTransformHandlePoints(selectedTransformItems[0]),canResize:true};
       const bounds=selectedTransformItems.map(annotationBounds);
