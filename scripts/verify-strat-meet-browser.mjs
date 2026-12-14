@@ -826,15 +826,23 @@ try {
   assert.equal(await desktop.locator(".strat-annotation.is-selected").count(), 3, "Only the duplicated set should remain selected.");
   await desktop.getByRole("button", { name: "Lock selected" }).click();
   await desktop.getByRole("button", { name: "Unlock all" }).waitFor();
-  const lockedCopy = desktop.locator(".strat-annotation.is-selected").first();
-  const lockedBefore = await lockedCopy.boundingBox();
-  assert.ok(lockedBefore);
-  await desktop.mouse.move(lockedBefore.x + lockedBefore.width / 2, lockedBefore.y + lockedBefore.height / 2);
-  await desktop.mouse.down();
-  await desktop.mouse.move(lockedBefore.x + lockedBefore.width / 2 + 35, lockedBefore.y + lockedBefore.height / 2 + 25, { steps: 3 });
-  await desktop.mouse.up();
-  const lockedAfter = await lockedCopy.boundingBox();
-  assert.ok(lockedAfter && Math.abs(lockedAfter.x - lockedBefore.x) < 2 && Math.abs(lockedAfter.y - lockedBefore.y) < 2, "Locked objects must not move from pointer drag.");
+  const lockedCopies=desktop.locator(".strat-annotation[data-locked='true']");
+  assert.equal(await lockedCopies.count(),3,"Lock selected must mark every duplicated object as locked.");
+  const stageTransformBeforeLockedDrag=await desktop.locator(".strat-map-stage").getAttribute("style");
+  for(let index=0;index<3;index++){
+    const lockedCopy=lockedCopies.nth(index);
+    const lockedBefore=await lockedCopy.evaluate(node=>({left:node.style.left,top:node.style.top,locked:node.getAttribute("data-locked")}));
+    const lockedBox=await lockedCopy.boundingBox();
+    assert.ok(lockedBox,"Each locked object must remain rendered and selectable.");
+    assert.equal(lockedBefore.locked,"true");
+    await desktop.mouse.move(lockedBox.x+lockedBox.width/2,lockedBox.y+lockedBox.height/2);
+    await desktop.mouse.down();
+    await desktop.mouse.move(lockedBox.x+lockedBox.width/2+35,lockedBox.y+lockedBox.height/2+25,{steps:3});
+    await desktop.mouse.up();
+    const lockedAfter=await lockedCopy.evaluate(node=>({left:node.style.left,top:node.style.top,locked:node.getAttribute("data-locked")}));
+    assert.deepEqual(lockedAfter,lockedBefore,"Locked objects must preserve their normalized map anchor during pointer drag; compact labels may expand their visual bounding box.");
+  }
+  assert.equal(await desktop.locator(".strat-map-stage").getAttribute("style"),stageTransformBeforeLockedDrag,"Attempting to drag a locked object must not pan the map camera.");
   await desktop.locator(".strat-map-viewport").focus();
   await desktop.keyboard.press("Control+z");
   await desktop.getByRole("button", { name: "Lock selected" }).waitFor();
