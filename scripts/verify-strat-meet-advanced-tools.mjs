@@ -430,6 +430,8 @@ test("shared Clear is Owner-only, generation-checked and queues exact scoped ass
   assert.doesNotMatch(ui,/current\.filter\(\(item\) => item\.locked\)/,"Clear must not preserve locked tactical objects.");
   assert.match(ui,/setZoom\(1\);setOffset\(\{x:0,y:0\}\)/,"Clear returns the view to the original fitted map.");
   assert.match(ui,/tool==="select"&&selected && <div className="strat-selected-editor">/,"Object inspector is visible only while Select is active.");
+  assert.match(ui,/annotations\.some\(isStratMeetBoardObject\)&&legendItems\.some\(item=>item\.visible\)/,"An empty map must not leave the tactical legend overlay behind.");
+  assert.match(ui,/tool==="draw"\?"Pen"/,"The draw tool is presented as Pen in its settings panel.");
   assert.doesNotMatch(ui,/type="color"/,"Tool color controls must use the consistent custom picker.");
   const picker=await read("../src/components/StratMeetColorPicker.tsx");
   assert.match(picker,/hsvToHex/);
