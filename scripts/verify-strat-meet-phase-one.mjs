@@ -103,3 +103,27 @@ test("Strat Meet is registered in the existing application navigation", async ()
 });
 
 // Regression guard: cloud draft database sync is separate from Supabase Storage map assets.
+
+
+test("entry screen shows a server-verified active team meeting and joins its existing map without creating a new session", async () => {
+  const component = await read("src/components/StratMeet.tsx");
+  const realtime = await read("src/lib/strat-meet/realtime.ts");
+  const css = await read("src/components/StratMeet.css");
+  assert.match(component, /loadActiveStratMeet\(supabase, teamId\)/);
+  assert.match(component, /screen !== "entry"/);
+  assert.match(component, /setInterval\(\(\) => void refreshActiveMeeting\(\), 5000\)/);
+  assert.match(component, /entryActiveMeeting && entryMeetingMap/);
+  assert.match(component, /className="strat-active-meeting-card"/);
+  assert.match(component, /JOIN LIVE MEETING/);
+  assert.match(component, /openMap\(entryMeetingMap\)/);
+  assert.match(component, /Never create a second meeting|never create a second meeting/);
+  assert.match(realtime, /\.eq\("team_id", teamId\)/);
+  assert.match(realtime, /\.eq\("status", "active"\)/);
+  assert.match(css, /\.strat-active-meeting-card/);
+  assert.match(css, /\.strat-active-meeting-status i/);
+  assert.match(css, /\.strat-mode-full:hover\{[^}]*translateY\(-8px\) scale\(1\.014\)/);
+  assert.match(css, /@media\(hover:hover\) and \(pointer:fine\)/);
+  assert.match(css, /@media\(max-width:700px\)/);
+  assert.match(css, /\.strat-active-meeting-card:focus-visible/);
+  assert.match(css, /@media\(prefers-reduced-motion:reduce\)/);
+});
