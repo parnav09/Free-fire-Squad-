@@ -403,8 +403,11 @@ export default function StratMeet({ teamId, userId, members, canEdit, isOwner, a
   const [selectionLasso,setSelectionLasso]=useState<{x:number;y:number}[]>([]);
   const selectionBoxRef=useRef<{pointerId:number;startX:number;startY:number;x:number;y:number;baseIds:string[];mode:"box"|"lasso";points:{x:number;y:number}[]}|null>(null);
   const [mapImageReady, setMapImageReady] = useState(false);
+  const [mapImageFailed,setMapImageFailed]=useState(false);
+  const [mapImageRetryKey,setMapImageRetryKey]=useState(0);
   const [playerLabelVisibleId, setPlayerLabelVisibleId] = useState<string | null>(null);
   const [liveMeetingActive, setLiveMeetingActive] = useState(false);
+  const [liveWorkspaceError,setLiveWorkspaceError]=useState<string|null>(null);
   const [liveSessionId,setLiveSessionId]=useState<string|null>(null);
   const liveMeetingTouchedRef = useRef(false);
   const liveMeetingActiveRef = useRef(liveMeetingActive);
@@ -2402,6 +2405,7 @@ export default function StratMeet({ teamId, userId, members, canEdit, isOwner, a
         assignedIglId={assignedIglId}
         canPresent={canEdit}
         onBoardAccessStateChange={handleStratMeetBoardAccessState}
+        onWorkspaceErrorChange={setLiveWorkspaceError}
         onEphemeralEventsChange={setEphemeralEvents}
         onRegisterEphemeralPublisher={registerEphemeralPublisher}
         onRegisterSharedFocusPublisher={registerSharedFocusPublisher}
@@ -2903,14 +2907,14 @@ export default function StratMeet({ teamId, userId, members, canEdit, isOwner, a
                 clearPointerTracking(event.pointerId);
               }}
             >
-              <img ref={imageRef} src={map.src} alt={map.name + " original full map"} draggable={false} onLoad={() => {
-                cancelPointerGestures();setMapImageReady(true);setStatus("");
+              <img key={map.id+"-"+mapImageRetryKey} ref={imageRef} src={map.src} alt={map.name + " original full map"} draggable={false} onLoad={() => {
+                cancelPointerGestures();setMapImageReady(true);setMapImageFailed(false);setStatus("");
                 const nextLimit=calculateMaxZoom();setMaxZoom(nextLimit);
                 const current=cameraStateRef.current,nextZoom=Math.min(current.zoom,nextLimit);
                 const nextOffset=current.zoom<=1.001?getCenteredMapOffset(nextZoom):clampOffset(current.offset.x,current.offset.y,nextZoom);
                 cameraStateRef.current={zoom:nextZoom,offset:nextOffset};
                 setZoom(nextZoom);setOffset(nextOffset);
-              }} onError={() => { setMapImageReady(false); setStatus("This map image could not be loaded. Saved annotations are being kept safely."); }}/>
+              }} onError={() => { setMapImageReady(false);setMapImageFailed(true);setStatus("This map image could not be loaded. Saved annotations are being kept safely."); }}/>
               {mapImageReady && hydratedMapKey === draftKey(teamId, userId, map.id) && <div className="strat-annotation-layer">
                 <svg aria-label="Tactical routes and zones" viewBox="0 0 1000 1000" preserveAspectRatio="none" style={{position:"absolute",inset:0,width:"100%",height:"100%",overflow:"visible",pointerEvents:"none"}}><defs><marker id="strat-route-arrow" markerWidth="8" markerHeight="8" refX="6" refY="3" orient="auto-start-reverse"><path d="M0,0 L0,6 L7,3 z" fill="#72d8ee"/></marker></defs>
                   {(tool==="route"||tool==="arrow")&&routeDraft.length>0&&<g className="strat-route-draft-preview" aria-label="Live route preview"><polyline points={routeDraft.map(point=>(point.x*1000)+","+(point.y*1000)).join(" ")} fill="none" stroke={objectColor} strokeWidth={Math.max(4,strokeWidth*2)} strokeDasharray={routeDash==="dashed"?"12 8":routeDash==="dotted"?"2 8":routeDash==="dash-dot"?"12 6 2 6":undefined} strokeLinecap="round" strokeLinejoin="round" markerEnd={tool==="arrow"||routeArrow?"url(#strat-route-arrow)":undefined} vectorEffect="non-scaling-stroke"/>{routeDraft.map((point,index)=><circle key={"draft-"+index} cx={point.x*1000} cy={point.y*1000} r="9" fill="#07111d" stroke={objectColor} strokeWidth="3" vectorEffect="non-scaling-stroke"/> )}</g>}
@@ -2989,7 +2993,7 @@ export default function StratMeet({ teamId, userId, members, canEdit, isOwner, a
               <button type="button" role="menuitem" onClick={()=>setContextMenu(null)}>Cancel</button>
             </div>}
           </div>
-          {(!mapImageReady || hydratedMapKey !== draftKey(teamId, userId, map.id)) && <p className="strat-map-loading" role="status">Loading {map.name} and its saved discussion…</p>}
+          {mapImageFailed ? <div className="strat-map-load-error" role="alert"><strong>Map image unavailable</strong><span>The map could not be loaded. Your saved discussion and annotations have not been cleared.</span><button type="button" onClick={()=>{setMapImageFailed(false);setMapImageReady(false);setMapImageRetryKey(value=>value+1);}}>Retry map</button></div> : !mapImageReady ? <p className="strat-map-loading" role="status">Loading {map.name}…</p> : hydratedMapKey !== draftKey(teamId, userId, map.id) ? <p className="strat-map-loading" role="status">{liveWorkspaceError ? "Saved discussion needs attention. See the meeting recovery notice above." : "Loading saved discussion…"}</p> : null}
           {status && <p className="strat-status" role="status">{status}</p>}
           {!canEditCanvas && <p className="strat-readonly-note">{liveMeetingActive ? "LIVE · VIEW ONLY — Ask the Owner or assigned IGL for Tool Access." : "Only the Team Owner or assigned IGL can edit this workspace."}</p>}
         </div>
