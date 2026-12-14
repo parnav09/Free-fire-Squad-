@@ -84,10 +84,10 @@ test("the master blueprint consistently names every Evolution phase", () => {
   assert.doesNotMatch(blueprint, /Phase [0-9]/);
 });
 
-test("team changes and sign-out clear prior-team Evolution records", () => {
+test("team changes and sign-out clear prior-team Evolution records using the active team and user scope", () => {
   assert.match(app, /setEvalHistory\(\[\]\)/);
   assert.match(app, /\[supabase,signedIn,team\?\.id,sessionUserId\]/);
-  assert.match(app, /\[supabase,signedIn,team\?\.id\]/);
+  assert.match(app, /if\(!supabase\|\|!signedIn\|\|!team\|\|!sessionUserId\)return/);
 });
 
 test("legacy Assignments data workflow is fully retired without deleting historical storage", () => {
