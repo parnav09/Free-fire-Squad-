@@ -287,6 +287,7 @@ export default function StratMeet({ teamId, userId, members, canEdit, isOwner, a
       setEntryActiveMeeting(null);
       return;
     }
+    setEntryActiveMeeting(null);
     let active = true;
     let requestInFlight = false;
     const refreshActiveMeeting = async () => {
@@ -1292,7 +1293,7 @@ export default function StratMeet({ teamId, userId, members, canEdit, isOwner, a
     setSelectedId(null);setSelectedIds([]);
     undoStackRef.current=[];redoStackRef.current=[];
   }, [endedBoard?.session.id,endedBoard?.session.map_id]);
-  const entryMeetingMap = entryActiveMeeting
+  const entryMeetingMap = entryActiveMeeting?.team_id === teamId
     ? STRAT_MEET_MAPS.find((item) => item.id === entryActiveMeeting.map_id) ?? null
     : null;
   const joinActiveMeetingFromEntry = () => {
