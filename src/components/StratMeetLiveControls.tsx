@@ -22,6 +22,7 @@ type Props = {
   assignedIglId: string | null;
   canPresent: boolean;
   onBoardAccessStateChange: (active: boolean, editor: boolean, mapMatches: boolean, sessionId:string|null) => void;
+  onWorkspaceErrorChange: (message:string|null)=>void;
   onEphemeralEventsChange: (events:StratMeetEphemeralEvent[])=>void;
   onRegisterEphemeralPublisher: (publish:(event:StratMeetEphemeralDraft)=>void)=>void;
   onRegisterSharedFocusPublisher:(publish:((region:{x:number;y:number;width:number;height:number})=>void)|null)=>void;
@@ -58,7 +59,7 @@ function describeWorkspaceFailure(error:unknown):string {
 }
 
 export default function StratMeetLiveControls(props: Props) {
-  const { teamId,userId,displayName,isOwner,assignedIglId,canPresent,onBoardAccessStateChange,onEphemeralEventsChange,onRegisterEphemeralPublisher,onRegisterSharedFocusPublisher,onRegisterAssetUploader,onRegisterHistoryActions,onRegisterClearBoard,getNormalizedViewport,onFollowFocus,onOpenMap,mapId,members,annotations,onAnnotationsChange,camera,onCameraChange,boardGestureActive,endedBoardDismissedId,onEndedBoardAvailable }=props;
+  const { teamId,userId,displayName,isOwner,assignedIglId,canPresent,onBoardAccessStateChange,onWorkspaceErrorChange,onEphemeralEventsChange,onRegisterEphemeralPublisher,onRegisterSharedFocusPublisher,onRegisterAssetUploader,onRegisterHistoryActions,onRegisterClearBoard,getNormalizedViewport,onFollowFocus,onOpenMap,mapId,members,annotations,onAnnotationsChange,camera,onCameraChange,boardGestureActive,endedBoardDismissedId,onEndedBoardAvailable }=props;
   const onAnnotationsChangeRef=useRef(onAnnotationsChange);
   const annotationsRef=useRef(annotations);annotationsRef.current=annotations;
   useEffect(()=>{onAnnotationsChangeRef.current=onAnnotationsChange;},[onAnnotationsChange]);
@@ -257,6 +258,7 @@ export default function StratMeetLiveControls(props: Props) {
     }
   },[session?.id,canEditBoard,recoveryStorageKey]);
   useEffect(()=>{onBoardAccessStateChange(!!session,canEditBoard,!!session&&session.map_id===mapId,session?.id??null);},[session?.id,session?.map_id,mapId,canEditBoard,onBoardAccessStateChange]);
+  useEffect(()=>{onWorkspaceErrorChange(workspaceLoadError);return()=>onWorkspaceErrorChange(null);},[workspaceLoadError,onWorkspaceErrorChange]);
   const canRequestPresenter=!!session && session.map_id===mapId && !isPresenter && !isController && members.some(member=>member.user_id===userId);
   const sendEphemeral=useCallback((draft:StratMeetEphemeralDraft)=>{
     const channel=channelRef.current;
