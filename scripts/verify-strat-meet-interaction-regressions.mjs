@@ -142,3 +142,11 @@ test("meeting refreshes durable board state immediately when a suspended app res
  assert.match(controls,/window\.addEventListener\("online",refreshAfterResume\)/);
  assert.match(controls,/document\.removeEventListener\("visibilitychange",refreshAfterResume\)/);
 });
+
+
+test("resume and online events queue a second refresh rather than dropping a reconnect signal",async()=>{
+ const controls=await read("../src/components/StratMeetLiveControls.tsx");
+ assert.match(controls,/let resumeRefreshInFlight=false,resumeRefreshQueued=false/);
+ assert.match(controls,/if\(resumeRefreshInFlight\)\{resumeRefreshQueued=true;return;\}/);
+ assert.match(controls,/if\(resumeRefreshQueued&&!disposed&&document\.visibilityState==="visible"\)/);
+});
