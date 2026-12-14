@@ -372,6 +372,7 @@ export default function StratMeetLiveControls(props: Props) {
     let cancelled=false,refreshing=false,firstRefresh=true;
     if(!supabase||!teamId){setSession(null);return;}
     const client=supabase;
+    const hasSeededActiveSession=!!initialSession&&initialSession.team_id===teamId;
     const refresh=async()=>{
       if(refreshing)return;refreshing=true;
       try{
@@ -405,10 +406,11 @@ export default function StratMeetLiveControls(props: Props) {
       }catch(e){if(!cancelled)setNotice(e instanceof Error?e.message:"Could not check the active or recently ended meeting.");}
       finally{refreshing=false;}
     };
-    void refresh();
+    // A session resolved on the entry screen can hydrate immediately; avoid a duplicate lookup.
+    if(!hasSeededActiveSession)void refresh();
     const timer=window.setInterval(()=>void refresh(),4000);
     return()=>{cancelled=true;window.clearInterval(timer);};
-  },[teamId,mapId,onOpenMap,isOwner,endedBoardDismissedId,onEndedBoardAvailable]);
+  },[teamId,mapId,onOpenMap,isOwner,endedBoardDismissedId,onEndedBoardAvailable,initialSession]);
 
   useEffect(()=>{
     if(!supabase||!session||session.map_id!==mapId){
