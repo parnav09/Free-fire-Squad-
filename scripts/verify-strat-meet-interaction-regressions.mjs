@@ -104,7 +104,7 @@ test("player, pin and marker labels collapse to icon-only tags and reveal briefl
  assert.match(component,/\["player","pin","marker"\]\.includes\(item\.kind\)\) setAnnotationLabelVisibleId\(item\.id\)/);
  assert.match(component,/annotationLabelVisibleId===item\.id&&<span className="strat-pin-caption">/);
  assert.match(component,/title=\{\["player","pin","marker"\]\.includes\(item\.kind\) \? undefined : item\.label\}/);
- assert.match(component,/setTimeout\(\s*\(\)\s*=>\s*setAnnotationLabelVisibleId\(null\),\s*1500\)/);
+ assert.match(component,/setTimeout\(\s*\(\)\s*=>\s*setAnnotationLabelVisibleId\(null\),\s*2200\)/);
  assert.match(styles,/\.strat-annotation-collapsible-label\{width:32px;height:32px/);
 });
 
@@ -117,7 +117,7 @@ test("joining from the LIVE entry card seeds the already-resolved session into w
  assert.match(controls,/const seedSession=initialSessionRef\.current/);
  assert.match(controls,/const useSeed=firstRefresh&&seedSession\?\.team_id===teamId&&seedSession\.status==="active"/);
  assert.match(controls,/const active=useSeed\?seedSession:await loadActiveStratMeet\(client,teamId\)/);
- assert.match(controls,/\},\[teamId,mapId,onOpenMap,isOwner,endedBoardDismissedId,onEndedBoardAvailable\]\);
+ assert.match(controls,/\},\[teamId,mapId,onOpenMap,isOwner,endedBoardDismissedId,onEndedBoardAvailable,initialSession\]\);
 });
 
 
