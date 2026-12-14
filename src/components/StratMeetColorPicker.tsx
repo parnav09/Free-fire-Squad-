@@ -39,7 +39,7 @@ export default function StratMeetColorPicker({label,value,onChange}:Props) {
       <div ref={squareRef} className="strat-color-saturation" role="slider" aria-label="Color saturation and brightness" aria-valuetext={hex} tabIndex={0}
         style={{background:"linear-gradient(to top,#000,transparent),linear-gradient(to right,#fff,hsl("+hue+" 100% 50%))"}}
         onPointerDown={event=>{event.currentTarget.setPointerCapture(event.pointerId);move(event);}} onPointerMove={event=>{if(event.buttons===1)move(event);}}
-        onKeyDown={event=>{const step=event.shiftKey?.1:.02;if(event.key==="ArrowLeft"){event.preventDefault();apply(Math.max(0,sat-step),brightness);}else if(event.key==="ArrowRight"){event.preventDefault();apply(Math.min(1,sat+step),brightness);}else if(event.key==="ArrowUp"){event.preventDefault();apply(sat,Math.min(1,brightness+step));}else if(event.key==="ArrowDown"){event.preventDefault();apply(sat,Math.max(0,brightness-step));}}}>
+        onKeyDown={event=>{const step=event.shiftKey ? 0.1 : 0.02;if(event.key==="ArrowLeft"){event.preventDefault();apply(Math.max(0,sat-step),brightness);}else if(event.key==="ArrowRight"){event.preventDefault();apply(Math.min(1,sat+step),brightness);}else if(event.key==="ArrowUp"){event.preventDefault();apply(sat,Math.min(1,brightness+step));}else if(event.key==="ArrowDown"){event.preventDefault();apply(sat,Math.max(0,brightness-step));}}}>
         <i style={{left:(sat*100)+"%",top:((1-brightness)*100)+"%",backgroundColor:hex}}/>
       </div>
       <label className="strat-color-hue-label">Hue <input aria-label="Hue" type="range" min="0" max="359" value={Math.round(hue)} onChange={event=>changeHue(Number(event.target.value))}/></label>
