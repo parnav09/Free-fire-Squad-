@@ -24,6 +24,7 @@ assert.match(app, /mobile-more-sheet[\s\S]*nav\.filter\(n=>!mainNav\.includes\(n
 assert.doesNotMatch(app, /CanonicalSessionsWorkspace|section===["']Sessions["']|section !== ["']Sessions["']/,
   "Unused Sessions workspace route and mount must be retired");
 assert.doesNotMatch(app, /desktopMore|MORE TOOLS|desktop-more-tools/,
+  "Desktop must not have a redundant More Tools control");
 assert.ok(app.includes('(["Strat Meet","My Evolution","Weekly Review","Player Trends"] as Section[])'),
   "Remaining workspaces must be directly visible in desktop sidebar");
 const mobileNavLine = app.split("\n").find(line => line.includes("const nav: Section[]"));
