@@ -1062,3 +1062,11 @@ button.strat-mode-card:hover { border-color: rgba(112,216,237,.62); transform: t
 .strat-pen-live-preview { fill:none; stroke-linecap:round; stroke-linejoin:round; pointer-events:none; }
 .strat-pen-live-preview-remote { opacity:.86; stroke-dasharray:1 0; }
 @media(prefers-reduced-motion:reduce) { .strat-map-card { will-change:auto; } }
+
+
+.strat-map-load-error{position:absolute;z-index:3;left:50%;top:50%;display:grid;justify-items:center;gap:8px;width:min( min(90%,380px));padding:15px 17px;border:1px solid rgba(205,126,143,.26);border-radius:13px;color:#e8c3cb;text-align:center;background:linear-gradient(145deg,rgba(65,31,43,.92),rgba(12,15,27,.94));box-shadow:0 14px 38px rgba(0,0,0,.28);transform:translate(-50%,-50%)}
+.strat-map-load-error strong{color:#e9c4cc;font-size:11px;font-weight:850}
+.strat-map-load-error span{max-width:42ch;color:#c5aab2;font-size:10px;line-height:1.55}
+.strat-map-load-error button{min-height:34px;padding:0 12px;border:1px solid rgba(213,139,155,.3);border-radius:8px;color:#e4bdc6;background:rgba(174,91,111,.12);font-size:10px;font-weight:850;cursor:pointer}
+.strat-map-load-error button:hover{border-color:rgba(213,139,155,.48);background:rgba(174,91,111,.2)}
+.strat-map-load-error button:focus-visible{outline:2px solid rgba(213,139,155,.75);outline-offset:2px}
