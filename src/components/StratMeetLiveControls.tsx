@@ -856,9 +856,10 @@ export default function StratMeetLiveControls(props: Props) {
     // delivering a terminal channel status. Refresh the durable board cursor as
     // soon as the app becomes visible again; the channel remains the authority
     // for the green Connected state and will finish its own resubscription.
-    let resumeRefreshInFlight=false;
+    let resumeRefreshInFlight=false,resumeRefreshQueued=false;
     const refreshAfterResume=()=>{
-      if(document.visibilityState!=="visible"||resumeRefreshInFlight||disposed)return;
+      if(document.visibilityState!=="visible"||disposed)return;
+      if(resumeRefreshInFlight){resumeRefreshQueued=true;return;}
       resumeRefreshInFlight=true;
       void sync().then(async()=>{
         if(!disposed&&connectionRef.current==="online"){
@@ -868,7 +869,13 @@ export default function StratMeetLiveControls(props: Props) {
         }
       }).catch(error=>{
         if(!disposed)setNotice(error instanceof Error?error.message:"The meeting is refreshing after app resume.");
-      }).finally(()=>{resumeRefreshInFlight=false;});
+      }).finally(()=>{
+        resumeRefreshInFlight=false;
+        if(resumeRefreshQueued&&!disposed&&document.visibilityState==="visible"){
+          resumeRefreshQueued=false;
+          refreshAfterResume();
+        }
+      });
     };
     document.addEventListener("visibilitychange",refreshAfterResume);
     window.addEventListener("online",refreshAfterResume);
