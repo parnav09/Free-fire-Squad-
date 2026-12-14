@@ -25,7 +25,7 @@ assert.doesNotMatch(app, /desktopMore|MORE TOOLS|desktop-more-tools/,
   "Desktop must not have a redundant More Tools control");
 assert.ok(app.includes('(["Strat Meet", "My Evolution", "Weekly Review", "Player Trends"] as Section[])'),
   "Remaining workspaces must be directly visible in desktop sidebar");
-const mobileNavLine = app.split("\\n").find(line => line.includes("const nav: Section[]"));
+const mobileNavLine = app.split("\n").find(line => line.includes("const nav: Section[]"));
 assert.ok(mobileNavLine, "Mobile More navigation list must exist");
 for (const removed of ["Sessions", "Rubric Studio", "Analytics", "Training Legacy"]) {
   assert.doesNotMatch(mobileNavLine, new RegExp('"' + removed + '"'),
