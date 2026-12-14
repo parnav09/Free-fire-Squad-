@@ -1004,9 +1004,10 @@ test("desktop toolbox keeps core tools focused and exposes secondary tools throu
  assert.ok(css.includes(".strat-workspace-layout>.strat-desktop-more-panel{z-index:60;pointer-events:auto"));
 });
 
-test("active meeting controller identity follows the server session IGL assignment",async()=>{
+test("active meeting controller identity follows the current team-settings IGL assignment",async()=>{
  const live=await read("../src/components/StratMeetLiveControls.tsx");
- assert.ok(live.includes("const isController=isOwner||userId===session?.assigned_igl_id||userId===assignedIglId"));
+ assert.ok(live.includes("const isController=isOwner||userId===assignedIglId"));
+ assert.ok(!live.includes("session?.assigned_igl_id"),"A stale session IGL snapshot must never preserve controller authority after reassignment.");
 });
 
 test("IGL board permission and controller roster RPCs share the active team-setting fallback",async()=>{
