@@ -223,7 +223,10 @@ export default function App() {
   const characterSelectOptions=(characterCatalogue as Array<{id:string;name:string;skill:string;type:string}>).map(character=><option key={character.id} value={character.id}>{character.name} · {character.skill} ({character.type})</option>);
 
   const [characterLoadoutMessage,setCharacterLoadoutMessage]=useState("");
-  const [playerOverviewPicker,setPlayerOverviewPicker]=useState<number|null>(null);\n  const [playerOverviewPickerQuery,setPlayerOverviewPickerQuery]=useState("");\n  const [playerOverviewPickerFilter,setPlayerOverviewPickerFilter]=useState<"all"|"active"|"passive">("all");\n  const [playerOverviewPendingCharacter,setPlayerOverviewPendingCharacter]=useState<string|null>(null);
+  const [playerOverviewPicker,setPlayerOverviewPicker]=useState<number|null>(null);
+  const [playerOverviewPickerQuery,setPlayerOverviewPickerQuery]=useState("");
+  const [playerOverviewPickerFilter,setPlayerOverviewPickerFilter]=useState<"all"|"active"|"passive">("all");
+  const [playerOverviewPendingCharacter,setPlayerOverviewPendingCharacter]=useState<string|null>(null);
   const [playerOverviewProfile,setPlayerOverviewProfile]=useState<string|null>(null);
   const [playerOverviewUpcoming,setPlayerOverviewUpcoming]=useState<"pet"|"loadout"|null>(null);
 
