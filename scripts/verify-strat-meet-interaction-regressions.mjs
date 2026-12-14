@@ -113,4 +113,5 @@ test("joining from the LIVE entry card seeds the already-resolved session into w
  assert.match(controls,/const seedSession=initialSessionRef\.current/);
  assert.match(controls,/const useSeed=firstRefresh&&seedSession\?\.team_id===teamId&&seedSession\.status==="active"/);
  assert.match(controls,/const active=useSeed\?seedSession:await loadActiveStratMeet\(client,teamId\)/);
+ assert.match(controls,/\},\[teamId,mapId,onOpenMap,isOwner,endedBoardDismissedId,onEndedBoardAvailable\]\);
 });
