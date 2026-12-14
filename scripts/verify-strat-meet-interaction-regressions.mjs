@@ -52,3 +52,25 @@ test("map cards retain a visible hover lift and selection mode uses a plain Free
  assert.match(css,/@media \(hover:hover\) \{[\s\S]*?\.strat-map-card:hover \{ transform:translateY\(-4px\) scale\(1\.008\)/);
  assert.match(ui,/<option value="lasso">Freehand<\/option>/);
 });
+
+
+test("meeting hydration failures show a calm retryable error and never leave an endless loading state",async()=>{
+ const controls=await read("../src/components/StratMeetLiveControls.tsx");
+ const css=await read("../src/components/StratMeetLiveControls.css");
+ assert.match(controls,/setWorkspaceLoadError\(describeWorkspaceFailure\(error\)\)/);
+ assert.match(controls,/hydrationTimeout=window\.setTimeout/);
+ assert.match(controls,/workspaceRetryToken\]\)/);
+ assert.match(controls,/className="strat-live-error" role="alert"/);
+ assert.match(controls,/onClick=\{retryWorkspaceHydration\}/);
+ assert.match(css,/\.strat-live-error\{[\s\S]*?rgba\(205,126,143/);
+ assert.match(css,/\.strat-live-error-copy span\{color:#c5aab2/);
+});
+
+test("map image failures are distinct from saved-board hydration and can be retried without clearing annotations",async()=>{
+ const ui=await read("../src/components/StratMeet.tsx");
+ const css=await read("../src/components/StratMeet.css");
+ assert.match(ui,/mapImageFailed \? <div className="strat-map-load-error" role="alert"/);
+ assert.match(ui,/setMapImageRetryKey\(value=>value\+1\)/);
+ assert.match(ui,/Saved discussion needs attention/);
+ assert.match(css,/\.strat-map-load-error\{[\s\S]*?rgba\(205,126,143/);
+});
