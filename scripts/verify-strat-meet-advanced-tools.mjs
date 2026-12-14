@@ -5,9 +5,9 @@ const read=(path)=>readFile(new URL(path,import.meta.url),"utf8");
 
 test("Strat Meet exposes the expanded tactical tool families in its existing workstation",async()=>{
  const ui=await read("../src/components/StratMeet.tsx");
- for(const tool of ["route","draw","shape","zone"]) assert.ok(ui.includes(`setTool("${tool}")`),`Missing direct tool control ${tool}`);
- const moreTools=ui.match(/\(\["highlighter","brush","arrow","marker","image","eraser"\] as Tool\[\]\)/);
- assert.ok(moreTools,"Missing the expected secondary tools in the More panel");
+ for(const tool of ["route","draw"]) assert.ok(ui.includes(`setTool("${tool}")`),`Missing core tool control ${tool}`);
+ const moreTools=ui.match(/\(\["pan","text","shape","zone","highlighter","brush","arrow","marker","image","eraser"\] as Tool\[\]\)/);
+ assert.ok(moreTools,"Missing secondary tools in the More panel");
  assert.match(ui,/setTool\(item\);setMoreToolsOpen\(false\)/,"More-panel tools must activate through the shared dynamic handler");
  for(const kind of ["route","draw","shape","zone","marker"]) assert.ok(ui.includes('kind: "' + kind + '"' ) || ui.includes('kind:"' + kind + '"' ) || ui.includes('kind==="' + kind + '"' ), "Missing object kind " + kind);
  assert.match(ui,/Tactical routes and zones/);
@@ -426,6 +426,18 @@ test("shared Clear is Owner-only, generation-checked and queues exact scoped ass
  const retry=await read("../supabase/migrations/20261213050000_strat_meet_cleanup_retry_history.sql");
  const worker=await read("../supabase/functions/strat-meet-storage-cleanup/index.ts");
  assert.match(ui,/liveMeetingActive\?"Clear Board"/);
+  assert.match(ui,/current=>current\.filter\(item=>!isStratMeetBoardObject\(item\)\)/,"Clear must remove every visible board object, including locked and hidden-layer items.");
+  assert.doesNotMatch(ui,/current\.filter\(\(item\) => item\.locked\)/,"Clear must not preserve locked tactical objects.");
+  assert.match(ui,/setZoom\(1\);setOffset\(\{x:0,y:0\}\)/,"Clear returns the view to the original fitted map.");
+  assert.match(ui,/tool==="select"&&selected && <div className="strat-selected-editor">/,"Object inspector is visible only while Select is active.");
+  assert.match(ui,/annotations\.some\(isStratMeetBoardObject\)&&legendItems\.some\(item=>item\.visible\)/,"An empty map must not leave the tactical legend overlay behind.");
+  assert.match(ui,/tool==="draw"\?"Pen"/,"The draw tool is presented as Pen in its settings panel.");
+  assert.doesNotMatch(ui,/type="color"/,"Tool color controls must use the consistent custom picker.");
+  const picker=await read("../src/components/StratMeetColorPicker.tsx");
+  assert.match(picker,/hsvToHex/);
+  assert.match(picker,/Color saturation and brightness/);
+  assert.match(picker,/HEX color code/);
+  assert.match(picker,/setPointerCapture/);
  assert.match(live,/Only the Team Owner can manage the shared-board export and clear lifecycle/);
  assert.match(live,/const clearSharedBoard=useCallback/);
  assert.match(client,/strat_meet_clear_board/);
@@ -966,4 +978,42 @@ test("copy and paste controls expose the same canonical clipboard engine to desk
  assert.match(engine,/export function copyTacticalObjects/);
  assert.match(engine,/export function pasteTacticalObjects/);
  assert.match(ui,/className="strat-mobile-selection-sheet"/);
+});
+
+
+test("live route drafts render immediately before the route is saved",async()=>{
+ const ui=await read("../src/components/StratMeet.tsx");
+  assert.ok(ui.includes('(tool==="route"||tool==="arrow")&&routeDraft.length>0&&<g className="strat-route-draft-preview"'));
+  assert.ok(ui.includes('event_type:"route-preview"'));
+  assert.ok(ui.includes('event.event_type==="route-preview"&&!!event.object_id&&!!event.points?.length'));
+  assert.ok(ui.includes('className="strat-live-route-preview"'));
+  assert.ok(ui.includes('publishRouteDraftPreview(updated)'));
+  assert.ok(ui.includes('clearRouteDraftPreview();'));
+ assert.ok(ui.includes("routeDraft.map(point=>(point.x*1000)"));
+ assert.ok(ui.includes('className="strat-route-draft-preview"'));
+});
+
+test("desktop toolbox keeps core tools focused and exposes secondary tools through a reachable More panel",async()=>{
+ const ui=await read("../src/components/StratMeet.tsx");
+ const css=await read("../src/components/StratMeet.css");
+ assert.ok(ui.includes('className="strat-desktop-more-panel"'));
+ assert.ok(ui.includes('["pan","text","shape","zone","highlighter","brush","arrow","marker","image","eraser"] as Tool[]'));
+ assert.ok(css.includes(".strat-workspace-layout { position:relative; isolation:isolate;"));
+ assert.ok(css.includes(".strat-workspace-layout>.strat-tool-rail{position:relative;z-index:50"));
+ assert.ok(css.includes(".strat-workspace-layout>.strat-desktop-more-panel{z-index:60;pointer-events:auto"));
+});
+
+test("active meeting controller identity follows the server session IGL assignment",async()=>{
+ const live=await read("../src/components/StratMeetLiveControls.tsx");
+ assert.ok(live.includes("const isController=isOwner||userId===session?.assigned_igl_id||userId===assignedIglId"));
+});
+
+test("IGL board permission and controller roster RPCs share the active team-setting fallback",async()=>{
+ const migration=await read("../supabase/migrations/20261214010000_strat_meet_igl_board_access_fallback.sql");
+ assert.ok(migration.includes("create or replace function public.strat_meet_can_edit_board"));
+ assert.ok(migration.includes("create or replace function public.strat_meet_list_tool_access"));
+ assert.ok(migration.includes("create or replace function public.strat_meet_set_tool_access"));
+ assert.ok(migration.includes("setting_key='igl_user_id'"));
+ assert.ok(migration.includes("tm.status='active'"));
+ assert.ok(migration.includes("p_user_id::text"));
 });

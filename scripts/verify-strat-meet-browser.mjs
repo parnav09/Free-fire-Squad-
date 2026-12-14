@@ -703,7 +703,11 @@ try {
     const node=document.querySelector(".strat-annotation-pin");if(!node)return false;
     const rect=node.getBoundingClientRect();return Math.abs(rect.x-x)>18||Math.abs(rect.y-y)>12;
   },{x:beforeToolCancel.x,y:beforeToolCancel.y});
-  await desktop.locator('.strat-tool-rail button[title="Add text"]').evaluate(node=>node.click());
+  await desktop.locator('.strat-tool-rail button[title="More tools"]').evaluate(node=>node.click());
+  const textToolInMore=desktop.locator(".strat-desktop-more-panel button").filter({hasText:"Text label"});
+  await textToolInMore.waitFor({state:"visible"});
+  await textToolInMore.evaluate(node=>node.click());
+  await desktop.waitForSelector("#strat-text");
   await desktop.waitForFunction(({x,y})=>{
     const node=document.querySelector(".strat-annotation-pin");if(!node)return false;
     const rect=node.getBoundingClientRect();return Math.abs(rect.x-x)<1.5&&Math.abs(rect.y-y)<1.5;
@@ -753,9 +757,11 @@ try {
   const playerAfterCenter=playerAfterSize?{x:playerAfterSize.x+playerAfterSize.width/2,y:playerAfterSize.y+playerAfterSize.height/2}:null;
   assert.ok(playerBeforeCenter&&playerAfterCenter&&scaleFromStyle(playerAfterStyle)>scaleFromStyle(playerBeforeStyle)&&Math.hypot(playerAfterCenter.x-playerBeforeCenter.x,playerAfterCenter.y-playerBeforeCenter.y)<2, "Player marker scale must increase while its visual center remains fixed. "+JSON.stringify({before:playerBeforeSize,after:playerAfterSize,beforeStyle:playerBeforeStyle,afterStyle:playerAfterStyle,input:await playerSize.inputValue(),diagnostics:playerSizeDiagnostics}));
 
-  const addTextTool=desktop.locator('.strat-tool-rail button[title="Add text"]');
+  // Secondary tools are intentionally grouped under the desktop More menu.
+  await desktop.locator('.strat-tool-rail button[title="More tools"]').click();
+  const addTextTool=desktop.locator('.strat-desktop-more-panel button').filter({hasText:"Text label"});
   await addTextTool.click();
-  await desktop.waitForFunction(()=>document.querySelector('.strat-tool-rail button[title="Add text"]')?.classList.contains("active"));
+  await desktop.waitForFunction(()=>document.querySelector("#strat-text")!==null);
   const textInput=desktop.locator("#strat-text");
   await textInput.fill("North Hold\nFallback Route");
   await desktop.waitForFunction(()=>document.querySelector("#strat-text")?.value==="North Hold\nFallback Route");
@@ -1008,6 +1014,7 @@ try {
 
   // Point-like pins now participate in the shared transform system. Verify
   // both visible handles and real rendered resize/rotation behavior.
+  await desktop.locator('.strat-tool-rail button[title="Select and move"]').click();
   await desktop.getByLabel("Multi-select").uncheck();
   const pinsBeforeTransform=await desktop.locator(".strat-annotation-pin").count();
   await desktop.locator('.strat-tool-rail button[title="Add pin"]').click();
@@ -1054,9 +1061,11 @@ try {
   // A transformable text object exposes real resize/rotation handles.
   // Use a single pointer sequence so this acceptance focuses on transform input,
   // not the separate two-point shape-construction workflow.
-  const transformAddTextTool=desktop.locator('.strat-tool-rail button[title="Add text"]');
+  await desktop.locator('.strat-tool-rail button[title="More tools"]').click();
+  const transformAddTextTool=desktop.locator(".strat-desktop-more-panel button").filter({hasText:"Text label"});
+  await transformAddTextTool.waitFor({state:"visible"});
   await transformAddTextTool.click();
-  await desktop.waitForFunction(()=>document.querySelector('.strat-tool-rail button[title="Add text"]')?.classList.contains("active"));
+  await desktop.waitForFunction(()=>document.querySelector("#strat-text")!==null);
   await desktop.locator("#strat-text").fill("Resize acceptance object");
   const freeTextPoint=await desktop.evaluate(()=>{
     const stage=Array.from(document.querySelectorAll(".strat-map-viewport .strat-map-stage")).find(node=>node.getClientRects().length>0);
@@ -1202,7 +1211,8 @@ try {
   await readOnlyPage.mouse.click(readOnlyStage.x + readOnlyStage.width / 2, readOnlyStage.y + readOnlyStage.height / 2);
   assert.equal(await readOnlyPage.locator(".strat-annotation").count(), 0, "Read-only members must not add annotations.");
   // Read-only members cannot create annotations, but can explicitly switch to Pan mode.
-  await readOnlyPage.locator('.strat-tool-rail button[title="Pan map"]').click();
+  await readOnlyPage.locator('.strat-tool-rail button[title="More tools"]').click();
+  await readOnlyPage.locator(".strat-desktop-more-panel button").filter({hasText:"Pan map"}).click();
   await readOnlyPage.locator('[aria-label="Zoom in"]').click();
   assert.match(await readOnlyPage.locator(".strat-map-stage").getAttribute("style"), /scale\(1\.2\)/, "Read-only members must be able to zoom before panning.");
   const panStage = await readOnlyPage.locator(".strat-map-stage").boundingBox();
