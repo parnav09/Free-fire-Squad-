@@ -991,23 +991,33 @@
     "id": "a124",
     "name": "A124",
     "image": "https://cdn.wildflamestudio.com/common/web_event/official2.ff.garena.all/img/20228/ab1469c59a10c4669482e1ab625357dd.png",
-    "skill": "Thrill of Battle (Active)",
+    "skill": "Thrill of Battle",
     "type": "Active",
     "badge": "Official-source profile",
-    "lastChanged": "OB42 (Oct 2023)",
-    "introEn": "Electromagnetic wave that blocks enemy skills, deals damage and interrupts interactions.",
-    "introHi": "A124 ek Electromagnetic Wave release karti hai, jo Enemy ki Skills block karti hai, Damage deti hai aur unki ongoing kisi cheez ko use karne ka action rok deti hai.",
+    "lastChanged": "OB56 (8 Dec 2026)",
+    "introEn": "Active skill that fires a rectangular energy field through cover, blocking enemy skills and revealing their positions.",
+    "introHi": "Active skill that fires a rectangular energy field through cover, blocking enemy skills and revealing their positions.",
     "currentEn": [
-      "Unleashes an 8m electromagnetic wave. Enemies inside cannot activate skills, take 25 DMG, and have their interaction countdowns (such as reviving) interrupted."
+      "Fires an electromagnetic wave with a 30m range as a rectangular field toward the crosshair. It passes through cover, including walls and Gloo Walls. Enemies hit take 25 DMG and cannot use skills for 10 seconds. The wave also briefly reveals their position and interrupts their interaction countdowns."
     ],
     "currentHi": [
-      "8m ki Electromagnetic Wave chhodta hai. iske andar maujood Enemy apni Skills activate nahi kara paaenge, unhen 25 DMG milta hai aur unki interactions ka countdown (jaise revive karna) ruka jata hai."
+      "Fires an electromagnetic wave with a 30m range as a rectangular field toward the crosshair. It passes through cover, including walls and Gloo Walls. Enemies hit take 25 DMG and cannot use skills for 10 seconds. The wave also briefly reveals their position and interrupts their interaction countdowns."
     ],
     "rows": [
       {
-        "en": "Wave size",
-        "hi": "Wave ka Size",
-        "value": "8m"
+        "en": "Field shape",
+        "hi": "Field shape",
+        "value": "Rectangular, toward the crosshair"
+      },
+      {
+        "en": "Range",
+        "hi": "Range",
+        "value": "30m"
+      },
+      {
+        "en": "Passes through",
+        "hi": "Passes through",
+        "value": "Walls and Gloo Walls"
       },
       {
         "en": "Damage",
@@ -1016,51 +1026,62 @@
       },
       {
         "en": "Enemy skills",
-        "hi": "Enemy ki Skills",
-        "value": "Activation disabled"
+        "hi": "Enemy skills",
+        "value": "Disabled for 10 seconds"
+      },
+      {
+        "en": "Hit enemies",
+        "hi": "Hit enemies",
+        "value": "Position revealed briefly"
       },
       {
         "en": "Enemy interactions",
-        "hi": "Enemy ki Interactions",
+        "hi": "Enemy interactions",
         "value": "Countdown interrupted"
-      },
-      {
-        "en": "Duration",
-        "hi": "Duration",
-        "value": "20 seconds"
       },
       {
         "en": "Cooldown",
         "hi": "Cooldown",
-        "value": "75 seconds"
+        "value": "60 seconds"
       }
     ],
     "notesEn": [
-      "Skill can be cancelled while aiming. Joseph is immune to A124's interference."
+      "Reworked in OB56 as an anti-cover tool: A124 can see hit enemies through barriers and use that moment to attack."
     ],
     "notesHi": [
-      "Aim karte samay Skill cancel ki ja sakti hai. Joseph, A124 ke interference se immune hai."
+      "Reworked in OB56 as an anti-cover tool: A124 can see hit enemies through barriers and use that moment to attack."
     ],
     "historyEn": [
+      "OB27 (Apr 2021): Old EP-to-HP version buffed (no longer exists).",
       "OB33 (23 Mar 2022): Reworked into an 8m wave that disables enemy skills.",
-      "OB42 (Oct 2023): Added 25 DMG, duration 30s to 20s, cooldown 75s to 50s, cancel while aiming."
+      "OB42 (Oct 2023): Added 25 DMG, duration 30s to 20s, cooldown 75s to 50s.",
+      "OB56 (8 Dec 2026): Reworked: rectangular 30m field aimed at the crosshair that passes through walls and Gloo Walls; skills disabled for 10s; hit enemies revealed; cooldown 60s."
     ],
     "historyHi": [
-      "OB33 (23 Mar 2022): Skill ko badalakara 8m ki Wave banaayaa gayaa, jo Enemy ki Skills disable karti hai.",
-      "OB42 (Oct 2023): 25 DMG jodaa gayaa; time 30s se ghata kar 20s aur Cooldown 75s se ghata kar 50s kiya gayaa; Aim karte samay Skill cancel karne ka option jodaa gayaa."
+      "OB27 (Apr 2021): Old EP-to-HP version buffed (no longer exists).",
+      "OB33 (23 Mar 2022): Reworked into an 8m wave that disables enemy skills.",
+      "OB42 (Oct 2023): Added 25 DMG, duration 30s to 20s, cooldown 75s to 50s.",
+      "OB56 (8 Dec 2026): Reworked: rectangular 30m field aimed at the crosshair that passes through walls and Gloo Walls; skills disabled for 10s; hit enemies revealed; cooldown 60s."
     ],
     "source": [
       {
-        "label": "Garena – OB42",
+        "label": "OB56",
+        "url": "https://ff.garena.com/id/article/1756/"
+      },
+      {
+        "label": "OB42",
         "url": "https://ff.garena.com/en/article/1266/"
       },
       {
-        "label": "Garena – OB33",
+        "label": "OB33",
         "url": "https://ff.garena.com/en/article/674/"
       }
     ],
-    "status": "OB55 values reconciled · 14 Nov 2026",
-    "artworkMode": "cutout"
+    "status": "OB56 values reconciled · 15 Dec 2026",
+    "artworkMode": "cutout",
+    "abilityDisplayOnce": true,
+    "subtitle": "OB56 values reconciled · 15 Dec 2026",
+    "subtitleHi": "OB56 values reconciled · 15 Dec 2026"
   },
   {
     "id": "andrew",
