@@ -1127,3 +1127,12 @@ button.strat-mode-card:hover { border-color: rgba(112,216,237,.62); transform: t
 .strat-annotation-collapsible-label.is-label-visible .strat-pin-caption{display:block;max-width:112px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
 .strat-desktop-more-panel.is-open{display:grid!important;visibility:visible;opacity:1;pointer-events:auto;}
 @media(max-width:760px){.strat-desktop-more-panel.is-open{display:none!important;}}
+
+/* Keep the More flyout above the map, rail and properties panel on desktop. */
+@media (min-width:761px) {
+ .strat-workspace-layout{position:relative;isolation:isolate;overflow:visible;}
+ .strat-workspace-layout>.strat-desktop-more-panel{z-index:120;pointer-events:auto;visibility:visible;}
+ .strat-tool-rail{position:relative;z-index:121;}
+ .strat-desktop-more-panel.is-open{display:grid!important;opacity:1;visibility:visible;pointer-events:auto;}
+ .strat-desktop-more-panel.is-open button{pointer-events:auto;}
+}
