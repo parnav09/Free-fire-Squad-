@@ -2213,6 +2213,7 @@ export default function StratMeet({ teamId, userId, members, canEdit, isOwner, a
     if(liveMeetingActive&&(!isOwner||!clearSharedBoardRef.current)){setStatus("Only the Team Owner can clear the shared board.");return;}
     clearBusyRef.current=true;setClearBusy(true);
     try{
+      if(imageUploadControllerRef.current||imageUploadRetryRef.current)cancelImageUpload();
       if(liveMeetingActive){
         if(pendingExport)try{await clearSharedBoardRef.current?.({type:"cancel-export",exportId:pendingExport.id});}catch{}
         await clearSharedBoardRef.current!({type:"clear-without-export"});
