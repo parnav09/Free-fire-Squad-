@@ -39,17 +39,20 @@ test("desktop More panel opens beside the tool rail and the color picker exposes
  const ui=await read("../src/components/StratMeet.tsx");
  const css=await read("../src/components/StratMeet.css");
  const picker=await read("../src/components/StratMeetColorPicker.tsx");
- assert.match(ui,/className="strat-desktop-more-panel"/);
- assert.match(css,/\.strat-desktop-more-panel\{display:grid;left:78px;right:auto;top:8px;\}/);
+ assert.match(ui,/className="strat-desktop-more-panel is-open"/);
+ assert.match(ui,/aria-controls="strat-desktop-more-panel"/);
+ assert.match(css,/\.strat-desktop-more-panel \{[\s\S]*?position:absolute;z-index:60/);
+ assert.match(css,/@media \(min-width:761px\)[\s\S]*?\.strat-desktop-more-panel\.is-open\{display:grid!important/);
  assert.match(picker,/PRESET_COLORS=\[/);
  assert.match(picker,/strat-color-palette/);
  assert.match(css,/\.strat-color-palette \{ display:grid/);
 });
 
-test("map cards retain a visible hover lift and selection mode uses a plain Freehand label",async()=>{
+test("map cards retain a visible desktop hover lift and selection mode uses a plain Freehand label",async()=>{
  const ui=await read("../src/components/StratMeet.tsx");
  const css=await read("../src/components/StratMeet.css");
- assert.match(css,/@media \(hover:hover\) \{[\s\S]*?\.strat-map-card:hover \{ transform:translateY\(-4px\) scale\(1\.008\)/);
+ assert.match(css,/@media \(hover:hover\) and \(pointer:fine\) \{[\s\S]*?\.strat-map-card:hover \{ transform:translateY\(-3px\) scale\(1\.006\)/);
+ assert.match(css,/\.strat-map-card:hover \{ transform:translateY\(-8px\) scale\(1\.014\)/);
  assert.match(ui,/<option value="lasso">Freehand<\/option>/);
 });
 
