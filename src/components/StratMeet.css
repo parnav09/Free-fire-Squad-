@@ -1045,3 +1045,23 @@ button.strat-mode-card:hover { border-color: rgba(112,216,237,.62); transform: t
 .strat-color-code-row input{width:100%;min-width:0;min-height:36px;padding:7px 9px;border:1px solid rgba(135,160,200,.25);border-radius:8px;color:#edf4ff;background:#101d31;font:700 12px/1.2 ui-monospace,monospace;letter-spacing:.06em}
 .strat-color-done{min-height:34px;border:1px solid rgba(114,216,238,.28);border-radius:8px;color:#c7f7ff;background:rgba(114,216,238,.1);font-size:10px;font-weight:850}
 .strat-mobile-selection-sheet{z-index:2147483643}
+
+
+/* Interaction fixes: keep hover lift visible and anchor the desktop More panel beside its rail. */
+@media (hover:hover) {
+  .strat-map-card { position:relative; z-index:0; will-change:transform; }
+  .strat-map-card:hover { transform:translateY(-4px) scale(1.008); z-index:5; border-color:rgba(112,216,237,.7); box-shadow:0 20px 38px rgba(0,0,0,.3),0 0 26px rgba(112,216,237,.11); }
+}
+@media (min-width:1201px) {
+  .strat-workspace-layout>.strat-desktop-more-panel { left:78px; right:auto; top:8px; }
+}
+.strat-route-draft-actions { display:flex; gap:8px; width:100%; margin-top:5px; }
+.strat-route-draft-actions button { flex:1 1 0; min-height:40px; padding:8px 10px; border:1px solid rgba(135,160,200,.28); border-radius:9px; color:#dceaf6; background:#142238; font-size:11px; font-weight:850; cursor:pointer; opacity:1; }
+.strat-route-draft-actions .strat-route-finish { border-color:rgba(112,216,237,.62); color:#06151d; background:linear-gradient(135deg,#a9eff8,#70d8ed); box-shadow:0 5px 16px rgba(72,190,215,.16); }
+.strat-route-draft-actions .strat-route-cancel { border-color:rgba(255,137,153,.4); color:#ffdce1; background:rgba(255,137,153,.1); }
+.strat-color-palette { display:grid; grid-template-columns:repeat(10,minmax(0,1fr)); gap:5px; }
+.strat-color-palette button { width:100%; aspect-ratio:1; min-width:0; min-height:0; padding:0; border:1px solid rgba(255,255,255,.32); border-radius:6px; box-shadow:inset 0 0 0 1px rgba(0,0,0,.12); cursor:pointer; }
+.strat-color-palette button[aria-pressed="true"] { outline:2px solid #fff; outline-offset:2px; }
+.strat-pen-live-preview { fill:none; stroke-linecap:round; stroke-linejoin:round; pointer-events:none; }
+.strat-pen-live-preview-remote { opacity:.86; stroke-dasharray:1 0; }
+@media(prefers-reduced-motion:reduce) { .strat-map-card { will-change:auto; } }
