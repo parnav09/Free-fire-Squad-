@@ -368,13 +368,18 @@ export default function StratMeetLiveControls(props: Props) {
   },[session,isController,userId,mapId]);
 
   useEffect(()=>{
-    let cancelled=false,refreshing=false;
+    let cancelled=false,refreshing=false,firstRefresh=true;
     if(!supabase||!teamId){setSession(null);return;}
     const client=supabase;
     const refresh=async()=>{
       if(refreshing)return;refreshing=true;
       try{
-        const active=await loadActiveStratMeet(client,teamId);
+        // The entry screen already resolved the active meeting. Use that session for
+        // the first workspace handoff instead of serially querying the same row again;
+        // subsequent polls still refresh server authority and presenter changes.
+        const useSeed=firstRefresh&&initialSession?.team_id===teamId&&initialSession.status==="active";
+        firstRefresh=false;
+        const active=useSeed?initialSession:await loadActiveStratMeet(client,teamId);
         if(cancelled)return;
         if(active){
           lastEndedBoardIdRef.current="";
@@ -401,7 +406,7 @@ export default function StratMeetLiveControls(props: Props) {
     void refresh();
     const timer=window.setInterval(()=>void refresh(),4000);
     return()=>{cancelled=true;window.clearInterval(timer);};
-  },[teamId,mapId,onOpenMap,isOwner,endedBoardDismissedId,onEndedBoardAvailable]);
+  },[teamId,mapId,onOpenMap,isOwner,endedBoardDismissedId,onEndedBoardAvailable,initialSession]);
 
   useEffect(()=>{
     if(!supabase||!session||session.map_id!==mapId){
