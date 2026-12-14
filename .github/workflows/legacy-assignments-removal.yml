@@ -1,0 +1,39 @@
+name: Legacy Assignments Removal — Focused Verification
+
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - 'src/App.tsx'
+      - 'src/styles.css'
+      - 'src/components/PlayerWeeklyInsights.tsx'
+      - 'src/components/PlayerWeeklyInsights.css'
+      - 'scripts/verify-legacy-assignments-removal.mjs'
+      - 'scripts/verify-strat-meet-phase-one.mjs'
+      - '.github/workflows/legacy-assignments-removal.yml'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: legacy-assignments-removal-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  focused-legacy-assignments-removal:
+    if: github.head_ref == 'remove/legacy-assignments-and-mobile-nav'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22.12.0
+      - name: Install project dependencies
+        run: npm install --no-package-lock --include=dev --no-audit --no-fund
+      - name: Verify legacy Assignments removal and More navigation
+        run: node --test scripts/verify-legacy-assignments-removal.mjs
+      - name: TypeScript check
+        run: npm run typecheck
+      - name: Production Vite bundle
+        run: npx vite build

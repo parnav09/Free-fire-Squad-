@@ -41,15 +41,14 @@ test("legacy Weekly Review and Player Trends are read-only and missing scores ar
   assert.match(insights, /return values\.reduce<number>/);
   assert.doesNotMatch(insights, /if\(e\.total!==null&&Number\.isFinite\(e\.total\)\)return e\.total/);
   assert.match(insights, /const playerAverages=active\.map\(m=>avg\(m\.user_id\)\)\.filter/);
-  assert.match(insights, /Existing assignments preserved/);
-  assert.match(insights, /NO NEW BATCHES/);
+  assert.doesNotMatch(insights, /assignment|Assignment/);
+  assert.match(insights, /Evaluation-only team snapshot/);
   assert.match(insights, /Evolution Phase Seven/);
   assert.match(insights, /Evolution Phase Eight/);
   assert.doesNotMatch(insights, /onGenerate|Generate weekly batch/);
   assert.doesNotMatch(app, /const createAssignment=/);
-  assert.match(app, /Legacy creation paused/);
-  assert.match(app, /const updateAssignment=/);
-  assert.match(app, /<PlayerWeeklyInsights members=\{teamMembers\} assignments=\{assignmentRows\} evaluations=\{evalHistory\}\/\>/);
+  assert.doesNotMatch(app, /player_drill_assignments|loadAssignments|updateAssignment|assignmentRows|assignmentScopeRef/);
+  assert.match(app, /<PlayerWeeklyInsights members=\{teamMembers\} evaluations=\{evalHistory\}\/\>/);
 });
 
 test("legacy training rubric requires explicit ratings before save", () => {
@@ -87,15 +86,11 @@ test("the master blueprint consistently names every Evolution phase", () => {
 
 test("team changes and sign-out clear prior-team Evolution records", () => {
   assert.match(app, /setEvalHistory\(\[\]\)/);
-  assert.match(app, /setAssignmentRows\(\[\]\)/);
-  assert.match(app, /assignmentScopeRef\.current!==team\.id/);
   assert.match(app, /\[supabase,signedIn,team\?\.id,sessionUserId\]/);
   assert.match(app, /\[supabase,signedIn,team\?\.id\]/);
 });
 
-test("legacy assignment updates stay inside the selected team and respect the current actor", () => {
-  assert.match(app, /assignment\.player_id!==sessionUserId&&!canManageAssignments/);
-  assert.match(app, /\.eq\("id",id\)\.eq\("team_id",team\.id\)/);
-  assert.match(app, /\.select\("id"\)\.maybeSingle\(\)/);
-  assert.match(app, /status:"assigned"|"completed"/);
+test("legacy Assignments data workflow is fully retired without deleting historical storage", () => {
+  assert.doesNotMatch(app, /player_drill_assignments|loadAssignments|updateAssignment|assignmentRows|assignmentScopeRef/);
+  assert.match(app, /<PlayerWeeklyInsights members=\{teamMembers\} evaluations=\{evalHistory\}\/\>/);
 });

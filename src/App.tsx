@@ -2,7 +2,6 @@ import { lazy, Suspense, useEffect, useRef, useState } from "react";
 import { getTeamUiCapabilities, resolveActiveTeamIdentity, resolveTeamSessionEligibility } from "./lib/evolution-identity";
 import { createLatestRequestGuard } from "./lib/latest-request-guard";
 import { integrateCanonicalSource } from "./lib/canonical-module-integration";
-import CanonicalSessionsWorkspace from "./components/CanonicalSessionsWorkspace";
 import PlacementPicker from "./components/PlacementPicker";
 import RubricRoleWeightEditor from "./components/RubricRoleWeightEditor";
 import PeerDailyEvaluationWorkspace from "./components/PeerDailyEvaluationWorkspace";
@@ -42,7 +41,7 @@ function UiIcon({ name, size = 16 }: { name: UiIconName; size?: number }) {
   return <svg className="ui-icon" width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" focusable="false">{paths[name]}</svg>;
 }
 
-type Section = "Overview" | "Sessions" | "Tournament" | "StratForge" | "Tactical Lab" | "Strat Meet" | "Training Legacy" | "Players" | "Assignments" | "Analytics" | "Weekly Review" | "Player Trends" | "Evolution" | "My Evolution" | "Rubric Studio" | "Profile" | "Settings" | "Reminder Settings";
+type Section = "Overview" | "Tournament" | "StratForge" | "Tactical Lab" | "Strat Meet" | "Training Legacy" | "Players" | "Analytics" | "Weekly Review" | "Player Trends" | "Evolution" | "My Evolution" | "Rubric Studio" | "Profile" | "Settings" | "Reminder Settings";
 function readLocalRecord<T extends Record<string, unknown>>(key: string, fallback: T): T {
   const raw = safeStorageGetItem(key);
   if (raw === null) return fallback;
@@ -101,7 +100,6 @@ export default function App() {
   const [matchesTab, setMatchesTab] = useState<"Scrims"|"Tournament">("Scrims");
   const [tournamentMode, setTournamentMode] = useState<TournamentMode>("Weekly");
   const [mobileMore, setMobileMore] = useState(false);
-  const [desktopMore, setDesktopMore] = useState(false);
   const [players, setPlayers] = useState<Player[]>(readPlayers);
   const [week, setWeek] = useState(() => safeStorageGetItem("squad-os-week") || currentISOWeekKey());
   const [day, setDay] = useState(() => { const value=Number(safeStorageGetItem("squad-os-day")||1); return Number.isInteger(value)&&value>=1&&value<=7?value:1; });
@@ -207,8 +205,6 @@ export default function App() {
   const [trainingDate, setTrainingDate] = useState(() => new Date().toLocaleDateString("en-CA"));
   const [evalHistory,setEvalHistory]=useState<Array<{id:string;player_id:string;score_date:string;created_at?:string;communication:number;coordination:number;decision_making:number;role_execution:number;map_awareness:number;total:number|null;notes:string|null;improvement_target:string|null;improvement_notes:string|null;mistake_notes:string|null}>>([]);
 
-  const [assignmentRows,setAssignmentRows]=useState<Array<{id:string;player_id:string;drill_title:string;drill_description:string|null;due_date:string;status:string;completion_note:string|null}>>([]);
-  const assignmentScopeRef=useRef("");
   const teamLoadGuardRef=useRef(createLatestRequestGuard());
   // Local-only records are isolated by immutable team UUID. Legacy data is marked migrated
   // only after every scoped copy has been persisted successfully.
@@ -334,53 +330,6 @@ export default function App() {
     return () => { alive = false; authSub.subscription.unsubscribe(); };
   }, [supabase, supabaseReady]);
 
-  const loadAssignments=async()=>{
-    if(!supabase||!team)return;
-    setConnection("Syncing…");
-    const {data,error}=await supabase.from("player_drill_assignments")
-      .select("id,player_id,drill_title,drill_description,due_date,status,completion_note")
-      .eq("team_id",team.id).order("due_date",{ascending:false}).limit(100);
-    if(error){setConnection("Signed in · sync retry needed");throw error;}
-    if(assignmentScopeRef.current!==team.id)return;
-    setAssignmentRows(data||[]);setConnection("Signed in · cloud sync active");
-  };
-  useEffect(()=>{
-    let active=true;
-    assignmentScopeRef.current=team?.id||"";
-    setAssignmentRows([]);
-    if(!supabase||!signedIn||!team)return()=>{active=false};
-    (async()=>{try{
-      const {data,error}=await supabase.from("player_drill_assignments")
-        .select("id,player_id,drill_title,drill_description,due_date,status,completion_note")
-        .eq("team_id",team.id).order("due_date",{ascending:false}).limit(100);
-      if(error)throw error;
-      if(active)setAssignmentRows(data||[]);
-    }catch(e){if(active){
-      setConnection("Signed in · sync retry needed");
-      setNotice(e instanceof Error?e.message:"Assignments could not be loaded.");
-    }}})();
-    return()=>{active=false};
-  },[supabase,signedIn,team?.id]);
-  const updateAssignment=async(id:string,status:"assigned"|"completed")=>{
-    if(!supabase||!team||!sessionUserId)return;
-    const assignment=assignmentRows.find(row=>row.id===id);
-    if(!assignment){setNotice("This legacy assignment is no longer in the current team list. Refresh and try again.");return;}
-    const canManageAssignments=teamUiCapabilities.canManageAssignments;
-    if(assignment.player_id!==sessionUserId&&!canManageAssignments){setNotice("You can only update your own existing assignment.");return;}
-    if(status!=="assigned"&&status!=="completed"){setNotice("Invalid assignment status.");return;}
-    setConnection("Syncing…");
-    try{
-      const {data,error}=await supabase.from("player_drill_assignments")
-        .update({status,completed_at:status==="completed"?new Date().toISOString():null})
-        .eq("id",id).eq("team_id",team.id).select("id").maybeSingle();
-      if(error)throw error;
-      if(!data){setNotice("Assignment was not updated. It may have changed or is no longer available.");return;}
-      await loadAssignments();
-    }catch(e){
-      setConnection("Signed in · sync retry needed");
-      setNotice(e instanceof Error?e.message:"Assignment update failed.");
-    }
-  };
   const signIn = async () => {
     if (!supabase) return setNotice("The service is unavailable right now. Please try again later.");
     const identifier = sessionUsername.trim();
@@ -506,7 +455,7 @@ export default function App() {
         const {data:publicLogo}=supabase.storage.from("team-avatars").getPublicUrl(logoPath);
         const {error:logoUpdateError}=await supabase.from("teams").update({avatar_url:publicLogo.publicUrl+"?v="+Date.now()}).eq("id",team.id);if(logoUpdateError)throw logoUpdateError;
       }
-      await loadTeam();await loadAssignments();setBackupFile(null);setConfirmAction(null);
+      await loadTeam();setBackupFile(null);setConfirmAction(null);
       setBackupStatus("Restore complete. "+(data?.restored_rows??0)+" records restored to this team.");
       setNotice("Team backup restored successfully.");
     }catch(e){setBackupStatus(e instanceof Error?e.message:"Backup import failed.");}
@@ -983,9 +932,6 @@ export default function App() {
           }
         }
       })
-      .on("postgres_changes", { event: "*", schema: "public", table: "player_drill_assignments", filter: `team_id=eq.${team.id}` }, () => {
-        if (active) loadAssignments().catch(e => setNotice(e.message));
-      })
       .on("postgres_changes", { event: "*", schema: "public", table: "team_members", filter: `team_id=eq.${team.id}` }, () => {
         if (active) loadTeam().catch(e => {setConnection("Signed in · sync retry needed");setNotice(e instanceof Error ? e.message : "Team roster refresh failed.");});
       })
@@ -1007,10 +953,10 @@ export default function App() {
   const noticeTone = /fail|error|incorrect|invalid|unable|could not|not available|denied|expired/i.test(notice) ? "error" : /saved|success|assigned|approved|created|updated|sent|copied|completed|added|switched/i.test(notice) ? "success" : "info";
   const syncState = serverStatus === "offline" ? "offline" : serverStatus === "connected" ? "synced" : "syncing";
   const syncLabel = syncState === "synced" ? "Connected" : syncState === "syncing" ? "Connecting…" : "Disconnected";
-  const nav: Section[] = ["Players", "Tournament", "StratForge", "Tactical Lab", "Strat Meet", "Assignments", "Evolution", "My Evolution", "Rubric Studio", "Sessions", "Weekly Review", "Player Trends", "Analytics", "Profile", "Settings", "Training Legacy"];
-  const mainNav: Section[] = ["Players", "Tournament", "StratForge", "Tactical Lab", "Assignments"];
-  const mobileNavLabel: Record<string,string> = {Players:"Players",Tournament:"Matches",StratForge:"Forge","Tactical Lab":"Lab","Strat Meet":"Strat",Assignments:"Tasks",Sessions:"Sessions", "Weekly Review":"Review","Player Trends":"Trends",Analytics:"Stats","My Evolution":"My Evo","Rubric Studio":"Rubric",Profile:"Profile",Settings:"Settings","Training Legacy":"Legacy"};
-  const navIcon: Record<string,string> = {Players:"♙",Tournament:"◷",StratForge:"◈","Tactical Lab":"⌘","Strat Meet":"⌖",Assignments:"✓",Sessions:"◫","Weekly Review":"▤","Player Trends":"⌁",Analytics:"▥",Evolution:"⌁","My Evolution":"⌖","Rubric Studio":"◈",Profile:"♙",Settings:"⚙","Training Legacy":"◫"};
+  const nav: Section[] = ["Players", "Tournament", "StratForge", "Tactical Lab", "Strat Meet", "Evolution", "My Evolution", "Weekly Review", "Player Trends", "Profile", "Settings"];
+  const mainNav: Section[] = ["Players", "Tournament", "StratForge", "Tactical Lab"];
+  const mobileNavLabel: Record<string,string> = {Players:"Players",Tournament:"Matches",StratForge:"Forge","Tactical Lab":"Lab","Strat Meet":"Strat", "Weekly Review":"Review","Player Trends":"Trends","My Evolution":"My Evo",Profile:"Profile",Settings:"Settings"};
+  const navIcon: Record<string,string> = {Players:"♙",Tournament:"◷",StratForge:"◈","Tactical Lab":"⌘","Strat Meet":"⌖","Weekly Review":"▤","Player Trends":"⌁",Evolution:"⌁","My Evolution":"⌖",Profile:"♙",Settings:"⚙"};
   const onboarding=!signedIn||!team;
   const canPresentStratMeet = !!team && (team.membership_role === "owner" || iglUserId === sessionUserId);
   if (combatNexusView && !onboarding) {
@@ -1053,10 +999,10 @@ export default function App() {
       <aside className="sidebar">
         <div className="brand-mark">S</div><div className="brand-copy"><span className="brand-name">SQUAD OS</span><span className="brand-caption">TEAM OPERATIONS</span></div>
         <div className="sidebar-divider"/>{!onboarding&&<><div className="nav-label">WORKSPACE</div>
-        <div className="nav-group-label">COMMAND</div>{mainNav.map(n => <button key={n} className={"nav-item "+((section===n || (n==="Settings" && section==="Reminder Settings"))?"nav-item-active":"nav-item-muted")} onClick={()=>setSection(n)}><span className="nav-symbol">{navIcon[n]}</span>{n==="Tournament"?"Matches":n}</button>)}<div className="nav-group-label">WORKSPACES</div><button className={"nav-item "+(["Evolution","My Evolution","Rubric Studio","Sessions","Weekly Review","Player Trends","Analytics"].includes(section)?"nav-item-active":"nav-item-muted")} onClick={()=>setSection("Evolution")}><span className="nav-symbol">⌁</span>Evolution<span className="nav-count">4</span></button><div className="nav-group-label">ACCOUNT</div>{(["Profile","Settings"] as Section[]).map(n=><button key={n} className={"nav-item "+((section===n || (n==="Settings" && section==="Reminder Settings"))?"nav-item-active":"nav-item-muted")} onClick={()=>setSection(n)}><span className="nav-symbol">{navIcon[n]}</span>{n}</button>)}<button type="button" className="nav-group-label nav-more-label nav-more-toggle" aria-expanded={desktopMore} aria-controls="desktop-more-tools" onClick={()=>setDesktopMore(value=>!value)}>MORE TOOLS <span aria-hidden="true">{desktopMore?"−":"+"}</span></button>{desktopMore&&<div id="desktop-more-tools">{(["Strat Meet","Sessions","My Evolution","Rubric Studio","Weekly Review","Player Trends","Analytics","Training Legacy"] as Section[]).map(n=><button key={n} className={"nav-item nav-secondary nav-secondary-visible "+(section===n?"nav-item-active":"nav-item-muted")} onClick={()=>{setSection(n);setDesktopMore(false);}}><span className="nav-symbol">{navIcon[n]}</span>{n}</button>)}</div>}
+        <div className="nav-group-label">COMMAND</div>{mainNav.map(n => <button key={n} className={"nav-item "+((section===n || (n==="Settings" && section==="Reminder Settings"))?"nav-item-active":"nav-item-muted")} onClick={()=>setSection(n)}><span className="nav-symbol">{navIcon[n]}</span>{n==="Tournament"?"Matches":n}</button>)}<div className="nav-group-label">WORKSPACES</div><button className={"nav-item "+(section==="Evolution"?"nav-item-active":"nav-item-muted")} onClick={()=>setSection("Evolution")}><span className="nav-symbol">⌁</span>Evolution</button>{(["Strat Meet","My Evolution","Weekly Review","Player Trends"] as Section[]).map(n=><button key={n} className={"nav-item "+(section===n?"nav-item-active":"nav-item-muted")} onClick={()=>setSection(n)}><span className="nav-symbol">{navIcon[n]}</span>{n}</button>)}<div className="nav-group-label">ACCOUNT</div>{(["Profile","Settings"] as Section[]).map(n=><button key={n} className={"nav-item "+((section===n || (n==="Settings" && section==="Reminder Settings"))?"nav-item-active":"nav-item-muted")} onClick={()=>setSection(n)}><span className="nav-symbol">{navIcon[n]}</span>{n}</button>)}
         <div className="sidebar-bottom">SQUAD OS · WORKSPACE</div></>}
       </aside>
-      {!onboarding&&<><nav className="mobile-bottom-nav" aria-label="Main navigation">{mainNav.map(n=><button key={n} className={section===n?"mobile-nav-active":""} aria-current={section===n?"page":undefined} onClick={()=>{setSection(n);setMobileMore(false);}}><span className="mobile-nav-icon">{navIcon[n]}</span><small>{mobileNavLabel[n]}</small></button>)}<button className={mobileMore||(!mainNav.includes(section)&&section!=="Overview")?"mobile-nav-active":""} aria-expanded={mobileMore} onClick={()=>setMobileMore(v=>!v)}><span className="mobile-nav-icon">☰</span><small>More</small></button></nav>{mobileMore&&<div className="mobile-more-backdrop" onClick={()=>setMobileMore(false)}><section className="mobile-more-sheet" aria-label="More sections" onClick={e=>e.stopPropagation()}><header><strong>All workspaces</strong><button aria-label="Close menu" onClick={()=>setMobileMore(false)}>×</button></header><div className="mobile-more-grid">{nav.filter(n=>!mainNav.includes(n)).map(n=><button key={n} className={section===n?"mobile-more-active":""} onClick={()=>{setSection(n);setMobileMore(false);}}><span>{navIcon[n]}</span>{n==="Rubric Studio"||n==="My Evolution"||n==="Weekly Review"||n==="Player Trends"||n==="Analytics"?"Evolution · "+n:n}</button>)}</div></section></div>}</>}
+      {!onboarding&&<><nav className="mobile-bottom-nav" aria-label="Main navigation">{mainNav.map(n=><button key={n} className={section===n?"mobile-nav-active":""} aria-current={section===n?"page":undefined} onClick={()=>{setSection(n);setMobileMore(false);}}><span className="mobile-nav-icon">{navIcon[n]}</span><small>{mobileNavLabel[n]}</small></button>)}<button type="button" className={"mobile-nav-more "+(mobileMore||(!mainNav.includes(section)&&section!=="Overview")?"mobile-nav-active":"")} aria-label="More sections" aria-expanded={mobileMore} onClick={()=>setMobileMore(v=>!v)}><span className="mobile-nav-icon">☰</span><small>More</small></button></nav>{mobileMore&&<div className="mobile-more-backdrop" onClick={()=>setMobileMore(false)}><section className="mobile-more-sheet" aria-label="More sections" onClick={e=>e.stopPropagation()}><header><strong>All workspaces</strong><button aria-label="Close menu" onClick={()=>setMobileMore(false)}>×</button></header><div className="mobile-more-grid">{nav.filter(n=>!mainNav.includes(n)).map(n=><button key={n} className={section===n?"mobile-more-active":""} onClick={()=>{setSection(n);setMobileMore(false);}}><span>{navIcon[n]}</span>{n==="My Evolution"||n==="Weekly Review"||n==="Player Trends"?"Evolution · "+n:n}</button>)}</div></section></div>}</>}
       <section className="main-panel">
         <header className="topbar"><div className="breadcrumb">WORKSPACE <span>/</span> {section.toUpperCase()}</div><div className={"sync-indicator sync-"+syncState} role="status" aria-live="polite" aria-label={"Team sync status: "+syncLabel} title={"Team sync status: "+syncLabel}><i/><span>{syncLabel}</span></div></header>
         <div className="content">
@@ -1125,7 +1071,7 @@ export default function App() {
           </>:<>
           {section !== "Tactical Lab" && section !== "Strat Meet" && <>
             <div className="eyebrow">SQUAD MANAGEMENT PLATFORM · M3</div>
-            <h1>{section==="Players" ? <>Team roster.<br/><span>People & roles.</span></> : section==="Sessions" ? <>Sessions.<br/><span>Canonical control.</span></> : <>{section}.<br/><span>Team operations.</span></>}</h1>
+            <h1>{section==="Players" ? <>Team roster.<br/><span>People & roles.</span></> : <>{section}.<br/><span>Team operations.</span></>}</h1>
             <p className="intro">A focused workspace for tournament results, player development and team performance.</p>
           </>}
           {section === "Tactical Lab" && <TacticalLab teamId={team?.id ?? null} />}
@@ -1133,7 +1079,6 @@ export default function App() {
 
           {(section==="StratForge") && <Suspense fallback={<div className="pt-loading">Opening StratForge workspace…</div>}><PlanningTrainingCenter teamId={team?.id||""} members={teamMembers} userId={sessionUserId} canManage={!!team&&teamUiCapabilities.canManageAssignments} canAssignTasks={!!team&&teamUiCapabilities.canManageAssignments||teamMembers.some(m=>m.user_id===sessionUserId&&/igl/i.test(m.assigned_role||""))} language={drillLanguage} onLanguageChange={changeDrillLanguage}/></Suspense>}
           {(section==="Evolution"||section==="Rubric Studio")&&<><div className="evolution-studio-tabs" role="tablist" aria-label="Evolution sections"><button type="button" role="tab" aria-selected={section==="Evolution"} className={section==="Evolution"?"active":""} onClick={()=>setSection("Evolution")}>Daily Evolution</button><button type="button" role="tab" aria-selected={section==="Rubric Studio"} className={section==="Rubric Studio"?"active":""} onClick={()=>setSection("Rubric Studio")}>Rubric Studio</button></div>{section==="Evolution"?<DailyEvolutionErrorBoundary key={team?.id||"no-team"}><PeerDailyEvaluationWorkspace client={supabase} teamId={team?.id||""} userId={sessionUserId} autoOpenPending={openPendingRatingOnEvolution} onPendingRatingOpened={()=>setOpenPendingRatingOnEvolution(false)}/></DailyEvolutionErrorBoundary>:team?.id&&supabase?<RubricRoleWeightEditor client={supabase} teamId={team.id} membershipRole={team.membership_role}/>:<p className="intro">Select a team to open Rubric Studio.</p>}</> }
-          {section==="Sessions" && <CanonicalSessionsWorkspace client={supabase} teamId={team?.id||""} userId={sessionUserId} membershipRole={team?.membership_role||""} members={teamMembers}/>}
           {section==="Tournament" && <><div className="matches-section-tabs" role="tablist" aria-label="Matches sections"><button role="tab" aria-selected={matchesTab==="Scrims"} className={matchesTab==="Scrims"?"active":""} onClick={()=>setMatchesTab("Scrims")}>Scrims</button><button role="tab" aria-selected={matchesTab==="Tournament"} className={matchesTab==="Tournament"?"active":""} onClick={()=>setMatchesTab("Tournament")}>Tournaments</button></div>{matchesTab==="Scrims"?<Suspense fallback={<div className="pt-loading">Opening scrims workspace…</div>}> <ScrimsSection supabase={supabase} teamId={team?.id||""} userId={sessionUserId} teamMembers={teamMembers as Array<{user_id:string;display_name?:string}>}/> </Suspense>:<>
             <TournamentModeFoundation mode={tournamentMode} onChange={setTournamentMode}/>
             {tournamentMode === "Weekly" ? <>
@@ -1238,13 +1183,6 @@ export default function App() {
             </section>}{combatNexusView&&<div className="combat-nexus-detail" role="region" aria-live="polite"><div><div className="eyebrow">COMBAT NEXUS / {combatNexusView.toUpperCase()}</div><h4>{combatNexusView==="pets"?"Pet database":"Loadout"}</h4><p>{combatNexusView==="pets"?"The pet catalogue will contain skill details, level effects, cooldowns, activation conditions and verified character interactions.":"Loadout workspace reserved for verified character, pet and weapon combinations. No unverified presets are pre-filled."}</p></div><button type="button" className="secondary-button" onClick={()=>setCombatNexusView(null)}>Close</button></div>}</>}
           </>}
           {section==="My Evolution" && <><div className="section-heading"><div><div className="eyebrow">PERSONAL DEVELOPMENT</div><h2>My Evolution</h2><p>Your private, read-only performance reports and coaching history.</p></div></div><PeerMyEvolutionDashboard client={supabase} teamId={team?.id||""} userId={sessionUserId}/></>}
-          {section==="Assignments" && <>
-            <div className="section-heading"><div><div className="eyebrow">LEGACY TASK TRACKER</div><h2>Existing drill assignments</h2><p>New legacy assignments are paused. The unified development-task workflow is planned for Evolution Phase Six.</p></div><span className="phase-pill">{assignmentRows.filter(x=>x.status==="completed").length}/{assignmentRows.length} DONE</span></div>
-            <section className="connection-panel" style={{display:"block"}}>
-              <div className="legacy-assignment-note"><span>◇</span><p><b>Legacy creation paused</b><br/>This tracker keeps existing assignments and completion history. New assignments are paused to stop growth of the second task system. Existing members can still complete their current items; the canonical task workflow will be built in Evolution Phase Six.</p></div>
-            </section>
-            <section className="connection-panel" style={{display:"block",marginTop:18}}><div className="eyebrow">SQUAD TASK BOARD · {assignmentRows.length}</div><div className="player-list">{assignmentRows.map(a=><article className="player-row" key={a.id}><span className="player-id">{a.due_date}</span><div><b>{teamMembers.find(m=>m.user_id===a.player_id)?.display_name||a.player_id.slice(0,8)} · {a.drill_title}</b><small>{a.drill_description}</small><small>Status: {a.status}</small>{a.completion_note&&<small>{a.completion_note}</small>}</div>{a.player_id===sessionUserId||!!team&&(team.membership_role==="coach"||(team.membership_role==="owner"&&ownerPowerActive))?<button className="secondary-button" onClick={()=>updateAssignment(a.id,a.status==="completed"?"assigned":"completed")}>{a.status==="completed"?"Undo":"Complete"}</button>:null}</article>)}</div></section>
-          </>}
           {section==="Profile" && <>
             <div className="section-heading"><div><h2>Player profile</h2></div><button className="secondary-button" type="button" onClick={()=>setSection("Settings")}><UiIcon name="arrow-left"/> Back to Settings</button></div>
             <section className="connection-panel profile-panel">
@@ -1311,7 +1249,7 @@ export default function App() {
               </section>}
               </>}
           </>}
-          {(section==="Weekly Review"||section==="Player Trends")&&<Suspense fallback={<section className="connection-panel" role="status">Loading legacy player snapshot…</section>}><PlayerWeeklyInsights members={teamMembers} assignments={assignmentRows} evaluations={evalHistory}/></Suspense>}
+          {(section==="Weekly Review"||section==="Player Trends")&&<Suspense fallback={<section className="connection-panel" role="status">Loading legacy player snapshot…</section>}><PlayerWeeklyInsights members={teamMembers} evaluations={evalHistory}/></Suspense>}
           {section==="Reminder Settings" && <>
             <div className="section-heading"><div><h2>Daily Evaluation Reminders</h2><p>Team schedule · Indian Standard Time</p></div><button className="secondary-button" type="button" onClick={()=>setSection("Settings")}><UiIcon name="arrow-left"/> Back to Settings</button></div>
             {signedIn&&team&&supabase?<PeerDailyEvaluationOperations client={supabase} teamId={team.id} onRateTeammates={()=>{setOpenPendingRatingOnEvolution(true);setSection("Evolution");}}/>:<section className="connection-panel"><h3>Team reminders unavailable</h3><p>Sign in and select a team to view its reminder settings.</p></section>}
