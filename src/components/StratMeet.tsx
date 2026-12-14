@@ -2768,7 +2768,7 @@ export default function StratMeet({ teamId, userId, members, canEdit, isOwner, a
                       setDrawPreview([...drawPointsRef.current]);
                       const now=performance.now();
                       if(liveMeetingActiveRef.current&&drawPreviewIdRef.current&&now-drawPreviewLastSentAtRef.current>=45){
-                        const points=simplifyStrokePoints(drawPointsRef.current,.001,120).map(({x,y})=>({x,y})),tail=points[points.length-1];
+                        const points=simplifyStrokePoints(drawPointsRef.current,.001,120).map(({x,y})=>({x,y})),tail=points.at(-1)??drawPointsRef.current[0]??{x:0,y:0};
                         ephemeralPublisherRef.current({event_type:"preview",object_id:drawPreviewIdRef.current,label:"Pen stroke",x:tail.x,y:tail.y,points,color:objectColor,variant:"straight",intent:"gesture"});
                         drawPreviewLastSentAtRef.current=now;
                       }
@@ -2867,7 +2867,7 @@ export default function StratMeet({ teamId, userId, members, canEdit, isOwner, a
                 if(selectionBoxRef.current?.pointerId===event.pointerId){selectionBoxRef.current=null;setSelectionBox(null);setSelectionLasso([]);}
                 if(eraserPointerRef.current===event.pointerId){eraserPointerRef.current=null;eraserPointsRef.current=[];setSelectionLasso([]);}
                 if(focusPressStartRef.current?.pointerId===event.pointerId)cancelFocusPress();
-                if(drawPointerRef.current===event.pointerId){drawPointerRef.current=null;drawPointsRef.current=[];drawPreviewIdRef.current=null;setDrawPreview([]);}
+                if(drawPointerRef.current===event.pointerId){if(liveMeetingActiveRef.current&&drawPreviewIdRef.current){const tail=drawPointsRef.current.at(-1)??{x:0,y:0};ephemeralPublisherRef.current({event_type:"preview",object_id:drawPreviewIdRef.current,label:"Pen stroke",x:tail.x,y:tail.y,points:[],color:"#72d8ee",variant:"straight",intent:"gesture"});}drawPointerRef.current=null;drawPointsRef.current=[];drawPreviewIdRef.current=null;setDrawPreview([]);}
                 // WebKit may dispatch pointercancel immediately before the
                 // matching Space keyup. Defer only a trusted active Space-pan
                 // cancellation by one frame: preserve it if Space has actually
