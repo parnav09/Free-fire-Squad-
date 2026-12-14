@@ -426,6 +426,16 @@ test("shared Clear is Owner-only, generation-checked and queues exact scoped ass
  const retry=await read("../supabase/migrations/20261213050000_strat_meet_cleanup_retry_history.sql");
  const worker=await read("../supabase/functions/strat-meet-storage-cleanup/index.ts");
  assert.match(ui,/liveMeetingActive\?"Clear Board"/);
+  assert.match(ui,/current=>current\.filter\(item=>!isStratMeetBoardObject\(item\)\)/,"Clear must remove every visible board object, including locked and hidden-layer items.");
+  assert.doesNotMatch(ui,/current\.filter\(\(item\) => item\.locked\)/,"Clear must not preserve locked tactical objects.");
+  assert.match(ui,/setZoom\(1\);setOffset\(\{x:0,y:0\}\)/,"Clear returns the view to the original fitted map.");
+  assert.match(ui,/tool==="select"&&selected && <div className="strat-selected-editor">/,"Object inspector is visible only while Select is active.");
+  assert.doesNotMatch(ui,/type="color"/,"Tool color controls must use the consistent custom picker.");
+  const picker=await read("../src/components/StratMeetColorPicker.tsx");
+  assert.match(picker,/hsvToHex/);
+  assert.match(picker,/Color saturation and brightness/);
+  assert.match(picker,/HEX color code/);
+  assert.match(picker,/setPointerCapture/);
  assert.match(live,/Only the Team Owner can manage the shared-board export and clear lifecycle/);
  assert.match(live,/const clearSharedBoard=useCallback/);
  assert.match(client,/strat_meet_clear_board/);
