@@ -1336,3 +1336,51 @@ button:focus-visible{outline:2px solid #66d7f4!important;outline-offset:2px!impo
 .player-overview-selection-preview{position:sticky;bottom:0;display:flex;align-items:center;justify-content:space-between;gap:12px;margin-top:12px;padding:10px;border:1px solid rgba(100,194,228,.3);border-radius:12px;background:rgba(8,18,33,.97);box-shadow:0 -8px 24px rgba(0,0,0,.22);backdrop-filter:blur(12px)}.player-overview-selection-preview>div{display:flex;align-items:center;gap:10px;min-width:0}.player-overview-selection-preview img{width:44px;height:52px;object-fit:contain}.player-overview-selection-preview span{display:grid;gap:4px;min-width:0}.player-overview-selection-preview strong{color:#f0f8ff;font-size:12px}.player-overview-selection-preview small{color:#91a9c5;font-size:9px}.player-overview-selection-preview .primary-button{min-height:40px;white-space:nowrap}
 @media(max-width:700px){.player-overview-character-grid{grid-template-columns:repeat(3,minmax(0,1fr));gap:7px;max-height:48vh}.player-overview-character-option{padding:7px 5px;border-radius:11px}.player-overview-option-art{height:clamp(86px,25vw,112px)}.player-overview-character-option>strong{font-size:10px}.player-overview-character-option>small{font-size:8px}.player-overview-selection-preview{align-items:stretch;flex-direction:column}.player-overview-selection-preview .primary-button{width:100%}.player-overview-filter-row{gap:5px}.player-overview-filter-row button{padding:7px 11px}}
 @media(prefers-reduced-motion:reduce){.player-overview-character-option{transition:none}}
+
+
+/* Player Overview · adaptive one-line names + desktop pointer/keyboard polish */
+.player-overview-main-card{align-items:stretch}
+.player-overview-main-card>.player-overview-art-button{align-self:center;max-width:100%}
+.player-overview-main-card>.player-overview-character-name,
+.player-overview-passive-card>.player-overview-character-name{
+  display:block;width:100%;min-width:0;max-width:100%;margin-top:7px;
+  line-height:1.15;font-weight:850;letter-spacing:.015em;
+  white-space:nowrap;overflow:hidden;text-overflow:ellipsis;
+  font-kerning:normal;font-variant-ligatures:none;
+}
+.player-overview-main-card>.player-overview-character-name{
+  text-align:left;color:#f2f7ff;padding:0 5px 1px;
+  text-shadow:0 2px 12px rgba(0,0,0,.24);
+}
+.player-overview-passive-card>.player-overview-character-name{
+  text-align:center;color:#e7f1ff;padding:0 2px 1px;
+  letter-spacing:0;
+}
+.player-overview-art-button{touch-action:manipulation;user-select:none;-webkit-user-select:none}
+.player-overview-art-button img{pointer-events:none;user-select:none;-webkit-user-drag:none}
+.player-overview-art-button:not(:disabled):hover{background:radial-gradient(ellipse,rgba(82,174,230,.22),transparent 70%)}
+.player-overview-art-button:focus-visible,
+.player-overview-card-top button:focus-visible,
+.player-overview-character-option:focus-visible,
+.player-overview-picker button:focus-visible,
+.player-overview-actions button:focus-visible{
+  outline:2px solid #83ddff;outline-offset:3px;
+  box-shadow:0 0 0 4px rgba(91,190,238,.14);
+}
+.player-overview-character-option{touch-action:manipulation;user-select:none;-webkit-user-select:none}
+.player-overview-character-option:active{transform:scale(.985)}
+.player-overview-card-top button,.player-overview-picker button,.player-overview-actions button{touch-action:manipulation}
+@media(min-width:641px){
+  .player-overview-modal{width:min(1040px,94vw);max-height:min(92vh,1040px)}
+  .player-overview-main-card{min-height:250px;padding:16px 20px}
+  .player-overview-main-card .player-overview-art-button{height:clamp(160px,20vh,210px)}
+  .player-overview-passives{gap:16px}
+  .player-overview-passive-card{min-height:205px;padding:12px}
+  .player-overview-passive-card .player-overview-art-button{height:clamp(118px,15vh,150px)}
+  .player-overview-character-grid{grid-template-columns:repeat(5,minmax(0,1fr));max-height:min(48vh,520px);gap:12px}
+  .player-overview-option-art{height:clamp(112px,14vw,150px)}
+}
+@media(max-width:640px){
+  .player-overview-main-card>.player-overview-character-name{padding-inline:2px}
+  .player-overview-passive-card>.player-overview-character-name{margin-top:5px}
+}
