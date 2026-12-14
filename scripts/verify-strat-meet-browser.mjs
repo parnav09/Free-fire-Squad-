@@ -79,8 +79,8 @@ try {
   const zoomScale=await desktop.locator(".strat-map-viewport:visible .strat-map-stage").first().evaluate(node=>new DOMMatrixReadOnly(getComputedStyle(node).transform).a);
   assert.ok(Math.abs(zoomScale-1.2)<.001,"Zoom in must commit 1.2 scale; actual: "+zoomScale);
 
-  // At enlarged zoom, ordinary wheel / two-finger trackpad scroll pans the map.
-  // At 1x (or a clamped edge), it must remain normal page scrolling.
+  // Fine-grained trackpad scroll pans the enlarged map; a physical mouse wheel zooms.
+  // At a clamped zoom edge, ordinary page scrolling remains available.
   const wheelViewport = await desktop.locator(".strat-map-viewport").boundingBox();
   assert.ok(wheelViewport);
   const wheelPoint={x:wheelViewport.x+wheelViewport.width/2,y:wheelViewport.y+wheelViewport.height/2};
@@ -95,8 +95,8 @@ try {
     };
   });
   // Pick a direction with available room, including the centered initial zoom state.
-  const trackpadDelta=panBounds.maxY>1 ? (panBounds.y < 1 ? -180 : 180) : 0;
-  const trackpadDeltaX=trackpadDelta===0&&panBounds.maxX>1 ? (panBounds.x < 1 ? -180 : 180) : 0;
+  const trackpadDelta=panBounds.maxY>1 ? (panBounds.y < 1 ? -15 : 15) : 0;
+  const trackpadDeltaX=trackpadDelta===0&&panBounds.maxX>1 ? (panBounds.x < 1 ? -15 : 15) : 0;
   assert.ok(trackpadDelta!==0||trackpadDeltaX!==0,"Zoomed map must expose a pannable axis for this regression.");
   // Use Chromium's real wheel input path rather than dispatching a synthetic
   // WheelEvent; this exercises browser hit-testing and React's native wheel
@@ -125,7 +125,7 @@ try {
   assert.ok(Math.abs(fitCenter.x)<1&&Math.abs(fitCenter.y)<1,"Fit must center the actual map stage inside its viewport. "+JSON.stringify({beforeFitGeometry,fitGeometry}));
   const fitWheelPrevented=await desktop.evaluate(({x,y})=>{
     const target=document.querySelector(".strat-map-viewport");
-    const event=new WheelEvent("wheel",{deltaY:-360,bubbles:true,cancelable:true,clientX:x,clientY:y});
+    const event=new WheelEvent("wheel",{deltaY:360,bubbles:true,cancelable:true,clientX:x,clientY:y});
     target?.dispatchEvent(event);return event.defaultPrevented;
   },wheelPoint);
   assert.equal(fitWheelPrevented,false,"At 1x zoom, ordinary wheel must remain page scrolling.");
@@ -141,6 +141,16 @@ try {
     const rect=node.getBoundingClientRect(),matrix=new DOMMatrixReadOnly(getComputedStyle(node).transform),viewport=node.parentElement,view=viewport.getBoundingClientRect();
     return {zoom:matrix.a,tx:matrix.e,ty:matrix.f,stageCenter:{x:rect.left+rect.width/2,y:rect.top+rect.height/2},viewportCenter:{x:view.left+viewport.clientLeft+viewport.clientWidth/2,y:view.top+viewport.clientTop+viewport.clientHeight/2},client:{width:viewport.clientWidth,height:viewport.clientHeight}};
   });
+  const mouseWheelAnchorBefore=await mapPointAtAnchor();
+  await desktop.mouse.move(zoomAnchor.x,zoomAnchor.y);
+  await desktop.mouse.wheel(0,-120);
+  await desktop.waitForFunction(() => Number(document.querySelector(".strat-canvas-toolbar strong")?.textContent?.replace("%", "")) > 100, { timeout: 3000 });
+  const mouseWheelZoom=Number((await desktop.locator(".strat-canvas-toolbar strong").textContent()).replace("%",""))/100;
+  assert.ok(mouseWheelZoom>1,"A normal desktop mouse wheel must zoom the map without Ctrl.");
+  const mouseWheelAnchorAfter=await mapPointAtAnchor();
+  assert.ok(Math.abs(mouseWheelAnchorAfter.x-mouseWheelAnchorBefore.x)<1.5&&Math.abs(mouseWheelAnchorAfter.y-mouseWheelAnchorBefore.y)<1.5,"Mouse-wheel zoom must preserve the map point under the pointer.");
+  await desktop.locator(".strat-canvas-toolbar button").filter({ hasText: "Fit" }).click();
+  await desktop.waitForFunction(()=>{const node=Array.from(document.querySelectorAll(".strat-map-viewport .strat-map-stage")).find(item=>item.getClientRects().length>0);return !!node&&Math.abs(new DOMMatrixReadOnly(getComputedStyle(node).transform).a-1)<.01;});
   await desktop.keyboard.down("Control");
   await desktop.mouse.move(zoomAnchor.x,zoomAnchor.y);
   await desktop.mouse.wheel(0,-360);
