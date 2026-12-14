@@ -139,7 +139,7 @@ test("Priority 1 editor workflows wire layer selection, hit-testing, locked guar
  assert.match(ui,/reconcileHistorySnapshot\(annotationsRef\.current/);
  assert.match(ui,/if\(selected\.locked&&!unlocking\)/);
  assert.match(ui,/item=>item\.locked/);
- assert.match(ui,/activeDrag\.before,after:next/);
+ assert.match(ui,/\{before:historyBefore,after:next\}/);
  assert.match(ui,/setSelectedIds\(ids\)/);
  assert.match(ui,/event\.shiftKey&&selectedIds\.includes\(id\)/);
  assert.match(engine,/export function duplicateTacticalObjects/);
