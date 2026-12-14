@@ -150,3 +150,12 @@ test("resume and online events queue a second refresh rather than dropping a rec
  assert.match(controls,/if\(resumeRefreshInFlight\)\{resumeRefreshQueued=true;return;\}/);
  assert.match(controls,/if\(resumeRefreshQueued&&!disposed&&document\.visibilityState==="visible"\)/);
 });
+
+test("locked tactical objects remain selectable but cannot acquire or retain drag ownership",async()=>{
+ const ui=await read("../src/components/StratMeet.tsx");
+ assert.match(ui,/if\(clicked\.locked\)\{setStatus\("Object selected · unlock it before moving\."\);return;\}/);
+ assert.match(ui,/if\(!latestAnchor\|\|latestAnchor\.locked\)return;/);
+ assert.match(ui,/current\.some\(item=>item\.id===id&&!item\.locked\)/);
+ assert.match(ui,/if\(!original\|\|item\.locked\)return item;/);
+ assert.match(ui,/data-locked=\{item\.locked\?"true":"false"\}/);
+});
