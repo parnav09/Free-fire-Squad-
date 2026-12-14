@@ -6,7 +6,7 @@ import { supabase } from "../lib/supabase/client";
 import "./StratMeet.css";
 import StratMeetLiveControls from "./StratMeetLiveControls";
 import StratMeetColorPicker from "./StratMeetColorPicker";
-import { normalizeStratMeetPointer, type StratMeetEphemeralDraft, type StratMeetEphemeralEvent, type StratMeetSession } from "../lib/strat-meet/realtime";
+import { loadActiveStratMeet, normalizeStratMeetPointer, type StratMeetEphemeralDraft, type StratMeetEphemeralEvent, type StratMeetSession } from "../lib/strat-meet/realtime";
 import { TACTICAL_LEGEND_DEFAULTS, copyTacticalObjects, pasteTacticalObjects, detectZoneOverlaps, duplicateTacticalObjects, eraseStrokeAlongPath, findTopmostHit, reconcileHistorySnapshot, focusCameraForRegion, interpolateFocusCamera, focusCameraOffset, insertPolygonVertex, removePolygonVertex, simplifyStrokePoints, validatePolygonGeometry, type TacticalLegendItem, type TacticalObject, type TacticalPoint } from "../lib/strat-meet/advanced-engine";
 import { recordStratMeetMetric } from "../lib/strat-meet/performance";
 import { getStratMeetParticipantHueMap } from "../lib/strat-meet/ephemeral";
@@ -279,6 +279,35 @@ function StratActionGlyph({ name }: { name: "layer-visible" | "layer-hidden" | "
 
 export default function StratMeet({ teamId, userId, members, canEdit, isOwner, assignedIglId }: Props) {
   const [screen, setScreen] = useState<"entry" | "gallery" | "workstation">("entry");
+  const [entryActiveMeeting, setEntryActiveMeeting] = useState<StratMeetSession | null>(null);
+  // Keep the entry screen's live indicator grounded in the server's active team session.
+  // Poll only while the entry screen is visible; failures fail closed and never show a stale meeting.
+  useEffect(() => {
+    if (screen !== "entry" || !supabase) {
+      setEntryActiveMeeting(null);
+      return;
+    }
+    let active = true;
+    let requestInFlight = false;
+    const refreshActiveMeeting = async () => {
+      if (requestInFlight) return;
+      requestInFlight = true;
+      try {
+        const current = await loadActiveStratMeet(supabase, teamId);
+        if (active) setEntryActiveMeeting(current?.status === "active" ? current : null);
+      } catch {
+        if (active) setEntryActiveMeeting(null);
+      } finally {
+        requestInFlight = false;
+      }
+    };
+    void refreshActiveMeeting();
+    const timer = window.setInterval(() => void refreshActiveMeeting(), 5000);
+    return () => {
+      active = false;
+      window.clearInterval(timer);
+    };
+  }, [screen, teamId]);
   const [map, setMap] = useState<StratMeetMap | null>(null);
   const [tool, setTool] = useState<Tool>("select");
   const [moreToolsOpen, setMoreToolsOpen] = useState(false);
@@ -1263,6 +1292,14 @@ export default function StratMeet({ teamId, userId, members, canEdit, isOwner, a
     setSelectedId(null);setSelectedIds([]);
     undoStackRef.current=[];redoStackRef.current=[];
   }, [endedBoard?.session.id,endedBoard?.session.map_id]);
+  const entryMeetingMap = entryActiveMeeting
+    ? STRAT_MEET_MAPS.find((item) => item.id === entryActiveMeeting.map_id) ?? null
+    : null;
+  const joinActiveMeetingFromEntry = () => {
+    if (!entryActiveMeeting || !entryMeetingMap) return;
+    // Reuse the existing active session by opening its map; never create a second meeting.
+    openMap(entryMeetingMap);
+  };
 
   const handleEndedBoardAvailable=useCallback((session:StratMeetSession,snapshot:unknown[])=>{
     const safeSnapshot=Array.isArray(snapshot)?snapshot.filter((item):item is Annotation=>!!item&&typeof item==="object"
@@ -2347,6 +2384,21 @@ export default function StratMeet({ teamId, userId, members, canEdit, isOwner, a
           <div><span className="strat-kicker">TEAM STRATEGY WORKSPACE</span><h2>Strat Meet</h2><p>Open a map and build your team's plan.</p></div>
           <span className="strat-local-badge">CLOUD + OFFLINE DRAFTS</span>
         </header>
+        {entryActiveMeeting && entryMeetingMap && (
+          <button
+            className="strat-active-meeting-card"
+            type="button"
+            onClick={joinActiveMeetingFromEntry}
+            aria-label={`Join the active Strat Meet on ${entryMeetingMap.name}`}
+          >
+            <span className="strat-active-meeting-status"><i aria-hidden="true" /> LIVE MEETING</span>
+            <span className="strat-active-meeting-copy">
+              <strong>Team meeting in progress</strong>
+              <small>{entryMeetingMap.name} · Presenter {members.find((member) => member.user_id === entryActiveMeeting.current_presenter_id)?.display_name ?? "Team member"}</small>
+            </span>
+            <span className="strat-active-meeting-join">JOIN LIVE MEETING <span aria-hidden="true">↗</span></span>
+          </button>
+        )}
         <div className="strat-mode-grid">
           <button className="strat-mode-card strat-mode-full" type="button" onClick={() => setScreen("gallery")}>
             <span className="strat-mode-icon" aria-hidden="true">⌖</span>
