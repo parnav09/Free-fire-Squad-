@@ -116,3 +116,26 @@ test("joining from the LIVE entry card seeds the already-resolved session into w
  assert.match(controls,/const active=useSeed\?seedSession:await loadActiveStratMeet\(client,teamId\)/);
  assert.match(controls,/\},\[teamId,mapId,onOpenMap,isOwner,endedBoardDismissedId,onEndedBoardAvailable\]\);
 });
+
+
+test("More menu uses a non-bubbling accessible desktop trigger and visible desktop flyout",async()=>{
+ const component=await read("../src/components/StratMeet.tsx");
+ const styles=await read("../src/components/StratMeet.css");
+ assert.match(component,/aria-pressed=\{moreToolsOpen\} aria-controls="strat-desktop-more-panel" onClick=\{\(event\) => \{ event\.preventDefault\(\); event\.stopPropagation\(\); setMoreToolsOpen/);
+ assert.match(component,/className="strat-desktop-more-panel is-open" style=\{\{display:"grid"\}\}/);
+ assert.match(styles,/@media \(min-width:761px\)[\s\S]*?\.strat-desktop-more-panel\.is-open\{display:grid!important/);
+});
+
+test("character marker labels follow the same tap-to-reveal and timed-dismiss behavior",async()=>{
+ const component=await read("../src/components/StratMeet.tsx");
+ assert.match(component,/setAnnotationLabelVisibleId\(null\), 2200\)/);
+ assert.match(component,/strat-character-marker-art[^]*?strat-pin-caption/);
+});
+
+test("meeting refreshes durable board state immediately when a suspended app resumes",async()=>{
+ const controls=await read("../src/components/StratMeetLiveControls.tsx");
+ assert.match(controls,/const refreshAfterResume=\(\)=>\{/);
+ assert.match(controls,/document\.addEventListener\("visibilitychange",refreshAfterResume\)/);
+ assert.match(controls,/window\.addEventListener\("online",refreshAfterResume\)/);
+ assert.match(controls,/document\.removeEventListener\("visibilitychange",refreshAfterResume\)/);
+});
