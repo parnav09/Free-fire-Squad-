@@ -96,7 +96,7 @@ test("Strat Meet is registered in the existing application navigation", async ()
   assert.ok(app.includes('const mainNav: Section[] = ["Players", "Tournament", "StratForge", "Tactical Lab"];'), "The four primary destinations must remain in the mobile navigation.");
   assert.match(app, /mobile-nav-more[\s\S]*aria-label="More sections"/, "More must occupy the fifth mobile navigation slot.");
   assert.doesNotMatch(app, /desktopMore|MORE TOOLS|desktop-more-tools/, "Desktop must not render a redundant More Tools control.");
-  assert.ok(app.includes('(["Strat Meet", "My Evolution", "Weekly Review", "Player Trends"] as Section[])'), "Remaining workspaces must be directly visible in desktop sidebar.");
+  assert.ok(app.includes('(["Strat Meet","My Evolution","Weekly Review","Player Trends"] as Section[])'), "Remaining workspaces must be directly visible in desktop sidebar.");
   const styles = await read("src/styles.css");
   assert.match(styles, /\.mobile-more-sheet/, "Mobile More bottom-sheet styling must remain.");
 });
