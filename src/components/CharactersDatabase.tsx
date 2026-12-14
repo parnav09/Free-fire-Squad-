@@ -4,7 +4,7 @@ import { supabase } from "../lib/supabase/client";
 import "./CharactersDatabase.css";
 
 type Language = "en" | "hi-en";
-type Props = { language: Language; onLanguageChange: (value: Language) => void; onBack: () => void };
+type Props = { language: Language; onLanguageChange: (value: Language) => void; onBack: () => void; initialSelectedCharacterId?: string | null };
 type DetailRow = { en: string; hi: string; value: string };
 type CharacterProfile = {
   id: string;
@@ -190,7 +190,7 @@ const profileSearchScore = (profile: CharacterProfile, query: string) => {
   return scores.every(score => score > 0) ? scores.reduce((total, score) => total + score, 0) : -1;
 };
 
-export default function CharactersDatabase({ language, onLanguageChange, onBack }: Props) {
+export default function CharactersDatabase({ language, onLanguageChange, onBack, initialSelectedCharacterId = null }: Props) {
   // Render version-controlled profiles immediately; refresh from Supabase in the background.
   // The static catalogue remains available offline or whenever the network/database is unavailable.
   const [characterProfiles, setCharacterProfiles] = useState<CharacterProfile[]>(profiles);
@@ -216,7 +216,7 @@ export default function CharactersDatabase({ language, onLanguageChange, onBack 
     return () => { cancelled = true; };
   }, []);
   const [query, setQuery] = useState("");
-  const [selectedId, setSelectedId] = useState<string | null>(null);
+  const [selectedId, setSelectedId] = useState<string | null>(() => initialSelectedCharacterId && characterProfiles.some(profile => profile.id === initialSelectedCharacterId) ? initialSelectedCharacterId : null);
   const [showSuggestions, setShowSuggestions] = useState(false);
   const [activeSuggestionIndex, setActiveSuggestionIndex] = useState(0);
   const [visibleCount, setVisibleCount] = useState(characterProfiles.length);
