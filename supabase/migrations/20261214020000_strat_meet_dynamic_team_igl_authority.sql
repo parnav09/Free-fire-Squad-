@@ -89,18 +89,19 @@ declare
   v_actor uuid:=auth.uid();
   v_owner uuid;
   v_is_igl boolean;
-  v_current_igl uuid;
+  v_current_igl_text text;
   v_has_igl_setting boolean;
+  v_team_id uuid;
 begin
   if v_actor is null then raise exception 'authentication_required' using errcode='28000'; end if;
   if p_user_id is null or p_grant is null then raise exception 'tool_access_invalid' using errcode='22023'; end if;
 
-  select s.team_id into v_session.team_id from public.strat_meet_sessions s where s.id=p_session_id;
-  if v_session.team_id is null then raise exception 'meeting_not_active' using errcode='55000'; end if;
+  select s.team_id into v_team_id from public.strat_meet_sessions s where s.id=p_session_id;
+  if v_team_id is null then raise exception 'meeting_not_active' using errcode='55000'; end if;
 
   -- Lock member rows in a stable order before locking the meeting row.
   perform 1 from public.team_members tm
-  where tm.team_id=v_session.team_id and tm.user_id in (p_user_id,v_actor)
+  where tm.team_id=v_team_id and tm.user_id in (p_user_id,v_actor)
   order by tm.user_id for update;
 
   select * into v_session from public.strat_meet_sessions where id=p_session_id for update;
@@ -111,7 +112,7 @@ begin
   select t.owner_id into v_owner from public.teams t where t.id=v_session.team_id;
   select exists(select 1 from public.team_settings ts
     where ts.team_id=v_session.team_id and ts.setting_key='igl_user_id') into v_has_igl_setting;
-  select nullif(trim(ts.setting_value #>> '{}'),'')::uuid into v_current_igl
+  select nullif(trim(ts.setting_value #>> '{}'),'') into v_current_igl_text
   from public.team_settings ts
   where ts.team_id=v_session.team_id and ts.setting_key='igl_user_id'
   limit 1;
@@ -120,7 +121,7 @@ begin
     select 1 from public.team_members tm
     where tm.team_id=v_session.team_id and tm.user_id=v_actor and tm.status='active'
       and (
-        v_current_igl=v_actor
+        v_current_igl_text=v_actor::text
         or (not v_has_igl_setting and v_session.assigned_igl_id=v_actor)
       )
   ) into v_is_igl;
@@ -128,7 +129,7 @@ begin
     raise exception 'meeting_controller_required' using errcode='42501';
   end if;
 
-  if p_user_id=v_owner or (v_current_igl is not null and p_user_id=v_current_igl)
+  if p_user_id=v_owner or (v_current_igl_text is not null and p_user_id::text=v_current_igl_text)
     or (not v_has_igl_setting and p_user_id=v_session.assigned_igl_id) then
     raise exception 'controller_already_has_tool_access' using errcode='22023';
   end if;
