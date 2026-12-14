@@ -283,7 +283,8 @@ export default function StratMeet({ teamId, userId, members, canEdit, isOwner, a
   // Keep the entry screen's live indicator grounded in the server's active team session.
   // Poll only while the entry screen is visible; failures fail closed and never show a stale meeting.
   useEffect(() => {
-    if (screen !== "entry" || !supabase) {
+    const client = supabase;
+    if (screen !== "entry" || !client) {
       setEntryActiveMeeting(null);
       return;
     }
@@ -294,7 +295,7 @@ export default function StratMeet({ teamId, userId, members, canEdit, isOwner, a
       if (requestInFlight) return;
       requestInFlight = true;
       try {
-        const current = await loadActiveStratMeet(supabase, teamId);
+        const current = await loadActiveStratMeet(client, teamId);
         if (active) setEntryActiveMeeting(current?.status === "active" ? current : null);
       } catch {
         if (active) setEntryActiveMeeting(null);
