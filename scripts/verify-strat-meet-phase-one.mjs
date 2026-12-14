@@ -109,7 +109,7 @@ test("entry screen shows a server-verified active team meeting and joins its exi
   const component = await read("src/components/StratMeet.tsx");
   const realtime = await read("src/lib/strat-meet/realtime.ts");
   const css = await read("src/components/StratMeet.css");
-  assert.match(component, /loadActiveStratMeet\(supabase, teamId\)/);
+  assert.match(component, /loadActiveStratMeet(client, teamId)/);
   assert.match(component, /screen !== "entry"/);
   assert.match(component, /setInterval\(\(\) => void refreshActiveMeeting\(\), 5000\)/);
   assert.match(component, /entryActiveMeeting && entryMeetingMap/);
