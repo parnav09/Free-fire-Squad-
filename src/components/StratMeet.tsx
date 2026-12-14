@@ -1570,14 +1570,18 @@ export default function StratMeet({ teamId, userId, members, canEdit, isOwner, a
 
   const beginAnnotationDrag = (id:string,event:React.PointerEvent<Element>) => {
     if (tool !== "select") return;
-    const additive=event.shiftKey||multiSelectMode;
     const clicked=annotations.find(item=>item.id===id);
-    const groupIds=clicked?.groupId?annotations.filter(item=>item.groupId===clicked.groupId).map(item=>item.id):[id];
+    if(!clicked)return;
+    const additive=event.shiftKey||multiSelectMode;
+    const groupIds=clicked.groupId?annotations.filter(item=>item.groupId===clicked.groupId).map(item=>item.id):[id];
     const togglingOff=event.shiftKey&&selectedIds.includes(id);
     const ids=togglingOff?selectedIds.filter(value=>value!==id):additive?[...new Set([...selectedIds,...groupIds])]:groupIds;
     setSelectedId(ids.includes(id)?id:(ids.at(-1)??null));
     setSelectedIds(ids);
     if(!canEditCanvas||!ids.includes(id))return;
+    // A locked object remains selectable so its lock can be removed, but it never
+    // acquires a drag owner or pointer capture.
+    if(clicked.locked){setStatus("Object selected · unlock it before moving.");return;}
     const startItems = annotations.filter((item)=>ids.includes(item.id)&&!item.locked);
     if (!startItems.some((item)=>item.id===id)) {setStatus("Object selected · unlock it before moving.");return;}
     dragRef.current = { pointerId:event.pointerId,anchorId:id,startClientX:event.clientX,startClientY:event.clientY,ids:startItems.map((item)=>item.id),before:annotations,startItems,moved:false };
@@ -1602,25 +1606,35 @@ export default function StratMeet({ teamId, userId, members, canEdit, isOwner, a
     let dy=snapToGrid&&previewItem?snapAxis(previewItem.y+rawDy)-previewItem.y:rawDy;
     // Clamp the group as one rigid selection; never distort polygons or routes at map edges.
     dx=clamp(dx,-minX,1-maxX);dy=clamp(dy,-minY,1-maxY);
-    if(liveMeetingActive&&previewItem)ephemeralPublisherRef.current({event_type:"object-preview",object_id:previewItem.id,label:previewItem.label,x:clamp(previewItem.x+dx,0,1),y:clamp(previewItem.y+dy,0,1)});
+    if(Math.abs(dx)<1e-9&&Math.abs(dy)<1e-9)return;
     const starts = new Map(activeDrag.startItems.map((item)=>[item.id,item]));
     setAnnotations((current)=>{
+      // Re-check lock state on every pointer sample. A remote or concurrent lock
+      // that lands after pointer-down must immediately stop that object's motion.
+      const movableStarts=new Map([...starts].filter(([id])=>current.some(item=>item.id===id&&!item.locked)));
+      if(!movableStarts.size)return current;
       const next=current.map((item)=>{
-        const original=starts.get(item.id);
-        if(!original)return item;
+        const original=movableStarts.get(item.id);
+        if(!original||item.locked)return item;
         return translateAnnotation(original,dx,dy);
       });
+      if(next.every((item,index)=>item===current[index]))return current;
+      // If an object became locked during this gesture, rebase its undo snapshot
+      // to the locked current value so undo cannot silently unlock or move it.
+      const historyBefore=activeDrag.before.map(item=>current.find(latest=>latest.id===item.id)?.locked?current.find(latest=>latest.id===item.id)!:item);
+      activeDrag.before=historyBefore;
       if(!activeDrag.moved){
         activeDrag.moved=true;
-        undoStackRef.current=[...undoStackRef.current.slice(-39),{before:activeDrag.before,after:next}];
+        undoStackRef.current=[...undoStackRef.current.slice(-39),{before:historyBefore,after:next}];
         redoStackRef.current=[];
       }else{
         const previous=undoStackRef.current.at(-1);
-        if(previous)undoStackRef.current[undoStackRef.current.length-1]={...previous,after:next};
+        if(previous)undoStackRef.current[undoStackRef.current.length-1]={...previous,before:historyBefore,after:next};
       }
       annotationsRef.current=next;
       return next;
     });
+    if(liveMeetingActive&&previewItem)ephemeralPublisherRef.current({event_type:"object-preview",object_id:previewItem.id,label:previewItem.label,x:clamp(previewItem.x+dx,0,1),y:clamp(previewItem.y+dy,0,1)});
   }, [canEditCanvas, tool, liveMeetingActive, snapToGrid]);
   const endAnnotationDrag = (pointerId:number) => {
     const activeDrag=dragRef.current;
@@ -2976,7 +2990,7 @@ export default function StratMeet({ teamId, userId, members, canEdit, isOwner, a
                   {drawPreview.length>1&&<polyline className="strat-pen-live-preview" aria-label="Pen drawing preview" points={drawPreview.map(point=>(point.x*1000)+","+(point.y*1000)).join(" ")} fill="none" stroke={objectColor} strokeWidth={Math.max(3,strokeWidth*1.8)} strokeLinecap="round" strokeLinejoin="round" vectorEffect="non-scaling-stroke"/>}
                   {ephemeralEvents.filter(event=>event.event_type==="preview"&&!!event.object_id&&!!event.points?.length).map(event=><polyline key={event.event_id} className="strat-pen-live-preview strat-pen-live-preview-remote" aria-label={event.display_name+" live pen stroke"} points={(event.points??[]).map(point=>(point.x*1000)+","+(point.y*1000)).join(" ")} fill="none" stroke={event.color??"#72d8ee"} strokeWidth={Math.max(3,strokeWidth*1.8)} strokeLinecap="round" strokeLinejoin="round" vectorEffect="non-scaling-stroke"/>)}
                   {ephemeralEvents.filter(event=>event.event_type==="route-preview"&&!!event.object_id&&!!event.points?.length).map(event=><g key={event.event_id} className="strat-live-route-preview" aria-label={event.display_name+" live route draft"}><polyline points={(event.points??[]).map(point=>(point.x*1000)+","+(point.y*1000)).join(" ")} fill="none" stroke={event.color??"#72d8ee"} strokeWidth={Math.max(4,strokeWidth*2)} strokeDasharray={event.dash==="dashed"?"12 8":event.dash==="dotted"?"2 8":event.dash==="dash-dot"?"12 6 2 6":undefined} strokeLinecap="round" strokeLinejoin="round" markerEnd={event.arrowhead===false?undefined:"url(#strat-route-arrow)"} vectorEffect="non-scaling-stroke"/>{(event.points??[]).map((point,index)=><circle key={index} cx={point.x*1000} cy={point.y*1000} r="8" fill="#07111d" stroke={event.color??"#72d8ee"} strokeWidth="3" vectorEffect="non-scaling-stroke"/>)}<text x={(event.points?.at(-1)?.x??0)*1000} y={(event.points?.at(-1)?.y??0)*1000-16} fill={event.color??"#72d8ee"} fontSize="18" fontWeight="700">{event.display_name} · LIVE</text></g>)}
-                  {annotations.filter((item)=>item.visible!==false&&["route","draw","shape","zone"].includes(item.kind)).map((item)=><g key={item.id} data-strat-annotation-id={item.id} className={[selectedIds.includes(item.id)||selectedId===item.id?"is-selected":"",item.kind==="zone"&&overlappingZoneIds.has(item.id)?"is-overlapping":""] .filter(Boolean).join(" ")} transform={item.rotation ? "rotate(" + item.rotation + " " + item.x*1000 + " " + item.y*1000 + ")" : undefined} style={{pointerEvents:"auto",cursor:item.locked?"not-allowed":"move"}} onPointerDown={(event)=>{if(event.pointerType==="mouse"&&(event.button!==0||spacePanRef.current))return;event.stopPropagation();if(tool==="eraser"){if(item.kind==="draw"&&!item.locked&&canEditCanvas){const bounds=stageRef.current?.getBoundingClientRect();if(bounds&&bounds.width>0&&bounds.height>0){eraserPointerRef.current=event.pointerId;eraserPointsRef.current=[{x:clamp((event.clientX-bounds.left)/bounds.width,0,1),y:clamp((event.clientY-bounds.top)/bounds.height,0,1)}];setSelectionLasso([...eraserPointsRef.current]);try{stageRef.current?.setPointerCapture(event.pointerId);}catch{}}}return;}if(tool!=="select")return;if(canEditCanvas&&!item.locked)event.currentTarget.setPointerCapture(event.pointerId);beginAnnotationDrag(item.id,event);}} onClick={(event)=>{if(event.detail===0){setSelectedId(item.id);setSelectedIds([item.id]);}}}>
+                  {annotations.filter((item)=>item.visible!==false&&["route","draw","shape","zone"].includes(item.kind)).map((item)=><g key={item.id} data-strat-annotation-id={item.id} data-locked={item.locked?"true":"false"} className={[selectedIds.includes(item.id)||selectedId===item.id?"is-selected":"",item.kind==="zone"&&overlappingZoneIds.has(item.id)?"is-overlapping":""] .filter(Boolean).join(" ")} transform={item.rotation ? "rotate(" + item.rotation + " " + item.x*1000 + " " + item.y*1000 + ")" : undefined} style={{pointerEvents:"auto",cursor:item.locked?"not-allowed":"move"}} onPointerDown={(event)=>{if(event.pointerType==="mouse"&&(event.button!==0||spacePanRef.current))return;event.stopPropagation();if(tool==="eraser"){if(item.kind==="draw"&&!item.locked&&canEditCanvas){const bounds=stageRef.current?.getBoundingClientRect();if(bounds&&bounds.width>0&&bounds.height>0){eraserPointerRef.current=event.pointerId;eraserPointsRef.current=[{x:clamp((event.clientX-bounds.left)/bounds.width,0,1),y:clamp((event.clientY-bounds.top)/bounds.height,0,1)}];setSelectionLasso([...eraserPointsRef.current]);try{stageRef.current?.setPointerCapture(event.pointerId);}catch{}}}return;}if(tool!=="select")return;if(canEditCanvas&&!item.locked)event.currentTarget.setPointerCapture(event.pointerId);beginAnnotationDrag(item.id,event);}} onClick={(event)=>{if(event.detail===0){setSelectedId(item.id);setSelectedIds([item.id]);}}}>
                     {item.kind==="route" ? <>{(item.points??[]).slice(1).map((point,index)=>{const points=item.points??[],start=points[index],style=item.segmentStyles?.[index]??{},direction=style.direction??item.direction??(item.arrowhead===false?"none":"forward"),dash=style.dash??item.dash;const d="M "+(start.x*1000)+" "+(start.y*1000)+(item.variant==="orthogonal"?" L "+(point.x*1000)+" "+(start.y*1000)+" L "+(point.x*1000)+" "+(point.y*1000):item.variant==="curved"?" Q "+((start.x+point.x)*500)+" "+((start.y+point.y)*500-22)+" "+(point.x*1000)+" "+(point.y*1000):" L "+(point.x*1000)+" "+(point.y*1000));return <path key={"route-segment-"+index} d={d} fill="none" stroke={style.color??item.color??"#72d8ee"} strokeWidth={style.width??item.width??3} strokeOpacity={style.opacity??item.opacity??1} strokeLinecap="round" strokeLinejoin="round" strokeDasharray={dash==="dashed"?"12 8":dash==="dotted"?"2 8":dash==="dash-dot"?"12 6 2 6":undefined} markerStart={direction==="reverse"||direction==="both"?"url(#strat-route-arrow)":undefined} markerEnd={direction==="forward"||direction==="both"?"url(#strat-route-arrow)":undefined}/>;})}
                     {item.kind==="route"&&tool==="select"&&selectedId===item.id&&!item.locked&&canEditCanvas&&(item.points??[]).map((point,index)=><g key={"route-wp-"+index}><circle className="strat-route-waypoint-hit" cx={point.x*1000} cy={point.y*1000} r={9} fill="transparent" stroke="transparent" strokeWidth={44} vectorEffect="non-scaling-stroke" pointerEvents="stroke" onPointerDown={event=>{if((event.pointerType==="mouse"&&(event.button!==0||spacePanRef.current))||tool!=="select"||!canEditCanvas||item.locked)return;event.stopPropagation();event.preventDefault();setBoardGestureActive(true);vertexDragRef.current={pointerId:event.pointerId,objectId:item.id,vertexIndex:index,before:annotationsRef.current,moved:false};try{event.currentTarget.setPointerCapture(event.pointerId);}catch{}}}/><circle className="strat-route-waypoint" cx={point.x*1000} cy={point.y*1000} r={9} pointerEvents="none"/></g>)}</> : item.kind==="draw" ? <path d={(()=>{const pts=item.points??[];if(!pts.length)return "";const first=pts[0];let d="M "+(first.x*1000)+" "+(first.y*1000);for(let i=1;i<pts.length;i++){const a=pts[i-1],b=pts[i];if(item.variant==="orthogonal")d+=" L "+(b.x*1000)+" "+(a.y*1000)+" L "+(b.x*1000)+" "+(b.y*1000);else if(item.variant==="curved")d+=" Q "+((a.x+b.x)*500)+" "+((a.y+b.y)*500-22)+" "+(b.x*1000)+" "+(b.y*1000);else d+=" L "+(b.x*1000)+" "+(b.y*1000);}return d;})()} fill="none" stroke={item.color??"#72d8ee"} strokeWidth={item.width??3} strokeOpacity={item.opacity??1} strokeLinecap="round" strokeLinejoin="round" strokeDasharray={item.dash==="dashed"?"12 8":item.dash==="dotted"?"2 8":item.dash==="dash-dot"?"12 6 2 6":undefined}/> :
                     item.shape==="rectangle"||item.shape==="rounded-rectangle" ? <rect x={Math.min(item.points?.[0]?.x??item.x,item.points?.[1]?.x??item.x)*1000} y={Math.min(item.points?.[0]?.y??item.y,item.points?.[1]?.y??item.y)*1000} width={Math.abs((item.points?.[1]?.x??item.x)-(item.points?.[0]?.x??item.x))*1000} height={Math.abs((item.points?.[1]?.y??item.y)-(item.points?.[0]?.y??item.y))*1000} rx={item.shape==="rounded-rectangle"?12:0} fill={item.fill??"#72d8ee"} fillOpacity={item.opacity??.2} stroke={item.color??"#72d8ee"} strokeWidth={item.width??3}/> :
