@@ -614,6 +614,7 @@ export default function StratMeet({ teamId, userId, members, canEdit, isOwner, a
     pointersRef.current.clear();gestureEpochByPointerRef.current.clear();
     cancelFocusPress();
     selectionBoxRef.current=null;setSelectionBox(null);setSelectionLasso([]);
+    if(drawPreviewIdRef.current&&liveMeetingActiveRef.current){const tail=drawPointsRef.current.at(-1)??{x:0,y:0};ephemeralPublisherRef.current({event_type:"preview",object_id:drawPreviewIdRef.current,label:"Pen stroke",x:tail.x,y:tail.y,points:[],color:"#72d8ee",variant:"straight",intent:"gesture"});}
     drawPointerRef.current=null;drawPointsRef.current=[];drawPreviewIdRef.current=null;setDrawPreview([]);
     eraserPointerRef.current=null;eraserPointsRef.current=[];
     vertexDragRef.current=null;transformDragRef.current=null;dragRef.current=null;setBoardGestureActive(false);
