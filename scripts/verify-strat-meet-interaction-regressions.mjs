@@ -40,7 +40,7 @@ test("desktop More panel opens beside the tool rail and the color picker exposes
  const css=await read("../src/components/StratMeet.css");
  const picker=await read("../src/components/StratMeetColorPicker.tsx");
  assert.match(ui,/className="strat-desktop-more-panel"/);
- assert.match(css,/\.strat-workspace-layout>\.strat-desktop-more-panel \{ left:78px; right:auto; top:8px; \}/);
+ assert.match(css,/\.strat-desktop-more-panel\{display:grid;left:78px;right:auto;top:8px;\}/);
  assert.match(picker,/PRESET_COLORS=\[/);
  assert.match(picker,/strat-color-palette/);
  assert.match(css,/\.strat-color-palette \{ display:grid/);
