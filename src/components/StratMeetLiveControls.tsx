@@ -143,7 +143,7 @@ export default function StratMeetLiveControls(props: Props) {
   const isPresenter=session?.current_presenter_id===userId;
   // The active session is authoritative for controller identity. The team-settings prop
   // is only a fallback while the session is still being discovered or before it starts.
-  const isController=isOwner||(!!assignedIglId?userId===assignedIglId:userId===session?.assigned_igl_id);
+  const isController=isOwner||userId===assignedIglId;
   const clearSharedBoard=useCallback(async(action:{type:"register";exportId:string}|{type:"cancel-export";exportId:string}|{type:"clear-without-export"}|{type:"confirm-and-clear";exportId:string;expectedGeneration:number;expectedOperationSequence:number}):Promise<{generation:number;sequence:number}|void>=>{
     if(!supabase||!session||!isOwner)throw new Error("Only the Team Owner can manage the shared-board export and clear lifecycle.");
     if(connectionRef.current!=="online")throw new Error("Reconnect before confirming the shared-board export.");
