@@ -693,8 +693,15 @@ try {
   },{x:cancelStart.x,y:cancelStart.y});
   const cancelledPointerId=await desktop.evaluate(()=>window.__stratMeetCancelPointerId);
   assert.equal(typeof cancelledPointerId,"number","The real pointer ID must be captured for cancellation recovery.");
-  // The board stage owns native pointer capture for annotation drags, so a browser-delivered pointercancel is retargeted to that capture element (not the original pin child). Simulate the event at the capture target to match the platform event path.
-  await desktop.locator(".strat-map-stage").evaluate((stage,{pointerId,x,y})=>stage.dispatchEvent(new PointerEvent("pointercancel",{bubbles:true,cancelable:true,pointerId,pointerType:"mouse",button:0,buttons:0,clientX:x,clientY:y})),{pointerId:cancelledPointerId,x:cancelCenter.x+54,y:cancelCenter.y+32});
+  // Annotation drags capture on the annotation button itself. Deliver
+  // pointercancel to that owner, then release capture so the browser's
+  // lostpointercapture cleanup path is exercised as part of the same sequence.
+  const ownsCancelledPointer=await pinMarker.evaluate((node,pointerId)=>node.hasPointerCapture(pointerId),cancelledPointerId);
+  assert.equal(ownsCancelledPointer,true,"The dragged annotation must own native pointer capture before cancellation.");
+  await pinMarker.evaluate((node,{pointerId,x,y})=>{
+    node.dispatchEvent(new PointerEvent("pointercancel",{bubbles:true,cancelable:true,pointerId,pointerType:"mouse",button:0,buttons:0,clientX:x,clientY:y}));
+    if(node.hasPointerCapture(pointerId))node.releasePointerCapture(pointerId);
+  },{pointerId:cancelledPointerId,x:cancelCenter.x+54,y:cancelCenter.y+32});
   await desktop.mouse.up();
   await desktop.waitForFunction(({x,y})=>{
     const node=document.querySelector(".strat-annotation-pin");
