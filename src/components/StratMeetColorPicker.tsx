@@ -17,6 +17,8 @@ function hsvToHex(h:number,s:number,v:number) {
   return "#"+[r,g,b].map(n=>Math.round((n+m)*255).toString(16).padStart(2,"0")).join("");
 }
 
+const PRESET_COLORS=["#ffffff","#d9e2f2","#9aa9bf","#53647d","#111827","#000000","#ff3b30","#ff6b6b","#ff9f0a","#ffd60a","#a8e063","#34c759","#00c7be","#32ade6","#0a84ff","#5e5ce6","#af52de","#ff2d95","#7a3e9d","#b86bff","#8e8e93","#6d4c41","#c68b59","#f2c9a5","#f7b7a3","#f5e6cc","#d0f0c0","#b9e5f5","#c6d5ff","#e5c6ff"];
+
 export default function StratMeetColorPicker({label,value,onChange}:Props) {
   const initial=hexToHsv(value);
   const [open,setOpen]=useState(false);
@@ -44,6 +46,7 @@ export default function StratMeetColorPicker({label,value,onChange}:Props) {
         onKeyDown={event=>{const step=event.shiftKey ? 0.1 : 0.02;if(event.key==="ArrowLeft"){event.preventDefault();apply(Math.max(0,sat-step),brightness);}else if(event.key==="ArrowRight"){event.preventDefault();apply(Math.min(1,sat+step),brightness);}else if(event.key==="ArrowUp"){event.preventDefault();apply(sat,Math.min(1,brightness+step));}else if(event.key==="ArrowDown"){event.preventDefault();apply(sat,Math.max(0,brightness-step));}}}>
         <i style={{left:(sat*100)+"%",top:((1-brightness)*100)+"%",backgroundColor:hex}}/>
       </div>
+      <div className="strat-color-palette" role="group" aria-label="Preset colors">{PRESET_COLORS.map(color=><button type="button" key={color} aria-label={"Choose "+color} aria-pressed={hex.toLowerCase()===color} style={{backgroundColor:color}} onClick={()=>{const hsv=hexToHsv(color);setHue(hsv.h);setSat(hsv.s);setBrightness(hsv.v);setHex(color);onChange(color);}}/>)}</div>
       <label className="strat-color-hue-label">Hue <input aria-label="Hue" type="range" min="0" max="359" value={Math.round(hue)} onChange={event=>changeHue(Number(event.target.value))}/></label>
       <div className="strat-color-code-row"><span className="strat-color-preview" style={{backgroundColor:hex}}/><label>HEX <input aria-label={label+" HEX color code"} value={hex.toUpperCase()} maxLength={7} spellCheck={false} onChange={event=>{const next=event.target.value.startsWith("#")?event.target.value:"#"+event.target.value;setHex(next);if(/^#[0-9a-f]{6}$/i.test(next)){const hsv=hexToHsv(next);setHue(hsv.h);setSat(hsv.s);setBrightness(hsv.v);onChange(next);}}}/></label></div>
       <button type="button" className="strat-color-done" onClick={()=>setOpen(false)}>Done</button>

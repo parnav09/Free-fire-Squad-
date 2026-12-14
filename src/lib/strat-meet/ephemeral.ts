@@ -61,9 +61,10 @@ export function acceptStratMeetSharedFocusPreview(
 export function upsertStratMeetEphemeralEvent<T extends StratMeetEphemeralEvent>(events:T[],event:T,localActorId:string,sessionId:string,now=Date.now()):T[] {
   if(event.actor_id===localActorId||event.session_id!==sessionId||!isFreshStratMeetEphemeralEvent(event,now))return events;
   if(event.event_type==="route-preview"&&event.points?.length===0)return events.filter(row=>row.actor_id!==event.actor_id||row.event_type!=="route-preview");
-  const previous=events.find(row=>row.actor_id===event.actor_id&&row.event_type===event.event_type);
+  if(event.event_type==="preview"&&event.object_id&&event.points?.length===0)return events.filter(row=>row.actor_id!==event.actor_id||row.event_type!=="preview"||row.object_id!==event.object_id);
+  const previous=events.find(row=>row.actor_id===event.actor_id&&row.event_type===event.event_type&&(event.event_type!=="preview"||row.object_id===event.object_id));
   if(previous&&Date.parse(previous.sent_at)>=Date.parse(event.sent_at))return events;
-  return [...events.filter(row=>row.actor_id!==event.actor_id||row.event_type!==event.event_type),event].slice(-24);
+  return [...events.filter(row=>row.actor_id!==event.actor_id||row.event_type!==event.event_type||(event.event_type==="preview"&&row.object_id!==event.object_id)),event].slice(-24);
 }
 export function retainPresentStratMeetEphemeralEvents<T extends StratMeetEphemeralEvent>(events:T[],activeActorIds:ReadonlySet<string>,sessionId:string):T[]{
   return events.filter(event=>event.session_id===sessionId&&activeActorIds.has(event.actor_id));

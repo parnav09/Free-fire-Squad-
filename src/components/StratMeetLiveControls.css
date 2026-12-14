@@ -123,3 +123,17 @@
 .strat-live-utility-actions button:focus-visible{outline:2px solid rgba(156,234,250,.92);outline-offset:2px}
 @media(max-width:700px){.strat-live-utility-actions{justify-content:stretch;flex-wrap:wrap}.strat-live-utility-actions button{flex:1 1 auto;min-height:40px}.strat-live-pending{flex:1 0 100%;margin-left:0;text-align:left}}
 @media(prefers-reduced-motion:reduce){.strat-live-utility-actions button{transition:none}}
+
+
+/* Calm, premium error treatment: visible without using a harsh alert-red surface. */
+.strat-live-error{display:flex;align-items:center;gap:11px;flex:1 0 100%;min-width:0;padding:11px 12px;border:1px solid rgba(205,126,143,.25);border-radius:11px;color:#e8c3cb;background:linear-gradient(110deg,rgba(82,36,49,.22),rgba(28,20,34,.34));box-shadow:inset 0 1px 0 rgba(255,255,255,.025)}
+.strat-live-error-mark{display:grid;flex:0 0 23px;width:23px;height:23px;place-items:center;border:1px solid rgba(213,139,155,.32);border-radius:50%;color:#d99aa8;background:rgba(184,92,112,.12);font-size:12px;font-weight:900}
+.strat-live-error-copy{display:grid;flex:1;min-width:0;gap:3px}
+.strat-live-error-copy strong{color:#e9c4cc;font-size:10px;font-weight:850;letter-spacing:.025em}
+.strat-live-error-copy span{color:#c5aab2;font-size:10px;line-height:1.55;overflow-wrap:anywhere}
+.strat-live-error button{flex:0 0 auto;min-width:66px;min-height:34px;padding:0 11px;border:1px solid rgba(213,139,155,.3);border-radius:8px;color:#e4bdc6;background:rgba(174,91,111,.12);font-size:10px;font-weight:850;cursor:pointer;transition:background-color 160ms ease,border-color 160ms ease}
+.strat-live-error button:hover:not(:disabled){border-color:rgba(213,139,155,.48);background:rgba(174,91,111,.2)}
+.strat-live-error button:disabled{opacity:.5;cursor:not-allowed}
+.strat-live-error button:focus-visible{outline:2px solid rgba(213,139,155,.75);outline-offset:2px}
+@media(max-width:700px){.strat-live-error{align-items:flex-start;flex-wrap:wrap}.strat-live-error-copy{flex-basis:calc(100% - 38px)}.strat-live-error button{margin-left:34px;min-height:38px}}
+@media(prefers-reduced-motion:reduce){.strat-live-error button{transition:none}}

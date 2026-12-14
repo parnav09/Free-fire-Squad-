@@ -1,0 +1,161 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { readFile } from "node:fs/promises";
+const read=(path)=>readFile(new URL(path,import.meta.url),"utf8");
+
+
+test("desktop mouse wheel zooms at the pointer while fine trackpad movement remains pan",async()=>{
+ const ui=await read("../src/components/StratMeet.tsx");
+ assert.match(ui,/const isMouseWheel=event\.deltaMode!==WheelEvent\.DOM_DELTA_PIXEL\|\|\(Math\.abs\(normalized\.y\)>=40&&Math\.abs\(normalized\.x\)<2\)/);
+ assert.match(ui,/const nextZoom=clamp\(current\.zoom\*factor,1,maxZoomRef\.current\);[\s\S]*?zoomAt\(nextZoom,event\.clientX,event\.clientY,true\)/);
+});
+
+test("circle shape and zone geometry stay circular instead of stretching into an ellipse",async()=>{
+ const ui=await read("../src/components/StratMeet.tsx");
+ assert.match(ui,/shape==="circle"\?\{x:clamp\(first\.x\+Math\.sign\(dx\|\|1\)\*side/);
+ assert.match(ui,/item\.shape==="circle"\?Math\.min\(Math\.abs/);
+});
+
+test("pen strokes render and broadcast a bounded live preview before durable pointer-up commit",async()=>{
+ const ui=await read("../src/components/StratMeet.tsx");
+ const ephemeral=await read("../src/lib/strat-meet/ephemeral.ts");
+ assert.match(ui,/setDrawPreview\(\[\.\.\.drawPointsRef\.current\]\)/);
+ assert.match(ui,/event_type:"preview",object_id:drawPreviewIdRef\.current/);
+ assert.match(ui,/event\.event_type==="preview"&&!!event\.object_id&&!!event\.points\?\.length/);
+ assert.match(ephemeral,/event\.event_type==="preview"&&event\.object_id&&event\.points\?\.length===0/);
+ assert.match(ui,/simplifyStrokePoints\(drawPointsRef\.current,\.001,120\)/);
+});
+
+test("route draft actions are visually distinct and enabled rather than grey placeholder controls",async()=>{
+ const ui=await read("../src/components/StratMeet.tsx");
+ const css=await read("../src/components/StratMeet.css");
+ assert.match(ui,/className="strat-route-finish"/);
+ assert.match(ui,/className="strat-route-cancel"/);
+ assert.match(css,/\.strat-route-draft-actions \.strat-route-finish/);
+ assert.match(css,/\.strat-route-draft-actions \.strat-route-cancel/);
+});
+
+test("desktop More panel opens beside the tool rail and the color picker exposes broad presets",async()=>{
+ const ui=await read("../src/components/StratMeet.tsx");
+ const css=await read("../src/components/StratMeet.css");
+ const picker=await read("../src/components/StratMeetColorPicker.tsx");
+ assert.match(ui,/className="strat-desktop-more-panel is-open"/);
+ assert.match(ui,/aria-controls="strat-desktop-more-panel"/);
+ assert.match(css,/\.strat-desktop-more-panel \{[\s\S]*?position:absolute;z-index:60/);
+ assert.match(css,/@media \(min-width:761px\)[\s\S]*?\.strat-desktop-more-panel\.is-open\{display:grid!important/);
+ assert.match(picker,/PRESET_COLORS=\[/);
+ assert.match(picker,/strat-color-palette/);
+ assert.match(css,/\.strat-color-palette \{ display:grid/);
+});
+
+test("map cards retain a visible desktop hover lift and selection mode uses a plain Freehand label",async()=>{
+ const ui=await read("../src/components/StratMeet.tsx");
+ const css=await read("../src/components/StratMeet.css");
+ assert.match(css,/@media \(hover:hover\) and \(pointer:fine\) \{[\s\S]*?\.strat-map-card:hover \{[^}]*transform:translateY\(-3px\) scale\(1\.006\)/);
+ assert.match(css,/\.strat-map-card:hover \{ transform:translateY\(-8px\) scale\(1\.014\)/);
+ assert.match(ui,/<option value="lasso">Freehand<\/option>/);
+});
+
+
+test("meeting hydration failures show a calm retryable error and never leave an endless loading state",async()=>{
+ const controls=await read("../src/components/StratMeetLiveControls.tsx");
+ const css=await read("../src/components/StratMeetLiveControls.css");
+ assert.match(controls,/setWorkspaceLoadError\(describeWorkspaceFailure\(error\)\)/);
+ assert.match(controls,/hydrationTimeout=window\.setTimeout/);
+ assert.match(controls,/workspaceRetryToken\]\)/);
+ assert.match(controls,/className="strat-live-error" role="alert"/);
+ assert.match(controls,/onClick=\{retryWorkspaceHydration\}/);
+ assert.match(css,/\.strat-live-error\{[\s\S]*?rgba\(205,126,143/);
+ assert.match(css,/\.strat-live-error-copy span\{color:#c5aab2/);
+});
+
+test("map image failures are distinct from saved-board hydration and can be retried without clearing annotations",async()=>{
+ const ui=await read("../src/components/StratMeet.tsx");
+ const css=await read("../src/components/StratMeet.css");
+ assert.match(ui,/mapImageFailed \? <div className="strat-map-load-error" role="alert"/);
+ assert.match(ui,/setMapImageRetryKey\(value=>value\+1\)/);
+ assert.match(ui,/Saved discussion needs attention/);
+ assert.match(css,/\.strat-map-load-error\{[\s\S]*?rgba\(205,126,143/);
+});
+
+test("the current team Owner and current assigned IGL retain controller toolbox access, while a replaced IGL loses stale session authority",async()=>{
+ const controls=await read("../src/components/StratMeetLiveControls.tsx");
+ const migration=await read("../supabase/migrations/20261214030000_strat_meet_team_igl_single_source_of_truth.sql");
+ assert.match(controls,/const isController=isOwner\|\|userId===assignedIglId/);
+ assert.match(migration,/nullif\(trim\(ts\.setting_value #>> '\{\}'\),''\)=auth\.uid\(\)::text/);
+ assert.doesNotMatch(migration,/s\.assigned_igl_id/);
+ assert.match(migration,/join public\.team_settings ts on ts\.team_id=tm\.team_id and ts\.setting_key='igl_user_id'/);
+ assert.match(migration,/v_current_igl_text=v_actor::text/);
+ assert.match(migration,/p_user_id::text=v_current_igl_text/);
+});
+
+
+test("desktop More panel is explicitly visible and accessible when opened",async()=>{
+ const component=await read("../src/components/StratMeet.tsx");
+ const styles=await read("../src/components/StratMeet.css");
+ assert.match(component,/aria-controls="strat-desktop-more-panel"/);
+ assert.match(component,/className="strat-desktop-more-panel is-open" style=\{\{display:"grid"\}\}/);
+ assert.match(styles,/\.strat-desktop-more-panel\.is-open\{display:grid!important/);
+});
+
+test("player, pin and marker labels collapse to icon-only tags and reveal briefly on interaction",async()=>{
+ const component=await read("../src/components/StratMeet.tsx");
+ const styles=await read("../src/components/StratMeet.css");
+ assert.match(component,/\["player","pin","marker"\]\.includes\(item\.kind\)\) setAnnotationLabelVisibleId\(item\.id\)/);
+ assert.match(component,/annotationLabelVisibleId===item\.id&&<span className="strat-pin-caption">/);
+ assert.match(component,/title=\{\["player","pin","marker"\]\.includes\(item\.kind\) \? undefined : item\.label\}/);
+ assert.match(component,/setTimeout\(\s*\(\)\s*=>\s*setAnnotationLabelVisibleId\(null\),\s*2200\)/);
+ assert.match(styles,/\.strat-annotation-collapsible-label\{width:32px;height:32px/);
+});
+
+test("joining from the LIVE entry card seeds the already-resolved session into workspace controls",async()=>{
+ const component=await read("../src/components/StratMeet.tsx");
+ const controls=await read("../src/components/StratMeetLiveControls.tsx");
+ assert.match(component,/initialSession=\{entryActiveMeeting\?\.team_id===teamId\?entryActiveMeeting:null\}/);
+ assert.match(controls,/initialSession\?: StratMeetSession \| null/);
+ assert.match(controls,/useState<StratMeetSession\|null>\(initialSession\)/);
+ assert.match(controls,/const seedSession=initialSessionRef\.current/);
+ assert.match(controls,/const useSeed=firstRefresh&&seedSession\?\.team_id===teamId&&seedSession\.status==="active"/);
+ assert.match(controls,/const active=useSeed\?seedSession:await loadActiveStratMeet\(client,teamId\)/);
+ assert.match(controls,/\},\[teamId,mapId,onOpenMap,isOwner,endedBoardDismissedId,onEndedBoardAvailable\]\);/);
+});
+
+
+test("More menu uses a non-bubbling accessible desktop trigger and visible desktop flyout",async()=>{
+ const component=await read("../src/components/StratMeet.tsx");
+ const styles=await read("../src/components/StratMeet.css");
+ assert.match(component,/aria-pressed=\{moreToolsOpen\} aria-controls="strat-desktop-more-panel" onClick=\{\(event\) => \{ event\.preventDefault\(\); event\.stopPropagation\(\); setMoreToolsOpen/);
+ assert.match(component,/className="strat-desktop-more-panel is-open" style=\{\{display:"grid"\}\}/);
+ assert.match(styles,/@media \(min-width:761px\)[\s\S]*?\.strat-desktop-more-panel\.is-open\{display:grid!important/);
+});
+
+test("character marker labels follow the same tap-to-reveal and timed-dismiss behavior",async()=>{
+ const component=await read("../src/components/StratMeet.tsx");
+ assert.match(component,/setAnnotationLabelVisibleId\(null\), 2200\)/);
+ assert.match(component,/strat-character-marker-art[^]*?strat-pin-caption/);
+});
+
+test("meeting refreshes durable board state immediately when a suspended app resumes",async()=>{
+ const controls=await read("../src/components/StratMeetLiveControls.tsx");
+ assert.match(controls,/const refreshAfterResume=\(\)=>\{/);
+ assert.match(controls,/document\.addEventListener\("visibilitychange",refreshAfterResume\)/);
+ assert.match(controls,/window\.addEventListener\("online",refreshAfterResume\)/);
+ assert.match(controls,/document\.removeEventListener\("visibilitychange",refreshAfterResume\)/);
+});
+
+
+test("resume and online events queue a second refresh rather than dropping a reconnect signal",async()=>{
+ const controls=await read("../src/components/StratMeetLiveControls.tsx");
+ assert.match(controls,/let resumeRefreshInFlight=false,resumeRefreshQueued=false/);
+ assert.match(controls,/if\(resumeRefreshInFlight\)\{resumeRefreshQueued=true;return;\}/);
+ assert.match(controls,/if\(resumeRefreshQueued&&!disposed&&document\.visibilityState==="visible"\)/);
+});
+
+test("locked tactical objects remain selectable but cannot acquire or retain drag ownership",async()=>{
+ const ui=await read("../src/components/StratMeet.tsx");
+ assert.match(ui,/if\(clicked\.locked\)\{setStatus\("Object selected · unlock it before moving\."\);return;\}/);
+ assert.match(ui,/if\(!latestAnchor\|\|latestAnchor\.locked\)return;/);
+ assert.match(ui,/current\.some\(item=>item\.id===id&&!item\.locked\)/);
+ assert.match(ui,/if\(!original\|\|item\.locked\)return item;/);
+ assert.match(ui,/data-locked=\{item\.locked\?"true":"false"\}/);
+});

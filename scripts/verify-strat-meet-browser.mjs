@@ -79,8 +79,8 @@ try {
   const zoomScale=await desktop.locator(".strat-map-viewport:visible .strat-map-stage").first().evaluate(node=>new DOMMatrixReadOnly(getComputedStyle(node).transform).a);
   assert.ok(Math.abs(zoomScale-1.2)<.001,"Zoom in must commit 1.2 scale; actual: "+zoomScale);
 
-  // At enlarged zoom, ordinary wheel / two-finger trackpad scroll pans the map.
-  // At 1x (or a clamped edge), it must remain normal page scrolling.
+  // Fine-grained trackpad scroll pans the enlarged map; a physical mouse wheel zooms.
+  // At a clamped zoom edge, ordinary page scrolling remains available.
   const wheelViewport = await desktop.locator(".strat-map-viewport").boundingBox();
   assert.ok(wheelViewport);
   const wheelPoint={x:wheelViewport.x+wheelViewport.width/2,y:wheelViewport.y+wheelViewport.height/2};
@@ -95,8 +95,8 @@ try {
     };
   });
   // Pick a direction with available room, including the centered initial zoom state.
-  const trackpadDelta=panBounds.maxY>1 ? (panBounds.y < 1 ? -180 : 180) : 0;
-  const trackpadDeltaX=trackpadDelta===0&&panBounds.maxX>1 ? (panBounds.x < 1 ? -180 : 180) : 0;
+  const trackpadDelta=panBounds.maxY>1 ? (panBounds.y < 1 ? -15 : 15) : 0;
+  const trackpadDeltaX=trackpadDelta===0&&panBounds.maxX>1 ? (panBounds.x < 1 ? -15 : 15) : 0;
   assert.ok(trackpadDelta!==0||trackpadDeltaX!==0,"Zoomed map must expose a pannable axis for this regression.");
   // Use Chromium's real wheel input path rather than dispatching a synthetic
   // WheelEvent; this exercises browser hit-testing and React's native wheel
@@ -125,7 +125,7 @@ try {
   assert.ok(Math.abs(fitCenter.x)<1&&Math.abs(fitCenter.y)<1,"Fit must center the actual map stage inside its viewport. "+JSON.stringify({beforeFitGeometry,fitGeometry}));
   const fitWheelPrevented=await desktop.evaluate(({x,y})=>{
     const target=document.querySelector(".strat-map-viewport");
-    const event=new WheelEvent("wheel",{deltaY:-360,bubbles:true,cancelable:true,clientX:x,clientY:y});
+    const event=new WheelEvent("wheel",{deltaY:360,bubbles:true,cancelable:true,clientX:x,clientY:y});
     target?.dispatchEvent(event);return event.defaultPrevented;
   },wheelPoint);
   assert.equal(fitWheelPrevented,false,"At 1x zoom, ordinary wheel must remain page scrolling.");
@@ -141,6 +141,16 @@ try {
     const rect=node.getBoundingClientRect(),matrix=new DOMMatrixReadOnly(getComputedStyle(node).transform),viewport=node.parentElement,view=viewport.getBoundingClientRect();
     return {zoom:matrix.a,tx:matrix.e,ty:matrix.f,stageCenter:{x:rect.left+rect.width/2,y:rect.top+rect.height/2},viewportCenter:{x:view.left+viewport.clientLeft+viewport.clientWidth/2,y:view.top+viewport.clientTop+viewport.clientHeight/2},client:{width:viewport.clientWidth,height:viewport.clientHeight}};
   });
+  const mouseWheelAnchorBefore=await mapPointAtAnchor();
+  await desktop.mouse.move(zoomAnchor.x,zoomAnchor.y);
+  await desktop.mouse.wheel(0,-120);
+  await desktop.waitForFunction(() => Number(document.querySelector(".strat-canvas-toolbar strong")?.textContent?.replace("%", "")) > 100, { timeout: 3000 });
+  const mouseWheelZoom=Number((await desktop.locator(".strat-canvas-toolbar strong").textContent()).replace("%",""))/100;
+  assert.ok(mouseWheelZoom>1,"A normal desktop mouse wheel must zoom the map without Ctrl.");
+  const mouseWheelAnchorAfter=await mapPointAtAnchor();
+  assert.ok(Math.abs(mouseWheelAnchorAfter.x-mouseWheelAnchorBefore.x)<1.5&&Math.abs(mouseWheelAnchorAfter.y-mouseWheelAnchorBefore.y)<1.5,"Mouse-wheel zoom must preserve the map point under the pointer.");
+  await desktop.locator(".strat-canvas-toolbar button").filter({ hasText: "Fit" }).click();
+  await desktop.waitForFunction(()=>{const node=Array.from(document.querySelectorAll(".strat-map-viewport .strat-map-stage")).find(item=>item.getClientRects().length>0);return !!node&&Math.abs(new DOMMatrixReadOnly(getComputedStyle(node).transform).a-1)<.01;});
   await desktop.keyboard.down("Control");
   await desktop.mouse.move(zoomAnchor.x,zoomAnchor.y);
   await desktop.mouse.wheel(0,-360);
@@ -683,7 +693,15 @@ try {
   },{x:cancelStart.x,y:cancelStart.y});
   const cancelledPointerId=await desktop.evaluate(()=>window.__stratMeetCancelPointerId);
   assert.equal(typeof cancelledPointerId,"number","The real pointer ID must be captured for cancellation recovery.");
-  await pinMarker.evaluate((node,{pointerId,x,y})=>node.dispatchEvent(new PointerEvent("pointercancel",{bubbles:true,cancelable:true,pointerId,pointerType:"mouse",button:0,buttons:0,clientX:x,clientY:y})),{pointerId:cancelledPointerId,x:cancelCenter.x+54,y:cancelCenter.y+32});
+  // Annotation drags capture on the annotation button itself. Deliver
+  // pointercancel to that owner, then release capture so the browser's
+  // lostpointercapture cleanup path is exercised as part of the same sequence.
+  const ownsCancelledPointer=await pinMarker.evaluate((node,pointerId)=>node.hasPointerCapture(pointerId),cancelledPointerId);
+  assert.equal(ownsCancelledPointer,true,"The dragged annotation must own native pointer capture before cancellation.");
+  await pinMarker.evaluate((node,{pointerId,x,y})=>{
+    node.dispatchEvent(new PointerEvent("pointercancel",{bubbles:true,cancelable:true,pointerId,pointerType:"mouse",button:0,buttons:0,clientX:x,clientY:y}));
+    if(node.hasPointerCapture(pointerId))node.releasePointerCapture(pointerId);
+  },{pointerId:cancelledPointerId,x:cancelCenter.x+54,y:cancelCenter.y+32});
   await desktop.mouse.up();
   await desktop.waitForFunction(({x,y})=>{
     const node=document.querySelector(".strat-annotation-pin");
@@ -694,24 +712,27 @@ try {
   assert.ok(afterCancelledAnnotation&&Math.abs(afterCancelledAnnotation.x-cancelStart.x)<1.5&&Math.abs(afterCancelledAnnotation.y-cancelStart.y)<1.5,"Pointer cancellation must roll back a previewed annotation drag without committing it.");
 
   // Switching tools during an annotation drag must roll back only that gesture.
-  const beforeToolCancel=await pinMarker.boundingBox();
-  assert.ok(beforeToolCancel);
-  await desktop.mouse.move(beforeToolCancel.x+beforeToolCancel.width/2,beforeToolCancel.y+beforeToolCancel.height/2);
+  // Compare the normalized map anchor, not the visual bounding box: compact pin
+  // labels may expand on pointer-down without moving the underlying annotation.
+  const beforeToolCancel=await pinMarker.evaluate(node=>({left:node.style.left,top:node.style.top}));
+  const beforeToolCancelBox=await pinMarker.boundingBox();
+  assert.ok(beforeToolCancelBox);
+  await desktop.mouse.move(beforeToolCancelBox.x+beforeToolCancelBox.width/2,beforeToolCancelBox.y+beforeToolCancelBox.height/2);
   await desktop.mouse.down();
-  await desktop.mouse.move(beforeToolCancel.x+beforeToolCancel.width/2+42,beforeToolCancel.y+beforeToolCancel.height/2+26,{steps:3});
-  await desktop.waitForFunction(({x,y})=>{
+  await desktop.mouse.move(beforeToolCancelBox.x+beforeToolCancelBox.width/2+42,beforeToolCancelBox.y+beforeToolCancelBox.height/2+26,{steps:3});
+  await desktop.waitForFunction(({left,top})=>{
     const node=document.querySelector(".strat-annotation-pin");if(!node)return false;
-    const rect=node.getBoundingClientRect();return Math.abs(rect.x-x)>18||Math.abs(rect.y-y)>12;
-  },{x:beforeToolCancel.x,y:beforeToolCancel.y});
+    return node.style.left!==left||node.style.top!==top;
+  },beforeToolCancel);
   await desktop.locator('.strat-tool-rail button[title="More tools"]').evaluate(node=>node.click());
   const textToolInMore=desktop.locator(".strat-desktop-more-panel button").filter({hasText:"Text label"});
   await textToolInMore.waitFor({state:"visible"});
   await textToolInMore.evaluate(node=>node.click());
   await desktop.waitForSelector("#strat-text");
-  await desktop.waitForFunction(({x,y})=>{
+  await desktop.waitForFunction(({left,top})=>{
     const node=document.querySelector(".strat-annotation-pin");if(!node)return false;
-    const rect=node.getBoundingClientRect();return Math.abs(rect.x-x)<1.5&&Math.abs(rect.y-y)<1.5;
-  },{x:beforeToolCancel.x,y:beforeToolCancel.y});
+    return node.style.left===left&&node.style.top===top;
+  },beforeToolCancel);
   await desktop.mouse.up();
   await desktop.locator('.strat-tool-rail button[title="Select and move"]').click();
 
@@ -815,15 +836,23 @@ try {
   assert.equal(await desktop.locator(".strat-annotation.is-selected").count(), 3, "Only the duplicated set should remain selected.");
   await desktop.getByRole("button", { name: "Lock selected" }).click();
   await desktop.getByRole("button", { name: "Unlock all" }).waitFor();
-  const lockedCopy = desktop.locator(".strat-annotation.is-selected").first();
-  const lockedBefore = await lockedCopy.boundingBox();
-  assert.ok(lockedBefore);
-  await desktop.mouse.move(lockedBefore.x + lockedBefore.width / 2, lockedBefore.y + lockedBefore.height / 2);
-  await desktop.mouse.down();
-  await desktop.mouse.move(lockedBefore.x + lockedBefore.width / 2 + 35, lockedBefore.y + lockedBefore.height / 2 + 25, { steps: 3 });
-  await desktop.mouse.up();
-  const lockedAfter = await lockedCopy.boundingBox();
-  assert.ok(lockedAfter && Math.abs(lockedAfter.x - lockedBefore.x) < 2 && Math.abs(lockedAfter.y - lockedBefore.y) < 2, "Locked objects must not move from pointer drag.");
+  const lockedCopies=desktop.locator(".strat-annotation[data-locked='true']");
+  assert.equal(await lockedCopies.count(),3,"Lock selected must mark every duplicated object as locked.");
+  const stageTransformBeforeLockedDrag=await desktop.locator(".strat-map-stage").getAttribute("style");
+  for(let index=0;index<3;index++){
+    const lockedCopy=lockedCopies.nth(index);
+    const lockedBefore=await lockedCopy.evaluate(node=>({left:node.style.left,top:node.style.top,locked:node.getAttribute("data-locked")}));
+    const lockedBox=await lockedCopy.boundingBox();
+    assert.ok(lockedBox,"Each locked object must remain rendered and selectable.");
+    assert.equal(lockedBefore.locked,"true");
+    await desktop.mouse.move(lockedBox.x+lockedBox.width/2,lockedBox.y+lockedBox.height/2);
+    await desktop.mouse.down();
+    await desktop.mouse.move(lockedBox.x+lockedBox.width/2+35,lockedBox.y+lockedBox.height/2+25,{steps:3});
+    await desktop.mouse.up();
+    const lockedAfter=await lockedCopy.evaluate(node=>({left:node.style.left,top:node.style.top,locked:node.getAttribute("data-locked")}));
+    assert.deepEqual(lockedAfter,lockedBefore,"Locked objects must preserve their normalized map anchor during pointer drag; compact labels may expand their visual bounding box.");
+  }
+  assert.equal(await desktop.locator(".strat-map-stage").getAttribute("style"),stageTransformBeforeLockedDrag,"Attempting to drag a locked object must not pan the map camera.");
   await desktop.locator(".strat-map-viewport").focus();
   await desktop.keyboard.press("Control+z");
   await desktop.getByRole("button", { name: "Lock selected" }).waitFor();

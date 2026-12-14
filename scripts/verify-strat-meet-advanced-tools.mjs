@@ -117,7 +117,8 @@ test("Strat Meet responsive CSS has one canonical breakpoint layer and premium m
  assert.match(css,/@media \(prefers-reduced-motion: reduce\) \{[\s\S]*?transition-duration: \.01ms !important;\s*\}\s*\.strat-map-card:hover/,"Reduced-motion selectors must be siblings, not nested inside the global motion rule.");
  assert.match(css,/\.strat-map-stage \{ transition: none !important; \}/);
  assert.doesNotMatch(css,/\.strat-icon-back::before/,"Legacy CSS back-arrow pseudo-element must be removed");
- assert.match(css,/\.strat-map-card:hover\s*\{[^}]*translateY\(-3px\) scale\(1\.006\)/s);
+ assert.match(css,/\.strat-map-card:hover\s*\{[^}]*translateY\(-8px\) scale\(1\.014\)[\s\S]*?box-shadow:[^}]*rgba\(92,218,245,\.28\)/s);
+ assert.match(css,/\.strat-map-card:hover \.strat-map-image-wrap img\s*\{[^}]*scale\(1\.035\)/s);
  assert.match(css,/\.strat-map-card:focus-visible/);
  assert.match(css,/\.strat-map-card:active/);
  assert.equal(css.split("\n").filter(line=>line.startsWith(".strat-map-image-wrap img {")).length,1,"Map image base styling should not be duplicated");
@@ -138,7 +139,7 @@ test("Priority 1 editor workflows wire layer selection, hit-testing, locked guar
  assert.match(ui,/reconcileHistorySnapshot\(annotationsRef\.current/);
  assert.match(ui,/if\(selected\.locked&&!unlocking\)/);
  assert.match(ui,/item=>item\.locked/);
- assert.match(ui,/activeDrag\.before,after:next/);
+ assert.match(ui,/\{before:historyBefore,after:next\}/);
  assert.match(ui,/setSelectedIds\(ids\)/);
  assert.match(ui,/event\.shiftKey&&selectedIds\.includes\(id\)/);
  assert.match(engine,/export function duplicateTacticalObjects/);
@@ -208,7 +209,7 @@ test("viewport resize clamps the camera and tool changes cancel stale gestures",
  assert.match(resize,/const current=cameraStateRef\.current;[\s\S]{0,100}const nextZoom=Math\.min\(current\.zoom,nextLimit\)/);
  assert.match(resize,/cameraStateRef\.current=\{zoom:nextZoom,offset:nextOffset\}/);
  assert.match(resize,/current\.zoom<=1\.001\?getCenteredMapOffset\(nextZoom\):clampOffset\(current\.offset\.x,current\.offset\.y,nextZoom\)/,"Resize at fit zoom must re-center the map while preserving a zoomed camera.");
- assert.match(ui,/onLoad=\{\(\) => \{[\s\S]{0,300}current\.zoom<=1\.001\?getCenteredMapOffset\(nextZoom\):clampOffset\(current\.offset\.x,current\.offset\.y,nextZoom\)/,"Image load must center the fit camera and clamp a zoomed camera.");
+ assert.match(ui,/onLoad=\{\(\) => \{[\s\S]{0,500}current\.zoom<=1\.001\?getCenteredMapOffset\(nextZoom\):clampOffset\(current\.offset\.x,current\.offset\.y,nextZoom\)/,"Image load must center the fit camera and clamp a zoomed camera.");
  assert.match(ui,/const fitOffset=getCenteredMapOffset\(1\)/,"Fit and map resets must use the true centered stage offset.");
  assert.match(ui,/observer\?\.observe\(stage\);[\s\S]{0,100}observer\?\.observe\(viewportRef\.current\)/);
  assert.match(ui,/cancelPointerGestures\(\);\s*setContextMenu\(null\);\s*\},\[tool,map\?\.id,screen,canEditCanvas,liveSessionId,cancelPointerGestures\]\)/,"One canonical lifecycle effect must cancel gestures and close context menus on tool, map, session and permission transitions.");
@@ -633,7 +634,7 @@ test("multi-select supports both normalized rectangle and freeform lasso gesture
   const camera=await read("../src/lib/strat-meet/camera-gestures.ts");
  assert.match(ui,/selectionMode/);
  assert.match(ui,/Selection shape/);
- assert.match(ui,/value="lasso">Lasso/);
+ assert.match(ui,/value="lasso">Freehand/);
  assert.match(ui,/pointInPolygon/);
  assert.match(ui,/box\.mode==="lasso"/);
  assert.match(ui,/selectionLasso\.map\(point/);
@@ -744,7 +745,7 @@ test("image objects support private asset replacement, crop framing, flips and r
 
 test("selecting and dragging one grouped object selects and moves the full group",async()=>{
  const ui=await read("../src/components/StratMeet.tsx");
- assert.match(ui,/const groupIds=clicked\?\.groupId\?annotations\.filter\(item=>item\.groupId===clicked\.groupId\)/);
+ assert.match(ui,/const clicked=annotations\.find\(item=>item\.id===id\);\s*if\(!clicked\)return;[\s\S]*?const groupIds=clicked\.groupId\?annotations\.filter\(item=>item\.groupId===clicked\.groupId\)/);
  assert.match(ui,/const startItems = annotations\.filter\(\(item\)=>ids\.includes\(item\.id\)&&!item\.locked\)/);
  assert.match(ui,/commitAnnotations\(\(items\)=>items\.map\(\(item\)=>selectedIds\.includes\(item\.id\)&&!item\.locked/);
 });
@@ -996,16 +997,17 @@ test("live route drafts render immediately before the route is saved",async()=>{
 test("desktop toolbox keeps core tools focused and exposes secondary tools through a reachable More panel",async()=>{
  const ui=await read("../src/components/StratMeet.tsx");
  const css=await read("../src/components/StratMeet.css");
- assert.ok(ui.includes('className="strat-desktop-more-panel"'));
+ assert.match(ui,/className="strat-desktop-more-panel(?:\s|")/,"Desktop More panel must be rendered with its expected class.");
  assert.ok(ui.includes('["pan","text","shape","zone","highlighter","brush","arrow","marker","image","eraser"] as Tool[]'));
  assert.ok(css.includes(".strat-workspace-layout { position:relative; isolation:isolate;"));
  assert.ok(css.includes(".strat-workspace-layout>.strat-tool-rail{position:relative;z-index:50"));
  assert.ok(css.includes(".strat-workspace-layout>.strat-desktop-more-panel{z-index:60;pointer-events:auto"));
 });
 
-test("active meeting controller identity follows the server session IGL assignment",async()=>{
+test("active meeting controller identity follows the current team-settings IGL assignment",async()=>{
  const live=await read("../src/components/StratMeetLiveControls.tsx");
- assert.ok(live.includes("const isController=isOwner||userId===session?.assigned_igl_id||userId===assignedIglId"));
+ assert.ok(live.includes("const isController=isOwner||userId===assignedIglId"));
+ assert.ok(!live.includes("session?.assigned_igl_id"),"A stale session IGL snapshot must never preserve controller authority after reassignment.");
 });
 
 test("IGL board permission and controller roster RPCs share the active team-setting fallback",async()=>{

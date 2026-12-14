@@ -13,6 +13,7 @@ on:
       - 'src/lib/strat-meet/**'
       - 'supabase/migrations/*strat_meet*'
       - 'scripts/verify-strat-meet-phase-two.mjs'
+      - 'scripts/verify-strat-meet-phase-one.mjs'
       - 'scripts/verify-strat-meet-section-five.mjs'
       - 'scripts/verify-strat-meet-adaptive-rate.mjs'
       - 'scripts/strat-meet-live-realtime-smoke.mjs'
@@ -115,6 +116,10 @@ jobs:
         run: psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f scripts/verify-strat-meet-phase-two-db.sql
       - name: TypeScript check
         run: npm run typecheck
+      - name: Phase 1 maps and live meeting entry regression
+        run: |
+          npm run test:strat-meet-phase-one
+          npm run test:strat-meet-interaction-regressions
       - name: Section 2 live load, region and Android profiler syntax
         run: |
           node --check scripts/strat-meet-live-realtime-smoke.mjs

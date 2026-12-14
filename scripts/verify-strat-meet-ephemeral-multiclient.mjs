@@ -144,6 +144,20 @@ assert.equal(stateB.find(event=>event.actor_id==="user-a"&&event.event_type==="f
 assert.ok(stateB.some(event=>event.event_type==="preview"));
 assert.ok(stateB.some(event=>event.event_type==="object-preview"));
 
+const focusPreviewBefore=stateB.find(event=>event.event_type==="preview"&&!event.object_id);
+const penPreviewOne=makeEvent("user-a","preview",.36,.42,Date.now()+10,{object_id:"pen-live-1",label:"Pen stroke",points:[{x:.2,y:.2},{x:.36,y:.42}],color:"#72d8ee",variant:"straight",intent:"gesture"});
+await broadcastStratMeetEphemeral(channelA,penPreviewOne);
+assert.ok(stateB.some(event=>event.event_type==="preview"&&event.object_id==="pen-live-1"&&event.points?.length===2),"Live pen points must reach the follower as an ephemeral preview.");
+const penPreviewTwo=makeEvent("user-a","preview",.58,.61,Date.now()+11,{object_id:"pen-live-1",label:"Pen stroke",points:[{x:.2,y:.2},{x:.36,y:.42},{x:.58,y:.61}],color:"#72d8ee",variant:"straight",intent:"gesture"});
+await broadcastStratMeetEphemeral(channelA,penPreviewTwo);
+assert.equal(stateB.filter(event=>event.event_type==="preview"&&event.object_id==="pen-live-1").length,1,"A live pen stroke replaces its prior preview instead of accumulating events.");
+assert.ok(focusPreviewBefore&&stateB.some(event=>event.event_type==="preview"&&!event.object_id),"Pen previews must not overwrite the presenter's independent camera-focus preview.");
+const clearPenPreview=makeEvent("user-a","preview",.58,.61,Date.now()+12,{object_id:"pen-live-1",label:"Pen stroke",points:[],color:"#72d8ee",variant:"straight",intent:"gesture"});
+await broadcastStratMeetEphemeral(channelA,clearPenPreview);
+assert.ok(!stateB.some(event=>event.event_type==="preview"&&event.object_id==="pen-live-1"),"Finishing a pen stroke clears its transient preview for peers.");
+assert.ok(stateB.some(event=>event.event_type==="preview"&&!event.object_id),"Clearing a pen stroke must preserve the independent camera-focus preview.");
+assert.equal(bus.durableOperations.length,0,"Live pen previews must not create durable operation rows.");
+
 const routeDraftOne=makeEvent("user-a","route-preview",.22,.31,Date.now(),{
  object_id:"route-draft-live-1",label:"Route draft",points:[{x:.22,y:.31}],color:"#72d8ee",dash:"solid",arrowhead:true,variant:"straight"
 });
