@@ -1,0 +1,36 @@
+name: PR 232 — Isolated Players Role Intelligence Removal
+
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - 'src/App.tsx'
+      - 'scripts/verify-remove-role-intelligence-from-players.mjs'
+      - '.github/workflows/players-role-intelligence-removal.yml'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: players-role-intelligence-removal-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  isolated-players-removal:
+    if: github.head_ref == 'fix/remove-role-intelligence-from-players'
+    name: Players panel removal — focused contract only
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Set up Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22.12.0
+      - name: Install project dependencies
+        run: npm install --no-package-lock --include=dev --no-audit --no-fund
+      - name: Verify only the requested Players panel was removed
+        run: node --test scripts/verify-remove-role-intelligence-from-players.mjs
+      - name: Verify production Vite bundle
+        run: npx vite build
