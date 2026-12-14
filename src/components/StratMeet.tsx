@@ -1618,6 +1618,7 @@ export default function StratMeet({ teamId, userId, members, canEdit, isOwner, a
     setAnnotations((current)=>{
       // Re-check lock state on every pointer sample. A remote or concurrent lock
       // that lands after pointer-down must immediately stop that object's motion.
+      if(!current.some(item=>item.id===activeDrag.anchorId&&!item.locked))return current;
       const movableStarts=new Map([...starts].filter(([id])=>current.some(item=>item.id===id&&!item.locked)));
       if(!movableStarts.size)return current;
       const next=current.map((item)=>{
