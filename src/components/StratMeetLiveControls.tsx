@@ -47,6 +47,16 @@ function getEphemeralNetworkHints():{effectiveType?:string;saveData?:boolean;rtt
   return {effectiveType:network?.effectiveType,saveData:network?.saveData,rtt:network?.rtt,downlink:network?.downlink,online:navigator.onLine};
 }
 
+
+function describeWorkspaceFailure(error:unknown):string {
+  const message=error instanceof Error?error.message:String(error??"");
+  const normalized=message.toLowerCase();
+  if(/does not exist|could not find the function|schema cache|undefined column|42703|pgrst202|pgrst204/.test(normalized))return "The meeting service is missing a required database update. Your saved board data is safe; ask an administrator to apply the pending Strat Meet migrations, then retry.";
+  if(/permission denied|not authorized|row-level security|rls|42501/.test(normalized))return "The meeting could not verify your access. Editing is paused until the Owner or assigned IGL permissions can be confirmed.";
+  if(/failed to fetch|network|timeout|offline/.test(normalized))return "The connection interrupted workspace loading. Check your connection and retry; local recovery data is preserved.";
+  return "The shared workspace could not finish loading. Your saved board data is preserved; retry in a moment.";
+}
+
 export default function StratMeetLiveControls(props: Props) {
   const { teamId,userId,displayName,isOwner,assignedIglId,canPresent,onBoardAccessStateChange,onEphemeralEventsChange,onRegisterEphemeralPublisher,onRegisterSharedFocusPublisher,onRegisterAssetUploader,onRegisterHistoryActions,onRegisterClearBoard,getNormalizedViewport,onFollowFocus,onOpenMap,mapId,members,annotations,onAnnotationsChange,camera,onCameraChange,boardGestureActive,endedBoardDismissedId,onEndedBoardAvailable }=props;
   const onAnnotationsChangeRef=useRef(onAnnotationsChange);
@@ -58,6 +68,8 @@ export default function StratMeetLiveControls(props: Props) {
   const presenceCountRef=useRef(1);presenceCountRef.current=Math.max(1,presence.length);
   const [connection,setConnection]=useState<"online"|"offline"|"reconnecting">("offline");
   const [notice,setNotice]=useState("");
+  const [workspaceLoadError,setWorkspaceLoadError]=useState<string|null>(null);
+  const [workspaceRetryToken,setWorkspaceRetryToken]=useState(0);
   const [busy,setBusy]=useState(false);
   const [pending,setPending]=useState<StratMeetHandoverRequest|null>(null);
   const [hydrated,setHydrated]=useState(false);
@@ -229,7 +241,7 @@ export default function StratMeetLiveControls(props: Props) {
         .catch(error=>{if(active&&toolAccessRequestId===toolAccessRefreshSequenceRef.current){setToolAccessStatus("error");setNotice(error instanceof Error?error.message:"Tool Access list could not be loaded.");}});
     }else{setToolAccessGrants([]);setToolAccessStatus("ready");}
     return()=>{active=false;};
-  },[session?.id,session?.map_id,mapId,isController]);
+  },[session?.id,session?.map_id,mapId,isController,workspaceRetryToken]);
   useEffect(()=>{const timer=window.setInterval(()=>setClockNow(Date.now()),1000);return()=>window.clearInterval(timer);},[]);
   useEffect(()=>{
     if(session&&!canEditBoard){
@@ -406,6 +418,8 @@ export default function StratMeetLiveControls(props: Props) {
     confirmedProjectionRef.current=null;visibleProjectionRef.current=null;pendingOperationsRef.current=[];setPendingOperationCount(0);
     setHydrated(false);setOperationReady(false);setReadySessionId("");operationConflictRef.current=false;setOperationConflict(false);
     let disposed=false,hydratedOnce=false,syncing=false;
+    setWorkspaceLoadError(null);
+    const hydrationTimeout=window.setTimeout(()=>{if(!disposed&&!hydratedOnce)setWorkspaceLoadError("Workspace loading is taking longer than expected. Your saved board data is safe; retry the connection.");},15000);
     const publish=(projection:Projection)=>{
       visibleProjectionRef.current=projection;suppressAnnotationEffectRef.current=true;onAnnotationsChangeRef.current(projection.objects);
     };
@@ -495,7 +509,7 @@ export default function StratMeetLiveControls(props: Props) {
             lastRemoteRef.current=JSON.stringify(legacy.objects);
             visibleProjectionRef.current=legacy;suppressAnnotationEffectRef.current=true;onAnnotationsChangeRef.current(legacy.objects);
             if(!wasHydrated)recordStratMeetMetric("snapshot_hydration_ms",performance.now()-hydrationStartedAt);
-             hydratedOnce=true;setHydrated(true);setReadySessionId(sessionId);setOperationReady(canEditBoard);setOperationConflict(false);
+             hydratedOnce=true;setHydrated(true);setReadySessionId(sessionId);setOperationReady(canEditBoard);setOperationConflict(false);setWorkspaceLoadError(null);
             setNotice(canEditBoard?"Legacy snapshot safely adopted as the next operation checkpoint.":"Legacy snapshot displayed in read-only compatibility mode.");
             return legacy;
           }
@@ -875,9 +889,9 @@ export default function StratMeetLiveControls(props: Props) {
       clientSequenceRef.current=Math.max(Number(window.localStorage.getItem(sequenceKey))||0,pendingOperationsRef.current.reduce((max,item)=>Math.max(max,item.operation.client_sequence),0));
     }catch{clientIdRef.current=crypto.randomUUID();}
     setHydrated(false);setReadySessionId("");setOperationReady(false);setConnection("reconnecting");
-    void sync().then(()=>{if(hasUnparsedPendingRecovery){operationConflictRef.current=true;setOperationConflict(true);setOperationReady(false);setNotice("Some saved pending edits need manual recovery. The original browser data is preserved; automatic replay is paused.");return;}void drain();}).catch(async error=>{if(!disposed){setNotice(error instanceof Error?error.message:"Operation hydration failed; local recovery is preserved.");setOperationConflict(true);setOperationReady(false);try{const state=await loadStratMeetState(client,sessionId);const generation=Number(state.board_generation)||1;const checkpoint=Number(state.checkpoint_operation_sequence)||0;const target=Number(state.operation_sequence_number)||checkpoint;if(target===checkpoint){suppressAnnotationEffectRef.current=true;onAnnotationsChangeRef.current(Array.isArray(state.snapshot)?state.snapshot:[]);setHydrated(true);setReadySessionId(sessionId);setOperationConflict(false);setNotice("Operation journal is unavailable · legacy snapshot compatibility mode is active.");}else{const raw=window.localStorage.getItem(recoveryStorageKey);const saved=raw?JSON.parse(raw):null;if(saved?.generation===generation&&Array.isArray(saved.annotations)){suppressAnnotationEffectRef.current=true;onAnnotationsChangeRef.current(saved.annotations);}}}catch{}}});
+    void sync().then(()=>{if(hasUnparsedPendingRecovery){operationConflictRef.current=true;setOperationConflict(true);setOperationReady(false);setNotice("Some saved pending edits need manual recovery. The original browser data is preserved; automatic replay is paused.");return;}void drain();}).catch(async error=>{if(!disposed){setNotice("Workspace hydration needs attention.");setWorkspaceLoadError(describeWorkspaceFailure(error));setOperationConflict(true);setOperationReady(false);try{const state=await loadStratMeetState(client,sessionId);const generation=Number(state.board_generation)||1;const checkpoint=Number(state.checkpoint_operation_sequence)||0;const target=Number(state.operation_sequence_number)||checkpoint;if(target===checkpoint){suppressAnnotationEffectRef.current=true;onAnnotationsChangeRef.current(Array.isArray(state.snapshot)?state.snapshot:[]);setHydrated(true);setReadySessionId(sessionId);setOperationConflict(false);setWorkspaceLoadError(null);setNotice("The operation journal is temporarily unavailable. Opened the compatible saved board in read-only mode.");}else{const raw=window.localStorage.getItem(recoveryStorageKey);const saved=raw?JSON.parse(raw):null;if(saved?.generation===generation&&Array.isArray(saved.annotations)){suppressAnnotationEffectRef.current=true;onAnnotationsChangeRef.current(saved.annotations);}}}catch{if(!disposed)setWorkspaceLoadError(describeWorkspaceFailure(error));}}});
     return()=>{
-      disposed=true;if(commitTimerRef.current)window.clearTimeout(commitTimerRef.current);
+      disposed=true;window.clearTimeout(hydrationTimeout);if(commitTimerRef.current)window.clearTimeout(commitTimerRef.current);
       if(operationRetryTimerRef.current)window.clearTimeout(operationRetryTimerRef.current);
       if(operationDebounceTimerRef.current)window.clearTimeout(operationDebounceTimerRef.current);
       window.clearInterval(operationPollTimer);
@@ -1170,10 +1184,14 @@ export default function StratMeetLiveControls(props: Props) {
   };
 
   const run=async(action:()=>Promise<unknown>,success:string)=>{
-    if(busy)return;setBusy(true);setNotice("");
+    if(busy)return;setBusy(true);setNotice("");setWorkspaceLoadError(null);
     try{await action();setNotice(success);if(supabase){const latest=await loadActiveStratMeet(supabase,teamId);setSession(latest);}}
-    catch(e){setNotice(e instanceof Error?e.message:"Action could not be completed.");}
+    catch(e){setNotice("Meeting action needs attention.");setWorkspaceLoadError(describeWorkspaceFailure(e));}
     finally{setBusy(false);}
+  };
+  const retryWorkspaceHydration=()=>{
+    setWorkspaceLoadError(null);setNotice("Retrying workspace connection…");setHydrated(false);setOperationReady(false);setReadySessionId("");setWorkspaceRetryToken(value=>value+1);
+    if(supabase)void loadActiveStratMeet(supabase,teamId).then(latest=>{if(latest)setSession(latest);}).catch(error=>setWorkspaceLoadError(describeWorkspaceFailure(error)));
   };
 
   const start=()=>run(async()=>{
@@ -1240,7 +1258,8 @@ export default function StratMeetLiveControls(props: Props) {
     {session&&<div className="strat-live-roster" aria-label="Connected team members">
       {presence.map(p=><span key={p.user_id} title={p.display_name} className="strat-live-avatar">{(p.display_name||"P").slice(0,1).toUpperCase()}</span>)}
     </div>}
-    {notice&&<p className="strat-live-notice" role="status">{notice}</p>}
+    {workspaceLoadError&&<div className="strat-live-error" role="alert"><span className="strat-live-error-mark" aria-hidden="true">!</span><div className="strat-live-error-copy"><strong>Workspace needs attention</strong><span>{workspaceLoadError}</span></div><button type="button" onClick={retryWorkspaceHydration} disabled={busy}>Retry</button></div>}
+    {!workspaceLoadError&&notice&&<p className="strat-live-notice" role="status">{notice}</p>}
     {session&&(canEditBoard&&queuedSnapshotRef.current&&!operationReady||canEditBoard&&operationReady||canEditBoard&&operationConflict&&pendingOperationCount>0||operationReady&&pendingOperationCount>0||!canEditBoard&&(pendingOperationCount>0||!!queuedSnapshotRef.current))&&<div className="strat-live-utility-actions" aria-label="Board recovery and history controls">{canEditBoard&&queuedSnapshotRef.current&&!operationReady&&<button type="button" className="strat-live-retry" disabled={busy} onClick={()=>void flushSnapshot()}>Retry Sync</button>}{canEditBoard&&operationReady&&<><button type="button" className="strat-live-history-button" disabled={!historyStatus.can_undo||pendingOperationCount>0||busy} onClick={()=>historyActionRef.current?.undo()}>Undo</button><button type="button" className="strat-live-history-button" disabled={!historyStatus.can_redo||pendingOperationCount>0||busy} onClick={()=>historyActionRef.current?.redo()}>Redo</button></>}{boardEditAllowed&&connection==="online"&&operationConflict&&(pendingOperationCount>0||!!queuedSnapshotRef.current)&&<button type="button" className="strat-live-retry" disabled={busy} onClick={()=>void rebaseLocalEdits()}>Rebase Safe Edits</button>}{canEditBoard&&connection!=="online"&&pendingOperationCount>0&&<span className="strat-live-pending" role="status">{pendingOperationCount} offline edits · saved for recovery, not synced</span>}{!canEditBoard&&pendingOperationCount>0&&<span className="strat-live-pending" role="status">{pendingOperationCount} unsynced local edits · not on shared board</span>}{!canEditBoard&&queuedSnapshotRef.current&&<span className="strat-live-pending" role="status">Unsent local edits · saved for recovery, not synced</span>}{operationReady&&pendingOperationCount>0&&<><span className="strat-live-pending" role="status">{pendingOperationCount} pending board edits</span>{connection==="online"&&<button type="button" className="strat-live-retry" disabled={busy} onClick={()=>{retryExhaustedRef.current=false;pendingOperationsRef.current=pendingOperationsRef.current.map(item=>({...item,attempts:0}));try{writePendingOperationQueue(window.localStorage,operationStorageKey,pendingOperationsRef.current);}catch{}void drainPendingRef.current();}}>Retry Sync</button>}</>}</div>}
   </section>;
 }
