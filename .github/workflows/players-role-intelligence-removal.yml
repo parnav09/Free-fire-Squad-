@@ -30,3 +30,5 @@ jobs:
           node-version: 22.12.0
       - name: Verify only the requested Players panel was removed
         run: node --test scripts/verify-remove-role-intelligence-from-players.mjs
+      - name: Verify production Vite bundle
+        run: npx vite build
