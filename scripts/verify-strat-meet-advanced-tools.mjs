@@ -117,7 +117,8 @@ test("Strat Meet responsive CSS has one canonical breakpoint layer and premium m
  assert.match(css,/@media \(prefers-reduced-motion: reduce\) \{[\s\S]*?transition-duration: \.01ms !important;\s*\}\s*\.strat-map-card:hover/,"Reduced-motion selectors must be siblings, not nested inside the global motion rule.");
  assert.match(css,/\.strat-map-stage \{ transition: none !important; \}/);
  assert.doesNotMatch(css,/\.strat-icon-back::before/,"Legacy CSS back-arrow pseudo-element must be removed");
- assert.match(css,/\.strat-map-card:hover\s*\{[^}]*translateY\(-3px\) scale\(1\.006\)/s);
+ assert.match(css,/\.strat-map-card:hover\s*\{[^}]*translateY\(-8px\) scale\(1\.014\)[\s\S]*?box-shadow:[^}]*rgba\(92,218,245,\.28\)/s);
+ assert.match(css,/\.strat-map-card:hover \.strat-map-image-wrap img\s*\{[^}]*scale\(1\.035\)/s);
  assert.match(css,/\.strat-map-card:focus-visible/);
  assert.match(css,/\.strat-map-card:active/);
  assert.equal(css.split("\n").filter(line=>line.startsWith(".strat-map-image-wrap img {")).length,1,"Map image base styling should not be duplicated");
