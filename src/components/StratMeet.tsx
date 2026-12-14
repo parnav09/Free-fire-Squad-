@@ -2893,7 +2893,7 @@ export default function StratMeet({ teamId, userId, members, canEdit, isOwner, a
                 if(selectionBoxRef.current?.pointerId===event.pointerId){selectionBoxRef.current=null;setSelectionBox(null);setSelectionLasso([]);}
                 if(eraserPointerRef.current===event.pointerId){eraserPointerRef.current=null;eraserPointsRef.current=[];setSelectionLasso([]);}
                 if(focusPressStartRef.current?.pointerId===event.pointerId)cancelFocusPress();
-                if(drawPointerRef.current===event.pointerId){drawPointerRef.current=null;drawPointsRef.current=[];drawPreviewIdRef.current=null;setDrawPreview([]);}
+                if(drawPointerRef.current===event.pointerId){if(liveMeetingActiveRef.current&&drawPreviewIdRef.current){const tail=drawPointsRef.current.at(-1)??{x:0,y:0};ephemeralPublisherRef.current({event_type:"preview",object_id:drawPreviewIdRef.current,label:"Pen stroke",x:tail.x,y:tail.y,points:[],color:"#72d8ee",variant:"straight",intent:"gesture"});}drawPointerRef.current=null;drawPointsRef.current=[];drawPreviewIdRef.current=null;setDrawPreview([]);}
                 // WebKit can drop mouse capture during an active Space-pan. Keep
                 // its primary-button baseline while the pointer remains in-board.
                 if(event.pointerType==="mouse"&&panRef.current?.pointerId===event.pointerId&&panRef.current.buttonMask===1&&pointersRef.current.has(event.pointerId)&&((event.buttons&1)!==0||(event.isTrusted&&!spacePanRef.current))){
