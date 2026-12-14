@@ -117,7 +117,9 @@ jobs:
       - name: TypeScript check
         run: npm run typecheck
       - name: Phase 1 maps and live meeting entry regression
-        run: npm run test:strat-meet-phase-one
+        run: |
+          npm run test:strat-meet-phase-one
+          npm run test:strat-meet-interaction-regressions
       - name: Section 2 live load, region and Android profiler syntax
         run: |
           node --check scripts/strat-meet-live-realtime-smoke.mjs
