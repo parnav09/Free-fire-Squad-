@@ -1597,9 +1597,16 @@ export default function StratMeet({ teamId, userId, members, canEdit, isOwner, a
     if (!activeDrag.moved && Math.hypot(pixelDx,pixelDy) < 3) return;
     const rawDx = pixelDx / bounds.width;
     const rawDy = pixelDy / bounds.height;
-    const previewItem=activeDrag.startItems.find(item=>item.id===activeDrag.anchorId)??activeDrag.startItems[0];
+    const latestById=new Map(annotationsRef.current.map(item=>[item.id,item]));
+    const latestAnchor=latestById.get(activeDrag.anchorId);
+    // If the object that owns this pointer becomes locked mid-gesture, retire
+    // the drag immediately instead of letting the old pointer owner move peers.
+    if(!latestAnchor||latestAnchor.locked)return;
+    const movableStartItems=activeDrag.startItems.filter(item=>{const latest=latestById.get(item.id);return !!latest&&!latest.locked;});
+    if(!movableStartItems.length)return;
+    const previewItem=movableStartItems.find(item=>item.id===activeDrag.anchorId)??movableStartItems[0];
     const snapAxis=(value:number)=>{const grid=0.02,nearest=Math.round(value/grid)*grid;return Math.abs(nearest-value)<=0.006?nearest:value;};
-    const groupBounds=activeDrag.startItems.map(annotationBounds);
+    const groupBounds=movableStartItems.map(annotationBounds);
     const minX=Math.min(...groupBounds.map(bounds=>bounds.left)),maxX=Math.max(...groupBounds.map(bounds=>bounds.right));
     const minY=Math.min(...groupBounds.map(bounds=>bounds.top)),maxY=Math.max(...groupBounds.map(bounds=>bounds.bottom));
     let dx=snapToGrid&&previewItem?snapAxis(previewItem.x+rawDx)-previewItem.x:rawDx;
@@ -1607,7 +1614,7 @@ export default function StratMeet({ teamId, userId, members, canEdit, isOwner, a
     // Clamp the group as one rigid selection; never distort polygons or routes at map edges.
     dx=clamp(dx,-minX,1-maxX);dy=clamp(dy,-minY,1-maxY);
     if(Math.abs(dx)<1e-9&&Math.abs(dy)<1e-9)return;
-    const starts = new Map(activeDrag.startItems.map((item)=>[item.id,item]));
+    const starts = new Map(movableStartItems.map((item)=>[item.id,item]));
     setAnnotations((current)=>{
       // Re-check lock state on every pointer sample. A remote or concurrent lock
       // that lands after pointer-down must immediately stop that object's motion.
@@ -1621,7 +1628,8 @@ export default function StratMeet({ teamId, userId, members, canEdit, isOwner, a
       if(next.every((item,index)=>item===current[index]))return current;
       // If an object became locked during this gesture, rebase its undo snapshot
       // to the locked current value so undo cannot silently unlock or move it.
-      const historyBefore=activeDrag.before.map(item=>current.find(latest=>latest.id===item.id)?.locked?current.find(latest=>latest.id===item.id)!:item);
+      const currentById=new Map(current.map(item=>[item.id,item]));
+      const historyBefore=activeDrag.before.map(item=>{const latest=currentById.get(item.id);return latest?.locked?latest:item;});
       activeDrag.before=historyBefore;
       if(!activeDrag.moved){
         activeDrag.moved=true;
