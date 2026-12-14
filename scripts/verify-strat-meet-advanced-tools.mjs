@@ -997,7 +997,7 @@ test("live route drafts render immediately before the route is saved",async()=>{
 test("desktop toolbox keeps core tools focused and exposes secondary tools through a reachable More panel",async()=>{
  const ui=await read("../src/components/StratMeet.tsx");
  const css=await read("../src/components/StratMeet.css");
- assert.ok(ui.includes('className="strat-desktop-more-panel"'));
+ assert.match(ui,/className="strat-desktop-more-panel(?:\s|")/,"Desktop More panel must be rendered with its expected class.");
  assert.ok(ui.includes('["pan","text","shape","zone","highlighter","brush","arrow","marker","image","eraser"] as Tool[]'));
  assert.ok(css.includes(".strat-workspace-layout { position:relative; isolation:isolate;"));
  assert.ok(css.includes(".strat-workspace-layout>.strat-tool-rail{position:relative;z-index:50"));
