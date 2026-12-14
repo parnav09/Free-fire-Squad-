@@ -53,33 +53,3 @@ assert.match(backupMigration, /player_drill_assignments/,
   "Legacy assignment history must remain included in team backup/restore for data preservation");
 
 console.log("Legacy Assignments removal, mobile More exclusions and desktop workspace navigation checks passed.");
-
-  "Desktop must not have a redundant More Tools control");
-assert.ok(app.includes('(["Strat Meet","My Evolution","Weekly Review","Player Trends"] as Section[])'),
-  "Remaining workspaces must be directly visible in desktop sidebar");
-const mobileNavLine = app.split("\n").find(line => line.includes("const nav: Section[]"));
-assert.ok(mobileNavLine, "Mobile More navigation list must exist");
-for (const removed of ["Sessions", "Rubric Studio", "Analytics", "Training Legacy"]) {
-  assert.doesNotMatch(mobileNavLine, new RegExp('"' + removed + '"'),
-    removed + " must not appear in mobile More navigation");
-}
-assert.doesNotMatch(insights, /Assignment|assignment|assignments/,
-  "Legacy assignment metrics and panels must be removed from Player Weekly Insights");
-assert.match(insights, /Valid evaluation records/,
-  "Evaluation reporting must remain available after removing assignment metrics");
-assert.match(planning, /from\("practice_tasks"\)/,
-  "The separate StratForge practice-task workflow must remain intact");
-assert.match(planning, /const createTask=/,
-  "StratForge task creation must remain intact");
-assert.match(planning, /const taskStatus=/,
-  "StratForge task status workflow must remain intact");
-assert.match(styles, /grid-auto-flow:column;grid-template-columns:repeat\(5,minmax\(0,1fr\)\)/,
-  "Mobile navigation must remain a single five-column row");
-assert.match(styles, /mobile-nav-more\{grid-column:5/,
-  "More must occupy the fifth mobile navigation slot");
-assert.match(insightsStyles, /\.pwi-kpis\{display:grid;grid-template-columns:repeat\(2,minmax\(0,1fr\)\)/,
-  "Evaluation and roster KPI cards must reflow into two columns");
-assert.match(backupMigration, /player_drill_assignments/,
-  "Legacy assignment history must remain included in team backup/restore for data preservation");
-
-console.log("Legacy Assignments removal, mobile More exclusions and desktop workspace navigation checks passed.");
