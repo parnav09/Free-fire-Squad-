@@ -224,6 +224,8 @@ export default function StratMeetLiveControls(props: Props) {
   },[session?.id,session?.map_id,isOwner,userId,operationStorageKey,recoveryStorageKey]);
   useEffect(()=>{onRegisterClearBoard(clearSharedBoard);return()=>onRegisterClearBoard(null);},[onRegisterClearBoard,clearSharedBoard]);
   const canEditBoard=!!session&&session.map_id===mapId&&!operationConflict&&(boardEditAllowed||(connection!=="online"&&offlineDraftAllowed));
+  // Keep the realtime channel lifecycle independent from transient permission/connection UI state.
+  const canEditBoardRef=useRef(canEditBoard);canEditBoardRef.current=canEditBoard;
   const presenterLeaseExpired=!!session&&new Date(session.presenter_lease_expires_at).getTime()<=clockNow;
   useEffect(()=>{
     if(!supabase||!session||session.map_id!==mapId){boardEditAllowedRef.current=false;setBoardEditAllowed(false);setOfflineDraftAllowed(false);setToolAccessGrants([]);setToolAccessStatus("loading");return;}
@@ -247,7 +249,7 @@ export default function StratMeetLiveControls(props: Props) {
   },[session?.id,session?.map_id,mapId,isController]);
   useEffect(()=>{const timer=window.setInterval(()=>setClockNow(Date.now()),1000);return()=>window.clearInterval(timer);},[]);
   useEffect(()=>{
-    if(session&&!canEditBoard){
+    if(session&&!canEditBoardRef.current){
       if(commitTimerRef.current)window.clearTimeout(commitTimerRef.current);
       if(queuedSnapshotRef.current){
         try{window.localStorage.setItem(recoveryStorageKey,JSON.stringify({
@@ -258,13 +260,13 @@ export default function StratMeetLiveControls(props: Props) {
         setNotice("Board access is unavailable. Unsent snapshot edits are preserved locally and will not be submitted.");
       }
     }
-  },[session?.id,canEditBoard,recoveryStorageKey]);
-  useEffect(()=>{onBoardAccessStateChange(!!session,canEditBoard,!!session&&session.map_id===mapId,session?.id??null);},[session?.id,session?.map_id,mapId,canEditBoard,onBoardAccessStateChange]);
+  },[session?.id,canEditBoardRef.current,recoveryStorageKey]);
+  useEffect(()=>{onBoardAccessStateChange(!!session,canEditBoardRef.current,!!session&&session.map_id===mapId,session?.id??null);},[session?.id,session?.map_id,mapId,canEditBoardRef.current,onBoardAccessStateChange]);
   useEffect(()=>{onWorkspaceErrorChange(workspaceLoadError);return()=>onWorkspaceErrorChange(null);},[workspaceLoadError,onWorkspaceErrorChange]);
   const canRequestPresenter=!!session && session.map_id===mapId && !isPresenter && !isController && members.some(member=>member.user_id===userId);
   const sendEphemeral=useCallback((draft:StratMeetEphemeralDraft)=>{
     const channel=channelRef.current;
-    if(!session||!canEditBoard||connection!=="online"||!channel)return;
+    if(!session||!canEditBoardRef.current||connection!=="online"||!channel)return;
     const now=Date.now();
     if(draft.event_type==="preview"&&draft.intent!=="settled-camera"&&now-lastPreviewPublishRef.current<(adaptiveRateRef.current?.snapshot().intervalMs??50)){incrementStratMeetCounter("shared_focus_preview_rate_drops");return;}
     if(draft.event_type==="object-preview"&&now-lastObjectPreviewPublishRef.current<(adaptiveRateRef.current?.snapshot().intervalMs??50))return;
@@ -292,7 +294,7 @@ export default function StratMeetLiveControls(props: Props) {
       incrementStratMeetCounter("ephemeral_broadcast_failures");
       adaptiveRateRef.current?.update({sendFailed:true,pendingQueueDepth:pendingOperationsRef.current.length,activePeers:presenceCountRef.current,...getEphemeralNetworkHints()});
     });
-  },[session?.id,canEditBoard,connection,userId,displayName,members]);
+  },[session?.id,canEditBoardRef.current,connection,userId,displayName,members]);
   const sendEphemeralRef=useRef(sendEphemeral);sendEphemeralRef.current=sendEphemeral;
   const cursorCoalescerRef=useRef<ReturnType<typeof createStratMeetEphemeralCoalescer<StratMeetEphemeralDraft>>|null>(null);
   if(!cursorCoalescerRef.current)cursorCoalescerRef.current=createStratMeetEphemeralCoalescer(
@@ -304,9 +306,9 @@ export default function StratMeetLiveControls(props: Props) {
     cursorCoalescerRef.current?.push(draft,adaptiveRateRef.current?.snapshot().intervalMs??50);
   },[]);
   useEffect(()=>{
-    if(session&&canEditBoard&&connection==="online")return;
+    if(session&&canEditBoardRef.current&&connection==="online")return;
     cursorCoalescerRef.current?.cancel();
-  },[session?.id,canEditBoard,connection]);
+  },[session?.id,canEditBoardRef.current,connection]);
   useEffect(()=>()=>cursorCoalescerRef.current?.cancel(),[]);
   useEffect(()=>{
     const connection=(navigator as Navigator & {connection?:EventTarget & {effectiveType?:string;saveData?:boolean;rtt?:number;downlink?:number}}).connection;
@@ -322,7 +324,7 @@ export default function StratMeetLiveControls(props: Props) {
   const uploadBoardAsset=useCallback(async(file:File,signal?:AbortSignal)=>{
     if(!supabase)throw new Error("Supabase is not configured. Shared image upload is unavailable.");
     const client=supabase;
-    if(!session||!canEditBoard||connection!=="online")throw new Error("Reconnect and confirm Tool Access before uploading a shared image.");
+    if(!session||!canEditBoardRef.current||connection!=="online")throw new Error("Reconnect and confirm Tool Access before uploading a shared image.");
     if(signal?.aborted)throw new DOMException("Image upload cancelled.","AbortError");
     const extension=file.type==="image/png"?"png":file.type==="image/jpeg"?"jpg":"webp";
     const path="strat-meet/"+session.id+"/"+userId+"/"+crypto.randomUUID()+"."+extension;
@@ -344,7 +346,7 @@ export default function StratMeetLiveControls(props: Props) {
     if(registryError){await cleanup();throw new Error(registryError.message);}
     if(signal?.aborted){await cleanup();throw new DOMException("Image upload cancelled.","AbortError");}
     return {asset_path:path,signed_url:data.signedUrl,cleanup};
-  },[session?.id,canEditBoard,connection,userId]);
+  },[session?.id,canEditBoardRef.current,connection,userId]);
   useEffect(()=>{onRegisterAssetUploader(uploadBoardAsset);return()=>onRegisterAssetUploader(null);},[uploadBoardAsset,onRegisterAssetUploader]);
 
   useEffect(()=>{onEphemeralEventsChange(ephemeralEvents);},[ephemeralEvents,onEphemeralEventsChange]);
@@ -510,7 +512,7 @@ export default function StratMeetLiveControls(props: Props) {
             const legacy=projectionFromSnapshot(state.snapshot,checkpoint,generation,state.object_revisions??{});
             let snapshotVersion=Number(state.checkpoint_snapshot_sequence_number)||0;
             let legacySequence=Number(state.sequence_number)||sequenceRef.current;
-            if(canEditBoard){
+            if(canEditBoardRef.current){
               const checkpointed=await checkpointStratMeetBoard(client,{sessionId,snapshot:legacy.objects,operationSequence:checkpoint,boardGeneration:generation,objectRevisions:legacy.revisions});
               snapshotVersion=Number(checkpointed.checkpoint_snapshot_sequence_number)||legacySequence+1;
               legacySequence=Number(checkpointed.sequence_number)||legacySequence;
@@ -520,8 +522,8 @@ export default function StratMeetLiveControls(props: Props) {
             lastRemoteRef.current=JSON.stringify(legacy.objects);
             visibleProjectionRef.current=legacy;suppressAnnotationEffectRef.current=true;onAnnotationsChangeRef.current(legacy.objects);
             if(!wasHydrated)recordStratMeetMetric("snapshot_hydration_ms",performance.now()-hydrationStartedAt);
-             hydratedOnce=true;setHydrated(true);setReadySessionId(sessionId);setOperationReady(canEditBoard);setOperationConflict(false);
-            setNotice(canEditBoard?"Legacy snapshot safely adopted as the next operation checkpoint.":"Legacy snapshot displayed in read-only compatibility mode.");
+             hydratedOnce=true;setHydrated(true);setReadySessionId(sessionId);setOperationReady(canEditBoardRef.current);setOperationConflict(false);
+            setNotice(canEditBoardRef.current?"Legacy snapshot safely adopted as the next operation checkpoint.":"Legacy snapshot displayed in read-only compatibility mode.");
             return legacy;
           }
           throw new Error("legacy_snapshot_operation_conflict");
@@ -677,7 +679,7 @@ export default function StratMeetLiveControls(props: Props) {
 
     const runHistoryAction=async(action:"undo"|"redo")=>{
       const operationId=action==="undo"?historyStatusRef.current.undo_op_id:historyStatusRef.current.redo_op_id;
-      if(!canEditBoard||!hydratedOnce||!operationId){setNotice(action==="undo"?"No accepted operation is available to undo.":"Redo is available only after a successful undo.");return;}
+      if(!canEditBoardRef.current||!hydratedOnce||!operationId){setNotice(action==="undo"?"No accepted operation is available to undo.":"Redo is available only after a successful undo.");return;}
       if(pendingOperationsRef.current.length||operationSyncBusyRef.current){setNotice("Wait for pending board edits to sync before using history.");return;}
       try{
         const clientSequence=clientSequenceRef.current+1;clientSequenceRef.current=clientSequence;
@@ -936,7 +938,7 @@ export default function StratMeetLiveControls(props: Props) {
       window.clearInterval(permissionPollTimer);
       channelRef.current=null;historyActionRef.current=null;onRegisterHistoryActions(null);void client.removeChannel(channel);
     };
-  },[session?.id,session?.current_presenter_id,session?.map_id,mapId,operationStorageKey,recoveryStorageKey,onCameraChange,canEditBoard,isController,onRegisterHistoryActions,workspaceRetryToken]);
+  },[session?.id,session?.current_presenter_id,session?.map_id,mapId,operationStorageKey,recoveryStorageKey,onCameraChange,isController,onRegisterHistoryActions,workspaceRetryToken]);
   useEffect(()=>{
     if(!session||session.map_id!==mapId||connection!=="online"||!channelRef.current)return;
     void trackStratMeetPresence(channelRef.current,{
