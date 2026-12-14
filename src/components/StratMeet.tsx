@@ -332,7 +332,6 @@ export default function StratMeet({ teamId, userId, members, canEdit, isOwner, a
   const [clearBusy,setClearBusy]=useState(false);
   const clearBusyRef=useRef(false);
   const [pendingExport,setPendingExport]=useState<{id:string;generation:number;sequence:number;filename:string;handoffCompleted:boolean}|null>(null);
-  const [exportSaveConfirmed,setExportSaveConfirmed]=useState(false);
   const [exportStudioOpen,setExportStudioOpen]=useState(false);
   const [exportConfirmOpen,setExportConfirmOpen]=useState(false);
   const [exportPreviewZoom,setExportPreviewZoom]=useState(1);
@@ -1677,7 +1676,7 @@ export default function StratMeet({ teamId, userId, members, canEdit, isOwner, a
     // Clear that races this export makes its later save confirmation stale.
     if(!previewOnly){
       if(pendingExport&&clearSharedBoardRef.current){try{await clearSharedBoardRef.current({type:"cancel-export",exportId:pendingExport.id});}catch{}}
-      setPendingExport(null);setExportSaveConfirmed(false);
+      setPendingExport(null);
     }
     const exportId=crypto.randomUUID();
     let registeredExport:{generation:number;sequence:number}|undefined;
@@ -2148,7 +2147,7 @@ export default function StratMeet({ teamId, userId, members, canEdit, isOwner, a
       }
       if(ready.generation!==undefined&&ready.sequence!==undefined){
         setPendingExport({id:ready.exportId,generation:ready.generation,sequence:ready.sequence,filename:ready.filename,handoffCompleted:true});
-        setExportSaveConfirmed(false);
+        
       }
       setStatus(handedOff?"Export handoff started. Check Downloads or the selected share destination; device Gallery storage is not independently verified.":"Export is ready.");
     }catch(error){
@@ -2199,15 +2198,6 @@ export default function StratMeet({ teamId, userId, members, canEdit, isOwner, a
     return()=>{window.removeEventListener("blur",cancelOnBlur);document.removeEventListener("visibilitychange",cancelWhenHidden);};
   },[cancelPointerGestures]);
 
-  const cancelPendingExport=async()=>{
-    if(!pendingExport||!clearSharedBoardRef.current)return;
-    try{
-      await clearSharedBoardRef.current({type:"cancel-export",exportId:pendingExport.id});
-      setPendingExport(null);setExportSaveConfirmed(false);setClearConfirmOpen(false);
-      setStatus("Export handoff cancelled. The shared board is unchanged.");
-    }catch(error){setStatus(error instanceof Error?error.message:"The export handoff could not be cancelled.");}
-  };
-
   const clearCurrentMap = async() => {
     if(!canEditCanvas||clearBusyRef.current)return;
     if(liveMeetingActive&&(!isOwner||!clearSharedBoardRef.current)){setStatus("Only the Team Owner can clear the shared board.");return;}
@@ -2231,7 +2221,7 @@ export default function StratMeet({ teamId, userId, members, canEdit, isOwner, a
       setSelectionBox(null);setSelectionLasso([]);setContextMenu(null);
       setImageDraft(null);setImageDraftName("");setTool("select");setMoreToolsOpen(false);
       setZoom(1);setOffset({x:0,y:0});cameraStateRef.current={zoom:1,offset:{x:0,y:0}};
-      setPendingExport(null);setExportSaveConfirmed(false);setClearConfirmOpen(false);
+      setPendingExport(null);setClearConfirmOpen(false);
     }catch(error){setStatus(error instanceof Error?error.message:"The map could not be cleared. Nothing was changed.");}
     finally{clearBusyRef.current=false;setClearBusy(false);}
   };
