@@ -16,6 +16,7 @@ import "./StratMeetLiveControls.css";
 type Member = { user_id: string; display_name: string; player_number: number | null };
 type Props = {
   teamId: string;
+  initialSession?: StratMeetSession | null;
   userId: string;
   displayName: string;
   isOwner: boolean;
@@ -59,11 +60,11 @@ function describeWorkspaceFailure(error:unknown):string {
 }
 
 export default function StratMeetLiveControls(props: Props) {
-  const { teamId,userId,displayName,isOwner,assignedIglId,canPresent,onBoardAccessStateChange,onWorkspaceErrorChange,onEphemeralEventsChange,onRegisterEphemeralPublisher,onRegisterSharedFocusPublisher,onRegisterAssetUploader,onRegisterHistoryActions,onRegisterClearBoard,getNormalizedViewport,onFollowFocus,onOpenMap,mapId,members,annotations,onAnnotationsChange,camera,onCameraChange,boardGestureActive,endedBoardDismissedId,onEndedBoardAvailable }=props;
+  const { teamId,initialSession=null,userId,displayName,isOwner,assignedIglId,canPresent,onBoardAccessStateChange,onWorkspaceErrorChange,onEphemeralEventsChange,onRegisterEphemeralPublisher,onRegisterSharedFocusPublisher,onRegisterAssetUploader,onRegisterHistoryActions,onRegisterClearBoard,getNormalizedViewport,onFollowFocus,onOpenMap,mapId,members,annotations,onAnnotationsChange,camera,onCameraChange,boardGestureActive,endedBoardDismissedId,onEndedBoardAvailable }=props;
   const onAnnotationsChangeRef=useRef(onAnnotationsChange);
   const annotationsRef=useRef(annotations);annotationsRef.current=annotations;
   useEffect(()=>{onAnnotationsChangeRef.current=onAnnotationsChange;},[onAnnotationsChange]);
-  const [session,setSession]=useState<StratMeetSession|null>(null);
+  const [session,setSession]=useState<StratMeetSession|null>(initialSession);
   const lastEndedBoardIdRef=useRef("");
   const [presence,setPresence]=useState<StratMeetPresence[]>([]);
   const presenceCountRef=useRef(1);presenceCountRef.current=Math.max(1,presence.length);
