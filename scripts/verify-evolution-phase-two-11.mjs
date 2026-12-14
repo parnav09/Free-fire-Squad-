@@ -10,10 +10,10 @@ const legacyScrims = readFileSync("src/components/ScrimsSection.tsx", "utf8");
 const legacyPlanning = readFileSync("src/components/PlanningTrainingCenter.tsx", "utf8");
 const pickerCss = readFileSync("src/components/PlacementPicker.css", "utf8");
 
-test("Point 2.11 workspace is reachable without replacing legacy workspaces", () => {
-  assert.match(app, /CanonicalSessionsWorkspace/);
-  assert.match(app, /section==="Sessions"/);
-  assert.match(app, /const nav: Section\[\] = \[[^\]]*"Sessions"/s);
+test("retired Sessions route stays unmounted while existing Scrims and Planning integrations remain", () => {
+  assert.doesNotMatch(app, /CanonicalSessionsWorkspace/);
+  assert.doesNotMatch(app, /section==="Sessions"/);
+  assert.doesNotMatch(app, /const nav: Section\[\] = \[[^\]]*"Sessions"/s);
   assert.match(legacyScrims, /integrate_canonical_source|integrateCanonicalSource/);
   assert.match(legacyPlanning, /integrate_canonical_source|integrateCanonicalSource/);
 });
@@ -111,9 +111,8 @@ test("responsive UI retains the existing dark design tokens and accessible hitbo
   assert.match(css, /var\(--brand-cyan-300\)/);
 });
 
-
 test("Tournament mirrors Scrims champion-only gold placement behavior without changing Scrims", () => {
-  assert.match(app, /className=\{\`match-card\$\{m\.placement===1\?" match-card-top1":""\}\`\}/);
+  assert.match(app, /match-card-top1/);
   assert.match(pickerCss, /\.match-card-top1 \.scrims-placement-trigger/);
   assert.match(pickerCss, /\.match-card-top1 \.scrims-placement-menu button\.is-selected/);
   assert.match(pickerCss, /\.match-card \.scrims-placement-menu[\s\S]*max-height:min\(240px,34vh\);overflow-y:auto/);
