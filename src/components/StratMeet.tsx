@@ -614,7 +614,7 @@ export default function StratMeet({ teamId, userId, members, canEdit, isOwner, a
     pointersRef.current.clear();gestureEpochByPointerRef.current.clear();
     cancelFocusPress();
     selectionBoxRef.current=null;setSelectionBox(null);setSelectionLasso([]);
-    drawPointerRef.current=null;drawPointsRef.current=[];
+    drawPointerRef.current=null;drawPointsRef.current=[];drawPreviewIdRef.current=null;setDrawPreview([]);
     eraserPointerRef.current=null;eraserPointsRef.current=[];
     vertexDragRef.current=null;transformDragRef.current=null;dragRef.current=null;setBoardGestureActive(false);
   },[cancelFocusPress]);
@@ -2506,7 +2506,7 @@ export default function StratMeet({ teamId, userId, members, canEdit, isOwner, a
                     pointersRef.current.delete(staleId);
                     gestureEpochByPointerRef.current.delete(staleId);
                     if(panRef.current?.pointerId===staleId)panRef.current=null;
-                    if(drawPointerRef.current===staleId){drawPointerRef.current=null;drawPointsRef.current=[];}
+                    if(drawPointerRef.current===staleId){drawPointerRef.current=null;drawPointsRef.current=[];drawPreviewIdRef.current=null;setDrawPreview([]);}
                     if(eraserPointerRef.current===staleId){eraserPointerRef.current=null;eraserPointsRef.current=[];setSelectionLasso([]);}
                     if(selectionBoxRef.current?.pointerId===staleId){selectionBoxRef.current=null;setSelectionBox(null);setSelectionLasso([]);}
                     if(vertexDragRef.current?.pointerId===staleId)vertexDragRef.current=null;
@@ -2766,7 +2766,7 @@ export default function StratMeet({ teamId, userId, members, canEdit, isOwner, a
                       setDrawPreview([...drawPointsRef.current]);
                       const now=performance.now();
                       if(liveMeetingActiveRef.current&&drawPreviewIdRef.current&&now-drawPreviewLastSentAtRef.current>=45){
-                        const points=drawPointsRef.current.map(({x,y})=>({x,y})),tail=points[points.length-1];
+                        const points=simplifyStrokePoints(drawPointsRef.current,.001,120).map(({x,y})=>({x,y})),tail=points[points.length-1];
                         ephemeralPublisherRef.current({event_type:"preview",object_id:drawPreviewIdRef.current,label:"Pen stroke",x:tail.x,y:tail.y,points,color:objectColor,variant:"straight",intent:"gesture"});
                         drawPreviewLastSentAtRef.current=now;
                       }
@@ -2919,7 +2919,7 @@ export default function StratMeet({ teamId, userId, members, canEdit, isOwner, a
                     item.shape==="rectangle"||item.shape==="rounded-rectangle" ? <rect x={Math.min(item.points?.[0]?.x??item.x,item.points?.[1]?.x??item.x)*1000} y={Math.min(item.points?.[0]?.y??item.y,item.points?.[1]?.y??item.y)*1000} width={Math.abs((item.points?.[1]?.x??item.x)-(item.points?.[0]?.x??item.x))*1000} height={Math.abs((item.points?.[1]?.y??item.y)-(item.points?.[0]?.y??item.y))*1000} rx={item.shape==="rounded-rectangle"?12:0} fill={item.fill??"#72d8ee"} fillOpacity={item.opacity??.2} stroke={item.color??"#72d8ee"} strokeWidth={item.width??3}/> :
                     item.shape==="polygon" ? <polygon points={(item.points??[]).map((point)=>String(point.x*1000)+","+String(point.y*1000)).join(" ")} fill={item.fill??"#72d8ee"} fillOpacity={item.opacity??.2} stroke={item.color??"#72d8ee"} strokeWidth={item.width??3}/> :
                     item.shape==="triangle" ? <polygon points={(()=>{const a=item.points?.[0]??{x:item.x,y:item.y},b=item.points?.[1]??a;const l=Math.min(a.x,b.x)*1000,r=Math.max(a.x,b.x)*1000,t=Math.min(a.y,b.y)*1000,bt=Math.max(a.y,b.y)*1000;return ((l+r)/2)+","+t+" "+r+","+bt+" "+l+","+bt;})()} fill={item.fill??"#72d8ee"} fillOpacity={item.opacity??.2} stroke={item.color??"#72d8ee"} strokeWidth={item.width??3}/> :
-                    <ellipse cx={((item.points?.[0]?.x??item.x)+(item.points?.[1]?.x??item.x))*500} cy={((item.points?.[0]?.y??item.y)+(item.points?.[1]?.y??item.y))*500} rx={Math.max(5,Math.abs((item.points?.[1]?.x??item.x)-(item.points?.[0]?.x??item.x))*500)} ry={Math.max(5,Math.abs((item.points?.[1]?.y??item.y)-(item.points?.[0]?.y??item.y))*500)} fill={item.fill??"#72d8ee"} fillOpacity={item.opacity??.2} stroke={item.color??"#72d8ee"} strokeWidth={item.width??3}/>}
+                    <ellipse cx={((item.points?.[0]?.x??item.x)+(item.points?.[1]?.x??item.x))*500} cy={((item.points?.[0]?.y??item.y)+(item.points?.[1]?.y??item.y))*500} rx={Math.max(5,(item.shape==="circle"?Math.min(Math.abs((item.points?.[1]?.x??item.x)-(item.points?.[0]?.x??item.x)),Math.abs((item.points?.[1]?.y??item.y)-(item.points?.[0]?.y??item.y))):Math.abs((item.points?.[1]?.x??item.x)-(item.points?.[0]?.x??item.x)))*500)} ry={Math.max(5,(item.shape==="circle"?Math.min(Math.abs((item.points?.[1]?.x??item.x)-(item.points?.[0]?.x??item.x)),Math.abs((item.points?.[1]?.y??item.y)-(item.points?.[0]?.y??item.y))):Math.abs((item.points?.[1]?.y??item.y)-(item.points?.[0]?.y??item.y)))*500)} fill={item.fill??"#72d8ee"} fillOpacity={item.opacity??.2} stroke={item.color??"#72d8ee"} strokeWidth={item.width??3}/>}
                     {item.shape==="polygon"&&tool==="select"&&selectedId===item.id&&!item.locked&&canEditCanvas&&(item.points??[]).map((point,index)=><g key={index}><circle className="strat-polygon-vertex-hit" cx={point.x*1000} cy={point.y*1000} r={8} fill="transparent" stroke="transparent" strokeWidth={44} vectorEffect="non-scaling-stroke" pointerEvents="stroke" onPointerDown={event=>{if((event.pointerType==="mouse"&&(event.button!==0||spacePanRef.current))||tool!=="select"||!canEditCanvas||item.locked)return;event.stopPropagation();event.preventDefault();setBoardGestureActive(true);vertexDragRef.current={pointerId:event.pointerId,objectId:item.id,vertexIndex:index,before:annotationsRef.current,moved:false};try{event.currentTarget.setPointerCapture(event.pointerId);}catch{}}}/><circle className="strat-polygon-vertex" cx={point.x*1000} cy={point.y*1000} r={8} pointerEvents="none"/></g>)}
                   </g>)}
                 </svg>
