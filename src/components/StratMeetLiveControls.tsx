@@ -233,15 +233,15 @@ export default function StratMeetLiveControls(props: Props) {
     const permissionRequestId=++permissionRefreshSequenceRef.current;
     void canEditStratMeetBoard(client,sessionId).then(allowed=>{
       if(active&&permissionRequestId===permissionRefreshSequenceRef.current){boardEditAllowedRef.current=allowed;setBoardEditAllowed(allowed);if(!allowed)setOperationReady(false);}
-    }).catch(()=>{if(active&&permissionRequestId===permissionRefreshSequenceRef.current){boardEditAllowedRef.current=false;setBoardEditAllowed(false);setOperationReady(false);}});
+    }).catch(error=>{if(active&&permissionRequestId===permissionRefreshSequenceRef.current){boardEditAllowedRef.current=false;setBoardEditAllowed(false);setOperationReady(false);setWorkspaceLoadError(describeWorkspaceFailure(error));}});
     const toolAccessRequestId=++toolAccessRefreshSequenceRef.current;
     if(isController){
       setToolAccessStatus("loading");
       void listStratMeetToolAccess(client,sessionId).then(rows=>{if(active&&toolAccessRequestId===toolAccessRefreshSequenceRef.current){setToolAccessGrants(rows);setToolAccessStatus("ready");}})
-        .catch(error=>{if(active&&toolAccessRequestId===toolAccessRefreshSequenceRef.current){setToolAccessStatus("error");setNotice(error instanceof Error?error.message:"Tool Access list could not be loaded.");}});
+        .catch(error=>{if(active&&toolAccessRequestId===toolAccessRefreshSequenceRef.current){setToolAccessStatus("error");setWorkspaceLoadError(describeWorkspaceFailure(error));}});
     }else{setToolAccessGrants([]);setToolAccessStatus("ready");}
     return()=>{active=false;};
-  },[session?.id,session?.map_id,mapId,isController,workspaceRetryToken]);
+  },[session?.id,session?.map_id,mapId,isController]);
   useEffect(()=>{const timer=window.setInterval(()=>setClockNow(Date.now()),1000);return()=>window.clearInterval(timer);},[]);
   useEffect(()=>{
     if(session&&!canEditBoard){
@@ -898,7 +898,7 @@ export default function StratMeetLiveControls(props: Props) {
       window.clearInterval(permissionPollTimer);
       channelRef.current=null;historyActionRef.current=null;onRegisterHistoryActions(null);void client.removeChannel(channel);
     };
-  },[session?.id,session?.current_presenter_id,session?.map_id,mapId,operationStorageKey,recoveryStorageKey,onCameraChange,canEditBoard,isController,onRegisterHistoryActions]);
+  },[session?.id,session?.current_presenter_id,session?.map_id,mapId,operationStorageKey,recoveryStorageKey,onCameraChange,canEditBoard,isController,onRegisterHistoryActions,workspaceRetryToken]);
   useEffect(()=>{
     if(!session||session.map_id!==mapId||connection!=="online"||!channelRef.current)return;
     void trackStratMeetPresence(channelRef.current,{
