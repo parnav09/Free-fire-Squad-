@@ -1044,9 +1044,11 @@ export default function StratMeet({ teamId, userId, members, canEdit, isOwner, a
     const current=cameraStateRef.current;
     const isMouseWheel=event.deltaMode!==WheelEvent.DOM_DELTA_PIXEL||(Math.abs(normalized.y)>=40&&Math.abs(normalized.x)<2);
     if(isMouseWheel){
-      if(event.cancelable)event.preventDefault();
       const factor=getStratMeetWheelZoomFactor(normalized.y);
-      zoomAt(clamp(current.zoom*factor,1,maxZoomRef.current),event.clientX,event.clientY,true);
+      const nextZoom=clamp(current.zoom*factor,1,maxZoomRef.current);
+      if(Math.abs(nextZoom-current.zoom)<.001)return;
+      if(event.cancelable)event.preventDefault();
+      zoomAt(nextZoom,event.clientX,event.clientY,true);
       return;
     }
     if(current.zoom<=1.001)return;
