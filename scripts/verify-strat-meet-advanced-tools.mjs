@@ -633,7 +633,7 @@ test("multi-select supports both normalized rectangle and freeform lasso gesture
   const camera=await read("../src/lib/strat-meet/camera-gestures.ts");
  assert.match(ui,/selectionMode/);
  assert.match(ui,/Selection shape/);
- assert.match(ui,/value="lasso">Lasso/);
+ assert.match(ui,/value="lasso">Freehand/);
  assert.match(ui,/pointInPolygon/);
  assert.match(ui,/box\.mode==="lasso"/);
  assert.match(ui,/selectionLasso\.map\(point/);
