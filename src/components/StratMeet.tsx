@@ -633,7 +633,8 @@ export default function StratMeet({ teamId, userId, members, canEdit, isOwner, a
     gestureEpochRef.current+=1;
     pointersRef.current.clear();gestureEpochByPointerRef.current.clear();
     panRef.current=null;pinchRef.current=null;touchTapRef.current=null;
-    drawPointerRef.current=null;drawPointsRef.current=[];
+    if(drawPreviewIdRef.current&&liveMeetingActiveRef.current){const tail=drawPointsRef.current.at(-1)??{x:0,y:0};ephemeralPublisherRef.current({event_type:"preview",object_id:drawPreviewIdRef.current,label:"Pen stroke",x:tail.x,y:tail.y,points:[],color:"#72d8ee",variant:"straight",intent:"gesture"});}
+    drawPointerRef.current=null;drawPointsRef.current=[];drawPreviewIdRef.current=null;
     eraserPointerRef.current=null;eraserPointsRef.current=[];
     selectionBoxRef.current=null;vertexDragRef.current=null;transformDragRef.current=null;dragRef.current=null;
     if(focusPressTimerRef.current!==undefined)window.clearTimeout(focusPressTimerRef.current);
@@ -1296,7 +1297,7 @@ export default function StratMeet({ teamId, userId, members, canEdit, isOwner, a
     } else if (tool === "shape" || tool === "zone") {
       if(shapeDraft.length===0){setShapeDraft([{x,y}]);setStatus("Start point set · tap the opposite corner to size this object.");return;}
       const first=shapeDraft[0],shape=tool==="zone"?zoneBoundary:shapeType;
-      const dx=x-first.x,dy=y-first.y,side=Math.min(Math.abs(dx),Math.abs(dy));
+      const dx=x-first.x,dy=y-first.y,side=Math.min(Math.abs(dx),Math.abs(dy),dx>=0?1-first.x:first.x,dy>=0?1-first.y:first.y);
       const end=shape==="circle"?{x:clamp(first.x+Math.sign(dx||1)*side,0,1),y:clamp(first.y+Math.sign(dy||1)*side,0,1)}:{x,y};
       const item:Annotation={id:makeId(),kind:tool,x:first.x,y:first.y,points:[first,end],shape,variant:tool==="zone"?zoneType:undefined,label:tool==="zone"?zoneType.toUpperCase():shape,color:objectColor,fill:fillColor,opacity:.2,width:strokeWidth,layer:tool==="zone"?"Zones":"Shapes"};
       commitAnnotations(items=>[...items,item]);setSelectedId(item.id);setSelectedIds([item.id]);setShapeDraft([]);setTool("select");setStatus(tool==="zone"?"Tactical zone added.":"Shape added.");
