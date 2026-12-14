@@ -1117,3 +1117,13 @@ button.strat-mode-card:hover { border-color: rgba(112,216,237,.62); transform: t
   .strat-active-meeting-status i{animation:none}
   .strat-active-meeting-card,.strat-mode-full{transition:none;will-change:auto}
 }
+
+
+/* Compact tactical tags: icons stay on the map; names appear briefly on interaction. */
+.strat-annotation-collapsible-label{width:32px;height:32px;min-height:32px;max-width:32px;padding:3px;gap:0;justify-content:center;border-radius:50%;overflow:visible;}
+.strat-annotation-collapsible-label.is-label-visible{width:max-content;height:auto;min-height:32px;max-width:156px;padding:3px 9px 3px 4px;gap:5px;border-radius:999px;}
+.strat-annotation-collapsible-label:not(.is-label-visible) .strat-pin-caption{display:none;}
+.strat-annotation-collapsible-label .strat-tactical-marker-glyph{width:23px;height:23px;flex:0 0 23px;}
+.strat-annotation-collapsible-label.is-label-visible .strat-pin-caption{display:block;max-width:112px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
+.strat-desktop-more-panel.is-open{display:grid!important;visibility:visible;opacity:1;pointer-events:auto;}
+@media(max-width:760px){.strat-desktop-more-panel.is-open{display:none!important;}}
