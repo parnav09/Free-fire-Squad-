@@ -1,0 +1,36 @@
+name: Team Join Request Duplicate Guard
+
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - 'src/App.tsx'
+      - 'supabase/migrations/20261214160000_prevent_duplicate_pending_team_join_requests.sql'
+      - 'scripts/verify-team-join-request-duplicate-guard.mjs'
+      - '.github/workflows/team-join-request-duplicate-guard.yml'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: team-join-request-duplicate-guard-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  focused-join-request-guard:
+    if: github.head_ref == 'fix/prevent-duplicate-team-join-requests'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22.12.0
+      - name: Install project dependencies
+        run: npm install --no-package-lock --include=dev --no-audit --no-fund
+      - name: Verify duplicate request handling
+        run: node --test scripts/verify-team-join-request-duplicate-guard.mjs
+      - name: TypeScript check
+        run: npm run typecheck
+      - name: Production bundle
+        run: npx vite build
