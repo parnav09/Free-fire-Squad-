@@ -100,6 +100,7 @@ test("player, pin and marker labels collapse to icon-only tags and reveal briefl
  const styles=await read("../src/components/StratMeet.css");
  assert.match(component,/\["player","pin","marker"\]\.includes\(item\.kind\)\) setAnnotationLabelVisibleId\(item\.id\)/);
  assert.match(component,/annotationLabelVisibleId===item\.id&&<span className="strat-pin-caption">/);
+ assert.match(component,/title=\{\["player","pin","marker"\]\.includes\(item\.kind\) \? undefined : item\.label\}/);
  assert.match(component,/setTimeout\(\s*\(\)\s*=>\s*setAnnotationLabelVisibleId\(null\),\s*1500\)/);
  assert.match(styles,/\.strat-annotation-collapsible-label\{width:32px;height:32px/);
 });
