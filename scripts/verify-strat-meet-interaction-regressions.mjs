@@ -51,7 +51,7 @@ test("desktop More panel opens beside the tool rail and the color picker exposes
 test("map cards retain a visible desktop hover lift and selection mode uses a plain Freehand label",async()=>{
  const ui=await read("../src/components/StratMeet.tsx");
  const css=await read("../src/components/StratMeet.css");
- assert.match(css,/@media \(hover:hover\) and \(pointer:fine\) \{[\s\S]*?\.strat-map-card:hover \{ transform:translateY\(-3px\) scale\(1\.006\)/);
+ assert.match(css,/@media \(hover:hover\) and \(pointer:fine\) \{[\s\S]*?\.strat-map-card:hover \{[^}]*transform:translateY\(-3px\) scale\(1\.006\)/);
  assert.match(css,/\.strat-map-card:hover \{ transform:translateY\(-8px\) scale\(1\.014\)/);
  assert.match(ui,/<option value="lasso">Freehand<\/option>/);
 });
