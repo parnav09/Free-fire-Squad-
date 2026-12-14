@@ -45,6 +45,7 @@ permissions:
   contents: read
 jobs:
   verify:
+    if: github.event_name != 'pull_request' || github.head_ref == 'feat/strat-meet-advanced-tactical-workspace' || github.head_ref == 'feat/strat-meet-phase-2-live-collaboration'
     runs-on: ubuntu-latest
     env:
       DATABASE_URL: postgresql://postgres:postgres@localhost:5432/squad_os_test
