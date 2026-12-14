@@ -26,15 +26,17 @@ export default function StratMeetColorPicker({label,value,onChange}:Props) {
   const [hex,setHex]=useState(value);
   const [popoverPosition,setPopoverPosition]=useState({top:120,left:16});
   const squareRef=useRef<HTMLDivElement>(null);
+  const pickerRef=useRef<HTMLDivElement>(null);
   useEffect(()=>{const next=hexToHsv(value);setHue(next.h);setSat(next.s);setBrightness(next.v);setHex(value);},[value]);
+  useEffect(()=>{if(!open)return;const onPointerDown=(event:globalThis.PointerEvent)=>{if(!pickerRef.current?.contains(event.target as Node))setOpen(false);};const onKeyDown=(event:KeyboardEvent)=>{if(event.key==="Escape")setOpen(false);};document.addEventListener("pointerdown",onPointerDown);document.addEventListener("keydown",onKeyDown);return()=>{document.removeEventListener("pointerdown",onPointerDown);document.removeEventListener("keydown",onKeyDown);};},[open]);
   const apply=(nextSat:number,nextBrightness:number,nextHue=hue)=>{const next=hsvToHex(nextHue,nextSat,nextBrightness);setSat(nextSat);setBrightness(nextBrightness);setHex(next);onChange(next);};
   const move=(event:PointerEvent<HTMLDivElement>)=>{
     const rect=event.currentTarget.getBoundingClientRect();
     apply(Math.max(0,Math.min(1,(event.clientX-rect.left)/rect.width)),1-Math.max(0,Math.min(1,(event.clientY-rect.top)/rect.height)));
   };
   const changeHue=(next:number)=>{setHue(next);const color=hsvToHex(next,sat,brightness);setHex(color);onChange(color);};
-  return <div className="strat-color-picker">
-    <button type="button" className="strat-color-swatch-button" aria-label={label+" color: "+value} aria-expanded={open} onClick={event=>{const rect=event.currentTarget.getBoundingClientRect();const width=Math.min(260,window.innerWidth-24);const top=rect.bottom+8+270>window.innerHeight?Math.max(12,rect.top-278):rect.bottom+8;setPopoverPosition({top,left:Math.max(12,Math.min(rect.left,window.innerWidth-width-12))});setOpen(current=>!current);}}><span style={{backgroundColor:value}}/><small>{label}</small></button>
+  return <div className="strat-color-picker" ref={pickerRef}>
+    <button type="button" className="strat-color-swatch-button" aria-label={label+" color: "+value} aria-expanded={open} onClick={event=>{const rect=event.currentTarget.getBoundingClientRect();const width=Math.min(260,window.innerWidth-24);const top=rect.bottom+8+270>window.innerHeight?Math.max(12,rect.top-278):rect.bottom+8;setPopoverPosition({top,left:Math.max(12,Math.min(rect.left,window.innerWidth-width-12))});setOpen(current=>!current);}}><span style={{backgroundColor:value}}/></button>
     {open&&<div className="strat-color-popover" role="group" aria-label={label+" color picker"} style={{top:popoverPosition.top,left:popoverPosition.left}}>
       <div ref={squareRef} className="strat-color-saturation" role="slider" aria-label="Color saturation and brightness" aria-valuetext={hex} tabIndex={0}
         style={{background:"linear-gradient(to top,#000,transparent),linear-gradient(to right,#fff,hsl("+hue+" 100% 50%))"}}
