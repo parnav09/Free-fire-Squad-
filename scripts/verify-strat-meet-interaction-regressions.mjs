@@ -85,3 +85,29 @@ test("the current team Owner and current assigned IGL retain controller toolbox 
  assert.match(migration,/v_current_igl_text=v_actor::text/);
  assert.match(migration,/p_user_id::text=v_current_igl_text/);
 });
+
+
+test("desktop More panel is explicitly visible and accessible when opened",async()=>{
+ const component=await read("../src/components/StratMeet.tsx");
+ const styles=await read("../src/components/StratMeet.css");
+ assert.match(component,/aria-controls="strat-desktop-more-panel"/);
+ assert.match(component,/className="strat-desktop-more-panel is-open" style=\{\{display:"grid"\}\}/);
+ assert.match(styles,/\.strat-desktop-more-panel\.is-open\{display:grid!important/);
+});
+
+test("player, pin and marker labels collapse to icon-only tags and reveal briefly on interaction",async()=>{
+ const component=await read("../src/components/StratMeet.tsx");
+ const styles=await read("../src/components/StratMeet.css");
+ assert.match(component,/\["player","pin","marker"\]\.includes\(item\.kind\)\) setAnnotationLabelVisibleId\(item\.id\)/);
+ assert.match(component,/annotationLabelVisibleId===item\.id&&<span className="strat-pin-caption">/);
+ assert.match(component,/setTimeout\(\(\)=>setAnnotationLabelVisibleId\(null\), 1500\)/);
+ assert.match(styles,/\.strat-annotation-collapsible-label\{width:32px;height:32px/);
+});
+
+test("joining from the LIVE entry card seeds the already-resolved session into workspace controls",async()=>{
+ const component=await read("../src/components/StratMeet.tsx");
+ const controls=await read("../src/components/StratMeetLiveControls.tsx");
+ assert.match(component,/initialSession=\{entryActiveMeeting\?\.team_id===teamId\?entryActiveMeeting:null\}/);
+ assert.match(controls,/initialSession\?: StratMeetSession \| null/);
+ assert.match(controls,/useState<StratMeetSession\|null>\(initialSession\)/);
+});
