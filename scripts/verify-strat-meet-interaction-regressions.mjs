@@ -74,3 +74,13 @@ test("map image failures are distinct from saved-board hydration and can be retr
  assert.match(ui,/Saved discussion needs attention/);
  assert.match(css,/\.strat-map-load-error\{[\s\S]*?rgba\(205,126,143/);
 });
+
+test("the current team Owner and current assigned IGL retain controller toolbox access, while a replaced IGL loses stale session authority",async()=>{
+ const controls=await read("../src/components/StratMeetLiveControls.tsx");
+ const migration=await read("../supabase/migrations/20261214020000_strat_meet_dynamic_team_igl_authority.sql");
+ assert.match(controls,/const isController=isOwner\|\|\(!!assignedIglId\?userId===assignedIglId:userId===session\?\.assigned_igl_id\)/);
+ assert.match(migration,/setting_key='igl_user_id'[\s\S]*?nullif\(trim\(ts\.setting_value #>> '\{\}'\),' '\) = auth\.uid\(\)::text/);
+ assert.match(migration,/s\.assigned_igl_id=auth\.uid\(\)[\s\S]*?not exists\(select 1 from public\.team_settings ts[\s\S]*?setting_key='igl_user_id'/);
+ assert.match(migration,/v_current_igl_text=v_actor::text/);
+ assert.match(migration,/p_user_id::text=v_current_igl_text/);
+});
