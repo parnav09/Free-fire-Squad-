@@ -705,24 +705,27 @@ try {
   assert.ok(afterCancelledAnnotation&&Math.abs(afterCancelledAnnotation.x-cancelStart.x)<1.5&&Math.abs(afterCancelledAnnotation.y-cancelStart.y)<1.5,"Pointer cancellation must roll back a previewed annotation drag without committing it.");
 
   // Switching tools during an annotation drag must roll back only that gesture.
-  const beforeToolCancel=await pinMarker.boundingBox();
-  assert.ok(beforeToolCancel);
-  await desktop.mouse.move(beforeToolCancel.x+beforeToolCancel.width/2,beforeToolCancel.y+beforeToolCancel.height/2);
+  // Compare the normalized map anchor, not the visual bounding box: compact pin
+  // labels may expand on pointer-down without moving the underlying annotation.
+  const beforeToolCancel=await pinMarker.evaluate(node=>({left:node.style.left,top:node.style.top}));
+  const beforeToolCancelBox=await pinMarker.boundingBox();
+  assert.ok(beforeToolCancelBox);
+  await desktop.mouse.move(beforeToolCancelBox.x+beforeToolCancelBox.width/2,beforeToolCancelBox.y+beforeToolCancelBox.height/2);
   await desktop.mouse.down();
-  await desktop.mouse.move(beforeToolCancel.x+beforeToolCancel.width/2+42,beforeToolCancel.y+beforeToolCancel.height/2+26,{steps:3});
-  await desktop.waitForFunction(({x,y})=>{
+  await desktop.mouse.move(beforeToolCancelBox.x+beforeToolCancelBox.width/2+42,beforeToolCancelBox.y+beforeToolCancelBox.height/2+26,{steps:3});
+  await desktop.waitForFunction(({left,top})=>{
     const node=document.querySelector(".strat-annotation-pin");if(!node)return false;
-    const rect=node.getBoundingClientRect();return Math.abs(rect.x-x)>18||Math.abs(rect.y-y)>12;
-  },{x:beforeToolCancel.x,y:beforeToolCancel.y});
+    return node.style.left!==left||node.style.top!==top;
+  },beforeToolCancel);
   await desktop.locator('.strat-tool-rail button[title="More tools"]').evaluate(node=>node.click());
   const textToolInMore=desktop.locator(".strat-desktop-more-panel button").filter({hasText:"Text label"});
   await textToolInMore.waitFor({state:"visible"});
   await textToolInMore.evaluate(node=>node.click());
   await desktop.waitForSelector("#strat-text");
-  await desktop.waitForFunction(({x,y})=>{
+  await desktop.waitForFunction(({left,top})=>{
     const node=document.querySelector(".strat-annotation-pin");if(!node)return false;
-    const rect=node.getBoundingClientRect();return Math.abs(rect.x-x)<1.5&&Math.abs(rect.y-y)<1.5;
-  },{x:beforeToolCancel.x,y:beforeToolCancel.y});
+    return node.style.left===left&&node.style.top===top;
+  },beforeToolCancel);
   await desktop.mouse.up();
   await desktop.locator('.strat-tool-rail button[title="Select and move"]').click();
 
