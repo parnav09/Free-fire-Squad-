@@ -6138,5 +6138,82 @@
         "url": "https://dl.dir.freefiremobile.com/common/web_event/aswqooiwd/123ec07d.html?lang=en"
       }
     ]
+  },
+  {
+    "id": "frey",
+    "name": "FREY",
+    "image": "https://cdn.wildflamestudio.com/common/web_event/official2.ff.garena.all/202612/edb5aafe15b14fed556abc6d26f016f7.png",
+    "artworkMode": "official-fullbody",
+    "abilityDisplayOnce": true,
+    "skill": "Crescendo Shield",
+    "type": "Passive",
+    "badge": "Official-source profile",
+    "lastChanged": "OB56 (8 Dec 2026)",
+    "subtitle": "OB56 values reconciled · 15 Dec 2026",
+    "subtitleHi": "OB56 values reconciled · 15 Dec 2026",
+    "status": "OB56 values reconciled · 15 Dec 2026",
+    "introEn": "Passive that stacks damage reduction every time Frey hits an enemy.",
+    "introHi": "Passive that stacks damage reduction every time Frey hits an enemy.",
+    "currentEn": [
+      "Each bullet that hits an enemy grants 1% damage reduction against enemy gunfire and throwables, up to 12% (12 stacks). Throwable hits also count. All stacks are lost if Frey does not hit an enemy for 10 seconds."
+    ],
+    "currentHi": [
+      "Each bullet that hits an enemy grants 1% damage reduction against enemy gunfire and throwables, up to 12% (12 stacks). Throwable hits also count. All stacks are lost if Frey does not hit an enemy for 10 seconds."
+    ],
+    "rows": [
+      {
+        "en": "Trigger",
+        "hi": "Trigger",
+        "value": "Each bullet that hits an enemy"
+      },
+      {
+        "en": "Damage reduction per stack",
+        "hi": "Damage reduction per stack",
+        "value": "1%"
+      },
+      {
+        "en": "Maximum",
+        "hi": "Maximum",
+        "value": "12% (12 stacks)"
+      },
+      {
+        "en": "Applies to",
+        "hi": "Applies to",
+        "value": "Enemy gunfire and throwables"
+      },
+      {
+        "en": "Throwable hits",
+        "hi": "Throwable hits",
+        "value": "Count as hits"
+      },
+      {
+        "en": "Stack reset",
+        "hi": "Stack reset",
+        "value": "All stacks lost after 10 seconds without hitting an enemy"
+      },
+      {
+        "en": "Cooldown",
+        "hi": "Cooldown",
+        "value": "No cooldown"
+      }
+    ],
+    "notesEn": [
+      "Shotguns use a different calculation: one shotgun shot does not equal one shot of any other weapon. Garena describes Frey as a defensive character built for long fights."
+    ],
+    "notesHi": [
+      "Shotguns use a different calculation: one shotgun shot does not equal one shot of any other weapon. Garena describes Frey as a defensive character built for long fights."
+    ],
+    "historyEn": [
+      "OB56 (8 Dec 2026): Introduced."
+    ],
+    "historyHi": [
+      "OB56 (8 Dec 2026): Introduced."
+    ],
+    "source": [
+      {
+        "label": "OB56",
+        "url": "https://ff.garena.com/id/article/1756/"
+      }
+    ]
   }
 ]
