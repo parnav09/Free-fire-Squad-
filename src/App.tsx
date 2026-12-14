@@ -143,6 +143,7 @@ export default function App() {
   const [teamMembers, setTeamMembers] = useState<Array<{id:string;user_id:string;display_name:string;player_number:number|null;assigned_role:string|null;membership_role:string;status:string}>>([]);
   const [teamChoices,setTeamChoices]=useState<Array<{id:string;team_name:string;membership_role:string;selectable:boolean}>>([]);
   const [teamBusy, setTeamBusy] = useState(false);
+  const joinRequestInFlightRef = useRef(false);
   const [confirmAction,setConfirmAction]=useState<"logout"|"leave"|"delete"|"import"|null>(null);
   const [leaveTransferTo,setLeaveTransferTo]=useState("");
   const [backupFile,setBackupFile]=useState<File|null>(null);
@@ -765,7 +766,34 @@ export default function App() {
       setTeamBusy(false);
     }
   };
-  const joinTeam = async () => { if(!supabase||!teamCode.trim())return; setTeamBusy(true); try { if(!displayName.trim()){throw new Error("Enter your IGN/display name first.");} const {error:ne}=await supabase.rpc("set_display_name",{p_name:displayName.trim()});if(ne)throw ne; const {error}=await supabase.rpc("request_join_team",{p_code:teamCode.trim().toUpperCase()}); if(error)throw error; setTeamCode("");setRequestStatus("Pending owner approval · access activates after slot assignment.");setNotice("Join request sent. Wait for the owner to approve your player slot and role."); } catch(e){setNotice(e instanceof Error?e.message:"Could not join team.");} finally{setTeamBusy(false);} };
+  const joinTeam = async () => {
+    if (!supabase || !teamCode.trim() || joinRequestInFlightRef.current) return;
+    joinRequestInFlightRef.current = true;
+    setTeamBusy(true);
+    try {
+      if (!displayName.trim()) throw new Error("Enter your IGN/display name first.");
+      const { error: nameError } = await supabase.rpc("set_display_name", { p_name: displayName.trim() });
+      if (nameError) throw nameError;
+      const { error } = await supabase.rpc("request_join_team", { p_code: teamCode.trim().toUpperCase() });
+      if (error) {
+        if (/JOIN_REQUEST_ALREADY_PENDING/i.test(error.message)) {
+          setTeamCode("");
+          setRequestStatus("Request already sent. Waiting for team owner approval.");
+          setNotice("You've already sent a request for this team. Please wait for the owner to review it.");
+          return;
+        }
+        throw error;
+      }
+      setTeamCode("");
+      setRequestStatus("Request sent. Waiting for team owner approval.");
+      setNotice("Join request sent. Wait for the owner to approve your player slot and role.");
+    } catch (error) {
+      setNotice(error instanceof Error ? error.message : "Could not join team.");
+    } finally {
+      joinRequestInFlightRef.current = false;
+      setTeamBusy(false);
+    }
+  };
   const reviewJoinRequest=async(id:string,approve:boolean)=>{if(!supabase||team?.membership_role!=="owner")return;const slot=Number(requestSlot[id]||0),role=requestRole[id]||"Primary Rusher";if(approve&&(!slot||slot>rosterCapacity)){setNotice("Choose a player slot within the current roster capacity.");return;}try{const {error}=await supabase.rpc("review_team_join_request",{p_request:id,p_player:slot,p_role:role,p_approve:approve});if(error)throw error;await loadTeam();setNotice(approve?"Player approved and added to roster.":"Join request declined.");}catch(e){setNotice(e instanceof Error?e.message:"Request review failed.");}};
   const saveRosterCapacity=async(value:number)=>{if(!supabase||team?.membership_role!=="owner"||value<4||value>10)return;setTeamBusy(true);try{const {error}=await supabase.from("team_settings").upsert({team_id:team.id,setting_key:"roster_capacity",setting_value:value,updated_at:new Date().toISOString()},{onConflict:"team_id,setting_key"});if(error)throw error;setRosterCapacity(value);setNotice("Roster capacity saved. Existing members remain assigned; new slots are available up to P"+value+".");}catch(e){setNotice(e instanceof Error?e.message:"Roster capacity update failed.");}finally{setTeamBusy(false);}};
   const saveOwnerRole=async(slot:number)=>{if(!supabase||team?.membership_role!=="owner"||!team.membership_id)return;const roleBySlot:Record<number,string>={1:"Primary Rusher",2:"Secondary Rusher",3:"Third Rusher",4:"Sniper",5:"Substitute"};const occupied=teamMembers.find(m=>m.status==="active"&&m.player_number===slot&&m.user_id!==sessionUserId);if(occupied){setNotice("That player slot is already occupied. Move or reassign that player first.");return;}try{const {error}=await supabase.rpc("assign_member",{p_member:team.membership_id,p_player:slot,p_activate:true});if(error)throw error;const {error:re}=await supabase.from("team_members").update({assigned_role:roleBySlot[slot]||"Substitute"}).eq("id",team.membership_id);if(re)throw re;await loadTeam();setNotice("Your player slot and role were updated.");}catch(e){setNotice(e instanceof Error?e.message:"Could not update owner role.");}};
@@ -1087,8 +1115,8 @@ export default function App() {
                     <div className="team-hero"><span className="team-step">TEAM SETUP · 02 / 02</span><h2>Join your squad.</h2><p>Use the invite code provided by your team owner. You will join that team's shared workspace.</p></div>
                     <div className="team-form-card">
                       <label className="auth-field"><span>YOUR IN-GAME NAME / IGN</span><input value={displayName} onChange={e=>setDisplayName(e.target.value)} placeholder="Enter your Free Fire IGN" maxLength={32}/></label>
-                      <label className="auth-field"><span>TEAM INVITE CODE</span><input value={teamCode} onChange={e=>setTeamCode(e.target.value.toUpperCase().replace(/\s/g,""))} placeholder="Enter invite code" maxLength={8} autoCapitalize="characters"/></label>
-                      <button className="primary-button auth-submit" disabled={teamBusy||!displayName.trim()||teamCode.trim().length<6} onClick={joinTeam}>{teamBusy?"Joining team…":<>Join Existing Team </>}</button>
+                      <label className="auth-field"><span>TEAM INVITE CODE</span><input value={teamCode} onChange={e=>{setTeamCode(e.target.value.toUpperCase().replace(/\s/g,""));setRequestStatus("");}} placeholder="Enter invite code" maxLength={8} autoCapitalize="characters"/></label>
+                      <button className="primary-button auth-submit" disabled={teamBusy||!displayName.trim()||teamCode.trim().length<6} onClick={joinTeam}>{teamBusy?"Sending request…":<>Join Existing Team </>}</button>{requestStatus&&<p className="join-pending" role="status">{requestStatus}</p>}
                     </div>
                   </>}
                 </div>
@@ -1174,7 +1202,7 @@ export default function App() {
                 {teamChoices.length>0&&<label className="team-switcher" style={{display:"block",marginBottom:16}}><span>CHOOSE ACTIVE TEAM</span><select defaultValue="" onChange={e=>{const next=e.target.value;if(!next)return;loadTeam(next).then(()=>setNotice("Team workspace loaded.")).catch(err=>setNotice(err instanceof Error?err.message:"Could not load selected team."));}}><option value="" disabled>Select one of your active teams</option>{teamChoices.map(choice=><option key={choice.id} value={choice.id} disabled={!choice.selectable}>{choice.team_name} · {choice.membership_role}{!choice.selectable?" · needs membership review":""}</option>)}</select></label>}
                 <h3 style={{marginTop:8}}>Create a team or join with code</h3><p>Team owner creates one squad. Players use the invite code from their own accounts.</p>
                 <p className="team-separate-page-note">Create or join a squad from the dedicated Team Setup screen above. Team creation is not embedded here.</p>
-                <div className="add-form" style={{marginTop:12}}><input value={teamCode} onChange={e=>setTeamCode(e.target.value.toUpperCase())} placeholder="8-character invite code" maxLength={8}/><button className="secondary-button" disabled={teamBusy||teamCode.trim().length<6} onClick={joinTeam}>Request to join</button></div>{requestStatus&&<p className="join-pending">{requestStatus}</p>}
+                <div className="add-form" style={{marginTop:12}}><input value={teamCode} onChange={e=>{setTeamCode(e.target.value.toUpperCase());setRequestStatus("");}} placeholder="8-character invite code" maxLength={8}/><button className="secondary-button" disabled={teamBusy||teamCode.trim().length<6} onClick={joinTeam}>{teamBusy?"Sending…":"Request to join"}</button></div>{requestStatus&&<p className="join-pending" role="status">{requestStatus}</p>}
               </>}
             </section>
             <section className="connection-panel player-roster-panel">
