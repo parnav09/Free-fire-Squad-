@@ -21,6 +21,14 @@ assert.match(app, /mobile-nav-more[\s\S]*aria-label="More sections"/,
   "More remains an accessible mobile navigation control");
 assert.match(app, /mobile-more-sheet[\s\S]*nav\.filter\(n=>!mainNav\.includes\(n\)\)/,
   "Existing More bottom-sheet workflow must remain");
+assert.doesNotMatch(app, /desktopMore|MORE TOOLS|desktop-more-tools/,
+  "Desktop must not have a redundant More Tools control");
+assert.match(app, /\\["Strat Meet", "My Evolution", "Weekly Review", "Player Trends"\\] as Section\\[\\]/,
+  "Remaining workspaces must be directly visible in desktop sidebar");
+for (const removed of ["Sessions", "Rubric Studio", "Analytics", "Training Legacy"]) {
+  assert.doesNotMatch(app, new RegExp('const nav: Section\\\\[\\\\] = [^\\\\n]*"' + removed + '"'),
+    removed + " must not appear in mobile More navigation");
+}
 assert.doesNotMatch(insights, /Assignment|assignment|assignments/,
   "Legacy assignment metrics and panels must be removed from Player Weekly Insights");
 assert.match(insights, /Valid evaluation records/,
