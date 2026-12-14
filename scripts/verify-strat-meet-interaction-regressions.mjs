@@ -7,7 +7,7 @@ const read=(path)=>readFile(new URL(path,import.meta.url),"utf8");
 test("desktop mouse wheel zooms at the pointer while fine trackpad movement remains pan",async()=>{
  const ui=await read("../src/components/StratMeet.tsx");
  assert.match(ui,/const isMouseWheel=event\.deltaMode!==WheelEvent\.DOM_DELTA_PIXEL\|\|\(Math\.abs\(normalized\.y\)>=40&&Math\.abs\(normalized\.x\)<2\)/);
- assert.match(ui,/zoomAt\(clamp\(current\.zoom\*factor,1,maxZoomRef\.current\),event\.clientX,event\.clientY,true\)/);
+ assert.match(ui,/const nextZoom=clamp\(current\.zoom\*factor,1,maxZoomRef\.current\);[\s\S]*?zoomAt\(nextZoom,event\.clientX,event\.clientY,true\)/);
 });
 
 test("circle shape and zone geometry stay circular instead of stretching into an ellipse",async()=>{
