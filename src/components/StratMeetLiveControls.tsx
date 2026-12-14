@@ -64,6 +64,7 @@ export default function StratMeetLiveControls(props: Props) {
   const onAnnotationsChangeRef=useRef(onAnnotationsChange);
   const annotationsRef=useRef(annotations);annotationsRef.current=annotations;
   useEffect(()=>{onAnnotationsChangeRef.current=onAnnotationsChange;},[onAnnotationsChange]);
+  const initialSessionRef=useRef<StratMeetSession|null>(initialSession);
   const [session,setSession]=useState<StratMeetSession|null>(initialSession);
   const lastEndedBoardIdRef=useRef("");
   const [presence,setPresence]=useState<StratMeetPresence[]>([]);
@@ -377,9 +378,10 @@ export default function StratMeetLiveControls(props: Props) {
         // The entry screen already resolved the active meeting. Use that session for
         // the first workspace handoff instead of serially querying the same row again;
         // subsequent polls still refresh server authority and presenter changes.
-        const useSeed=firstRefresh&&initialSession?.team_id===teamId&&initialSession.status==="active";
+        const seedSession=initialSessionRef.current;
+        const useSeed=firstRefresh&&seedSession?.team_id===teamId&&seedSession.status==="active";
         firstRefresh=false;
-        const active=useSeed?initialSession:await loadActiveStratMeet(client,teamId);
+        const active=useSeed?seedSession:await loadActiveStratMeet(client,teamId);
         if(cancelled)return;
         if(active){
           lastEndedBoardIdRef.current="";
@@ -406,7 +408,7 @@ export default function StratMeetLiveControls(props: Props) {
     void refresh();
     const timer=window.setInterval(()=>void refresh(),4000);
     return()=>{cancelled=true;window.clearInterval(timer);};
-  },[teamId,mapId,onOpenMap,isOwner,endedBoardDismissedId,onEndedBoardAvailable,initialSession]);
+  },[teamId,mapId,onOpenMap,isOwner,endedBoardDismissedId,onEndedBoardAvailable]);
 
   useEffect(()=>{
     if(!supabase||!session||session.map_id!==mapId){
