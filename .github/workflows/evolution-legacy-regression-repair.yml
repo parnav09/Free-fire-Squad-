@@ -5,12 +5,20 @@ on:
     branches: [main]
     paths:
       - 'scripts/verify-evolution-legacy-fixes.mjs'
+      - 'scripts/verify-evolution-phase-two-11.mjs'
       - '.github/workflows/evolution-legacy-regression-repair.yml'
       - 'src/App.tsx'
       - 'src/components/PlayerWeeklyInsights.tsx'
       - 'src/components/PlayerEvaluationRubric.tsx'
       - 'src/components/PlanningTrainingCenter.tsx'
       - 'src/components/AnalyticsSection.tsx'
+      - 'src/components/CanonicalSessionsWorkspace.tsx'
+      - 'src/components/CanonicalSessionsWorkspace.css'
+      - 'src/components/ScrimsSection.tsx'
+      - 'src/components/PlacementPicker.tsx'
+      - 'src/components/PlacementPicker.css'
+      - 'src/styles.css'
+      - 'src/styles/tokens.css'
       - 'docs/evolution-version-2.md'
 
 permissions:
@@ -33,7 +41,7 @@ jobs:
           node-version: 22.12.0
       - name: Install project dependencies
         run: npm install --no-package-lock --include=dev --no-audit --no-fund
-      - name: Verify the corrected Evolution regression contract
-        run: npm run test:evolution
+      - name: Verify the corrected Evolution regression contracts
+        run: npm run test:evolution && node --test scripts/verify-evolution-phase-two-11.mjs
       - name: Run complete production build and regression suite
         run: npm run build
