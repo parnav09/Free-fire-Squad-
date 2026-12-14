@@ -9,15 +9,15 @@
     "introEn": "A survival ability profile based on Garena's current official character page.",
     "introHi": "Ye Profile Garena ke current Official Character Page par di gayi information par based hai.",
     "currentEn": [
-      "Projects forward in a 30m fan-shaped area and tags the first undowned enemy hit for 10 seconds.",
+      "Projects forward in a 30m fan-shaped area and tags the first undowned enemy hit for 15 seconds.",
       "Creates a link visible within 40m only to the skill user and the tagged target.",
-      "If the tagged target reaches 30 HP or below, the ability's listed instant knockdown condition is met.",
+      "If the tagged target reaches 35 HP or below, the ability's listed instant knockdown condition is met.",
       "A tagged target being knocked down or eliminated resets the skill and restores 10 HP per second for 3 seconds."
     ],
     "currentHi": [
-      "30m ke Fan-shaped Area mein aage Effect bhejataa hai aur Hit hue pahale Undowned Enemy ko 10 seconds ke liye Tag karta hai.",
+      "30m ke Fan-shaped Area mein aage Effect bhejataa hai aur Hit hue pahale Undowned Enemy ko 15 seconds ke liye Tag karta hai.",
       "40m ke andar Link sirph Skill User aur Tagged Target ko dikhaai deta hai.",
-      "Tagged Target ki HP 30 yaa usase kam hone par bataai gai Instant Knockdown Condition puri ho jaati hai.",
+      "Tagged Target ki HP 35 yaa usase kam hone par bataai gai Instant Knockdown Condition puri ho jaati hai.",
       "Tagged Target ke Knockdown yaa Eliminate hone par Skill Reset hoti hai aur 3 seconds tak har second 10 HP wapas milti hai."
     ],
     "rows": [
@@ -29,7 +29,7 @@
       {
         "en": "Tag duration",
         "hi": "Tag Duration",
-        "value": "10 seconds"
+        "value": "15 seconds"
       },
       {
         "en": "Link visibility",
@@ -39,7 +39,7 @@
       {
         "en": "Threshold condition",
         "hi": "Threshold Condition",
-        "value": "30 HP or below"
+        "value": "35 HP or below"
       },
       {
         "en": "HP recovery",
@@ -55,18 +55,22 @@
     "notesEn": [
       "The link visibility is limited to the skill user and the tagged target.",
       "The reset and HP recovery are conditional on the tagged target being knocked down or eliminated.",
-      "The current official profile lists a 30 HP threshold; an older OB53 announcement listed 40 HP. The current profile is used for the present-day value."
+      "The current official profile lists a 30 HP threshold; an older OB53 announcement listed 40 HP. The current profile is used for the present-day value.",
+      "Ray can now knock down enemies at a higher HP threshold and the mark lasts longer, so it is easier to track hit enemies and finish them (OB56)."
     ],
     "notesHi": [
       "Link sirph Skill User aur Tagged Target ko dikhaai deta hai.",
       "Skill Reset aur HP Recovery tabhi hoti hai jab Tagged Target Knockdown yaa Eliminate ho.",
-      "Current Official Profile mein 30 HP Threshold diya gaya hai; purane OB53 Announcement mein 40 HP tha. aaj ki Value ke liye Current Profile istemaal ki gai hai."
+      "Current Official Profile mein 30 HP Threshold diya gaya hai; purane OB53 Announcement mein 40 HP tha. aaj ki Value ke liye Current Profile istemaal ki gai hai.",
+      "OB56 mein Ray ab zyada HP threshold par enemies ko knock down kar sakta hai aur mark zyada der tak rehta hai, jisse hit hue enemies ko track karna aur unhe finish karna aasaan hota hai."
     ],
     "historyEn": [
-      "OB53 introduction announcement listed the threshold as 40 HP or below. The current official character profile now lists 30 HP or below."
+      "OB53 introduction announcement listed the threshold as 40 HP or below. The current official character profile now lists 30 HP or below.",
+      "OB56 (8 Dec 2026): Knockdown HP threshold 30 HP to 35 HP; mark duration 10s to 15s."
     ],
     "historyHi": [
-      "OB53 ke Introduction Announcement mein Threshold 40 HP yaa usase kam bataya gaya tha. Current Official Character Profile mein ab 30 HP yaa usase kam diya gaya hai."
+      "OB53 ke Introduction Announcement mein Threshold 40 HP yaa usase kam bataya gaya tha. Current Official Character Profile mein ab 30 HP yaa usase kam diya gaya hai.",
+      "OB56 (8 Dec 2026): Knockdown HP threshold 30 HP se 35 HP; mark duration 10s se 15s ki gai."
     ],
     "source": [
       {
@@ -76,9 +80,16 @@
       {
         "label": "Garena — OB53 Patch Notes",
         "url": "https://ff.garena.com/en/article/1640/"
+      },
+      {
+        "label": "Garena — Patch Notes: Winterlands 2026 (OB56)",
+        "url": "https://ff.garena.com/id/article/1756/"
       }
     ],
-    "status": "Current profile checked · 14 Nov 2026"
+    "status": "OB56 values reconciled · 15 Dec 2026",
+    "subtitle": "OB56 values reconciled · 15 Dec 2026",
+    "subtitleHi": "OB56 values reconciled · 15 Dec 2026",
+    "lastChanged": "OB56 (8 Dec 2026)"
   },
   {
     "id": "morse",
@@ -177,13 +188,13 @@
     "introEn": "The current official character profile and older patch notes contain conflicting plushie and damage values; the conflict is explicitly flagged below.",
     "introHi": "Current Official Character Profile aur purane Patch Notes mein Plushie aur Damage ki Values alag hain. Is difference ko neeche clearly flag kiya gaya hai.",
     "currentEn": [
-      "The current official profile describes a plushie with 1 HP, lasting 12 seconds and able to travel up to 50m (100m in BR).",
+      "The current official profile describes a plushie with 80 HP, lasting 12 seconds and able to travel up to 50m (100m in BR).",
       "It tracks the nearest enemy in sight within 8m and creates an 8m-radius area.",
       "Inside the area, neither the user nor enemies can place Gloo Walls; the profile lists 6 HP/s loss for enemies.",
       "The area disappears if the plushie is destroyed; the destroyer is marked for 5 seconds."
     ],
     "currentHi": [
-      "Current Official Profile ke mutabik Plushie ke paas 1 HP hai, yah 12 seconds tak rehta hai aur 50m tak ja sakta hai (BR mein 100m).",
+      "Current Official Profile ke mutabik Plushie ke paas 80 HP hai, yah 12 seconds tak rehta hai aur 50m tak ja sakta hai (BR mein 100m).",
       "yah 8m ke andar Line of Sight mein maujood sabse nazdeeki Enemy ko Track karta hai aur 8m Radius ka Area banata hai.",
       "Area ke andar n to user aur n hi Enemy Gloo Walls lagaa sakate hain; Profile ke mutabik Enemy ki HP har second 6 kam hoti hai.",
       "Plushie Destroy hone par Area gaayab ho jata hai; use Destroy karne vaalaa 5 seconds ke liye Mark hota hai."
@@ -192,7 +203,7 @@
       {
         "en": "Plushie HP (current profile)",
         "hi": "Plushie HP (Current Profile)",
-        "value": "1 HP"
+        "value": "80 HP"
       },
       {
         "en": "Plushie duration",
@@ -231,22 +242,26 @@
       }
     ],
     "notesEn": [
-      "The current official character profile says 1 HP for the plushie and 6 HP/s for the area effect.",
+      "The current official character profile says 80 HP for the plushie and 6 HP/s for the area effect.",
       "OB53 patch notes previously described a 150-HP plushie and reduced the area effect from 16 to 14 HP/s.",
       "OB55 notes mention a bug fix for the plushie getting stuck, but do not provide replacement HP or damage values.",
-      "Because these official sources conflict, treat 1 HP and 6 HP/s as the current profile snapshot, not a fully reconciled patch-history conclusion. Verify in-game before relying on exact values."
+      "Because these official sources conflict, treat 80 HP and 6 HP/s as the current profile snapshot, not a fully reconciled patch-history conclusion. Verify in-game before relying on exact values.",
+      "The plushie has more HP, so it lasts longer in battle (OB56)."
     ],
     "notesHi": [
-      "Current Official Character Profile mein Plushie ke liye 1 HP aur Area Effect ke liye 6 HP/s diya gaya hai.",
+      "Current Official Character Profile mein Plushie ke liye 80 HP aur Area Effect ke liye 6 HP/s diya gaya hai.",
       "OB53 Patch Notes mein pahale Plushie 150 HP ka bataya gaya tha aur Area Effect 16 se ghataakar 14 HP/s kiya gayaa tha.",
       "OB55 Notes mein Plushie ke atakane se judaa Bug Fix hai, lekin nai HP yaa Damage Values nahi di gain.",
-      "Official Sources mein antar hone ke kaaran 1 HP aur 6 HP/s ko Current Profile Snapshot maanen, puri tarah Reconciled Patch History ka nishkarsh nahi. Exact Values par bharosaa karne se pahale Game mein Verify karen."
+      "Official Sources mein antar hone ke kaaran 80 HP aur 6 HP/s ko Current Profile Snapshot maanen, puri tarah Reconciled Patch History ka nishkarsh nahi. Exact Values par bharosaa karne se pahale Game mein Verify karen.",
+      "OB56 mein Plushie ki HP badh gayi hai, isliye yah battle mein zyada der tak tikta hai."
     ],
     "historyEn": [
-      "OB53 documented a 150-HP plushie and a reduction from 16 to 14 HP/s. The current official character profile now displays 1 HP and 6 HP/s. OB55 only records a stuck-plushie bug fix. This remains a source discrepancy."
+      "OB53 documented a 150-HP plushie and a reduction from 16 to 14 HP/s. The current official character profile now displays 80 HP and 6 HP/s. OB55 only records a stuck-plushie bug fix. This remains a source discrepancy.",
+      "OB56 (8 Dec 2026): Plushie HP 1 to 80."
     ],
     "historyHi": [
-      "OB53 mein 150-HP Plushie aur Area Effect ko 16 se ghataakar 14 HP/s karne ka ullekh tha. Current Official Character Profile ab 1 HP aur 6 HP/s dikhaataa hai. OB55 mein sirph Plushie ke atakane ka Bug Fix darj hai. Sources ke bich yah antar abhi bhi maujood hai."
+      "OB53 mein 150-HP Plushie aur Area Effect ko 16 se ghataakar 14 HP/s karne ka ullekh tha. Current Official Character Profile ab 80 HP aur 6 HP/s dikhaataa hai. OB55 mein sirph Plushie ke atakane ka Bug Fix darj hai. Sources ke bich yah antar abhi bhi maujood hai.",
+      "OB56 (8 Dec 2026): Plushie HP 1 se 80 ki gai."
     ],
     "source": [
       {
@@ -260,9 +275,16 @@
       {
         "label": "Garena — OB55 Patch Notes",
         "url": "https://ff.garena.com/en/article/1712/"
+      },
+      {
+        "label": "Garena — Patch Notes: Winterlands 2026 (OB56)",
+        "url": "https://ff.garena.com/id/article/1756/"
       }
     ],
-    "status": "Source discrepancy flagged · 14 Nov 2026"
+    "status": "OB56 values reconciled · 15 Dec 2026",
+    "subtitle": "OB56 values reconciled · 15 Dec 2026",
+    "subtitleHi": "OB56 values reconciled · 15 Dec 2026",
+    "lastChanged": "OB56 (8 Dec 2026)"
   },
   {
     "id": "rin",
@@ -2165,14 +2187,14 @@
     "skill": "Camouflage",
     "type": "Active",
     "badge": "Official-source profile",
-    "lastChanged": "OB55 (10 Sep 2026)",
+    "lastChanged": "OB56 (8 Dec 2026)",
     "introEn": "Active skill that turns Wukong into a bush for ambushes and repositioning.",
     "introHi": "Wukong ki Active Skill use karne par woh Bush mein badal jata hai, jisse Ambush karna aur apni Position badalna aasaan hota hai.",
     "currentEn": [
-      "Transforms into a bush with a 10% reduction in movement speed for 10 seconds. The transformation ends when Wukong attacks. The cooldown resets if Wukong takes down an enemy within 10 seconds after releasing the skill."
+      "Transforms into a bush with a 5% reduction in movement speed for 10 seconds. The transformation ends when Wukong attacks. The cooldown resets if Wukong takes down an enemy within 10 seconds after releasing the skill."
     ],
     "currentHi": [
-      "Wukong 10 seconds ke liye Bush mein badala jata hai aur usaki Movement Speed 10% kam ho jaati hai. Wukong ke Attack karte hi Transformation khatma ho jata hai. Skill istemaala karne ke 10 seconds ke andar Wukong kisi Enemy ko knock karta hai, to Cooldown reset ho jata hai."
+      "Wukong 10 seconds ke liye Bush mein badala jata hai aur usaki Movement Speed 5% kam ho jaati hai. Wukong ke Attack karte hi Transformation khatma ho jata hai. Skill istemaala karne ke 10 seconds ke andar Wukong kisi Enemy ko knock karta hai, to Cooldown reset ho jata hai."
     ],
     "rows": [
       {
@@ -2188,7 +2210,7 @@
       {
         "en": "Movement-speed reduction",
         "hi": "Movement Speed mein kami",
-        "value": "10%"
+        "value": "5%"
       },
       {
         "en": "Cooldown",
@@ -2216,7 +2238,8 @@
       "OB47 (2 Dec 2024): Cooldown 75s to 90s; interactions allowed without breaking Camouflage.",
       "OB52 (9 Jan 2026): 10% speed reduction added, duration 15s to 10s, cooldown 120s to 90s, cooldown reset limited to takedowns within 10s of release.",
       "OB54 (23 Jun 2026): 9th Anniversary event Skill Boosts: Camo Decoy (leaves a moving decoy that disappears after 10 DMG, 10s or when Wukong returns to human form) and Cloned Camo (two extra bushes, lasting 10s).",
-      "OB55 (10 Sep 2026): Cooldown 90s to 75s."
+      "OB55 (10 Sep 2026): Cooldown 90s to 75s.",
+      "OB56 (8 Dec 2026): Movement-speed reduction 10% to 5%."
     ],
     "historyHi": [
       "Sep 2021: Camouflage ke dauraana Movement Speed 20% kam ki gai.",
@@ -2227,7 +2250,8 @@
       "OB47 (2 Dec 2024): Cooldown 75s se badha kar 90s kiya gayaa; Camouflage tode binaa kuchha interactions ki anumati di gai.",
       "OB52 (9 Jan 2026): 10% Speed Reduction jodi gai; time 15s se ghata kar 10s, Cooldown 120s se ghata kar 90s kiya gayaa; Cooldown Reset ko Skill chhodane ke 10s ke andar kie gae takedowns tak simita kiya gayaa.",
       "OB54 (23 Jun 2026): 9th Anniversary event mein Skill Boosts jode gae: Camo Decoy (ek moving decoy chhodta hai, jo 10 DMG, 10s ya Wukong ke human form mein lautane par gaayaba ho jata hai) aur Cloned Camo (10s tak rehne wale do extra bushes).",
-      "OB55 (10 Sep 2026): Cooldown 90s se ghata kar 75s kiya gayaa."
+      "OB55 (10 Sep 2026): Cooldown 90s se ghata kar 75s kiya gayaa.",
+      "OB56 (8 Dec 2026): Movement Speed mein kami 10% se 5% ki gai."
     ],
     "source": [
       {
@@ -2265,11 +2289,17 @@
       {
         "label": "Garena – Sep 2021 patch",
         "url": "https://ff.garena.com/en/article/505/"
+      },
+      {
+        "label": "Garena — Patch Notes: Winterlands 2026 (OB56)",
+        "url": "https://ff.garena.com/id/article/1756/"
       }
     ],
-    "status": "OB55 values reconciled · 14 Nov 2026",
+    "status": "OB56 values reconciled · 15 Dec 2026",
     "image": "https://dl.dir.freefiremobile.com/common/web_event/official2.ff.garena.all/20229/c0f1547f51f4c2b99e28ef4ec52db084.png",
-    "artworkMode": "cutout"
+    "artworkMode": "cutout",
+    "subtitle": "OB56 values reconciled · 15 Dec 2026",
+    "subtitleHi": "OB56 values reconciled · 15 Dec 2026"
   },
   {
     "id": "olivia",
@@ -3269,14 +3299,14 @@
     "skill": "Tempest Raid",
     "type": "Active",
     "badge": "Official-source profile",
-    "lastChanged": "OB55 (10 Sep 2026)",
+    "lastChanged": "OB56 (8 Dec 2026)",
     "introEn": "Active skill that sends a tempest through Gloo Walls, then teleports Kenta to it with a short shield.",
     "introHi": "Kenta ki Active Skill Gloo Walls ke paar Tempest bhejti hai. Iske baad Kenta wahan Teleport hokar thodi der ke liye Shield pa sakta hai.",
     "currentEn": [
-      "Unleashes a fast-moving, swirling tempest that passes through Gloo Walls and lasts 8 seconds, dealing 25 DMG to enemies hit. While the tempest is active, tap the skill again to teleport to its location and gain a shield for 5 seconds with 20% damage reduction. The tempest disappears after teleporting."
+      "Unleashes a fast-moving, swirling tempest that passes through Gloo Walls and lasts 8 seconds, dealing 25 DMG to enemies hit. A shield with 20% damage reduction is active immediately when the skill is used and lasts 8 seconds. While the tempest is active, tap the skill again to teleport to its location. The tempest disappears after teleporting."
     ],
     "currentHi": [
-      "tez se ghumati hui Tempest chhodta hai, jo Gloo Walls ke paar jaati hai aur 8 seconds tak rehti hai. isaki chapeta mein aane wale Enemy ko 25 DMG milta hai. Tempest active rahate hue Skill dobaaraa tap karne par Kenta usaki location par Teleport ho jata hai aur 5 seconds ke liye 20% Damage Reduction wala Shield paataa hai. Teleport ke baad Tempest gaayaba ho jaati hai."
+      "Tezi se ghoomati hui Tempest chhodta hai, jo Gloo Walls ke paar jaati hai aur 8 seconds tak rehti hai; iski chapet mein aane wale enemies ko 25 DMG hota hai. Skill use karte hi 20% damage reduction wala Shield turant active ho jata hai aur 8 seconds tak rehta hai. Tempest active hone par skill ko dobara tap karke uski location par teleport kiya ja sakta hai. Teleport ke baad Tempest gaayab ho jaati hai."
     ],
     "rows": [
       {
@@ -3300,9 +3330,19 @@
         "value": "Tap the skill again to teleport to the tempest"
       },
       {
-        "en": "Shield after teleport",
-        "hi": "Teleport ke baad Shield",
-        "value": "5 seconds, 20% damage reduction"
+        "en": "Shield",
+        "hi": "Shield",
+        "value": "Active immediately; 8 seconds, 20% damage reduction"
+      },
+      {
+        "en": "Tempest speed",
+        "hi": "Tempest Speed",
+        "value": "9.8m/s"
+      },
+      {
+        "en": "Tempest collision radius",
+        "hi": "Tempest Collision Radius",
+        "value": "0.25m"
       },
       {
         "en": "Cooldown",
@@ -3311,20 +3351,24 @@
       }
     ],
     "notesEn": [
-      "OB55 replaced Kenta's original shield skill completely."
+      "OB55 replaced Kenta's original shield skill completely.",
+      "The tempest moves faster and gets stuck on obstacles less often, so Kenta can advance behind it more freely (OB56)."
     ],
     "notesHi": [
-      "OB55 mein Kenta ki original Shield Skill ko poori tarah badala diya gaya."
+      "OB55 mein Kenta ki original Shield Skill ko poori tarah badala diya gaya.",
+      "OB56 mein Tempest tez chalti hai aur obstacles par kam atakti hai, isliye Kenta iske peeche zyada aasani se aage badh sakta hai."
     ],
     "historyEn": [
       "OB33 (23 Mar 2022): Introduced with Swordsman's Wrath: 5m frontal shield, 50% weapon damage reduction, lasts 2-5s, cooldown 210-160s.",
       "OB38 (Jan 2023): Shield can be picked back up after firing, 10% reduction while firing, cooldown 120-70s.",
-      "OB55 (10 Sep 2026): Complete rework into a tempest skill with teleport."
+      "OB55 (10 Sep 2026): Complete rework into a tempest skill with teleport.",
+      "OB56 (8 Dec 2026): Shield now active immediately and lasts 5s to 8s; tempest speed 8.6 to 9.8m/s; tempest collision radius 0.6 to 0.25m."
     ],
     "historyHi": [
       "OB33 (23 Mar 2022): Swordsman's Wrath ke saath introduce kiya gayaa: 5m frontal Shield, Weapon Damage Reduction 50%, time 2–5s aur Cooldown 210–160s.",
       "OB38 (Jan 2023): Fire karne ke baad Shield dobaaraa uthaai ja sakti thi; Fire karte samay 10% Reduction aur Cooldown 120–70s kiya gayaa.",
-      "OB55 (10 Sep 2026): Tempest aur Teleport wali Skill mein poori tarah rework kiya gayaa."
+      "OB55 (10 Sep 2026): Tempest aur Teleport wali Skill mein poori tarah rework kiya gayaa.",
+      "OB56 (8 Dec 2026): Shield ab turant active hota hai aur 5s se badhakar 8s kiya gaya; Tempest speed 8.6 se 9.8m/s; collision radius 0.6 se 0.25m kiya gaya."
     ],
     "source": [
       {
@@ -3338,10 +3382,16 @@
       {
         "label": "OB33",
         "url": "https://ff.garena.com/en/article/674/"
+      },
+      {
+        "label": "Garena — Patch Notes: Winterlands 2026 (OB56)",
+        "url": "https://ff.garena.com/id/article/1756/"
       }
     ],
-    "status": "OB55 values reconciled · 15 Nov 2026",
-    "artworkMode": "cutout"
+    "status": "OB56 values reconciled · 15 Dec 2026",
+    "artworkMode": "cutout",
+    "subtitle": "OB56 values reconciled · 15 Dec 2026",
+    "subtitleHi": "OB56 values reconciled · 15 Dec 2026"
   },
   {
     "id": "nairi",
