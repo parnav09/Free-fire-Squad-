@@ -2,7 +2,6 @@ import { lazy, Suspense, useEffect, useRef, useState } from "react";
 import { getTeamUiCapabilities, resolveActiveTeamIdentity, resolveTeamSessionEligibility } from "./lib/evolution-identity";
 import { createLatestRequestGuard } from "./lib/latest-request-guard";
 import { integrateCanonicalSource } from "./lib/canonical-module-integration";
-import CanonicalSessionsWorkspace from "./components/CanonicalSessionsWorkspace";
 import PlacementPicker from "./components/PlacementPicker";
 import RubricRoleWeightEditor from "./components/RubricRoleWeightEditor";
 import RoleIntelligence from "./components/RoleIntelligence";
@@ -43,7 +42,7 @@ function UiIcon({ name, size = 16 }: { name: UiIconName; size?: number }) {
   return <svg className="ui-icon" width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" focusable="false">{paths[name]}</svg>;
 }
 
-type Section = "Overview" | "Sessions" | "Tournament" | "StratForge" | "Tactical Lab" | "Strat Meet" | "Training Legacy" | "Players" | "Analytics" | "Weekly Review" | "Player Trends" | "Evolution" | "My Evolution" | "Rubric Studio" | "Profile" | "Settings" | "Reminder Settings";
+type Section = "Overview" | "Tournament" | "StratForge" | "Tactical Lab" | "Strat Meet" | "Training Legacy" | "Players" | "Analytics" | "Weekly Review" | "Player Trends" | "Evolution" | "My Evolution" | "Rubric Studio" | "Profile" | "Settings" | "Reminder Settings";
 function readLocalRecord<T extends Record<string, unknown>>(key: string, fallback: T): T {
   const raw = safeStorageGetItem(key);
   if (raw === null) return fallback;
@@ -1045,7 +1044,7 @@ export default function App() {
           </>:<>
           {section !== "Tactical Lab" && section !== "Strat Meet" && <>
             <div className="eyebrow">SQUAD MANAGEMENT PLATFORM · M3</div>
-            <h1>{section==="Players" ? <>Team roster.<br/><span>People & roles.</span></> : section==="Sessions" ? <>Sessions.<br/><span>Canonical control.</span></> : <>{section}.<br/><span>Team operations.</span></>}</h1>
+            <h1>{section==="Players" ? <>Team roster.<br/><span>People & roles.</span></> : <>{section}.<br/><span>Team operations.</span></>}</h1>
             <p className="intro">A focused workspace for tournament results, player development and team performance.</p>
           </>}
           {section === "Tactical Lab" && <TacticalLab teamId={team?.id ?? null} />}
@@ -1053,7 +1052,6 @@ export default function App() {
 
           {(section==="StratForge") && <Suspense fallback={<div className="pt-loading">Opening StratForge workspace…</div>}><PlanningTrainingCenter teamId={team?.id||""} members={teamMembers} userId={sessionUserId} canManage={!!team&&teamUiCapabilities.canManageAssignments} canAssignTasks={!!team&&teamUiCapabilities.canManageAssignments||teamMembers.some(m=>m.user_id===sessionUserId&&/igl/i.test(m.assigned_role||""))} language={drillLanguage} onLanguageChange={changeDrillLanguage}/></Suspense>}
           {(section==="Evolution"||section==="Rubric Studio")&&<><div className="evolution-studio-tabs" role="tablist" aria-label="Evolution sections"><button type="button" role="tab" aria-selected={section==="Evolution"} className={section==="Evolution"?"active":""} onClick={()=>setSection("Evolution")}>Daily Evolution</button><button type="button" role="tab" aria-selected={section==="Rubric Studio"} className={section==="Rubric Studio"?"active":""} onClick={()=>setSection("Rubric Studio")}>Rubric Studio</button></div>{section==="Evolution"?<DailyEvolutionErrorBoundary key={team?.id||"no-team"}><PeerDailyEvaluationWorkspace client={supabase} teamId={team?.id||""} userId={sessionUserId} autoOpenPending={openPendingRatingOnEvolution} onPendingRatingOpened={()=>setOpenPendingRatingOnEvolution(false)}/></DailyEvolutionErrorBoundary>:team?.id&&supabase?<RubricRoleWeightEditor client={supabase} teamId={team.id} membershipRole={team.membership_role}/>:<p className="intro">Select a team to open Rubric Studio.</p>}</> }
-          {section==="Sessions" && <CanonicalSessionsWorkspace client={supabase} teamId={team?.id||""} userId={sessionUserId} membershipRole={team?.membership_role||""} members={teamMembers}/>}
           {section==="Tournament" && <><div className="matches-section-tabs" role="tablist" aria-label="Matches sections"><button role="tab" aria-selected={matchesTab==="Scrims"} className={matchesTab==="Scrims"?"active":""} onClick={()=>setMatchesTab("Scrims")}>Scrims</button><button role="tab" aria-selected={matchesTab==="Tournament"} className={matchesTab==="Tournament"?"active":""} onClick={()=>setMatchesTab("Tournament")}>Tournaments</button></div>{matchesTab==="Scrims"?<Suspense fallback={<div className="pt-loading">Opening scrims workspace…</div>}> <ScrimsSection supabase={supabase} teamId={team?.id||""} userId={sessionUserId} teamMembers={teamMembers as Array<{user_id:string;display_name?:string}>}/> </Suspense>:<>
             <TournamentModeFoundation mode={tournamentMode} onChange={setTournamentMode}/>
             {tournamentMode === "Weekly" ? <>
