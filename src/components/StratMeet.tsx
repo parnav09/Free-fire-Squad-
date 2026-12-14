@@ -3013,6 +3013,7 @@ export default function StratMeet({ teamId, userId, members, canEdit, isOwner, a
                     type="button"
                     key={item.id}
                     data-strat-annotation-id={item.id}
+                    data-locked={item.locked?"true":"false"}
                     className={`strat-annotation strat-annotation-${item.kind} ${["player","pin","marker"].includes(item.kind) ? "strat-annotation-collapsible-label" : ""} ${annotationLabelVisibleId===item.id ? "is-label-visible" : ""} ${item.kind === "pin" ? "pin-" + (item.pinType ?? "PLAN").toLowerCase() : ""} ${selectedIds.includes(item.id) || selectedId === item.id ? "is-selected" : ""}`}
                     style={{ left: `${item.x * 100}%`, top: `${item.y * 100}%`, transform: `translate(-50%, -50%) rotate(${item.rotation ?? 0}deg) scale(${(item.size??1) / zoom})` }}
                     aria-label={item.kind === "player" ? "Player " + item.label : item.kind === "pin" ? (item.pinType ?? "PLAN") + " marker" : item.label}
