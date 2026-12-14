@@ -224,7 +224,7 @@ export default function StratMeetLiveControls(props: Props) {
   },[session?.id,session?.map_id,isOwner,userId,operationStorageKey,recoveryStorageKey]);
   useEffect(()=>{onRegisterClearBoard(clearSharedBoard);return()=>onRegisterClearBoard(null);},[onRegisterClearBoard,clearSharedBoard]);
   const canEditBoard=!!session&&session.map_id===mapId&&!operationConflict&&(boardEditAllowed||(connection!=="online"&&offlineDraftAllowed));
-  // Keep the realtime channel lifecycle independent from transient permission/connection UI state.
+  // The realtime channel must not be recreated for transient permission-state changes.
   const canEditBoardRef=useRef(canEditBoard);canEditBoardRef.current=canEditBoard;
   const presenterLeaseExpired=!!session&&new Date(session.presenter_lease_expires_at).getTime()<=clockNow;
   useEffect(()=>{
@@ -249,7 +249,7 @@ export default function StratMeetLiveControls(props: Props) {
   },[session?.id,session?.map_id,mapId,isController]);
   useEffect(()=>{const timer=window.setInterval(()=>setClockNow(Date.now()),1000);return()=>window.clearInterval(timer);},[]);
   useEffect(()=>{
-    if(session&&!canEditBoardRef.current){
+    if(session&&!canEditBoard){
       if(commitTimerRef.current)window.clearTimeout(commitTimerRef.current);
       if(queuedSnapshotRef.current){
         try{window.localStorage.setItem(recoveryStorageKey,JSON.stringify({
@@ -260,13 +260,13 @@ export default function StratMeetLiveControls(props: Props) {
         setNotice("Board access is unavailable. Unsent snapshot edits are preserved locally and will not be submitted.");
       }
     }
-  },[session?.id,canEditBoardRef.current,recoveryStorageKey]);
-  useEffect(()=>{onBoardAccessStateChange(!!session,canEditBoardRef.current,!!session&&session.map_id===mapId,session?.id??null);},[session?.id,session?.map_id,mapId,canEditBoardRef.current,onBoardAccessStateChange]);
+  },[session?.id,canEditBoard,recoveryStorageKey]);
+  useEffect(()=>{onBoardAccessStateChange(!!session,canEditBoard,!!session&&session.map_id===mapId,session?.id??null);},[session?.id,session?.map_id,mapId,canEditBoard,onBoardAccessStateChange]);
   useEffect(()=>{onWorkspaceErrorChange(workspaceLoadError);return()=>onWorkspaceErrorChange(null);},[workspaceLoadError,onWorkspaceErrorChange]);
   const canRequestPresenter=!!session && session.map_id===mapId && !isPresenter && !isController && members.some(member=>member.user_id===userId);
   const sendEphemeral=useCallback((draft:StratMeetEphemeralDraft)=>{
     const channel=channelRef.current;
-    if(!session||!canEditBoardRef.current||connection!=="online"||!channel)return;
+    if(!session||!canEditBoard||connection!=="online"||!channel)return;
     const now=Date.now();
     if(draft.event_type==="preview"&&draft.intent!=="settled-camera"&&now-lastPreviewPublishRef.current<(adaptiveRateRef.current?.snapshot().intervalMs??50)){incrementStratMeetCounter("shared_focus_preview_rate_drops");return;}
     if(draft.event_type==="object-preview"&&now-lastObjectPreviewPublishRef.current<(adaptiveRateRef.current?.snapshot().intervalMs??50))return;
@@ -294,7 +294,7 @@ export default function StratMeetLiveControls(props: Props) {
       incrementStratMeetCounter("ephemeral_broadcast_failures");
       adaptiveRateRef.current?.update({sendFailed:true,pendingQueueDepth:pendingOperationsRef.current.length,activePeers:presenceCountRef.current,...getEphemeralNetworkHints()});
     });
-  },[session?.id,canEditBoardRef.current,connection,userId,displayName,members]);
+  },[session?.id,canEditBoard,connection,userId,displayName,members]);
   const sendEphemeralRef=useRef(sendEphemeral);sendEphemeralRef.current=sendEphemeral;
   const cursorCoalescerRef=useRef<ReturnType<typeof createStratMeetEphemeralCoalescer<StratMeetEphemeralDraft>>|null>(null);
   if(!cursorCoalescerRef.current)cursorCoalescerRef.current=createStratMeetEphemeralCoalescer(
@@ -306,9 +306,9 @@ export default function StratMeetLiveControls(props: Props) {
     cursorCoalescerRef.current?.push(draft,adaptiveRateRef.current?.snapshot().intervalMs??50);
   },[]);
   useEffect(()=>{
-    if(session&&canEditBoardRef.current&&connection==="online")return;
+    if(session&&canEditBoard&&connection==="online")return;
     cursorCoalescerRef.current?.cancel();
-  },[session?.id,canEditBoardRef.current,connection]);
+  },[session?.id,canEditBoard,connection]);
   useEffect(()=>()=>cursorCoalescerRef.current?.cancel(),[]);
   useEffect(()=>{
     const connection=(navigator as Navigator & {connection?:EventTarget & {effectiveType?:string;saveData?:boolean;rtt?:number;downlink?:number}}).connection;
@@ -324,7 +324,7 @@ export default function StratMeetLiveControls(props: Props) {
   const uploadBoardAsset=useCallback(async(file:File,signal?:AbortSignal)=>{
     if(!supabase)throw new Error("Supabase is not configured. Shared image upload is unavailable.");
     const client=supabase;
-    if(!session||!canEditBoardRef.current||connection!=="online")throw new Error("Reconnect and confirm Tool Access before uploading a shared image.");
+    if(!session||!canEditBoard||connection!=="online")throw new Error("Reconnect and confirm Tool Access before uploading a shared image.");
     if(signal?.aborted)throw new DOMException("Image upload cancelled.","AbortError");
     const extension=file.type==="image/png"?"png":file.type==="image/jpeg"?"jpg":"webp";
     const path="strat-meet/"+session.id+"/"+userId+"/"+crypto.randomUUID()+"."+extension;
@@ -346,7 +346,7 @@ export default function StratMeetLiveControls(props: Props) {
     if(registryError){await cleanup();throw new Error(registryError.message);}
     if(signal?.aborted){await cleanup();throw new DOMException("Image upload cancelled.","AbortError");}
     return {asset_path:path,signed_url:data.signedUrl,cleanup};
-  },[session?.id,canEditBoardRef.current,connection,userId]);
+  },[session?.id,canEditBoard,connection,userId]);
   useEffect(()=>{onRegisterAssetUploader(uploadBoardAsset);return()=>onRegisterAssetUploader(null);},[uploadBoardAsset,onRegisterAssetUploader]);
 
   useEffect(()=>{onEphemeralEventsChange(ephemeralEvents);},[ephemeralEvents,onEphemeralEventsChange]);
