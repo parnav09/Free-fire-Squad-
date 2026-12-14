@@ -852,6 +852,26 @@ export default function StratMeetLiveControls(props: Props) {
       });
     });
     channelRef.current=channel;
+    // Mobile browsers can suspend a backgrounded WebSocket without promptly
+    // delivering a terminal channel status. Refresh the durable board cursor as
+    // soon as the app becomes visible again; the channel remains the authority
+    // for the green Connected state and will finish its own resubscription.
+    let resumeRefreshInFlight=false;
+    const refreshAfterResume=()=>{
+      if(document.visibilityState!=="visible"||resumeRefreshInFlight||disposed)return;
+      resumeRefreshInFlight=true;
+      void sync().then(async()=>{
+        if(!disposed&&connectionRef.current==="online"){
+          const allowed=await refreshOwnBoardPermission();
+          if(allowed&&boardEditAllowedRef.current&&!operationConflictRef.current)await drain();
+          await refreshControllerToolAccess();
+        }
+      }).catch(error=>{
+        if(!disposed)setNotice(error instanceof Error?error.message:"The meeting is refreshing after app resume.");
+      }).finally(()=>{resumeRefreshInFlight=false;});
+    };
+    document.addEventListener("visibilitychange",refreshAfterResume);
+    window.addEventListener("online",refreshAfterResume);
     const permissionPollTimer=window.setInterval(()=>{
       if(!disposed&&connectionRef.current==="online"){
         void refreshOwnBoardPermission().then(async allowed=>{
@@ -902,7 +922,7 @@ export default function StratMeetLiveControls(props: Props) {
     setHydrated(false);setReadySessionId("");setOperationReady(false);setConnection("reconnecting");
     void sync().then(()=>{if(hasUnparsedPendingRecovery){operationConflictRef.current=true;setOperationConflict(true);setOperationReady(false);setNotice("Some saved pending edits need manual recovery. The original browser data is preserved; automatic replay is paused.");return;}void drain();}).catch(async error=>{if(!disposed){setNotice("Workspace hydration needs attention.");setWorkspaceLoadError(describeWorkspaceFailure(error));setOperationConflict(true);setOperationReady(false);try{const state=await loadStratMeetState(client,sessionId);const generation=Number(state.board_generation)||1;const checkpoint=Number(state.checkpoint_operation_sequence)||0;const target=Number(state.operation_sequence_number)||checkpoint;if(target===checkpoint){suppressAnnotationEffectRef.current=true;onAnnotationsChangeRef.current(Array.isArray(state.snapshot)?state.snapshot:[]);setHydrated(true);setReadySessionId(sessionId);setOperationConflict(false);setNotice("The operation journal is temporarily unavailable. Opened the compatible saved board in read-only mode.");}else{const raw=window.localStorage.getItem(recoveryStorageKey);const saved=raw?JSON.parse(raw):null;if(saved?.generation===generation&&Array.isArray(saved.annotations)){suppressAnnotationEffectRef.current=true;onAnnotationsChangeRef.current(saved.annotations);}}}catch{if(!disposed)setWorkspaceLoadError(describeWorkspaceFailure(error));}}});
     return()=>{
-      disposed=true;window.clearTimeout(hydrationTimeout);if(commitTimerRef.current)window.clearTimeout(commitTimerRef.current);
+      disposed=true;document.removeEventListener("visibilitychange",refreshAfterResume);window.removeEventListener("online",refreshAfterResume);window.clearTimeout(hydrationTimeout);if(commitTimerRef.current)window.clearTimeout(commitTimerRef.current);
       if(operationRetryTimerRef.current)window.clearTimeout(operationRetryTimerRef.current);
       if(operationDebounceTimerRef.current)window.clearTimeout(operationDebounceTimerRef.current);
       window.clearInterval(operationPollTimer);
