@@ -110,6 +110,7 @@ test("joining from the LIVE entry card seeds the already-resolved session into w
  assert.match(component,/initialSession=\{entryActiveMeeting\?\.team_id===teamId\?entryActiveMeeting:null\}/);
  assert.match(controls,/initialSession\?: StratMeetSession \| null/);
  assert.match(controls,/useState<StratMeetSession\|null>\(initialSession\)/);
- assert.match(controls,/const useSeed=firstRefresh&&initialSession\?\.team_id===teamId&&initialSession\.status==="active"/);
- assert.match(controls,/const active=useSeed\?initialSession:await loadActiveStratMeet\(client,teamId\)/);
+ assert.match(controls,/const seedSession=initialSessionRef\.current/);
+ assert.match(controls,/const useSeed=firstRefresh&&seedSession\?\.team_id===teamId&&seedSession\.status==="active"/);
+ assert.match(controls,/const active=useSeed\?seedSession:await loadActiveStratMeet\(client,teamId\)/);
 });
