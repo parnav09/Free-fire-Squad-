@@ -1014,6 +1014,7 @@ try {
 
   // Point-like pins now participate in the shared transform system. Verify
   // both visible handles and real rendered resize/rotation behavior.
+  await desktop.locator('.strat-tool-rail button[title="Select and move"]').click();
   await desktop.getByLabel("Multi-select").uncheck();
   const pinsBeforeTransform=await desktop.locator(".strat-annotation-pin").count();
   await desktop.locator('.strat-tool-rail button[title="Add pin"]').click();
