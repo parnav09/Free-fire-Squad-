@@ -436,7 +436,7 @@ export default function StratMeet({ teamId, userId, members, canEdit, isOwner, a
   const [mapImageReady, setMapImageReady] = useState(false);
   const [mapImageFailed,setMapImageFailed]=useState(false);
   const [mapImageRetryKey,setMapImageRetryKey]=useState(0);
-  const [playerLabelVisibleId, setPlayerLabelVisibleId] = useState<string | null>(null);
+  const [annotationLabelVisibleId, setAnnotationLabelVisibleId] = useState<string | null>(null);
   const [liveMeetingActive, setLiveMeetingActive] = useState(false);
   const [liveWorkspaceError,setLiveWorkspaceError]=useState<string|null>(null);
   const [liveSessionId,setLiveSessionId]=useState<string|null>(null);
@@ -1393,7 +1393,7 @@ export default function StratMeet({ teamId, userId, members, canEdit, isOwner, a
     }
     commitAnnotations((current) => [...current, next]);
     setSelectedId(next.id); setSelectedIds([next.id]);
-    if (next.kind === "player") setPlayerLabelVisibleId(next.id);
+    if (next.kind === "player") setAnnotationLabelVisibleId(next.id);
     // Placement publishes shared map-space intent; the sender's own camera stays put.
     if(liveMeetingActive){const region=focusRegionForAnnotations([next]);if(region)sharedFocusPublisherRef.current?.(region);}
     setStatus("Saved locally · cloud sync queued.");
@@ -1500,7 +1500,7 @@ export default function StratMeet({ teamId, userId, members, canEdit, isOwner, a
   const getCurrentExportLayerInspection=(snapshot?:Annotation[],snapshotPlayerLabelId?:string|null,sourceOverride?:HTMLImageElement|HTMLCanvasElement|null,legendSnapshot?:TacticalLegendItem[],savedLayerSnapshots?:StratMeetExportLayerSnapshotRecord[])=>{
     const source=sourceOverride??imageRef.current;
     const sourceAnnotations=snapshot??annotations;
-    const playerLabelId=snapshotPlayerLabelId===undefined?playerLabelVisibleId:snapshotPlayerLabelId;
+    const playerLabelId=snapshotPlayerLabelId===undefined?annotationLabelVisibleId:snapshotPlayerLabelId;
     const visibleObjects=sourceAnnotations.filter(item=>isStratMeetBoardObject(item)&&item.visible!==false)
       .map(item=>({...item,labelVisible:item.kind!=="player"||playerLabelId===item.id}));
     return inspectStratMeetExportLayers(map?.id,[...createStratMeetBuiltinExportLayerAdapters(map?.id,source,visibleObjects,legendSnapshot??legendItems),...(savedLayerSnapshots?createStratMeetExportSnapshotAdapters(savedLayerSnapshots):[])]);
@@ -1704,7 +1704,7 @@ export default function StratMeet({ teamId, userId, members, canEdit, isOwner, a
     const snapshotStageRect=stageRef.current?.getBoundingClientRect();
     const snapshotPreviewStageWidth=Math.max(1,Number(savedStage?.width??snapshotStageRect?.width??1000));
     const snapshotPreviewStageHeight=Math.max(1,Number(savedStage?.height??snapshotStageRect?.height??1000));
-    const snapshotPlayerLabelVisibleId=resumeJob?(snapshotAnnotations.find(item=>item.labelVisible)?.id??null):playerLabelVisibleId;
+    const snapshotPlayerLabelVisibleId=resumeJob?(snapshotAnnotations.find(item=>item.labelVisible)?.id??null):annotationLabelVisibleId;
     const snapshotSplitRegionIds=resumeJob&&savedSnapshot?.regionOverrides&&typeof savedSnapshot.regionOverrides==="object"
       ?[...((savedSnapshot.regionOverrides as {split?:string[]}).split??[])]:[...exportSplitRegionIds];
     const snapshotMergeGroups=resumeJob&&savedSnapshot?.regionOverrides&&typeof savedSnapshot.regionOverrides==="object"
@@ -2214,10 +2214,10 @@ export default function StratMeet({ teamId, userId, members, canEdit, isOwner, a
   },[exportReadyInfo,exportHandoffBusy]);
 
   useEffect(() => {
-    if (!playerLabelVisibleId) return;
-    const timer = window.setTimeout(() => setPlayerLabelVisibleId(null), 1500);
+    if (!annotationLabelVisibleId) return;
+    const timer = window.setTimeout(() => setAnnotationLabelVisibleId(null), 1500);
     return () => window.clearTimeout(timer);
-  }, [playerLabelVisibleId]);
+  }, [annotationLabelVisibleId]);
 
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent) => {
@@ -2453,6 +2453,7 @@ export default function StratMeet({ teamId, userId, members, canEdit, isOwner, a
       </header>
       <StratMeetLiveControls
         teamId={teamId}
+        initialSession={entryActiveMeeting?.team_id===teamId?entryActiveMeeting:null}
         userId={userId}
         displayName={members.find((member) => member.user_id === userId)?.display_name ?? "Team member"}
         isOwner={isOwner}
@@ -2487,9 +2488,9 @@ export default function StratMeet({ teamId, userId, members, canEdit, isOwner, a
           <button type="button" className={tool === "player" ? "active" : ""} onClick={() => setTool("player")} title="Assign player"><StratToolIcon tool="player" /><small>Player</small></button>
           <button type="button" className={tool === "route" ? "active" : ""} onClick={() => { clearRouteDraftPreview();setRouteDraft([]);setTool("route"); }} title="Draw route"><StratToolIcon tool="route" /><small>Route</small></button>
           <button type="button" className={tool === "draw" ? "active" : ""} onClick={() => setTool("draw")} title="Pen"><StratToolIcon tool="draw" /><small>Pen</small></button>
-          <button type="button" className={moreToolsOpen ? "active" : ""} aria-expanded={moreToolsOpen} onClick={() => setMoreToolsOpen((open)=>!open)} title="More tools"><StratMoreGlyph /><small>More</small></button>
+          <button type="button" className={moreToolsOpen ? "active" : ""} aria-expanded={moreToolsOpen} aria-controls="strat-desktop-more-panel" onClick={() => setMoreToolsOpen((open)=>!open)} title="More tools"><StratMoreGlyph /><small>More</small></button>
         </aside>
-        {moreToolsOpen && <div className="strat-desktop-more-panel" aria-label="More tactical tools">
+        {moreToolsOpen && <div id="strat-desktop-more-panel" className="strat-desktop-more-panel is-open" style={{display:"grid"}} aria-label="More tactical tools" onPointerDown={(event)=>event.stopPropagation()}>
           <strong className="strat-more-panel-heading">More tools</strong>
           {(["pan","text","shape","zone","highlighter","brush","arrow","marker","image","eraser"] as Tool[]).map((item)=><button type="button" key={item} className={tool===item?"active":""} onClick={()=>{if(item==="arrow") {clearRouteDraftPreview();setRouteDraft([]);}setTool(item);setMoreToolsOpen(false);if(item==="shape"||item==="zone")setShapeDraft([]);}}><StratToolIcon tool={item} /><small>{item==="pan"?"Pan map":item==="text"?"Text label":item==="zone"?"Tactical zone":item==="highlighter"?"Highlight":item==="brush"?"Brush":item==="arrow"?"Arrow":item==="marker"?"Marker":item==="image"?"Image":item==="eraser"?"Eraser":"Shape"}</small></button>)}
         </div>}
@@ -2990,21 +2991,21 @@ export default function StratMeet({ teamId, userId, members, canEdit, isOwner, a
                     type="button"
                     key={item.id}
                     data-strat-annotation-id={item.id}
-                    className={`strat-annotation strat-annotation-${item.kind} ${item.kind === "pin" ? "pin-" + (item.pinType ?? "PLAN").toLowerCase() : ""} ${selectedIds.includes(item.id) || selectedId === item.id ? "is-selected" : ""}`}
+                    className={`strat-annotation strat-annotation-${item.kind} ${["player","pin","marker"].includes(item.kind) ? "strat-annotation-collapsible-label" : ""} ${annotationLabelVisibleId===item.id ? "is-label-visible" : ""} ${item.kind === "pin" ? "pin-" + (item.pinType ?? "PLAN").toLowerCase() : ""} ${selectedIds.includes(item.id) || selectedId === item.id ? "is-selected" : ""}`}
                     style={{ left: `${item.x * 100}%`, top: `${item.y * 100}%`, transform: `translate(-50%, -50%) rotate(${item.rotation ?? 0}deg) scale(${(item.size??1) / zoom})` }}
                     aria-label={item.kind === "player" ? "Player " + item.label : item.kind === "pin" ? (item.pinType ?? "PLAN") + " marker" : item.label}
                     title={item.kind === "player" ? item.label : item.kind === "pin" ? (item.pinType ?? "PLAN") + " marker" : item.label}
                     onPointerDown={(event) => {
                       if (event.pointerType === "mouse" && (event.button !== 0 || spacePanRef.current)) return;
                       event.stopPropagation();
+                      if (["player","pin","marker"].includes(item.kind)) setAnnotationLabelVisibleId(item.id);
                       if (tool !== "select") return;
                       if (canEditCanvas&&!item.locked)event.currentTarget.setPointerCapture(event.pointerId);
-                      if (item.kind === "player") setPlayerLabelVisibleId(item.id);
                       beginAnnotationDrag(item.id,event);
                     }}
-                    onClick={(event) => { if(event.detail===0){setSelectedId(item.id);setSelectedIds([item.id]);if (item.kind === "player") setPlayerLabelVisibleId(item.id);} }}
+                    onClick={(event) => { if(["player","pin","marker"].includes(item.kind))setAnnotationLabelVisibleId(item.id);if(event.detail===0){setSelectedId(item.id);setSelectedIds([item.id]);} }}
                   >
-                    {item.kind === "image" ? <img className="strat-image-marker" src={item.imageData??(item.asset_path?imageAssetUrls[item.asset_path]??"": "")} alt={item.imageAlt ?? item.label} draggable={false} style={{width:112*(item.imageWidth??1),height:112*(item.imageHeight??1),maxWidth:"min(90vw,280px)",maxHeight:"min(90vw,280px)",objectFit:(item.cropZoom??1)>1?"cover":"contain",objectPosition:(clamp(item.cropX??.5,0,1)*100)+"% "+(clamp(item.cropY??.5,0,1)*100)+"%",transform:"scaleX("+(item.flipX?-1:1)+") scaleY("+(item.flipY?-1:1)+") scale("+(item.cropZoom??1)+")"}}/> : item.kind==="marker"&&item.assetCategory==="character"&&item.assetUrl ? <span className={`strat-character-marker-art strat-character-marker-art--${item.assetCropMode??"center-top"}`} role="img" aria-label={item.label+" face portrait"} style={{backgroundImage:`url("${item.assetUrl}")`}}/> : item.kind === "text" ? <span className={`strat-text-marker strat-text-${item.variant??"plain"}`} style={{ fontSize: `${item.fontSize ?? 14}px`, color:item.color??"#f4fbff", background:item.variant==="plain"||item.variant==="heading"?"transparent":item.fill??"rgba(7,16,28,.88)" }}>{item.label}</span> : item.kind === "player" ? (() => { const member = members.find((candidate) => candidate.user_id === item.playerId); const playerTag = member?.player_number ? `P${member.player_number}` : item.label.slice(0, 1).toUpperCase(); return <><i className="strat-player-token">{playerTag}</i>{playerLabelVisibleId === item.id && <span className="strat-player-name" title={item.label}>{item.label}</span>}</>; })() : <>{item.kind==="marker"?<TacticalMarkerGlyph type={item.variant??"checkpoint"}/>:<i className={`strat-pin-symbol pin-symbol-${(item.pinType??"PLAN").toLowerCase()}`} aria-hidden="true">{item.pinType==="HOLD"?"⬟":item.pinType==="DANGER"?"⚠":"⚑"}</i>}<span className="strat-pin-caption">{item.kind==="marker"?item.label:item.pinType==="HOLD"?"Hold":item.pinType==="DANGER"?"Danger":"Plan"}</span></>}
+                    {item.kind === "image" ? <img className="strat-image-marker" src={item.imageData??(item.asset_path?imageAssetUrls[item.asset_path]??"": "")} alt={item.imageAlt ?? item.label} draggable={false} style={{width:112*(item.imageWidth??1),height:112*(item.imageHeight??1),maxWidth:"min(90vw,280px)",maxHeight:"min(90vw,280px)",objectFit:(item.cropZoom??1)>1?"cover":"contain",objectPosition:(clamp(item.cropX??.5,0,1)*100)+"% "+(clamp(item.cropY??.5,0,1)*100)+"%",transform:"scaleX("+(item.flipX?-1:1)+") scaleY("+(item.flipY?-1:1)+") scale("+(item.cropZoom??1)+")"}}/> : item.kind==="marker"&&item.assetCategory==="character"&&item.assetUrl ? <span className={`strat-character-marker-art strat-character-marker-art--${item.assetCropMode??"center-top"}`} role="img" aria-label={item.label+" face portrait"} style={{backgroundImage:`url("${item.assetUrl}")`}}/> : item.kind === "text" ? <span className={`strat-text-marker strat-text-${item.variant??"plain"}`} style={{ fontSize: `${item.fontSize ?? 14}px`, color:item.color??"#f4fbff", background:item.variant==="plain"||item.variant==="heading"?"transparent":item.fill??"rgba(7,16,28,.88)" }}>{item.label}</span> : item.kind === "player" ? (() => { const member = members.find((candidate) => candidate.user_id === item.playerId); const playerTag = member?.player_number ? `P${member.player_number}` : item.label.slice(0, 1).toUpperCase(); return <><i className="strat-player-token">{playerTag}</i>{annotationLabelVisibleId === item.id && <span className="strat-player-name" title={item.label}>{item.label}</span>}</>; })() : <>{item.kind==="marker"?<TacticalMarkerGlyph type={item.variant??"checkpoint"}/>:<i className={`strat-pin-symbol pin-symbol-${(item.pinType??"PLAN").toLowerCase()}`} aria-hidden="true">{item.pinType==="HOLD"?"⬟":item.pinType==="DANGER"?"⚠":"⚑"}</i>}{annotationLabelVisibleId===item.id&&<span className="strat-pin-caption">{item.kind==="marker"?item.label:item.pinType==="HOLD"?"Hold":item.pinType==="DANGER"?"Danger":"Plan"}</span>}</>}
                   </button>
                 ))}
                 {ephemeralEvents.filter(event=>event.event_type==="cursor"||event.event_type==="focus").map(event=>{
