@@ -50,4 +50,4 @@ assert.match(insightsStyles, /\.pwi-kpis\{display:grid;grid-template-columns:rep
 assert.match(backupMigration, /player_drill_assignments/,
   "Legacy assignment history must remain included in team backup/restore for data preservation");
 
-console.log("Legacy Assignments removal and mobile More navigation checks passed.");
+console.log("Legacy Assignments removal, mobile More exclusions and desktop workspace navigation checks passed.");
