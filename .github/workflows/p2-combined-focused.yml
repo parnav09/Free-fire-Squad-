@@ -15,6 +15,7 @@ concurrency:
 
 jobs:
   p2-combined:
+    if: github.event_name != 'pull_request' || github.head_ref == 'feat/p2-combined-release-mainline'
     name: P2 dashboard + team models + P1 regression
     runs-on: ubuntu-24.04
     timeout-minutes: 15
