@@ -220,7 +220,6 @@ export default function App() {
   const [selectedRosterMember,setSelectedRosterMember]=useState<{id:string;display_name:string;player_number:number|null;assigned_role:string|null;membership_role:string;user_id:string}|null>(null);
   const [characterLoadoutDraft,setCharacterLoadoutDraft]=useState<{active:string;passives:string[];notes:string}>({active:"",passives:["","",""],notes:""});
   const [characterLoadoutBusy,setCharacterLoadoutBusy]=useState(false);
-  const characterSelectOptions=(characterCatalogue as Array<{id:string;name:string;skill:string;type:string}>).map(character=><option key={character.id} value={character.id}>{character.name} · {character.skill} ({character.type})</option>);
 
   const [characterLoadoutMessage,setCharacterLoadoutMessage]=useState("");
   const [playerOverviewPicker,setPlayerOverviewPicker]=useState<number|null>(null);
