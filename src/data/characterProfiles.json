@@ -2706,46 +2706,46 @@
     "skill": "Crimson Crush",
     "type": "Active",
     "badge": "Official-source profile",
-    "status": "OB55 values reconciled · 15 Nov 2026",
-    "lastChanged": "OB46 (4 Sep 2024)",
-    "introEn": "Active defensive skill that consumes Crimson Energy to grant temporary protection and drain nearby enemies' HP.",
-    "introHi": "Orion ki Active Defensive Skill Crimson Energy kharch karke temporary Protection deti hai aur aas-paas ke Enemy ki HP absorb karti hai.",
+    "status": "OB56 values reconciled · 15 Dec 2026",
+    "lastChanged": "OB56 (8 Dec 2026)",
+    "introEn": "Active skill that grants short invulnerability and drains HP from nearby enemies, using Crimson Energy instead of EP.",
+    "introHi": "Active skill that grants short invulnerability and drains HP from nearby enemies, using Crimson Energy instead of EP.",
     "currentEn": [
-      "Replaces EP with 300 Crimson Energy. Consumes 200 energy to activate protection for 3s; Orion cannot take damage or attack and absorbs 10 HP (ignoring enemy Shield Points) from enemies within 5m. Movement speed is reduced by 10%. Cooldown: 3s."
+      "Replaces EP with 300 Crimson Energy. Consuming 200 Crimson Energy activates protection for 3 seconds: Orion cannot take damage or attack enemies, absorbs 10 HP (ignoring enemy Shield Points) from enemies within 5m, and moves 15% slower."
     ],
     "currentHi": [
-      "EP ki jagaha 300 Crimson Energy milti hai. Protection activate karne ke liye 200 Energy kharcha hoti hai aur yaha 3s tak rehti hai; is dauraana Orion ko Damage nahi lagataa aur vaha Attack nahi kara sakataa. 5m ke andar maujood Enemy se 10 HP absorb hoti hai (Enemy ke Shield Points ko ignore karake). Movement Speed 10% kam ho jaati hai. Cooldown: 3s."
+      "Replaces EP with 300 Crimson Energy. Consuming 200 Crimson Energy activates protection for 3 seconds: Orion cannot take damage or attack enemies, absorbs 10 HP (ignoring enemy Shield Points) from enemies within 5m, and moves 15% slower."
     ],
     "rows": [
       {
-        "en": "Crimson Energy",
-        "hi": "Crimson Energy",
-        "value": "300"
+        "en": "Energy",
+        "hi": "Energy",
+        "value": "Replaces EP with 300 Crimson Energy"
       },
       {
         "en": "Activation cost",
-        "hi": "Activation Cost",
-        "value": "200 energy"
+        "hi": "Activation cost",
+        "value": "200 Crimson Energy"
       },
       {
-        "en": "Protection duration",
-        "hi": "Protection Duration",
+        "en": "Protection",
+        "hi": "Protection",
+        "value": "Cannot take damage or attack enemies"
+      },
+      {
+        "en": "HP absorbed",
+        "hi": "HP absorbed",
+        "value": "10 HP from enemies within 5m, ignoring enemy Shield Points"
+      },
+      {
+        "en": "Duration",
+        "hi": "Duration",
         "value": "3 seconds"
       },
       {
-        "en": "HP absorption",
-        "hi": "HP Absorption",
-        "value": "10 HP"
-      },
-      {
-        "en": "Absorption radius",
-        "hi": "Absorption Radius",
-        "value": "5m"
-      },
-      {
-        "en": "Movement speed penalty",
-        "hi": "Movement Speed Penalty",
-        "value": "-10%"
+        "en": "Movement-speed reduction",
+        "hi": "Movement-speed reduction",
+        "value": "15%"
       },
       {
         "en": "Cooldown",
@@ -2754,28 +2754,39 @@
       }
     ],
     "notesEn": [
-      "Protection prevents damage and attacking while active. HP absorption ignores enemy Shield Points."
+      "Garena repositioned Orion as a more defensive character by slowing him while the skill is active (OB43). The OB56 nerf raises the slowdown to 15% so opponents in Clash Squad have more time to react."
     ],
     "notesHi": [
-      "Protection active rehne par Damage nahi lagataa aur Attack nahi kara sakate. HP Absorption Enemy ke Shield Points ko ignore karti hai."
+      "Garena repositioned Orion as a more defensive character by slowing him while the skill is active (OB43). The OB56 nerf raises the slowdown to 15% so opponents in Clash Squad have more time to react."
     ],
     "historyEn": [
-      "OB46 (4 Sep 2024): Movement-speed penalty reduced 20% → 10%."
+      "OB39 (Mar 2023): Introduced: 150 Crimson Energy to activate, absorbs 15 HP from enemies within 5m, 3 seconds, cooldown 3 seconds.",
+      "OB43 (24 Jan 2024): Reworked toward defense: activation cost 150 to 200 Crimson Energy, absorbed HP now 10 and ignores enemy Shield Points, movement speed reduced while active.",
+      "OB56 (8 Dec 2026): Movement-speed reduction during the skill increased to 15%."
     ],
     "historyHi": [
-      "OB46 (4 Sep 2024): Movement Speed Penalty 20% se ghata kar 10% ki gai."
+      "OB39 (Mar 2023): Introduced: 150 Crimson Energy to activate, absorbs 15 HP from enemies within 5m, 3 seconds, cooldown 3 seconds.",
+      "OB43 (24 Jan 2024): Reworked toward defense: activation cost 150 to 200 Crimson Energy, absorbed HP now 10 and ignores enemy Shield Points, movement speed reduced while active.",
+      "OB56 (8 Dec 2026): Movement-speed reduction during the skill increased to 15%."
     ],
     "source": [
       {
-        "label": "Garena – OB46 Patch Notes",
-        "url": "https://ff.garena.com/en-pk/article/1391/"
+        "label": "OB56",
+        "url": "https://ff.garena.com/id/article/1756/"
       },
       {
-        "label": "Garena – Orion character page",
-        "url": "https://ff.garena.com/en/chars/"
+        "label": "OB43",
+        "url": "https://ff.garena.com/en/article/1306/"
+      },
+      {
+        "label": "Orion character page",
+        "url": "https://ff.garena.com/en/chars/682"
       }
     ],
-    "artworkMode": "shared-current"
+    "artworkMode": "shared-current",
+    "subtitle": "OB56 values reconciled · 15 Dec 2026",
+    "subtitleHi": "OB56 values reconciled · 15 Dec 2026",
+    "abilityDisplayOnce": true
   },
   {
     "id": "santino",
@@ -5509,80 +5520,92 @@
   },
   {
     "id": "steffie",
-    "name": "STEFFIE",
+    "name": "Steffie",
     "image": "https://freefiremobile-a.akamaihd.net/common/web_event/official2.ff.garena.all/img/20228/809499ee33234f1c72c6a3ab120e85dd.png",
     "skill": "Painted Refuge",
     "type": "Active",
     "badge": "Official-source profile",
-    "lastChanged": "OB33 (23 Mar 2022)",
-    "introEn": "Active that creates a protective graffiti area that blocks throwables, reduces bullet damage, and restores armor.",
-    "introHi": "STEFFIE ki Active Skill ek Protective Graffiti Area banati hai, jo Throwables ko block karta hai, Bullet Damage kam karta hai aur Armor wapas deta karta hai.",
+    "lastChanged": "OB56 (8 Dec 2026)",
+    "introEn": "Active skill that places two protection zones that block throwable damage and restore armor and Shield Points for teammates.",
+    "introHi": "Active skill that places two protection zones that block throwable damage and restore armor and Shield Points for teammates.",
     "currentEn": [
-      "Creates a 4m area that completely blocks incoming throwables. Allies inside the area restore 10% armor durability every second, and ammunition damage taken from enemies is reduced by 20%. The effects do not stack."
+      "Steffie stores up to 2 charges and can place a second zone while the first is active. Each zone lasts 15 seconds and works separately. On activation Steffie gains 40 temporary Shield Points. Teammates inside a zone recover 10% armor durability per second. If the temporary Shield Points of Steffie or a teammate inside a zone are below 20, that player recovers 10 Shield Points per second up to 20. Recovery stops when the player leaves the zone. Zones block damage from throwables."
     ],
     "currentHi": [
-      "4m ka Area banati hai, jo aane wale Throwables ko poori tarah block karta hai. Area ke andar allies har second 10% Armor majbooti recover karte hain aur Enemy ki ammunition se milne wala Damage 20% kam ho jata hai. ye Effects stack nahi hote."
+      "Steffie stores up to 2 charges and can place a second zone while the first is active. Each zone lasts 15 seconds and works separately. On activation Steffie gains 40 temporary Shield Points. Teammates inside a zone recover 10% armor durability per second. If the temporary Shield Points of Steffie or a teammate inside a zone are below 20, that player recovers 10 Shield Points per second up to 20. Recovery stops when the player leaves the zone. Zones block damage from throwables."
     ],
     "rows": [
       {
-        "en": "Area radius",
-        "hi": "Area Radius",
-        "value": "4m"
+        "en": "Charges",
+        "hi": "Charges",
+        "value": "2"
       },
       {
-        "en": "Throwable block",
-        "hi": "Throwable Block",
-        "value": "Complete block"
+        "en": "Active zones",
+        "hi": "Active zones",
+        "value": "Up to 2 at once"
       },
       {
-        "en": "Bullet damage reduction",
-        "hi": "Bullet Damage Reduction",
-        "value": "20%"
+        "en": "Zone duration",
+        "hi": "Zone duration",
+        "value": "15 seconds each"
       },
       {
-        "en": "Armor durability restoration",
-        "hi": "Armor Durability Recovery",
+        "en": "Steffie's temporary Shield Points on activation",
+        "hi": "Steffie's temporary Shield Points on activation",
+        "value": "40"
+      },
+      {
+        "en": "Armor durability recovery for teammates in a zone",
+        "hi": "Armor durability recovery for teammates in a zone",
         "value": "10% per second"
       },
       {
-        "en": "Duration",
-        "hi": "Duration",
-        "value": "15 seconds"
+        "en": "Low shield recovery",
+        "hi": "Low shield recovery",
+        "value": "10 Shield Points per second up to 20 temporary Shield Points"
       },
       {
-        "en": "Cooldown",
-        "hi": "Cooldown",
-        "value": "60 seconds"
+        "en": "Throwable damage",
+        "hi": "Throwable damage",
+        "value": "Blocked inside the zone"
+      },
+      {
+        "en": "Overlapping zones",
+        "hi": "Overlapping zones",
+        "value": "Effect applies once"
       }
     ],
     "notesEn": [
-      "The throwable block acts as a physical barrier in the engine, preventing grenade entry."
+      "Each zone looks blue to teammates and red-orange to enemies. Garena does not publish the zone size and the cooldown in the OB56 notes."
     ],
     "notesHi": [
-      "Throwable Block game engine mein physical barrier ki tarah kaama karta hai aur Grenade ko andar aane se rokta hai."
+      "Each zone looks blue to teammates and red-orange to enemies. Garena does not publish the zone size and the cooldown in the OB56 notes."
     ],
     "historyEn": [
-      "OB20 (Feb 2020): Introduced.",
-      "OB33 (23 Mar 2022): Skill reworked; throwable block and armor restoration added; cooldown set to 60s."
+      "Before OB33: Painted Refuge was a graffiti that reduced explosive damage by 15-25% and bullet damage by 5% for 5-10 seconds, cooldown 45 seconds.",
+      "OB33 (23 Mar 2022): Reworked: inside her zone, damage from explosives is nullified and armor durability is restored; cooldown 115-90 seconds by level.",
+      "OB56 (8 Dec 2026): Reworked: 2 charges, two 15-second zones, 40 temporary Shield Points on activation, armor and Shield Points recovery for teammates inside."
     ],
     "historyHi": [
-      "OB20 (Feb 2020): Introduce kiya gayaa.",
-      "OB33 (23 Mar 2022): Skill rework hui; Throwable Block aur Armor Recovery jode gae; Cooldown 60s kiya gayaa."
+      "Before OB33: Painted Refuge was a graffiti that reduced explosive damage by 15-25% and bullet damage by 5% for 5-10 seconds, cooldown 45 seconds.",
+      "OB33 (23 Mar 2022): Reworked: inside her zone, damage from explosives is nullified and armor durability is restored; cooldown 115-90 seconds by level.",
+      "OB56 (8 Dec 2026): Reworked: 2 charges, two 15-second zones, 40 temporary Shield Points on activation, armor and Shield Points recovery for teammates inside."
     ],
     "source": [
       {
-        "label": "OB33",
-        "url": "https://ff.garena.com/en/article/735/"
+        "label": "OB56",
+        "url": "https://ff.garena.com/id/article/1756/"
       },
       {
-        "label": "Official Garena full-body artwork",
-        "url": "https://ff.garena.com/en/chars/150"
+        "label": "OB33",
+        "url": "https://ff.garena.com/en/article/674/"
       }
     ],
     "abilityDisplayOnce": true,
-    "subtitle": "OB55 values reconciled · 16 Nov 2026",
-    "subtitleHi": "OB55 Values ka milaana · 16 Nov 2026",
-    "status": "OB55 values reconciled · 16 Nov 2026",
+    "subtitle": "OB56 values reconciled · 15 Dec 2026",
+    "subtitleHi": "OB56 values reconciled · 15 Dec 2026",
+    "status": "OB56 values reconciled · 15 Dec 2026",
     "artworkMode": "official-fullbody"
   },
   {
