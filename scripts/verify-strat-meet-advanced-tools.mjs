@@ -745,7 +745,7 @@ test("image objects support private asset replacement, crop framing, flips and r
 
 test("selecting and dragging one grouped object selects and moves the full group",async()=>{
  const ui=await read("../src/components/StratMeet.tsx");
- assert.match(ui,/const groupIds=clicked\?\.groupId\?annotations\.filter\(item=>item\.groupId===clicked\.groupId\)/);
+ assert.match(ui,/const clicked=annotations\.find\(item=>item\.id===id\);\s*if\(!clicked\)return;[\s\S]*?const groupIds=clicked\.groupId\?annotations\.filter\(item=>item\.groupId===clicked\.groupId\)/);
  assert.match(ui,/const startItems = annotations\.filter\(\(item\)=>ids\.includes\(item\.id\)&&!item\.locked\)/);
  assert.match(ui,/commitAnnotations\(\(items\)=>items\.map\(\(item\)=>selectedIds\.includes\(item\.id\)&&!item\.locked/);
 });
