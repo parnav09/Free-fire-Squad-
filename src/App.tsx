@@ -220,10 +220,13 @@ export default function App() {
   const [selectedRosterMember,setSelectedRosterMember]=useState<{id:string;display_name:string;player_number:number|null;assigned_role:string|null;membership_role:string;user_id:string}|null>(null);
   const [characterLoadoutDraft,setCharacterLoadoutDraft]=useState<{active:string;passives:string[];notes:string}>({active:"",passives:["","",""],notes:""});
   const [characterLoadoutBusy,setCharacterLoadoutBusy]=useState(false);
-  const characterSelectOptions=(characterCatalogue as Array<{id:string;name:string;skill:string;type:string}>).map(character=><option key={character.id} value={character.id}>{character.name} · {character.skill} ({character.type})</option>);
+  const characterLoadoutCatalogue=characterCatalogue as Array<{id:string;name:string;skill:string;type:string}>;
 
   const [characterLoadoutMessage,setCharacterLoadoutMessage]=useState("");
-  const [playerOverviewPicker,setPlayerOverviewPicker]=useState<number|null>(null);\n  const [playerOverviewPickerQuery,setPlayerOverviewPickerQuery]=useState("");\n  const [playerOverviewPickerFilter,setPlayerOverviewPickerFilter]=useState<"all"|"active"|"passive">("all");\n  const [playerOverviewPendingCharacter,setPlayerOverviewPendingCharacter]=useState<string|null>(null);
+  const [playerOverviewPicker,setPlayerOverviewPicker]=useState<number|null>(null);
+  const [playerOverviewPickerQuery,setPlayerOverviewPickerQuery]=useState("");
+  const [playerOverviewPickerFilter,setPlayerOverviewPickerFilter]=useState<"all"|"active"|"passive">("all");
+  const [playerOverviewPendingCharacter,setPlayerOverviewPendingCharacter]=useState<string|null>(null);
   const [playerOverviewProfile,setPlayerOverviewProfile]=useState<string|null>(null);
   const [playerOverviewUpcoming,setPlayerOverviewUpcoming]=useState<"pet"|"loadout"|null>(null);
 
@@ -249,6 +252,7 @@ export default function App() {
     if(!characterLoadoutDraft.active){setCharacterLoadoutMessage("Select an active character first.");return;}
     if(passives.length!==3){setCharacterLoadoutMessage("Select all three passive character slots.");return;}
     if(new Set([characterLoadoutDraft.active,...passives]).size!==4){setCharacterLoadoutMessage("A character cannot be used in more than one slot.");return;}
+    if([characterLoadoutDraft.active,...passives].some(id=>!characterLoadoutCatalogue.some(character=>character.id===id))){setCharacterLoadoutMessage("One or more selected characters are unavailable.");return;}
     setCharacterLoadoutBusy(true);setCharacterLoadoutMessage("");
     try{
       const {error}=await supabase.from("player_character_loadouts").upsert({
