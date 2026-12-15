@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import "./CharactersDatabase.css";
 import "./PetDatabase.css";
 import { petProfiles } from "../data/petProfiles";
@@ -9,40 +9,62 @@ type PetEntry = {
   name: string;
   aliases: string[];
   status: "verified" | "pending";
+  imageUrl: string | null;
   officialUrl?: string;
   profile?: (typeof petProfiles)[string];
 };
 
 const pets = ([
-  { id: "agumon", name: "Agumon", aliases: ["agumon pet", "digimon"], status: "verified" },
-  { id: "kitty", name: "Kitty", aliases: ["kity", "kitti", "kitty pet"], status: "verified", officialUrl: "https://ff.garena.com/en/pets/262" },
-  { id: "mechanical-pup", name: "Mechanical Pup", aliases: ["mechanical puppy", "mech pup", "robot pup", "mechanical"], status: "verified" },
-  { id: "night-panther", name: "Night Panther", aliases: ["night panther pet", "panther", "nite panther"], status: "verified" },
-  { id: "detective-panda", name: "Detective Panda", aliases: ["panda", "detective panda pet", "detectiv panda"], status: "verified" },
-  { id: "shiba", name: "Shiba", aliases: ["shiba inu", "sheba"], status: "verified" },
-  { id: "spirit-fox", name: "Spirit Fox", aliases: ["spiritfox", "spirit fox pet"], status: "verified" },
-  { id: "robo", name: "Robo", aliases: ["robot", "robo pet"], status: "verified" },
-  { id: "poring", name: "Poring", aliases: ["poring pet"], status: "verified" },
-  { id: "ottero", name: "Ottero", aliases: ["otter", "otero", "ottero pet"], status: "verified" },
-  { id: "falco", name: "Falco", aliases: ["falcon", "falco pet"], status: "verified" },
-  { id: "mr-waggor", name: "Mr. Waggor", aliases: ["mr waggor", "mister waggor", "waggor", "mrwagor"], status: "verified" },
-  { id: "rockie", name: "Rockie", aliases: ["rocky", "rockie pet"], status: "verified" },
-  { id: "beaston", name: "Beaston", aliases: ["beast on", "beaston pet"], status: "verified" },
-  { id: "dreki", name: "Dreki", aliases: ["draki", "dreky", "dreki pet"], status: "verified" },
-  { id: "moony", name: "Moony", aliases: ["moonny", "moony pet"], status: "verified" },
-  { id: "dr-beanie", name: "Dr. Beanie", aliases: ["dr beanie", "doctor beanie", "beanie", "drbeanie"], status: "verified" },
-  { id: "sensei-tig", name: "Sensei Tig", aliases: ["sensei tiger", "tig", "sensei tig pet"], status: "verified" },
-  { id: "agent-hop", name: "Agent Hop", aliases: ["agenthop", "hop", "agent hope"], status: "verified" },
-  { id: "yeti", name: "Yeti", aliases: ["yetti", "yeti pet"], status: "verified" },
-  { id: "flash", name: "Flash", aliases: ["flash pet"], status: "verified" },
-  { id: "zasil", name: "Zasil", aliases: ["zazil", "zasil pet"], status: "verified" },
-  { id: "finn", name: "Finn", aliases: ["fin", "finn pet"], status: "verified" },
-  { id: "hoot", name: "Hoot", aliases: ["hoot pet", "owl"], status: "verified" },
-  { id: "fang", name: "Fang", aliases: ["fang pet"], status: "verified" },
-  { id: "arvon", name: "Arvon", aliases: ["avron", "arwan", "arvon pet"], status: "verified" },
-  { id: "kactus", name: "Kactus", aliases: ["cactus", "kaktus", "kactus pet"], status: "verified" },
-  { id: "pug", name: "Pug", aliases: ["pug pet"], status: "verified" },
+  { id: "agumon", name: "Agumon", aliases: ["agumon pet", "digimon"], status: "verified", imageUrl: null },
+  { id: "kitty", name: "Kitty", aliases: ["kity", "kitti", "kitty pet"], status: "verified", imageUrl: "https://dl.dir.freefiremobile.com/common/web_event/official2.ff.garena.all/20253/472e5dcfa53a985e3de1b6029ffbc183.png", officialUrl: "https://ff.garena.com/en/pets/262" },
+  { id: "mechanical-pup", name: "Mechanical Pup", aliases: ["mechanical puppy", "mech pup", "robot pup", "mechanical"], status: "verified", imageUrl: "https://cdn.wildflamestudio.com/common/web_event/official2.ff.garena.all/20229/8aa46eeed19993155610a6d10249e15a.png" },
+  { id: "night-panther", name: "Night Panther", aliases: ["night panther pet", "panther", "nite panther"], status: "verified", imageUrl: "https://cdn.wildflamestudio.com/common/web_event/official2.ff.garena.all/img/20228/3b94b7da654c4adf0ff8e08123f25ac0.png" },
+  { id: "detective-panda", name: "Detective Panda", aliases: ["panda", "detective panda pet", "detectiv panda"], status: "verified", imageUrl: "https://cdn.wildflamestudio.com/common/web_event/official2.ff.garena.all/img/20228/95ef5f2c4e0a853d0cacd397398024b5.png" },
+  { id: "shiba", name: "Shiba", aliases: ["shiba inu", "sheba"], status: "verified", imageUrl: "https://cdn.wildflamestudio.com/common/web_event/official2.ff.garena.all/img/20228/626e3e26675819c5ac979d1bff9e57b4.png" },
+  { id: "spirit-fox", name: "Spirit Fox", aliases: ["spiritfox", "spirit fox pet"], status: "verified", imageUrl: "https://cdn.wildflamestudio.com/common/web_event/official2.ff.garena.all/img/20228/27c242b7551d9878ab3976c60762f8e9.png" },
+  { id: "robo", name: "Robo", aliases: ["robot", "robo pet"], status: "verified", imageUrl: "https://cdn.wildflamestudio.com/common/web_event/official2.ff.garena.all/img/20228/2d63e2dc237f54e2b8c4e2d3a74aefd3.png" },
+  { id: "poring", name: "Poring", aliases: ["poring pet"], status: "verified", imageUrl: "https://freefirehub.com/pets/poring.png" },
+  { id: "ottero", name: "Ottero", aliases: ["otter", "otero", "ottero pet"], status: "verified", imageUrl: "https://cdn.wildflamestudio.com/common/web_event/official2.ff.garena.all/img/20228/34f881e51d5ae693959943639bb49e61.png" },
+  { id: "falco", name: "Falco", aliases: ["falcon", "falco pet"], status: "verified", imageUrl: "https://cdn.wildflamestudio.com/common/web_event/official2.ff.garena.all/img/20228/de1a69971e8bd1969d0efd7023783d36.png" },
+  { id: "mr-waggor", name: "Mr. Waggor", aliases: ["mr waggor", "mister waggor", "waggor", "mrwagor"], status: "verified", imageUrl: "https://cdn.wildflamestudio.com/common/web_event/official2.ff.garena.all/img/20228/460a8ef07ca71bc03d09c19bc435c2c1.png" },
+  { id: "rockie", name: "Rockie", aliases: ["rocky", "rockie pet"], status: "verified", imageUrl: "https://cdn.wildflamestudio.com/common/web_event/official2.ff.garena.all/img/20228/323b38548c505e6dc71025b107be3362.png" },
+  { id: "beaston", name: "Beaston", aliases: ["beast on", "beaston pet"], status: "verified", imageUrl: "https://cdn.wildflamestudio.com/common/web_event/official2.ff.garena.all/img/20228/9fade4ce8b5d1d178e59b345224f105b.png" },
+  { id: "dreki", name: "Dreki", aliases: ["draki", "dreky", "dreki pet"], status: "verified", imageUrl: "https://cdn.wildflamestudio.com/common/web_event/official2.ff.garena.all/img/20228/ecae892eb8e9cee3985cbcb12b6b4126.png" },
+  { id: "moony", name: "Moony", aliases: ["moonny", "moony pet"], status: "verified", imageUrl: "https://cdn.wildflamestudio.com/common/web_event/official2.ff.garena.all/img/20228/f8015e5f433bf04f3d7dbd52895363aa.png" },
+  { id: "dr-beanie", name: "Dr. Beanie", aliases: ["dr beanie", "doctor beanie", "beanie", "drbeanie"], status: "verified", imageUrl: "https://cdn.wildflamestudio.com/common/web_event/official2.ff.garena.all/img/20228/696bcb5d3b475c2396e5aea4fe0e251a.png" },
+  { id: "sensei-tig", name: "Sensei Tig", aliases: ["sensei tiger", "tig", "sensei tig pet"], status: "verified", imageUrl: "https://cdn.wildflamestudio.com/common/web_event/official2.ff.garena.all/img/20228/d64c0afc2252385fd95844f14eeaae8f.png" },
+  { id: "agent-hop", name: "Agent Hop", aliases: ["agenthop", "hop", "agent hope"], status: "verified", imageUrl: "https://cdn.wildflamestudio.com/common/web_event/official2.ff.garena.all/img/20228/29aca201fa453f169e2b1abccf9149d8.png" },
+  { id: "yeti", name: "Yeti", aliases: ["yetti", "yeti pet"], status: "verified", imageUrl: "https://cdn.wildflamestudio.com/common/web_event/official2.ff.garena.all/img/20228/b5cca21ba4f5c6bcd0d3cbda2f6dcd5b.png" },
+  { id: "flash", name: "Flash", aliases: ["flash pet"], status: "verified", imageUrl: "https://cdn.wildflamestudio.com/common/web_event/official2.ff.garena.all/img/20228/f860e86113b550436b657909f08785c0.png" },
+  { id: "zasil", name: "Zasil", aliases: ["zazil", "zasil pet"], status: "verified", imageUrl: "https://cdn.wildflamestudio.com/common/web_event/official2.ff.garena.all/img/20228/691078afd4a0ef4b6cf01fd25dc30c5c.png" },
+  { id: "finn", name: "Finn", aliases: ["fin", "finn pet"], status: "verified", imageUrl: "https://cdn.wildflamestudio.com/common/web_event/official2.ff.garena.all/img/20228/2d0fc806e92bee780bdea0fcc4bfbe96.png" },
+  { id: "hoot", name: "Hoot", aliases: ["hoot pet", "owl"], status: "verified", imageUrl: "https://cdn.wildflamestudio.com/common/web_event/official2.ff.garena.all/img/20228/6dd5ad5c2ad552ceabbe786abb0fc26a.png" },
+  { id: "fang", name: "Fang", aliases: ["fang pet"], status: "verified", imageUrl: "https://cdn.wildflamestudio.com/common/web_event/official2.ff.garena.all/20229/e72cf970e6184e4d3841258df9b29ae1.png" },
+  { id: "arvon", name: "Arvon", aliases: ["avron", "arwan", "arvon pet"], status: "verified", imageUrl: "https://cdn.wildflamestudio.com/common/web_event/official2.ff.garena.all/20238/7e9ef2ac80f45ebdb2ee4d4e5fa0653e.png" },
+  { id: "kactus", name: "Kactus", aliases: ["cactus", "kaktus", "kactus pet"], status: "verified", imageUrl: "https://cdn.wildflamestudio.com/common/web_event/official2.ff.garena.all/20236/5add0ec087395e9b3c344fdb8bf7d11a.png" },
+  { id: "pug", name: "Pug", aliases: ["pug pet"], status: "verified", imageUrl: "https://cdn.wildflamestudio.com/common/web_event/official2.ff.garena.all/202312/a9b75b4a619d9c9a91b609fa84f05a6c.png" },
 ] as PetEntry[]).sort((a, b) => a.name.localeCompare(b.name, undefined, { sensitivity: "base" }));
+
+
+type PetArtworkProps = { pet: PetEntry; variant: "card" | "profile" };
+function PetArtwork({ pet, variant }: PetArtworkProps) {
+  const [failed, setFailed] = useState(false);
+  useEffect(() => setFailed(false), [pet.id, pet.imageUrl]);
+  if (!pet.imageUrl || failed) {
+    return variant === "card"
+      ? <div className="character-result-monogram pet-result-monogram" aria-label={pet.name}>
+          <span>{pet.name.split(/[- .]/).map(part => part[0]).join("").slice(0, 2).toUpperCase()}</span>
+          <small>OFFICIAL ART PENDING</small>
+        </div>
+      : <div className="character-profile-monogram pet-profile-monogram" aria-label={pet.name}>
+          <span>{pet.name.split(/[- .]/).map(part => part[0]).join("").slice(0, 2).toUpperCase()}</span>
+          <small>OFFICIAL ART PENDING</small>
+        </div>;
+  }
+  return <img className="character-art-image--alok-match-cutout" src={pet.imageUrl}
+    alt={pet.name + " official pet artwork"} loading={variant === "card" ? "lazy" : "eager"}
+    decoding="async" onError={() => setFailed(true)} />;
+}
 
 const normalize = (value: string) => value.normalize("NFKD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/[^a-z0-9]+/g, " ").trim();
 
@@ -151,9 +173,9 @@ export default function PetDatabase({ onBack }: Props) {
       </div>
       <article className="character-profile">
         <header className="character-profile-identity">
-          <div className="character-profile-art pet-profile-art">
+          <div className={`character-profile-art pet-profile-art${selected.imageUrl ? " character-profile-art--alok-match-cutout" : ""}`}>
             <div className="pet-profile-art-glow" />
-            <div className="character-profile-monogram pet-profile-monogram"><span>{selected.name.split(/[- .]/).map(part => part[0]).join("").slice(0, 2).toUpperCase()}</span><small>OFFICIAL ART PENDING</small></div>
+            <PetArtwork pet={selected} variant="profile" />
           </div>
           <div className="character-profile-heading">
             <h2>{selected.name}</h2>
@@ -189,7 +211,7 @@ export default function PetDatabase({ onBack }: Props) {
           </section>
           <div className="character-detail-block pet-artwork-note">
             <h3>{isHindi ? "Official Artwork Status" : "Official Artwork Status"}</h3>
-            <p>{profile ? "Artwork is intentionally on hold for this implementation batch. Only verified official Garena artwork will be added later." : kitty ? "Garena’s official Kitty profile page is linked above. The direct original PNG asset URL is not yet verified, so no third-party artwork is used." : "Official artwork is on hold for the pet database."}</p>
+            <p>{profile ? "Official artwork is linked from the source catalogue. If an image fails to load, the profile automatically falls back to its existing placeholder." : kitty ? "Garena’s official Kitty artwork is linked from its pet profile and falls back to the existing placeholder if unavailable." : "No Agumon artwork URL has been verified yet. The existing placeholder remains until a reference image is supplied."}</p>
           </div>
         </section>
       </article>
@@ -230,9 +252,9 @@ export default function PetDatabase({ onBack }: Props) {
     </div>
     <div className="character-results-head"><div><b>PET PROFILES</b><span>{matches.length} {isHindi ? "matches mile" : "matches found"}</span></div><span className="character-sort-label">A–Z · Alphabetical</span></div>
     {matches.length ? <div className="character-profile-grid">
-      {(query.trim() ? matches : matches.slice(0, visibleCount)).map(pet => <button type="button" className="character-result-card" key={pet.id} onClick={() => selectPet(pet)}>
+      {(query.trim() ? matches : matches.slice(0, visibleCount)).map(pet => <button type="button" className={`character-result-card${pet.imageUrl ? " character-result-card--alok-match-cutout" : ""}`} key={pet.id} onClick={() => selectPet(pet)}>
         <div className="character-result-art">
-          <div className="character-result-monogram pet-result-monogram"><span>{pet.name.split(/[- .]/).map(part => part[0]).join("").slice(0, 2).toUpperCase()}</span><small>{petProfiles[pet.id] ? "PROFILE ADDED" : pet.id === "kitty" ? "PET PROFILE" : "OFFICIAL NAME"}</small></div>
+          <PetArtwork pet={pet} variant="card" />
         </div>
         <div className="character-result-copy"><span className="character-result-status">{pet.status === "verified" ? "OFFICIAL NAME VERIFIED" : "NAME CONFIRMATION PENDING"}</span><h2>{pet.name}</h2><b>{petProfiles[pet.id] ? petProfiles[pet.id].skill : pet.id === "kitty" ? "Cosmetic-only · No skill" : "Pet profile"}</b><p>{petProfiles[pet.id] ? (isHindi ? (petHinglish[pet.id]?.summary || petProfiles[pet.id].summary) : petProfiles[pet.id].summary) : pet.id === "kitty" ? (isHindi ? "Sirf appearance ke liye; gameplay ability nahi." : "Appearance-focused pet with no gameplay ability.") : "Official name indexed. Detailed profile will be added in its assigned batch."}</p><span className="character-result-open">{isHindi ? "Full profile dekhein" : "Open full profile"} </span></div>
         
@@ -240,7 +262,7 @@ export default function PetDatabase({ onBack }: Props) {
     </div> : <div className="character-empty-state"><b>{isHindi ? "Koi matching pet nahi mila" : "No matching pet"}</b><span>{isHindi ? "Dusri spelling ya chhota naam try karein." : "Try another spelling or a shorter name."}</span></div>}
     <div className="character-load-more-wrap">
       {!query.trim() && visibleCount < matches.length && <button type="button" className="character-load-more" onClick={() => setVisibleCount(count => Math.min(count + batchSize, matches.length))}>{isHindi ? "Aur pets" : "More"} <span aria-hidden="true">↓</span></button>}
-      <p>{isHindi ? "Pet profiles ke liye Roman Hinglish translation available hai. Artwork hold par hai; supplied values ki source verification pending hai." : "Pet profiles are implemented in six batches. Artwork remains on hold; supplied profile values are pending source verification."}</p>
+      <p>{isHindi ? "Pet profiles ke liye Roman Hinglish translation available hai. Artwork hold par hai; supplied values ki source verification pending hai." : "Pet profiles are implemented in six batches. Official artwork is linked where available; Agumon is awaiting a supplied reference image."}</p>
     </div>
   </main>;
 }
