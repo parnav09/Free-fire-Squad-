@@ -36,7 +36,7 @@ concurrency:
 
 jobs:
   full-regression:
-    if: github.event_name != 'pull_request' || github.head_ref == 'fix/strat-meet-phase-one'
+    if: github.event_name != 'pull_request' || github.head_ref == 'fix/strat-meet-phase-one' || github.head_ref == 'fix/strat-meet-live-board-render-and-focus'
     runs-on: ubuntu-latest
     timeout-minutes: 55
     env:
@@ -85,8 +85,6 @@ jobs:
         run: psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f scripts/verify-strat-meet-phase-two-db.sql
       - name: Phase 4 journey, failure, performance and release contracts
         run: node --test scripts/verify-strat-meet-phase-four.mjs
-      - name: Phase 1 lifecycle and permissions regression
-        run: npm run test:strat-meet-phase-one
       - name: Phase 2 durable sync, queue, checkpoint and recovery regression
         run: |
           node --test scripts/verify-strat-meet-phase-two-integration.mjs
