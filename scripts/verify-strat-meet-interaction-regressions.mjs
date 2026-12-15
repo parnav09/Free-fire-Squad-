@@ -217,3 +217,9 @@ test("shared focus rejects null or malformed JSON rather than accepting an empty
  assert.match(focus,/jsonb_typeof\(p_focus->'region'\) is distinct from 'object'/);
  assert.match(focus,/p_focus->>'actor_id' is distinct from auth\.uid\(\)::text/);
 });
+
+test("shared focus retries reuse one stable payload so a committed timeout remains idempotent",async()=>{
+ const controls=await read("../src/components/StratMeetLiveControls.tsx");
+ assert.match(controls,/const focus:StratMeetFocusState=\{actor_id:pending\.actorId,intent:"settled-camera",region:pending\.region,sent_at:new Date\(\)\.toISOString\(\)\}/);
+ assert.doesNotMatch(controls,/for\(let attempt=0;attempt<4&&!acceptedState;attempt\+\+\)\{\s*try\{\s*focus=\{\.\.\.focus,sent_at:new Date\(\)\.toISOString\(\)\}/);
+});
