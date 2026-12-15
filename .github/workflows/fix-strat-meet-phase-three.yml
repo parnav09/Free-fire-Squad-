@@ -1,3 +1,4 @@
+# Revalidate Phase 3 against the corrected live-board regression contracts.
 name: Fix Strat Meet — Phase 3 maps, viewport and tools
 on:
   pull_request:
