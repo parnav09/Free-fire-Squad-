@@ -920,7 +920,7 @@ export default function StratMeetLiveControls(props: Props) {
     // soon as the app becomes visible again; the channel remains the authority
     // for the green Connected state and will finish its own resubscription.
     let resumeRefreshInFlight=false,resumeRefreshQueued=false;
-    const refreshAfterResumeHandler=()=>{
+    const onResume=()=>{
       if(document.visibilityState!=="visible"||disposed)return;
       if(resumeRefreshInFlight){resumeRefreshQueued=true;return;}
       resumeRefreshInFlight=true;
@@ -936,13 +936,13 @@ export default function StratMeetLiveControls(props: Props) {
         resumeRefreshInFlight=false;
         if(resumeRefreshQueued&&!disposed&&document.visibilityState==="visible"){
           resumeRefreshQueued=false;
-          refreshAfterResumeHandler();
+          onResume();
         }
       });
     };
-    refreshAfterResumeHandler=refreshAfterResumeHandler;
-    document.addEventListener("visibilitychange",refreshAfterResumeHandler);
-    window.addEventListener("online",refreshAfterResumeHandler);
+    refreshAfterResumeHandler=onResume;
+    document.addEventListener("visibilitychange",onResume);
+    window.addEventListener("online",onResume);
     permissionPollTimer=window.setInterval(()=>{
       if(!disposed&&connectionRef.current==="online"){
         void refreshOwnBoardPermission().then(async allowed=>{
