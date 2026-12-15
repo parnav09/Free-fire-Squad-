@@ -635,6 +635,10 @@ export default function StratMeetLiveControls(props: Props) {
             const message=error instanceof Error?error.message:"Operation sync failed.";
             if(["object_revision_conflict","board_generation_conflict","operation_ack","board_operation_invalid","board_operation_patch_invalid","board_operation_payload_invalid","board_edit_not_authorized","client_sequence_reuse","operation_id_reuse","meeting_not_active","operation_batch_invalid","operation_batch_limit_exceeded","operation_batch_order_invalid","operation_batch_client_mismatch","operation_history_payload_invalid","operation_history_before_state_mismatch","legacy_checkpoint_required","object_missing_conflict","object_restore_not_allowed","operation_created_at_invalid","meeting_not_active"].some(code=>message.includes(code))){
               incrementStratMeetCounter("operation_conflicts");
+              // Preserve the user's exact local board and its authoritative base before
+              // refreshing the server projection. A failed batch must never erase the
+              // only recoverable copy of a multi-tool edit sequence.
+              preserveRecoveryCopy(annotationsRef.current,true);
               try{await sync();}catch{}
               operationConflictRef.current=true;setOperationConflict(true);setOperationReady(false);
               if(message.includes("board_edit_not_authorized")||message.includes("meeting_not_active")){
@@ -1071,7 +1075,10 @@ export default function StratMeetLiveControls(props: Props) {
                 &&stateFocus.region.x===pending.region.x&&stateFocus.region.y===pending.region.y
                 &&stateFocus.region.width===pending.region.width&&stateFocus.region.height===pending.region.height;
               const acceptedSequence=Number(state.focus_sequence_number)||0;
-              if(acceptedSequence===nextSequence&&samePayload)acceptedState=state;
+              // The database assigns the next monotonic sequence under the session row lock.
+              // A client may have raced another tab; matching the committed payload is the
+              // acknowledgement, even when the server sequence differs from our stale guess.
+              if(acceptedSequence>0&&samePayload)acceptedState=state;
               else{
                 if(activeFocusSessionRef.current!==pending.sessionId)break;
                 focusSequenceRef.current=acceptedSequence;
