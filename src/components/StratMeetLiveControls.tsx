@@ -60,7 +60,7 @@ function describeWorkspaceFailure(error:unknown):string {
 }
 
 export default function StratMeetLiveControls(props: Props) {
-  const { teamId,initialSession=null,userId,displayName,isOwner,assignedIglId,canPresent,onBoardAccessStateChange,onWorkspaceErrorChange,onEphemeralEventsChange,onRegisterEphemeralPublisher,onRegisterSharedFocusPublisher,onRegisterAssetUploader,onRegisterHistoryActions,onRegisterClearBoard,getNormalizedViewport,onFollowFocus,onOpenMap,mapId,members,annotations,onAnnotationsChange,camera,onCameraChange,boardGestureActive,endedBoardDismissedId,onEndedBoardAvailable }=props;
+  const { teamId,initialSession=null,userId,displayName,isOwner,assignedIglId,canPresent,onBoardAccessStateChange,onWorkspaceErrorChange,onEphemeralEventsChange,onRegisterEphemeralPublisher,onRegisterSharedFocusPublisher,onRegisterAssetUploader,onRegisterHistoryActions,onRegisterClearBoard,onFollowFocus,onOpenMap,mapId,members,annotations,onAnnotationsChange,camera,onCameraChange,boardGestureActive,endedBoardDismissedId,onEndedBoardAvailable }=props;
   const onAnnotationsChangeRef=useRef(onAnnotationsChange);
   const annotationsRef=useRef(annotations);annotationsRef.current=annotations;
   useEffect(()=>{onAnnotationsChangeRef.current=onAnnotationsChange;},[onAnnotationsChange]);
@@ -110,7 +110,6 @@ export default function StratMeetLiveControls(props: Props) {
   const pendingFocusCommitRef=useRef<{sessionId:string;region:{x:number;y:number;width:number;height:number};client:NonNullable<typeof supabase>;actorId:string}|null>(null);
   const focusCommitBusyRef=useRef(false);
   const activeFocusSessionRef=useRef(session?.id??"");
-  const lastCameraForFocusRef=useRef(JSON.stringify(camera));
   const lastRemoteCameraRef=useRef("");
   const lastRemoteFocusAtRef=useRef(0);
   const lastRemoteFocusSequenceRef=useRef(0);
