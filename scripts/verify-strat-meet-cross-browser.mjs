@@ -337,6 +337,10 @@ for (const [name, engine] of engines) {
     await page.mouse.move(postPinchPanEnd.x,postPinchPanEnd.y,{steps:2});
     await page.mouse.up({button:"middle"});
     assert.notEqual(await camera(),beforePostPinchMousePan,name+": middle-button pan must work immediately after pinch ends.");
+    // Let the mouse-pan frame fully settle before using it as the cancellation
+    // baseline; otherwise the next pointerdown can flush that older frame and
+    // make the cancellation assertion compare against a stale transform.
+    await page.evaluate(()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve))));
 
     // A cancelled touch must not keep pinch ownership, and the surviving finger
     // must receive a fresh one-finger pan baseline without inheriting old deltas.
@@ -347,6 +351,9 @@ for (const [name, engine] of engines) {
     await dispatchTouch("pointerdown",822,cancelTouchB.x,cancelTouchB.y);
     await dispatchTouch("pointermove",822,cancelTouchB.x+24,cancelTouchB.y+12);
     await waitForTouchCameraChange(beforeTouchCancel,"touch-cancel setup did not establish a pinch.");
+    // Compare cancellation against the fully painted pinch state, not an
+    // intermediate React transform while a coalesced RAF is still pending.
+    await page.evaluate(()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve))));
     const afterTouchCancelSetup=await camera();
     await dispatchTouch("pointercancel",821,cancelTouchA.x,cancelTouchA.y);
     assert.equal(await camera(),afterTouchCancelSetup,name+": cancelling one touch must not jump the camera.");

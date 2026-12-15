@@ -27,7 +27,7 @@ test("live board mutations use the durable operation pipeline, not the legacy sn
 
 test("meeting end is blocked while durable operations or legacy snapshot work remain unsettled", async () => {
   const live = await read("../src/components/StratMeetLiveControls.tsx");
-  const endHandler = live.slice(live.indexOf("const end=()=>"), live.indexOf("\n\n  return <section", live.indexOf("const end=()=>")));
+  const endHandler = live.slice(live.indexOf("const end=async()=>"), live.indexOf("\n\n  return <section", live.indexOf("const end=()=>")));
   assert.match(endHandler, /pendingOperationsRef\.current\.length/);
   assert.match(endHandler, /operationSyncBusyRef\.current/);
   assert.match(endHandler, /queuedSnapshotRef\.current/);
@@ -56,7 +56,8 @@ test("pending queue is session-scoped, generation-checked and recovery-safe", as
   const operations = await read("../src/lib/strat-meet/operations.ts");
   for (const contract of [
     "readPendingOperationQueue(window.localStorage,operationStorageKey)",
-    "findAcceptedStratMeetOperations(client,sessionId,pendingOperationsRef.current.map",
+    "const pendingIds=pendingOperationsRef.current.map(item=>item.operation.op_id)",
+    "findAcceptedStratMeetOperations(client,sessionId,pendingIds)",
     "item.operation.board_generation!==generation",
     "preserveRecoveryCopy(annotationsRef.current,true)",
     "rebaseBoardObjects(saved.baseAnnotations,saved.annotations,confirmed.objects)",
@@ -73,4 +74,22 @@ test("sync status and pending-work copy never describe local-only edits as cloud
   assert.match(live, /OFFLINE · LOCAL DRAFT/);
   assert.match(live, /saved for recovery, not synced/);
   assert.match(live, /unsynced local edits · not on shared board/);
+});
+
+
+test("legacy session creation persists the authenticated starter identity", async () => {
+  const migration = await read("../supabase/migrations/20261215200709_strat_meet_create_session_starter_identity.sql");
+  assert.match(migration, /create or replace function public\.strat_meet_create_session\(\s*p_team_id uuid,\s*p_map_id text\s*\)/);
+  assert.match(migration, /return public\.strat_meet_create_session_selected\(p_team_id,p_map_id,auth\.uid\(\)\)/);
+});
+
+
+
+
+
+test("Owner and IGL controller access errors take precedence while former starters remain permanent editors", async () => {
+  const migration = await read("../supabase/migrations/20261215201114_strat_meet_controller_access_error_precedence.sql");
+  const controllerGuard = migration.indexOf("if p_user_id=v_owner");
+  const starterGuard = migration.indexOf("if p_user_id=v_session.started_by");
+  assert.ok(controllerGuard >= 0 && starterGuard > controllerGuard, "current Owner/IGL status must be checked before the former-starter guard");
 });

@@ -15,7 +15,7 @@ on:
       - 'package.json'
       - '.github/workflows/fix-strat-meet-phase-four.yml'
   push:
-    branches: [fix/strat-meet-phase-one]
+    branches: [fix/strat-meet-phase-one, fix/strat-meet-live-board-render-and-focus]
     paths:
       - 'src/components/StratMeet*'
       - 'src/lib/strat-meet/**'
