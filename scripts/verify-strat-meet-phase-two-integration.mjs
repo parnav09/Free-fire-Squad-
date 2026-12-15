@@ -79,10 +79,10 @@ test("sync status and pending-work copy never describe local-only edits as cloud
 
 test("legacy session creation persists the authenticated starter identity", async () => {
   const migration = await read("../supabase/migrations/20261216100000_strat_meet_create_session_starter_identity.sql");
-  assert.match(migration, /create or replace function public\\.strat_meet_create_session\\(\\s*p_team_id uuid,\\s*p_map_id text\\s*\\)/);
-  assert.match(migration, /return public\\.strat_meet_create_session_selected\\(p_team_id,p_map_id,auth\\.uid\\(\\)\\)/);
+  assert.match(migration, /create or replace function public\.strat_meet_create_session\(\s*p_team_id uuid,\s*p_map_id text\s*\)/);
+  assert.match(migration, /return public\.strat_meet_create_session_selected\(p_team_id,p_map_id,auth\.uid\(\)\)/);
 });
 
-// Re-run remaining phase checks against the corrected starter-aware migration chain.
 
-// Workflow dispatch nudge: keep Phase 1 excluded; validate the corrected Phase 2–4 chain.
+
+
