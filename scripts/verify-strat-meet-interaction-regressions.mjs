@@ -159,3 +159,25 @@ test("locked tactical objects remain selectable but cannot acquire or retain dra
  assert.match(ui,/if\(!original\|\|item\.locked\)return item;/);
  assert.match(ui,/data-locked=\{item\.locked\?"true":"false"\}/);
 });
+
+
+test("live collaboration never drops a real board edit when a server projection update is batched with pointer-up",async()=>{
+ const controls=await read("../src/components/StratMeetLiveControls.tsx");
+ assert.match(controls,/if\(suppressAnnotationEffectRef\.current\)suppressAnnotationEffectRef\.current=false;/);
+ assert.doesNotMatch(controls,/if\(suppressAnnotationEffectRef\.current\)\{suppressAnnotationEffectRef\.current=false;return;\}/);
+ assert.match(controls,/if\(JSON\.stringify\(base\.objects\)===JSON\.stringify\(annotations\)\)return;/);
+});
+
+test("history before-state conflicts pause unsafe replay and expose the existing safe-rebase recovery path",async()=>{
+ const controls=await read("../src/components/StratMeetLiveControls.tsx");
+ assert.match(controls,/"operation_history_before_state_mismatch"/);
+ assert.match(controls,/const rebaseLocalEdits=async\(\)=>/);
+ assert.match(controls,/onClick=\{\(\)=>void rebaseLocalEdits\(\)\}/);
+});
+
+test("an active meeting is resumed before creating another session and owner camera changes drive follower focus",async()=>{
+ const controls=await read("../src/components/StratMeetLiveControls.tsx");
+ assert.match(controls,/const active=await loadActiveStratMeet\(supabase,teamId\);\s*if\(active\)\{setSession\(active\);return;\}/);
+ assert.match(controls,/\(!isPresenter&&!isOwner\)/);
+ assert.match(controls,/mapId,isPresenter,isOwner,hydrated,connection,userId,getNormalizedViewport,queueFocusCommit/);
+});
