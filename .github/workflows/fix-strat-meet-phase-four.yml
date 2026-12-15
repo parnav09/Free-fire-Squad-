@@ -37,7 +37,8 @@ concurrency:
 
 jobs:
   full-regression:
-    if: github.event_name != 'pull_request' || github.head_ref == 'fix/strat-meet-phase-one'
+    # Run full Phase 4 on the active implementation PR; Phase 1 is intentionally excluded.
+    if: github.event_name != 'pull_request' || github.head_ref == 'fix/strat-meet-live-board-render-and-focus'
     runs-on: ubuntu-latest
     timeout-minutes: 55
     env:
