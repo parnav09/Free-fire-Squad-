@@ -221,6 +221,8 @@ export default function App() {
   const [selectedRosterMember,setSelectedRosterMember]=useState<{id:string;display_name:string;player_number:number|null;assigned_role:string|null;membership_role:string;user_id:string}|null>(null);
   const [characterLoadoutDraft,setCharacterLoadoutDraft]=useState<{active:string;passives:string[];petId:string;notes:string}>({active:"",passives:["","",""],petId:"",notes:""});
   const [characterLoadoutBusy,setCharacterLoadoutBusy]=useState(false);
+  const [playerOverviewPetImageFailed,setPlayerOverviewPetImageFailed]=useState(false);
+  useEffect(()=>setPlayerOverviewPetImageFailed(false),[characterLoadoutDraft.petId]);
   const characterLoadoutCatalogue=characterCatalogue as Array<{id:string;name:string;skill:string;type:string}>;
 
   const [characterLoadoutMessage,setCharacterLoadoutMessage]=useState("");
@@ -255,8 +257,9 @@ export default function App() {
         const legacy=(legacyResult.data?.character_loadout||{}) as Record<string,unknown>;
         const legacyString=(...keys:string[])=>{for(const key of keys){const value=legacy[key];if(typeof value==="string"&&value.trim())return value;}return "";};
         const legacyArray=(...keys:string[])=>{for(const key of keys){const value=legacy[key];if(Array.isArray(value))return value.filter((id):id is string=>typeof id==="string");}return [];};
-        const activeId=loadoutResult.data?.active_character_id||legacyString("active_character_id","activeCharacterId","active","mainCharacterId","active_character","main_character");
-        const passiveIds=loadoutResult.data?.passive_character_ids?.length?loadoutResult.data.passive_character_ids:legacyArray("passive_character_ids","passiveCharacterIds","passives","passive","passive_characters");
+        const resolveCharacterId=(raw:string)=>characterLoadoutCatalogue.find(character=>character.id===raw||character.name.toLowerCase()===raw.toLowerCase())?.id||raw;
+        const activeId=resolveCharacterId(loadoutResult.data?.active_character_id||legacyString("active_character_id","activeCharacterId","active","mainCharacterId","active_character","main_character"));
+        const passiveIds=(loadoutResult.data?.passive_character_ids?.length?loadoutResult.data.passive_character_ids:legacyArray("passive_character_ids","passiveCharacterIds","passives","passive","passive_characters")).map(resolveCharacterId);
         const isActive=(id:string)=>characterLoadoutCatalogue.find(character=>character.id===id)?.type.toLowerCase().startsWith("active")===true;
         const isPassive=(id:string)=>characterLoadoutCatalogue.find(character=>character.id===id)?.type.toLowerCase().startsWith("passive")===true;
         setCharacterLoadoutDraft({active:isActive(activeId)?activeId:"",passives:passiveIds.slice(0,3).map((id:string)=>isPassive(id)?id:"").concat(["","",""]).slice(0,3),petId:petResult.data?.pet_id||String(legacy.pet_id||legacy.petId||""),notes:loadoutResult.data?.notes||String(legacy.notes||"")});
@@ -1397,7 +1400,7 @@ export default function App() {
 <div className="player-overview-bottom player-overview-support-slots">
 {[0,1,2].map(index=>{const slot=index===0?"PET":index===1?"LOADOUT":"DEVICE";const pet=petArtworkById[characterLoadoutDraft.petId];return <article className="player-overview-feature-card player-overview-support-card" key={slot}>
 <div className="player-overview-card-top"><span>{slot}</span><button type="button" aria-label={index===0?"Choose pet":index===1?"Loadout upcoming":"Device upcoming"} onClick={()=>{if(index===0){setPlayerOverviewPetPicker(true);setPlayerOverviewPetTarget(null);}else setPlayerOverviewUpcoming(index===1?"loadout":"device");}}>＋</button></div>
-{index===0?<button type="button" className="player-overview-art-button player-overview-pet-art-button" disabled={!pet} onClick={()=>{if(pet){setPlayerOverviewPetTarget(characterLoadoutDraft.petId);setPlayerOverviewPetPicker(false);setCombatNexusView("pets");}}} aria-label="Open selected pet details">{pet?.imageUrl?<img src={pet.imageUrl} alt={pet.name}/>:<span className="player-overview-empty">＋</span>}</button>:<button type="button" className="player-overview-art-button player-overview-support-placeholder" onClick={()=>setPlayerOverviewUpcoming(index===1?"loadout":"device")} aria-label={slot+" upcoming"}><span className="player-overview-empty">{index===1?"▤":"⌁"}</span></button>}
+{index===0?<button type="button" className="player-overview-art-button player-overview-pet-art-button" disabled={!pet} onClick={()=>{if(pet){setPlayerOverviewPetTarget(characterLoadoutDraft.petId);setPlayerOverviewPetPicker(false);setCombatNexusView("pets");}}} aria-label="Open selected pet details">{pet?.imageUrl&&!playerOverviewPetImageFailed?<img src={pet.imageUrl} alt={pet.name} loading="eager" decoding="async" onError={()=>setPlayerOverviewPetImageFailed(true)}/>:<span className="player-overview-empty">{pet?pet.name.split(/[- ]/).map(part=>part[0]).join("").slice(0,2).toUpperCase():"＋"}</span>}</button>:<button type="button" className="player-overview-art-button player-overview-support-placeholder" onClick={()=>setPlayerOverviewUpcoming(index===1?"loadout":"device")} aria-label={slot+" upcoming"}><span className="player-overview-empty">{index===1?"▤":"⌁"}</span></button>}
 <strong className="player-overview-support-name">{index===0?(pet?.name||"Select Pet"):index===1?"Loadout":"Device"}</strong>
 </article>;})}
 </div>
