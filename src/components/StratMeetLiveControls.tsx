@@ -740,6 +740,7 @@ export default function StratMeetLiveControls(props: Props) {
     lastRemoteFocusAtRef.current=0;
     lastRemoteFocusSequenceRef.current=0;
     const refreshOwnBoardPermission=async()=>{
+      if(disposed)return false;
       const requestId=++permissionRefreshSequenceRef.current;
       const wasAllowed=boardEditAllowedRef.current;
       let allowed=false;
@@ -781,7 +782,7 @@ export default function StratMeetLiveControls(props: Props) {
       return allowed;
     };
     const refreshControllerToolAccess=async()=>{
-      if(!isControllerRef.current)return;
+      if(disposed||!isControllerRef.current)return;
       const requestId=++toolAccessRefreshSequenceRef.current;
       try{
         const rows=await listStratMeetToolAccess(client,sessionId);
@@ -808,6 +809,7 @@ export default function StratMeetLiveControls(props: Props) {
       const activeIds=new Set(rows.map(row=>row.user_id));
       setEphemeralEvents(current=>retainPresentStratMeetEphemeralEvents(current,activeIds,sessionId));
     },status=>{
+      if(disposed)return;
       const firstConnection=!hasConnectedOnceRef.current;
       if(status!=="online"){
         const previouslyAuthorized=boardEditAllowedRef.current;
