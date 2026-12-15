@@ -395,7 +395,7 @@ test("shared viewport focus uses normalized map coordinates, bounded ephemeral p
  const db=await read("../scripts/verify-strat-meet-phase-two-db.sql");
  assert.match(db,/An explicitly granted active player may publish normalized shared focus/,"The database fixture must exercise durable focus publishing for an explicitly granted editor.");
  assert.match(db,/exact shared-focus retry was not idempotent/);
- assert.match(db,/stale shared focus with a different payload was accepted/);
+ assert.match(db,/stale client cursor did not receive the next server focus sequence/,"A different focus payload with a stale client cursor must be accepted and assigned the next server sequence.");
 });
 
 test("PNG export validates dimensions, MIME and non-zero bytes before handoff and offers compressed fallback",async()=>{
