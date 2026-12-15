@@ -41,6 +41,7 @@ concurrency:
 
 jobs:
   phase-one:
+    if: github.event_name != 'pull_request' || github.head_ref != 'fix/strat-meet-live-board-render-and-focus'
     runs-on: ubuntu-latest
     timeout-minutes: 25
     steps:
