@@ -121,6 +121,7 @@ jobs:
           psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f supabase/migrations/20261215152456_strat_meet_starter_identity_retention.sql
           psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f supabase/migrations/20261215170000_strat_meet_live_operation_recovery_and_focus_sequence.sql
           psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f supabase/migrations/20261215200709_strat_meet_create_session_starter_identity.sql
+          psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f supabase/migrations/20261215201114_strat_meet_controller_access_error_precedence.sql
       - name: Verify isolated database security, history, asset lifecycle and cleanup
         run: psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f scripts/verify-strat-meet-phase-two-db.sql
       - name: TypeScript check
