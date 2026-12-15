@@ -789,6 +789,9 @@ export default function StratMeetLiveControls(props: Props) {
         if(!disposed&&requestId===toolAccessRefreshSequenceRef.current){setToolAccessGrants(rows);setToolAccessStatus("ready");}
       }catch(error){if(!disposed&&requestId===toolAccessRefreshSequenceRef.current)setToolAccessStatus("error");throw error;}
     };
+    let channel:ReturnType<typeof createStratMeetChannel>|null=null;
+    void (async()=>{
+      try{
     const initialPermissionStartedAt=performance.now();
     const initialPermissionPromise=refreshOwnBoardPermission().then(allowed=>{
       recordStratMeetMetric("meeting_permission_check_ms",performance.now()-initialPermissionStartedAt);
@@ -798,7 +801,11 @@ export default function StratMeetLiveControls(props: Props) {
     void sync().catch(error=>{
       if(!disposed)setWorkspaceLoadError(describeWorkspaceFailure(error));
     });
-    const channel=createStratMeetChannel(client,sessionId,userId,(event:StratMeetBoardEvent)=>{
+    const realtimeAuthStartedAt=performance.now();
+    await client.realtime.setAuth();
+    recordStratMeetMetric("meeting_realtime_auth_ms",performance.now()-realtimeAuthStartedAt);
+    if(disposed)return;
+    const createdChannel=createStratMeetChannel(client,sessionId,userId,(event:StratMeetBoardEvent)=>{
       if(event.camera&&Number.isSafeInteger(event.camera_sequence_number)&&(event.camera_sequence_number as number)>cameraSequenceRef.current){
         cameraSequenceRef.current=event.camera_sequence_number as number;lastRemoteCameraRef.current=JSON.stringify(event.camera);onCameraChange(event.camera);
       }
@@ -903,7 +910,8 @@ export default function StratMeetLiveControls(props: Props) {
         if(isController)setNotice(error instanceof Error?error.message:"Tool Access roster could not be refreshed.");
       });
     });
-    channelRef.current=channel;
+    channel=createdChannel;
+    channelRef.current=createdChannel;
     // Mobile browsers can suspend a backgrounded WebSocket without promptly
     // delivering a terminal channel status. Refresh the durable board cursor as
     // soon as the app becomes visible again; the channel remains the authority
@@ -980,13 +988,17 @@ export default function StratMeetLiveControls(props: Props) {
     }catch{clientIdRef.current=crypto.randomUUID();}
     setHydrated(false);setReadySessionId("");setOperationReady(false);setConnection("reconnecting");
     void sync().then(()=>{if(hasUnparsedPendingRecovery){operationConflictRef.current=true;setOperationConflict(true);setOperationReady(false);setNotice("Some saved pending edits need manual recovery. The original browser data is preserved; automatic replay is paused.");return;}void drain();}).catch(async error=>{if(!disposed){setNotice("Workspace hydration needs attention.");setWorkspaceLoadError(describeWorkspaceFailure(error));setOperationConflict(true);setOperationReady(false);try{const state=await loadStratMeetState(client,sessionId);const generation=Number(state.board_generation)||1;const checkpoint=Number(state.checkpoint_operation_sequence)||0;const target=Number(state.operation_sequence_number)||checkpoint;if(target===checkpoint){suppressAnnotationEffectRef.current=true;onAnnotationsChangeRef.current(Array.isArray(state.snapshot)?state.snapshot:[]);setHydrated(true);setReadySessionId(sessionId);setOperationConflict(false);setNotice("The operation journal is temporarily unavailable. Opened the compatible saved board in read-only mode.");}else{const raw=window.localStorage.getItem(recoveryStorageKey);const saved=raw?JSON.parse(raw):null;if(saved?.generation===generation&&Array.isArray(saved.annotations)){suppressAnnotationEffectRef.current=true;onAnnotationsChangeRef.current(saved.annotations);}}}catch{if(!disposed)setWorkspaceLoadError(describeWorkspaceFailure(error));}}});
+      }catch(error){
+        if(!disposed){setWorkspaceLoadError(describeWorkspaceFailure(error));setNotice("The private meeting connection could not be initialized. Retry the workspace connection.");}
+      }
+    })();
     return()=>{
       disposed=true;document.removeEventListener("visibilitychange",refreshAfterResume);window.removeEventListener("online",refreshAfterResume);window.clearTimeout(hydrationTimeout);if(commitTimerRef.current)window.clearTimeout(commitTimerRef.current);
       if(operationRetryTimerRef.current)window.clearTimeout(operationRetryTimerRef.current);
       if(operationDebounceTimerRef.current)window.clearTimeout(operationDebounceTimerRef.current);
       window.clearInterval(operationPollTimer);
       window.clearInterval(permissionPollTimer);
-      channelRef.current=null;historyActionRef.current=null;onRegisterHistoryActions(null);void client.removeChannel(channel);
+      channelRef.current=null;historyActionRef.current=null;onRegisterHistoryActions(null);if(channel)void client.removeChannel(channel);
     };
   },[session?.id,session?.map_id,mapId,operationStorageKey,recoveryStorageKey,onCameraChange,onRegisterHistoryActions,workspaceRetryToken]);
   useEffect(()=>{
