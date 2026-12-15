@@ -1,0 +1,78 @@
+name: Fix Strat Meet — Phase 1 fresh verification
+
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - 'src/components/StratMeetLiveControls.tsx'
+      - 'src/components/StratMeetLiveControls.css'
+      - 'src/components/StratMeet.tsx'
+      - 'src/components/StratMeet.css'
+      - 'src/lib/strat-meet/**'
+      - 'scripts/verify-strat-meet-phase-one.mjs'
+      - 'scripts/verify-strat-meet-browser.mjs'
+      - 'tests/strat-meet-smoke.html'
+      - 'tests/strat-meet-smoke.tsx'
+      - 'package.json'
+      - '.github/workflows/fix-strat-meet-phase-one.yml'
+  push:
+    branches:
+      - fix/strat-meet-phase-one
+    paths:
+      - 'src/components/StratMeetLiveControls.tsx'
+      - 'src/components/StratMeetLiveControls.css'
+      - 'src/components/StratMeet.tsx'
+      - 'src/components/StratMeet.css'
+      - 'src/lib/strat-meet/**'
+      - 'scripts/verify-strat-meet-phase-one.mjs'
+      - 'scripts/verify-strat-meet-browser.mjs'
+      - 'tests/strat-meet-smoke.html'
+      - 'tests/strat-meet-smoke.tsx'
+      - 'package.json'
+      - 'package-lock.json'
+      - '.github/workflows/fix-strat-meet-phase-one.yml'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: fix-strat-meet-phase-one-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  phase-one:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - name: Clean checkout of exact PR commit
+        uses: actions/checkout@v4
+        with:
+          clean: true
+          persist-credentials: false
+      - name: Set up Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22.12.0'
+      - name: Install dependencies without build/test cache
+        run: |
+          npm cache clean --force
+          npm install --no-package-lock --no-audit --no-fund
+      - name: Phase 1 regression tests
+        run: npm run test:strat-meet-phase-one
+      - name: TypeScript check
+        run: npm run typecheck
+      - name: Clean production build
+        run: npx vite build
+      - name: Install fresh Chromium
+        run: npx playwright install --with-deps chromium
+      - name: Start Strat Meet smoke harness
+        run: |
+          npm run dev -- --host 127.0.0.1 > /tmp/strat-meet-vite.log 2>&1 &
+          for attempt in {1..30}; do
+            if curl --fail --silent http://127.0.0.1:5173/tests/strat-meet-smoke.html > /dev/null; then exit 0; fi
+            sleep 1
+          done
+          cat /tmp/strat-meet-vite.log
+          exit 1
+      - name: Browser and responsive smoke checks
+        run: node scripts/verify-strat-meet-browser.mjs

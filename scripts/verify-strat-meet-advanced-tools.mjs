@@ -36,7 +36,10 @@ test("Presenter assignment is a restricted server-side RPC and only host control
  assert.match(sql,/grant execute on function/);
  assert.match(client,/assignStratMeetPresenter/);
  assert.match(ui,/Assign Presenter/);
- assert.match(ui,/session&&isController&&<button[^>]+onClick=\{end\}/);
+ assert.match(ui,/session&&isController&&<button/,"End Meeting must be rendered only for an active controller.");
+ assert.ok(ui.includes('className="strat-live-end-button"'),"End Meeting must use its dedicated control styling.");
+ assert.ok(ui.includes("disabled={busy||pendingOperationCount>0||operationSyncBusyRef.current||!!queuedSnapshotRef.current}"),"End Meeting must be disabled while durable edits remain unsettled.");
+ assert.ok(ui.includes("onClick={end}"),"End Meeting must invoke the end handler.");
 });
 
 test("Database snapshot validator accepts the new tactical object types without widening writer authority",async()=>{

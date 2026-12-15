@@ -55,7 +55,9 @@ test("gallery preserves the full image frame and Drone View remains Upcoming", a
   assert.match(css, /object-fit:\s*contain/);
   assert.match(css, /overflow:\s*hidden/);
   assert.match(component, /STRAT_MEET_MAPS\.map/);
-  assert.match(component, /<img src=\{item\.src\} alt=\{item\.name \+ " full map"\}/, "Map artwork must continue to use the bundled original-map manifest.");
+  const assetCard = await read("src/components/StratMeetMapAssetCard.tsx");
+  assert.match(component, /<StratMeetMapAssetCard map=\{item\} \/>/, "Map artwork must continue to use the bundled original-map manifest through the resilient asset card.");
+  assert.match(assetCard, /src=\{map\.src\}/);
   assert.doesNotMatch(component, /storage\.from\(["'](?:maps?|map-assets|strat-meet-map-assets)["']\)/i, "Original map artwork must not be fetched from remote Storage.");
   assert.match(component, /storage\.from\("strat-meet-assets"\)/, "Private tactical board images may use the dedicated meeting-asset bucket.");
   assert.match(component, /strat_meet_drafts/, "Cloud drafts must use the dedicated Strat Meet database table.");
@@ -69,7 +71,7 @@ test("workstation supports local drafts, bounded pan/zoom, selection, pins, play
     /localStorage\.setItem/,
     /draftKey\(teamId, userId, map\.id\)/,
     /setZoom/,
-    /return 4;/,
+    /getStratMeetMapMaxZoom\(map, stageRef\.current\?\.clientWidth \?\? 760\)/,
     /maxZoom/,
     /setOffset/,
     /setPointerCapture/,
@@ -125,4 +127,24 @@ test("entry screen shows a server-verified active team meeting and joins its exi
   assert.match(css, /@media\(max-width:700px\)/);
   assert.match(css, /\.strat-active-meeting-card:focus-visible/);
   assert.match(css, /@media\(prefers-reduced-motion:reduce\)/);
+});
+
+
+test("live workspace channel is not torn down when Presenter or controller UI state changes", async () => {
+  const controls = await read("src/components/StratMeetLiveControls.tsx");
+  const channelEffectStart = controls.indexOf("const preserveRecoveryCopy=");
+  const channelEffectEnd = controls.indexOf("  useEffect(()=>{\n    if(!session||session.map_id!==mapId||connection!==\"online\"", channelEffectStart);
+  assert.ok(channelEffectStart >= 0 && channelEffectEnd > channelEffectStart, "The live workspace lifecycle effect must remain identifiable.");
+  const lifecycleEffect = controls.slice(channelEffectStart, channelEffectEnd);
+  assert.doesNotMatch(lifecycleEffect.slice(lifecycleEffect.lastIndexOf("  },[")), /session\?\.current_presenter_id/, "Presenter handover must not restart workspace hydration or recreate the Realtime channel.");
+  assert.doesNotMatch(lifecycleEffect.slice(lifecycleEffect.lastIndexOf("  },[")), /\bisController\b/, "Controller UI state changes must not tear down the shared workspace channel.");
+  assert.match(controls, /const isControllerRef=useRef\(isController\);isControllerRef\.current=isController;/, "Realtime callbacks must read the latest controller state without effect teardown.");
+  assert.match(lifecycleEffect, /if\(!isControllerRef\.current\)return;/, "Controller-only roster refresh must use the latest role state.");
+});
+
+test("workspace retry clears a server-ended meeting and Tool Access distinguishes extra grants from permanent controller rights", async () => {
+  const controls = await read("src/components/StratMeetLiveControls.tsx");
+  assert.match(controls, /loadActiveStratMeet\(supabase,teamId\)\.then\(latest=>\{setSession\(latest\);\}\)/, "Retry must clear a stale local session when the server confirms that no active meeting remains.");
+  assert.match(controls, /toolAccessGrants\.length\?toolAccessGrants\.length\+\" granted\":\"No additional grants\"/, "Zero extra grants must not be presented as zero Owner/IGL access.");
+  assert.match(controls, /Owner and assigned IGL always retain edit access/, "Permanent Owner/IGL authority must remain explicit in the access UI.");
 });

@@ -28,6 +28,23 @@ CREATE TABLE storage.objects (
 ALTER TABLE storage.objects ENABLE ROW LEVEL SECURITY;
 GRANT USAGE ON SCHEMA storage TO authenticated,anon;
 GRANT SELECT,INSERT,DELETE ON storage.objects TO authenticated;
+-- Supabase Storage exposes this helper in hosted/local Supabase.
+-- The disposable PostgreSQL fixture mirrors its folder-only path semantics
+-- so Storage RLS policies can be replayed without the Storage extension.
+CREATE OR REPLACE FUNCTION storage.foldername(name text)
+RETURNS text[]
+LANGUAGE sql
+IMMUTABLE
+STRICT
+AS $$
+  SELECT CASE
+    WHEN position('/' in name) > 0
+      THEN (string_to_array(name, '/'))[1:array_length(string_to_array(name, '/'), 1) - 1]
+    ELSE ARRAY[]::text[]
+  END
+$$;
+GRANT EXECUTE ON FUNCTION storage.foldername(text) TO authenticated, anon, service_role;
+
 CREATE SCHEMA realtime;
 CREATE TABLE realtime.messages (extension text NOT NULL, topic text NOT NULL, payload jsonb NOT NULL DEFAULT '{}'::jsonb);
 ALTER TABLE realtime.messages ENABLE ROW LEVEL SECURITY;

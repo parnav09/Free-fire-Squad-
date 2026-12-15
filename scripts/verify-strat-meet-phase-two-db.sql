@@ -1741,9 +1741,19 @@ RESET ROLE;
 -- Ended boards are retained for the 24-hour export grace window, then scrubbed
 -- and their exact uploaded-image references are handed to the existing outbox.
 RESET ROLE;
-UPDATE public.strat_meet_sessions
-SET ended_at=now()-interval '25 hours',board_expired_at=null
-WHERE id=current_setting('test.asset_session_id')::uuid;
+DO $expired_deadline_fixture$
+BEGIN
+ IF EXISTS(
+  SELECT 1 FROM information_schema.columns
+  WHERE table_schema='public' AND table_name='strat_meet_sessions' AND column_name='board_export_deadline'
+ ) THEN
+  EXECUTE 'UPDATE public.strat_meet_sessions SET ended_at=now()-interval ''25 hours'',board_export_deadline=now()-interval ''1 hour'',board_expired_at=null WHERE id=current_setting(''test.asset_session_id'')::uuid';
+ ELSE
+  UPDATE public.strat_meet_sessions
+  SET ended_at=now()-interval '25 hours',board_expired_at=null
+  WHERE id=current_setting('test.asset_session_id')::uuid;
+ END IF;
+END $expired_deadline_fixture$;
 SELECT 'strat-meet/'||current_setting('test.asset_session_id')||'/10000000-0000-0000-0000-000000000001/expired-after-grace.webp' AS expired_asset_path \gset
 SELECT set_config('test.expired_asset_path', :'expired_asset_path', false);
 INSERT INTO storage.objects(bucket_id,name,owner_id)

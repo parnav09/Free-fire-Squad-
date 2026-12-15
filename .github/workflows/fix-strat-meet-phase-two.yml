@@ -1,0 +1,206 @@
+name: Fix Strat Meet Phase 2 — durable sync and persistence
+on:
+  push:
+    branches:
+      - feat/strat-meet-phase-2-live-collaboration
+      - feat/strat-meet-advanced-tactical-workspace
+      - fix/strat-meet-phase-one
+  pull_request:
+    branches: [main]
+    paths:
+      - 'src/App.tsx'
+      - 'src/components/StratMeet*'
+      - 'src/components/StratMeetLiveControls.tsx'
+      - 'src/lib/strat-meet/**'
+      - 'supabase/migrations/*strat_meet*'
+      - 'scripts/verify-strat-meet-phase-two.mjs'
+      - 'scripts/verify-strat-meet-phase-two-integration.mjs'
+      - 'scripts/verify-strat-meet-phase-one.mjs'
+      - 'scripts/verify-strat-meet-section-five.mjs'
+      - 'scripts/verify-strat-meet-adaptive-rate.mjs'
+      - 'scripts/strat-meet-live-realtime-smoke.mjs'
+      - 'scripts/strat-meet-region-audit.mjs'
+      - 'scripts/strat-meet-device-profile.mjs'
+      - 'scripts/verify-strat-meet-section-six.mjs'
+      - 'scripts/verify-strat-meet-section-seven.mjs'
+      - 'scripts/verify-strat-meet-section-twelve.mjs'
+      - 'scripts/verify-strat-meet-export.mjs'
+      - 'scripts/verify-strat-meet-cross-browser.mjs'
+      - 'scripts/verify-strat-meet-advanced-tools.mjs'
+      - 'scripts/verify-strat-meet-advanced-engine.mjs'
+      - 'scripts/verify-strat-meet-operations.mjs'
+      - 'scripts/verify-strat-meet-operation-projection.mjs'
+      - 'scripts/verify-strat-meet-operation-multiclient.mjs'
+      - 'scripts/verify-strat-meet-operation-multiclient-db.mjs'
+      - 'scripts/verify-strat-meet-browser.mjs'
+      - 'src/data/stratMeetAssetLibrary.ts'
+      - 'src/data/characterProfiles.json'
+      - 'tests/strat-meet-smoke.html'
+      - 'scripts/verify-strat-meet-focus-browser.mjs'
+      - 'scripts/verify-strat-meet-ephemeral-multiclient.mjs'
+      - 'scripts/strat-meet-phase-two-db-fixtures.sql'
+      - 'scripts/verify-strat-meet-phase-two-db.sql'
+      - 'package.json'
+      - '.github/workflows/strat-meet-phase-two.yml'
+      - '.github/workflows/strat-meet-storage-cleanup.yml'
+permissions:
+  contents: read
+jobs:
+  verify:
+    if: github.event_name != 'pull_request' || github.head_ref == 'fix/strat-meet-phase-one'
+    runs-on: ubuntu-latest
+    env:
+      DATABASE_URL: postgresql://postgres:postgres@localhost:5432/squad_os_test
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: squad_os_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres -d squad_os_test"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22.12.0'
+      - name: Install dependencies (repository has no lockfile)
+        run: npm install --no-package-lock --no-audit --no-fund
+      - name: Install PostgreSQL client for isolated migration verification
+        run: |
+          # The hosted runner's optional Microsoft feed can return 403 and abort apt-get update.
+          # This job only needs Ubuntu's PostgreSQL client packages.
+          sudo find /etc/apt/sources.list.d -maxdepth 1 -type f -iname '*microsoft*' -delete
+          sudo apt-get update
+          sudo apt-get install -y postgresql-client
+      - name: Create disposable Supabase-compatible test fixtures
+        run: psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f scripts/strat-meet-phase-two-db-fixtures.sql
+      - name: Apply Phase 2 migration to disposable PostgreSQL only
+        run: psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f supabase/migrations/20261210120000_strat_meet_phase_two_live_collaboration.sql
+      - name: Apply Strat Meet QA follow-up migration to disposable PostgreSQL only
+        run: psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f supabase/migrations/20261210143000_strat_meet_presenter_camera_recovery.sql
+      - name: Apply Strat Meet cloud drafts migration to disposable PostgreSQL only
+        run: psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f supabase/migrations/20261210160000_strat_meet_cloud_drafts.sql
+      - name: Apply advanced Strat Meet migrations to disposable PostgreSQL only
+        run: |
+          psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f supabase/migrations/20261210180000_strat_meet_controller_presenter_assignment.sql
+          psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f supabase/migrations/20261210183000_strat_meet_tactical_object_types.sql
+          psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f supabase/migrations/20261210200000_strat_meet_assigned_presenter_authority.sql
+          psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f supabase/migrations/20261210203000_strat_meet_player_presenter_requests.sql
+          psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f supabase/migrations/20261210210000_strat_meet_owner_igl_request_approval.sql
+          psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f supabase/migrations/20261211010000_strat_meet_durable_operations.sql
+          psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f supabase/migrations/20261211020000_strat_meet_operation_projection.sql
+          psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f supabase/migrations/20261211030000_strat_meet_operation_checkpoints.sql
+          psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f supabase/migrations/20261211120000_strat_meet_locked_object_enforcement.sql
+          psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f supabase/migrations/20261211130000_strat_meet_multi_editor_tool_access.sql
+          psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f supabase/migrations/20261211140000_strat_meet_normalized_shared_focus.sql
+          psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f supabase/migrations/20261211150000_strat_meet_collaborative_history.sql
+          psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f supabase/migrations/20261211160000_strat_meet_history_authoritative_state.sql
+          psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f supabase/migrations/20261211170000_strat_meet_atomic_clear_outbox.sql
+          psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f supabase/migrations/20261211180000_strat_meet_private_assets.sql
+          psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f supabase/migrations/20261212010000_strat_meet_bounded_operation_batches.sql
+          psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f supabase/migrations/20261212011000_strat_meet_object_preview_realtime_policy.sql
+          psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f supabase/migrations/20261212012000_strat_meet_expired_board_cleanup.sql
+          psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f supabase/migrations/20261212013000_strat_meet_image_asset_lifecycle.sql
+          psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f supabase/migrations/20261212014000_strat_meet_snapshot_permission_guard.sql
+          psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f supabase/migrations/20261212015000_strat_meet_idempotent_tool_access.sql
+          psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f supabase/migrations/20261212016000_strat_meet_tool_access_list_auth_guard.sql
+          psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f supabase/migrations/20261212017000_strat_meet_snapshot_editor_authority.sql
+          psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f supabase/migrations/20261212018000_strat_meet_tool_access_membership_lock.sql
+          psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f supabase/migrations/20261212019000_strat_meet_journal_verified_checkpoints.sql
+          psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f supabase/migrations/20261212020000_strat_meet_operation_client_timestamps.sql
+          psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f supabase/migrations/20261215100000_strat_meet_realtime_editor_event_guard.sql
+          psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f supabase/migrations/20261215170000_strat_meet_live_operation_recovery_and_focus_sequence.sql
+      - name: Verify isolated database security, history, asset lifecycle and cleanup
+        run: psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f scripts/verify-strat-meet-phase-two-db.sql
+      - name: TypeScript check
+        run: npm run typecheck
+      - name: Phase 1 maps and live meeting entry regression
+        run: |
+          npm run test:strat-meet-phase-one
+          npm run test:strat-meet-interaction-regressions
+      - name: Section 2 live load, region and Android profiler syntax
+        run: |
+          node --check scripts/strat-meet-live-realtime-smoke.mjs
+          node --check scripts/strat-meet-region-audit.mjs
+          node --check scripts/strat-meet-device-profile.mjs
+      - name: Section 9 advanced tactical engine regressions
+        run: npm run test:strat-meet-advanced-engine
+      - name: Section 8 adaptive tactical export regressions
+        run: npm run test:strat-meet-export
+      - name: Section 9 UI, selection, route, eraser, polygon, layer, legend and image contracts
+        run: npm run test:strat-meet-advanced
+      - name: Phase 2 live editor pipeline and meeting-end safety regression
+        run: node --test scripts/verify-strat-meet-phase-two-integration.mjs
+      - name: Durable operations, deterministic replay and collaborative history contracts
+        run: |
+          npm run test:strat-meet-operations
+          npm run test:strat-meet-operation-projection
+      - name: Strat Meet lifecycle and Section 5/6/7 regression suites
+        run: |
+          npm run test:strat-meet-phase-two
+          npm run test:strat-meet-cloud-drafts
+          npm run test:strat-meet-section-five
+          npm run test:strat-meet-section-six
+          npm run test:strat-meet-section-seven
+          npm run test:strat-meet-section-twelve
+          npm run test:strat-meet-performance
+          npm run test:strat-meet-adaptive-rate
+      - name: Install Chromium, Firefox and WebKit for browser acceptance
+        run: npx playwright install --with-deps chromium firefox webkit
+      - name: Start local smoke server
+        run: |
+          npm run dev -- --host 127.0.0.1 > /tmp/strat-meet-vite.log 2>&1 &
+          echo $! > /tmp/strat-meet-vite.pid
+          for attempt in $(seq 1 60); do
+            if curl -fsS http://127.0.0.1:5173/tests/strat-meet-smoke.html >/dev/null; then exit 0; fi
+            sleep 1
+          done
+          cat /tmp/strat-meet-vite.log
+          exit 1
+      - name: Desktop, responsive, cross-browser and Focus Marker acceptance
+        run: |
+          node scripts/verify-strat-meet-browser.mjs
+          node scripts/verify-strat-meet-cross-browser.mjs
+          node scripts/verify-strat-meet-focus-browser.mjs
+      - name: Two-client operation, offline recovery and PostgreSQL concurrency verification
+        run: npm run test:strat-meet-operation-multiclient
+      - name: Ephemeral multi-client event regression
+        run: npm run test:strat-meet-ephemeral-multiclient
+      - name: Optional staging authenticated Supabase Realtime multi-editor load acceptance
+        env:
+          SUPABASE_URL: ${{ secrets.STRAT_MEET_SUPABASE_URL }}
+          SUPABASE_ANON_KEY: ${{ secrets.STRAT_MEET_SUPABASE_ANON_KEY }}
+          STRAT_MEET_TEST_SESSION_ID: ${{ secrets.STRAT_MEET_STAGING_SESSION_ID }}
+          STRAT_MEET_TEST_USERS_JSON: ${{ secrets.STRAT_MEET_STAGING_TEST_USERS_JSON }}
+          STRAT_MEET_ENV: ${{ vars.STRAT_MEET_ENV }}
+          STRAT_MEET_ALLOW_LIVE_LOAD_TEST: ${{ vars.STRAT_MEET_ALLOW_LIVE_LOAD_TEST }}
+        run: npm run test:strat-meet-live-realtime
+      - name: Optional Supabase and Vercel region alignment audit
+        env:
+          SUPABASE_ACCESS_TOKEN: ${{ secrets.STRAT_MEET_SUPABASE_ACCESS_TOKEN }}
+          SUPABASE_PROJECT_REF: ${{ vars.STRAT_MEET_SUPABASE_PROJECT_REF }}
+          VERCEL_TOKEN: ${{ secrets.STRAT_MEET_VERCEL_TOKEN }}
+          VERCEL_PROJECT_ID: ${{ vars.STRAT_MEET_VERCEL_PROJECT_ID }}
+          VERCEL_TEAM_ID: ${{ vars.STRAT_MEET_VERCEL_TEAM_ID }}
+          VERCEL_DEPLOYMENT_ID: ${{ vars.STRAT_MEET_VERCEL_DEPLOYMENT_ID }}
+        run: npm run audit:strat-meet-regions
+      - name: Production bundle
+        run: npx vite build
+      - name: Upload Section 2 performance and infrastructure reports
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: strat-meet-section-two-reports
+          path: |
+            strat-meet-live-load-report.json
+            strat-meet-region-audit-report.json
+            strat-meet-synthetic-performance-report.json
+          if-no-files-found: ignore
+          retention-days: 14

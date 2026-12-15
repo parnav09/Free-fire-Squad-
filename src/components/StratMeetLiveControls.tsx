@@ -146,6 +146,9 @@ export default function StratMeetLiveControls(props: Props) {
   // The active session is authoritative for controller identity. The team-settings prop
   // is only a fallback while the session is still being discovered or before it starts.
   const isController=isOwner||userId===assignedIglId;
+  // Keep the long-lived workspace channel independent from controller/presenter UI changes.
+  // The value is read through a ref inside channel callbacks so role changes do not tear down hydration.
+  const isControllerRef=useRef(isController);isControllerRef.current=isController;
   const clearSharedBoard=useCallback(async(action:{type:"register";exportId:string}|{type:"cancel-export";exportId:string}|{type:"clear-without-export"}|{type:"confirm-and-clear";exportId:string;expectedGeneration:number;expectedOperationSequence:number}):Promise<{generation:number;sequence:number}|void>=>{
     if(!supabase||!session||!isOwner)throw new Error("Only the Team Owner can manage the shared-board export and clear lifecycle.");
     if(connectionRef.current!=="online")throw new Error("Reconnect before confirming the shared-board export.");
@@ -155,7 +158,7 @@ export default function StratMeetLiveControls(props: Props) {
       return;
     }
     if(action.type==="clear-without-export"){
-      if(pendingOperationsRef.current.length||operationSyncBusyRef.current)throw new Error("Wait for pending edits to sync before clearing the board.");
+      if(pendingOperationsRef.current.length||operationSyncBusyRef.current||queuedSnapshotRef.current)throw new Error("Wait for pending edits to sync before clearing the board.");
       const expectedGeneration=boardGenerationRef.current;
       const {data,error}=await supabase.rpc("strat_meet_clear_board",{
         p_session_id:session.id,p_map_id:session.map_id,p_expected_generation:expectedGeneration,
@@ -184,7 +187,7 @@ export default function StratMeetLiveControls(props: Props) {
       return;
     }
     if(action.type==="register"){
-      if(pendingOperationsRef.current.length||operationSyncBusyRef.current)throw new Error("Wait for pending edits to sync before exporting the shared board.");
+      if(pendingOperationsRef.current.length||operationSyncBusyRef.current||queuedSnapshotRef.current)throw new Error("Wait for pending edits to sync before exporting the shared board.");
       const expectedGeneration=boardGenerationRef.current;
       const {data,error}=await supabase.rpc("strat_meet_register_export_handoff",{
         p_session_id:session.id,p_map_id:session.map_id,p_expected_generation:expectedGeneration,p_export_id:action.exportId,
@@ -196,7 +199,7 @@ export default function StratMeetLiveControls(props: Props) {
       return {generation:registeredGeneration,sequence:registeredSequence};
     }
     if(action.expectedGeneration!==boardGenerationRef.current)throw new Error("The board generation changed after this PNG was exported. Export the latest board again before clearing.");
-    if(pendingOperationsRef.current.length||operationSyncBusyRef.current)throw new Error("Wait for pending edits to sync before clearing the board.");
+    if(pendingOperationsRef.current.length||operationSyncBusyRef.current||queuedSnapshotRef.current)throw new Error("Wait for pending edits to sync before clearing the board.");
     const {data:clearResult,error:clearError}=await supabase.rpc("strat_meet_confirm_export_and_clear_board",{
       p_session_id:session.id,p_map_id:session.map_id,p_expected_generation:action.expectedGeneration,p_expected_operation_sequence:action.expectedOperationSequence,p_export_id:action.exportId,
     });
@@ -684,7 +687,7 @@ export default function StratMeetLiveControls(props: Props) {
     const runHistoryAction=async(action:"undo"|"redo")=>{
       const operationId=action==="undo"?historyStatusRef.current.undo_op_id:historyStatusRef.current.redo_op_id;
       if(!canEditBoardRef.current||!hydratedOnce||!operationId){setNotice(action==="undo"?"No accepted operation is available to undo.":"Redo is available only after a successful undo.");return;}
-      if(pendingOperationsRef.current.length||operationSyncBusyRef.current){setNotice("Wait for pending board edits to sync before using history.");return;}
+      if(pendingOperationsRef.current.length||operationSyncBusyRef.current||queuedSnapshotRef.current){setNotice("Wait for pending board edits to sync before using history.");return;}
       try{
         const clientSequence=clientSequenceRef.current+1;clientSequenceRef.current=clientSequence;
         try{window.localStorage.setItem(`squad-os:strat-meet:client-seq:v1:${sessionId}:${clientIdRef.current}`,String(clientSequence));}catch{}
@@ -753,7 +756,7 @@ export default function StratMeetLiveControls(props: Props) {
       return allowed;
     };
     const refreshControllerToolAccess=async()=>{
-      if(!isController)return;
+      if(!isControllerRef.current)return;
       const requestId=++toolAccessRefreshSequenceRef.current;
       try{
         const rows=await listStratMeetToolAccess(client,sessionId);
@@ -942,7 +945,7 @@ export default function StratMeetLiveControls(props: Props) {
       window.clearInterval(permissionPollTimer);
       channelRef.current=null;historyActionRef.current=null;onRegisterHistoryActions(null);void client.removeChannel(channel);
     };
-  },[session?.id,session?.current_presenter_id,session?.map_id,mapId,operationStorageKey,recoveryStorageKey,onCameraChange,isController,onRegisterHistoryActions,workspaceRetryToken]);
+  },[session?.id,session?.map_id,mapId,operationStorageKey,recoveryStorageKey,onCameraChange,onRegisterHistoryActions,workspaceRetryToken]);
   useEffect(()=>{
     if(!session||session.map_id!==mapId||connection!=="online"||!channelRef.current)return;
     void trackStratMeetPresence(channelRef.current,{
@@ -1248,7 +1251,7 @@ export default function StratMeetLiveControls(props: Props) {
   };
   const retryWorkspaceHydration=()=>{
     setWorkspaceLoadError(null);setNotice("Retrying workspace connection…");setHydrated(false);setOperationReady(false);setReadySessionId("");setWorkspaceRetryToken(value=>value+1);
-    if(supabase)void loadActiveStratMeet(supabase,teamId).then(latest=>{if(latest)setSession(latest);}).catch(error=>setWorkspaceLoadError(describeWorkspaceFailure(error)));
+    if(supabase)void loadActiveStratMeet(supabase,teamId).then(latest=>{setSession(latest);}).catch(error=>setWorkspaceLoadError(describeWorkspaceFailure(error)));
   };
 
   const start=()=>run(async()=>{
@@ -1290,7 +1293,7 @@ export default function StratMeetLiveControls(props: Props) {
     }catch(error){setNotice(error instanceof Error?error.message:"Tool Access could not be updated.");}
     finally{setToolAccessBusy(false);}
   };
-  const end=()=>run(async()=>{if(!supabase||!session)throw new Error("Meeting is unavailable.");await endStratMeet(supabase,session.id);setSession(null);setPresence([]);setToolAccessGrants([]);setBoardEditAllowed(false);setConnection("offline");},"Meeting ended.");
+  const end=()=>run(async()=>{if(!supabase||!session)throw new Error("Meeting is unavailable.");if(pendingOperationsRef.current.length||operationSyncBusyRef.current||queuedSnapshotRef.current)throw new Error("Sync all pending board edits before ending the meeting. Your local recovery copy is preserved; the meeting remains active.");await endStratMeet(supabase,session.id);setSession(null);setPresence([]);setToolAccessGrants([]);setBoardEditAllowed(false);setConnection("offline");},"Meeting ended.");
 
   return <section className="strat-live-controls" aria-label="Live meeting controls">
     <div className="strat-live-main">
@@ -1301,7 +1304,7 @@ export default function StratMeetLiveControls(props: Props) {
     <div className="strat-live-actions">
       {!session&&canPresent&&<>{isOwner&&assignedIglId&&assignedIglId!==userId&&<label className="strat-presenter-select">Presenter<select value={selectedPresenterId} onChange={event=>setSelectedPresenterId(event.target.value)}><option value={userId}>Owner · You</option><option value={assignedIglId}>Assigned IGL</option></select></label>}<button type="button" disabled={busy} onClick={start}>Create Meeting</button></>}
       {session&&isController&&<details className="strat-tool-access">
-        <summary>Tool Access <span>{toolAccessBusy?"Updating…":toolAccessStatus==="loading"?"Loading…":toolAccessStatus==="error"?"Unavailable":toolAccessGrants.length?toolAccessGrants.length+" granted":"No Access"}</span></summary>
+        <summary>Tool Access <span>{toolAccessBusy?"Updating…":toolAccessStatus==="loading"?"Loading…":toolAccessStatus==="error"?"Unavailable":toolAccessGrants.length?toolAccessGrants.length+" granted":"No additional grants"}</span></summary>
         <div className="strat-tool-access-list">
           {members.filter(member=>member.user_id!==session.owner_id&&member.user_id!==session.assigned_igl_id).map(member=><label key={member.user_id}>
             <input type="checkbox" checked={toolAccessGrants.some(row=>row.user_id===member.user_id)} disabled={toolAccessBusy} onChange={event=>void toggleToolAccess(member.user_id,event.target.checked)}/>
@@ -1315,7 +1318,7 @@ export default function StratMeetLiveControls(props: Props) {
       {session&&isController&&selectedPresenterId!==session.current_presenter_id&&<button type="button" disabled={busy} onClick={assign}>Assign Presenter</button>}
       {session&&canRequestPresenter&&<button type="button" disabled={busy} onClick={request}>Request to Present</button>}
       {session&&isOwner&&!isPresenter&&<button type="button" disabled={busy} onClick={takeover}>Take Over</button>}
-      {session&&isController&&<button type="button" className="strat-live-end-button" disabled={busy} onClick={end}>End Meeting</button>}
+      {session&&isController&&<button type="button" className="strat-live-end-button" disabled={busy||pendingOperationCount>0||operationSyncBusyRef.current||!!queuedSnapshotRef.current} title={pendingOperationCount>0||operationSyncBusyRef.current||!!queuedSnapshotRef.current?"Sync pending board edits before ending the meeting":undefined} onClick={end}>End Meeting</button>}
       {session&&session.map_id!==mapId&&<button type="button" disabled={busy} onClick={()=>onOpenMap(session.map_id)}>Open Active Map</button>}
     </div>
     {pending&&isController&&<div className="strat-handover-prompt">
