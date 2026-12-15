@@ -158,7 +158,7 @@ export default function StratMeetLiveControls(props: Props) {
       return;
     }
     if(action.type==="clear-without-export"){
-      if(pendingOperationsRef.current.length||operationSyncBusyRef.current)throw new Error("Wait for pending edits to sync before clearing the board.");
+      if(pendingOperationsRef.current.length||operationSyncBusyRef.current||queuedSnapshotRef.current)throw new Error("Wait for pending edits to sync before clearing the board.");
       const expectedGeneration=boardGenerationRef.current;
       const {data,error}=await supabase.rpc("strat_meet_clear_board",{
         p_session_id:session.id,p_map_id:session.map_id,p_expected_generation:expectedGeneration,
@@ -187,7 +187,7 @@ export default function StratMeetLiveControls(props: Props) {
       return;
     }
     if(action.type==="register"){
-      if(pendingOperationsRef.current.length||operationSyncBusyRef.current)throw new Error("Wait for pending edits to sync before exporting the shared board.");
+      if(pendingOperationsRef.current.length||operationSyncBusyRef.current||queuedSnapshotRef.current)throw new Error("Wait for pending edits to sync before exporting the shared board.");
       const expectedGeneration=boardGenerationRef.current;
       const {data,error}=await supabase.rpc("strat_meet_register_export_handoff",{
         p_session_id:session.id,p_map_id:session.map_id,p_expected_generation:expectedGeneration,p_export_id:action.exportId,
@@ -199,7 +199,7 @@ export default function StratMeetLiveControls(props: Props) {
       return {generation:registeredGeneration,sequence:registeredSequence};
     }
     if(action.expectedGeneration!==boardGenerationRef.current)throw new Error("The board generation changed after this PNG was exported. Export the latest board again before clearing.");
-    if(pendingOperationsRef.current.length||operationSyncBusyRef.current)throw new Error("Wait for pending edits to sync before clearing the board.");
+    if(pendingOperationsRef.current.length||operationSyncBusyRef.current||queuedSnapshotRef.current)throw new Error("Wait for pending edits to sync before clearing the board.");
     const {data:clearResult,error:clearError}=await supabase.rpc("strat_meet_confirm_export_and_clear_board",{
       p_session_id:session.id,p_map_id:session.map_id,p_expected_generation:action.expectedGeneration,p_expected_operation_sequence:action.expectedOperationSequence,p_export_id:action.exportId,
     });
@@ -687,7 +687,7 @@ export default function StratMeetLiveControls(props: Props) {
     const runHistoryAction=async(action:"undo"|"redo")=>{
       const operationId=action==="undo"?historyStatusRef.current.undo_op_id:historyStatusRef.current.redo_op_id;
       if(!canEditBoardRef.current||!hydratedOnce||!operationId){setNotice(action==="undo"?"No accepted operation is available to undo.":"Redo is available only after a successful undo.");return;}
-      if(pendingOperationsRef.current.length||operationSyncBusyRef.current){setNotice("Wait for pending board edits to sync before using history.");return;}
+      if(pendingOperationsRef.current.length||operationSyncBusyRef.current||queuedSnapshotRef.current){setNotice("Wait for pending board edits to sync before using history.");return;}
       try{
         const clientSequence=clientSequenceRef.current+1;clientSequenceRef.current=clientSequence;
         try{window.localStorage.setItem(`squad-os:strat-meet:client-seq:v1:${sessionId}:${clientIdRef.current}`,String(clientSequence));}catch{}
@@ -1293,7 +1293,7 @@ export default function StratMeetLiveControls(props: Props) {
     }catch(error){setNotice(error instanceof Error?error.message:"Tool Access could not be updated.");}
     finally{setToolAccessBusy(false);}
   };
-  const end=()=>run(async()=>{if(!supabase||!session)throw new Error("Meeting is unavailable.");if(pendingOperationsRef.current.length||operationSyncBusyRef.current||queuedSnapshotRef.current)throw new Error("Sync all pending board edits before ending the meeting. Your local recovery copy is preserved; the meeting remains active.");await endStratMeet(supabase,session.id);setSession(null);setPresence([]);setToolAccessGrants([]);setBoardEditAllowed(false);setConnection("offline");},"Meeting ended.");
+  const end=()=>run(async()=>{if(!supabase||!session)throw new Error("Meeting is unavailable.");if(pendingOperationsRef.current.length||operationSyncBusyRef.current||queuedSnapshotRef.current||queuedSnapshotRef.current)throw new Error("Sync all pending board edits before ending the meeting. Your local recovery copy is preserved; the meeting remains active.");await endStratMeet(supabase,session.id);setSession(null);setPresence([]);setToolAccessGrants([]);setBoardEditAllowed(false);setConnection("offline");},"Meeting ended.");
 
   return <section className="strat-live-controls" aria-label="Live meeting controls">
     <div className="strat-live-main">
