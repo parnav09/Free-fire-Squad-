@@ -633,7 +633,7 @@ export default function StratMeetLiveControls(props: Props) {
             }
           }catch(error){
             const message=error instanceof Error?error.message:"Operation sync failed.";
-            if(["object_revision_conflict","board_generation_conflict","operation_ack","board_operation_invalid","board_operation_patch_invalid","board_operation_payload_invalid","board_edit_not_authorized","client_sequence_reuse","operation_id_reuse","meeting_not_active","operation_batch_invalid","operation_batch_limit_exceeded","operation_batch_order_invalid","operation_batch_client_mismatch","operation_history_payload_invalid","legacy_checkpoint_required","object_missing_conflict","object_restore_not_allowed","operation_created_at_invalid","meeting_not_active"].some(code=>message.includes(code))){
+            if(["object_revision_conflict","board_generation_conflict","operation_ack","board_operation_invalid","board_operation_patch_invalid","board_operation_payload_invalid","board_edit_not_authorized","client_sequence_reuse","operation_id_reuse","meeting_not_active","operation_batch_invalid","operation_batch_limit_exceeded","operation_batch_order_invalid","operation_batch_client_mismatch","operation_history_payload_invalid","operation_history_before_state_mismatch","legacy_checkpoint_required","object_missing_conflict","object_restore_not_allowed","operation_created_at_invalid","meeting_not_active"].some(code=>message.includes(code))){
               incrementStratMeetCounter("operation_conflicts");
               try{await sync();}catch{}
               operationConflictRef.current=true;setOperationConflict(true);setOperationReady(false);
@@ -963,7 +963,10 @@ export default function StratMeetLiveControls(props: Props) {
     const gestureJustEnded=boardGestureActiveRef.current&&!boardGestureActive;
     boardGestureActiveRef.current=boardGestureActive;
     if(boardGestureActive||!operationReady||readySessionId!==session?.id||operationConflict||!session||session.map_id!==mapId||!canEditBoard||!visibleProjectionRef.current)return;
-    if(suppressAnnotationEffectRef.current){suppressAnnotationEffectRef.current=false;return;}
+    // A boolean suppression flag can swallow a real pointer-up edit when React batches it
+    // with a server projection update. The projection equality check below is the
+    // authoritative echo filter; never discard a divergent local annotation state.
+    if(suppressAnnotationEffectRef.current)suppressAnnotationEffectRef.current=false;
     const base=visibleProjectionRef.current;
     if(JSON.stringify(base.objects)===JSON.stringify(annotations))return;
     if(operationDebounceTimerRef.current)window.clearTimeout(operationDebounceTimerRef.current);
@@ -1115,7 +1118,7 @@ export default function StratMeetLiveControls(props: Props) {
   },[publishSharedFocus,onRegisterSharedFocusPublisher]);
 
   useEffect(()=>{
-    if(!session||session.map_id!==mapId||!isPresenter||!hydrated||!supabase)return;
+    if(!session||session.map_id!==mapId||(!isPresenter&&!isOwner)||!hydrated||!supabase)return;
     if(connection!=="online"){lastCameraForFocusRef.current="";return;}
     const client=supabase,sessionId=session.id;
     const serialized=JSON.stringify(camera);
@@ -1146,14 +1149,14 @@ export default function StratMeetLiveControls(props: Props) {
       if(!latest||latest.sessionId!==sessionId)return;
       queueFocusCommit(client,sessionId,userId,latest.region);
     },300);
-  },[camera.zoom,camera.x,camera.y,session?.id,session?.map_id,mapId,isPresenter,hydrated,connection,userId,getNormalizedViewport,queueFocusCommit]);
+  },[camera.zoom,camera.x,camera.y,session?.id,session?.map_id,mapId,isPresenter,isOwner,hydrated,connection,userId,getNormalizedViewport,queueFocusCommit]);
 
   useEffect(()=>()=> {
     if(focusPreviewTimerRef.current)window.clearTimeout(focusPreviewTimerRef.current);
     if(focusCommitTimerRef.current)window.clearTimeout(focusCommitTimerRef.current);
     focusPreviewTimerRef.current=undefined;focusCommitTimerRef.current=undefined;
     latestFocusPreviewRef.current=null;pendingFocusCommitRef.current=null;
-  },[session?.id,session?.map_id,mapId,isPresenter,hydrated]);
+  },[session?.id,session?.map_id,mapId,isPresenter,isOwner,hydrated]);
 
   useEffect(()=>{
     if(!session||session.map_id!==mapId||isPresenter||!supabase)return;
@@ -1236,9 +1239,20 @@ export default function StratMeetLiveControls(props: Props) {
 
   const start=()=>run(async()=>{
     if(!supabase)throw new Error("Supabase is not configured.");
+    // The entry screen can briefly show Start before its active-session poll completes.
+    // Recheck server state before creating so an app-resumed meeting is resumed, not duplicated.
+    const active=await loadActiveStratMeet(supabase,teamId);
+    if(active){setSession(active);return;}
     const presenterId=isOwner?selectedPresenterId:userId;
-    const created=await createStratMeet(supabase,teamId,mapId,presenterId);setSession(created);
-  },"Meeting created. Team members can now join.");
+    try{
+      const created=await createStratMeet(supabase,teamId,mapId,presenterId);
+      setSession(created);
+    }catch(error){
+      const latest=await loadActiveStratMeet(supabase,teamId).catch(()=>null);
+      if(latest){setSession(latest);return;}
+      throw error;
+    }
+  },"Meeting ready. Team members can join.");
   const takeover=()=>run(async()=>{if(!supabase||!session)throw new Error("Meeting is unavailable.");setSession(await takeoverStratMeet(supabase,session.id));},"Owner control transferred.");
   const request=()=>run(async()=>{if(!supabase||!session)throw new Error("Meeting is unavailable.");await requestStratMeetPresenterAccess(supabase,session.id);},"Presenter request sent to the meeting controller.");
   const respond=(accept:boolean)=>run(async()=>{if(!supabase||!pending)throw new Error("No pending request.");setSession(await resolveStratMeetPresenterRequest(supabase,pending.id,accept));setPending(null);},accept?"Presenter access granted.":"Presenter request declined.");
