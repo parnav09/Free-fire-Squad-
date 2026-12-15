@@ -259,7 +259,7 @@ test("Tool Access lists the meeting starter as permanently checked and ending a 
  assert.match(controls,/members\.find\(member=>member\.user_id===session\.started_by\)\?\.display_name\?\?\"Meeting starter\"/);
  assert.match(controls,/Assigned IGL · Always enabled/);
  assert.match(controls,/await endStratMeet\(supabase,endingSessionId\);[\s\S]*?setSession\(null\)/);
- assert.match(controls,/do not let the generic action wrapper immediately reload and resurrect the just-ended active row/);
+ assert.match(controls,/End is terminal for this local workspace/);
  assert.match(controls,/onBoardAccessStateChange\(false,false,false,null\)/);
  assert.match(controls,/if\(!session\)setWorkspaceLoadError\(null\)/);
  assert.doesNotMatch(controls,/const end=\(\)=>run\(/);
