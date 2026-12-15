@@ -55,6 +55,14 @@ test("accessibility and responsive gates remain in source and automated browser 
   assert.match(browser, /1440/);
 });
 
+test("disposable Supabase fixture provides the Storage foldername helper required by export RLS migrations", async () => {
+  const fixture = await read("scripts/strat-meet-phase-two-db-fixtures.sql");
+  assert.match(fixture, /CREATE OR REPLACE FUNCTION storage\\.foldername\\(name text\\)/);
+  assert.match(fixture, /RETURNS text\\[\\]/);
+  assert.match(fixture, /string_to_array\\(name, '\/'\\)/);
+  assert.match(fixture, /GRANT EXECUTE ON FUNCTION storage\\.foldername\\(text\\)/);
+});
+
 test("release gate discovers the complete Strat Meet migration set and does not touch unrelated modules", async () => {
   const files = await readdir(path.join(root, "supabase/migrations"));
   const stratMigrations = files.filter((file) => file.includes("strat_meet") && file.endsWith(".sql"));
