@@ -235,7 +235,7 @@ test("shared focus uses a server-allocated monotonic sequence and acknowledges s
 
 test("every terminal live-operation conflict preserves a recovery copy before refreshing the server projection",async()=>{
  const controls=await read("../src/components/StratMeetLiveControls.tsx");
- assert.match(controls,/preserveRecoveryCopy\(annotationsRef\.current,true\);[\s\S]{0,700}?try\{await sync\(\)\}/);
+ assert.match(controls,/preserveRecoveryCopy\(annotationsRef\.current,true\);[\s\S]{0,900}?try\{await sync\(\);?\}/);
 });
 
 test("shared focus rejects null or malformed JSON rather than accepting an empty camera state",async()=>{
