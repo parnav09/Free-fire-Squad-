@@ -1158,10 +1158,17 @@ export default function StratMeet({ teamId, userId, members, canEdit, isOwner, a
     const local = readLocal();
     setHydratedMapKey("");
     setSelectedId(null);
-    const fitOffset=getCenteredMapOffset(1);
-    cameraStateRef.current={zoom:1,offset:fitOffset};
-    setZoom(1);
-    setOffset(fitOffset);
+    // A meeting lifecycle transition must not reset the user's map camera.
+    // This effect also runs when liveMeetingActive changes; only a real map switch
+    // should return the viewport to Fit. Otherwise hydration/follow-focus can fight
+    // the user's zoomed tactical area and repeatedly snap the map back out.
+    if(cameraResetMapIdRef.current!==map.id){
+      cameraResetMapIdRef.current=map.id;
+      const fitOffset=getCenteredMapOffset(1);
+      cameraStateRef.current={zoom:1,offset:fitOffset};
+      setZoom(1);
+      setOffset(fitOffset);
+    }
     setStatus("Loading saved map…");
     if (endedBoard && endedBoard.session.map_id===map.id) {
       setAnnotations(valid(endedBoard.snapshot));
