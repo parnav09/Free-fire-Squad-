@@ -3,7 +3,8 @@ on:
   push:
     branches:
       - feat/strat-meet-phase-2-live-collaboration
-      - feat/strat-meet-advanced-tactical-workspace\n      - fix/strat-meet-phase-two
+      - feat/strat-meet-advanced-tactical-workspace
+      - fix/strat-meet-phase-two
   pull_request:
     branches: [main]
     paths:
@@ -12,7 +13,8 @@ on:
       - 'src/components/StratMeetLiveControls.tsx'
       - 'src/lib/strat-meet/**'
       - 'supabase/migrations/*strat_meet*'
-      - 'scripts/verify-strat-meet-phase-two.mjs'\n      - 'scripts/verify-strat-meet-phase-two-integration.mjs'
+      - 'scripts/verify-strat-meet-phase-two.mjs'
+      - 'scripts/verify-strat-meet-phase-two-integration.mjs'
       - 'scripts/verify-strat-meet-phase-one.mjs'
       - 'scripts/verify-strat-meet-section-five.mjs'
       - 'scripts/verify-strat-meet-adaptive-rate.mjs'
@@ -133,7 +135,9 @@ jobs:
         run: npm run test:strat-meet-export
       - name: Section 9 UI, selection, route, eraser, polygon, layer, legend and image contracts
         run: npm run test:strat-meet-advanced
-      - name: Phase 2 live editor pipeline and meeting-end safety regression\n        run: node --test scripts/verify-strat-meet-phase-two-integration.mjs\n      - name: Durable operations, deterministic replay and collaborative history contracts
+      - name: Phase 2 live editor pipeline and meeting-end safety regression
+        run: node --test scripts/verify-strat-meet-phase-two-integration.mjs
+      - name: Durable operations, deterministic replay and collaborative history contracts
         run: |
           npm run test:strat-meet-operations
           npm run test:strat-meet-operation-projection
