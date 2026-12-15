@@ -4,7 +4,7 @@ on:
     branches:
       - feat/strat-meet-phase-2-live-collaboration
       - feat/strat-meet-advanced-tactical-workspace
-      - fix/strat-meet-phase-two
+      - fix/strat-meet-phase-one
   pull_request:
     branches: [main]
     paths:
@@ -47,7 +47,7 @@ permissions:
   contents: read
 jobs:
   verify:
-    if: github.event_name != 'pull_request' || github.head_ref == 'fix/strat-meet-phase-two'
+    if: github.event_name != 'pull_request' || github.head_ref == 'fix/strat-meet-phase-one'
     runs-on: ubuntu-latest
     env:
       DATABASE_URL: postgresql://postgres:postgres@localhost:5432/squad_os_test
