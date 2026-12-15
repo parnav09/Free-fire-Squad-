@@ -42,7 +42,7 @@ AS $
       THEN (string_to_array(name, '/'))[1:array_length(string_to_array(name, '/'), 1) - 1]
     ELSE ARRAY[]::text[]
   END
-$;
+$$;
 GRANT EXECUTE ON FUNCTION storage.foldername(text) TO authenticated, anon, service_role;
 
 CREATE SCHEMA realtime;
