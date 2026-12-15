@@ -1290,14 +1290,16 @@ BEGIN
   IF v_camera_seq<>1 THEN RAISE EXCEPTION 'focus write changed the independent camera sequence'; END IF;
 END $verify$;
 DO $verify$
+DECLARE v_state public.strat_meet_live_state;
 BEGIN
-  PERFORM public.strat_meet_commit_focus(
+  v_state:=public.strat_meet_commit_focus(
     current_setting('test.selected_session_id')::uuid,
-    '{"actor_id":"10000000-0000-0000-0000-000000000002","intent":"settled-camera","region":{"x":0.2,"y":0.25,"width":0.3,"height":0.35},"sent_at":"2026-12-11T00:00:00Z"}'::jsonb,
+    '{"actor_id":"10000000-0000-0000-0000-000000000002","intent":"settled-camera","region":{"x":0.3,"y":0.25,"width":0.3,"height":0.35},"sent_at":"2026-12-11T00:00:01Z"}'::jsonb,
     3
   );
-  RAISE EXCEPTION 'focus sequence gap was unexpectedly accepted';
-EXCEPTION WHEN serialization_failure THEN NULL;
+  IF v_state.focus_sequence_number<>2 OR v_state.focus_state->'region'->>'x'<>'0.3' THEN
+    RAISE EXCEPTION 'stale focus cursor did not receive the next server sequence';
+  END IF;
 END $verify$;
 
 -- Simulate the trusted server-side Clear/generation transition as the database owner.
