@@ -4,6 +4,7 @@ export type StratMeetMetricName =
   | "sender_action_to_server_ack_ms"
   | "meeting_create_rpc_ms"
   | "meeting_permission_check_ms"
+  | "meeting_realtime_auth_ms"
   | "meeting_realtime_ready_ms"
   | "meeting_start_to_board_visible_ms"
   | "meeting_start_to_edit_ready_ms"
