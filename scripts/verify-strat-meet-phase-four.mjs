@@ -24,7 +24,7 @@ test("failure-injection coverage is backed by durable-operation, recovery and br
   const multi = await read("scripts/verify-strat-meet-operation-multiclient-db.mjs");
   const browser = await read("scripts/verify-strat-meet-browser.mjs");
   const operations = await read("src/lib/strat-meet/operations.ts");
-  for (const token of ["duplicate", "generation", "pending", "recovery", "permission"]) {
+  for (const token of ["op_id", "generation", "pending", "recovery", "reconcile"]) {
     assert.ok((phase2 + operations).toLowerCase().includes(token), "Missing recovery invariant: " + token);
   }
   for (const token of ["Promise.all", "duplicate", "stale", "journal"]) {
@@ -57,10 +57,10 @@ test("accessibility and responsive gates remain in source and automated browser 
 
 test("disposable Supabase fixture provides the Storage foldername helper required by export RLS migrations", async () => {
   const fixture = await read("scripts/strat-meet-phase-two-db-fixtures.sql");
-  assert.match(fixture, /CREATE OR REPLACE FUNCTION storage\\.foldername\\(name text\\)/);
-  assert.match(fixture, /RETURNS text\\[\\]/);
-  assert.match(fixture, /string_to_array\\(name, '\/'\\)/);
-  assert.match(fixture, /GRANT EXECUTE ON FUNCTION storage\\.foldername\\(text\\)/);
+  assert.match(fixture, /CREATE OR REPLACE FUNCTION storage\.foldername\(name text\)/);
+  assert.match(fixture, /RETURNS text\[\]/);
+  assert.match(fixture, /string_to_array\(name, '\/'\)/);
+  assert.match(fixture, /GRANT EXECUTE ON FUNCTION storage\.foldername\(text\)/);
 });
 
 test("release gate discovers the complete Strat Meet migration set and does not touch unrelated modules", async () => {
