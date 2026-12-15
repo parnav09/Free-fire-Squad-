@@ -227,8 +227,9 @@ export default function App() {
   const [playerOverviewPicker,setPlayerOverviewPicker]=useState<number|null>(null);
   const [playerOverviewPickerQuery,setPlayerOverviewPickerQuery]=useState("");
   const [playerOverviewPendingCharacter,setPlayerOverviewPendingCharacter]=useState<string|null>(null);
-  const [playerOverviewUpcoming,setPlayerOverviewUpcoming]=useState<"pet"|"loadout"|null>(null);
+  const [playerOverviewUpcoming,setPlayerOverviewUpcoming]=useState<"loadout"|"device"|null>(null);
   const [playerOverviewPetPicker,setPlayerOverviewPetPicker]=useState(false);
+  const [onlineMemberIds,setOnlineMemberIds]=useState<Set<string>>(()=>new Set());
   const [playerOverviewPetTarget,setPlayerOverviewPetTarget]=useState<string|null>(null);
 
   const [combatNexusView,setCombatNexusView]=useState<"characters"|"pets"|"loadouts"|null>(null);
@@ -241,15 +242,23 @@ export default function App() {
     if(!selectedRosterMember||!supabase||!team)return;
     void (async()=>{
       try{
-        const [loadoutResult,petResult]=await Promise.all([
+        const [loadoutResult,petResult,legacyResult]=await Promise.all([
           supabase.from("player_character_loadouts").select("active_character_id,passive_character_ids,notes").eq("team_member_id",selectedRosterMember.id).maybeSingle(),
-          supabase.from("player_pet_selections").select("pet_id").eq("team_member_id",selectedRosterMember.id).maybeSingle()
+          supabase.from("player_pet_selections").select("pet_id").eq("team_member_id",selectedRosterMember.id).maybeSingle(),
+          supabase.from("team_members").select("character_loadout").eq("id",selectedRosterMember.id).maybeSingle()
         ]);
         if(loadoutResult.error)throw loadoutResult.error;
         if(petResult.error)throw petResult.error;
+        if(legacyResult.error)throw legacyResult.error;
         if(cancelled)return;
-        const data=loadoutResult.data;
-        const activeId=data?.active_character_id||"";const passiveIds=(data?.passive_character_ids||[]).slice(0,3);const isActive=(id:string)=>characterLoadoutCatalogue.find(character=>character.id===id)?.type.toLowerCase().startsWith("active")===true;const isPassive=(id:string)=>characterLoadoutCatalogue.find(character=>character.id===id)?.type.toLowerCase().startsWith("passive")===true;setCharacterLoadoutDraft({active:isActive(activeId)?activeId:"",passives:passiveIds.map((id: string)=>isPassive(id)?id:"").concat(["","",""]).slice(0,3),petId:petResult.data?.pet_id||"",notes:data?.notes||""});
+        const legacy=(legacyResult.data?.character_loadout||{}) as Record<string,unknown>;
+        const legacyString=(...keys:string[])=>{for(const key of keys){const value=legacy[key];if(typeof value==="string"&&value.trim())return value;}return "";};
+        const legacyArray=(...keys:string[])=>{for(const key of keys){const value=legacy[key];if(Array.isArray(value))return value.filter((id):id is string=>typeof id==="string");}return [];};
+        const activeId=loadoutResult.data?.active_character_id||legacyString("active_character_id","activeCharacterId","active","mainCharacterId");
+        const passiveIds=loadoutResult.data?.passive_character_ids?.length?loadoutResult.data.passive_character_ids:legacyArray("passive_character_ids","passiveCharacterIds","passives","passive");
+        const isActive=(id:string)=>characterLoadoutCatalogue.find(character=>character.id===id)?.type.toLowerCase().startsWith("active")===true;
+        const isPassive=(id:string)=>characterLoadoutCatalogue.find(character=>character.id===id)?.type.toLowerCase().startsWith("passive")===true;
+        setCharacterLoadoutDraft({active:isActive(activeId)?activeId:"",passives:passiveIds.slice(0,3).map((id:string)=>isPassive(id)?id:"").concat(["","",""]).slice(0,3),petId:petResult.data?.pet_id||String(legacy.pet_id||legacy.petId||""),notes:loadoutResult.data?.notes||String(legacy.notes||"")});
       }catch(e){if(!cancelled)setCharacterLoadoutMessage(e instanceof Error?e.message:"Could not load character loadout.");}
     })();
     return()=>{cancelled=true;};
@@ -277,12 +286,17 @@ export default function App() {
     if(!characterLoadoutCatalogue.some(character=>character.id===characterLoadoutDraft.active&&character.type.toLowerCase().startsWith("active"))){setCharacterLoadoutMessage("The main slot only accepts a verified Active skill character.");return;}if(passives.some(id=>!characterLoadoutCatalogue.some(character=>character.id===id&&character.type.toLowerCase().startsWith("passive")))){setCharacterLoadoutMessage("Passive slots only accept verified Passive skill characters.");return;}
     setCharacterLoadoutBusy(true);setCharacterLoadoutMessage("");
     try{
-      const {error}=await supabase.from("player_character_loadouts").upsert({
-        team_id:team.id,team_member_id:selectedRosterMember.id,user_id:selectedRosterMember.user_id,
-        active_character_id:characterLoadoutDraft.active,passive_character_ids:passives,
-        notes:characterLoadoutDraft.notes.trim()||null,updated_by:sessionUserId
-      },{onConflict:"team_member_id"});
+      const legacyPayload={active_character_id:characterLoadoutDraft.active,passive_character_ids:passives,notes:characterLoadoutDraft.notes.trim()||null};
+      const [{error},{error:legacyError}]=await Promise.all([
+        supabase.from("player_character_loadouts").upsert({
+          team_id:team.id,team_member_id:selectedRosterMember.id,user_id:selectedRosterMember.user_id,
+          active_character_id:characterLoadoutDraft.active,passive_character_ids:passives,
+          notes:characterLoadoutDraft.notes.trim()||null,updated_by:sessionUserId
+        },{onConflict:"team_member_id"}),
+        supabase.from("team_members").update({character_loadout:legacyPayload}).eq("id",selectedRosterMember.id)
+      ]);
       if(error)throw error;
+      if(legacyError)throw legacyError;
       setCharacterLoadoutMessage("Character & skill loadout saved.");
     }catch(e){setCharacterLoadoutMessage(e instanceof Error?e.message:"Could not save character loadout.");}
     finally{setCharacterLoadoutBusy(false);}
