@@ -573,7 +573,8 @@ export default function StratMeetLiveControls(props: Props) {
         lastRemoteFocusSequenceRef.current=Math.max(lastRemoteFocusSequenceRef.current,Number(metadata.focus_sequence_number)||0);
         const persistedFocusAt=Date.parse(metadata.focus_state?.sent_at??"");
         if(Number.isFinite(persistedFocusAt))lastRemoteFocusAtRef.current=Math.max(lastRemoteFocusAtRef.current,persistedFocusAt);
-        if(metadata.focus_state?.region&&metadata.focus_state?.actor_id!==userId){incrementStratMeetCounter("shared_focus_checkpoint_restores");onFollowFocus(metadata.focus_state.region,"settled-camera");}
+        // Ignore persisted focus checkpoints; they must not reset a participant's camera.
+
         hydratedOnce=true;setHydrated(true);setReadySessionId(sessionId);
         void loadStratMeetHistoryStatus(client,sessionId).then(setHistoryStatus).catch(()=>setHistoryStatus({can_undo:false,undo_op_id:null,can_redo:false,redo_op_id:null}));
         if(hasStalePending||operationConflictRef.current)setOperationReady(false);else setOperationReady(true);
@@ -1142,42 +1143,9 @@ export default function StratMeetLiveControls(props: Props) {
     return()=>onRegisterSharedFocusPublisher(null);
   },[publishSharedFocus,onRegisterSharedFocusPublisher]);
 
-  useEffect(()=>{
-    const ownerIsConnected=presence.some(member=>member.user_id===session?.owner_id);
-    // Owner has focus priority while connected; the assigned presenter is the fallback
-    // leader when Owner is away. This prevents two clients publishing competing cameras.
-    if(!session||session.map_id!==mapId||(!isOwner&&(!isPresenter||ownerIsConnected))||!hydrated||!supabase)return;
-    if(connection!=="online"){lastCameraForFocusRef.current="";return;}
-    const client=supabase,sessionId=session.id;
-    const serialized=JSON.stringify(camera);
-    if(serialized===lastCameraForFocusRef.current)return;
-    const region=getNormalizedViewport();
-    if(!region||region.width<=0||region.height<=0)return;
-    lastCameraForFocusRef.current=serialized;
-    latestFocusPreviewRef.current={sessionId,region,requestedAt:performance.now()};
+  // Automatic camera-follow publishing is intentionally disabled. Each participant
+  // keeps an independent viewport; explicit Share View / Share Focus actions remain available.
 
-    // Coalesce camera changes into a bounded ~16 Hz ephemeral preview stream.
-    // Keep the timer alive across React camera renders; it always reads the latest region.
-    if(focusPreviewTimerRef.current===undefined){
-      focusPreviewTimerRef.current=window.setTimeout(()=>{
-        focusPreviewTimerRef.current=undefined;
-        const latest=latestFocusPreviewRef.current;
-        if(!latest||latest.sessionId!==sessionId)return;
-        recordStratMeetMetric("shared_focus_input_to_preview_ms",Math.max(0,performance.now()-latest.requestedAt));
-        const centerX=latest.region.x+latest.region.width/2,centerY=latest.region.y+latest.region.height/2;
-        publishEphemeralRef.current({event_type:"preview",intent:"gesture",x:centerX,y:centerY,region:latest.region});
-      },60);
-    }else incrementStratMeetCounter("shared_focus_preview_coalesced");
-
-    // Persist only the final settled viewport; previews never write to Postgres.
-    if(focusCommitTimerRef.current)window.clearTimeout(focusCommitTimerRef.current);
-    focusCommitTimerRef.current=window.setTimeout(()=>{
-      focusCommitTimerRef.current=undefined;
-      const latest=latestFocusPreviewRef.current;
-      if(!latest||latest.sessionId!==sessionId)return;
-      queueFocusCommit(client,sessionId,userId,latest.region);
-    },300);
-  },[camera.zoom,camera.x,camera.y,session?.id,session?.map_id,mapId,isPresenter,isOwner,presence,hydrated,connection,userId,getNormalizedViewport,queueFocusCommit]);
 
   useEffect(()=>()=> {
     if(focusPreviewTimerRef.current)window.clearTimeout(focusPreviewTimerRef.current);
