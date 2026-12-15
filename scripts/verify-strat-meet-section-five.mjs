@@ -131,7 +131,7 @@ test("meeting start/end transitions reset paused Follow Focus and cancel stale R
   assert.match(component,/\},\[map\?\.id,liveMeetingActive,liveSessionId,getNormalizedViewport\]\);/);
   assert.match(component,/cancelAnimationFrame\(followAnimationRef\.current\)/);
   assert.match(component,/followTargetRef\.current=null/);
-  assert.match(controls,/latestFocusPreviewRef\.current=null;pendingFocusCommitRef\.current=null;\s*\},\[session\?\.id,session\?\.map_id,mapId,isPresenter,hydrated\]\);/);
+  assert.match(controls,/latestFocusPreviewRef\.current=null;pendingFocusCommitRef\.current=null;\s*\},\[session\?\.id,session\?\.map_id,mapId,isPresenter,isOwner,hydrated\]\);/,"Follow Focus cleanup must also reset when Owner controller authority changes.");
   assert.match(controls,/clearTimeout\(focusPreviewTimerRef\.current\)/);
   assert.match(controls,/clearTimeout\(focusCommitTimerRef\.current\)/);
 });
