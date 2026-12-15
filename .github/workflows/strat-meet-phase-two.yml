@@ -45,7 +45,7 @@ permissions:
   contents: read
 jobs:
   verify:
-    if: github.event_name != 'pull_request' || github.head_ref == 'feat/strat-meet-advanced-tactical-workspace' || github.head_ref == 'feat/strat-meet-phase-2-live-collaboration'
+    if: github.event_name != 'pull_request' || github.head_ref == 'feat/strat-meet-advanced-tactical-workspace' || github.head_ref == 'feat/strat-meet-phase-2-live-collaboration' || github.head_ref == 'fix/strat-meet-collaboration-recovery-tools-follow'
     runs-on: ubuntu-latest
     env:
       DATABASE_URL: postgresql://postgres:postgres@localhost:5432/squad_os_test
@@ -100,6 +100,7 @@ jobs:
           psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f supabase/migrations/20261211140000_strat_meet_normalized_shared_focus.sql
           psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f supabase/migrations/20261211150000_strat_meet_collaborative_history.sql
           psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f supabase/migrations/20261211160000_strat_meet_history_authoritative_state.sql
+          psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f supabase/migrations/20261215170000_strat_meet_live_operation_recovery_and_focus_sequence.sql
           psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f supabase/migrations/20261211170000_strat_meet_atomic_clear_outbox.sql
           psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f supabase/migrations/20261211180000_strat_meet_private_assets.sql
           psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f supabase/migrations/20261212010000_strat_meet_bounded_operation_batches.sql
