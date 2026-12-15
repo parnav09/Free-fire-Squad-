@@ -222,5 +222,5 @@ test("meeting startup skips the serial active-session preflight and overlaps per
  const authStart=live.indexOf("await client.realtime.setAuth()");
  const channelStart=live.indexOf("const createdChannel=createStratMeetChannel");
  assert.ok(authStart>=0&&channelStart>authStart,"Private Realtime authorization must be set before subscribing.");
- for(const metric of ["meeting_create_rpc_ms","meeting_permission_check_ms","meeting_realtime_auth_ms","meeting_realtime_ready_ms,"meeting_start_to_board_visible_ms","meeting_start_to_edit_ready_ms"])assert.ok(perf.includes(metric));
+ for(const metric of ["meeting_create_rpc_ms","meeting_permission_check_ms","meeting_realtime_auth_ms","meeting_realtime_ready_ms","meeting_start_to_board_visible_ms","meeting_start_to_edit_ready_ms"])assert.ok(perf.includes(metric));
 });
