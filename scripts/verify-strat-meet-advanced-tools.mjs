@@ -353,7 +353,10 @@ test("shared viewport focus uses normalized map coordinates, bounded ephemeral p
  assert.match(live,/lastRemoteFocusAtRef\.current=Math\.max\(lastRemoteFocusAtRef\.current,persistedFocusAt\)/,"A reconnect sync must never lower the stale-preview watermark.");
  assert.match(live,/acceptStratMeetSharedFocusPreview\(event,lastRemoteFocusAtRef\.current,lastRemoteFocusSequenceRef\.current\)/,"Settled focus events must be ordered by their own focus sequence, not board operations.");
  assert.match(live,/focus_sequence_number:Number\(acceptedState\.focus_sequence_number\)\|\|nextSequence/);
- assert.match(live,/focus=\{\.\.\.focus,sent_at:new Date\(\)\.toISOString\(\)\}/,"Sequence-conflict retries must get a fresh monotonic timestamp.");
+ const focusPayload=live.indexOf("const focus:StratMeetFocusState={actor_id:pending.actorId,intent:\"settled-camera\",region:pending.region,sent_at:new Date().toISOString()}");
+ const retryLoop=live.indexOf("for(let attempt=0;attempt<4&&!acceptedState;attempt++)");
+ const commitCall=live.indexOf("commitStratMeetFocus(pending.client,pending.sessionId,focus,nextSequence)");
+ assert.ok(focusPayload>=0&&retryLoop>focusPayload&&commitCall>retryLoop,"One stable timestamped focus payload must be reused across retries so a committed-but-timed-out RPC is idempotent.");
  assert.match(client,/focus_sequence_number\?:number/);
  assert.match(live,/for\(let attempt=0;attempt<4&&!acceptedState;attempt\+\+\)/);
  assert.match(live,/samePayload/);
