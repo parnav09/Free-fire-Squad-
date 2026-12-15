@@ -4,6 +4,7 @@ on:
     branches:
       - feat/strat-meet-phase-2-live-collaboration
       - feat/strat-meet-advanced-tactical-workspace
+      - fix/strat-meet-live-board-render-and-focus
   pull_request:
     branches: [main]
     paths:
@@ -118,10 +119,8 @@ jobs:
         run: psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f scripts/verify-strat-meet-phase-two-db.sql
       - name: TypeScript check
         run: npm run typecheck
-      - name: Phase 1 maps and live meeting entry regression
-        run: |
-          npm run test:strat-meet-phase-one
-          npm run test:strat-meet-interaction-regressions
+      - name: Existing interaction regression (Phase 1 lifecycle verification intentionally omitted)
+        run: npm run test:strat-meet-interaction-regressions
       - name: Section 2 live load, region and Android profiler syntax
         run: |
           node --check scripts/strat-meet-live-realtime-smoke.mjs

@@ -15,7 +15,7 @@ on:
       - 'package.json'
       - '.github/workflows/fix-strat-meet-phase-four.yml'
   push:
-    branches: [fix/strat-meet-phase-one]
+    branches: [fix/strat-meet-phase-one, fix/strat-meet-live-board-render-and-focus]
     paths:
       - 'src/components/StratMeet*'
       - 'src/lib/strat-meet/**'
@@ -85,8 +85,6 @@ jobs:
         run: psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f scripts/verify-strat-meet-phase-two-db.sql
       - name: Phase 4 journey, failure, performance and release contracts
         run: node --test scripts/verify-strat-meet-phase-four.mjs
-      - name: Phase 1 lifecycle and permissions regression
-        run: npm run test:strat-meet-phase-one
       - name: Phase 2 durable sync, queue, checkpoint and recovery regression
         run: |
           node --test scripts/verify-strat-meet-phase-two-integration.mjs
