@@ -363,6 +363,7 @@ export default function StratMeet({ teamId, userId, members, canEdit, isOwner, a
   // Do not overwrite it from React render state: unrelated state updates (e.g. follow pause)
   // can occur before the pending frame paints the latest pointer/wheel camera.
   const cameraStateRef=useRef({zoom,offset});
+  const cameraResetMapIdRef=useRef<string|null>(null);
   const [status, setStatus] = useState("");
   const [clearConfirmOpen, setClearConfirmOpen] = useState(false);
   const [clearBusy,setClearBusy]=useState(false);
