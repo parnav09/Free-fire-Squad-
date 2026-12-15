@@ -1490,17 +1490,24 @@ END $verify$;
 SELECT public.strat_meet_history_action(current_setting('test.history_session_id')::uuid,'redo','30000000-0000-0000-0000-000000000051'::uuid,'30000000-0000-0000-0000-000000000053'::uuid,'40000000-0000-0000-0000-000000000051'::uuid,3,1);
 -- Retry the identical redo request: return the same accepted compensation.
 SELECT public.strat_meet_history_action(current_setting('test.history_session_id')::uuid,'redo','30000000-0000-0000-0000-000000000051'::uuid,'30000000-0000-0000-0000-000000000053'::uuid,'40000000-0000-0000-0000-000000000051'::uuid,3,1);
--- A forged client before-state must be rejected; the server reconstructs the board from checkpoint + journal.
+-- A stale client inverse patch must not abort a valid operation. The server stores
+-- the authoritative before-state reconstructed from checkpoint + accepted journal.
+SELECT public.strat_meet_append_operation_with_history(
+ current_setting('test.history_session_id')::uuid,
+ '30000000-0000-0000-0000-000000000058'::uuid,
+ '40000000-0000-0000-0000-000000000058'::uuid,
+ 1,1,3,'update','history-pin','{"label":"Server Derived"}'::jsonb,'{"label":"NOT THE SERVER STATE"}'::jsonb,null
+);
 DO $verify$
+DECLARE v_before jsonb;v_after jsonb;
 BEGIN
- PERFORM public.strat_meet_append_operation_with_history(
-  current_setting('test.history_session_id')::uuid,
-  '30000000-0000-0000-0000-000000000058'::uuid,
-  '40000000-0000-0000-0000-000000000051'::uuid,
-  4,1,0,'update','history-pin','{"label":"Forged"}'::jsonb,'{"label":"NOT THE SERVER STATE"}'::jsonb,null
- );
- RAISE EXCEPTION 'forged before-state was unexpectedly accepted';
-EXCEPTION WHEN invalid_parameter_value THEN NULL;
+ SELECT before_payload,after_payload INTO v_before,v_after
+ FROM public.strat_meet_operation_history
+ WHERE session_id=current_setting('test.history_session_id')::uuid
+   AND op_id='30000000-0000-0000-0000-000000000058'::uuid;
+ IF v_before->>'label'<>'History' OR v_after->>'label'<>'Server Derived' THEN
+  RAISE EXCEPTION 'server did not derive authoritative inverse history for a stale client patch';
+ END IF;
 END $verify$;
 -- Update: verify exact before/after patch compensation.
 SELECT public.strat_meet_append_operation_with_history(current_setting('test.history_session_id')::uuid,'30000000-0000-0000-0000-000000000060'::uuid,'40000000-0000-0000-0000-000000000051'::uuid,4,1,0,'create','history-update-pin','{"id":"history-update-pin","kind":"pin","label":"Before","groupId":"squad"}'::jsonb,null,null);
