@@ -36,7 +36,7 @@ RETURNS text[]
 LANGUAGE sql
 IMMUTABLE
 STRICT
-AS $
+AS $$
   SELECT CASE
     WHEN position('/' in name) > 0
       THEN (string_to_array(name, '/'))[1:array_length(string_to_array(name, '/'), 1) - 1]
