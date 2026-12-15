@@ -27,7 +27,7 @@ test("live board mutations use the durable operation pipeline, not the legacy sn
 
 test("meeting end is blocked while durable operations or legacy snapshot work remain unsettled", async () => {
   const live = await read("../src/components/StratMeetLiveControls.tsx");
-  const endHandler = live.slice(live.indexOf("const end=()=>"), live.indexOf("\n\n  return <section", live.indexOf("const end=()=>")));
+  const endHandler = live.slice(live.indexOf("const end=async()=>"), live.indexOf("\n\n  return <section", live.indexOf("const end=()=>")));
   assert.match(endHandler, /pendingOperationsRef\.current\.length/);
   assert.match(endHandler, /operationSyncBusyRef\.current/);
   assert.match(endHandler, /queuedSnapshotRef\.current/);
@@ -56,7 +56,8 @@ test("pending queue is session-scoped, generation-checked and recovery-safe", as
   const operations = await read("../src/lib/strat-meet/operations.ts");
   for (const contract of [
     "readPendingOperationQueue(window.localStorage,operationStorageKey)",
-    "findAcceptedStratMeetOperations(client,sessionId,pendingOperationsRef.current.map",
+    "const pendingIds=pendingOperationsRef.current.map(item=>item.operation.op_id)",
+    "findAcceptedStratMeetOperations(client,sessionId,pendingIds)",
     "item.operation.board_generation!==generation",
     "preserveRecoveryCopy(annotationsRef.current,true)",
     "rebaseBoardObjects(saved.baseAnnotations,saved.annotations,confirmed.objects)",
@@ -75,6 +76,9 @@ test("sync status and pending-work copy never describe local-only edits as cloud
   assert.match(live, /unsynced local edits · not on shared board/);
 });
 
-// CI trigger: rerun phases 2–4 and Sections 5–7; Phase 1 verification is intentionally excluded.
 
-// Follow-up trigger after CI gate correction: run only the remaining phases and Section 5–7 suites.
+test("legacy session creation persists the authenticated starter identity", async () => {
+  const migration = await read("../supabase/migrations/20261216100000_strat_meet_create_session_starter_identity.sql");
+  assert.match(migration, /create or replace function public\\.strat_meet_create_session\\(p_team_id uuid,p_map_id text\\)/);
+  assert.match(migration, /return public\\.strat_meet_create_session_selected\\(p_team_id,p_map_id,auth\\.uid\\(\\)\\)/);
+});
