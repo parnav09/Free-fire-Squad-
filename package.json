@@ -74,7 +74,8 @@
     "test:strat-meet-section-five": "node --experimental-strip-types --test scripts/verify-strat-meet-section-five.mjs",
     "test:strat-meet-section-six": "node --experimental-strip-types --test scripts/verify-strat-meet-section-six.mjs",
     "test:strat-meet-section-twelve": "node --test scripts/verify-strat-meet-section-twelve.mjs",
-    "test:strat-meet-interaction-regressions": "node --test scripts/verify-strat-meet-interaction-regressions.mjs"
+    "test:strat-meet-interaction-regressions": "node --test scripts/verify-strat-meet-interaction-regressions.mjs",
+    "test:strat-meet-browser-acceptance": "node scripts/verify-strat-meet-browser.mjs"
   },
   "dependencies": {
     "@supabase/supabase-js": "2.117.1",
