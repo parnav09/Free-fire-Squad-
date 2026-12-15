@@ -216,5 +216,7 @@ test("meeting startup skips the serial active-session preflight and overlaps per
  assert.match(live,/void sync\(\)\.catch\(error=>/);
  assert.match(live,/firstConnection\?await initialPermissionPromise:await refreshOwnBoardPermission\(\)/);
  assert.match(live,/void refreshControllerToolAccess\(\)\.catch\(\)/);
+ assert.ok(live.includes("if(disposed)return;"),"Late Realtime callbacks must stop after teardown.");
+ assert.ok(live.includes("if(disposed||!isControllerRef.current)return;"),"Controller roster refresh must stop after teardown.");
  for(const metric of ["meeting_create_rpc_ms","meeting_permission_check_ms","meeting_realtime_ready_ms","meeting_start_to_board_visible_ms","meeting_start_to_edit_ready_ms"])assert.ok(perf.includes(metric));
 });
