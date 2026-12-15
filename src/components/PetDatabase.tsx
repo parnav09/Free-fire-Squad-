@@ -113,9 +113,9 @@ function petNameScore(pet: PetEntry, rawQuery: string) {
   return best;
 }
 
-type Props = { onBack: () => void; initialSelectedPetId?: string | null; selectionMode?: boolean; onSelectPet?: (petId: string) => void };
+type Props = { onBack: () => void; initialSelectedPetId?: string | null; selectionMode?: boolean; onSelectPet?: (petId: string) => void; excludePetIds?: string[] };
 
-export default function PetDatabase({ onBack, initialSelectedPetId = null, selectionMode = false, onSelectPet }: Props) {
+export default function PetDatabase({ onBack, initialSelectedPetId = null, selectionMode = false, onSelectPet, excludePetIds = [] }: Props) {
   const [query, setQuery] = useState("");
   const [selectedId, setSelectedId] = useState<string | null>(initialSelectedPetId);
   const [showSuggestions, setShowSuggestions] = useState(false);
@@ -124,17 +124,24 @@ export default function PetDatabase({ onBack, initialSelectedPetId = null, selec
   const [language, setLanguage] = useState<"en" | "hi-en">("en");
   const isHindi = language === "hi-en";
   const batchSize = 8;
+  useEffect(() => {
+    const syncVisibleCount = () => setVisibleCount(window.innerWidth > 700 ? pets.length : batchSize);
+    syncVisibleCount();
+    window.addEventListener("resize", syncVisibleCount);
+    return () => window.removeEventListener("resize", syncVisibleCount);
+  }, []);
   const selected = pets.find(pet => pet.id === selectedId);
   const matches = useMemo(() => pets
     .map(pet => ({ pet, score: petNameScore(pet, query) }))
-    .filter(result => !query.trim() || result.score > 0)
+    .filter(result => !excludePetIds.includes(result.pet.id) && (!query.trim() || result.score > 0))
     .sort((a, b) => b.score - a.score || a.pet.name.localeCompare(b.pet.name, undefined, { sensitivity: "base" }))
     .map(result => result.pet), [query]);
   const suggestions = useMemo(() => pets
     .map(pet => ({ pet, score: petNameScore(pet, query) }))
     .filter(result => query.trim() && result.score > 0)
     .sort((a, b) => b.score - a.score || a.pet.name.localeCompare(b.pet.name, undefined, { sensitivity: "base" }))
-    .slice(0, 6), [query]);
+    .filter(result => !excludePetIds.includes(result.pet.id))
+    .slice(0, 6), [query, excludePetIds]);
   const profileCount = Object.keys(petProfiles).length;
 
   const resetToList = () => {
