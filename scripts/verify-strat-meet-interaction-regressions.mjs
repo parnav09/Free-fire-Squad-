@@ -90,6 +90,16 @@ test("the current team Owner and current assigned IGL retain controller toolbox 
 });
 
 
+test("route draft actions have premium enabled states, keyboard focus and responsive touch targets",async()=>{
+ const css=await read("../src/components/StratMeet.css");
+ assert.match(css,/\.strat-route-draft-actions button\s*\{[^}]*min-height:44px/s);
+ assert.match(css,/\.strat-route-draft-actions \.strat-route-finish:hover\s*\{/);
+ assert.match(css,/\.strat-route-draft-actions \.strat-route-cancel:hover\s*\{/);
+ assert.match(css,/\.strat-route-draft-actions button:focus-visible\s*\{/);
+ assert.match(css,/@media\(max-width:700px\)\s*\{\s*\.strat-route-draft-actions\s*\{[^}]*display:grid/s);
+ assert.match(css,/@media\(max-width:360px\)/);
+});
+ 
 test("Owner and assigned IGL can independently start meetings and both remain full board controllers, including when they are the same account",async()=>{
  const controls=await read("../src/components/StratMeetLiveControls.tsx");
  const entry=await read("../src/components/StratMeet.tsx");
