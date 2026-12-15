@@ -1,6 +1,8 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { STRAT_MEET_MAPS, type StratMeetMap } from "../data/stratMeetMaps";
+import StratMeetMapAssetCard from "./StratMeetMapAssetCard";
+import { getStratMeetMapAssetKey, getStratMeetMapMaxZoom, getStratMeetMapSourceLabel } from "../lib/strat-meet/map-assets";
 import { STRAT_MEET_CHARACTER_PORTRAITS, STRAT_MEET_GARENA_CONCEPT_REFERENCE_MARKERS, STRAT_MEET_OBJECT_MARKERS, STRAT_MEET_TRUSTED_ASSET_SOURCES } from "../data/stratMeetAssetLibrary";
 import { supabase } from "../lib/supabase/client";
 import "./StratMeet.css";
@@ -997,9 +999,9 @@ export default function StratMeet({ teamId, userId, members, canEdit, isOwner, a
   };
   const calculateMaxZoom = useCallback(() => {
     if (!map) return 1;
-    // Workstation zoom ceiling: 400% (4×), including lower-resolution maps.
-    // The original image pixels remain intact; browser interpolation may soften smaller maps.
-    return 4;
+    // Respect the real source pixel density: a 1024px map must not be advertised
+    // as equally detailed at 4× as the 4096px Solara source.
+    return getStratMeetMapMaxZoom(map, stageRef.current?.clientWidth ?? 760);
   }, [map]);
   const clampOffset = useCallback((x: number, y: number, nextZoom: number) => {
     const viewport = viewportRef.current;
@@ -2449,7 +2451,7 @@ export default function StratMeet({ teamId, userId, members, canEdit, isOwner, a
         <div className="strat-map-gallery" onWheel={(event) => { if (window.matchMedia("(min-width: 1101px)").matches && Math.abs(event.deltaY) > Math.abs(event.deltaX)) { event.preventDefault(); event.currentTarget.scrollBy({ left: event.deltaY, behavior: "smooth" }); } }}>
           {STRAT_MEET_MAPS.map((item) => (
             <button className="strat-map-card" type="button" key={item.id} onClick={() => openMap(item)}>
-              <span className="strat-map-image-wrap"><img src={item.src} alt={item.name + " full map"} loading="lazy" /></span>
+              <span className="strat-map-image-wrap"><StratMeetMapAssetCard map={item} /></span>
               <span className="strat-map-card-name">{item.name}</span>
             </button>
           ))}
@@ -2985,7 +2987,7 @@ export default function StratMeet({ teamId, userId, members, canEdit, isOwner, a
                 clearPointerTracking(event.pointerId);
               }}
             >
-              <img key={map.id+"-"+mapImageRetryKey} ref={imageRef} src={map.src} alt={map.name + " original full map"} draggable={false} onLoad={() => {
+              <img key={getStratMeetMapAssetKey(map)+"-"+mapImageRetryKey} data-asset-key={getStratMeetMapAssetKey(map)} data-source-resolution={getStratMeetMapSourceLabel(map)} ref={imageRef} src={map.src} alt={map.name + " original full map · "+getStratMeetMapSourceLabel(map)} draggable={false} onLoad={() => {
                 cancelPointerGestures();setMapImageReady(true);setMapImageFailed(false);setStatus("");
                 const nextLimit=calculateMaxZoom();setMaxZoom(nextLimit);
                 const current=cameraStateRef.current,nextZoom=Math.min(current.zoom,nextLimit);
