@@ -16,7 +16,7 @@ test("Phase 4 keeps the full journey inside the existing Strat Meet product", as
   for (const token of ["grant", "revoke", "endStratMeet", "strat_meet_clear_board", "pendingOperationCount"]) {
     assert.ok(live.toLowerCase().includes(token.toLowerCase()), "Missing live lifecycle/access path: " + token);
   }
-  assert.equal((maps.match(/assetType: "original"/g) ?? []).length, 7);
+  assert.equal((maps.match(/^\s+assetType: "original",$/gm) ?? []).length, 7);
 });
 
 test("failure-injection coverage is backed by durable-operation, recovery and browser suites", async () => {
