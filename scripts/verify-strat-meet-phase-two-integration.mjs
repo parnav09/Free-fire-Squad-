@@ -82,3 +82,5 @@ test("legacy session creation persists the authenticated starter identity", asyn
   assert.match(migration, /create or replace function public\\.strat_meet_create_session\\(p_team_id uuid,p_map_id text\\)/);
   assert.match(migration, /return public\\.strat_meet_create_session_selected\\(p_team_id,p_map_id,auth\\.uid\\(\\)\\)/);
 });
+
+// Re-run remaining phase checks against the corrected starter-aware migration chain.
