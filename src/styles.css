@@ -1384,3 +1384,11 @@ button:focus-visible{outline:2px solid #66d7f4!important;outline-offset:2px!impo
   .player-overview-main-card>.player-overview-character-name{padding-inline:2px}
   .player-overview-passive-card>.player-overview-character-name{margin-top:5px}
 }
+
+/* Player Overview · pet selection tile */
+.player-overview-pet-card{cursor:default;grid-template-rows:auto auto 1fr auto auto;}
+.player-overview-pet-card .player-overview-art-button{height:76px;min-height:76px;margin:3px 0;color:#e9f5ff;border-radius:10px;}
+.player-overview-pet-art-button strong{text-transform:capitalize;font-size:13px;line-height:1.25;text-align:center;}
+.player-overview-pet-pick{grid-column:2;justify-self:start;margin-top:7px;padding:7px 12px;border:1px solid rgba(93,190,232,.34);border-radius:9px;background:rgba(44,133,177,.14);color:#cceeff;font-size:11px;font-weight:800;cursor:pointer;}
+.player-overview-pet-pick:hover{border-color:rgba(113,216,242,.7);background:rgba(44,133,177,.24);}
+@media(max-width:640px){.player-overview-pet-card .player-overview-art-button{height:64px;min-height:64px}.player-overview-pet-pick{padding:6px 10px}}

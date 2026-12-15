@@ -113,11 +113,11 @@ function petNameScore(pet: PetEntry, rawQuery: string) {
   return best;
 }
 
-type Props = { onBack: () => void };
+type Props = { onBack: () => void; initialSelectedPetId?: string | null; selectionMode?: boolean; onSelectPet?: (petId: string) => void };
 
-export default function PetDatabase({ onBack }: Props) {
+export default function PetDatabase({ onBack, initialSelectedPetId = null, selectionMode = false, onSelectPet }: Props) {
   const [query, setQuery] = useState("");
-  const [selectedId, setSelectedId] = useState<string | null>(null);
+  const [selectedId, setSelectedId] = useState<string | null>(initialSelectedPetId);
   const [showSuggestions, setShowSuggestions] = useState(false);
   const [activeSuggestionIndex, setActiveSuggestionIndex] = useState(0);
   const [visibleCount, setVisibleCount] = useState(8);
@@ -220,14 +220,14 @@ export default function PetDatabase({ onBack }: Props) {
 
   return <main className="character-database pet-character-catalogue">
     <div className="character-db-toolbar">
-      <div><button type="button" className="character-back-button" onClick={onBack}><span aria-hidden="true">←</span> {isHindi ? "Combat Nexus par wapas" : "Back to Combat Nexus"}</button><div className="character-db-eyebrow">SQUAD OS / COMBAT NEXUS</div></div>
+      <div><button type="button" className="character-back-button" onClick={onBack}><span aria-hidden="true">←</span> {selectionMode ? (isHindi ? "Player overview par wapas" : "Back to Player Overview") : (isHindi ? "Combat Nexus par wapas" : "Back to Combat Nexus")}</button><div className="character-db-eyebrow">SQUAD OS / COMBAT NEXUS</div></div>
       <div className="character-language-control" role="group" aria-label="Pet catalogue language">
         <button type="button" className={language === "en" ? "active" : ""} aria-pressed={language === "en"} onClick={() => setLanguage("en")}>EN</button>
         <button type="button" className={language === "hi-en" ? "active" : ""} aria-pressed={language === "hi-en"} onClick={() => setLanguage("hi-en")}>HI+EN</button>
       </div>
     </div>
     <header className="character-db-heading">
-      <div><div className="character-db-eyebrow">COMPANION DATABASE</div><h1>Pet Database</h1><p>{isHindi ? "Official pet names, typo-tolerant search aur Character-style individual profiles." : "Official pet names, typo-tolerant search and Character-style individual profiles."}</p></div>
+      <div><div className="character-db-eyebrow">COMPANION DATABASE</div><h1>{selectionMode ? "Choose a Pet" : "Pet Database"}</h1><p>{selectionMode ? "Select a companion for this player. Tap a pet card to choose it." : (isHindi ? "Official pet names, typo-tolerant search aur Character-style individual profiles." : "Official pet names, typo-tolerant search and Character-style individual profiles.")}</p></div>
       <div className="character-db-count"><b>{pets.length}</b><span>PET PROFILES<small>{isHindi ? `${profileCount} detailed profiles · artwork hold par` : `${profileCount} detailed profiles · artwork on hold`}</small></span></div>
     </header>
     <div className="character-search-wrap">
@@ -252,11 +252,11 @@ export default function PetDatabase({ onBack }: Props) {
     </div>
     <div className="character-results-head"><div><b>PET PROFILES</b><span>{matches.length} {isHindi ? "matches mile" : "matches found"}</span></div><span className="character-sort-label">A–Z · Alphabetical</span></div>
     {matches.length ? <div className="character-profile-grid">
-      {(query.trim() ? matches : matches.slice(0, visibleCount)).map(pet => <button type="button" className={`character-result-card${pet.imageUrl ? " character-result-card--alok-match-cutout" : ""}`} key={pet.id} onClick={() => selectPet(pet)}>
+      {(query.trim() ? matches : matches.slice(0, visibleCount)).map(pet => <button type="button" className={`character-result-card${pet.imageUrl ? " character-result-card--alok-match-cutout" : ""}`} key={pet.id} onClick={() => selectionMode && onSelectPet ? onSelectPet(pet.id) : selectPet(pet)}>
         <div className="character-result-art">
           <PetArtwork pet={pet} variant="card" />
         </div>
-        <div className="character-result-copy"><span className="character-result-status">{pet.status === "verified" ? "OFFICIAL NAME VERIFIED" : "NAME CONFIRMATION PENDING"}</span><h2>{pet.name}</h2><b>{petProfiles[pet.id] ? petProfiles[pet.id].skill : pet.id === "kitty" ? "Cosmetic-only · No skill" : "Pet profile"}</b><p>{petProfiles[pet.id] ? (isHindi ? (petHinglish[pet.id]?.summary || petProfiles[pet.id].summary) : petProfiles[pet.id].summary) : pet.id === "kitty" ? (isHindi ? "Sirf appearance ke liye; gameplay ability nahi." : "Appearance-focused pet with no gameplay ability.") : "Official name indexed. Detailed profile will be added in its assigned batch."}</p><span className="character-result-open">{isHindi ? "Full profile dekhein" : "Open full profile"} </span></div>
+        <div className="character-result-copy"><span className="character-result-status">{pet.status === "verified" ? "OFFICIAL NAME VERIFIED" : "NAME CONFIRMATION PENDING"}</span><h2>{pet.name}</h2><b>{petProfiles[pet.id] ? petProfiles[pet.id].skill : pet.id === "kitty" ? "Cosmetic-only · No skill" : "Pet profile"}</b><p>{petProfiles[pet.id] ? (isHindi ? (petHinglish[pet.id]?.summary || petProfiles[pet.id].summary) : petProfiles[pet.id].summary) : pet.id === "kitty" ? (isHindi ? "Sirf appearance ke liye; gameplay ability nahi." : "Appearance-focused pet with no gameplay ability.") : "Official name indexed. Detailed profile will be added in its assigned batch."}</p><span className="character-result-open">{selectionMode ? (isHindi ? "Select this pet" : "Choose this pet") : (isHindi ? "Full profile dekhein" : "Open full profile")} </span></div>
         
       </button>)}
     </div> : <div className="character-empty-state"><b>{isHindi ? "Koi matching pet nahi mila" : "No matching pet"}</b><span>{isHindi ? "Dusri spelling ya chhota naam try karein." : "Try another spelling or a shorter name."}</span></div>}
