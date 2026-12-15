@@ -840,7 +840,8 @@ export default function StratMeetLiveControls(props: Props) {
         void (async()=>{
           // First join reuses the permission check already running in parallel with
           // channel setup. Reconnects still revalidate before queue replay.
-          const allowed=firstConnection?await initialPermissionPromise:await refreshOwnBoardPermission();
+          const initialAllowed=firstConnection?await initialPermissionPromise:false;
+          const allowed=initialAllowed||await refreshOwnBoardPermission();
           if(!allowed||disposed)return;
           setWorkspaceLoadError(null);
           await sync();
