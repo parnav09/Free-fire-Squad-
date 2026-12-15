@@ -1087,6 +1087,9 @@ export default function StratMeetLiveControls(props: Props) {
               if(activeFocusSessionRef.current!==pending.sessionId)break;
               focusSequenceRef.current=Number(latestState.focus_sequence_number)||0;
               nextSequence=focusSequenceRef.current+1;
+              // Multiple tabs/editors may race the same focus sequence. Back off briefly
+              // after refreshing the authoritative cursor instead of stampeding the RPC.
+              await new Promise(resolve=>window.setTimeout(resolve,Math.min(400,40*2**attempt)+Math.random()*60));
             }
           }
           if(!acceptedState){
@@ -1118,7 +1121,10 @@ export default function StratMeetLiveControls(props: Props) {
   },[publishSharedFocus,onRegisterSharedFocusPublisher]);
 
   useEffect(()=>{
-    if(!session||session.map_id!==mapId||(!isPresenter&&!isOwner)||!hydrated||!supabase)return;
+    const ownerIsConnected=presence.some(member=>member.user_id===session?.owner_id);
+    // Owner has focus priority while connected; the assigned presenter is the fallback
+    // leader when Owner is away. This prevents two clients publishing competing cameras.
+    if(!session||session.map_id!==mapId||(!isOwner&&(!isPresenter||ownerIsConnected))||!hydrated||!supabase)return;
     if(connection!=="online"){lastCameraForFocusRef.current="";return;}
     const client=supabase,sessionId=session.id;
     const serialized=JSON.stringify(camera);
@@ -1149,7 +1155,7 @@ export default function StratMeetLiveControls(props: Props) {
       if(!latest||latest.sessionId!==sessionId)return;
       queueFocusCommit(client,sessionId,userId,latest.region);
     },300);
-  },[camera.zoom,camera.x,camera.y,session?.id,session?.map_id,mapId,isPresenter,isOwner,hydrated,connection,userId,getNormalizedViewport,queueFocusCommit]);
+  },[camera.zoom,camera.x,camera.y,session?.id,session?.map_id,mapId,isPresenter,isOwner,presence,hydrated,connection,userId,getNormalizedViewport,queueFocusCommit]);
 
   useEffect(()=>()=> {
     if(focusPreviewTimerRef.current)window.clearTimeout(focusPreviewTimerRef.current);
