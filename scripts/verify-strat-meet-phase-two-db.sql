@@ -1610,7 +1610,7 @@ EXCEPTION WHEN insufficient_privilege THEN NULL;
 END $verify$;
 SELECT set_config('request.jwt.claim.sub','10000000-0000-0000-0000-000000000001',false);
 -- A later authorized IGL edit must invalidate the Owner's stale undo for that object.
-SELECT public.strat_meet_append_operation_v2(current_setting('test.history_session_id')::uuid,'30000000-0000-0000-0000-000000000055'::uuid,'40000000-0000-0000-0000-000000000002'::uuid,1,1,3,'update','history-pin','{"label":"IGL later edit"}'::jsonb);
+SELECT public.strat_meet_append_operation_v2(current_setting('test.history_session_id')::uuid,'30000000-0000-0000-0000-000000000055'::uuid,'40000000-0000-0000-0000-000000000002'::uuid,1,1,4,'update','history-pin','{"label":"IGL later edit"}'::jsonb);
 DO $verify$
 DECLARE v_status jsonb;v_label text;
 BEGIN
