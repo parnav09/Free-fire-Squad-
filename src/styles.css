@@ -1486,3 +1486,8 @@ button:focus-visible{outline:2px solid #66d7f4!important;outline-offset:2px!impo
 @media(min-width:701px){
  .pet-gallery-modal .character-result-grid{grid-template-columns:repeat(5,minmax(0,1fr));}
 }
+
+.player-overview-art-fallback{width:min(76px,55%);height:auto;aspect-ratio:1;max-width:76px;max-height:76px;font-size:20px;font-weight:900;background:linear-gradient(145deg,rgba(54,117,161,.2),rgba(80,73,139,.18));}
+.player-overview-option-art .player-overview-empty{width:64px;height:64px;max-width:80%;max-height:80%;font-size:18px;}
+.player-overview-support-card .player-overview-empty{width:58px;height:58px;font-size:19px;}
+@media(max-width:640px){.player-overview-support-card .player-overview-empty{width:48px;height:48px;font-size:16px}}
