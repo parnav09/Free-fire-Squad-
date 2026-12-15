@@ -76,3 +76,5 @@ test("sync status and pending-work copy never describe local-only edits as cloud
 });
 
 // CI trigger: rerun phases 2–4 and Sections 5–7; Phase 1 verification is intentionally excluded.
+
+// Follow-up trigger after CI gate correction: run only the remaining phases and Section 5–7 suites.
