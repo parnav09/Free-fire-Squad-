@@ -251,3 +251,16 @@ test("shared focus retries reuse one stable payload so a committed timeout remai
  assert.match(controls,/const focus:StratMeetFocusState=\{actor_id:pending\.actorId,intent:"settled-camera",region:pending\.region,sent_at:new Date\(\)\.toISOString\(\)\}/);
  assert.doesNotMatch(controls,/for\(let attempt=0;attempt<4&&!acceptedState;attempt\+\+\)\{\s*try\{\s*focus=\{\.\.\.focus,sent_at:new Date\(\)\.toISOString\(\)\}/);
 });
+
+test("Tool Access lists the meeting starter as permanently checked and ending a meeting cannot resurrect its stale session",async()=>{
+ const controls=await read("../src/components/StratMeetLiveControls.tsx");
+ assert.match(controls,/key=\{\"meeting-starter-\"\+session\.owner_id\}/);
+ assert.match(controls,/checked disabled aria-label=\"Meeting starter always has Tool Access\"/);
+ assert.match(controls,/members\.find\(member=>member\.user_id===session\.owner_id\)\?\.display_name\?\?\"Meeting starter\"/);
+ assert.match(controls,/Assigned IGL · Always enabled/);
+ assert.match(controls,/await endStratMeet\(supabase,endingSessionId\);[\\s\\S]*?setSession\(null\)/);
+ assert.match(controls,/do not let the generic action wrapper immediately reload and resurrect the just-ended active row/);
+ assert.match(controls,/onBoardAccessStateChange\(false,false,false,null\)/);
+ assert.match(controls,/if\(!session\)setWorkspaceLoadError\(null\)/);
+ assert.doesNotMatch(controls,/const end=\(\)=>run\(/);
+});
