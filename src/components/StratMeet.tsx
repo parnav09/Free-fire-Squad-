@@ -2886,7 +2886,7 @@ export default function StratMeet({ teamId, userId, members, canEdit, isOwner, a
                   clearPointerTracking(event.pointerId);touchTapRef.current=null;return;
                 }
                 if(transformDragRef.current?.pointerId===event.pointerId){
-                  const active=transformDragRef.current;transformDragRef.current=null;
+                  transformDragRef.current=null;
                   
                   setBoardGestureActive(false);clearPointerTracking(event.pointerId);
                   return;
