@@ -189,24 +189,27 @@ BEGIN
   RAISE EXCEPTION 'exact shared-focus retry was not idempotent';
  END IF;
 END $focus_retry$;
-DO $focus_stale_reject$
+DO $focus_stale_cursor$
+DECLARE v_state public.strat_meet_live_state;
 BEGIN
- PERFORM public.strat_meet_commit_focus(
+ v_state:=public.strat_meet_commit_focus(
   current_setting('test.session_id')::uuid,
   jsonb_build_object('actor_id',auth.uid()::text,'intent','settled-camera','region',jsonb_build_object('x',0.1,'y',0.1,'width',0.2,'height',0.2),'sent_at',current_setting('test.focus_sent_at')),
   3
  );
- RAISE EXCEPTION 'stale shared focus with a different payload was accepted';
-EXCEPTION WHEN serialization_failure THEN NULL;
-END $focus_stale_reject$;
+ IF v_state.focus_sequence_number<>4 OR v_state.focus_state->>'actor_id'<>'10000000-0000-0000-0000-000000000004'
+   OR v_state.focus_state->'region'->>'x'<>'0.1' THEN
+  RAISE EXCEPTION 'stale client cursor did not receive the next server focus sequence';
+ END IF;
+END $focus_stale_cursor$;
 SELECT set_config('request.jwt.claim.sub','10000000-0000-0000-0000-000000000001',false);
 DO $verify$
 DECLARE v_state public.strat_meet_live_state;
 BEGIN
  SELECT * INTO v_state FROM public.strat_meet_live_state WHERE session_id=current_setting('test.session_id')::uuid;
- IF v_state.focus_sequence_number<>3 OR v_state.focus_state->>'actor_id'<>'10000000-0000-0000-0000-000000000004'
-   OR v_state.focus_state->'region'->>'x'<>'0.3' THEN
-  RAISE EXCEPTION 'granted editor could not publish the authoritative shared focus state';
+ IF v_state.focus_sequence_number<>4 OR v_state.focus_state->>'actor_id'<>'10000000-0000-0000-0000-000000000004'
+   OR v_state.focus_state->'region'->>'x'<>'0.1' THEN
+  RAISE EXCEPTION 'server-allocated shared focus sequence was not persisted';
  END IF;
 END $verify$;
 
