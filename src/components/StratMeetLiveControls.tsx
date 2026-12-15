@@ -116,6 +116,9 @@ export default function StratMeetLiveControls(props: Props) {
   const lastRemoteFocusSequenceRef=useRef(0);
   const channelRef=useRef<ReturnType<typeof createStratMeetChannel>|null>(null);
   const startInFlightRef=useRef(false);
+  const meetingStartStartedAtRef=useRef<number|null>(null);
+  const meetingStartSessionIdRef=useRef("");
+  const meetingStartReadyRecordedRef=useRef(false);
   const sequenceRef=useRef(0);
   const lastRemoteRef=useRef("");
   const commitTimerRef=useRef<number|undefined>(undefined);
@@ -142,6 +145,16 @@ export default function StratMeetLiveControls(props: Props) {
   const reconnectStartedAtRef=useRef<number|null>(null);
   const hasConnectedOnceRef=useRef(false);
   useEffect(()=>{connectionRef.current=connection;},[connection]);
+  useEffect(()=>{
+    if(!session||meetingStartSessionIdRef.current!==session.id||meetingStartReadyRecordedRef.current)return;
+    if(connection==="online"&&hydrated&&operationReady&&boardEditAllowed&&!operationConflict){
+      const startedAt=meetingStartStartedAtRef.current;
+      if(startedAt!==null){
+        recordStratMeetMetric("meeting_start_to_edit_ready_ms",performance.now()-startedAt);
+        meetingStartReadyRecordedRef.current=true;
+      }
+    }
+  },[session?.id,connection,hydrated,operationReady,boardEditAllowed,operationConflict]);
 
   const isPresenter=session?.current_presenter_id===userId;
   // The active session is authoritative for controller identity. The team-settings prop
@@ -532,7 +545,7 @@ export default function StratMeetLiveControls(props: Props) {
             checkpointSnapshotSequenceRef.current=snapshotVersion;sequenceRef.current=legacySequence;
             lastRemoteRef.current=JSON.stringify(legacy.objects);
             visibleProjectionRef.current=legacy;suppressAnnotationEffectRef.current=true;onAnnotationsChangeRef.current(legacy.objects);
-            if(!wasHydrated)recordStratMeetMetric("snapshot_hydration_ms",performance.now()-hydrationStartedAt);
+            if(!wasHydrated){recordStratMeetMetric("snapshot_hydration_ms",performance.now()-hydrationStartedAt);if(meetingStartSessionIdRef.current===sessionId&&meetingStartStartedAtRef.current!==null)recordStratMeetMetric("meeting_start_to_board_visible_ms",performance.now()-meetingStartStartedAtRef.current);}
              hydratedOnce=true;setHydrated(true);setReadySessionId(sessionId);setOperationReady(canEditBoardRef.current);setOperationConflict(false);
             setNotice(canEditBoardRef.current?"Legacy snapshot safely adopted as the next operation checkpoint.":"Legacy snapshot displayed in read-only compatibility mode.");
             return legacy;
@@ -546,7 +559,7 @@ export default function StratMeetLiveControls(props: Props) {
         const catchupStartedAt=performance.now();
          const confirmed=await loadThrough(base,operationSequence);
          recordStratMeetMetric("journal_catch_up_ms",performance.now()-catchupStartedAt);
-         if(!wasHydrated)recordStratMeetMetric("snapshot_hydration_ms",performance.now()-hydrationStartedAt);
+         if(!wasHydrated){recordStratMeetMetric("snapshot_hydration_ms",performance.now()-hydrationStartedAt);if(meetingStartSessionIdRef.current===sessionId&&meetingStartStartedAtRef.current!==null)recordStratMeetMetric("meeting_start_to_board_visible_ms",performance.now()-meetingStartStartedAtRef.current);}
         if(disposed)return null;
         // A clean first join has no local operation IDs to reconcile; avoid
         // issuing an empty IN query on every fresh meeting start.
@@ -775,6 +788,15 @@ export default function StratMeetLiveControls(props: Props) {
         if(!disposed&&requestId===toolAccessRefreshSequenceRef.current){setToolAccessGrants(rows);setToolAccessStatus("ready");}
       }catch(error){if(!disposed&&requestId===toolAccessRefreshSequenceRef.current)setToolAccessStatus("error");throw error;}
     };
+    const initialPermissionStartedAt=performance.now();
+    const initialPermissionPromise=refreshOwnBoardPermission().then(allowed=>{
+      recordStratMeetMetric("meeting_permission_check_ms",performance.now()-initialPermissionStartedAt);
+      return allowed;
+    });
+    // Start read-only hydration while the private Realtime channel is joining.
+    void sync().catch(error=>{
+      if(!disposed)setWorkspaceLoadError(describeWorkspaceFailure(error));
+    });
     const channel=createStratMeetChannel(client,sessionId,userId,(event:StratMeetBoardEvent)=>{
       if(event.camera&&Number.isSafeInteger(event.camera_sequence_number)&&(event.camera_sequence_number as number)>cameraSequenceRef.current){
         cameraSequenceRef.current=event.camera_sequence_number as number;lastRemoteCameraRef.current=JSON.stringify(event.camera);onCameraChange(event.camera);
@@ -786,6 +808,7 @@ export default function StratMeetLiveControls(props: Props) {
       const activeIds=new Set(rows.map(row=>row.user_id));
       setEphemeralEvents(current=>retainPresentStratMeetEphemeralEvents(current,activeIds,sessionId));
     },status=>{
+      const firstConnection=!hasConnectedOnceRef.current;
       if(status!=="online"){
         const previouslyAuthorized=boardEditAllowedRef.current;
         const canKeepOfflineDraft=previouslyAuthorized&&hydratedOnce;
@@ -809,12 +832,17 @@ export default function StratMeetLiveControls(props: Props) {
       }
       setConnection(status);
       if(status==="online"){
+        if(firstConnection&&meetingStartSessionIdRef.current===sessionId&&meetingStartStartedAtRef.current!==null){
+          recordStratMeetMetric("meeting_realtime_ready_ms",performance.now()-meetingStartStartedAtRef.current);
+        }
+        // Tool Access roster is controller UI metadata; it must not gate board readiness.
+        void refreshControllerToolAccess().catch(()=>{});
         void (async()=>{
-          // Reconnect is a trust boundary: refresh current server authority before
-          // hydrating/reconciling the queue or attempting any replay.
-          const allowed=await refreshOwnBoardPermission();
-          await refreshControllerToolAccess();
+          // First join reuses the permission check already running in parallel with
+          // channel setup. Reconnects still revalidate before queue replay.
+          const allowed=firstConnection?await initialPermissionPromise:await refreshOwnBoardPermission();
           if(!allowed||disposed)return;
+          setWorkspaceLoadError(null);
           await sync();
           if(boardEditAllowedRef.current&&!operationConflictRef.current)await drain();
         })().catch(error=>{
@@ -1238,20 +1266,23 @@ export default function StratMeetLiveControls(props: Props) {
     // before React has rendered the disabled button.
     if(startInFlightRef.current||busy)return;
     startInFlightRef.current=true;
+    const startClickedAt=performance.now();
+    meetingStartStartedAtRef.current=startClickedAt;
+    meetingStartSessionIdRef.current="";
+    meetingStartReadyRecordedRef.current=false;
     setBusy(true);setNotice("");setWorkspaceLoadError(null);
     try{
       if(!supabase)throw new Error("Supabase is not configured.");
-      // The entry screen can briefly show Start before its active-session poll completes.
-      // Recheck server state before creating so an app-resumed meeting is resumed, not duplicated.
-      const active=await loadActiveStratMeet(supabase,teamId);
-      if(active){
-        setSession(active);
-        setNotice("Active meeting found. Rejoining workspace…");
-        return;
-      }
+      // Skip a serial preflight SELECT. The database's unique active-session
+      // index arbitrates concurrent starts; query the existing session only on conflict.
       const presenterId=isOwner?selectedPresenterId:userId;
       try{
+        const createStartedAt=performance.now();
         const created=await createStratMeet(supabase,teamId,mapId,presenterId);
+        recordStratMeetMetric("meeting_create_rpc_ms",performance.now()-createStartedAt);
+        meetingStartStartedAtRef.current=startClickedAt;
+        meetingStartSessionIdRef.current=created.id;
+        meetingStartReadyRecordedRef.current=false;
         // The create RPC already returns the authoritative session. Do not block
         // workspace hydration on a redundant second SELECT of the same active row.
         setSession(created);
