@@ -211,7 +211,7 @@ export default function PetDatabase({ onBack, initialSelectedPetId = null, selec
           </section>
           <div className="character-detail-block pet-artwork-note">
             <h3>{isHindi ? "Official Artwork Status" : "Official Artwork Status"}</h3>
-            <p>{profile ? "Official artwork is linked from the source catalogue. If an image fails to load, the profile automatically falls back to its existing placeholder." : kitty ? "Garena’s official Kitty artwork is linked from its pet profile and falls back to the existing placeholder if unavailable." : "No Agumon artwork URL has been verified yet. The existing placeholder remains until a reference image is supplied."}</p>
+            <p>{profile ? "Official artwork is linked from the source catalogue. If an image fails to load, the profile automatically falls back to its existing placeholder." : kitty ? "Garena’s official Kitty artwork is linked from its pet profile and falls back to the existing placeholder if unavailable." : "Pet artwork is shown from its linked source. Ability values and patch details remain pending source verification."}</p>
           </div>
         </section>
       </article>
