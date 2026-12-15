@@ -1,4 +1,5 @@
-name: Fix Strat Meet — Phase 4 full regression and release readiness\n\n# Physical Android and desktop QA remains a manual release gate; browser automation is not device verification.
+name: Fix Strat Meet — Phase 4 full regression and release readiness
+# Physical Android and desktop QA remains a manual release gate; browser automation is not device verification.
 
 on:
   pull_request:
