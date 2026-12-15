@@ -90,6 +90,22 @@ test("the current team Owner and current assigned IGL retain controller toolbox 
 });
 
 
+test("Owner and assigned IGL can independently start meetings and both remain full board controllers, including when they are the same account",async()=>{
+ const controls=await read("../src/components/StratMeetLiveControls.tsx");
+ const entry=await read("../src/components/StratMeet.tsx");
+ const createMigration=await read("../supabase/migrations/20261210143000_strat_meet_presenter_camera_recovery.sql");
+ const accessMigration=await read("../supabase/migrations/20261214030000_strat_meet_team_igl_single_source_of_truth.sql");
+ const createFn=createMigration.slice(createMigration.indexOf("create or replace function public.strat_meet_create_session_selected"),createMigration.indexOf("create or replace function public.strat_meet_failover_to_self"));
+ assert.match(createFn,/v_user is distinct from v_owner and v_user is distinct from v_igl/);
+ assert.match(createFn,/v_presenter is distinct from v_owner and v_presenter is distinct from v_igl/);
+ assert.match(controls,/const isController=isOwner\|\|userId===assignedIglId/);
+ assert.match(controls,/const presenterId=isOwner\?selectedPresenterId:userId/);
+ assert.match(entry,/canPresent=\{canEdit\}/);
+ assert.match(accessMigration,/exists\(select 1 from public\.teams t where t\.id=s\.team_id and t\.owner_id=auth\.uid\(\)\)/);
+ assert.match(accessMigration,/nullif\(trim\(ts\.setting_value #>> '\{\}'\),''\)=auth\.uid\(\)::text/);
+ assert.match(accessMigration,/if v_actor is distinct from v_owner and not v_is_igl then/);
+});
+ 
 test("desktop More panel is explicitly visible and accessible when opened",async()=>{
  const component=await read("../src/components/StratMeet.tsx");
  const styles=await read("../src/components/StratMeet.css");
