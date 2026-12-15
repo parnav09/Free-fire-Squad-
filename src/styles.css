@@ -1491,3 +1491,73 @@ button:focus-visible{outline:2px solid #66d7f4!important;outline-offset:2px!impo
 .player-overview-option-art .player-overview-empty{width:64px;height:64px;max-width:80%;max-height:80%;font-size:18px;}
 .player-overview-support-card .player-overview-empty{width:58px;height:58px;font-size:19px;}
 @media(max-width:640px){.player-overview-support-card .player-overview-empty{width:48px;height:48px;font-size:16px}}
+
+
+/* Player Overview artwork correction — override inherited feature-card columns.
+   Passive cards use one full-width centered artwork row; support cards must do the same. */
+.player-overview-support-card{
+  grid-template-columns:minmax(0,1fr)!important;
+  grid-template-rows:auto minmax(150px,150px) auto!important;
+  grid-auto-flow:row!important;
+  align-items:stretch!important;
+}
+.player-overview-support-card>.player-overview-card-top,
+.player-overview-support-card>.player-overview-art-button,
+.player-overview-support-card>.player-overview-support-name{
+  grid-column:1!important;
+  justify-self:stretch;
+}
+.player-overview-support-card>.player-overview-art-button{
+  display:grid!important;
+  place-items:center!important;
+  width:100%!important;
+  height:150px!important;
+  min-height:150px!important;
+  margin:0!important;
+  padding:0!important;
+  overflow:hidden;
+  background:radial-gradient(ellipse at center,rgba(89,157,211,.17),transparent 72%);
+}
+.player-overview-support-card>.player-overview-art-button img{
+  display:block;
+  width:100%!important;
+  height:100%!important;
+  max-width:100%!important;
+  max-height:100%!important;
+  object-fit:contain!important;
+  object-position:center center!important;
+}
+.player-overview-support-card>.player-overview-support-placeholder{
+  border:1px dashed rgba(112,190,222,.24);
+  background:radial-gradient(ellipse at center,rgba(89,157,211,.17),transparent 72%);
+}
+.player-overview-support-card>.player-overview-support-placeholder .player-overview-empty{
+  width:88px!important;
+  height:88px!important;
+  max-width:72%!important;
+  max-height:72%!important;
+  display:grid;
+  place-items:center;
+  font-size:34px!important;
+}
+.player-overview-support-card>.player-overview-support-name{
+  margin:2px 0 0!important;
+  text-align:center!important;
+  align-self:start;
+}
+@media(max-width:640px){
+  .player-overview-support-card{
+    grid-template-columns:minmax(0,1fr)!important;
+    grid-template-rows:auto minmax(95px,95px) auto!important;
+  }
+  .player-overview-support-card>.player-overview-art-button{
+    width:100%!important;
+    height:95px!important;
+    min-height:95px!important;
+  }
+  .player-overview-support-card>.player-overview-support-placeholder .player-overview-empty{
+    width:58px!important;
+    height:58px!important;
+    font-size:25px!important;
+  }
+}
