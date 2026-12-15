@@ -86,3 +86,10 @@ test("legacy session creation persists the authenticated starter identity", asyn
 
 
 
+
+test("Owner and IGL controller access errors take precedence while former starters remain permanent editors", async () => {
+  const migration = await read("../supabase/migrations/20261215201114_strat_meet_controller_access_error_precedence.sql");
+  const controllerGuard = migration.indexOf("if p_user_id=v_owner");
+  const starterGuard = migration.indexOf("if p_user_id=v_session.started_by");
+  assert.ok(controllerGuard >= 0 && starterGuard > controllerGuard, "current Owner/IGL status must be checked before the former-starter guard");
+});
