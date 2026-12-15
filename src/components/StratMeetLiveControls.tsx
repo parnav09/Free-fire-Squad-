@@ -491,17 +491,23 @@ export default function StratMeetLiveControls(props: Props) {
         // board snapshot is fetched only for first hydration, a new generation,
         // legacy snapshot adoption, or when a checkpoint advances past our base.
         const cursorReadStartedAt=performance.now();
-        const cursor=await loadStratMeetOperationCursor(client,sessionId);
+        // First hydration always needs both the operation cursor and board snapshot.
+        // Fetch them together instead of serializing two network round-trips.
+        const needsInitialSnapshot=!confirmedProjectionRef.current;
+        const [cursor,initialState]=await Promise.all([
+          loadStratMeetOperationCursor(client,sessionId),
+          needsInitialSnapshot?loadStratMeetState(client,sessionId):Promise.resolve(null),
+        ]);
         recordStratMeetMetric("operation_cursor_read_ms",performance.now()-cursorReadStartedAt);
         if(disposed)return null;
-        let state:Awaited<ReturnType<typeof loadStratMeetState>>|null=null;
+        let state:Awaited<ReturnType<typeof loadStratMeetState>>|null=initialState;
         const cursorGeneration=Number(cursor.board_generation)||1;
         const cursorCheckpoint=Number(cursor.checkpoint_operation_sequence)||0;
         const cursorSnapshotSequence=Number(cursor.checkpoint_snapshot_sequence_number)||0;
         const cursorLegacySnapshotAhead=Number(cursor.sequence_number)>cursorSnapshotSequence;
         let base=confirmedProjectionRef.current;
         if(!base||base.generation!==cursorGeneration||cursorCheckpoint>base.lastSequence||cursorLegacySnapshotAhead){
-          state=await loadStratMeetState(client,sessionId);
+          if(!state)state=await loadStratMeetState(client,sessionId);
           if(disposed)return null;
         }
         const metadata=state??cursor;
@@ -541,7 +547,10 @@ export default function StratMeetLiveControls(props: Props) {
          recordStratMeetMetric("journal_catch_up_ms",performance.now()-catchupStartedAt);
          if(!wasHydrated)recordStratMeetMetric("snapshot_hydration_ms",performance.now()-hydrationStartedAt);
         if(disposed)return null;
-        const acceptedRows=await findAcceptedStratMeetOperations(client,sessionId,pendingOperationsRef.current.map(item=>item.operation.op_id));
+        // A clean first join has no local operation IDs to reconcile; avoid
+        // issuing an empty IN query on every fresh meeting start.
+        const pendingIds=pendingOperationsRef.current.map(item=>item.operation.op_id);
+        const acceptedRows=pendingIds.length?await findAcceptedStratMeetOperations(client,sessionId,pendingIds):[];
         const accepted=new Set(acceptedRows.map(row=>row.op_id));
         pendingOperationsRef.current=removeAcceptedPendingOperations(pendingOperationsRef.current,accepted);
         const hasStalePending=pendingOperationsRef.current.some(item=>item.operation.board_generation!==generation);
