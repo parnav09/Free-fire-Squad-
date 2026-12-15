@@ -15,7 +15,7 @@ type PetEntry = {
 };
 
 const pets = ([
-  { id: "agumon", name: "Agumon", aliases: ["agumon pet", "digimon"], status: "verified", imageUrl: null },
+  { id: "agumon", name: "Agumon", aliases: ["agumon pet", "digimon"], status: "verified", imageUrl: "https://github.com/user-attachments/assets/c2e4e6c8-0df3-4391-85ab-7b783c90aefa" },
   { id: "kitty", name: "Kitty", aliases: ["kity", "kitti", "kitty pet"], status: "verified", imageUrl: "https://dl.dir.freefiremobile.com/common/web_event/official2.ff.garena.all/20253/472e5dcfa53a985e3de1b6029ffbc183.png", officialUrl: "https://ff.garena.com/en/pets/262" },
   { id: "mechanical-pup", name: "Mechanical Pup", aliases: ["mechanical puppy", "mech pup", "robot pup", "mechanical"], status: "verified", imageUrl: "https://cdn.wildflamestudio.com/common/web_event/official2.ff.garena.all/20229/8aa46eeed19993155610a6d10249e15a.png" },
   { id: "night-panther", name: "Night Panther", aliases: ["night panther pet", "panther", "nite panther"], status: "verified", imageUrl: "https://cdn.wildflamestudio.com/common/web_event/official2.ff.garena.all/img/20228/3b94b7da654c4adf0ff8e08123f25ac0.png" },
@@ -262,7 +262,7 @@ export default function PetDatabase({ onBack }: Props) {
     </div> : <div className="character-empty-state"><b>{isHindi ? "Koi matching pet nahi mila" : "No matching pet"}</b><span>{isHindi ? "Dusri spelling ya chhota naam try karein." : "Try another spelling or a shorter name."}</span></div>}
     <div className="character-load-more-wrap">
       {!query.trim() && visibleCount < matches.length && <button type="button" className="character-load-more" onClick={() => setVisibleCount(count => Math.min(count + batchSize, matches.length))}>{isHindi ? "Aur pets" : "More"} <span aria-hidden="true">↓</span></button>}
-      <p>{isHindi ? "Pet profiles ke liye Roman Hinglish translation available hai. Artwork hold par hai; supplied values ki source verification pending hai." : "Pet profiles are implemented in six batches. Official artwork is linked where available; Agumon is awaiting a supplied reference image."}</p>
+      <p>{isHindi ? "Pet profiles ke liye Roman Hinglish translation available hai. Artwork hold par hai; supplied values ki source verification pending hai." : "Pet profiles are implemented in six batches. Official pet artwork is shown with transparent cutout framing; unavailable or failed images retain the built-in placeholder."}</p>
     </div>
   </main>;
 }
