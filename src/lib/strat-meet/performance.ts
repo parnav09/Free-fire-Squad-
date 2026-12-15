@@ -2,6 +2,11 @@ export type StratMeetMetricName =
   | "local_input_to_paint_ms"
   | "canvas_frame_interval_ms"
   | "sender_action_to_server_ack_ms"
+  | "meeting_create_rpc_ms"
+  | "meeting_permission_check_ms"
+  | "meeting_realtime_ready_ms"
+  | "meeting_start_to_board_visible_ms"
+  | "meeting_start_to_edit_ready_ms"
   | "operation_cursor_read_ms"
   | "snapshot_hydration_ms"
   | "journal_catch_up_ms"
@@ -103,7 +108,7 @@ export function getStratMeetPerformanceSnapshot(): {
   }>> = {};
   const crossDeviceClockMetrics = new Set<StratMeetMetricName>(["server_accepted_to_remote_projection_ms","shared_focus_presenter_to_follower_ms","cursor_sender_to_remote_ms"]);
   const networkMetrics = new Set<StratMeetMetricName>([
-    "sender_action_to_server_ack_ms", "operation_rpc_ms", "checkpoint_rpc_ms",
+    "sender_action_to_server_ack_ms", "meeting_create_rpc_ms", "meeting_permission_check_ms", "meeting_realtime_ready_ms", "meeting_start_to_board_visible_ms", "meeting_start_to_edit_ready_ms", "operation_rpc_ms", "checkpoint_rpc_ms",
     "server_accepted_to_remote_projection_ms", "realtime_reconnect_ms",
     "shared_focus_commit_rpc_ms", "shared_focus_presenter_to_follower_ms",
     "cursor_sender_to_remote_ms", "ephemeral_broadcast_ack_ms",
