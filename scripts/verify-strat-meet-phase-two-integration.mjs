@@ -84,3 +84,5 @@ test("legacy session creation persists the authenticated starter identity", asyn
 });
 
 // Re-run remaining phase checks against the corrected starter-aware migration chain.
+
+// Workflow dispatch nudge: keep Phase 1 excluded; validate the corrected Phase 2–4 chain.
