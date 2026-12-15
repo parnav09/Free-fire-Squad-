@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import type { StratMeetMap } from "../data/stratMeetMaps";
 import { getStratMeetMapAssetKey, getStratMeetMapSourceLabel, STRAT_MEET_MAP_ASSET_RETRIES, type StratMeetMapAssetState } from "../lib/strat-meet/map-assets";
 
@@ -8,11 +8,16 @@ export default function StratMeetMapAssetCard({map}:Props) {
   const assetKey = getStratMeetMapAssetKey(map);
   const [attempt,setAttempt] = useState(0);
   const [state,setState] = useState<StratMeetMapAssetState>("loading");
-  useEffect(()=>{setAttempt(0);setState("loading");},[assetKey]);
+  const retryTimer = useRef<number | null>(null);
+  const activeAssetKey = useRef(assetKey);
+  activeAssetKey.current = assetKey;
+  useEffect(()=>{setAttempt(0);setState("loading");return ()=>{if(retryTimer.current!==null)window.clearTimeout(retryTimer.current);};},[assetKey]);
   const onError = () => {
     if (attempt < STRAT_MEET_MAP_ASSET_RETRIES) {
       setState("retrying");
-      window.setTimeout(()=>{setAttempt(value=>value+1);setState("loading");},250*(attempt+1));
+      if(retryTimer.current!==null)window.clearTimeout(retryTimer.current);
+      const failedKey=assetKey;
+      retryTimer.current=window.setTimeout(()=>{if(activeAssetKey.current!==failedKey)return;setAttempt(value=>value+1);setState("loading");retryTimer.current=null;},250*(attempt+1));
     } else setState("failed");
   };
   return <span className={"strat-map-asset-card"+(state==="failed"?" is-failed":"")} data-asset-state={state} data-asset-key={assetKey}>
