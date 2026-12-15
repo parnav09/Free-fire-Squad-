@@ -205,3 +205,22 @@ test("reproducible synthetic collaboration workload benchmarks", async () => {
   await writeFile("strat-meet-synthetic-performance-report.json",JSON.stringify(report,null,2)+"\\n","utf8");
   console.log("SYNTHETIC_STRAT_MEET_BENCHMARK "+JSON.stringify(report));
 });
+
+test("meeting startup skips the serial active-session preflight and overlaps permission, board hydration, and Realtime",async()=>{
+ const live=await readFile(new URL("../src/components/StratMeetLiveControls.tsx",import.meta.url),"utf8");
+ const perf=await readFile(new URL("../src/lib/strat-meet/performance.ts",import.meta.url),"utf8");
+ const start=live.slice(live.indexOf("  const start=async()=>"),live.indexOf("  const takeover="));
+ assert.doesNotMatch(start,/await loadActiveStratMeet\(supabase,teamId\);[\s\S]{0,220}createStratMeet/);
+ assert.match(start,/await createStratMeet\(supabase,teamId,mapId,presenterId\)/);
+ assert.match(live,/const initialPermissionPromise=refreshOwnBoardPermission\(\)/);
+ assert.match(live,/void sync\(\)\.catch\(error=>/);
+ assert.match(live,/const initialAllowed=firstConnection\?await initialPermissionPromise:false;/);
+ assert.match(live,/const allowed=initialAllowed\|\|await refreshOwnBoardPermission\(\)/);
+ assert.match(live,/void refreshControllerToolAccess\(\)\.catch\(\)/);
+ assert.ok(live.includes("if(disposed)return;"),"Late Realtime callbacks must stop after teardown.");
+ assert.ok(live.includes("if(disposed||!isControllerRef.current)return;"),"Controller roster refresh must stop after teardown.");
+ const authStart=live.indexOf("await client.realtime.setAuth()");
+ const channelStart=live.indexOf("const createdChannel=createStratMeetChannel");
+ assert.ok(authStart>=0&&channelStart>authStart,"Private Realtime authorization must be set before subscribing.");
+ for(const metric of ["meeting_create_rpc_ms","meeting_permission_check_ms","meeting_realtime_auth_ms","meeting_realtime_ready_ms","meeting_start_to_board_visible_ms","meeting_start_to_edit_ready_ms"])assert.ok(perf.includes(metric));
+});

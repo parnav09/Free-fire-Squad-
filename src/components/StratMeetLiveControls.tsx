@@ -116,6 +116,9 @@ export default function StratMeetLiveControls(props: Props) {
   const lastRemoteFocusSequenceRef=useRef(0);
   const channelRef=useRef<ReturnType<typeof createStratMeetChannel>|null>(null);
   const startInFlightRef=useRef(false);
+  const meetingStartStartedAtRef=useRef<number|null>(null);
+  const meetingStartSessionIdRef=useRef("");
+  const meetingStartReadyRecordedRef=useRef(false);
   const sequenceRef=useRef(0);
   const lastRemoteRef=useRef("");
   const commitTimerRef=useRef<number|undefined>(undefined);
@@ -142,6 +145,16 @@ export default function StratMeetLiveControls(props: Props) {
   const reconnectStartedAtRef=useRef<number|null>(null);
   const hasConnectedOnceRef=useRef(false);
   useEffect(()=>{connectionRef.current=connection;},[connection]);
+  useEffect(()=>{
+    if(!session||meetingStartSessionIdRef.current!==session.id||meetingStartReadyRecordedRef.current)return;
+    if(connection==="online"&&hydrated&&operationReady&&boardEditAllowed&&!operationConflict){
+      const startedAt=meetingStartStartedAtRef.current;
+      if(startedAt!==null){
+        recordStratMeetMetric("meeting_start_to_edit_ready_ms",performance.now()-startedAt);
+        meetingStartReadyRecordedRef.current=true;
+      }
+    }
+  },[session?.id,connection,hydrated,operationReady,boardEditAllowed,operationConflict]);
 
   const isPresenter=session?.current_presenter_id===userId;
   // The active session is authoritative for controller identity. The team-settings prop
@@ -532,7 +545,7 @@ export default function StratMeetLiveControls(props: Props) {
             checkpointSnapshotSequenceRef.current=snapshotVersion;sequenceRef.current=legacySequence;
             lastRemoteRef.current=JSON.stringify(legacy.objects);
             visibleProjectionRef.current=legacy;suppressAnnotationEffectRef.current=true;onAnnotationsChangeRef.current(legacy.objects);
-            if(!wasHydrated)recordStratMeetMetric("snapshot_hydration_ms",performance.now()-hydrationStartedAt);
+            if(!wasHydrated){recordStratMeetMetric("snapshot_hydration_ms",performance.now()-hydrationStartedAt);if(meetingStartSessionIdRef.current===sessionId&&meetingStartStartedAtRef.current!==null)recordStratMeetMetric("meeting_start_to_board_visible_ms",performance.now()-meetingStartStartedAtRef.current);}
              hydratedOnce=true;setHydrated(true);setReadySessionId(sessionId);setOperationReady(canEditBoardRef.current);setOperationConflict(false);
             setNotice(canEditBoardRef.current?"Legacy snapshot safely adopted as the next operation checkpoint.":"Legacy snapshot displayed in read-only compatibility mode.");
             return legacy;
@@ -546,7 +559,7 @@ export default function StratMeetLiveControls(props: Props) {
         const catchupStartedAt=performance.now();
          const confirmed=await loadThrough(base,operationSequence);
          recordStratMeetMetric("journal_catch_up_ms",performance.now()-catchupStartedAt);
-         if(!wasHydrated)recordStratMeetMetric("snapshot_hydration_ms",performance.now()-hydrationStartedAt);
+         if(!wasHydrated){recordStratMeetMetric("snapshot_hydration_ms",performance.now()-hydrationStartedAt);if(meetingStartSessionIdRef.current===sessionId&&meetingStartStartedAtRef.current!==null)recordStratMeetMetric("meeting_start_to_board_visible_ms",performance.now()-meetingStartStartedAtRef.current);}
         if(disposed)return null;
         // A clean first join has no local operation IDs to reconcile; avoid
         // issuing an empty IN query on every fresh meeting start.
@@ -573,7 +586,8 @@ export default function StratMeetLiveControls(props: Props) {
         lastRemoteFocusSequenceRef.current=Math.max(lastRemoteFocusSequenceRef.current,Number(metadata.focus_sequence_number)||0);
         const persistedFocusAt=Date.parse(metadata.focus_state?.sent_at??"");
         if(Number.isFinite(persistedFocusAt))lastRemoteFocusAtRef.current=Math.max(lastRemoteFocusAtRef.current,persistedFocusAt);
-        if(metadata.focus_state?.region&&metadata.focus_state?.actor_id!==userId){incrementStratMeetCounter("shared_focus_checkpoint_restores");onFollowFocus(metadata.focus_state.region,"settled-camera");}
+        // Ignore persisted focus checkpoints; they must not reset a participant's camera.
+
         hydratedOnce=true;setHydrated(true);setReadySessionId(sessionId);
         void loadStratMeetHistoryStatus(client,sessionId).then(setHistoryStatus).catch(()=>setHistoryStatus({can_undo:false,undo_op_id:null,can_redo:false,redo_op_id:null}));
         if(hasStalePending||operationConflictRef.current)setOperationReady(false);else setOperationReady(true);
@@ -726,6 +740,7 @@ export default function StratMeetLiveControls(props: Props) {
     lastRemoteFocusAtRef.current=0;
     lastRemoteFocusSequenceRef.current=0;
     const refreshOwnBoardPermission=async()=>{
+      if(disposed)return false;
       const requestId=++permissionRefreshSequenceRef.current;
       const wasAllowed=boardEditAllowedRef.current;
       let allowed=false;
@@ -767,14 +782,33 @@ export default function StratMeetLiveControls(props: Props) {
       return allowed;
     };
     const refreshControllerToolAccess=async()=>{
-      if(!isControllerRef.current)return;
+      if(disposed||!isControllerRef.current)return;
       const requestId=++toolAccessRefreshSequenceRef.current;
       try{
         const rows=await listStratMeetToolAccess(client,sessionId);
         if(!disposed&&requestId===toolAccessRefreshSequenceRef.current){setToolAccessGrants(rows);setToolAccessStatus("ready");}
       }catch(error){if(!disposed&&requestId===toolAccessRefreshSequenceRef.current)setToolAccessStatus("error");throw error;}
     };
-    const channel=createStratMeetChannel(client,sessionId,userId,(event:StratMeetBoardEvent)=>{
+    let channel:ReturnType<typeof createStratMeetChannel>|null=null;
+    let refreshAfterResumeHandler:(()=>void)|null=null;
+    let permissionPollTimer:number|undefined;
+    let operationPollTimer:number|undefined;
+    void (async()=>{
+      try{
+    const initialPermissionStartedAt=performance.now();
+    const initialPermissionPromise=refreshOwnBoardPermission().then(allowed=>{
+      recordStratMeetMetric("meeting_permission_check_ms",performance.now()-initialPermissionStartedAt);
+      return allowed;
+    });
+    // Start read-only hydration while the private Realtime channel is joining.
+    void sync().catch(error=>{
+      if(!disposed)setWorkspaceLoadError(describeWorkspaceFailure(error));
+    });
+    const realtimeAuthStartedAt=performance.now();
+    await client.realtime.setAuth();
+    recordStratMeetMetric("meeting_realtime_auth_ms",performance.now()-realtimeAuthStartedAt);
+    if(disposed)return;
+    const createdChannel=createStratMeetChannel(client,sessionId,userId,(event:StratMeetBoardEvent)=>{
       if(event.camera&&Number.isSafeInteger(event.camera_sequence_number)&&(event.camera_sequence_number as number)>cameraSequenceRef.current){
         cameraSequenceRef.current=event.camera_sequence_number as number;lastRemoteCameraRef.current=JSON.stringify(event.camera);onCameraChange(event.camera);
       }
@@ -785,6 +819,8 @@ export default function StratMeetLiveControls(props: Props) {
       const activeIds=new Set(rows.map(row=>row.user_id));
       setEphemeralEvents(current=>retainPresentStratMeetEphemeralEvents(current,activeIds,sessionId));
     },status=>{
+      if(disposed)return;
+      const firstConnection=!hasConnectedOnceRef.current;
       if(status!=="online"){
         const previouslyAuthorized=boardEditAllowedRef.current;
         const canKeepOfflineDraft=previouslyAuthorized&&hydratedOnce;
@@ -808,12 +844,18 @@ export default function StratMeetLiveControls(props: Props) {
       }
       setConnection(status);
       if(status==="online"){
+        if(firstConnection&&meetingStartSessionIdRef.current===sessionId&&meetingStartStartedAtRef.current!==null){
+          recordStratMeetMetric("meeting_realtime_ready_ms",performance.now()-meetingStartStartedAtRef.current);
+        }
+        // Tool Access roster is controller UI metadata; it must not gate board readiness.
+        void refreshControllerToolAccess().catch(()=>{});
         void (async()=>{
-          // Reconnect is a trust boundary: refresh current server authority before
-          // hydrating/reconciling the queue or attempting any replay.
-          const allowed=await refreshOwnBoardPermission();
-          await refreshControllerToolAccess();
+          // First join reuses the permission check already running in parallel with
+          // channel setup. Reconnects still revalidate before queue replay.
+          const initialAllowed=firstConnection?await initialPermissionPromise:false;
+          const allowed=initialAllowed||await refreshOwnBoardPermission();
           if(!allowed||disposed)return;
+          setWorkspaceLoadError(null);
           await sync();
           if(boardEditAllowedRef.current&&!operationConflictRef.current)await drain();
         })().catch(error=>{
@@ -871,13 +913,14 @@ export default function StratMeetLiveControls(props: Props) {
         if(isController)setNotice(error instanceof Error?error.message:"Tool Access roster could not be refreshed.");
       });
     });
-    channelRef.current=channel;
+    channel=createdChannel;
+    channelRef.current=createdChannel;
     // Mobile browsers can suspend a backgrounded WebSocket without promptly
     // delivering a terminal channel status. Refresh the durable board cursor as
     // soon as the app becomes visible again; the channel remains the authority
     // for the green Connected state and will finish its own resubscription.
     let resumeRefreshInFlight=false,resumeRefreshQueued=false;
-    const refreshAfterResume=()=>{
+    const onResume=()=>{
       if(document.visibilityState!=="visible"||disposed)return;
       if(resumeRefreshInFlight){resumeRefreshQueued=true;return;}
       resumeRefreshInFlight=true;
@@ -893,13 +936,14 @@ export default function StratMeetLiveControls(props: Props) {
         resumeRefreshInFlight=false;
         if(resumeRefreshQueued&&!disposed&&document.visibilityState==="visible"){
           resumeRefreshQueued=false;
-          refreshAfterResume();
+          onResume();
         }
       });
     };
-    document.addEventListener("visibilitychange",refreshAfterResume);
-    window.addEventListener("online",refreshAfterResume);
-    const permissionPollTimer=window.setInterval(()=>{
+    refreshAfterResumeHandler=onResume;
+    document.addEventListener("visibilitychange",onResume);
+    window.addEventListener("online",onResume);
+    permissionPollTimer=window.setInterval(()=>{
       if(!disposed&&connectionRef.current==="online"){
         void refreshOwnBoardPermission().then(async allowed=>{
           if(allowed){await sync();if(boardEditAllowedRef.current&&!operationConflictRef.current)await drain();}
@@ -907,7 +951,7 @@ export default function StratMeetLiveControls(props: Props) {
         }).catch(()=>{});
       }
     },5000);
-    const operationPollTimer=window.setInterval(()=>{
+    operationPollTimer=window.setInterval(()=>{
       if(!disposed&&hydratedOnce&&connectionRef.current==="online")void sync().then(()=>void drain()).catch(error=>{
         if(!disposed){setOperationConflict(true);setNotice(error instanceof Error?error.message:"Operation journal refresh failed; local recovery is preserved.");}
       });
@@ -948,13 +992,17 @@ export default function StratMeetLiveControls(props: Props) {
     }catch{clientIdRef.current=crypto.randomUUID();}
     setHydrated(false);setReadySessionId("");setOperationReady(false);setConnection("reconnecting");
     void sync().then(()=>{if(hasUnparsedPendingRecovery){operationConflictRef.current=true;setOperationConflict(true);setOperationReady(false);setNotice("Some saved pending edits need manual recovery. The original browser data is preserved; automatic replay is paused.");return;}void drain();}).catch(async error=>{if(!disposed){setNotice("Workspace hydration needs attention.");setWorkspaceLoadError(describeWorkspaceFailure(error));setOperationConflict(true);setOperationReady(false);try{const state=await loadStratMeetState(client,sessionId);const generation=Number(state.board_generation)||1;const checkpoint=Number(state.checkpoint_operation_sequence)||0;const target=Number(state.operation_sequence_number)||checkpoint;if(target===checkpoint){suppressAnnotationEffectRef.current=true;onAnnotationsChangeRef.current(Array.isArray(state.snapshot)?state.snapshot:[]);setHydrated(true);setReadySessionId(sessionId);setOperationConflict(false);setNotice("The operation journal is temporarily unavailable. Opened the compatible saved board in read-only mode.");}else{const raw=window.localStorage.getItem(recoveryStorageKey);const saved=raw?JSON.parse(raw):null;if(saved?.generation===generation&&Array.isArray(saved.annotations)){suppressAnnotationEffectRef.current=true;onAnnotationsChangeRef.current(saved.annotations);}}}catch{if(!disposed)setWorkspaceLoadError(describeWorkspaceFailure(error));}}});
+      }catch(error){
+        if(!disposed){setWorkspaceLoadError(describeWorkspaceFailure(error));setNotice("The private meeting connection could not be initialized. Retry the workspace connection.");}
+      }
+    })();
     return()=>{
-      disposed=true;document.removeEventListener("visibilitychange",refreshAfterResume);window.removeEventListener("online",refreshAfterResume);window.clearTimeout(hydrationTimeout);if(commitTimerRef.current)window.clearTimeout(commitTimerRef.current);
+      disposed=true;if(refreshAfterResumeHandler){document.removeEventListener("visibilitychange",refreshAfterResumeHandler);window.removeEventListener("online",refreshAfterResumeHandler);}window.clearTimeout(hydrationTimeout);if(commitTimerRef.current)window.clearTimeout(commitTimerRef.current);
       if(operationRetryTimerRef.current)window.clearTimeout(operationRetryTimerRef.current);
       if(operationDebounceTimerRef.current)window.clearTimeout(operationDebounceTimerRef.current);
-      window.clearInterval(operationPollTimer);
-      window.clearInterval(permissionPollTimer);
-      channelRef.current=null;historyActionRef.current=null;onRegisterHistoryActions(null);void client.removeChannel(channel);
+      if(operationPollTimer!==undefined)window.clearInterval(operationPollTimer);
+      if(permissionPollTimer!==undefined)window.clearInterval(permissionPollTimer);
+      channelRef.current=null;historyActionRef.current=null;onRegisterHistoryActions(null);if(channel)void client.removeChannel(channel);
     };
   },[session?.id,session?.map_id,mapId,operationStorageKey,recoveryStorageKey,onCameraChange,onRegisterHistoryActions,workspaceRetryToken]);
   useEffect(()=>{
@@ -1142,42 +1190,9 @@ export default function StratMeetLiveControls(props: Props) {
     return()=>onRegisterSharedFocusPublisher(null);
   },[publishSharedFocus,onRegisterSharedFocusPublisher]);
 
-  useEffect(()=>{
-    const ownerIsConnected=presence.some(member=>member.user_id===session?.owner_id);
-    // Owner has focus priority while connected; the assigned presenter is the fallback
-    // leader when Owner is away. This prevents two clients publishing competing cameras.
-    if(!session||session.map_id!==mapId||(!isOwner&&(!isPresenter||ownerIsConnected))||!hydrated||!supabase)return;
-    if(connection!=="online"){lastCameraForFocusRef.current="";return;}
-    const client=supabase,sessionId=session.id;
-    const serialized=JSON.stringify(camera);
-    if(serialized===lastCameraForFocusRef.current)return;
-    const region=getNormalizedViewport();
-    if(!region||region.width<=0||region.height<=0)return;
-    lastCameraForFocusRef.current=serialized;
-    latestFocusPreviewRef.current={sessionId,region,requestedAt:performance.now()};
+  // Automatic camera-follow publishing is intentionally disabled. Each participant
+  // keeps an independent viewport; explicit Share View / Share Focus actions remain available.
 
-    // Coalesce camera changes into a bounded ~16 Hz ephemeral preview stream.
-    // Keep the timer alive across React camera renders; it always reads the latest region.
-    if(focusPreviewTimerRef.current===undefined){
-      focusPreviewTimerRef.current=window.setTimeout(()=>{
-        focusPreviewTimerRef.current=undefined;
-        const latest=latestFocusPreviewRef.current;
-        if(!latest||latest.sessionId!==sessionId)return;
-        recordStratMeetMetric("shared_focus_input_to_preview_ms",Math.max(0,performance.now()-latest.requestedAt));
-        const centerX=latest.region.x+latest.region.width/2,centerY=latest.region.y+latest.region.height/2;
-        publishEphemeralRef.current({event_type:"preview",intent:"gesture",x:centerX,y:centerY,region:latest.region});
-      },60);
-    }else incrementStratMeetCounter("shared_focus_preview_coalesced");
-
-    // Persist only the final settled viewport; previews never write to Postgres.
-    if(focusCommitTimerRef.current)window.clearTimeout(focusCommitTimerRef.current);
-    focusCommitTimerRef.current=window.setTimeout(()=>{
-      focusCommitTimerRef.current=undefined;
-      const latest=latestFocusPreviewRef.current;
-      if(!latest||latest.sessionId!==sessionId)return;
-      queueFocusCommit(client,sessionId,userId,latest.region);
-    },300);
-  },[camera.zoom,camera.x,camera.y,session?.id,session?.map_id,mapId,isPresenter,isOwner,presence,hydrated,connection,userId,getNormalizedViewport,queueFocusCommit]);
 
   useEffect(()=>()=> {
     if(focusPreviewTimerRef.current)window.clearTimeout(focusPreviewTimerRef.current);
@@ -1270,20 +1285,23 @@ export default function StratMeetLiveControls(props: Props) {
     // before React has rendered the disabled button.
     if(startInFlightRef.current||busy)return;
     startInFlightRef.current=true;
+    const startClickedAt=performance.now();
+    meetingStartStartedAtRef.current=startClickedAt;
+    meetingStartSessionIdRef.current="";
+    meetingStartReadyRecordedRef.current=false;
     setBusy(true);setNotice("");setWorkspaceLoadError(null);
     try{
       if(!supabase)throw new Error("Supabase is not configured.");
-      // The entry screen can briefly show Start before its active-session poll completes.
-      // Recheck server state before creating so an app-resumed meeting is resumed, not duplicated.
-      const active=await loadActiveStratMeet(supabase,teamId);
-      if(active){
-        setSession(active);
-        setNotice("Active meeting found. Rejoining workspace…");
-        return;
-      }
+      // Skip a serial preflight SELECT. The database's unique active-session
+      // index arbitrates concurrent starts; query the existing session only on conflict.
       const presenterId=isOwner?selectedPresenterId:userId;
       try{
+        const createStartedAt=performance.now();
         const created=await createStratMeet(supabase,teamId,mapId,presenterId);
+        recordStratMeetMetric("meeting_create_rpc_ms",performance.now()-createStartedAt);
+        meetingStartStartedAtRef.current=startClickedAt;
+        meetingStartSessionIdRef.current=created.id;
+        meetingStartReadyRecordedRef.current=false;
         // The create RPC already returns the authoritative session. Do not block
         // workspace hydration on a redundant second SELECT of the same active row.
         setSession(created);
