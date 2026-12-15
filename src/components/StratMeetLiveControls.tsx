@@ -419,6 +419,7 @@ export default function StratMeetLiveControls(props: Props) {
 
   useEffect(()=>{
     if(!supabase||!session||session.map_id!==mapId){
+      if(!session)setWorkspaceLoadError(null);
       setHydrated(false);setOperationReady(false);setReadySessionId("");setPresence([]);setConnection("offline");
       confirmedProjectionRef.current=null;visibleProjectionRef.current=null;return;
     }
@@ -1325,7 +1326,40 @@ export default function StratMeetLiveControls(props: Props) {
     }catch(error){setNotice(error instanceof Error?error.message:"Tool Access could not be updated.");}
     finally{setToolAccessBusy(false);}
   };
-  const end=()=>run(async()=>{if(!supabase||!session)throw new Error("Meeting is unavailable.");if(pendingOperationsRef.current.length||operationSyncBusyRef.current||queuedSnapshotRef.current)throw new Error("Sync all pending board edits before ending the meeting. Your local recovery copy is preserved; the meeting remains active.");await endStratMeet(supabase,session.id);setSession(null);setPresence([]);setToolAccessGrants([]);setBoardEditAllowed(false);setConnection("offline");},"Meeting ended.");
+  const end=async()=>{
+    if(busy||!supabase||!session)return;
+    const endingSessionId=session.id;
+    if(pendingOperationsRef.current.length||operationSyncBusyRef.current||queuedSnapshotRef.current){
+      setNotice("Sync all pending board edits before ending the meeting. Your local recovery copy is preserved; the meeting remains active.");
+      return;
+    }
+    setBusy(true);setNotice("");setWorkspaceLoadError(null);
+    try{
+      await endStratMeet(supabase,endingSessionId);
+      // End is terminal for this local workspace: do not let the generic action
+      // wrapper immediately reload and resurrect the just-ended active row.
+      setSession(null);setPresence([]);setPending(null);setToolAccessGrants([]);
+      setToolAccessStatus("loading");setBoardEditAllowed(false);boardEditAllowedRef.current=false;
+      setOfflineDraftAllowed(false);setConnection("offline");setHydrated(false);
+      setOperationReady(false);setReadySessionId("");setWorkspaceLoadError(null);
+      onBoardAccessStateChange(false,false,false,null);
+      onWorkspaceErrorChange(null);
+      onEphemeralEventsChange([]);
+      onRegisterSharedFocusPublisher(null);
+      onRegisterEphemeralPublisher(()=>{});
+      setNotice("Meeting ended. The shared workspace is now closed.");
+      // If a different meeting won a concurrent start, surface that one only.
+      const latest=await loadActiveStratMeet(supabase,teamId);
+      if(latest&&latest.id!==endingSessionId){
+        setSession(latest);
+        setNotice("The previous meeting ended. Another active meeting is available.");
+        if(latest.map_id!==mapId)onOpenMap(latest.map_id);
+      }
+    }catch(error){
+      setNotice("Meeting could not be ended cleanly.");
+      setWorkspaceLoadError(describeWorkspaceFailure(error));
+    }finally{setBusy(false);}
+  };
 
   return <section className="strat-live-controls" aria-label="Live meeting controls">
     <div className="strat-live-main">
@@ -1338,6 +1372,14 @@ export default function StratMeetLiveControls(props: Props) {
       {session&&isController&&<details className="strat-tool-access">
         <summary>Tool Access <span>{toolAccessBusy?"Updating…":toolAccessStatus==="loading"?"Loading…":toolAccessStatus==="error"?"Unavailable":toolAccessGrants.length?toolAccessGrants.length+" granted":"No additional grants"}</span></summary>
         <div className="strat-tool-access-list">
+          <label className="strat-tool-access-controller" key={"meeting-starter-"+session.owner_id}>
+            <input type="checkbox" checked disabled aria-label="Meeting starter always has Tool Access"/>
+            <span>{members.find(member=>member.user_id===session.owner_id)?.display_name??"Meeting starter"} <small>Meeting starter · Always enabled</small></span>
+          </label>
+          {session.assigned_igl_id&&session.assigned_igl_id!==session.owner_id&&<label className="strat-tool-access-controller" key={"assigned-igl-"+session.assigned_igl_id}>
+            <input type="checkbox" checked disabled aria-label="Assigned IGL always has Tool Access"/>
+            <span>{members.find(member=>member.user_id===session.assigned_igl_id)?.display_name??"Assigned IGL"} <small>Assigned IGL · Always enabled</small></span>
+          </label>}
           {members.filter(member=>member.user_id!==session.owner_id&&member.user_id!==session.assigned_igl_id).map(member=><label key={member.user_id}>
             <input type="checkbox" checked={toolAccessGrants.some(row=>row.user_id===member.user_id)} disabled={toolAccessBusy} onChange={event=>void toggleToolAccess(member.user_id,event.target.checked)}/>
             <span>{member.player_number?"P"+member.player_number+" · ":""}{member.display_name}</span>
