@@ -241,14 +241,33 @@ export default function App() {
     if(!selectedRosterMember||!supabase||!team)return;
     void (async()=>{
       try{
-        const {data,error}=await supabase.from("player_character_loadouts").select("active_character_id,passive_character_ids,pet_id,notes").eq("team_member_id",selectedRosterMember.id).maybeSingle();
-        if(error)throw error;
+        const [loadoutResult,petResult]=await Promise.all([
+          supabase.from("player_character_loadouts").select("active_character_id,passive_character_ids,notes").eq("team_member_id",selectedRosterMember.id).maybeSingle(),
+          supabase.from("player_pet_selections").select("pet_id").eq("team_member_id",selectedRosterMember.id).maybeSingle()
+        ]);
+        if(loadoutResult.error)throw loadoutResult.error;
+        if(petResult.error)throw petResult.error;
         if(cancelled)return;
-        if(data)setCharacterLoadoutDraft({active:data.active_character_id||"",passives:[...(data.passive_character_ids||[]),"" ,""].slice(0,3),petId:data.pet_id||"",notes:data.notes||""});
+        const data=loadoutResult.data;
+        setCharacterLoadoutDraft({active:data?.active_character_id||"",passives:[...(data?.passive_character_ids||[]),"" ,""].slice(0,3),petId:petResult.data?.pet_id||"",notes:data?.notes||""});
       }catch(e){if(!cancelled)setCharacterLoadoutMessage(e instanceof Error?e.message:"Could not load character loadout.");}
     })();
     return()=>{cancelled=true;};
   },[selectedRosterMember?.id,supabase,team?.id]);
+  const savePlayerPet=async(petId:string)=>{
+    if(!selectedRosterMember||!team||!supabase)return;
+    setCharacterLoadoutDraft(d=>({...d,petId}));
+    setCharacterLoadoutBusy(true);setCharacterLoadoutMessage("");
+    try{
+      const {error}=await supabase.from("player_pet_selections").upsert({
+        team_id:team.id,team_member_id:selectedRosterMember.id,user_id:selectedRosterMember.user_id,
+        pet_id:petId,updated_by:sessionUserId
+      },{onConflict:"team_member_id"});
+      if(error)throw error;
+      setCharacterLoadoutMessage("Pet selection saved.");
+    }catch(e){setCharacterLoadoutMessage(e instanceof Error?e.message:"Could not save pet selection.");}
+    finally{setCharacterLoadoutBusy(false);}
+  };
   const saveCharacterLoadout=async()=>{
     if(!selectedRosterMember||!team||!supabase)return;
     const passives=characterLoadoutDraft.passives.filter(Boolean);
@@ -260,7 +279,7 @@ export default function App() {
     try{
       const {error}=await supabase.from("player_character_loadouts").upsert({
         team_id:team.id,team_member_id:selectedRosterMember.id,user_id:selectedRosterMember.user_id,
-        active_character_id:characterLoadoutDraft.active,passive_character_ids:passives,pet_id:characterLoadoutDraft.petId||null,
+        active_character_id:characterLoadoutDraft.active,passive_character_ids:passives,
         notes:characterLoadoutDraft.notes.trim()||null,updated_by:sessionUserId
       },{onConflict:"team_member_id"});
       if(error)throw error;
@@ -1041,7 +1060,7 @@ export default function App() {
           {isCharacters ? (
             <Suspense fallback={<div className="pt-loading">Opening character database…</div>}> <CharactersDatabase language={drillLanguage} onLanguageChange={changeDrillLanguage} initialSelectedCharacterId={playerOverviewCharacterTarget} onBack={() => {setPlayerOverviewCharacterTarget(null);setCombatNexusView(null);}} /> </Suspense>
           ) : isPets ? (
-            <Suspense fallback={<div className="pt-loading">Opening pet database…</div>}> <PetDatabase initialSelectedPetId={playerOverviewPetTarget} selectionMode={playerOverviewPetPicker} onSelectPet={(petId) => {setCharacterLoadoutDraft(d=>({...d,petId}));setPlayerOverviewPetPicker(false);setPlayerOverviewPetTarget(null);setCombatNexusView(null);}} onBack={() => {setPlayerOverviewPetPicker(false);setPlayerOverviewPetTarget(null);setCombatNexusView(null);}} /> </Suspense>
+            <Suspense fallback={<div className="pt-loading">Opening pet database…</div>}> <PetDatabase initialSelectedPetId={playerOverviewPetTarget} selectionMode={playerOverviewPetPicker} onSelectPet={(petId) => {void savePlayerPet(petId);setPlayerOverviewPetPicker(false);setPlayerOverviewPetTarget(null);setCombatNexusView(null);}} onBack={() => {setPlayerOverviewPetPicker(false);setPlayerOverviewPetTarget(null);setCombatNexusView(null);}} /> </Suspense>
           ) : (
             <section className="combat-nexus-subpage">
               <header className="combat-nexus-subpage-top">
