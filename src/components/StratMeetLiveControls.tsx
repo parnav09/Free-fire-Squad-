@@ -1372,15 +1372,19 @@ export default function StratMeetLiveControls(props: Props) {
       {session&&isController&&<details className="strat-tool-access">
         <summary>Tool Access <span>{toolAccessBusy?"Updating…":toolAccessStatus==="loading"?"Loading…":toolAccessStatus==="error"?"Unavailable":toolAccessGrants.length?toolAccessGrants.length+" granted":"No additional grants"}</span></summary>
         <div className="strat-tool-access-list">
-          <label className="strat-tool-access-controller" key={"meeting-starter-"+session.owner_id}>
-            <input type="checkbox" checked disabled aria-label="Meeting starter always has Tool Access"/>
-            <span>{members.find(member=>member.user_id===session.owner_id)?.display_name??"Meeting starter"} <small>Meeting starter · Always enabled</small></span>
+          <label className="strat-tool-access-controller" key={"team-owner-"+session.owner_id}>
+            <input type="checkbox" checked disabled aria-label="Team Owner always has Tool Access"/>
+            <span>{members.find(member=>member.user_id===session.owner_id)?.display_name??"Team Owner"} <small>Team Owner · Always enabled</small></span>
           </label>
-          {session.assigned_igl_id&&session.assigned_igl_id!==session.owner_id&&<label className="strat-tool-access-controller" key={"assigned-igl-"+session.assigned_igl_id}>
+          {session.started_by!==session.owner_id&&<label className="strat-tool-access-controller" key={"meeting-starter-"+session.started_by}>
+            <input type="checkbox" checked disabled aria-label="Meeting starter always has Tool Access"/>
+            <span>{members.find(member=>member.user_id===session.started_by)?.display_name??"Meeting starter"} <small>Meeting starter · Always enabled</small></span>
+          </label>}
+          {session.assigned_igl_id&&session.assigned_igl_id!==session.owner_id&&session.assigned_igl_id!==session.started_by&&<label className="strat-tool-access-controller" key={"assigned-igl-"+session.assigned_igl_id}>
             <input type="checkbox" checked disabled aria-label="Assigned IGL always has Tool Access"/>
             <span>{members.find(member=>member.user_id===session.assigned_igl_id)?.display_name??"Assigned IGL"} <small>Assigned IGL · Always enabled</small></span>
           </label>}
-          {members.filter(member=>member.user_id!==session.owner_id&&member.user_id!==session.assigned_igl_id).map(member=><label key={member.user_id}>
+          {members.filter(member=>member.user_id!==session.owner_id&&member.user_id!==session.assigned_igl_id&&member.user_id!==session.started_by).map(member=><label key={member.user_id}>
             <input type="checkbox" checked={toolAccessGrants.some(row=>row.user_id===member.user_id)} disabled={toolAccessBusy} onChange={event=>void toggleToolAccess(member.user_id,event.target.checked)}/>
             <span>{member.player_number?"P"+member.player_number+" · ":""}{member.display_name}</span>
           </label>)}
