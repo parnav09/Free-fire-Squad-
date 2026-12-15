@@ -139,7 +139,7 @@ test("live workspace channel is not torn down when Presenter or controller UI st
   assert.doesNotMatch(lifecycleEffect.slice(lifecycleEffect.lastIndexOf("  },[")), /session\?\.current_presenter_id/, "Presenter handover must not restart workspace hydration or recreate the Realtime channel.");
   assert.doesNotMatch(lifecycleEffect.slice(lifecycleEffect.lastIndexOf("  },[")), /\bisController\b/, "Controller UI state changes must not tear down the shared workspace channel.");
   assert.match(controls, /const isControllerRef=useRef\(isController\);isControllerRef\.current=isController;/, "Realtime callbacks must read the latest controller state without effect teardown.");
-  assert.match(lifecycleEffect, /if\(!isControllerRef\.current\)return;/, "Controller-only roster refresh must use the latest role state.");
+  assert.match(lifecycleEffect, /if\(disposed\|\|!isControllerRef\.current\)return;/, "Controller-only roster refresh must use the latest role state and stop after teardown.");
 });
 
 test("workspace retry clears a server-ended meeting and Tool Access distinguishes extra grants from permanent controller rights", async () => {
