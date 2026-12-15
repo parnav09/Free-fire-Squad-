@@ -1293,7 +1293,7 @@ export default function StratMeetLiveControls(props: Props) {
     }catch(error){setNotice(error instanceof Error?error.message:"Tool Access could not be updated.");}
     finally{setToolAccessBusy(false);}
   };
-  const end=()=>run(async()=>{if(!supabase||!session)throw new Error("Meeting is unavailable.");if(pendingOperationsRef.current.length||operationSyncBusyRef.current||queuedSnapshotRef.current||queuedSnapshotRef.current)throw new Error("Sync all pending board edits before ending the meeting. Your local recovery copy is preserved; the meeting remains active.");await endStratMeet(supabase,session.id);setSession(null);setPresence([]);setToolAccessGrants([]);setBoardEditAllowed(false);setConnection("offline");},"Meeting ended.");
+  const end=()=>run(async()=>{if(!supabase||!session)throw new Error("Meeting is unavailable.");if(pendingOperationsRef.current.length||operationSyncBusyRef.current||queuedSnapshotRef.current)throw new Error("Sync all pending board edits before ending the meeting. Your local recovery copy is preserved; the meeting remains active.");await endStratMeet(supabase,session.id);setSession(null);setPresence([]);setToolAccessGrants([]);setBoardEditAllowed(false);setConnection("offline");},"Meeting ended.");
 
   return <section className="strat-live-controls" aria-label="Live meeting controls">
     <div className="strat-live-main">
