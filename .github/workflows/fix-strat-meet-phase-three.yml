@@ -16,7 +16,7 @@ on:
       - 'scripts/verify-strat-meet-phase-two-integration.mjs'
       - '.github/workflows/fix-strat-meet-phase-three.yml'
   push:
-    branches: [fix/strat-meet-phase-one]
+    branches: [fix/strat-meet-phase-one, fix/strat-meet-live-board-render-and-focus]
     paths:
       - 'src/components/StratMeet.tsx'
       - 'src/components/StratMeet.css'

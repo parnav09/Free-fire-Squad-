@@ -6,6 +6,7 @@ export type StratMeetSession = {
   team_id: string;
   map_id: string;
   owner_id: string;
+  started_by: string;
   assigned_igl_id: string | null;
   current_presenter_id: string;
   status: "active" | "ended";
@@ -129,7 +130,7 @@ export async function loadActiveStratMeet(
 ): Promise<StratMeetSession | null> {
   const { data, error } = await client
     .from("strat_meet_sessions")
-    .select("id,team_id,map_id,owner_id,assigned_igl_id,current_presenter_id,status,presenter_lease_expires_at,expires_at")
+    .select("id,team_id,map_id,owner_id,started_by,assigned_igl_id,current_presenter_id,status,presenter_lease_expires_at,expires_at")
     .eq("team_id", teamId)
     .eq("status", "active")
     .order("created_at", { ascending: false })
@@ -144,7 +145,7 @@ export async function loadRecentEndedStratMeet(
   teamId:string,
 ):Promise<StratMeetSession|null>{
   const {data,error}=await client.from("strat_meet_sessions")
-    .select("id,team_id,map_id,owner_id,assigned_igl_id,current_presenter_id,status,presenter_lease_expires_at,expires_at,ended_at,board_expired_at,board_export_deadline")
+    .select("id,team_id,map_id,owner_id,started_by,assigned_igl_id,current_presenter_id,status,presenter_lease_expires_at,expires_at,ended_at,board_expired_at,board_export_deadline")
     .eq("team_id",teamId).eq("status","ended").is("board_expired_at",null)
     .gt("board_export_deadline",new Date().toISOString()).order("ended_at",{ascending:false}).limit(1).maybeSingle();
   if(error)throw new Error(error.message);

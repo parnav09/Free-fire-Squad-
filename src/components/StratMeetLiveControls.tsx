@@ -115,6 +115,7 @@ export default function StratMeetLiveControls(props: Props) {
   const lastRemoteFocusAtRef=useRef(0);
   const lastRemoteFocusSequenceRef=useRef(0);
   const channelRef=useRef<ReturnType<typeof createStratMeetChannel>|null>(null);
+  const startInFlightRef=useRef(false);
   const sequenceRef=useRef(0);
   const lastRemoteRef=useRef("");
   const commitTimerRef=useRef<number|undefined>(undefined);
@@ -418,6 +419,7 @@ export default function StratMeetLiveControls(props: Props) {
 
   useEffect(()=>{
     if(!supabase||!session||session.map_id!==mapId){
+      if(!session)setWorkspaceLoadError(null);
       setHydrated(false);setOperationReady(false);setReadySessionId("");setPresence([]);setConnection("offline");
       confirmedProjectionRef.current=null;visibleProjectionRef.current=null;return;
     }
@@ -490,17 +492,23 @@ export default function StratMeetLiveControls(props: Props) {
         // board snapshot is fetched only for first hydration, a new generation,
         // legacy snapshot adoption, or when a checkpoint advances past our base.
         const cursorReadStartedAt=performance.now();
-        const cursor=await loadStratMeetOperationCursor(client,sessionId);
+        // First hydration always needs both the operation cursor and board snapshot.
+        // Fetch them together instead of serializing two network round-trips.
+        const needsInitialSnapshot=!confirmedProjectionRef.current;
+        const [cursor,initialState]=await Promise.all([
+          loadStratMeetOperationCursor(client,sessionId),
+          needsInitialSnapshot?loadStratMeetState(client,sessionId):Promise.resolve(null),
+        ]);
         recordStratMeetMetric("operation_cursor_read_ms",performance.now()-cursorReadStartedAt);
         if(disposed)return null;
-        let state:Awaited<ReturnType<typeof loadStratMeetState>>|null=null;
+        let state:Awaited<ReturnType<typeof loadStratMeetState>>|null=initialState;
         const cursorGeneration=Number(cursor.board_generation)||1;
         const cursorCheckpoint=Number(cursor.checkpoint_operation_sequence)||0;
         const cursorSnapshotSequence=Number(cursor.checkpoint_snapshot_sequence_number)||0;
         const cursorLegacySnapshotAhead=Number(cursor.sequence_number)>cursorSnapshotSequence;
         let base=confirmedProjectionRef.current;
         if(!base||base.generation!==cursorGeneration||cursorCheckpoint>base.lastSequence||cursorLegacySnapshotAhead){
-          state=await loadStratMeetState(client,sessionId);
+          if(!state)state=await loadStratMeetState(client,sessionId);
           if(disposed)return null;
         }
         const metadata=state??cursor;
@@ -540,7 +548,10 @@ export default function StratMeetLiveControls(props: Props) {
          recordStratMeetMetric("journal_catch_up_ms",performance.now()-catchupStartedAt);
          if(!wasHydrated)recordStratMeetMetric("snapshot_hydration_ms",performance.now()-hydrationStartedAt);
         if(disposed)return null;
-        const acceptedRows=await findAcceptedStratMeetOperations(client,sessionId,pendingOperationsRef.current.map(item=>item.operation.op_id));
+        // A clean first join has no local operation IDs to reconcile; avoid
+        // issuing an empty IN query on every fresh meeting start.
+        const pendingIds=pendingOperationsRef.current.map(item=>item.operation.op_id);
+        const acceptedRows=pendingIds.length?await findAcceptedStratMeetOperations(client,sessionId,pendingIds):[];
         const accepted=new Set(acceptedRows.map(row=>row.op_id));
         pendingOperationsRef.current=removeAcceptedPendingOperations(pendingOperationsRef.current,accepted);
         const hasStalePending=pendingOperationsRef.current.some(item=>item.operation.board_generation!==generation);
@@ -1254,22 +1265,44 @@ export default function StratMeetLiveControls(props: Props) {
     if(supabase)void loadActiveStratMeet(supabase,teamId).then(latest=>{setSession(latest);}).catch(error=>setWorkspaceLoadError(describeWorkspaceFailure(error)));
   };
 
-  const start=()=>run(async()=>{
-    if(!supabase)throw new Error("Supabase is not configured.");
-    // The entry screen can briefly show Start before its active-session poll completes.
-    // Recheck server state before creating so an app-resumed meeting is resumed, not duplicated.
-    const active=await loadActiveStratMeet(supabase,teamId);
-    if(active){setSession(active);return;}
-    const presenterId=isOwner?selectedPresenterId:userId;
+  const start=async()=>{
+    // Guard synchronously: rapid taps must not issue duplicate create-session RPCs
+    // before React has rendered the disabled button.
+    if(startInFlightRef.current||busy)return;
+    startInFlightRef.current=true;
+    setBusy(true);setNotice("");setWorkspaceLoadError(null);
     try{
-      const created=await createStratMeet(supabase,teamId,mapId,presenterId);
-      setSession(created);
-    }catch(error){
-      const latest=await loadActiveStratMeet(supabase,teamId).catch(()=>null);
-      if(latest){setSession(latest);return;}
-      throw error;
+      if(!supabase)throw new Error("Supabase is not configured.");
+      // The entry screen can briefly show Start before its active-session poll completes.
+      // Recheck server state before creating so an app-resumed meeting is resumed, not duplicated.
+      const active=await loadActiveStratMeet(supabase,teamId);
+      if(active){
+        setSession(active);
+        setNotice("Active meeting found. Rejoining workspace…");
+        return;
+      }
+      const presenterId=isOwner?selectedPresenterId:userId;
+      try{
+        const created=await createStratMeet(supabase,teamId,mapId,presenterId);
+        // The create RPC already returns the authoritative session. Do not block
+        // workspace hydration on a redundant second SELECT of the same active row.
+        setSession(created);
+        setNotice("Meeting created. Connecting workspace…");
+      }catch(error){
+        // A concurrent start may have won the race. Recover the existing session
+        // only on the error path; keep the normal successful path to two requests.
+        const latest=await loadActiveStratMeet(supabase,teamId).catch(()=>null);
+        if(latest){setSession(latest);setNotice("Active meeting found. Rejoining workspace…");return;}
+        throw error;
+      }
+    }catch(e){
+      setNotice("Meeting could not be started.");
+      setWorkspaceLoadError(describeWorkspaceFailure(e));
+    }finally{
+      startInFlightRef.current=false;
+      setBusy(false);
     }
-  },"Meeting ready. Team members can join.");
+  };
   const takeover=()=>run(async()=>{if(!supabase||!session)throw new Error("Meeting is unavailable.");setSession(await takeoverStratMeet(supabase,session.id));},"Owner control transferred.");
   const request=()=>run(async()=>{if(!supabase||!session)throw new Error("Meeting is unavailable.");await requestStratMeetPresenterAccess(supabase,session.id);},"Presenter request sent to the meeting controller.");
   const respond=(accept:boolean)=>run(async()=>{if(!supabase||!pending)throw new Error("No pending request.");setSession(await resolveStratMeetPresenterRequest(supabase,pending.id,accept));setPending(null);},accept?"Presenter access granted.":"Presenter request declined.");
@@ -1293,7 +1326,40 @@ export default function StratMeetLiveControls(props: Props) {
     }catch(error){setNotice(error instanceof Error?error.message:"Tool Access could not be updated.");}
     finally{setToolAccessBusy(false);}
   };
-  const end=()=>run(async()=>{if(!supabase||!session)throw new Error("Meeting is unavailable.");if(pendingOperationsRef.current.length||operationSyncBusyRef.current||queuedSnapshotRef.current)throw new Error("Sync all pending board edits before ending the meeting. Your local recovery copy is preserved; the meeting remains active.");await endStratMeet(supabase,session.id);setSession(null);setPresence([]);setToolAccessGrants([]);setBoardEditAllowed(false);setConnection("offline");},"Meeting ended.");
+  const end=async()=>{
+    if(busy||!supabase||!session)return;
+    const endingSessionId=session.id;
+    if(pendingOperationsRef.current.length||operationSyncBusyRef.current||queuedSnapshotRef.current){
+      setNotice("Sync all pending board edits before ending the meeting. Your local recovery copy is preserved; the meeting remains active.");
+      return;
+    }
+    setBusy(true);setNotice("");setWorkspaceLoadError(null);
+    try{
+      await endStratMeet(supabase,endingSessionId);
+      // End is terminal for this local workspace: do not let the generic action
+      // wrapper immediately reload and resurrect the just-ended active row.
+      setSession(null);setPresence([]);setPending(null);setToolAccessGrants([]);
+      setToolAccessStatus("loading");setBoardEditAllowed(false);boardEditAllowedRef.current=false;
+      setOfflineDraftAllowed(false);setConnection("offline");setHydrated(false);
+      setOperationReady(false);setReadySessionId("");setWorkspaceLoadError(null);
+      onBoardAccessStateChange(false,false,false,null);
+      onWorkspaceErrorChange(null);
+      onEphemeralEventsChange([]);
+      onRegisterSharedFocusPublisher(null);
+      onRegisterEphemeralPublisher(()=>{});
+      setNotice("Meeting ended. The shared workspace is now closed.");
+      // If a different meeting won a concurrent start, surface that one only.
+      const latest=await loadActiveStratMeet(supabase,teamId);
+      if(latest&&latest.id!==endingSessionId){
+        setSession(latest);
+        setNotice("The previous meeting ended. Another active meeting is available.");
+        if(latest.map_id!==mapId)onOpenMap(latest.map_id);
+      }
+    }catch(error){
+      setNotice("Meeting could not be ended cleanly.");
+      setWorkspaceLoadError(describeWorkspaceFailure(error));
+    }finally{setBusy(false);}
+  };
 
   return <section className="strat-live-controls" aria-label="Live meeting controls">
     <div className="strat-live-main">
@@ -1306,7 +1372,19 @@ export default function StratMeetLiveControls(props: Props) {
       {session&&isController&&<details className="strat-tool-access">
         <summary>Tool Access <span>{toolAccessBusy?"Updating…":toolAccessStatus==="loading"?"Loading…":toolAccessStatus==="error"?"Unavailable":toolAccessGrants.length?toolAccessGrants.length+" granted":"No additional grants"}</span></summary>
         <div className="strat-tool-access-list">
-          {members.filter(member=>member.user_id!==session.owner_id&&member.user_id!==session.assigned_igl_id).map(member=><label key={member.user_id}>
+          <label className="strat-tool-access-controller" key={"meeting-starter-"+session.started_by}>
+            <input type="checkbox" checked disabled aria-label="Meeting starter always has Tool Access"/>
+            <span>{members.find(member=>member.user_id===session.started_by)?.display_name??"Meeting starter"} <small>Meeting starter · Always enabled</small></span>
+          </label>
+          {session.owner_id!==session.started_by&&<label className="strat-tool-access-controller" key={"team-owner-"+session.owner_id}>
+            <input type="checkbox" checked disabled aria-label="Team Owner always has Tool Access"/>
+            <span>{members.find(member=>member.user_id===session.owner_id)?.display_name??"Team Owner"} <small>Team Owner · Always enabled</small></span>
+          </label>}
+          {session.assigned_igl_id&&session.assigned_igl_id!==session.owner_id&&session.assigned_igl_id!==session.started_by&&<label className="strat-tool-access-controller" key={"assigned-igl-"+session.assigned_igl_id}>
+            <input type="checkbox" checked disabled aria-label="Assigned IGL always has Tool Access"/>
+            <span>{members.find(member=>member.user_id===session.assigned_igl_id)?.display_name??"Assigned IGL"} <small>Assigned IGL · Always enabled</small></span>
+          </label>}
+          {members.filter(member=>member.user_id!==session.owner_id&&member.user_id!==session.assigned_igl_id&&member.user_id!==session.started_by).map(member=><label key={member.user_id}>
             <input type="checkbox" checked={toolAccessGrants.some(row=>row.user_id===member.user_id)} disabled={toolAccessBusy} onChange={event=>void toggleToolAccess(member.user_id,event.target.checked)}/>
             <span>{member.player_number?"P"+member.player_number+" · ":""}{member.display_name}</span>
           </label>)}

@@ -4,6 +4,7 @@ on:
     branches:
       - feat/strat-meet-phase-2-live-collaboration
       - feat/strat-meet-advanced-tactical-workspace
+      - fix/strat-meet-live-board-render-and-focus
   pull_request:
     branches: [main]
     paths:

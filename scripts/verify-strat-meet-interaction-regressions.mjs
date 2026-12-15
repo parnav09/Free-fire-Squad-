@@ -205,7 +205,7 @@ test("an active meeting is resumed before creating another session and owner cam
  const controls=await read("../src/components/StratMeetLiveControls.tsx");
  assert.match(controls,/const seedSession=initialSessionRef\.current/);
  assert.match(controls,/const active=useSeed\?seedSession:await loadActiveStratMeet\(client,teamId\)/);
- assert.match(controls,/const active=await loadActiveStratMeet\(supabase,teamId\);\s*if\(active\)\{setSession\(active\);return;\}/);
+ assert.match(controls,/const active=await loadActiveStratMeet\(supabase,teamId\);\s*if\(active\)\{\s*setSession\(active\);\s*setNotice\("Active meeting found\. Rejoining workspace…"\);\s*return;\s*\}/);
  assert.match(controls,/const ownerIsConnected=presence\.some\(member=>member\.user_id===session\?\.owner_id\)/);
  assert.match(controls,/\(!isOwner&&\(!isPresenter\|\|ownerIsConnected\)\)/);
  assert.match(controls,/mapId,isPresenter,isOwner,presence,hydrated,connection,userId,getNormalizedViewport,queueFocusCommit/);
@@ -250,4 +250,33 @@ test("shared focus retries reuse one stable payload so a committed timeout remai
  const controls=await read("../src/components/StratMeetLiveControls.tsx");
  assert.match(controls,/const focus:StratMeetFocusState=\{actor_id:pending\.actorId,intent:"settled-camera",region:pending\.region,sent_at:new Date\(\)\.toISOString\(\)\}/);
  assert.doesNotMatch(controls,/for\(let attempt=0;attempt<4&&!acceptedState;attempt\+\+\)\{\s*try\{\s*focus=\{\.\.\.focus,sent_at:new Date\(\)\.toISOString\(\)\}/);
+});
+
+test("Tool Access lists the meeting starter as permanently checked and ending a meeting cannot resurrect its stale session",async()=>{
+ const controls=await read("../src/components/StratMeetLiveControls.tsx");
+ assert.match(controls,/key=\{\"meeting-starter-\"\+session\.started_by\}/);
+ assert.match(controls,/checked disabled aria-label=\"Meeting starter always has Tool Access\"/);
+ assert.match(controls,/members\.find\(member=>member\.user_id===session\.started_by\)\?\.display_name\?\?\"Meeting starter\"/);
+ assert.match(controls,/Assigned IGL · Always enabled/);
+ assert.match(controls,/await endStratMeet\(supabase,endingSessionId\);[\s\S]*?setSession\(null\)/);
+ assert.match(controls,/End is terminal for this local workspace/);
+ assert.match(controls,/onBoardAccessStateChange\(false,false,false,null\)/);
+ assert.match(controls,/if\(!session\)setWorkspaceLoadError\(null\)/);
+ assert.doesNotMatch(controls,/const end=\(\)=>run\(/);
+});
+
+
+test("meeting creator identity is persisted by Supabase and cannot lose permanent editor access",async()=>{
+ const controls=await read("../src/components/StratMeetLiveControls.tsx");
+ const realtime=await read("../src/lib/strat-meet/realtime.ts");
+ const migration=await read("../supabase/migrations/20261215152340_strat_meet_persist_meeting_starter_access.sql");
+ assert.match(migration,/add column if not exists started_by uuid references auth\.users\(id\)/);
+ assert.match(migration,/set started_by = owner_id[\s\S]*?alter column started_by set not null/);
+ assert.match(migration,/current_presenter_id,started_by\)[\s\S]*?v_presenter,v_user/);
+ assert.match(migration,/s\.started_by=auth\.uid\(\)/);
+ assert.match(migration,/meeting_starter_access_is_permanent/);
+ assert.match(realtime,/started_by: string/);
+ assert.match(realtime,/owner_id,started_by,assigned_igl_id/);
+ assert.match(controls,/key=\{\"meeting-starter-\"\+session\.started_by\}/);
+ assert.match(controls,/session\.owner_id!==session\.started_by/);
 });
