@@ -22,9 +22,9 @@ const helperJavaScript = ts.transpile(helperSource, { target: ts.ScriptTarget.ES
 runInNewContext(`${helperJavaScript}\nglobalThis.__characterSearch = { normalizeSearchText, editDistanceWithin, characterNameTermScore, profileSearchScore };`, searchContext);
 const { normalizeSearchText, characterNameTermScore, profileSearchScore } = searchContext.__characterSearch;
 
-test("Central catalogue contains exactly 67 unique character records with artwork and ability/source metadata", () => {
-  assert.equal(profiles.length, 67);
-  assert.equal(new Set(profiles.map(profile => profile.id)).size, 67);
+test("Central catalogue contains exactly 68 unique character records with artwork and ability/source metadata", () => {
+  assert.equal(profiles.length, 68);
+  assert.equal(new Set(profiles.map(profile => profile.id)).size, 68);
   for (const profile of profiles) {
     assert.ok(profile.id && profile.name && profile.image, `identity/artwork missing: ${profile.id}`);
     assert.ok(profile.artworkMode, `artworkMode missing: ${profile.id}`);
@@ -34,7 +34,7 @@ test("Central catalogue contains exactly 67 unique character records with artwor
   }
 });
 
-test("All 10 base profiles and 57 additional profiles are represented in the single catalogue", () => {
+test("All 10 base profiles and 58 additional profiles are represented in the single catalogue", () => {
   for (const id of ["ray", "morse", "nero", "rin", "oscar", "kassie", "kairos", "ryden", "ignis", "suzy"]) {
     assert.ok(profiles.some(profile => profile.id === id), `base profile missing: ${id}`);
   }
