@@ -12,6 +12,7 @@ import StratMeet from "./components/StratMeet";
 import DailyEvolutionErrorBoundary from "./components/DailyEvolutionErrorBoundary";
 import { currentISOWeekKey, initialPlayers, makeSquareTeamLogo, readPlayers, safeStorageGetItem, safeStorageRemoveItem, safeStorageSetItem, type Player } from "./app/foundation-utils";
 import characterCatalogue from "./data/characterProfiles.json";
+import { petArtworkById } from "./data/petArtwork";
 
 const AnalyticsSection = lazy(() => import("./components/AnalyticsSection"));
 const PlanningTrainingCenter = lazy(() => import("./components/PlanningTrainingCenter"));
@@ -218,42 +219,62 @@ export default function App() {
   const [ownerPowerEnabled,setOwnerPowerEnabled]=useState(true);
   const [rosterEditEnabled,setRosterEditEnabled]=useState(()=>safeStorageGetItem("squad-os-roster-edit:"+safeStorageGetItem("squad-os-active-team"))==="on");
   const [selectedRosterMember,setSelectedRosterMember]=useState<{id:string;display_name:string;player_number:number|null;assigned_role:string|null;membership_role:string;user_id:string}|null>(null);
-  const [characterLoadoutDraft,setCharacterLoadoutDraft]=useState<{active:string;passives:string[];notes:string}>({active:"",passives:["","",""],notes:""});
+  const [characterLoadoutDraft,setCharacterLoadoutDraft]=useState<{active:string;passives:string[];petId:string;notes:string}>({active:"",passives:["","",""],petId:"",notes:""});
   const [characterLoadoutBusy,setCharacterLoadoutBusy]=useState(false);
   const characterLoadoutCatalogue=characterCatalogue as Array<{id:string;name:string;skill:string;type:string}>;
 
   const [characterLoadoutMessage,setCharacterLoadoutMessage]=useState("");
   const [playerOverviewPicker,setPlayerOverviewPicker]=useState<number|null>(null);
   const [playerOverviewPickerQuery,setPlayerOverviewPickerQuery]=useState("");
-  const [playerOverviewPickerFilter,setPlayerOverviewPickerFilter]=useState<"all"|"active"|"passive">("all");
   const [playerOverviewPendingCharacter,setPlayerOverviewPendingCharacter]=useState<string|null>(null);
   const [playerOverviewUpcoming,setPlayerOverviewUpcoming]=useState<"pet"|"loadout"|null>(null);
+  const [playerOverviewPetPicker,setPlayerOverviewPetPicker]=useState(false);
+  const [playerOverviewPetTarget,setPlayerOverviewPetTarget]=useState<string|null>(null);
 
   const [combatNexusView,setCombatNexusView]=useState<"characters"|"pets"|"loadouts"|null>(null);
   const [playerOverviewCharacterTarget,setPlayerOverviewCharacterTarget]=useState<string|null>(null);
   const openPlayerOverviewCharacter=(characterId:string)=>{if(!characterLoadoutCatalogue.some(character=>character.id===characterId))return;void import("./components/CharactersDatabase");setPlayerOverviewCharacterTarget(characterId);setPlayerOverviewPicker(null);setSelectedRosterMember(null);setCombatNexusView("characters");};
   useEffect(()=>{
     let cancelled=false;
-    setCharacterLoadoutDraft({active:"",passives:["","",""],notes:""});
+    setCharacterLoadoutDraft({active:"",passives:["","",""],petId:"",notes:""});
     setCharacterLoadoutMessage("");
     if(!selectedRosterMember||!supabase||!team)return;
     void (async()=>{
       try{
-        const {data,error}=await supabase.from("player_character_loadouts").select("active_character_id,passive_character_ids,notes").eq("team_member_id",selectedRosterMember.id).maybeSingle();
-        if(error)throw error;
+        const [loadoutResult,petResult]=await Promise.all([
+          supabase.from("player_character_loadouts").select("active_character_id,passive_character_ids,notes").eq("team_member_id",selectedRosterMember.id).maybeSingle(),
+          supabase.from("player_pet_selections").select("pet_id").eq("team_member_id",selectedRosterMember.id).maybeSingle()
+        ]);
+        if(loadoutResult.error)throw loadoutResult.error;
+        if(petResult.error)throw petResult.error;
         if(cancelled)return;
-        if(data)setCharacterLoadoutDraft({active:data.active_character_id||"",passives:[...(data.passive_character_ids||[]),"" ,""].slice(0,3),notes:data.notes||""});
+        const data=loadoutResult.data;
+        const activeId=data?.active_character_id||"";const passiveIds=(data?.passive_character_ids||[]).slice(0,3);const isActive=(id:string)=>characterLoadoutCatalogue.find(character=>character.id===id)?.type.toLowerCase().startsWith("active")===true;const isPassive=(id:string)=>characterLoadoutCatalogue.find(character=>character.id===id)?.type.toLowerCase().startsWith("passive")===true;setCharacterLoadoutDraft({active:isActive(activeId)?activeId:"",passives:passiveIds.map((id: string)=>isPassive(id)?id:"").concat(["","",""]).slice(0,3),petId:petResult.data?.pet_id||"",notes:data?.notes||""});
       }catch(e){if(!cancelled)setCharacterLoadoutMessage(e instanceof Error?e.message:"Could not load character loadout.");}
     })();
     return()=>{cancelled=true;};
   },[selectedRosterMember?.id,supabase,team?.id]);
+  const savePlayerPet=async(petId:string)=>{
+    if(!selectedRosterMember||!team||!supabase)return;
+    setCharacterLoadoutDraft(d=>({...d,petId}));
+    setCharacterLoadoutBusy(true);setCharacterLoadoutMessage("");
+    try{
+      const {error}=await supabase.from("player_pet_selections").upsert({
+        team_id:team.id,team_member_id:selectedRosterMember.id,user_id:selectedRosterMember.user_id,
+        pet_id:petId,updated_by:sessionUserId
+      },{onConflict:"team_member_id"});
+      if(error)throw error;
+      setCharacterLoadoutMessage("Pet selection saved.");
+    }catch(e){setCharacterLoadoutMessage(e instanceof Error?e.message:"Could not save pet selection.");}
+    finally{setCharacterLoadoutBusy(false);}
+  };
   const saveCharacterLoadout=async()=>{
     if(!selectedRosterMember||!team||!supabase)return;
     const passives=characterLoadoutDraft.passives.filter(Boolean);
     if(!characterLoadoutDraft.active){setCharacterLoadoutMessage("Select an active character first.");return;}
     if(passives.length!==3){setCharacterLoadoutMessage("Select all three passive character slots.");return;}
     if(new Set([characterLoadoutDraft.active,...passives]).size!==4){setCharacterLoadoutMessage("A character cannot be used in more than one slot.");return;}
-    if([characterLoadoutDraft.active,...passives].some(id=>!characterLoadoutCatalogue.some(character=>character.id===id))){setCharacterLoadoutMessage("One or more selected characters are unavailable.");return;}
+    if(!characterLoadoutCatalogue.some(character=>character.id===characterLoadoutDraft.active&&character.type.toLowerCase().startsWith("active"))){setCharacterLoadoutMessage("The main slot only accepts a verified Active skill character.");return;}if(passives.some(id=>!characterLoadoutCatalogue.some(character=>character.id===id&&character.type.toLowerCase().startsWith("passive")))){setCharacterLoadoutMessage("Passive slots only accept verified Passive skill characters.");return;}
     setCharacterLoadoutBusy(true);setCharacterLoadoutMessage("");
     try{
       const {error}=await supabase.from("player_character_loadouts").upsert({
@@ -1039,7 +1060,7 @@ export default function App() {
           {isCharacters ? (
             <Suspense fallback={<div className="pt-loading">Opening character database…</div>}> <CharactersDatabase language={drillLanguage} onLanguageChange={changeDrillLanguage} initialSelectedCharacterId={playerOverviewCharacterTarget} onBack={() => {setPlayerOverviewCharacterTarget(null);setCombatNexusView(null);}} /> </Suspense>
           ) : isPets ? (
-            <Suspense fallback={<div className="pt-loading">Opening pet database…</div>}> <PetDatabase onBack={() => setCombatNexusView(null)} /> </Suspense>
+            <Suspense fallback={<div className="pt-loading">Opening pet database…</div>}> <PetDatabase initialSelectedPetId={playerOverviewPetTarget} selectionMode={playerOverviewPetPicker} onSelectPet={(petId) => {void savePlayerPet(petId);setPlayerOverviewPetPicker(false);setPlayerOverviewPetTarget(null);setCombatNexusView(null);}} onBack={() => {setPlayerOverviewPetPicker(false);setPlayerOverviewPetTarget(null);setCombatNexusView(null);}} /> </Suspense>
           ) : (
             <section className="combat-nexus-subpage">
               <header className="combat-nexus-subpage-top">
@@ -1332,8 +1353,15 @@ export default function App() {
 <div className="player-overview-section-head"><h4>Character Combination</h4><span>4 SLOTS</span></div>
 <div className="player-overview-main-card"><div className="player-overview-card-top"><span>MAIN CHARACTER</span><button type="button" aria-label="Choose main character" onClick={()=>{setPlayerOverviewPicker(0);}}>♙+</button></div>{(()=>{const c=(characterCatalogue as Array<{id:string;name:string;image:string;skill:string;type:string}>).find(x=>x.id===characterLoadoutDraft.active);return <><button type="button" className="player-overview-art-button" disabled={!c} onClick={()=>c&&openPlayerOverviewCharacter(c.id)}>{c?.image?<img src={c.image} alt={c.name}/>:<span className="player-overview-empty">＋</span>}</button><FittedCharacterName name={c?.name||"Select Character"} variant="main"/></>;})()}</div>
 <div className="player-overview-passives">{[0,1,2].map(index=>{const c=(characterCatalogue as Array<{id:string;name:string;image:string;skill:string;type:string}>).find(x=>x.id===characterLoadoutDraft.passives[index]);return <article className="player-overview-passive-card" key={index}><div className="player-overview-card-top"><span>PASSIVE {index+1}</span><button type="button" aria-label={"Choose passive "+(index+1)} onClick={()=>{setPlayerOverviewPicker(index+1);}}>♙+</button></div><button type="button" className="player-overview-art-button" disabled={!c} onClick={()=>c&&openPlayerOverviewCharacter(c.id)}>{c?.image?<img src={c.image} alt={c.name}/>:<span className="player-overview-empty">＋</span>}</button><FittedCharacterName name={c?.name||"Select Character"} variant="passive"/></article>;})}</div>
-<div className="player-overview-bottom"><button type="button" className="player-overview-feature-card" onClick={()=>setPlayerOverviewUpcoming("pet")}><span className="player-overview-feature-icon">♧</span><span className="player-overview-card-top">PET</span><strong>UPCOMING</strong><small>Not implemented yet</small></button><button type="button" className="player-overview-feature-card" onClick={()=>setPlayerOverviewUpcoming("loadout")}><span className="player-overview-feature-icon">▤</span><span className="player-overview-card-top">LOADOUT</span><strong>UPCOMING</strong><small>Not implemented yet</small></button></div>
-<div className="player-overview-editor">{playerOverviewPicker!==null&&<div className="player-overview-picker"><div className="player-overview-picker-head"><div><span className="eyebrow">CHARACTER DATABASE</span><strong>{playerOverviewPicker===0?"Choose Main Character":"Choose Passive "+playerOverviewPicker}</strong></div><button type="button" aria-label="Close character picker" onClick={()=>{setPlayerOverviewPicker(null);setPlayerOverviewPickerQuery("");setPlayerOverviewPendingCharacter(null);}}>×</button></div><div className="player-overview-search"><span aria-hidden="true">⌕</span><input type="search" value={playerOverviewPickerQuery} onChange={e=>setPlayerOverviewPickerQuery(e.target.value)} placeholder="Search characters, skills…" aria-label="Search characters"/>{playerOverviewPickerQuery&&<button type="button" onClick={()=>setPlayerOverviewPickerQuery("")} aria-label="Clear search">×</button>}</div><div className="player-overview-filter-row" role="group" aria-label="Filter characters"><button type="button" className={playerOverviewPickerFilter==="all"?"is-active":""} onClick={()=>setPlayerOverviewPickerFilter("all")}>All</button><button type="button" className={playerOverviewPickerFilter==="active"?"is-active":""} onClick={()=>setPlayerOverviewPickerFilter("active")}>Active</button><button type="button" className={playerOverviewPickerFilter==="passive"?"is-active":""} onClick={()=>setPlayerOverviewPickerFilter("passive")}>Passive</button><span>{(characterCatalogue as CharacterSearchRecord[]).filter(c=>(playerOverviewPickerFilter==="all"||c.type.toLowerCase().startsWith(playerOverviewPickerFilter))&&characterSearchScore(c,playerOverviewPickerQuery)>0).length} CHARACTERS</span></div><div className="player-overview-character-grid">{(characterCatalogue as CharacterSearchRecord[]).map(c=>({...c,score:characterSearchScore(c,playerOverviewPickerQuery)})).filter(c=>(playerOverviewPickerFilter==="all"||c.type.toLowerCase().startsWith(playerOverviewPickerFilter))&&c.score>0).sort((a,b)=>b.score-a.score||a.name.localeCompare(b.name)).map(c=><button type="button" key={c.id} className={"player-overview-character-option"+(playerOverviewPendingCharacter===c.id?" is-selected":"")} onClick={()=>setPlayerOverviewPendingCharacter(c.id)}><span className="player-overview-option-art">{c.image?<img src={c.image} alt="" loading="lazy"/>:<span>?</span>}</span><strong>{c.name}</strong><small>{c.skill}</small><span className="player-overview-option-type">{c.type.split("·")[0].trim()}</span></button>)}</div>{(characterCatalogue as CharacterSearchRecord[]).filter(c=>(playerOverviewPickerFilter==="all"||c.type.toLowerCase().startsWith(playerOverviewPickerFilter))&&characterSearchScore(c,playerOverviewPickerQuery)>0).length===0&&<div className="player-overview-no-results"><strong>No matching character</strong><span>Try a shorter name or a skill keyword.</span></div>}{playerOverviewPendingCharacter&&(()=>{const c=(characterCatalogue as CharacterSearchRecord[]).find(x=>x.id===playerOverviewPendingCharacter);return c?<div className="player-overview-selection-preview"><div>{c.image&&<img src={c.image} alt={c.name}/>}<span><strong>{c.name}</strong><small>{c.skill} · {c.type}</small></span></div><button type="button" className="primary-button" onClick={()=>{const value=c.id;if(playerOverviewPicker===0)setCharacterLoadoutDraft(d=>({...d,active:value}));else setCharacterLoadoutDraft(d=>({...d,passives:d.passives.map((v,i)=>i===playerOverviewPicker-1?value:v)}));setPlayerOverviewPicker(null);setPlayerOverviewPickerQuery("");setPlayerOverviewPendingCharacter(null);}}>Select Character</button></div>:null;})()}</div>}
+<div className="player-overview-bottom player-overview-support-slots">
+{[0,1,2].map(index=>{const slot=index===0?"PET":index===1?"LOADOUT":"DEVICE";const pet=petArtworkById[characterLoadoutDraft.petId];return <article className="player-overview-feature-card player-overview-support-card" key={slot}>
+<div className="player-overview-card-top"><span>{slot}</span>{index===0?<button type="button" aria-label="Choose pet" onClick={()=>{setPlayerOverviewPetPicker(true);setPlayerOverviewPetTarget(null);setCombatNexusView("pets");}}>＋</button>:null}</div>
+{index===0?<button type="button" className="player-overview-art-button player-overview-pet-art-button" disabled={!pet} onClick={()=>{setPlayerOverviewPetTarget(characterLoadoutDraft.petId);setPlayerOverviewPetPicker(false);setCombatNexusView("pets");}} aria-label="Open selected pet details">{pet?.imageUrl?<img src={pet.imageUrl} alt={pet.name}/>:<span className="player-overview-empty">＋</span>}</button>:<div className="player-overview-art-button player-overview-support-placeholder"><span className="player-overview-empty">{index===1?"▤":"⌁"}</span></div>}
+<strong className="player-overview-support-name">{index===0?(pet?.name||"Select Pet"):index===1?"Upcoming":"Upcoming"}</strong>
+{index===0?<button type="button" className="player-overview-pet-pick" onClick={()=>{setPlayerOverviewPetPicker(true);setPlayerOverviewPetTarget(null);setCombatNexusView("pets");}}>{pet?"Change Pet":"Pick Pet"}</button>:<small>{index===1?"Loadout selection":"Device selection"}</small>}
+</article>;})}
+</div>
+<div className="player-overview-editor">{playerOverviewPicker!==null&&<div className="player-overview-picker"><div className="player-overview-picker-head"><div><span className="eyebrow">CHARACTER DATABASE</span><strong>{playerOverviewPicker===0?"Choose Main Character":"Choose Passive "+playerOverviewPicker}</strong></div><button type="button" aria-label="Close character picker" onClick={()=>{setPlayerOverviewPicker(null);setPlayerOverviewPickerQuery("");setPlayerOverviewPendingCharacter(null);}}>×</button></div><div className="player-overview-search"><span aria-hidden="true">⌕</span><input type="search" value={playerOverviewPickerQuery} onChange={e=>setPlayerOverviewPickerQuery(e.target.value)} placeholder="Search characters, skills…" aria-label="Search characters"/>{playerOverviewPickerQuery&&<button type="button" onClick={()=>setPlayerOverviewPickerQuery("")} aria-label="Clear search">×</button>}</div><div className="player-overview-filter-row" role="group" aria-label="Character skill type"><button type="button" className="is-active" disabled>{playerOverviewPicker===0?"Active skills only":"Passive skills only"}</button><span>{(characterCatalogue as CharacterSearchRecord[]).filter(c=>c.type.toLowerCase().startsWith(playerOverviewPicker===0?"active":"passive")&&characterSearchScore(c,playerOverviewPickerQuery)>0).length} CHARACTERS</span></div><div className="player-overview-character-grid">{(characterCatalogue as CharacterSearchRecord[]).map(c=>({...c,score:characterSearchScore(c,playerOverviewPickerQuery)})).filter(c=>c.type.toLowerCase().startsWith(playerOverviewPicker===0?"active":"passive")&&c.score>0).sort((a,b)=>b.score-a.score||a.name.localeCompare(b.name)).map(c=><button type="button" key={c.id} className={"player-overview-character-option"+(playerOverviewPendingCharacter===c.id?" is-selected":"")} onClick={()=>setPlayerOverviewPendingCharacter(c.id)}><span className="player-overview-option-art">{c.image?<img src={c.image} alt="" loading="lazy"/>:<span>?</span>}</span><strong>{c.name}</strong><small>{c.skill}</small><span className="player-overview-option-type">{c.type.split("·")[0].trim()}</span></button>)}</div>{(characterCatalogue as CharacterSearchRecord[]).filter(c=>c.type.toLowerCase().startsWith(playerOverviewPicker===0?"active":"passive")&&characterSearchScore(c,playerOverviewPickerQuery)>0).length===0&&<div className="player-overview-no-results"><strong>No matching character</strong><span>Try a shorter name or a skill keyword.</span></div>}{playerOverviewPendingCharacter&&(()=>{const c=(characterCatalogue as CharacterSearchRecord[]).find(x=>x.id===playerOverviewPendingCharacter);return c?<div className="player-overview-selection-preview"><div>{c.image&&<img src={c.image} alt={c.name}/>}<span><strong>{c.name}</strong><small>{c.skill} · {c.type}</small></span></div><button type="button" className="primary-button" onClick={()=>{const value=c.id;const expected=playerOverviewPicker===0?"active":"passive";if(!c.type.toLowerCase().startsWith(expected)){setCharacterLoadoutMessage(`This slot only accepts ${expected} skill characters.`);return;}if(playerOverviewPicker===0)setCharacterLoadoutDraft(d=>({...d,active:value}));else setCharacterLoadoutDraft(d=>({...d,passives:d.passives.map((v,i)=>i===playerOverviewPicker-1?value:v)}));setPlayerOverviewPicker(null);setPlayerOverviewPickerQuery("");setPlayerOverviewPendingCharacter(null);}}>Select Character</button></div>:null;})()}</div>}
 
 </div>
 {characterLoadoutMessage&&<p className="loadout-status" role="status">{characterLoadoutMessage}</p>}<div className="player-overview-actions"><button type="button" className="primary-button" onClick={()=>void saveCharacterLoadout()} disabled={characterLoadoutBusy}>{characterLoadoutBusy?"Saving…":"Save Character Combination"}</button><button type="button" className="secondary-button" onClick={()=>setSelectedRosterMember(null)}>Close</button></div>

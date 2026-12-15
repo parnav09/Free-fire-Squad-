@@ -1384,3 +1384,60 @@ button:focus-visible{outline:2px solid #66d7f4!important;outline-offset:2px!impo
   .player-overview-main-card>.player-overview-character-name{padding-inline:2px}
   .player-overview-passive-card>.player-overview-character-name{margin-top:5px}
 }
+
+/* Player Overview · pet selection tile */
+.player-overview-pet-card{cursor:default;grid-template-rows:auto auto 1fr auto auto;}
+.player-overview-pet-card .player-overview-art-button{height:76px;min-height:76px;margin:3px 0;color:#e9f5ff;border-radius:10px;}
+.player-overview-pet-art-button strong{text-transform:capitalize;font-size:13px;line-height:1.25;text-align:center;}
+.player-overview-pet-pick{grid-column:2;justify-self:start;margin-top:7px;padding:7px 12px;border:1px solid rgba(93,190,232,.34);border-radius:9px;background:rgba(44,133,177,.14);color:#cceeff;font-size:11px;font-weight:800;cursor:pointer;}
+.player-overview-pet-pick:hover{border-color:rgba(113,216,242,.7);background:rgba(44,133,177,.24);}
+@media(max-width:640px){.player-overview-pet-card .player-overview-art-button{height:64px;min-height:64px}.player-overview-pet-pick{padding:6px 10px}}
+
+/* Player Overview — aligned companion/support slots */
+.player-overview-support-slots{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px;align-items:stretch;margin-top:14px}
+.player-overview-support-card{display:grid;grid-template-rows:auto 125px auto auto;align-items:center;min-width:0;min-height:225px;padding:12px;gap:6px}
+.player-overview-support-card .player-overview-card-top{width:100%;display:flex;align-items:center;justify-content:space-between;min-width:0}
+.player-overview-support-card .player-overview-card-top>button{width:27px;height:27px;flex:0 0 27px;border:1px solid rgba(112,190,222,.28);border-radius:8px;background:rgba(44,133,177,.14);color:#cceeff}
+.player-overview-support-card .player-overview-art-button{width:100%;height:125px;min-height:125px;margin:0;display:grid;place-items:center;overflow:hidden}
+.player-overview-support-card .player-overview-art-button img{width:100%;height:100%;object-fit:contain;object-position:center}
+.player-overview-support-placeholder{border:1px dashed rgba(112,190,222,.2);background:radial-gradient(ellipse,rgba(89,157,211,.12),transparent 72%)}
+.player-overview-support-name{display:block;width:100%;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;text-align:center;color:#e7f1ff;font-size:12px;line-height:1.2}
+.player-overview-support-card>small{color:#7893b1;font-size:9px;text-align:center}
+.player-overview-support-card .player-overview-pet-pick{justify-self:center;margin:0}
+@media(max-width:640px){
+ .player-overview-support-slots{gap:7px;margin-top:9px}
+ .player-overview-support-card{min-height:185px;grid-template-rows:auto 95px auto auto;padding:7px 5px;gap:5px;border-radius:11px}
+ .player-overview-support-card .player-overview-card-top{min-height:24px}
+ .player-overview-support-card .player-overview-card-top>span{font-size:9px;letter-spacing:.04em}
+ .player-overview-support-card .player-overview-card-top>button{width:23px;height:23px;flex-basis:23px}
+ .player-overview-support-card .player-overview-art-button{height:95px;min-height:95px}
+ .player-overview-support-name{font-size:10px;white-space:normal;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;min-height:24px}
+ .player-overview-support-card .player-overview-pet-pick{padding:5px 7px;font-size:9px;margin:0}
+ .player-overview-support-card>small{font-size:8px}
+}
+/* Mobile picker: separate labels and controls to prevent overlap */
+@media(max-width:640px){
+ .player-overview-editor{min-width:0;width:100%}
+ .player-overview-picker{min-width:0;width:100%;padding:10px;overflow:hidden}
+ .player-overview-picker-head{align-items:flex-start;gap:8px}
+ .player-overview-picker-head>div{display:grid;gap:4px;min-width:0;flex:1}
+ .player-overview-picker-head strong{display:block;max-width:100%;font-size:13px;line-height:1.3;overflow-wrap:anywhere}
+ .player-overview-search{display:flex;width:100%;min-width:0;min-height:42px;margin-top:10px}
+ .player-overview-search input{width:100%;min-width:0;max-width:100%;font-size:13px}
+ .player-overview-filter-row{display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin-top:9px}
+ .player-overview-filter-row>span{width:100%;margin:2px 0 0;text-align:left}
+ .player-overview-character-grid{width:100%;min-width:0;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px}
+ .player-overview-selection-preview{min-width:0;width:100%;padding:8px}
+ .player-overview-selection-preview>div{min-width:0;overflow:hidden}
+ .player-overview-selection-preview span{min-width:0;overflow-wrap:anywhere}
+}
+
+/* Keep support artwork at the same display scale as passive character artwork. */
+.player-overview-support-card .player-overview-art-button img{width:100%;height:100%;max-width:100%;max-height:100%;object-fit:contain;object-position:center bottom;}
+.player-overview-support-card .player-overview-support-placeholder{height:125px;min-height:125px;}
+@media(max-width:640px){.player-overview-support-card .player-overview-support-placeholder{height:95px;min-height:95px}}
+/* Character picker is a compact panel, not a second oversized roster section. */
+.player-overview-picker{max-width:100%;}
+.player-overview-character-grid{max-height:min(34vh,320px);}
+.player-overview-option-art{height:clamp(76px,9vw,112px);}
+@media(max-width:640px){.player-overview-picker{padding:9px!important}.player-overview-picker-head{margin-bottom:8px}.player-overview-picker-head strong{font-size:12px}.player-overview-search{min-height:38px;margin-top:6px}.player-overview-search input{height:36px;font-size:12px}.player-overview-filter-row{margin:7px 0}.player-overview-character-grid{max-height:30vh;gap:6px}.player-overview-option-art{height:82px}}
