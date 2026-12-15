@@ -280,3 +280,12 @@ test("meeting creator identity is persisted by Supabase and cannot lose permanen
  assert.match(controls,/key=\{\"meeting-starter-\"\+session\.started_by\}/);
  assert.match(controls,/session\.owner_id!==session\.started_by/);
 });
+
+test("live drawing and object edits never auto-publish focus or force another participant camera to follow",async()=>{
+ const ui=await read("../src/components/StratMeet.tsx");
+ const live=await read("../src/components/StratMeetLiveControls.tsx");
+ assert.doesNotMatch(ui,/focusRegionForAnnotations\([^;]+sharedFocusPublisherRef\.current/);
+ assert.doesNotMatch(ui,/activeDrag\.moved&&liveMeetingActive[\s\S]{0,300}sharedFocusPublisherRef/);
+ assert.doesNotMatch(live,/const ownerIsConnected=presence\.some\(member=>member\.user_id===session\?\.owner_id\)[\s\S]{0,1800}camera\.zoom/);
+ assert.doesNotMatch(live,/metadata\.focus_state\?\.region[\s\S]{0,180}onFollowFocus/);
+});
