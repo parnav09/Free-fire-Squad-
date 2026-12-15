@@ -146,6 +146,9 @@ export default function StratMeetLiveControls(props: Props) {
   // The active session is authoritative for controller identity. The team-settings prop
   // is only a fallback while the session is still being discovered or before it starts.
   const isController=isOwner||userId===assignedIglId;
+  // Keep the long-lived workspace channel independent from controller/presenter UI changes.
+  // The value is read through a ref inside channel callbacks so role changes do not tear down hydration.
+  const isControllerRef=useRef(isController);isControllerRef.current=isController;
   const clearSharedBoard=useCallback(async(action:{type:"register";exportId:string}|{type:"cancel-export";exportId:string}|{type:"clear-without-export"}|{type:"confirm-and-clear";exportId:string;expectedGeneration:number;expectedOperationSequence:number}):Promise<{generation:number;sequence:number}|void>=>{
     if(!supabase||!session||!isOwner)throw new Error("Only the Team Owner can manage the shared-board export and clear lifecycle.");
     if(connectionRef.current!=="online")throw new Error("Reconnect before confirming the shared-board export.");
@@ -753,7 +756,7 @@ export default function StratMeetLiveControls(props: Props) {
       return allowed;
     };
     const refreshControllerToolAccess=async()=>{
-      if(!isController)return;
+      if(!isControllerRef.current)return;
       const requestId=++toolAccessRefreshSequenceRef.current;
       try{
         const rows=await listStratMeetToolAccess(client,sessionId);
@@ -942,7 +945,7 @@ export default function StratMeetLiveControls(props: Props) {
       window.clearInterval(permissionPollTimer);
       channelRef.current=null;historyActionRef.current=null;onRegisterHistoryActions(null);void client.removeChannel(channel);
     };
-  },[session?.id,session?.current_presenter_id,session?.map_id,mapId,operationStorageKey,recoveryStorageKey,onCameraChange,isController,onRegisterHistoryActions,workspaceRetryToken]);
+  },[session?.id,session?.map_id,mapId,operationStorageKey,recoveryStorageKey,onCameraChange,onRegisterHistoryActions,workspaceRetryToken]);
   useEffect(()=>{
     if(!session||session.map_id!==mapId||connection!=="online"||!channelRef.current)return;
     void trackStratMeetPresence(channelRef.current,{
@@ -1248,7 +1251,7 @@ export default function StratMeetLiveControls(props: Props) {
   };
   const retryWorkspaceHydration=()=>{
     setWorkspaceLoadError(null);setNotice("Retrying workspace connection…");setHydrated(false);setOperationReady(false);setReadySessionId("");setWorkspaceRetryToken(value=>value+1);
-    if(supabase)void loadActiveStratMeet(supabase,teamId).then(latest=>{if(latest)setSession(latest);}).catch(error=>setWorkspaceLoadError(describeWorkspaceFailure(error)));
+    if(supabase)void loadActiveStratMeet(supabase,teamId).then(latest=>{setSession(latest);}).catch(error=>setWorkspaceLoadError(describeWorkspaceFailure(error)));
   };
 
   const start=()=>run(async()=>{
@@ -1301,7 +1304,7 @@ export default function StratMeetLiveControls(props: Props) {
     <div className="strat-live-actions">
       {!session&&canPresent&&<>{isOwner&&assignedIglId&&assignedIglId!==userId&&<label className="strat-presenter-select">Presenter<select value={selectedPresenterId} onChange={event=>setSelectedPresenterId(event.target.value)}><option value={userId}>Owner · You</option><option value={assignedIglId}>Assigned IGL</option></select></label>}<button type="button" disabled={busy} onClick={start}>Create Meeting</button></>}
       {session&&isController&&<details className="strat-tool-access">
-        <summary>Tool Access <span>{toolAccessBusy?"Updating…":toolAccessStatus==="loading"?"Loading…":toolAccessStatus==="error"?"Unavailable":toolAccessGrants.length?toolAccessGrants.length+" granted":"No Access"}</span></summary>
+        <summary>Tool Access <span>{toolAccessBusy?"Updating…":toolAccessStatus==="loading"?"Loading…":toolAccessStatus==="error"?"Unavailable":toolAccessGrants.length?toolAccessGrants.length+" granted":"No additional grants"}</span></summary>
         <div className="strat-tool-access-list">
           {members.filter(member=>member.user_id!==session.owner_id&&member.user_id!==session.assigned_igl_id).map(member=><label key={member.user_id}>
             <input type="checkbox" checked={toolAccessGrants.some(row=>row.user_id===member.user_id)} disabled={toolAccessBusy} onChange={event=>void toggleToolAccess(member.user_id,event.target.checked)}/>
