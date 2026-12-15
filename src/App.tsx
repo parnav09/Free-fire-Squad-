@@ -247,15 +247,16 @@ export default function App() {
           supabase.from("player_pet_selections").select("pet_id").eq("team_member_id",selectedRosterMember.id).maybeSingle(),
           supabase.from("team_members").select("character_loadout").eq("id",selectedRosterMember.id).maybeSingle()
         ]);
-        if(loadoutResult.error)throw loadoutResult.error;
-        if(petResult.error)throw petResult.error;
+        const missingRelation=(error:{code?:string;message?:string}|null)=>!!error&&(error.code==="42P01"||error.code==="PGRST205"||/does not exist|schema cache/i.test(error.message||""));
+        if(loadoutResult.error&&!missingRelation(loadoutResult.error))throw loadoutResult.error;
+        if(petResult.error&&!missingRelation(petResult.error))throw petResult.error;
         if(legacyResult.error)throw legacyResult.error;
         if(cancelled)return;
         const legacy=(legacyResult.data?.character_loadout||{}) as Record<string,unknown>;
         const legacyString=(...keys:string[])=>{for(const key of keys){const value=legacy[key];if(typeof value==="string"&&value.trim())return value;}return "";};
         const legacyArray=(...keys:string[])=>{for(const key of keys){const value=legacy[key];if(Array.isArray(value))return value.filter((id):id is string=>typeof id==="string");}return [];};
-        const activeId=loadoutResult.data?.active_character_id||legacyString("active_character_id","activeCharacterId","active","mainCharacterId");
-        const passiveIds=loadoutResult.data?.passive_character_ids?.length?loadoutResult.data.passive_character_ids:legacyArray("passive_character_ids","passiveCharacterIds","passives","passive");
+        const activeId=loadoutResult.data?.active_character_id||legacyString("active_character_id","activeCharacterId","active","mainCharacterId","active_character","main_character");
+        const passiveIds=loadoutResult.data?.passive_character_ids?.length?loadoutResult.data.passive_character_ids:legacyArray("passive_character_ids","passiveCharacterIds","passives","passive","passive_characters");
         const isActive=(id:string)=>characterLoadoutCatalogue.find(character=>character.id===id)?.type.toLowerCase().startsWith("active")===true;
         const isPassive=(id:string)=>characterLoadoutCatalogue.find(character=>character.id===id)?.type.toLowerCase().startsWith("passive")===true;
         setCharacterLoadoutDraft({active:isActive(activeId)?activeId:"",passives:passiveIds.slice(0,3).map((id:string)=>isPassive(id)?id:"").concat(["","",""]).slice(0,3),petId:petResult.data?.pet_id||String(legacy.pet_id||legacy.petId||""),notes:loadoutResult.data?.notes||String(legacy.notes||"")});
@@ -284,11 +285,20 @@ export default function App() {
     setCharacterLoadoutDraft(d=>({...d,petId}));
     setCharacterLoadoutBusy(true);setCharacterLoadoutMessage("");
     try{
-      const {error}=await supabase.from("player_pet_selections").upsert({
-        team_id:team.id,team_member_id:selectedRosterMember.id,user_id:selectedRosterMember.user_id,
-        pet_id:petId,updated_by:sessionUserId
-      },{onConflict:"team_member_id"});
-      if(error)throw error;
+      const [{error},{error:legacyError}]=await Promise.all([
+        supabase.from("player_pet_selections").upsert({
+          team_id:team.id,team_member_id:selectedRosterMember.id,user_id:selectedRosterMember.user_id,
+          pet_id:petId,updated_by:sessionUserId
+        },{onConflict:"team_member_id"}),
+        supabase.from("team_members").update({character_loadout:{
+          active_character_id:characterLoadoutDraft.active,
+          passive_character_ids:characterLoadoutDraft.passives.filter(Boolean),
+          pet_id:petId,notes:characterLoadoutDraft.notes.trim()||null
+        }}).eq("id",selectedRosterMember.id)
+      ]);
+      const missingPetTable=!!error&&(error.code==="42P01"||error.code==="PGRST205"||/does not exist|schema cache/i.test(error.message||""));
+      if(error&&!missingPetTable)throw error;
+      if(legacyError)throw legacyError;
       setCharacterLoadoutMessage("Pet selection saved.");
     }catch(e){setCharacterLoadoutMessage(e instanceof Error?e.message:"Could not save pet selection.");}
     finally{setCharacterLoadoutBusy(false);}
@@ -311,7 +321,8 @@ export default function App() {
         },{onConflict:"team_member_id"}),
         supabase.from("team_members").update({character_loadout:legacyPayload}).eq("id",selectedRosterMember.id)
       ]);
-      if(error)throw error;
+      const missingLoadoutTable=!!error&&(error.code==="42P01"||error.code==="PGRST205"||/does not exist|schema cache/i.test(error.message||""));
+      if(error&&!missingLoadoutTable)throw error;
       if(legacyError)throw legacyError;
       setCharacterLoadoutMessage("Character & skill loadout saved.");
     }catch(e){setCharacterLoadoutMessage(e instanceof Error?e.message:"Could not save character loadout.");}
