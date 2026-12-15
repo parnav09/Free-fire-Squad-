@@ -949,7 +949,7 @@ export default function StratMeet({ teamId, userId, members, canEdit, isOwner, a
       const item:Annotation={id:makeId(),kind:"image",x,y,label,imageAlt:label,asset_path:uploaded.asset_path,size:1,imageWidth:1,imageHeight:1,aspectRatioLocked:true,cropX:.5,cropY:.5,rotation:0,layer:"Images"};
       commitAnnotations(items=>[...items,item]);setSelectedId(item.id);setSelectedIds([item.id]);setImageDraft(null);setImageUploadRetry(false);imageUploadRetryRef.current=null;
       setStatus("Private team image uploaded and added to the shared board.");
-      const region=focusRegionForAnnotations([item]);if(region)sharedFocusPublisherRef.current?.(region);
+      
     }catch(error){
       if(controller.signal.aborted||(error instanceof DOMException&&error.name==="AbortError")){
         setImageUploadRetry(false);setStatus("Image upload cancelled. The board was not changed.");
@@ -1356,13 +1356,13 @@ export default function StratMeet({ teamId, userId, members, canEdit, isOwner, a
       const end=shape==="circle"?{x:clamp(first.x+Math.sign(dx||1)*side,0,1),y:clamp(first.y+Math.sign(dy||1)*side,0,1)}:{x,y};
       const item:Annotation={id:makeId(),kind:tool,x:first.x,y:first.y,points:[first,end],shape,variant:tool==="zone"?zoneType:undefined,label:tool==="zone"?zoneType.toUpperCase():shape,color:objectColor,fill:fillColor,opacity:.2,width:strokeWidth,layer:tool==="zone"?"Zones":"Shapes"};
       commitAnnotations(items=>[...items,item]);setSelectedId(item.id);setSelectedIds([item.id]);setShapeDraft([]);setTool("select");setStatus(tool==="zone"?"Tactical zone added.":"Shape added.");
-      if(liveMeetingActive){const region=focusRegionForAnnotations([item]);if(region)sharedFocusPublisherRef.current?.(region);}
+      if(liveMeetingActive){}
       return;
     } else if (tool === "draw") {
       if(routeDraft.length===0){setRouteDraft([{x,y}]);setStatus("Line start set · tap its end point.");return;}
       const first=routeDraft[0],item:Annotation={id:makeId(),kind:"draw",x:first.x,y:first.y,points:[first,{x,y}],label:"Line",color:objectColor,width:strokeWidth,layer:"Drawings"};
       commitAnnotations(items=>[...items,item]);setSelectedId(item.id);setSelectedIds([item.id]);setRouteDraft([]);setTool("select");
-      if(liveMeetingActive){const region=focusRegionForAnnotations([item]);if(region)sharedFocusPublisherRef.current?.(region);}
+      if(liveMeetingActive){}
       return;
     } else if (tool === "marker") {
       if(markerType==="character"){
@@ -1405,7 +1405,7 @@ export default function StratMeet({ teamId, userId, members, canEdit, isOwner, a
     setSelectedId(next.id); setSelectedIds([next.id]);
     if (next.kind === "player") setAnnotationLabelVisibleId(next.id);
     // Placement publishes shared map-space intent; the sender's own camera stays put.
-    if(liveMeetingActive){const region=focusRegionForAnnotations([next]);if(region)sharedFocusPublisherRef.current?.(region);}
+    
     setStatus("Saved locally · cloud sync queued.");
     setTool("select");
   }, [annotations, annotations.length, canEditCanvas, fillColor, liveMeetingActive, map, markerType, objectColor, pinType, routeDraft, publishRouteDraftPreview, routeArrow, routeDash, routeStyle, selectedPlayer, shapeDraft, shapeType, strokeWidth, textDraft, tool, zoneBoundary, zoneType]);
@@ -1433,7 +1433,7 @@ export default function StratMeet({ teamId, userId, members, canEdit, isOwner, a
     commitAnnotations(items=>[...items,...routes]);
     setSelectedId(routes.at(-1)?.id??null);setSelectedIds(routes.map(route=>route.id));
     setRouteDraft([]);setTool("select");setStatus(tool==="arrow"?"Arrow path added.":routePattern==="branch"?"Branching routes added.":routePattern==="parallel"?"Parallel lanes added.":routePattern==="retreat"?"Return / retreat route added.":"Route added.");
-    if(liveMeetingActive){const region=focusRegionForAnnotations(routes);if(region)sharedFocusPublisherRef.current?.(region);}
+    
   },[routeDraft,routePattern,objectColor,strokeWidth,routeStyle,routeDash,routeArrow,liveMeetingActive,tool,clearRouteDraftPreview]);
 
   const finishPolygon = useCallback(() => {
@@ -1442,7 +1442,7 @@ export default function StratMeet({ teamId, userId, members, canEdit, isOwner, a
     const isZone = tool === "zone";
     const polygon: Annotation = { id: makeId(), kind: isZone ? "zone" : "shape", x: shapeDraft[0].x, y: shapeDraft[0].y, points: shapeDraft, shape: "polygon", variant: isZone ? zoneType : undefined, label: isZone ? zoneType.toUpperCase() : "Polygon", color: objectColor, fill: fillColor, opacity: .2, width: strokeWidth, layer: isZone ? "Zones" : "Shapes" };
     commitAnnotations((items) => [...items, polygon]); setSelectedId(polygon.id); setSelectedIds([polygon.id]); setShapeDraft([]); setTool("select"); setStatus(isZone ? "Tactical zone added." : "Polygon added.");
-    if(liveMeetingActive){const region=focusRegionForAnnotations([polygon]);if(region)sharedFocusPublisherRef.current?.(region);}
+    
   }, [shapeDraft, objectColor, fillColor, strokeWidth, tool, zoneType, liveMeetingActive]);
 
   const groupSelected = () => { if (selectedIds.length < 2) return; const groupId=makeId(); commitAnnotations((items)=>items.map((item)=>selectedIds.includes(item.id)&&!item.locked?{...item,groupId}:item)); setStatus("Selected objects grouped."); };
@@ -1660,10 +1660,7 @@ export default function StratMeet({ teamId, userId, members, canEdit, isOwner, a
     if(activeDrag?.pointerId!==pointerId)return;
     dragRef.current=null;
     setBoardGestureActive(false);
-    if(activeDrag.moved&&liveMeetingActive){
-      const region=focusRegionForAnnotations(annotationsRef.current.filter(item=>activeDrag.ids.includes(item.id)));
-      if(region)sharedFocusPublisherRef.current?.(region);
-    }
+    
   };
   const cancelAnnotationGesture = (pointerId:number) => {
     const activeDrag=dragRef.current?.pointerId===pointerId?dragRef.current:null;
@@ -2890,7 +2887,7 @@ export default function StratMeet({ teamId, userId, members, canEdit, isOwner, a
                 }
                 if(transformDragRef.current?.pointerId===event.pointerId){
                   const active=transformDragRef.current;transformDragRef.current=null;
-                  if(active.moved&&liveMeetingActive){const selectedIds=new Set(active.startItems.map(item=>item.id));const region=focusRegionForAnnotations(annotationsRef.current.filter(item=>selectedIds.has(item.id)));if(region)sharedFocusPublisherRef.current?.(region);}
+                  
                   setBoardGestureActive(false);clearPointerTracking(event.pointerId);
                   return;
                 }
