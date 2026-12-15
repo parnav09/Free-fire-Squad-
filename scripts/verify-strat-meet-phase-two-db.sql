@@ -189,24 +189,27 @@ BEGIN
   RAISE EXCEPTION 'exact shared-focus retry was not idempotent';
  END IF;
 END $focus_retry$;
-DO $focus_stale_reject$
+DO $focus_stale_cursor$
+DECLARE v_state public.strat_meet_live_state;
 BEGIN
- PERFORM public.strat_meet_commit_focus(
+ v_state:=public.strat_meet_commit_focus(
   current_setting('test.session_id')::uuid,
   jsonb_build_object('actor_id',auth.uid()::text,'intent','settled-camera','region',jsonb_build_object('x',0.1,'y',0.1,'width',0.2,'height',0.2),'sent_at',current_setting('test.focus_sent_at')),
   3
  );
- RAISE EXCEPTION 'stale shared focus with a different payload was accepted';
-EXCEPTION WHEN serialization_failure THEN NULL;
-END $focus_stale_reject$;
+ IF v_state.focus_sequence_number<>4 OR v_state.focus_state->>'actor_id'<>'10000000-0000-0000-0000-000000000004'
+   OR v_state.focus_state->'region'->>'x'<>'0.1' THEN
+  RAISE EXCEPTION 'stale client cursor did not receive the next server focus sequence';
+ END IF;
+END $focus_stale_cursor$;
 SELECT set_config('request.jwt.claim.sub','10000000-0000-0000-0000-000000000001',false);
 DO $verify$
 DECLARE v_state public.strat_meet_live_state;
 BEGIN
  SELECT * INTO v_state FROM public.strat_meet_live_state WHERE session_id=current_setting('test.session_id')::uuid;
- IF v_state.focus_sequence_number<>3 OR v_state.focus_state->>'actor_id'<>'10000000-0000-0000-0000-000000000004'
-   OR v_state.focus_state->'region'->>'x'<>'0.3' THEN
-  RAISE EXCEPTION 'granted editor could not publish the authoritative shared focus state';
+ IF v_state.focus_sequence_number<>4 OR v_state.focus_state->>'actor_id'<>'10000000-0000-0000-0000-000000000004'
+   OR v_state.focus_state->'region'->>'x'<>'0.1' THEN
+  RAISE EXCEPTION 'server-allocated shared focus sequence was not persisted';
  END IF;
 END $verify$;
 
@@ -1287,14 +1290,16 @@ BEGIN
   IF v_camera_seq<>1 THEN RAISE EXCEPTION 'focus write changed the independent camera sequence'; END IF;
 END $verify$;
 DO $verify$
+DECLARE v_state public.strat_meet_live_state;
 BEGIN
-  PERFORM public.strat_meet_commit_focus(
+  v_state:=public.strat_meet_commit_focus(
     current_setting('test.selected_session_id')::uuid,
-    '{"actor_id":"10000000-0000-0000-0000-000000000002","intent":"settled-camera","region":{"x":0.2,"y":0.25,"width":0.3,"height":0.35},"sent_at":"2026-12-11T00:00:00Z"}'::jsonb,
+    '{"actor_id":"10000000-0000-0000-0000-000000000002","intent":"settled-camera","region":{"x":0.3,"y":0.25,"width":0.3,"height":0.35},"sent_at":"2026-12-11T00:00:01Z"}'::jsonb,
     3
   );
-  RAISE EXCEPTION 'focus sequence gap was unexpectedly accepted';
-EXCEPTION WHEN serialization_failure THEN NULL;
+  IF v_state.focus_sequence_number<>2 OR v_state.focus_state->'region'->>'x'<>'0.3' THEN
+    RAISE EXCEPTION 'stale focus cursor did not receive the next server sequence';
+  END IF;
 END $verify$;
 
 -- Simulate the trusted server-side Clear/generation transition as the database owner.
@@ -1487,18 +1492,29 @@ END $verify$;
 SELECT public.strat_meet_history_action(current_setting('test.history_session_id')::uuid,'redo','30000000-0000-0000-0000-000000000051'::uuid,'30000000-0000-0000-0000-000000000053'::uuid,'40000000-0000-0000-0000-000000000051'::uuid,3,1);
 -- Retry the identical redo request: return the same accepted compensation.
 SELECT public.strat_meet_history_action(current_setting('test.history_session_id')::uuid,'redo','30000000-0000-0000-0000-000000000051'::uuid,'30000000-0000-0000-0000-000000000053'::uuid,'40000000-0000-0000-0000-000000000051'::uuid,3,1);
--- A forged client before-state must be rejected; the server reconstructs the board from checkpoint + journal.
+-- A stale client inverse patch must not abort a valid operation. The server stores
+-- the authoritative before-state reconstructed from checkpoint + accepted journal.
+SELECT public.strat_meet_append_operation_with_history(
+ current_setting('test.history_session_id')::uuid,
+ '30000000-0000-0000-0000-000000000058'::uuid,
+ '40000000-0000-0000-0000-000000000058'::uuid,
+ 1,1,3,'update','history-pin','{"label":"Server Derived"}'::jsonb,'{"label":"NOT THE SERVER STATE"}'::jsonb,null
+);
+-- History rows are intentionally not directly readable by authenticated clients.
+-- Inspect this internal test fixture with the database owner, then restore the client role.
+RESET ROLE;
 DO $verify$
+DECLARE v_before jsonb;v_after jsonb;
 BEGIN
- PERFORM public.strat_meet_append_operation_with_history(
-  current_setting('test.history_session_id')::uuid,
-  '30000000-0000-0000-0000-000000000058'::uuid,
-  '40000000-0000-0000-0000-000000000051'::uuid,
-  4,1,0,'update','history-pin','{"label":"Forged"}'::jsonb,'{"label":"NOT THE SERVER STATE"}'::jsonb,null
- );
- RAISE EXCEPTION 'forged before-state was unexpectedly accepted';
-EXCEPTION WHEN invalid_parameter_value THEN NULL;
+ SELECT before_payload,after_payload INTO v_before,v_after
+ FROM public.strat_meet_operation_history
+ WHERE session_id=current_setting('test.history_session_id')::uuid
+   AND op_id='30000000-0000-0000-0000-000000000058'::uuid;
+ IF v_before->>'label'<>'History' OR v_after->>'label'<>'Server Derived' THEN
+  RAISE EXCEPTION 'server did not derive authoritative inverse history for a stale client patch';
+ END IF;
 END $verify$;
+SET ROLE authenticated;
 -- Update: verify exact before/after patch compensation.
 SELECT public.strat_meet_append_operation_with_history(current_setting('test.history_session_id')::uuid,'30000000-0000-0000-0000-000000000060'::uuid,'40000000-0000-0000-0000-000000000051'::uuid,4,1,0,'create','history-update-pin','{"id":"history-update-pin","kind":"pin","label":"Before","groupId":"squad"}'::jsonb,null,null);
 SELECT public.strat_meet_append_operation_with_history(current_setting('test.history_session_id')::uuid,'30000000-0000-0000-0000-000000000061'::uuid,'40000000-0000-0000-0000-000000000051'::uuid,5,1,1,'update','history-update-pin','{"label":"After"}'::jsonb,'{"label":"Before"}'::jsonb,null);
@@ -1594,7 +1610,7 @@ EXCEPTION WHEN insufficient_privilege THEN NULL;
 END $verify$;
 SELECT set_config('request.jwt.claim.sub','10000000-0000-0000-0000-000000000001',false);
 -- A later authorized IGL edit must invalidate the Owner's stale undo for that object.
-SELECT public.strat_meet_append_operation_v2(current_setting('test.history_session_id')::uuid,'30000000-0000-0000-0000-000000000055'::uuid,'40000000-0000-0000-0000-000000000002'::uuid,1,1,3,'update','history-pin','{"label":"IGL later edit"}'::jsonb);
+SELECT public.strat_meet_append_operation_v2(current_setting('test.history_session_id')::uuid,'30000000-0000-0000-0000-000000000055'::uuid,'40000000-0000-0000-0000-000000000002'::uuid,1,1,4,'update','history-pin','{"label":"IGL later edit"}'::jsonb);
 DO $verify$
 DECLARE v_status jsonb;v_label text;
 BEGIN

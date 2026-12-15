@@ -90,6 +90,32 @@ test("the current team Owner and current assigned IGL retain controller toolbox 
 });
 
 
+test("route draft actions have premium enabled states, keyboard focus and responsive touch targets",async()=>{
+ const css=await read("../src/components/StratMeet.css");
+ assert.match(css,/\.strat-route-draft-actions button\s*\{[^}]*min-height:44px/s);
+ assert.match(css,/\.strat-route-draft-actions \.strat-route-finish:hover\s*\{/);
+ assert.match(css,/\.strat-route-draft-actions \.strat-route-cancel:hover\s*\{/);
+ assert.match(css,/\.strat-route-draft-actions button:focus-visible\s*\{/);
+ assert.match(css,/@media\(max-width:700px\)\s*\{\s*\.strat-route-draft-actions\s*\{[^}]*display:grid/s);
+ assert.match(css,/@media\(max-width:360px\)/);
+});
+ 
+test("Owner and assigned IGL can independently start meetings and both remain full board controllers, including when they are the same account",async()=>{
+ const controls=await read("../src/components/StratMeetLiveControls.tsx");
+ const entry=await read("../src/components/StratMeet.tsx");
+ const createMigration=await read("../supabase/migrations/20261210143000_strat_meet_presenter_camera_recovery.sql");
+ const accessMigration=await read("../supabase/migrations/20261214030000_strat_meet_team_igl_single_source_of_truth.sql");
+ const createFn=createMigration.slice(createMigration.indexOf("create or replace function public.strat_meet_create_session_selected"),createMigration.indexOf("create or replace function public.strat_meet_failover_to_self"));
+ assert.match(createFn,/v_user is distinct from v_owner and v_user is distinct from v_igl/);
+ assert.match(createFn,/v_presenter is distinct from v_owner and v_presenter is distinct from v_igl/);
+ assert.match(controls,/const isController=isOwner\|\|userId===assignedIglId/);
+ assert.match(controls,/const presenterId=isOwner\?selectedPresenterId:userId/);
+ assert.match(entry,/canPresent=\{canEdit\}/);
+ assert.match(accessMigration,/exists\(select 1 from public\.teams t where t\.id=s\.team_id and t\.owner_id=auth\.uid\(\)\)/);
+ assert.match(accessMigration,/nullif\(trim\(ts\.setting_value #>> '\{\}'\),''\)=auth\.uid\(\)::text/);
+ assert.match(accessMigration,/if v_actor is distinct from v_owner and not v_is_igl then/);
+});
+ 
 test("desktop More panel is explicitly visible and accessible when opened",async()=>{
  const component=await read("../src/components/StratMeet.tsx");
  const styles=await read("../src/components/StratMeet.css");
@@ -158,4 +184,70 @@ test("locked tactical objects remain selectable but cannot acquire or retain dra
  assert.match(ui,/current\.some\(item=>item\.id===id&&!item\.locked\)/);
  assert.match(ui,/if\(!original\|\|item\.locked\)return item;/);
  assert.match(ui,/data-locked=\{item\.locked\?"true":"false"\}/);
+});
+
+
+test("live collaboration never drops a real board edit when a server projection update is batched with pointer-up",async()=>{
+ const controls=await read("../src/components/StratMeetLiveControls.tsx");
+ assert.match(controls,/if\(suppressAnnotationEffectRef\.current\)suppressAnnotationEffectRef\.current=false;/);
+ assert.doesNotMatch(controls,/if\(suppressAnnotationEffectRef\.current\)\{suppressAnnotationEffectRef\.current=false;return;\}/);
+ assert.match(controls,/if\(JSON\.stringify\(base\.objects\)===JSON\.stringify\(annotations\)\)return;/);
+});
+
+test("history before-state conflicts pause unsafe replay and expose the existing safe-rebase recovery path",async()=>{
+ const controls=await read("../src/components/StratMeetLiveControls.tsx");
+ assert.match(controls,/"operation_history_before_state_mismatch"/);
+ assert.match(controls,/const rebaseLocalEdits=async\(\)=>/);
+ assert.match(controls,/onClick=\{\(\)=>void rebaseLocalEdits\(\)\}/);
+});
+
+test("an active meeting is resumed before creating another session and owner camera changes drive follower focus",async()=>{
+ const controls=await read("../src/components/StratMeetLiveControls.tsx");
+ assert.match(controls,/const seedSession=initialSessionRef\.current/);
+ assert.match(controls,/const active=useSeed\?seedSession:await loadActiveStratMeet\(client,teamId\)/);
+ assert.match(controls,/const active=await loadActiveStratMeet\(supabase,teamId\);\s*if\(active\)\{setSession\(active\);return;\}/);
+ assert.match(controls,/const ownerIsConnected=presence\.some\(member=>member\.user_id===session\?\.owner_id\)/);
+ assert.match(controls,/\(!isOwner&&\(!isPresenter\|\|ownerIsConnected\)\)/);
+ assert.match(controls,/mapId,isPresenter,isOwner,presence,hydrated,connection,userId,getNormalizedViewport,queueFocusCommit/);
+});
+
+
+test("live operation history is derived from the locked server board instead of stale client inverse patches",async()=>{
+ const migration=await read("../supabase/migrations/20261215170000_strat_meet_live_operation_recovery_and_focus_sequence.sql");
+ const history=migration.slice(migration.indexOf("create or replace function public.strat_meet_append_operation_with_history"),migration.indexOf("-- Focus is a latest-value viewport signal"));
+ assert.match(history,/v_current_result:=public\.strat_meet_history_current_object/);
+ assert.match(history,/v_before:=v_current/);
+ assert.match(history,/v_before:=v_before\|\|jsonb_build_object\(v_key,v_current->v_key\)/);
+ assert.doesNotMatch(history,/p_before_payload is distinct from/);
+ assert.doesNotMatch(history,/p_before_index is distinct from/);
+ assert.match(history,/object_revision_conflict/);
+});
+
+test("shared focus uses a server-allocated monotonic sequence and acknowledges stale-client races",async()=>{
+ const migration=await read("../supabase/migrations/20261215170000_strat_meet_live_operation_recovery_and_focus_sequence.sql");
+ const controls=await read("../src/components/StratMeetLiveControls.tsx");
+ const focus=migration.slice(migration.indexOf("create or replace function public.strat_meet_commit_focus"));
+ assert.match(focus,/if v_state\.focus_state=p_focus then return v_state; end if/);
+ assert.match(focus,/focus_sequence_number=v_state\.focus_sequence_number\+1/);
+ assert.doesNotMatch(focus,/p_sequence<>v_state\.focus_sequence_number\+1/);
+ assert.match(controls,/if\(acceptedSequence>0&&samePayload\)acceptedState=state/);
+});
+
+test("every terminal live-operation conflict preserves a recovery copy before refreshing the server projection",async()=>{
+ const controls=await read("../src/components/StratMeetLiveControls.tsx");
+ assert.match(controls,/preserveRecoveryCopy\(annotationsRef\.current,true\);[\s\S]{0,900}?try\{await sync\(\);?\}/);
+});
+
+test("shared focus rejects null or malformed JSON rather than accepting an empty camera state",async()=>{
+ const migration=await read("../supabase/migrations/20261215170000_strat_meet_live_operation_recovery_and_focus_sequence.sql");
+ const focus=migration.slice(migration.indexOf("create or replace function public.strat_meet_commit_focus"));
+ assert.match(focus,/jsonb_typeof\(p_focus\) is distinct from 'object'/);
+ assert.match(focus,/jsonb_typeof\(p_focus->'region'\) is distinct from 'object'/);
+ assert.match(focus,/p_focus->>'actor_id' is distinct from auth\.uid\(\)::text/);
+});
+
+test("shared focus retries reuse one stable payload so a committed timeout remains idempotent",async()=>{
+ const controls=await read("../src/components/StratMeetLiveControls.tsx");
+ assert.match(controls,/const focus:StratMeetFocusState=\{actor_id:pending\.actorId,intent:"settled-camera",region:pending\.region,sent_at:new Date\(\)\.toISOString\(\)\}/);
+ assert.doesNotMatch(controls,/for\(let attempt=0;attempt<4&&!acceptedState;attempt\+\+\)\{\s*try\{\s*focus=\{\.\.\.focus,sent_at:new Date\(\)\.toISOString\(\)\}/);
 });

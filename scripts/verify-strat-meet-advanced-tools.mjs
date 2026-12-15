@@ -353,7 +353,10 @@ test("shared viewport focus uses normalized map coordinates, bounded ephemeral p
  assert.match(live,/lastRemoteFocusAtRef\.current=Math\.max\(lastRemoteFocusAtRef\.current,persistedFocusAt\)/,"A reconnect sync must never lower the stale-preview watermark.");
  assert.match(live,/acceptStratMeetSharedFocusPreview\(event,lastRemoteFocusAtRef\.current,lastRemoteFocusSequenceRef\.current\)/,"Settled focus events must be ordered by their own focus sequence, not board operations.");
  assert.match(live,/focus_sequence_number:Number\(acceptedState\.focus_sequence_number\)\|\|nextSequence/);
- assert.match(live,/focus=\{\.\.\.focus,sent_at:new Date\(\)\.toISOString\(\)\}/,"Sequence-conflict retries must get a fresh monotonic timestamp.");
+ const focusPayload=live.indexOf("const focus:StratMeetFocusState={actor_id:pending.actorId,intent:\"settled-camera\",region:pending.region,sent_at:new Date().toISOString()}");
+ const retryLoop=live.indexOf("for(let attempt=0;attempt<4&&!acceptedState;attempt++)");
+ const commitCall=live.indexOf("commitStratMeetFocus(pending.client,pending.sessionId,focus,nextSequence)");
+ assert.ok(focusPayload>=0&&retryLoop>focusPayload&&commitCall>retryLoop,"One stable timestamped focus payload must be reused across retries so a committed-but-timed-out RPC is idempotent.");
  assert.match(client,/focus_sequence_number\?:number/);
  assert.match(live,/for\(let attempt=0;attempt<4&&!acceptedState;attempt\+\+\)/);
  assert.match(live,/samePayload/);
@@ -390,9 +393,9 @@ test("shared viewport focus uses normalized map coordinates, bounded ephemeral p
  assert.match(sql,/not public\.strat_meet_can_edit_board\(p_session_id\)/,"Shared focus authorization must use the same Owner/IGL/Tool Access grant as board edits.");
  assert.match(sql,/v_state\.focus_state=p_focus/,"Only exact same-payload focus retries may be idempotent.");
  const db=await read("../scripts/verify-strat-meet-phase-two-db.sql");
- assert.match(db,/granted editor could not publish the authoritative shared focus state/);
+ assert.match(db,/An explicitly granted active player may publish normalized shared focus/,"The database fixture must exercise durable focus publishing for an explicitly granted editor.");
  assert.match(db,/exact shared-focus retry was not idempotent/);
- assert.match(db,/stale shared focus with a different payload was accepted/);
+ assert.match(db,/stale client cursor did not receive the next server focus sequence/,"A different focus payload with a stale client cursor must be accepted and assigned the next server sequence.");
 });
 
 test("PNG export validates dimensions, MIME and non-zero bytes before handoff and offers compressed fallback",async()=>{
