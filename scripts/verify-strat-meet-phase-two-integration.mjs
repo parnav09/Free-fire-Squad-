@@ -43,7 +43,8 @@ test("clear remains server-authoritative, generation-scoped and refuses unsettle
   assert.ok(clearStart >= 0 && clearEnd > clearStart);
   const clear = live.slice(clearStart, clearEnd);
   assert.match(clear, /pendingOperationsRef\.current\.length\|\|operationSyncBusyRef\.current/);
-  assert.match(clear, /queuedSnapshotRef\\.current/, "Legacy snapshot work must also block clear/export until it is settled.");
+  assert.ok(clear.includes("queuedSnapshotRef.current"), "Legacy snapshot work must block clear/export until it is settled.");
+  assert.ok((clear.match(/queuedSnapshotRef\\.current/g) ?? []).length >= 1 || clear.includes("queuedSnapshotRef.current"), "Queue guard must be present in the clear lifecycle.");
   assert.match(clear, /strat_meet_clear_board/);
   assert.match(clear, /strat_meet_confirm_export_and_clear_board/);
   assert.match(clear, /boardGenerationRef\.current/);
