@@ -1441,3 +1441,48 @@ button:focus-visible{outline:2px solid #66d7f4!important;outline-offset:2px!impo
 .player-overview-character-grid{max-height:min(34vh,320px);}
 .player-overview-option-art{height:clamp(76px,9vw,112px);}
 @media(max-width:640px){.player-overview-picker{padding:9px!important}.player-overview-picker-head{margin-bottom:8px}.player-overview-picker-head strong{font-size:12px}.player-overview-search{min-height:38px;margin-top:6px}.player-overview-search input{height:36px;font-size:12px}.player-overview-filter-row{margin:7px 0}.player-overview-character-grid{max-height:30vh;gap:6px}.player-overview-option-art{height:82px}}
+
+
+/* Player Overview · consistent artwork scale, centered companion labels, modal galleries */
+.player-overview-support-slots{grid-template-columns:repeat(3,minmax(0,1fr));}
+.player-overview-support-card{grid-template-rows:auto 125px auto;min-height:0;}
+.player-overview-support-card .player-overview-card-top{justify-content:center;position:relative;min-height:32px;}
+.player-overview-support-card .player-overview-card-top>span{width:100%;text-align:center;}
+.player-overview-support-card .player-overview-card-top>button{position:absolute;right:0;top:0;}
+.player-overview-support-card .player-overview-art-button{height:125px;min-height:125px;width:100%;padding:0;}
+.player-overview-support-card .player-overview-art-button img{width:100%;height:100%;max-width:100%;max-height:100%;object-fit:contain;object-position:center bottom;}
+.player-overview-support-card .player-overview-support-placeholder{height:125px;min-height:125px;}
+.player-overview-support-name{align-self:start;text-align:center;margin:2px 0 0;font-size:12px;font-weight:850;letter-spacing:0;}
+.player-overview-pet-card .player-overview-card-top>span{text-align:center;}
+.player-overview-gallery-backdrop{position:fixed;inset:0;z-index:1010;display:grid;place-items:center;padding:clamp(10px,2vw,24px);background:rgba(2,6,14,.82);backdrop-filter:blur(16px);-webkit-backdrop-filter:blur(16px);}
+.player-overview-gallery-modal{position:relative;width:min(1120px,96vw);max-height:min(92vh,1000px);overflow:auto;border:1px solid rgba(112,183,230,.34);border-radius:22px;background:radial-gradient(ellipse at 10% 0%,rgba(44,143,204,.16),transparent 42%),linear-gradient(145deg,#101d31,#080f1d 74%);box-shadow:0 34px 110px rgba(0,0,0,.62),inset 0 1px 0 rgba(255,255,255,.06);padding:18px;}
+.player-overview-gallery-modal>.player-overview-picker{margin:0;border:0!important;box-shadow:none!important;background:transparent!important;}
+.player-overview-gallery-modal .player-overview-character-grid{max-height:min(58vh,620px);}
+.player-overview-gallery-modal .player-overview-character-option{cursor:pointer;}
+.pet-gallery-modal{width:min(1180px,96vw);padding:18px;overflow:auto;}
+.pet-gallery-modal>.roster-profile-close{position:sticky;top:0;float:right;z-index:3;}
+.pet-gallery-modal .character-database{width:100%;max-width:100%;min-height:0;margin:0;padding:12px 4px 24px;}
+.pet-gallery-modal .character-db-toolbar{padding-right:48px;}
+.player-overview-presence{display:inline-flex;align-items:center;gap:7px;padding:7px 11px;border:1px solid rgba(239,91,105,.3);border-radius:99px;color:#ff8790;font-size:10px;font-weight:900;letter-spacing:.1em;white-space:nowrap;}
+.player-overview-presence i{width:7px;height:7px;border-radius:50%;background:#ff596b;box-shadow:0 0 10px rgba(255,89,107,.55);}
+.player-overview-presence.is-online{border-color:rgba(72,218,151,.34);color:#75e5ad;}
+.player-overview-presence.is-online i{background:#4bd99a;box-shadow:0 0 10px rgba(75,217,154,.6);}
+.roster-member-meta{grid-template-columns:8px auto;gap:6px 7px;color:#ff8790;}
+.roster-active-dot{background:#ff596b;box-shadow:0 0 9px rgba(255,89,107,.45);}
+.roster-member-meta.is-online{color:#75e5ad;}
+.roster-member-meta.is-online .roster-active-dot{background:#4bd99a;box-shadow:0 0 9px rgba(75,217,154,.5);}
+.roster-member-meta.is-offline{color:#ff8790;}
+@media(max-width:640px){
+ .player-overview-support-card{grid-template-rows:auto 95px auto;min-height:0;padding:7px 5px;}
+ .player-overview-support-card .player-overview-art-button,.player-overview-support-card .player-overview-support-placeholder{height:95px;min-height:95px;}
+ .player-overview-support-card .player-overview-card-top{min-height:26px;}
+ .player-overview-support-card .player-overview-card-top>span{font-size:9px;}
+ .player-overview-support-name{font-size:10px;min-height:24px;}
+ .player-overview-gallery-backdrop{padding:8px;}
+ .player-overview-gallery-modal,.pet-gallery-modal{width:100%;max-height:94vh;border-radius:16px;padding:10px;}
+ .player-overview-gallery-modal .player-overview-character-grid{max-height:58vh;}
+ .pet-gallery-modal .character-database{padding:8px 0 20px;}
+}
+@media(min-width:701px){
+ .pet-gallery-modal .character-result-grid{grid-template-columns:repeat(5,minmax(0,1fr));}
+}
