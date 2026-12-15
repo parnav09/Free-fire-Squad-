@@ -226,7 +226,6 @@ export default function App() {
   const [characterLoadoutMessage,setCharacterLoadoutMessage]=useState("");
   const [playerOverviewPicker,setPlayerOverviewPicker]=useState<number|null>(null);
   const [playerOverviewPickerQuery,setPlayerOverviewPickerQuery]=useState("");
-  const [playerOverviewPickerFilter,setPlayerOverviewPickerFilter]=useState<"all"|"active"|"passive">("all");
   const [playerOverviewPendingCharacter,setPlayerOverviewPendingCharacter]=useState<string|null>(null);
   const [playerOverviewUpcoming,setPlayerOverviewUpcoming]=useState<"pet"|"loadout"|null>(null);
   const [playerOverviewPetPicker,setPlayerOverviewPetPicker]=useState(false);
@@ -250,7 +249,7 @@ export default function App() {
         if(petResult.error)throw petResult.error;
         if(cancelled)return;
         const data=loadoutResult.data;
-        const activeId=data?.active_character_id||"";const passiveIds=(data?.passive_character_ids||[]).slice(0,3);const isActive=(id:string)=>characterLoadoutCatalogue.find(character=>character.id===id)?.type.toLowerCase().startsWith("active")===true;const isPassive=(id:string)=>characterLoadoutCatalogue.find(character=>character.id===id)?.type.toLowerCase().startsWith("passive")===true;setCharacterLoadoutDraft({active:isActive(activeId)?activeId:"",passives:passiveIds.map(id=>isPassive(id)?id:"").concat(["","",""]).slice(0,3),petId:petResult.data?.pet_id||"",notes:data?.notes||""});
+        const activeId=data?.active_character_id||"";const passiveIds=(data?.passive_character_ids||[]).slice(0,3);const isActive=(id:string)=>characterLoadoutCatalogue.find(character=>character.id===id)?.type.toLowerCase().startsWith("active")===true;const isPassive=(id:string)=>characterLoadoutCatalogue.find(character=>character.id===id)?.type.toLowerCase().startsWith("passive")===true;setCharacterLoadoutDraft({active:isActive(activeId)?activeId:"",passives:passiveIds.map((id: string)=>isPassive(id)?id:"").concat(["","",""]).slice(0,3),petId:petResult.data?.pet_id||"",notes:data?.notes||""});
       }catch(e){if(!cancelled)setCharacterLoadoutMessage(e instanceof Error?e.message:"Could not load character loadout.");}
     })();
     return()=>{cancelled=true;};
