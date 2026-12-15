@@ -115,6 +115,7 @@ export default function StratMeetLiveControls(props: Props) {
   const lastRemoteFocusAtRef=useRef(0);
   const lastRemoteFocusSequenceRef=useRef(0);
   const channelRef=useRef<ReturnType<typeof createStratMeetChannel>|null>(null);
+  const startInFlightRef=useRef(false);
   const sequenceRef=useRef(0);
   const lastRemoteRef=useRef("");
   const commitTimerRef=useRef<number|undefined>(undefined);
@@ -1254,22 +1255,44 @@ export default function StratMeetLiveControls(props: Props) {
     if(supabase)void loadActiveStratMeet(supabase,teamId).then(latest=>{setSession(latest);}).catch(error=>setWorkspaceLoadError(describeWorkspaceFailure(error)));
   };
 
-  const start=()=>run(async()=>{
-    if(!supabase)throw new Error("Supabase is not configured.");
-    // The entry screen can briefly show Start before its active-session poll completes.
-    // Recheck server state before creating so an app-resumed meeting is resumed, not duplicated.
-    const active=await loadActiveStratMeet(supabase,teamId);
-    if(active){setSession(active);return;}
-    const presenterId=isOwner?selectedPresenterId:userId;
+  const start=async()=>{
+    // Guard synchronously: rapid taps must not issue duplicate create-session RPCs
+    // before React has rendered the disabled button.
+    if(startInFlightRef.current||busy)return;
+    startInFlightRef.current=true;
+    setBusy(true);setNotice("");setWorkspaceLoadError(null);
     try{
-      const created=await createStratMeet(supabase,teamId,mapId,presenterId);
-      setSession(created);
-    }catch(error){
-      const latest=await loadActiveStratMeet(supabase,teamId).catch(()=>null);
-      if(latest){setSession(latest);return;}
-      throw error;
+      if(!supabase)throw new Error("Supabase is not configured.");
+      // The entry screen can briefly show Start before its active-session poll completes.
+      // Recheck server state before creating so an app-resumed meeting is resumed, not duplicated.
+      const active=await loadActiveStratMeet(supabase,teamId);
+      if(active){
+        setSession(active);
+        setNotice("Active meeting found. Rejoining workspace…");
+        return;
+      }
+      const presenterId=isOwner?selectedPresenterId:userId;
+      try{
+        const created=await createStratMeet(supabase,teamId,mapId,presenterId);
+        // The create RPC already returns the authoritative session. Do not block
+        // workspace hydration on a redundant second SELECT of the same active row.
+        setSession(created);
+        setNotice("Meeting created. Connecting workspace…");
+      }catch(error){
+        // A concurrent start may have won the race. Recover the existing session
+        // only on the error path; keep the normal successful path to two requests.
+        const latest=await loadActiveStratMeet(supabase,teamId).catch(()=>null);
+        if(latest){setSession(latest);setNotice("Active meeting found. Rejoining workspace…");return;}
+        throw error;
+      }
+    }catch(e){
+      setNotice("Meeting could not be started.");
+      setWorkspaceLoadError(describeWorkspaceFailure(e));
+    }finally{
+      startInFlightRef.current=false;
+      setBusy(false);
     }
-  },"Meeting ready. Team members can join.");
+  };
   const takeover=()=>run(async()=>{if(!supabase||!session)throw new Error("Meeting is unavailable.");setSession(await takeoverStratMeet(supabase,session.id));},"Owner control transferred.");
   const request=()=>run(async()=>{if(!supabase||!session)throw new Error("Meeting is unavailable.");await requestStratMeetPresenterAccess(supabase,session.id);},"Presenter request sent to the meeting controller.");
   const respond=(accept:boolean)=>run(async()=>{if(!supabase||!pending)throw new Error("No pending request.");setSession(await resolveStratMeetPresenterRequest(supabase,pending.id,accept));setPending(null);},accept?"Presenter access granted.":"Presenter request declined.");
