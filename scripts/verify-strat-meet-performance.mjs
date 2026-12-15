@@ -210,11 +210,11 @@ test("meeting startup skips the serial active-session preflight and overlaps per
  const live=await readFile(new URL("../src/components/StratMeetLiveControls.tsx",import.meta.url),"utf8");
  const perf=await readFile(new URL("../src/lib/strat-meet/performance.ts",import.meta.url),"utf8");
  const start=live.slice(live.indexOf("  const start=async()=>"),live.indexOf("  const takeover="));
- assert.doesNotMatch(start,/await loadActiveStratMeet\\(supabase,teamId\\);[\\s\\S]{0,220}createStratMeet/);
- assert.match(start,/await createStratMeet\\(supabase,teamId,mapId,presenterId\\)/);
- assert.match(live,/const initialPermissionPromise=refreshOwnBoardPermission\\(\\)/);
- assert.match(live,/void sync\\(\\)\\.catch\\(error=>/);
- assert.match(live,/firstConnection\\?await initialPermissionPromise:await refreshOwnBoardPermission\\(\\)/);
- assert.match(live,/void refreshControllerToolAccess\\(\\)\\.catch\\(\\)/);
+ assert.doesNotMatch(start,/await loadActiveStratMeet\(supabase,teamId\);[\s\S]{0,220}createStratMeet/);
+ assert.match(start,/await createStratMeet\(supabase,teamId,mapId,presenterId\)/);
+ assert.match(live,/const initialPermissionPromise=refreshOwnBoardPermission\(\)/);
+ assert.match(live,/void sync\(\)\.catch\(error=>/);
+ assert.match(live,/firstConnection\?await initialPermissionPromise:await refreshOwnBoardPermission\(\)/);
+ assert.match(live,/void refreshControllerToolAccess\(\)\.catch\(\)/);
  for(const metric of ["meeting_create_rpc_ms","meeting_permission_check_ms","meeting_realtime_ready_ms","meeting_start_to_board_visible_ms","meeting_start_to_edit_ready_ms"])assert.ok(perf.includes(metric));
 });
