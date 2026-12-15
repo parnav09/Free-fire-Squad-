@@ -178,6 +178,7 @@ test("history before-state conflicts pause unsafe replay and expose the existing
 test("an active meeting is resumed before creating another session and owner camera changes drive follower focus",async()=>{
  const controls=await read("../src/components/StratMeetLiveControls.tsx");
  assert.match(controls,/const active=await loadActiveStratMeet\(supabase,teamId\);\s*if\(active\)\{setSession\(active\);return;\}/);
- assert.match(controls,/const ownerIsConnected=presence\.some\(member=>member\.user_id===session\?\.owner_id\)/);\n assert.match(controls,/\(!isOwner&&\(!isPresenter\|\|ownerIsConnected\)\)/);
+ assert.match(controls,/const ownerIsConnected=presence\.some\(member=>member\.user_id===session\?\.owner_id\)/);
+ assert.match(controls,/\(!isOwner&&\(!isPresenter\|\|ownerIsConnected\)\)/);
  assert.match(controls,/mapId,isPresenter,isOwner,presence,hydrated,connection,userId,getNormalizedViewport,queueFocusCommit/);
 });
