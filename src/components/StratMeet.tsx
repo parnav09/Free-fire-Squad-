@@ -2987,7 +2987,7 @@ export default function StratMeet({ teamId, userId, members, canEdit, isOwner, a
                 clearPointerTracking(event.pointerId);
               }}
             >
-              <img key={getStratMeetMapAssetKey(map)+"-"+mapImageRetryKey} data-asset-key={getStratMeetMapAssetKey(map)} data-source-resolution={getStratMeetMapSourceLabel(map)} ref={imageRef} src={map.src} alt={map.name + " original full map · "+getStratMeetMapSourceLabel(map)} draggable={false} onLoad={() => {
+              <img key={getStratMeetMapAssetKey(map)+"-"+mapImageRetryKey} data-asset-key={getStratMeetMapAssetKey(map)} data-source-resolution={getStratMeetMapSourceLabel(map)} ref={imageRef} src={map.src} alt={map.name + " original full map"} draggable={false} onLoad={() => {
                 cancelPointerGestures();setMapImageReady(true);setMapImageFailed(false);setStatus("");
                 const nextLimit=calculateMaxZoom();setMaxZoom(nextLimit);
                 const current=cameraStateRef.current,nextZoom=Math.min(current.zoom,nextLimit);
