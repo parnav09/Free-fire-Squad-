@@ -1060,13 +1060,14 @@ export default function StratMeetLiveControls(props: Props) {
         while(pendingFocusCommitRef.current){
           const pending=pendingFocusCommitRef.current;
           pendingFocusCommitRef.current=null;
-          let focus:StratMeetFocusState={actor_id:pending.actorId,intent:"settled-camera",region:pending.region,sent_at:""};
+          // Keep one stable payload across retries so a committed-but-timed-out RPC
+          // is recognized as an exact idempotent retry by the server.
+          const focus:StratMeetFocusState={actor_id:pending.actorId,intent:"settled-camera",region:pending.region,sent_at:new Date().toISOString()};
           let acceptedState:Awaited<ReturnType<typeof commitStratMeetFocus>>|null=null;
           let failedMessage="";
           let nextSequence=focusSequenceRef.current+1;
           for(let attempt=0;attempt<4&&!acceptedState;attempt++){
             try{
-              focus={...focus,sent_at:new Date().toISOString()};
               const commitStartedAt=performance.now();
               const state=await commitStratMeetFocus(pending.client,pending.sessionId,focus,nextSequence);
               recordStratMeetMetric("shared_focus_commit_rpc_ms",performance.now()-commitStartedAt);
