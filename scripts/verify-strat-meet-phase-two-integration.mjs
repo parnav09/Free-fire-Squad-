@@ -74,3 +74,5 @@ test("sync status and pending-work copy never describe local-only edits as cloud
   assert.match(live, /saved for recovery, not synced/);
   assert.match(live, /unsynced local edits · not on shared board/);
 });
+
+// CI trigger: rerun phases 2–4 and Sections 5–7; Phase 1 verification is intentionally excluded.
