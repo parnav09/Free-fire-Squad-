@@ -120,12 +120,12 @@ declare
  v_x numeric;v_y numeric;v_width numeric;v_height numeric;
 begin
  if auth.uid() is null then raise exception 'authentication_required' using errcode='28000'; end if;
- if jsonb_typeof(p_focus)<>'object' or jsonb_typeof(p_focus->'region')<>'object'
-  or jsonb_typeof(p_focus->'region'->'x')<>'number'
-  or jsonb_typeof(p_focus->'region'->'y')<>'number'
-  or jsonb_typeof(p_focus->'region'->'width')<>'number'
-  or jsonb_typeof(p_focus->'region'->'height')<>'number'
-  or p_focus->>'actor_id'<>auth.uid()::text then
+ if jsonb_typeof(p_focus) is distinct from 'object' or jsonb_typeof(p_focus->'region') is distinct from 'object'
+  or jsonb_typeof(p_focus->'region'->'x') is distinct from 'number'
+  or jsonb_typeof(p_focus->'region'->'y') is distinct from 'number'
+  or jsonb_typeof(p_focus->'region'->'width') is distinct from 'number'
+  or jsonb_typeof(p_focus->'region'->'height') is distinct from 'number'
+  or p_focus->>'actor_id' is distinct from auth.uid()::text then
   raise exception 'focus_state_invalid' using errcode='22023';
  end if;
  v_region:=p_focus->'region';
