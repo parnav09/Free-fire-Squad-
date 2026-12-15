@@ -224,6 +224,8 @@ export default function StratMeetLiveControls(props: Props) {
   },[session?.id,session?.map_id,isOwner,userId,operationStorageKey,recoveryStorageKey]);
   useEffect(()=>{onRegisterClearBoard(clearSharedBoard);return()=>onRegisterClearBoard(null);},[onRegisterClearBoard,clearSharedBoard]);
   const canEditBoard=!!session&&session.map_id===mapId&&!operationConflict&&(boardEditAllowed||(connection!=="online"&&offlineDraftAllowed));
+  // The realtime channel must not be recreated for transient permission-state changes.
+  const canEditBoardRef=useRef(canEditBoard);canEditBoardRef.current=canEditBoard;
   const presenterLeaseExpired=!!session&&new Date(session.presenter_lease_expires_at).getTime()<=clockNow;
   useEffect(()=>{
     if(!supabase||!session||session.map_id!==mapId){boardEditAllowedRef.current=false;setBoardEditAllowed(false);setOfflineDraftAllowed(false);setToolAccessGrants([]);setToolAccessStatus("loading");return;}
@@ -510,7 +512,7 @@ export default function StratMeetLiveControls(props: Props) {
             const legacy=projectionFromSnapshot(state.snapshot,checkpoint,generation,state.object_revisions??{});
             let snapshotVersion=Number(state.checkpoint_snapshot_sequence_number)||0;
             let legacySequence=Number(state.sequence_number)||sequenceRef.current;
-            if(canEditBoard){
+            if(canEditBoardRef.current){
               const checkpointed=await checkpointStratMeetBoard(client,{sessionId,snapshot:legacy.objects,operationSequence:checkpoint,boardGeneration:generation,objectRevisions:legacy.revisions});
               snapshotVersion=Number(checkpointed.checkpoint_snapshot_sequence_number)||legacySequence+1;
               legacySequence=Number(checkpointed.sequence_number)||legacySequence;
@@ -520,8 +522,8 @@ export default function StratMeetLiveControls(props: Props) {
             lastRemoteRef.current=JSON.stringify(legacy.objects);
             visibleProjectionRef.current=legacy;suppressAnnotationEffectRef.current=true;onAnnotationsChangeRef.current(legacy.objects);
             if(!wasHydrated)recordStratMeetMetric("snapshot_hydration_ms",performance.now()-hydrationStartedAt);
-             hydratedOnce=true;setHydrated(true);setReadySessionId(sessionId);setOperationReady(canEditBoard);setOperationConflict(false);
-            setNotice(canEditBoard?"Legacy snapshot safely adopted as the next operation checkpoint.":"Legacy snapshot displayed in read-only compatibility mode.");
+             hydratedOnce=true;setHydrated(true);setReadySessionId(sessionId);setOperationReady(canEditBoardRef.current);setOperationConflict(false);
+            setNotice(canEditBoardRef.current?"Legacy snapshot safely adopted as the next operation checkpoint.":"Legacy snapshot displayed in read-only compatibility mode.");
             return legacy;
           }
           throw new Error("legacy_snapshot_operation_conflict");
@@ -677,7 +679,7 @@ export default function StratMeetLiveControls(props: Props) {
 
     const runHistoryAction=async(action:"undo"|"redo")=>{
       const operationId=action==="undo"?historyStatusRef.current.undo_op_id:historyStatusRef.current.redo_op_id;
-      if(!canEditBoard||!hydratedOnce||!operationId){setNotice(action==="undo"?"No accepted operation is available to undo.":"Redo is available only after a successful undo.");return;}
+      if(!canEditBoardRef.current||!hydratedOnce||!operationId){setNotice(action==="undo"?"No accepted operation is available to undo.":"Redo is available only after a successful undo.");return;}
       if(pendingOperationsRef.current.length||operationSyncBusyRef.current){setNotice("Wait for pending board edits to sync before using history.");return;}
       try{
         const clientSequence=clientSequenceRef.current+1;clientSequenceRef.current=clientSequence;
@@ -936,7 +938,7 @@ export default function StratMeetLiveControls(props: Props) {
       window.clearInterval(permissionPollTimer);
       channelRef.current=null;historyActionRef.current=null;onRegisterHistoryActions(null);void client.removeChannel(channel);
     };
-  },[session?.id,session?.current_presenter_id,session?.map_id,mapId,operationStorageKey,recoveryStorageKey,onCameraChange,canEditBoard,isController,onRegisterHistoryActions,workspaceRetryToken]);
+  },[session?.id,session?.current_presenter_id,session?.map_id,mapId,operationStorageKey,recoveryStorageKey,onCameraChange,isController,onRegisterHistoryActions,workspaceRetryToken]);
   useEffect(()=>{
     if(!session||session.map_id!==mapId||connection!=="online"||!channelRef.current)return;
     void trackStratMeetPresence(channelRef.current,{
