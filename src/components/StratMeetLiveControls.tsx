@@ -1293,7 +1293,7 @@ export default function StratMeetLiveControls(props: Props) {
     }catch(error){setNotice(error instanceof Error?error.message:"Tool Access could not be updated.");}
     finally{setToolAccessBusy(false);}
   };
-  const end=()=>run(async()=>{if(!supabase||!session)throw new Error("Meeting is unavailable.");await endStratMeet(supabase,session.id);setSession(null);setPresence([]);setToolAccessGrants([]);setBoardEditAllowed(false);setConnection("offline");},"Meeting ended.");
+  const end=()=>run(async()=>{if(!supabase||!session)throw new Error("Meeting is unavailable.");if(pendingOperationsRef.current.length||operationSyncBusyRef.current||queuedSnapshotRef.current)throw new Error("Sync all pending board edits before ending the meeting. Your local recovery copy is preserved; the meeting remains active.");await endStratMeet(supabase,session.id);setSession(null);setPresence([]);setToolAccessGrants([]);setBoardEditAllowed(false);setConnection("offline");},"Meeting ended.");
 
   return <section className="strat-live-controls" aria-label="Live meeting controls">
     <div className="strat-live-main">
@@ -1318,7 +1318,7 @@ export default function StratMeetLiveControls(props: Props) {
       {session&&isController&&selectedPresenterId!==session.current_presenter_id&&<button type="button" disabled={busy} onClick={assign}>Assign Presenter</button>}
       {session&&canRequestPresenter&&<button type="button" disabled={busy} onClick={request}>Request to Present</button>}
       {session&&isOwner&&!isPresenter&&<button type="button" disabled={busy} onClick={takeover}>Take Over</button>}
-      {session&&isController&&<button type="button" className="strat-live-end-button" disabled={busy} onClick={end}>End Meeting</button>}
+      {session&&isController&&<button type="button" className="strat-live-end-button" disabled={busy||pendingOperationCount>0||operationSyncBusyRef.current||!!queuedSnapshotRef.current} title={pendingOperationCount>0||operationSyncBusyRef.current||!!queuedSnapshotRef.current?"Sync pending board edits before ending the meeting":undefined} onClick={end}>End Meeting</button>}
       {session&&session.map_id!==mapId&&<button type="button" disabled={busy} onClick={()=>onOpenMap(session.map_id)}>Open Active Map</button>}
     </div>
     {pending&&isController&&<div className="strat-handover-prompt">
