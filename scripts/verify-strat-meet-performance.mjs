@@ -214,7 +214,8 @@ test("meeting startup skips the serial active-session preflight and overlaps per
  assert.match(start,/await createStratMeet\(supabase,teamId,mapId,presenterId\)/);
  assert.match(live,/const initialPermissionPromise=refreshOwnBoardPermission\(\)/);
  assert.match(live,/void sync\(\)\.catch\(error=>/);
- assert.match(live,/firstConnection\?await initialPermissionPromise:await refreshOwnBoardPermission\(\)/);
+ assert.match(live,/const initialAllowed=firstConnection\?await initialPermissionPromise:false;/);
+ assert.match(live,/const allowed=initialAllowed\|\|await refreshOwnBoardPermission\(\)/);
  assert.match(live,/void refreshControllerToolAccess\(\)\.catch\(\)/);
  assert.ok(live.includes("if(disposed)return;"),"Late Realtime callbacks must stop after teardown.");
  assert.ok(live.includes("if(disposed||!isControllerRef.current)return;"),"Controller roster refresh must stop after teardown.");
