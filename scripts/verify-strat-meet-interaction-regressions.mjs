@@ -182,3 +182,30 @@ test("an active meeting is resumed before creating another session and owner cam
  assert.match(controls,/\(!isOwner&&\(!isPresenter\|\|ownerIsConnected\)\)/);
  assert.match(controls,/mapId,isPresenter,isOwner,presence,hydrated,connection,userId,getNormalizedViewport,queueFocusCommit/);
 });
+
+
+test("live operation history is derived from the locked server board instead of stale client inverse patches",async()=>{
+ const migration=await read("../supabase/migrations/20261215170000_strat_meet_live_operation_recovery_and_focus_sequence.sql");
+ const history=migration.slice(migration.indexOf("create or replace function public.strat_meet_append_operation_with_history"),migration.indexOf("-- Focus is a latest-value viewport signal"));
+ assert.match(history,/v_current_result:=public\.strat_meet_history_current_object/);
+ assert.match(history,/v_before:=v_current/);
+ assert.match(history,/v_before:=v_before\|\|jsonb_build_object\(v_key,v_current->v_key\)/);
+ assert.doesNotMatch(history,/p_before_payload is distinct from/);
+ assert.doesNotMatch(history,/p_before_index is distinct from/);
+ assert.match(history,/object_revision_conflict/);
+});
+
+test("shared focus uses a server-allocated monotonic sequence and acknowledges stale-client races",async()=>{
+ const migration=await read("../supabase/migrations/20261215170000_strat_meet_live_operation_recovery_and_focus_sequence.sql");
+ const controls=await read("../src/components/StratMeetLiveControls.tsx");
+ const focus=migration.slice(migration.indexOf("create or replace function public.strat_meet_commit_focus"));
+ assert.match(focus,/if v_state\.focus_state=p_focus then return v_state; end if/);
+ assert.match(focus,/focus_sequence_number=v_state\.focus_sequence_number\+1/);
+ assert.doesNotMatch(focus,/p_sequence<>v_state\.focus_sequence_number\+1/);
+ assert.match(controls,/if\(acceptedSequence>0&&samePayload\)acceptedState=state/);
+});
+
+test("every terminal live-operation conflict preserves a recovery copy before refreshing the server projection",async()=>{
+ const controls=await read("../src/components/StratMeetLiveControls.tsx");
+ assert.match(controls,/preserveRecoveryCopy\(annotationsRef\.current,true\);\s*try\{await sync\(\)\}/);
+});
