@@ -1,3 +1,4 @@
+# Revalidate Phase 4 against the latest starter-aware database migration.
 name: Fix Strat Meet — Phase 4 full regression and release readiness
 # Physical Android and desktop QA remains a manual release gate; browser automation is not device verification.
 
