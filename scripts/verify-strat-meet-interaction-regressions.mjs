@@ -209,3 +209,11 @@ test("every terminal live-operation conflict preserves a recovery copy before re
  const controls=await read("../src/components/StratMeetLiveControls.tsx");
  assert.match(controls,/preserveRecoveryCopy\(annotationsRef\.current,true\);\s*try\{await sync\(\)\}/);
 });
+
+test("shared focus rejects null or malformed JSON rather than accepting an empty camera state",async()=>{
+ const migration=await read("../supabase/migrations/20261215170000_strat_meet_live_operation_recovery_and_focus_sequence.sql");
+ const focus=migration.slice(migration.indexOf("create or replace function public.strat_meet_commit_focus"));
+ assert.match(focus,/jsonb_typeof\(p_focus\) is distinct from 'object'/);
+ assert.match(focus,/jsonb_typeof\(p_focus->'region'\) is distinct from 'object'/);
+ assert.match(focus,/p_focus->>'actor_id' is distinct from auth\.uid\(\)::text/);
+});
