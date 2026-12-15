@@ -678,7 +678,9 @@ try {
 
   // A cancelled annotation drag is an abort, not a successful pointer-up.
   const cancelStart=await pinMarker.boundingBox();
+  const cancelAnchor=await pinMarker.evaluate(node=>({left:node.style.left,top:node.style.top}));
   assert.ok(cancelStart);
+  assert.ok(cancelAnchor.left&&cancelAnchor.top,"The annotation must expose its normalized anchor before cancellation.");
   const cancelCenter={x:cancelStart.x+cancelStart.width/2,y:cancelStart.y+cancelStart.height/2};
   await pinMarker.evaluate(node=>{
     node.addEventListener("pointerdown",event=>{window.__stratMeetCancelPointerId=event.pointerId;},{capture:true,once:true});
@@ -703,13 +705,12 @@ try {
     if(node.hasPointerCapture(pointerId))node.releasePointerCapture(pointerId);
   },{pointerId:cancelledPointerId,x:cancelCenter.x+54,y:cancelCenter.y+32});
   await desktop.mouse.up();
-  await desktop.waitForFunction(({x,y})=>{
+  await desktop.waitForFunction(({left,top})=>{
     const node=document.querySelector(".strat-annotation-pin");
-    if(!node)return false;const rect=node.getBoundingClientRect();
-    return Math.abs(rect.x-x)<1.5&&Math.abs(rect.y-y)<1.5;
-  },{x:cancelStart.x,y:cancelStart.y});
-  const afterCancelledAnnotation=await pinMarker.boundingBox();
-  assert.ok(afterCancelledAnnotation&&Math.abs(afterCancelledAnnotation.x-cancelStart.x)<1.5&&Math.abs(afterCancelledAnnotation.y-cancelStart.y)<1.5,"Pointer cancellation must roll back a previewed annotation drag without committing it.");
+    return !!node&&node.style.left===left&&node.style.top===top;
+  },cancelAnchor);
+  const afterCancelledAnchor=await pinMarker.evaluate(node=>({left:node.style.left,top:node.style.top}));
+  assert.deepEqual(afterCancelledAnchor,cancelAnchor,"Pointer cancellation must roll back the normalized annotation anchor without committing it.");
 
   // Switching tools during an annotation drag must roll back only that gesture.
   // Compare the normalized map anchor, not the visual bounding box: compact pin
