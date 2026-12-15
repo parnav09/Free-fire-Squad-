@@ -105,6 +105,8 @@ jobs:
           npm run test:strat-meet-export
           npm run test:strat-meet-section-twelve
           npm run test:strat-meet-interaction-regressions
+      - name: Install fresh browser engines before browser-dependent regression suites
+        run: npx playwright install --with-deps chromium firefox webkit
       - name: Failure recovery, adaptive rate and measured performance
         run: |
           npm run test:strat-meet-performance
@@ -115,8 +117,6 @@ jobs:
         run: |
           npm run typecheck
           npx vite build
-      - name: Install fresh browser engines
-        run: npx playwright install --with-deps chromium firefox webkit
       - name: Start clean smoke server
         run: |
           npm run dev -- --host 127.0.0.1 > /tmp/strat-meet-vite.log 2>&1 &
