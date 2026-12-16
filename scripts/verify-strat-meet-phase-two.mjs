@@ -459,3 +459,17 @@ test("initial live editing stays locked until the shared board projection is hyd
   assert.match(accessHandler, /if\(active&&mapMatches&&sessionId&&liveBoardResetSessionRef\.current!==sessionId\)/);
   assert.match(accessHandler, /setAnnotations\(\[\]\)/, "Personal annotations are cleared once before shared-board hydration begins.");
 });
+
+
+test("durable edits broadcast immediately after database acknowledgement while journal catch-up runs in parallel", async () => {
+  const source = await read("../src/components/StratMeetLiveControls.tsx");
+  const drainStart = source.indexOf("const drain=async()=>");
+  const ack = source.indexOf('recordStratMeetMetric("sender_action_to_server_ack_ms"', drainStart);
+  const syncStart = source.indexOf("const syncPromise=sync();", drainStart);
+  const broadcast = source.indexOf("await Promise.all(broadcastEvents.map(event=>broadcastStratMeetOperation", syncStart);
+  const syncWait = source.indexOf("const confirmed=await syncPromise;", broadcast);
+  assert.ok(drainStart >= 0 && ack > drainStart && syncStart > ack && broadcast > syncStart && syncWait > broadcast,
+    "The durable peer broadcast must begin after DB acknowledgement and before waiting for journal catch-up.");
+  assert.match(source, /recordStratMeetMetric\("operation_ack_to_broadcast_ms"/);
+  assert.match(source, /gestureJustEnded\?0:40\)/, "Non-gesture board changes should not sit behind a long debounce.");
+});
