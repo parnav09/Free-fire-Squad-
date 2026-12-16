@@ -889,7 +889,7 @@ export default function StratMeetLiveControls(props: Props) {
           incrementStratMeetCounter("shared_focus_preview_received");
           recordStratMeetMetric("shared_focus_presenter_to_follower_ms",Math.max(0,Date.now()-accepted.sentAt));
           const receivedAt=performance.now();
-          onFollowFocus(accepted.region,event.intent==="settled-camera"?"settled-camera":"gesture");
+          onFollowFocus(accepted.region,"settled-camera");
           requestAnimationFrame(()=>requestAnimationFrame(()=>recordStratMeetMetric("shared_focus_receive_to_frame_ms",performance.now()-receivedAt)));
         }else incrementStratMeetCounter("shared_focus_preview_stale_drops");
       }
