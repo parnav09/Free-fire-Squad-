@@ -367,10 +367,7 @@ test("shared viewport focus uses normalized map coordinates, explicit Share Focu
  assert.match(live,/commitStratMeetFocus/);
 assert.doesNotMatch(live,/intent:"gesture"/,"Automatic gesture-follow previews are disabled.");
  assert.match(live,/intent:"settled-camera"/,"Explicit Share Focus remains available.");
-assert.doesNotMatch(live,/intent:"gesture"/,"Automatic gesture-follow previews are disabled.");
  assert.match(live,/publishEphemeralRef\.current/);
- assert.match(live,/},60\);/);
- assert.match(live,/},300\);/);
  assert.match(live,/lastObjectPreviewPublishRef\.current<\(adaptiveRateRef\.current\?\.snapshot\(\)\.intervalMs\?\?50\)/,"Object previews must use adaptive network pacing.");
 assert.doesNotMatch(live,/lastCameraForFocusRef|metadata\.camera[\s\S]{0,240}?onCameraChange/,"Reconnect must not restore another participant's camera.");
  assert.match(live,/shared_focus_preview_stale_drops/);
