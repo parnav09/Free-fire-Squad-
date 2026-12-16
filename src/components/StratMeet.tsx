@@ -445,6 +445,7 @@ export default function StratMeet({ teamId, userId, members, canEdit, isOwner, a
   const [liveSessionId,setLiveSessionId]=useState<string|null>(null);
   const liveMeetingTouchedRef = useRef(false);
   const liveMeetingActiveRef = useRef(liveMeetingActive);
+  const liveBoardResetSessionRef = useRef<string | null>(null);
   liveMeetingActiveRef.current = liveMeetingActive;
   const [canEditLiveBoard, setCanEditLiveBoard] = useState(false);
   const [liveMapMatches, setLiveMapMatches] = useState(true);
@@ -506,6 +507,12 @@ export default function StratMeet({ teamId, userId, members, canEdit, isOwner, a
   const canEditCanvas = !isArchivedPreview && (canEdit || (liveMeetingActive && canEditLiveBoard)) && (!liveMeetingActive || (canEditLiveBoard && liveMapMatches));
   const handleStratMeetBoardAccessState = useCallback((active: boolean, editor: boolean, mapMatches: boolean, sessionId:string|null) => {
     setLiveSessionId(sessionId);
+    // Clear the personal draft once, before the live controller starts its async
+    // snapshot/journal hydration. Never clear again when editor readiness changes.
+    if(active&&mapMatches&&sessionId&&liveBoardResetSessionRef.current!==sessionId){
+      liveBoardResetSessionRef.current=sessionId;
+      setAnnotations([]);setSelectedId(null);setSelectedIds([]);
+    }else if(!active){liveBoardResetSessionRef.current=null;}
     // The child invokes this when its session, map, or authorization changes.
     // Retire a pending touch so it cannot publish into a replacement meeting.
     if(focusPressTimerRef.current!==undefined)window.clearTimeout(focusPressTimerRef.current);
@@ -1181,7 +1188,9 @@ export default function StratMeet({ teamId, userId, members, canEdit, isOwner, a
     if (liveMeetingActive) {
       // The shared board owns annotations during a meeting; do not leave the personal draft
       // hydration gate closed for viewers joining an already-running session.
-      setAnnotations([]);
+      // StratMeetLiveControls owns the shared-board hydration and will publish its
+      // authoritative projection. Clearing here can race a fast initial load and
+      // overwrite the freshly hydrated board with an empty personal-draft state.
       setHydratedMapKey(key);
       setStatus("Loading live board…");
       return () => { cancelled = true; };
