@@ -451,6 +451,7 @@ test("initial live editing stays locked until the shared board projection is hyd
   const live = await read("../src/components/StratMeetLiveControls.tsx");
   const component = await read("../src/components/StratMeet.tsx");
   assert.match(live, /const editorReady=canEditBoard&&hydrated&&operationReady&&readySessionId===session\?\.id&&!operationConflict/);
+  assert.ok(live.includes('&&(connection==="online"||offlineDraftAllowed)'), "The first live edit must wait for an online Realtime channel; established offline recovery remains supported.");
   assert.match(live, /\[session\?\.id,session\?\.map_id,mapId,canEditBoard,hydrated,operationReady,readySessionId,operationConflict,connection,offlineDraftAllowed,onBoardAccessStateChange\]/);
   const liveHydrationBranch = component.slice(component.indexOf("if (liveMeetingActive) {"), component.indexOf("void (async () => {", component.indexOf("if (liveMeetingActive) {")));
   assert.doesNotMatch(liveHydrationBranch, /setAnnotations\(\[\]\)/, "The map effect must not overwrite the controller's fast hydrated projection.");
