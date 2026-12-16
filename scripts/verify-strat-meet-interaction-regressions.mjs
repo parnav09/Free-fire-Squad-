@@ -201,14 +201,16 @@ test("history before-state conflicts pause unsafe replay and expose the existing
  assert.match(controls,/onClick=\{\(\)=>void rebaseLocalEdits\(\)\}/);
 });
 
-test("an active meeting is resumed before creating another session and owner camera changes drive follower focus",async()=>{
+test("an active meeting is resumed before creating another session without automatic camera following",async()=>{
  const controls=await read("../src/components/StratMeetLiveControls.tsx");
- assert.match(controls,/const seedSession=initialSessionRef\.current/);
- assert.match(controls,/const active=useSeed\?seedSession:await loadActiveStratMeet\(client,teamId\)/);
- assert.match(controls,/const active=await loadActiveStratMeet\(supabase,teamId\);\s*if\(active\)\{\s*setSession\(active\);\s*setNotice\("Active meeting found\. Rejoining workspace…"\);\s*return;\s*\}/);
- assert.match(controls,/const ownerIsConnected=presence\.some\(member=>member\.user_id===session\?\.owner_id\)/);
- assert.match(controls,/\(!isOwner&&\(!isPresenter\|\|ownerIsConnected\)\)/);
- assert.match(controls,/mapId,isPresenter,isOwner,presence,hydrated,connection,userId,getNormalizedViewport,queueFocusCommit/);
+ assert.match(controls,/const seedSession=initialSessionRef\\.current/);
+ assert.match(controls,/const active=useSeed\\?seedSession:await loadActiveStratMeet\\(client,teamId\\)/);
+ assert.match(controls,/const active=await loadActiveStratMeet\\(supabase,teamId\\);[\\s\\S]*?setNotice\\("Active meeting found\\. Rejoining workspace…"/);
+ assert.doesNotMatch(controls,/ownerIsConnected/);
+ assert.doesNotMatch(controls,/event\\.camera[\\s\\S]{0,240}?onCameraChange/);
+ assert.doesNotMatch(controls,/metadata\\.camera[\\s\\S]{0,240}?onCameraChange/);
+ assert.match(controls,/event\\.intent==="settled-camera"&&Number\\.isSafeInteger\\(event\\.focus_sequence_number\\)/);
+ assert.doesNotMatch(controls,/event\\.event_type==="preview"&&event\\.actor_id!==userId/);
 });
 
 
