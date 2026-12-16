@@ -276,9 +276,9 @@ export default function StratMeetLiveControls(props: Props) {
     }
   },[session?.id,canEditBoard,recoveryStorageKey]);
   useEffect(()=>{
-    const editorReady=canEditBoard&&hydrated&&operationReady&&readySessionId===session?.id&&!operationConflict;
+    const editorReady=canEditBoard&&hydrated&&operationReady&&readySessionId===session?.id&&!operationConflict&&(connection==="online"||offlineDraftAllowed);
     onBoardAccessStateChange(!!session,editorReady,!!session&&session.map_id===mapId,session?.id??null);
-  },[session?.id,session?.map_id,mapId,canEditBoard,hydrated,operationReady,readySessionId,operationConflict,onBoardAccessStateChange]);
+  },[session?.id,session?.map_id,mapId,canEditBoard,hydrated,operationReady,readySessionId,operationConflict,connection,offlineDraftAllowed,onBoardAccessStateChange]);
   useEffect(()=>{onWorkspaceErrorChange(workspaceLoadError);return()=>onWorkspaceErrorChange(null);},[workspaceLoadError,onWorkspaceErrorChange]);
   const canRequestPresenter=!!session && session.map_id===mapId && !isPresenter && !isController && members.some(member=>member.user_id===userId);
   const sendEphemeral=useCallback((draft:StratMeetEphemeralDraft)=>{
