@@ -203,14 +203,14 @@ test("history before-state conflicts pause unsafe replay and expose the existing
 
 test("an active meeting is resumed before creating another session without automatic camera following",async()=>{
  const controls=await read("../src/components/StratMeetLiveControls.tsx");
- assert.match(controls,/const seedSession=initialSessionRef\\.current/);
- assert.match(controls,/const active=useSeed\\?seedSession:await loadActiveStratMeet\\(client,teamId\\)/);
- assert.match(controls,/const active=await loadActiveStratMeet\\(supabase,teamId\\);[\\s\\S]*?setNotice\\("Active meeting found\\. Rejoining workspace…"/);
+ assert.match(controls,/const seedSession=initialSessionRef\.current/);
+ assert.match(controls,/const active=useSeed\?seedSession:await loadActiveStratMeet\(client,teamId\)/);
+ assert.match(controls,/const active=await loadActiveStratMeet\(supabase,teamId\);[\s\S]*?setNotice\("Active meeting found\. Rejoining workspace…"/);
  assert.doesNotMatch(controls,/ownerIsConnected/);
- assert.doesNotMatch(controls,/event\\.camera[\\s\\S]{0,240}?onCameraChange/);
- assert.doesNotMatch(controls,/metadata\\.camera[\\s\\S]{0,240}?onCameraChange/);
- assert.match(controls,/event\\.intent==="settled-camera"&&Number\\.isSafeInteger\\(event\\.focus_sequence_number\\)/);
- assert.doesNotMatch(controls,/event\\.event_type==="preview"&&event\\.actor_id!==userId/);
+ assert.doesNotMatch(controls,/event\.camera[\s\S]{0,240}?onCameraChange/);
+ assert.doesNotMatch(controls,/metadata\.camera[\s\S]{0,240}?onCameraChange/);
+ assert.match(controls,/event\.intent==="settled-camera"&&Number\.isSafeInteger\(event\.focus_sequence_number\)/);
+ assert.doesNotMatch(controls,/event\.event_type==="preview"&&event\.actor_id!==userId/);
 });
 
 
