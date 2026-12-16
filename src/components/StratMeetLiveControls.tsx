@@ -637,25 +637,31 @@ export default function StratMeetLiveControls(props: Props) {
                 incrementStratMeetCounter("durable_operation_payload_bytes",new TextEncoder().encode(JSON.stringify(op.payload)).length);
               }
             }
-            const confirmed=await sync();
+            // Start durable catch-up and peer broadcast together. The previous order
+            // waited for an extra journal read before notifying connected participants.
+            const syncPromise=sync();
+            const broadcastChannel=channelRef.current;
+            if(broadcastChannel&&connectionRef.current==="online"){
+              const broadcastEvents=batchItems.flatMap((item,index)=>{
+                const op=item.operation,ack=acknowledgements[index];
+                if(ack.duplicate)return [];
+                const eventOperation:StratMeetOperation={session_id:sessionId,operation_sequence:ack.operation_sequence,op_id:ack.op_id,actor_id:userId,client_id:op.client_id,client_sequence:op.client_sequence,board_generation:ack.board_generation,schema_version:1,operation_type:op.operation_type,object_id:op.object_id,base_revision:op.base_revision,object_revision:ack.object_revision,payload:op.payload,accepted_at:ack.accepted_at??new Date().toISOString(),client_created_at:new Date(item.created_at).toISOString()};
+                return [{session_id:sessionId,event_id:crypto.randomUUID(),actor_id:userId,event_type:"operation" as const,operation:eventOperation,sent_at:new Date().toISOString()}];
+              });
+              const broadcastStartedAt=performance.now();
+              try{
+                await Promise.all(broadcastEvents.map(event=>broadcastStratMeetOperation(broadcastChannel,event)));
+                recordStratMeetMetric("operation_ack_to_broadcast_ms",performance.now()-broadcastStartedAt);
+                incrementStratMeetCounter("durable_operation_broadcasts",broadcastEvents.length);
+                incrementStratMeetCounter("durable_operation_broadcast_payload_bytes",broadcastEvents.reduce((total,event)=>total+new TextEncoder().encode(JSON.stringify(event)).length,0));
+              }catch{setNotice("Edits are saved to the operation journal. A live notice was delayed; connected clients will recover from the durable journal.");}
+            }
+            const confirmed=await syncPromise;
             void loadStratMeetHistoryStatus(client,sessionId).then(setHistoryStatus).catch(()=>{});
             const lastAcceptedSequence=Math.max(...acknowledgements.map(ack=>ack.operation_sequence));
             if(!confirmed||confirmed.lastSequence<lastAcceptedSequence||pendingOperationsRef.current.some(row=>batchIds.has(row.operation.op_id)))
               throw new Error("operation_ack_not_replayed");
             batchesThisPass++;
-            if(channelRef.current&&connectionRef.current==="online"){
-              for(let index=0;index<batchItems.length;index++){
-                const op=batchItems[index].operation,ack=acknowledgements[index];
-                if(ack.duplicate)continue;
-                const eventOperation:StratMeetOperation={session_id:sessionId,operation_sequence:ack.operation_sequence,op_id:ack.op_id,actor_id:userId,client_id:op.client_id,client_sequence:op.client_sequence,board_generation:ack.board_generation,schema_version:1,operation_type:op.operation_type,object_id:op.object_id,base_revision:op.base_revision,object_revision:ack.object_revision,payload:op.payload,accepted_at:ack.accepted_at??new Date().toISOString(),client_created_at:new Date(batchItems[index].created_at).toISOString()};
-                try{
-                  const broadcastEvent={session_id:sessionId,event_id:crypto.randomUUID(),actor_id:userId,event_type:"operation" as const,operation:eventOperation,sent_at:new Date().toISOString()};
-                  await broadcastStratMeetOperation(channelRef.current,broadcastEvent);
-                  incrementStratMeetCounter("durable_operation_broadcasts");
-                  incrementStratMeetCounter("durable_operation_broadcast_payload_bytes",new TextEncoder().encode(JSON.stringify(broadcastEvent)).length);
-                }catch{setNotice("Edits saved to the operation journal. A live notice was delayed; connected clients will recover on refresh.");}
-              }
-            }
           }catch(error){
             const message=error instanceof Error?error.message:"Operation sync failed.";
             if(["object_revision_conflict","board_generation_conflict","operation_ack","board_operation_invalid","board_operation_patch_invalid","board_operation_payload_invalid","board_edit_not_authorized","client_sequence_reuse","operation_id_reuse","meeting_not_active","operation_batch_invalid","operation_batch_limit_exceeded","operation_batch_order_invalid","operation_batch_client_mismatch","operation_history_payload_invalid","operation_history_before_state_mismatch","legacy_checkpoint_required","object_missing_conflict","object_restore_not_allowed","operation_created_at_invalid","meeting_not_active"].some(code=>message.includes(code))){
@@ -1066,7 +1072,7 @@ export default function StratMeetLiveControls(props: Props) {
       setPendingOperationCount(pendingOperationsRef.current.length);
       recordStratMeetMetric("pending_queue_depth",pendingOperationsRef.current.length);
       drainPendingRef.current();
-    },gestureJustEnded?0:120);
+    },gestureJustEnded?0:40);
     return()=>{if(operationDebounceTimerRef.current)window.clearTimeout(operationDebounceTimerRef.current);};
   },[annotations,boardGestureActive,operationReady,readySessionId,operationConflict,session?.id,session?.map_id,mapId,canEditBoard,userId,operationStorageKey,recoveryStorageKey]);
 
