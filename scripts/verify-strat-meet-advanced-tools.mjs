@@ -15,7 +15,7 @@ test("Strat Meet exposes the expanded tactical tool families in its existing wor
  assert.match(ui,/duplicateSelected/);
 });
 
-test("completed object placement publishes shared focus without moving the sender camera",async()=>{
+test("object placement never publishes shared focus or moves the sender camera",async()=>{
  const ui=await read("../src/components/StratMeet.tsx");
  const block=ui.slice(ui.indexOf("const addAnnotation"),ui.indexOf("const finishRoute"));
 assert.doesNotMatch(block,/focusRegionForAnnotations|sharedFocusPublisherRef/,"Object placement must not publish or trigger automatic camera focus.");
@@ -351,6 +351,7 @@ test("shared viewport focus uses normalized map coordinates, bounded ephemeral p
  assert.match(live,/queueFocusCommit/);
  assert.match(live,/focus_sequence_conflict/);
  assert.match(live,/lastRemoteFocusSequenceRef/);
+ assert.match(ui,/const \[followPaused,setFollowPaused\]=useState\(true\)/,"Follow Focus must default to paused.");
  assert.match(live,/const persistedFocusAt=Date\.parse\(metadata\.focus_state\?\.sent_at\?\?""\)/,"Reconnect must seed stale-preview rejection from the durable focus checkpoint.");
  assert.match(live,/lastRemoteFocusSequenceRef\.current=Math\.max\(lastRemoteFocusSequenceRef\.current,Number\(metadata\.focus_sequence_number\)\|\|0\)/);
  assert.match(live,/lastRemoteFocusAtRef\.current=Math\.max\(lastRemoteFocusAtRef\.current,persistedFocusAt\)/,"A reconnect sync must never lower the stale-preview watermark.");
@@ -365,6 +366,7 @@ test("shared viewport focus uses normalized map coordinates, bounded ephemeral p
  assert.match(live,/samePayload/);
  assert.match(live,/commitStratMeetFocus/);
 assert.doesNotMatch(live,/intent:"gesture"/,"Automatic gesture-follow previews are disabled.");
+ assert.match(live,/intent:"settled-camera"/,"Explicit Share Focus remains available.");
 assert.doesNotMatch(live,/intent:"gesture"/,"Automatic gesture-follow previews are disabled.");
  assert.match(live,/focusPreviewTimerRef\.current===undefined/);
  assert.match(live,/latestFocusPreviewRef\.current/);
