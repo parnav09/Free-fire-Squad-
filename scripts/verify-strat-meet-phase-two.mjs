@@ -198,10 +198,10 @@ test("desktop cursor broadcasts coalesce at adaptive bounded network rates", asy
   assert.match(live, /lastObjectPreviewPublishRef\.current<\(adaptiveRateRef\.current\?\.snapshot\(\)\.intervalMs\?\?50\)/);
   assert.match(live, /getEphemeralNetworkHints/);
   assert.match(live, /sendLatencyMs/);
-  assert.match(adaptive, /target=offline\?250:constrained\?180:degraded\?120:50/);
+  assert.match(adaptive, /target=offline\?250:constrained\?180:degraded\?120:33/);
   assert.match(adaptive, /this\.hints\.saveData===true/);
   assert.match(adaptive, /healthySamples>=4/);
-  assert.match(adaptive, /clamp\(Math\.round\(this\.interval\),40,250\)/);
+  assert.match(adaptive, /clamp\(Math\.round\(this\.interval\),30,250\)/);
   assert.match(live, /cursor_broadcasts_coalesced/);
   assert.match(live, /draft\.event_type!==\"cursor\"&&draft\.event_type!==\"object-preview\"/);
   assert.match(live, /object_preview_broadcasts_coalesced/);
@@ -363,7 +363,8 @@ test("Session 1 Tool Access refreshes every connected controller and revalidates
   assert.match(live, /const maxBatchesPerPass=5/);
   assert.match(live, /const refreshControllerToolAccess=async\(\)=>/);
   assert.match(live, /const rows=await listStratMeetToolAccess\(client,sessionId\);\s*if\(!disposed&&requestId===toolAccessRefreshSequenceRef\.current\)\{setToolAccessGrants\(rows\);setToolAccessStatus\("ready"\);\}/);
-  assert.match(live, /const permissionPollTimer=window\.setInterval/);
+  assert.match(live, /let permissionPollTimer:number\|undefined;/);
+  assert.match(live, /permissionPollTimer=window\.setInterval/);
   assert.match(live, /window\.clearInterval\(permissionPollTimer\)/);
   assert.match(live, /Permission saved, but the live notification could not be delivered/);
   assert.match(live, /permissionRefreshSequenceRef=useRef\(0\)/);
@@ -374,7 +375,7 @@ test("Session 1 Tool Access refreshes every connected controller and revalidates
   assert.match(live, /const allowed=await refreshOwnBoardPermission\(\)/);
   assert.match(live, /message\.includes\("board_edit_not_authorized"\)\|\|message\.includes\("meeting_not_active"\)/);
   assert.match(live, /boardEditAllowedRef\.current=false;setBoardEditAllowed\(false\);\s*const localAnnotations=annotationsRef\.current/);
-  assert.match(live, /if\(!allowed\|\|disposed\)return;\s*await sync\(\);\s*if\(boardEditAllowedRef\.current&&!operationConflictRef\.current\)await drain\(\)/);
+  assert.match(live, /if\(!allowed\|\|disposed\)return;[\s\S]{0,120}await sync\(\);\s*if\(boardEditAllowedRef\.current&&!operationConflictRef\.current\)await drain\(\)/, "Reconnect clears stale workspace errors before refreshing the durable board and replaying permitted edits.");
   assert.match(live, /const previouslyAuthorized=boardEditAllowedRef\.current;\s*const canKeepOfflineDraft=previouslyAuthorized&&hydratedOnce;\s*setOfflineDraftAllowed\(canKeepOfflineDraft\);\s*\+\+permissionRefreshSequenceRef\.current;\s*boardEditAllowedRef\.current=false/);
   assert.doesNotMatch(live, /Promise\.all\(\[refreshOwnBoardPermission\(\),refreshControllerToolAccess\(\)\]\)/);
   assert.match(live, /if\(event\.user_id===userId\)void refreshOwnBoardPermission\(\)/);
@@ -416,7 +417,7 @@ test("Session 1 Tool Access refreshes every connected controller and revalidates
   assert.match(live, /operationConflict&&\(pendingOperationCount>0\|\|!!queuedSnapshotRef\.current\)/);
   assert.match(boardToolAccess, /\[tool,map\?\.id,screen,canEditCanvas,liveSessionId,cancelPointerGestures\]/);
   assert.match(boardToolAccess, /setLiveSessionId\(sessionId\)/);
-  assert.match(live, /onBoardAccessStateChange\(!!session,canEditBoard,!!session&&session\.map_id===mapId,session\?\.id\?\?null\)/);
+  assert.match(live, /onBoardAccessStateChange\(!!session,editorReady,!!session&&session\.map_id===mapId,session\?\.id\?\?null\)/);
   const boardDrag=await read("../src/components/StratMeet.tsx");
   assert.match(boardDrag, /anchorId:string/);
   assert.match(boardDrag, /anchorId:id,startClientX:event\.clientX/);
@@ -444,4 +445,31 @@ test("Session 1 Tool Access refreshes every connected controller and revalidates
   assert.match(concurrency, /Reactivation silently restored a grant after the membership race/);
   assert.match(concurrency, /Concurrent revocations left an inconsistent permission row/);
   assert.match(concurrency, /Owner and granted player could not commit concurrently/);
+});
+
+test("initial live editing stays locked until the shared board projection is hydrated", async () => {
+  const live = await read("../src/components/StratMeetLiveControls.tsx");
+  const component = await read("../src/components/StratMeet.tsx");
+  assert.match(live, /const editorReady=canEditBoard&&hydrated&&operationReady&&readySessionId===session\?\.id&&!operationConflict/);
+  assert.ok(live.includes('&&(connection==="online"||offlineDraftAllowed)'), "The first live edit must wait for an online Realtime channel; established offline recovery remains supported.");
+  assert.match(live, /\[session\?\.id,session\?\.map_id,mapId,canEditBoard,hydrated,operationReady,readySessionId,operationConflict,connection,offlineDraftAllowed,onBoardAccessStateChange\]/);
+  const liveHydrationBranch = component.slice(component.indexOf("if (liveMeetingActive) {"), component.indexOf("void (async () => {", component.indexOf("if (liveMeetingActive) {")));
+  assert.doesNotMatch(liveHydrationBranch, /setAnnotations\(\[\]\)/, "The map effect must not overwrite the controller's fast hydrated projection.");
+  const accessHandler = component.slice(component.indexOf("const handleStratMeetBoardAccessState"), component.indexOf("const dismissFocusCoachMark"));
+  assert.match(accessHandler, /if\(active&&mapMatches&&sessionId&&liveBoardResetSessionRef\.current!==sessionId\)/);
+  assert.match(accessHandler, /setAnnotations\(\[\]\)/, "Personal annotations are cleared once before shared-board hydration begins.");
+});
+
+
+test("durable edits broadcast immediately after database acknowledgement while journal catch-up runs in parallel", async () => {
+  const source = await read("../src/components/StratMeetLiveControls.tsx");
+  const drainStart = source.indexOf("const drain=async()=>");
+  const ack = source.indexOf('recordStratMeetMetric("sender_action_to_server_ack_ms"', drainStart);
+  const syncStart = source.indexOf("const syncPromise=sync();", drainStart);
+  const broadcast = source.indexOf("await Promise.all(broadcastEvents.map(event=>broadcastStratMeetOperation", syncStart);
+  const syncWait = source.indexOf("const confirmed=await syncPromise;", broadcast);
+  assert.ok(drainStart >= 0 && ack > drainStart && syncStart > ack && broadcast > syncStart && syncWait > broadcast,
+    "The durable peer broadcast must begin after DB acknowledgement and before waiting for journal catch-up.");
+  assert.match(source, /recordStratMeetMetric\("operation_ack_to_broadcast_ms"/);
+  assert.match(source, /gestureJustEnded\?0:40\)/, "Non-gesture board changes should not sit behind a long debounce.");
 });

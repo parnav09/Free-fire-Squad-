@@ -15,11 +15,11 @@ test("Strat Meet exposes the expanded tactical tool families in its existing wor
  assert.match(ui,/duplicateSelected/);
 });
 
-test("completed object placement publishes shared focus without moving the sender camera",async()=>{
+test("object placement never publishes shared focus or moves the sender camera",async()=>{
  const ui=await read("../src/components/StratMeet.tsx");
  const block=ui.slice(ui.indexOf("const addAnnotation"),ui.indexOf("const finishRoute"));
- assert.match(block,/focusRegionForAnnotations\(\[next\]\)/);
- assert.match(block,/sharedFocusPublisherRef\.current\?\.\(region\)/);
+assert.doesNotMatch(block,/focusRegionForAnnotations|sharedFocusPublisherRef/,"Object placement must not publish or trigger automatic camera focus.");
+
  assert.doesNotMatch(block,/const nextOffset|setOffset\(nextOffset\)/,"Object placement must not jump the sender's local camera.");
  assert.match(ui,/Share focus on selection/);
  assert.match(ui,/Share view/);
@@ -319,10 +319,10 @@ test("shared viewport focus reports the visible map intersection and keeps manua
  assert.match(ui,/trackedPointer\?\.pointerType==="mouse"&&activePan\.buttonMask&&\(event\.buttons&activePan\.buttonMask\)===0/);
   assert.match(ui,/if\(!activePan\.moved&&Math\.hypot\(deltaX,deltaY\)<=3\)return/);
   assert.match(ui,/activePan\.moved=true;\s*pauseSharedFollow\(\)/);
- assert.match(live,/if\(event\.event_type==="preview"&&event\.actor_id!==userId/);
+assert.match(live,/event\.event_type==="preview"&&event\.intent==="settled-camera"&&Number\.isSafeInteger\(event\.focus_sequence_number\)/,"Only an explicit, committed Share Focus event may reach the follower camera.");
  assert.match(live,/lastRemoteFocusSequenceRef\.current/);
 });
-test("shared viewport focus uses normalized map coordinates, bounded ephemeral previews and settled persistence",async()=>{
+test("shared viewport focus uses normalized map coordinates, explicit Share Focus and settled persistence",async()=>{
  const ui=await read("../src/components/StratMeet.tsx");
  const live=await read("../src/components/StratMeetLiveControls.tsx");
  const client=await read("../src/lib/strat-meet/realtime.ts");
@@ -351,6 +351,7 @@ test("shared viewport focus uses normalized map coordinates, bounded ephemeral p
  assert.match(live,/queueFocusCommit/);
  assert.match(live,/focus_sequence_conflict/);
  assert.match(live,/lastRemoteFocusSequenceRef/);
+ assert.match(ui,/const \[followPaused,setFollowPaused\]=useState\(true\)/,"Follow Focus must default to paused.");
  assert.match(live,/const persistedFocusAt=Date\.parse\(metadata\.focus_state\?\.sent_at\?\?""\)/,"Reconnect must seed stale-preview rejection from the durable focus checkpoint.");
  assert.match(live,/lastRemoteFocusSequenceRef\.current=Math\.max\(lastRemoteFocusSequenceRef\.current,Number\(metadata\.focus_sequence_number\)\|\|0\)/);
  assert.match(live,/lastRemoteFocusAtRef\.current=Math\.max\(lastRemoteFocusAtRef\.current,persistedFocusAt\)/,"A reconnect sync must never lower the stale-preview watermark.");
@@ -364,25 +365,14 @@ test("shared viewport focus uses normalized map coordinates, bounded ephemeral p
  assert.match(live,/for\(let attempt=0;attempt<4&&!acceptedState;attempt\+\+\)/);
  assert.match(live,/samePayload/);
  assert.match(live,/commitStratMeetFocus/);
- assert.match(live,/intent:"gesture"/);
- assert.match(live,/intent:"settled-camera"/);
- assert.match(live,/focusPreviewTimerRef\.current===undefined/);
- assert.match(live,/latestFocusPreviewRef\.current/);
+assert.doesNotMatch(live,/intent:"gesture"/,"Automatic gesture-follow previews are disabled.");
+ assert.match(live,/intent:"settled-camera"/,"Explicit Share Focus remains available.");
  assert.match(live,/publishEphemeralRef\.current/);
- assert.match(live,/},60\);/);
- assert.match(live,/},300\);/);
- assert.match(live,/lastPreviewPublishRef\.current<\(adaptiveRateRef\.current\?\.snapshot\(\)\.intervalMs\?\?50\)/);
- assert.match(live,/draft\.intent!=="settled-camera"&&now-lastPreviewPublishRef\.current<\(adaptiveRateRef\.current\?\.snapshot\(\)\.intervalMs\?\?50\)/,"Final settled focus commits must not be dropped by the adaptive transient preview throttle.");
  assert.match(live,/lastObjectPreviewPublishRef\.current<\(adaptiveRateRef\.current\?\.snapshot\(\)\.intervalMs\?\?50\)/,"Object previews must use adaptive network pacing.");
- assert.match(live,/if\(connection!=="online"\)\{lastCameraForFocusRef\.current="";return;\}/,"Presenter camera focus must be replayed after Realtime reconnect.");
- assert.match(live,/shared_focus_preview_broadcasts/);
- assert.match(live,/shared_focus_preview_rate_drops/);
- assert.match(live,/shared_focus_preview_coalesced/);
+assert.doesNotMatch(live,/lastCameraForFocusRef|metadata\.camera[\s\S]{0,240}?onCameraChange/,"Reconnect must not restore another participant's camera.");
  assert.match(live,/shared_focus_preview_stale_drops/);
  assert.match(live,/shared_focus_durable_commits/);
  assert.match(live,/shared_focus_sequence_conflicts/);
- assert.match(live,/shared_focus_checkpoint_restores/);
- assert.match(live,/shared_focus_input_to_preview_ms/);
  assert.match(live,/shared_focus_presenter_to_follower_ms/);
  assert.match(live,/shared_focus_receive_to_frame_ms/);
  assert.match(live,/shared_focus_commit_rpc_ms/);
@@ -463,7 +453,7 @@ test("shared Clear is Owner-only, generation-checked and queues exact scoped ass
  assert.match(worker,/item\.object_path\.startsWith\("strat-meet\/"\+item\.session_id\+"\/"\)/,"Cleanup must reject paths outside the exact session keyspace.");
 });
 
-test("authorized editor focus previews drive follower framing without self-follow or stale replay",async()=>{
+test("only explicit Share Focus events can drive follower framing",async()=>{
  const live=await read("../src/components/StratMeetLiveControls.tsx");
  const ui=await read("../src/components/StratMeet.tsx");
  const policy=await read("../supabase/migrations/20261211130000_strat_meet_multi_editor_tool_access.sql");
@@ -471,8 +461,8 @@ test("authorized editor focus previews drive follower framing without self-follo
  assert.doesNotMatch(live,/event\.actor_id===session\?\.current_presenter_id/);
  assert.match(live,/event\.actor_id===userId\|\|event\.session_id!==sessionId/);
  assert.match(live,/acceptStratMeetSharedFocusPreview\(event,lastRemoteFocusAtRef\.current,lastRemoteFocusSequenceRef\.current\)/);
- assert.match(live,/onFollowFocus\(accepted\.region,event\.intent==="settled-camera"\?"settled-camera":"gesture"\)/);
- assert.match(live,/metadata\.focus_state\?\.actor_id!==userId/);
+assert.match(live,/onFollowFocus\(accepted\.region,"settled-camera"\)/,"Only explicit settled Share Focus may be followed.");
+ assert.doesNotMatch(live,/metadata\.focus_state[\s\S]{0,180}onFollowFocus/,"Reconnect checkpoint must not automatically restore another participant camera.");
  assert.match(policy,/board_preview/);
  assert.match(policy,/public\.strat_meet_can_edit_board/);
  assert.match(ui,/const applySharedFocus=useCallback/);
@@ -486,7 +476,7 @@ test("authorized editor focus previews drive follower framing without self-follo
  assert.match(ui,/interpolateFocusCamera\(current,targetCamera,delta,smoothingMs\)/,"Follower motion must interpolate map-space focal position and logarithmic zoom.");
  assert.match(ui,/getFocusOffset\(next,activeDimensions\)/);
  assert.match(ui,/followMapCenterRef\.current=next\.center/);
- assert.match(ui,/followPausedRef\.current=false;setFollowPaused\(false\);setSharedFocus\(null\)/,"A new map or meeting session must not inherit a paused or stale focus state.");
+assert.match(ui,/followPausedRef\.current=true;setFollowPaused\(true\);setSharedFocus\(null\)/,"Follow Focus must start paused for every map and meeting session.");
  assert.match(ui,/const refreshGeometry=\(\)=>\{[\s\S]{0,2200}if\(region&&!followPausedRef\.current\)applySharedFocusRef\.current\(region,"settled-camera"\)/,"A viewport or stage geometry change must refit the latest shared focus only while Follow Focus remains active.");
  assert.match(ui,/new ResizeObserver\(refreshGeometry\)/,"Element size changes must use the same geometry refresh path.");
  assert.match(ui,/window\.addEventListener\("resize",refreshGeometry\)/,"Viewport bounding-box changes must also refresh camera geometry.");

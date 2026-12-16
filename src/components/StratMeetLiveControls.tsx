@@ -60,7 +60,7 @@ function describeWorkspaceFailure(error:unknown):string {
 }
 
 export default function StratMeetLiveControls(props: Props) {
-  const { teamId,initialSession=null,userId,displayName,isOwner,assignedIglId,canPresent,onBoardAccessStateChange,onWorkspaceErrorChange,onEphemeralEventsChange,onRegisterEphemeralPublisher,onRegisterSharedFocusPublisher,onRegisterAssetUploader,onRegisterHistoryActions,onRegisterClearBoard,onFollowFocus,onOpenMap,mapId,members,annotations,onAnnotationsChange,camera,onCameraChange,boardGestureActive,endedBoardDismissedId,onEndedBoardAvailable }=props;
+  const { teamId,initialSession=null,userId,displayName,isOwner,assignedIglId,canPresent,onBoardAccessStateChange,onWorkspaceErrorChange,onEphemeralEventsChange,onRegisterEphemeralPublisher,onRegisterSharedFocusPublisher,onRegisterAssetUploader,onRegisterHistoryActions,onRegisterClearBoard,onFollowFocus,onOpenMap,mapId,members,annotations,onAnnotationsChange,boardGestureActive,endedBoardDismissedId,onEndedBoardAvailable }=props;
   const onAnnotationsChangeRef=useRef(onAnnotationsChange);
   const annotationsRef=useRef(annotations);annotationsRef.current=annotations;
   useEffect(()=>{onAnnotationsChangeRef.current=onAnnotationsChange;},[onAnnotationsChange]);
@@ -102,7 +102,6 @@ export default function StratMeetLiveControls(props: Props) {
   if(!adaptiveRateRef.current)adaptiveRateRef.current=new StratMeetAdaptiveRateController();
 
   const boardGestureActiveRef=useRef(boardGestureActive);
-  const cameraSequenceRef=useRef(0);
   const focusSequenceRef=useRef(0);
   const focusPreviewTimerRef=useRef<number|undefined>(undefined);
   const focusCommitTimerRef=useRef<number|undefined>(undefined);
@@ -110,7 +109,6 @@ export default function StratMeetLiveControls(props: Props) {
   const pendingFocusCommitRef=useRef<{sessionId:string;region:{x:number;y:number;width:number;height:number};client:NonNullable<typeof supabase>;actorId:string}|null>(null);
   const focusCommitBusyRef=useRef(false);
   const activeFocusSessionRef=useRef(session?.id??"");
-  const lastRemoteCameraRef=useRef("");
   const lastRemoteFocusAtRef=useRef(0);
   const lastRemoteFocusSequenceRef=useRef(0);
   const channelRef=useRef<ReturnType<typeof createStratMeetChannel>|null>(null);
@@ -277,7 +275,10 @@ export default function StratMeetLiveControls(props: Props) {
       }
     }
   },[session?.id,canEditBoard,recoveryStorageKey]);
-  useEffect(()=>{onBoardAccessStateChange(!!session,canEditBoard,!!session&&session.map_id===mapId,session?.id??null);},[session?.id,session?.map_id,mapId,canEditBoard,onBoardAccessStateChange]);
+  useEffect(()=>{
+    const editorReady=canEditBoard&&hydrated&&operationReady&&readySessionId===session?.id&&!operationConflict&&(connection==="online"||offlineDraftAllowed);
+    onBoardAccessStateChange(!!session,editorReady,!!session&&session.map_id===mapId,session?.id??null);
+  },[session?.id,session?.map_id,mapId,canEditBoard,hydrated,operationReady,readySessionId,operationConflict,connection,offlineDraftAllowed,onBoardAccessStateChange]);
   useEffect(()=>{onWorkspaceErrorChange(workspaceLoadError);return()=>onWorkspaceErrorChange(null);},[workspaceLoadError,onWorkspaceErrorChange]);
   const canRequestPresenter=!!session && session.map_id===mapId && !isPresenter && !isController && members.some(member=>member.user_id===userId);
   const sendEphemeral=useCallback((draft:StratMeetEphemeralDraft)=>{
@@ -578,9 +579,6 @@ export default function StratMeetLiveControls(props: Props) {
         rebuild();setPendingOperationCount(pendingOperationsRef.current.length);
         try{writePendingOperationQueue(window.localStorage,operationStorageKey,pendingOperationsRef.current);}catch{setNotice("Pending edits remain in memory; device storage is unavailable.");}
         if(pendingOperationsRef.current.length===0){try{const raw=window.localStorage.getItem(recoveryStorageKey);const saved=raw?JSON.parse(raw):null;if(saved?.requiresManualRecovery!==true)window.localStorage.removeItem(recoveryStorageKey);}catch{}}
-        if(metadata.camera&&(Number(metadata.camera_sequence_number)||0)>=cameraSequenceRef.current){
-          cameraSequenceRef.current=Number(metadata.camera_sequence_number)||0;lastRemoteCameraRef.current=JSON.stringify(metadata.camera);onCameraChange(metadata.camera);
-        }
         focusSequenceRef.current=Number(metadata.focus_sequence_number)||0;
         lastRemoteFocusSequenceRef.current=Math.max(lastRemoteFocusSequenceRef.current,Number(metadata.focus_sequence_number)||0);
         const persistedFocusAt=Date.parse(metadata.focus_state?.sent_at??"");
@@ -639,25 +637,31 @@ export default function StratMeetLiveControls(props: Props) {
                 incrementStratMeetCounter("durable_operation_payload_bytes",new TextEncoder().encode(JSON.stringify(op.payload)).length);
               }
             }
-            const confirmed=await sync();
+            // Start durable catch-up and peer broadcast together. The previous order
+            // waited for an extra journal read before notifying connected participants.
+            const syncPromise=sync();
+            const broadcastChannel=channelRef.current;
+            if(broadcastChannel&&connectionRef.current==="online"){
+              const broadcastEvents=batchItems.flatMap((item,index)=>{
+                const op=item.operation,ack=acknowledgements[index];
+                if(ack.duplicate)return [];
+                const eventOperation:StratMeetOperation={session_id:sessionId,operation_sequence:ack.operation_sequence,op_id:ack.op_id,actor_id:userId,client_id:op.client_id,client_sequence:op.client_sequence,board_generation:ack.board_generation,schema_version:1,operation_type:op.operation_type,object_id:op.object_id,base_revision:op.base_revision,object_revision:ack.object_revision,payload:op.payload,accepted_at:ack.accepted_at??new Date().toISOString(),client_created_at:new Date(item.created_at).toISOString()};
+                return [{session_id:sessionId,event_id:crypto.randomUUID(),actor_id:userId,event_type:"operation" as const,operation:eventOperation,sent_at:new Date().toISOString()}];
+              });
+              const broadcastStartedAt=performance.now();
+              try{
+                await Promise.all(broadcastEvents.map(event=>broadcastStratMeetOperation(broadcastChannel,event)));
+                recordStratMeetMetric("operation_ack_to_broadcast_ms",performance.now()-broadcastStartedAt);
+                incrementStratMeetCounter("durable_operation_broadcasts",broadcastEvents.length);
+                incrementStratMeetCounter("durable_operation_broadcast_payload_bytes",broadcastEvents.reduce((total,event)=>total+new TextEncoder().encode(JSON.stringify(event)).length,0));
+              }catch{setNotice("Edits are saved to the operation journal. A live notice was delayed; connected clients will recover from the durable journal.");}
+            }
+            const confirmed=await syncPromise;
             void loadStratMeetHistoryStatus(client,sessionId).then(setHistoryStatus).catch(()=>{});
             const lastAcceptedSequence=Math.max(...acknowledgements.map(ack=>ack.operation_sequence));
             if(!confirmed||confirmed.lastSequence<lastAcceptedSequence||pendingOperationsRef.current.some(row=>batchIds.has(row.operation.op_id)))
               throw new Error("operation_ack_not_replayed");
             batchesThisPass++;
-            if(channelRef.current&&connectionRef.current==="online"){
-              for(let index=0;index<batchItems.length;index++){
-                const op=batchItems[index].operation,ack=acknowledgements[index];
-                if(ack.duplicate)continue;
-                const eventOperation:StratMeetOperation={session_id:sessionId,operation_sequence:ack.operation_sequence,op_id:ack.op_id,actor_id:userId,client_id:op.client_id,client_sequence:op.client_sequence,board_generation:ack.board_generation,schema_version:1,operation_type:op.operation_type,object_id:op.object_id,base_revision:op.base_revision,object_revision:ack.object_revision,payload:op.payload,accepted_at:ack.accepted_at??new Date().toISOString(),client_created_at:new Date(batchItems[index].created_at).toISOString()};
-                try{
-                  const broadcastEvent={session_id:sessionId,event_id:crypto.randomUUID(),actor_id:userId,event_type:"operation" as const,operation:eventOperation,sent_at:new Date().toISOString()};
-                  await broadcastStratMeetOperation(channelRef.current,broadcastEvent);
-                  incrementStratMeetCounter("durable_operation_broadcasts");
-                  incrementStratMeetCounter("durable_operation_broadcast_payload_bytes",new TextEncoder().encode(JSON.stringify(broadcastEvent)).length);
-                }catch{setNotice("Edits saved to the operation journal. A live notice was delayed; connected clients will recover on refresh.");}
-              }
-            }
           }catch(error){
             const message=error instanceof Error?error.message:"Operation sync failed.";
             if(["object_revision_conflict","board_generation_conflict","operation_ack","board_operation_invalid","board_operation_patch_invalid","board_operation_payload_invalid","board_edit_not_authorized","client_sequence_reuse","operation_id_reuse","meeting_not_active","operation_batch_invalid","operation_batch_limit_exceeded","operation_batch_order_invalid","operation_batch_client_mismatch","operation_history_payload_invalid","operation_history_before_state_mismatch","legacy_checkpoint_required","object_missing_conflict","object_restore_not_allowed","operation_created_at_invalid","meeting_not_active"].some(code=>message.includes(code))){
@@ -789,7 +793,7 @@ export default function StratMeetLiveControls(props: Props) {
       }catch(error){if(!disposed&&requestId===toolAccessRefreshSequenceRef.current)setToolAccessStatus("error");throw error;}
     };
     let channel:ReturnType<typeof createStratMeetChannel>|null=null;
-    let refreshAfterResumeHandler:(()=>void)|null=null;
+    let removeResumeRefreshListeners:(()=>void)|null=null;
     let permissionPollTimer:number|undefined;
     let operationPollTimer:number|undefined;
     void (async()=>{
@@ -808,9 +812,6 @@ export default function StratMeetLiveControls(props: Props) {
     recordStratMeetMetric("meeting_realtime_auth_ms",performance.now()-realtimeAuthStartedAt);
     if(disposed)return;
     const createdChannel=createStratMeetChannel(client,sessionId,userId,(event:StratMeetBoardEvent)=>{
-      if(event.camera&&Number.isSafeInteger(event.camera_sequence_number)&&(event.camera_sequence_number as number)>cameraSequenceRef.current){
-        cameraSequenceRef.current=event.camera_sequence_number as number;lastRemoteCameraRef.current=JSON.stringify(event.camera);onCameraChange(event.camera);
-      }
       if(!hydratedOnce&&event.sequence_number>sequenceRef.current)lastRemoteRef.current=JSON.stringify(event.snapshot);
       else if(hydratedOnce&&event.sequence_number>sequenceRef.current){sequenceRef.current=event.sequence_number;void sync().then(()=>void drain()).catch(error=>{setOperationConflict(true);setNotice(error instanceof Error?error.message:"Legacy snapshot conflict; board editing paused.");});}
     },(rows)=>{
@@ -887,7 +888,9 @@ export default function StratMeetLiveControls(props: Props) {
         });
       }
       // The private session channel's Realtime INSERT policy enforces the live editor grant.
-       if(event.event_type==="preview"&&event.actor_id!==userId&&event.session_id===session?.id){
+      // Automatic gesture/camera previews must never move another participant's viewport.
+      // Explicit Share Focus is the only follow event; it carries a durable sequence.
+      if(event.event_type==="preview"&&event.intent==="settled-camera"&&Number.isSafeInteger(event.focus_sequence_number)&&Number(event.focus_sequence_number)>0&&event.actor_id!==userId&&event.session_id===session?.id){
         const accepted=acceptStratMeetSharedFocusPreview(event,lastRemoteFocusAtRef.current,lastRemoteFocusSequenceRef.current);
         if(accepted){
           lastRemoteFocusAtRef.current=accepted.sentAt;
@@ -895,7 +898,7 @@ export default function StratMeetLiveControls(props: Props) {
           incrementStratMeetCounter("shared_focus_preview_received");
           recordStratMeetMetric("shared_focus_presenter_to_follower_ms",Math.max(0,Date.now()-accepted.sentAt));
           const receivedAt=performance.now();
-          onFollowFocus(accepted.region,event.intent==="settled-camera"?"settled-camera":"gesture");
+          onFollowFocus(accepted.region,"settled-camera");
           requestAnimationFrame(()=>requestAnimationFrame(()=>recordStratMeetMetric("shared_focus_receive_to_frame_ms",performance.now()-receivedAt)));
         }else incrementStratMeetCounter("shared_focus_preview_stale_drops");
       }
@@ -919,7 +922,7 @@ export default function StratMeetLiveControls(props: Props) {
     // soon as the app becomes visible again; the channel remains the authority
     // for the green Connected state and will finish its own resubscription.
     let resumeRefreshInFlight=false,resumeRefreshQueued=false;
-    const onResume=()=>{
+    const refreshAfterResume=()=>{
       if(document.visibilityState!=="visible"||disposed)return;
       if(resumeRefreshInFlight){resumeRefreshQueued=true;return;}
       resumeRefreshInFlight=true;
@@ -935,13 +938,16 @@ export default function StratMeetLiveControls(props: Props) {
         resumeRefreshInFlight=false;
         if(resumeRefreshQueued&&!disposed&&document.visibilityState==="visible"){
           resumeRefreshQueued=false;
-          onResume();
+          refreshAfterResume();
         }
       });
     };
-    refreshAfterResumeHandler=onResume;
-    document.addEventListener("visibilitychange",onResume);
-    window.addEventListener("online",onResume);
+    removeResumeRefreshListeners=()=>{
+      document.removeEventListener("visibilitychange",refreshAfterResume);
+      window.removeEventListener("online",refreshAfterResume);
+    };
+    document.addEventListener("visibilitychange",refreshAfterResume);
+    window.addEventListener("online",refreshAfterResume);
     permissionPollTimer=window.setInterval(()=>{
       if(!disposed&&connectionRef.current==="online"){
         void refreshOwnBoardPermission().then(async allowed=>{
@@ -996,14 +1002,14 @@ export default function StratMeetLiveControls(props: Props) {
       }
     })();
     return()=>{
-      disposed=true;if(refreshAfterResumeHandler){document.removeEventListener("visibilitychange",refreshAfterResumeHandler);window.removeEventListener("online",refreshAfterResumeHandler);}window.clearTimeout(hydrationTimeout);if(commitTimerRef.current)window.clearTimeout(commitTimerRef.current);
+      disposed=true;removeResumeRefreshListeners?.();window.clearTimeout(hydrationTimeout);if(commitTimerRef.current)window.clearTimeout(commitTimerRef.current);
       if(operationRetryTimerRef.current)window.clearTimeout(operationRetryTimerRef.current);
       if(operationDebounceTimerRef.current)window.clearTimeout(operationDebounceTimerRef.current);
       if(operationPollTimer!==undefined)window.clearInterval(operationPollTimer);
       if(permissionPollTimer!==undefined)window.clearInterval(permissionPollTimer);
       channelRef.current=null;historyActionRef.current=null;onRegisterHistoryActions(null);if(channel)void client.removeChannel(channel);
     };
-  },[session?.id,session?.map_id,mapId,operationStorageKey,recoveryStorageKey,onCameraChange,onRegisterHistoryActions,workspaceRetryToken]);
+  },[session?.id,session?.map_id,mapId,operationStorageKey,recoveryStorageKey,onRegisterHistoryActions,workspaceRetryToken]);
   useEffect(()=>{
     if(!session||session.map_id!==mapId||connection!=="online"||!channelRef.current)return;
     void trackStratMeetPresence(channelRef.current,{
@@ -1066,7 +1072,7 @@ export default function StratMeetLiveControls(props: Props) {
       setPendingOperationCount(pendingOperationsRef.current.length);
       recordStratMeetMetric("pending_queue_depth",pendingOperationsRef.current.length);
       drainPendingRef.current();
-    },gestureJustEnded?0:120);
+    },gestureJustEnded?0:40);
     return()=>{if(operationDebounceTimerRef.current)window.clearTimeout(operationDebounceTimerRef.current);};
   },[annotations,boardGestureActive,operationReady,readySessionId,operationConflict,session?.id,session?.map_id,mapId,canEditBoard,userId,operationStorageKey,recoveryStorageKey]);
 

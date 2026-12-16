@@ -34,7 +34,7 @@ export class StratMeetAdaptiveRateController {
   private healthySamples=0;
   private queueDepth=0;
   private peers=1;
-  private interval=50;
+  private interval=33;
   private lastTier:StratMeetAdaptiveSnapshot["tier"]="normal";
 
   update(signals:StratMeetAdaptiveSignals={}):StratMeetAdaptiveSnapshot {
@@ -53,7 +53,7 @@ export class StratMeetAdaptiveRateController {
     const constrained=this.hints.saveData===true||["slow-2g","2g"].includes(effectiveType);
     const degraded=effectiveType==="3g"||(this.hints.rtt??0)>300||(this.estimatedRtt??0)>300||
       (this.hints.downlink!==undefined&&this.hints.downlink<1)||this.failureStreak>=2||this.queueDepth>24;
-    let target=offline?250:constrained?180:degraded?120:50;
+    let target=offline?250:constrained?180:degraded?120:33;
     const severeRtt=(this.hints.rtt??0)>600||(this.estimatedRtt??0)>600;
     if(severeRtt)target=Math.max(target,this.failureStreak>0||this.queueDepth>64?250:180);
     if(this.queueDepth>256)target=250;
@@ -66,7 +66,7 @@ export class StratMeetAdaptiveRateController {
     else if(target<this.interval&&this.healthySamples>=4&&this.failureStreak===0){
       this.interval=Math.max(target,this.interval-10);
     }
-    this.interval=clamp(Math.round(this.interval),40,250);
+    this.interval=clamp(Math.round(this.interval),30,250);
     this.lastTier=offline?"offline":constrained?"constrained":degraded||this.interval>50?"degraded":"normal";
     return this.snapshot();
   }

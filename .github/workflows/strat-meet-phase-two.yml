@@ -5,6 +5,7 @@ on:
       - feat/strat-meet-phase-2-live-collaboration
       - feat/strat-meet-advanced-tactical-workspace
       - fix/strat-meet-live-board-render-and-focus
+      - fix/strat-meet-wait-for-board-hydration
   pull_request:
     branches: [main]
     paths:
@@ -46,7 +47,7 @@ permissions:
   contents: read
 jobs:
   verify:
-    if: github.event_name != 'pull_request' || github.head_ref == 'feat/strat-meet-advanced-tactical-workspace' || github.head_ref == 'feat/strat-meet-phase-2-live-collaboration' || github.head_ref == 'fix/strat-meet-collaboration-recovery-tools-follow' || github.head_ref == 'fix/strat-meet-live-board-render-and-focus'
+    if: github.event_name != 'pull_request' || github.head_ref == 'feat/strat-meet-advanced-tactical-workspace' || github.head_ref == 'feat/strat-meet-phase-2-live-collaboration' || github.head_ref == 'fix/strat-meet-collaboration-recovery-tools-follow' || github.head_ref == 'fix/strat-meet-live-board-render-and-focus' || github.head_ref == 'fix/strat-meet-wait-for-board-hydration'
     runs-on: ubuntu-latest
     env:
       DATABASE_URL: postgresql://postgres:postgres@localhost:5432/squad_os_test
