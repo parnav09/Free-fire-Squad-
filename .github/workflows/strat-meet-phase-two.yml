@@ -5,6 +5,7 @@ on:
       - feat/strat-meet-phase-2-live-collaboration
       - feat/strat-meet-advanced-tactical-workspace
       - fix/strat-meet-live-board-render-and-focus
+      - fix/strat-meet-wait-for-board-hydration
   pull_request:
     branches: [main]
     paths:
