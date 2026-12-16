@@ -681,7 +681,7 @@ export default function StratMeet({ teamId, userId, members, canEdit, isOwner, a
   const stageRef = useRef<HTMLDivElement>(null);
   const imageRef = useRef<HTMLImageElement>(null);
   const viewportRef = useRef<HTMLDivElement>(null);
-  const [followPaused,setFollowPaused]=useState(false);
+  const [followPaused,setFollowPaused]=useState(true);
   const [sharedFocus,setSharedFocus]=useState<{x:number;y:number;width:number;height:number}|null>(null);
   const followPausedRef=useRef(followPaused);followPausedRef.current=followPaused;
   const sharedFocusRef=useRef(sharedFocus);sharedFocusRef.current=sharedFocus;
@@ -795,7 +795,7 @@ export default function StratMeet({ teamId, userId, members, canEdit, isOwner, a
     followCameraRef.current={...cameraStateRef.current,offset:{...cameraStateRef.current.offset}};
   },[getNormalizedViewport]);
   useEffect(()=>{
-    followPausedRef.current=false;setFollowPaused(false);setSharedFocus(null);followTargetRef.current=null;
+    followPausedRef.current=true;setFollowPaused(true);setSharedFocus(null);followTargetRef.current=null;
     if(followAnimationRef.current!==undefined)cancelAnimationFrame(followAnimationRef.current);
     followAnimationRef.current=undefined;followFrameTimeRef.current=undefined;
     followCameraRef.current={zoom,offset};
@@ -1404,7 +1404,7 @@ export default function StratMeet({ teamId, userId, members, canEdit, isOwner, a
     commitAnnotations((current) => [...current, next]);
     setSelectedId(next.id); setSelectedIds([next.id]);
     if (next.kind === "player") setAnnotationLabelVisibleId(next.id);
-    // Placement publishes shared map-space intent; the sender's own camera stays put.
+    // Object placement never publishes focus or changes any participant's camera.
     
     setStatus("Saved locally · cloud sync queued.");
     setTool("select");
