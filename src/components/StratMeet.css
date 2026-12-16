@@ -1180,3 +1180,7 @@ button.strat-mode-card:hover { border-color: rgba(112,216,237,.62); transform: t
 .strat-map-asset-card.is-failed .strat-map-asset-fallback { background:radial-gradient(circle at 50% 42%,rgba(232,170,100,.08),transparent 62%),#080d17; }
 @media (hover:none) { .strat-map-asset-resolution { opacity:1; } }
 @media (prefers-reduced-motion:reduce) { .strat-map-asset-card > img,.strat-map-asset-resolution { transition:none; } }
+
+/* Strat Meet build phase: render-only shell; no interactive controls or pointer input. */
+.strat-meet-read-only-shell { pointer-events:none !important; user-select:none !important; -webkit-user-select:none !important; }
+.strat-meet-read-only-shell :is(button,a,input,select,textarea,[role="button"],[tabindex]) { pointer-events:none !important; cursor:default !important; }

@@ -1,4 +1,7 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect as useReactEffect, useMemo, useRef, useState } from "react";
+
+// Build-phase read-only shell: keep hook order but suppress all effects and background work.
+const useEffect = (effect: Parameters<typeof useReactEffect>[0], deps?: Parameters<typeof useReactEffect>[1]) => useReactEffect(() => undefined, deps);
 import { createPortal } from "react-dom";
 import { STRAT_MEET_MAPS, type StratMeetMap } from "../data/stratMeetMaps";
 import StratMeetMapAssetCard from "./StratMeetMapAssetCard";
@@ -2420,7 +2423,7 @@ export default function StratMeet({ teamId, userId, members, canEdit, isOwner, a
 
   if (screen === "entry") {
     return (
-      <section className="strat-meet">
+      <section className="strat-meet strat-meet-read-only-shell" inert aria-readonly="true">
         <header className="strat-meet-heading">
           <div><span className="strat-kicker">TEAM STRATEGY WORKSPACE</span><h2>Strat Meet</h2><p>Open a map and build your team's plan.</p></div>
           <span className="strat-local-badge">CLOUD + OFFLINE DRAFTS</span>
@@ -2478,7 +2481,7 @@ export default function StratMeet({ teamId, userId, members, canEdit, isOwner, a
 
   return (
     <>
-    <section className={`strat-meet strat-workstation${liveMeetingActive && !canEditLiveBoard ? " is-live-viewer" : ""}`}>
+    <section className={`strat-meet strat-workstation strat-meet-read-only-shell${liveMeetingActive && !canEditLiveBoard ? " is-live-viewer" : ""}`} inert aria-readonly="true">
       <header className="strat-workstation-header">
         <div className="strat-workstation-title">
           <button className="strat-back-link" type="button" disabled={liveMeetingActive && !canEditLiveBoard} onClick={() => { setScreen("gallery"); setSelectedId(null); }}><span className="strat-icon-back"><StratBackGlyph /></span>Maps</button>

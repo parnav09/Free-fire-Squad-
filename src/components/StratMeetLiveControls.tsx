@@ -1,4 +1,7 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect as useReactEffect, useMemo, useRef, useState } from "react";
+
+// Build-phase read-only shell: keep hook order but suppress all effects and background work.
+const useEffect = (effect: Parameters<typeof useReactEffect>[0], deps?: Parameters<typeof useReactEffect>[1]) => useReactEffect(() => undefined, deps);
 import { supabase } from "../lib/supabase/client";
 import {
   appendStratMeetOperationsBatch, broadcastStratMeetBoardCleared, loadStratMeetHistoryStatus, performStratMeetHistoryAction, broadcastStratMeetBoard, broadcastStratMeetOperation, broadcastStratMeetAccessChange, broadcastStratMeetEphemeral, canEditStratMeetBoard, listStratMeetToolAccess, setStratMeetToolAccess, checkpointStratMeetBoard, commitStratMeetBoard, commitStratMeetFocus, createStratMeet, createStratMeetChannel,
@@ -1384,7 +1387,7 @@ export default function StratMeetLiveControls(props: Props) {
     }finally{setBusy(false);}
   };
 
-  return <section className="strat-live-controls" aria-label="Live meeting controls">
+  return <section className="strat-live-controls strat-meet-read-only-shell" aria-label="Live meeting controls" inert aria-readonly="true">
     <div className="strat-live-main">
       <span className={`strat-live-indicator ${connection} ${presenterLeaseExpired?"paused":""}`}><i/>{session?(presenterLeaseExpired?"PAUSED · WAITING FOR PRESENTER":operationConflict?"CONFLICT · NEEDS ATTENTION":connection==="online"?(operationReady?(pendingOperationCount>0?"SYNCING · "+pendingOperationCount+" PENDING":"SYNCED"):"SYNCING") :connection==="reconnecting"?(offlineDraftAllowed?"RECONNECTING · LOCAL DRAFT":"SYNCING · RECONNECTING"):(offlineDraftAllowed||pendingOperationCount>0?"OFFLINE · LOCAL DRAFT":"OFFLINE")):"NO MEETING"}</span>
       {session&&<span className="strat-live-presenter">Presenter · <strong>{presenterName}</strong></span>}
