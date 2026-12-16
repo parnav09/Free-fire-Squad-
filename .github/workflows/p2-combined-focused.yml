@@ -15,7 +15,7 @@ concurrency:
 
 jobs:
   p2-combined:
-    if: github.event_name != 'pull_request' || github.head_ref == 'feat/p2-combined-release-mainline' || github.head_ref == 'chore/strat-meet-read-only-shell'
+    if: github.event_name != 'pull_request' || github.head_ref == 'feat/p2-combined-release-mainline'
     name: P2 dashboard + team models + P1 regression
     runs-on: ubuntu-24.04
     timeout-minutes: 15
@@ -35,4 +35,4 @@ jobs:
       - name: P1 regression + P2 dashboard and team-model contract tests
         run: npm run test:tactical-lab-ui
       - name: Production Vite bundle
-        run: npm run build
+        run: npx vite build
