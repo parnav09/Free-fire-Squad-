@@ -198,10 +198,10 @@ test("desktop cursor broadcasts coalesce at adaptive bounded network rates", asy
   assert.match(live, /lastObjectPreviewPublishRef\.current<\(adaptiveRateRef\.current\?\.snapshot\(\)\.intervalMs\?\?50\)/);
   assert.match(live, /getEphemeralNetworkHints/);
   assert.match(live, /sendLatencyMs/);
-  assert.match(adaptive, /target=offline\?250:constrained\?180:degraded\?120:50/);
+  assert.match(adaptive, /target=offline\?250:constrained\?180:degraded\?120:33/);
   assert.match(adaptive, /this\.hints\.saveData===true/);
   assert.match(adaptive, /healthySamples>=4/);
-  assert.match(adaptive, /clamp\(Math\.round\(this\.interval\),40,250\)/);
+  assert.match(adaptive, /clamp\(Math\.round\(this\.interval\),30,250\)/);
   assert.match(live, /cursor_broadcasts_coalesced/);
   assert.match(live, /draft\.event_type!==\"cursor\"&&draft\.event_type!==\"object-preview\"/);
   assert.match(live, /object_preview_broadcasts_coalesced/);
