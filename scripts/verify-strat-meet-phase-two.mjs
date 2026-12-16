@@ -363,7 +363,8 @@ test("Session 1 Tool Access refreshes every connected controller and revalidates
   assert.match(live, /const maxBatchesPerPass=5/);
   assert.match(live, /const refreshControllerToolAccess=async\(\)=>/);
   assert.match(live, /const rows=await listStratMeetToolAccess\(client,sessionId\);\s*if\(!disposed&&requestId===toolAccessRefreshSequenceRef\.current\)\{setToolAccessGrants\(rows\);setToolAccessStatus\("ready"\);\}/);
-  assert.match(live, /const permissionPollTimer=window\.setInterval/);
+  assert.match(live, /let permissionPollTimer:number\|undefined;/);
+  assert.match(live, /permissionPollTimer=window\.setInterval/);
   assert.match(live, /window\.clearInterval\(permissionPollTimer\)/);
   assert.match(live, /Permission saved, but the live notification could not be delivered/);
   assert.match(live, /permissionRefreshSequenceRef=useRef\(0\)/);
