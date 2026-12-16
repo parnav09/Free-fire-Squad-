@@ -1,7 +1,5 @@
 import { useCallback, useEffect as useReactEffect, useMemo, useRef, useState } from "react";
 
-// Build-phase read-only shell: keep hook order but suppress all effects and background work.
-const useEffect = (effect: Parameters<typeof useReactEffect>[0], deps?: Parameters<typeof useReactEffect>[1]) => useReactEffect(() => undefined, deps);
 import { createPortal } from "react-dom";
 import { STRAT_MEET_MAPS, type StratMeetMap } from "../data/stratMeetMaps";
 import StratMeetMapAssetCard from "./StratMeetMapAssetCard";
@@ -21,6 +19,8 @@ import { createStratMeetExportJob, getStratMeetExportDownloadUrl, getStratMeetEx
 import { createStratMeetExportSnapshotAdapters, type StratMeetExportLayerSnapshotRecord } from "../lib/strat-meet/export";
 import { buildStratMeetExportManifest, composeStratMeetSmartPng, createStratMeetCanvasRecorder, createStratMeetDetailPageFromCommands, createStratMeetOverviewPage, resolveStratMeetExportLabelPositions, validateStratMeetPngArchive, createStratMeetPdfBlob, createStratMeetPngPagesZip, cropStratMeetCanvasToViewport, createStratMeetBuiltinExportLayerAdapters, detectStratMeetExportRegions, getStratMeetExportViewport, inspectStratMeetExportLayers, validateStratMeetExportSnapshot, validateStratMeetRenderedPage, splitStratMeetExportRegion, combineStratMeetExportRegions, canCombineStratMeetExportRegions, createStratMeetExportDetailViews, attachCrossRegionTacticalContext, type TacticalExportRegion } from "../lib/strat-meet/export";
 
+// Build-phase read-only shell: keep hook order but suppress all effects and background work.
+const useEffect = (effect: Parameters<typeof useReactEffect>[0], deps?: Parameters<typeof useReactEffect>[1]) => useReactEffect(() => undefined, deps);
 type Tool = "select" | "pan" | "pin" | "player" | "text" | "route" | "draw" | "highlighter" | "brush" | "arrow" | "shape" | "zone" | "marker" | "image" | "eraser";
 type AnnotationKind = "pin" | "player" | "text" | "route" | "draw" | "shape" | "zone" | "marker" | "image";
 type Annotation = {

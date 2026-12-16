@@ -1,7 +1,5 @@
 import { useCallback, useEffect as useReactEffect, useMemo, useRef, useState } from "react";
 
-// Build-phase read-only shell: keep hook order but suppress all effects and background work.
-const useEffect = (effect: Parameters<typeof useReactEffect>[0], deps?: Parameters<typeof useReactEffect>[1]) => useReactEffect(() => undefined, deps);
 import { supabase } from "../lib/supabase/client";
 import {
   appendStratMeetOperationsBatch, broadcastStratMeetBoardCleared, loadStratMeetHistoryStatus, performStratMeetHistoryAction, broadcastStratMeetBoard, broadcastStratMeetOperation, broadcastStratMeetAccessChange, broadcastStratMeetEphemeral, canEditStratMeetBoard, listStratMeetToolAccess, setStratMeetToolAccess, checkpointStratMeetBoard, commitStratMeetBoard, commitStratMeetFocus, createStratMeet, createStratMeetChannel,
@@ -16,6 +14,8 @@ import { StratMeetAdaptiveRateController } from "../lib/strat-meet/adaptive-rate
 import { acceptStratMeetSharedFocusPreview, createStratMeetEphemeralCoalescer, isFreshStratMeetEphemeralEvent, pruneStratMeetEphemeralEvents, removeStratMeetEphemeralActor, retainPresentStratMeetEphemeralEvents, retainStratMeetEphemeralSession, upsertStratMeetEphemeralEvent } from "../lib/strat-meet/ephemeral";
 import "./StratMeetLiveControls.css";
 
+// Build-phase read-only shell: keep hook order but suppress all effects and background work.
+const useEffect = (effect: Parameters<typeof useReactEffect>[0], deps?: Parameters<typeof useReactEffect>[1]) => useReactEffect(() => undefined, deps);
 type Member = { user_id: string; display_name: string; player_number: number | null };
 type Props = {
   teamId: string;
