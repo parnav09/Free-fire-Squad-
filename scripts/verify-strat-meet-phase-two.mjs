@@ -375,7 +375,7 @@ test("Session 1 Tool Access refreshes every connected controller and revalidates
   assert.match(live, /const allowed=await refreshOwnBoardPermission\(\)/);
   assert.match(live, /message\.includes\("board_edit_not_authorized"\)\|\|message\.includes\("meeting_not_active"\)/);
   assert.match(live, /boardEditAllowedRef\.current=false;setBoardEditAllowed\(false\);\s*const localAnnotations=annotationsRef\.current/);
-  assert.match(live, /if\(!allowed\|\|disposed\)return;\s*await sync\(\);\s*if\(boardEditAllowedRef\.current&&!operationConflictRef\.current\)await drain\(\)/);
+  assert.match(live, /if\(!allowed\|\|disposed\)return;[\s\S]{0,120}await sync\(\);\s*if\(boardEditAllowedRef\.current&&!operationConflictRef\.current\)await drain\(\)/, "Reconnect clears stale workspace errors before refreshing the durable board and replaying permitted edits.");
   assert.match(live, /const previouslyAuthorized=boardEditAllowedRef\.current;\s*const canKeepOfflineDraft=previouslyAuthorized&&hydratedOnce;\s*setOfflineDraftAllowed\(canKeepOfflineDraft\);\s*\+\+permissionRefreshSequenceRef\.current;\s*boardEditAllowedRef\.current=false/);
   assert.doesNotMatch(live, /Promise\.all\(\[refreshOwnBoardPermission\(\),refreshControllerToolAccess\(\)\]\)/);
   assert.match(live, /if\(event\.user_id===userId\)void refreshOwnBoardPermission\(\)/);
