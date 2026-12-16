@@ -15,7 +15,7 @@ import { acceptStratMeetSharedFocusPreview, createStratMeetEphemeralCoalescer, i
 import "./StratMeetLiveControls.css";
 
 // Build-phase read-only shell: keep hook order but suppress all effects and background work.
-const useEffect = (effect: Parameters<typeof useReactEffect>[0], deps?: Parameters<typeof useReactEffect>[1]) => useReactEffect(() => undefined, deps);
+const useEffect = (_effect: Parameters<typeof useReactEffect>[0], deps?: Parameters<typeof useReactEffect>[1]) => useReactEffect(() => undefined, deps);
 type Member = { user_id: string; display_name: string; player_number: number | null };
 type Props = {
   teamId: string;
