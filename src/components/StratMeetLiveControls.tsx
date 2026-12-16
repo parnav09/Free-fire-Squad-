@@ -784,7 +784,7 @@ export default function StratMeetLiveControls(props: Props) {
       }catch(error){if(!disposed&&requestId===toolAccessRefreshSequenceRef.current)setToolAccessStatus("error");throw error;}
     };
     let channel:ReturnType<typeof createStratMeetChannel>|null=null;
-    let refreshAfterResumeHandler:(()=>void)|null=null;
+    let removeResumeRefreshListeners:(()=>void)|null=null;
     let permissionPollTimer:number|undefined;
     let operationPollTimer:number|undefined;
     void (async()=>{
@@ -933,7 +933,10 @@ export default function StratMeetLiveControls(props: Props) {
         }
       });
     };
-    refreshAfterResumeHandler=refreshAfterResume;
+    removeResumeRefreshListeners=()=>{
+      document.removeEventListener("visibilitychange",refreshAfterResume);
+      window.removeEventListener("online",refreshAfterResume);
+    };
     document.addEventListener("visibilitychange",refreshAfterResume);
     window.addEventListener("online",refreshAfterResume);
     permissionPollTimer=window.setInterval(()=>{
@@ -990,7 +993,7 @@ export default function StratMeetLiveControls(props: Props) {
       }
     })();
     return()=>{
-      disposed=true;if(refreshAfterResumeHandler){document.removeEventListener("visibilitychange",refreshAfterResumeHandler);window.removeEventListener("online",refreshAfterResumeHandler);}window.clearTimeout(hydrationTimeout);if(commitTimerRef.current)window.clearTimeout(commitTimerRef.current);
+      disposed=true;removeResumeRefreshListeners?.();window.clearTimeout(hydrationTimeout);if(commitTimerRef.current)window.clearTimeout(commitTimerRef.current);
       if(operationRetryTimerRef.current)window.clearTimeout(operationRetryTimerRef.current);
       if(operationDebounceTimerRef.current)window.clearTimeout(operationDebounceTimerRef.current);
       if(operationPollTimer!==undefined)window.clearInterval(operationPollTimer);
