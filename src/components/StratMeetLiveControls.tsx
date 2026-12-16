@@ -102,7 +102,6 @@ export default function StratMeetLiveControls(props: Props) {
   if(!adaptiveRateRef.current)adaptiveRateRef.current=new StratMeetAdaptiveRateController();
 
   const boardGestureActiveRef=useRef(boardGestureActive);
-  const cameraSequenceRef=useRef(0);
   const focusSequenceRef=useRef(0);
   const focusPreviewTimerRef=useRef<number|undefined>(undefined);
   const focusCommitTimerRef=useRef<number|undefined>(undefined);
@@ -110,7 +109,6 @@ export default function StratMeetLiveControls(props: Props) {
   const pendingFocusCommitRef=useRef<{sessionId:string;region:{x:number;y:number;width:number;height:number};client:NonNullable<typeof supabase>;actorId:string}|null>(null);
   const focusCommitBusyRef=useRef(false);
   const activeFocusSessionRef=useRef(session?.id??"");
-  const lastRemoteCameraRef=useRef("");
   const lastRemoteFocusAtRef=useRef(0);
   const lastRemoteFocusSequenceRef=useRef(0);
   const channelRef=useRef<ReturnType<typeof createStratMeetChannel>|null>(null);
@@ -578,9 +576,6 @@ export default function StratMeetLiveControls(props: Props) {
         rebuild();setPendingOperationCount(pendingOperationsRef.current.length);
         try{writePendingOperationQueue(window.localStorage,operationStorageKey,pendingOperationsRef.current);}catch{setNotice("Pending edits remain in memory; device storage is unavailable.");}
         if(pendingOperationsRef.current.length===0){try{const raw=window.localStorage.getItem(recoveryStorageKey);const saved=raw?JSON.parse(raw):null;if(saved?.requiresManualRecovery!==true)window.localStorage.removeItem(recoveryStorageKey);}catch{}}
-        if(metadata.camera&&(Number(metadata.camera_sequence_number)||0)>=cameraSequenceRef.current){
-          cameraSequenceRef.current=Number(metadata.camera_sequence_number)||0;lastRemoteCameraRef.current=JSON.stringify(metadata.camera);onCameraChange(metadata.camera);
-        }
         focusSequenceRef.current=Number(metadata.focus_sequence_number)||0;
         lastRemoteFocusSequenceRef.current=Math.max(lastRemoteFocusSequenceRef.current,Number(metadata.focus_sequence_number)||0);
         const persistedFocusAt=Date.parse(metadata.focus_state?.sent_at??"");
@@ -808,9 +803,6 @@ export default function StratMeetLiveControls(props: Props) {
     recordStratMeetMetric("meeting_realtime_auth_ms",performance.now()-realtimeAuthStartedAt);
     if(disposed)return;
     const createdChannel=createStratMeetChannel(client,sessionId,userId,(event:StratMeetBoardEvent)=>{
-      if(event.camera&&Number.isSafeInteger(event.camera_sequence_number)&&(event.camera_sequence_number as number)>cameraSequenceRef.current){
-        cameraSequenceRef.current=event.camera_sequence_number as number;lastRemoteCameraRef.current=JSON.stringify(event.camera);onCameraChange(event.camera);
-      }
       if(!hydratedOnce&&event.sequence_number>sequenceRef.current)lastRemoteRef.current=JSON.stringify(event.snapshot);
       else if(hydratedOnce&&event.sequence_number>sequenceRef.current){sequenceRef.current=event.sequence_number;void sync().then(()=>void drain()).catch(error=>{setOperationConflict(true);setNotice(error instanceof Error?error.message:"Legacy snapshot conflict; board editing paused.");});}
     },(rows)=>{
@@ -887,7 +879,9 @@ export default function StratMeetLiveControls(props: Props) {
         });
       }
       // The private session channel's Realtime INSERT policy enforces the live editor grant.
-       if(event.event_type==="preview"&&event.actor_id!==userId&&event.session_id===session?.id){
+      // Automatic gesture/camera previews must never move another participant's viewport.
+      // Explicit Share Focus is the only follow event; it carries a durable sequence.
+      if(event.event_type==="preview"&&event.intent==="settled-camera"&&Number.isSafeInteger(event.focus_sequence_number)&&Number(event.focus_sequence_number)>0&&event.actor_id!==userId&&event.session_id===session?.id){
         const accepted=acceptStratMeetSharedFocusPreview(event,lastRemoteFocusAtRef.current,lastRemoteFocusSequenceRef.current);
         if(accepted){
           lastRemoteFocusAtRef.current=accepted.sentAt;
@@ -1003,7 +997,7 @@ export default function StratMeetLiveControls(props: Props) {
       if(permissionPollTimer!==undefined)window.clearInterval(permissionPollTimer);
       channelRef.current=null;historyActionRef.current=null;onRegisterHistoryActions(null);if(channel)void client.removeChannel(channel);
     };
-  },[session?.id,session?.map_id,mapId,operationStorageKey,recoveryStorageKey,onCameraChange,onRegisterHistoryActions,workspaceRetryToken]);
+  },[session?.id,session?.map_id,mapId,operationStorageKey,recoveryStorageKey,onRegisterHistoryActions,workspaceRetryToken]);
   useEffect(()=>{
     if(!session||session.map_id!==mapId||connection!=="online"||!channelRef.current)return;
     void trackStratMeetPresence(channelRef.current,{
