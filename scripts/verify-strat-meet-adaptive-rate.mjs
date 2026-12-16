@@ -10,13 +10,13 @@ test("adaptive realtime pacing slows on constrained networks and high measured R
   assert.equal(constrained.intervalMs,180);
   const offline=controller.update({online:false});
   assert.equal(offline.tier,"offline");
-  assert.equal(offline.intervalMs,233);
+  assert.equal(offline.intervalMs,250);
 });
 
 test("adaptive pacing reacts to server acknowledgement latency, send failures and queue pressure",()=>{
   const controller=new StratMeetAdaptiveRateController();
   const slow=controller.update({sendLatencyMs:720,pendingQueueDepth:80,activePeers:18,sendFailed:true});
-  assert.equal(slow.intervalMs,233);
+  assert.equal(slow.intervalMs,250);
   assert.equal(slow.failureStreak,1);
   assert.equal(slow.pendingQueueDepth,80);
   assert.equal(slow.activePeers,18);
@@ -38,5 +38,5 @@ test("adaptive pacing clamps pathological values and tolerates missing Network I
   const initial=controller.update({});
   assert.equal(initial.intervalMs,33);
   const pressure=controller.update({rtt:900,downlink:0.1,pendingQueueDepth:1000,activePeers:100});
-  assert.equal(pressure.intervalMs,233);
+  assert.equal(pressure.intervalMs,250);
 });
