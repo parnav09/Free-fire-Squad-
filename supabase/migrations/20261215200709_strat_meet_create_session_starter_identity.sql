@@ -1,4 +1,5 @@
--- Legacy Strat Meet migration intentionally retired.
--- Kept as a no-op so existing Supabase migration history remains reconcilable.
--- New databases must not recreate the old Strat Meet schema.
+-- Retired Strat Meet migration.
+-- This no-op preserves the exact applied Supabase migration version/name so
+-- existing databases remain in sync, while fresh databases never recreate
+-- the legacy Strat Meet schema.
 select 1;
