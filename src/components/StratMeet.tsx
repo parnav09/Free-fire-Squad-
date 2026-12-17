@@ -3,6 +3,7 @@ import { useCallback, useEffect as useReactEffect, useMemo, useRef, useState } f
 import { createPortal } from "react-dom";
 import { STRAT_MEET_MAPS, type StratMeetMap } from "../data/stratMeetMaps";
 import StratMeetMapAssetCard from "./StratMeetMapAssetCard";
+import StratMeetPersonalEditor from "./StratMeetPersonalEditor";
 import { getStratMeetMapAssetKey, getStratMeetMapMaxZoom, getStratMeetMapSourceLabel } from "../lib/strat-meet/map-assets";
 import { STRAT_MEET_CHARACTER_PORTRAITS, STRAT_MEET_GARENA_CONCEPT_REFERENCE_MARKERS, STRAT_MEET_OBJECT_MARKERS, STRAT_MEET_TRUSTED_ASSET_SOURCES } from "../data/stratMeetAssetLibrary";
 import { supabase } from "../lib/supabase/client";
@@ -2485,10 +2486,7 @@ export default function StratMeet({ teamId, userId, members, canEdit, isOwner, a
           <div className="strat-map-overview-heading"><span className="strat-kicker">STRAT MEET · FULL MAP</span><h2>{map.name}</h2><p>Full map overview</p></div>
           <span className="strat-map-overview-index">{String(STRAT_MEET_MAPS.findIndex(item => item.id === map.id) + 1).padStart(2,"0")} <i>/ 07</i></span>
         </header>
-        <div className="strat-map-overview-frame">
-          <img src={map.src} alt={map.name + " full map overview"} draggable={false} />
-        </div>
-        <footer className="strat-map-overview-footer"><span>ORIGINAL MAP ARTWORK</span><span>{map.name.toUpperCase()}</span></footer>
+        <StratMeetPersonalEditor map={map} />
       </section>
     );
   }
