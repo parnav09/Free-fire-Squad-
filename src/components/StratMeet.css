@@ -1358,3 +1358,6 @@ button.strat-mode-card:hover { border-color: rgba(112,216,237,.62); transform: t
   .strat-meet button,.strat-mode-card,.strat-mode-card::after,.strat-export-choice-grid button,.strat-export-format-row button{transition:none!important}
   .strat-mode-card::after{display:none}
 }
+
+/* Personal-only phase: keep the map library and editor fully interactive and responsive. */
+@media(max-width:760px){.strat-map-overview{padding:12px}.strat-map-overview-heading h2{overflow-wrap:anywhere}.strat-map-overview-header>*{min-width:0}}
