@@ -40,7 +40,6 @@ export default function StratMeetPersonalEditor({map}:{map:StratMeetMap}) {
   const [selected,setSelected]=useState<string|null>(null);
   const [color,setColor]=useState(COLORS[0]);
   const [size,setSize]=useState(3);
-  const [phase,setPhase]=useState(1);
   const [shapeKind,setShapeKind]=useState<ShapeKind>("rectangle");
   const [shapePickerOpen,setShapePickerOpen]=useState(false);
   const [zoom,setZoom]=useState(1);
@@ -52,8 +51,6 @@ export default function StratMeetPersonalEditor({map}:{map:StratMeetMap}) {
   const [future,setFuture]=useState<Item[][]>([]);
   const boardRef=useRef<HTMLDivElement>(null);
   const gesture=useRef<{pointer:number;start:Point;last:Point;mode:"draw"|"move"|"pan";itemId?:string;origin?:Item} | null>(null);
-  const pointers=useRef(new Map<number,{x:number;y:number}>());
-  const pinch=useRef<{distance:number;zoom:number}|null>(null);
   const selectedItem=useMemo(()=>items.find(item=>item.id===selected)??null,[items,selected]);
 
   useEffect(()=>{
@@ -169,7 +166,7 @@ export default function StratMeetPersonalEditor({map}:{map:StratMeetMap}) {
         <div className="sme-board-actions"><span className="sme-tool-hint">{tool==="pan"?"Drag to move the map":tool==="select"?"Select and move an annotation":`Tap or drag to use ${toolNames[tool]}`}</span><div><button type="button" onClick={()=>setZoom(z=>Math.max(.25,Math.round((z-.2)*10)/10))} aria-label="Zoom out" data-tooltip="Zoom out" data-shortcut="Ctrl / ⌘ + Scroll">−</button><strong>{Math.round(zoom*100)}%</strong><button type="button" onClick={()=>setZoom(z=>Math.min(5,Math.round((z+.2)*10)/10))} aria-label="Zoom in" data-tooltip="Zoom in" data-shortcut="Ctrl / ⌘ + Scroll">+</button><button type="button" onClick={()=>{setZoom(1);setOffset({x:0,y:0});}} data-tooltip="Restore original map view" data-shortcut="0">Fit</button></div></div>
         <div className="sme-board-viewport">
           <div className="sme-board-transform" style={{transform:`translate(${offset.x}px,${offset.y}px) scale(${zoom})`}}>
-            <div ref={boardRef} tabIndex={0} className={`sme-board ${tool==="pan"||spacePan?"is-pan":""} ${tool==="select"?"is-select":""} ${tool==="draw"?"is-pencil":""}`} onWheel={onBoardWheel} onPointerDown={onPointerDown} onPointerMove={onPointerMove} onPointerUp={onPointerUp} onPointerCancel={e=>{pointers.current.delete(e.pointerId);pinch.current=null;gesture.current=null;setDraft(null);}} onContextMenu={e=>e.preventDefault()}>
+            <div ref={boardRef} tabIndex={0} className={`sme-board ${tool==="pan"||spacePan?"is-pan":""} ${tool==="select"?"is-select":""} ${tool==="draw"?"is-pencil":""}`} onWheel={onBoardWheel} onPointerDown={onPointerDown} onPointerMove={onPointerMove} onPointerUp={onPointerUp} onPointerCancel={()=>{gesture.current=null;setDraft(null);}} onContextMenu={e=>e.preventDefault()}>
               <img src={map.src} alt={map.name+" map"} draggable={false} onLoad={()=>{setMapImageReady(true);setNotice("Map ready · edits stay on this device");}} onError={()=>setMapImageReady(false)}/>
               <svg viewBox="0 0 1000 1000" preserveAspectRatio="none" aria-label="Map annotations">{allItems.map(renderItem)}</svg>
               {!mapImageReady&&<span className="sme-board-black"/>}
