@@ -10,7 +10,7 @@ import { supabase } from "../lib/supabase/client";
 import "./StratMeet.css";
 import StratMeetLiveControls from "./StratMeetLiveControls";
 import StratMeetColorPicker from "./StratMeetColorPicker";
-import { loadActiveStratMeet, normalizeStratMeetPointer, type StratMeetEphemeralDraft, type StratMeetEphemeralEvent, type StratMeetSession } from "../lib/strat-meet/realtime";
+import { normalizeStratMeetPointer, type StratMeetEphemeralDraft, type StratMeetEphemeralEvent, type StratMeetSession } from "../lib/strat-meet/realtime";
 import { TACTICAL_LEGEND_DEFAULTS, copyTacticalObjects, pasteTacticalObjects, detectZoneOverlaps, duplicateTacticalObjects, eraseStrokeAlongPath, findTopmostHit, reconcileHistorySnapshot, focusCameraForRegion, interpolateFocusCamera, focusCameraOffset, insertPolygonVertex, removePolygonVertex, simplifyStrokePoints, validatePolygonGeometry, type TacticalLegendItem, type TacticalObject, type TacticalPoint } from "../lib/strat-meet/advanced-engine";
 import { recordStratMeetMetric } from "../lib/strat-meet/performance";
 import { getStratMeetParticipantHueMap } from "../lib/strat-meet/ephemeral";
