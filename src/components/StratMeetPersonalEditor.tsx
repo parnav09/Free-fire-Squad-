@@ -112,7 +112,7 @@ export default function StratMeetPersonalEditor({map}:{map:StratMeetMap}) {
       if((event.metaKey||event.ctrlKey)&&event.key.toLowerCase()==="z"){event.preventDefault();if(event.shiftKey)redo();else undo();}
       if((event.metaKey||event.ctrlKey)&&event.key.toLowerCase()==="y"){event.preventDefault();redo();}
       if((event.key==="Delete"||event.key==="Backspace")&&selected){event.preventDefault();commit(items.filter(item=>item.id!==selected));setSelected(null);}
-      if(event.key==="Escape"){setSelected(null);setDraft(null);gesture.current=null;setShapePickerOpen(false);}
+      if(event.key==="Escape"){if(exportOpen){setExportOpen(false);setRegionSelecting(false);}setSelected(null);setDraft(null);gesture.current=null;setShapePickerOpen(false);}
       if(!event.metaKey&&!event.ctrlKey&&!event.altKey){const hotkeys:Record<string,Tool>={v:"select",m:"marker",t:"text",l:"route",d:"draw",s:"shape",e:"eraser"};const nextTool=hotkeys[event.key.toLowerCase()];if(nextTool){setTool(nextTool);setSelected(null);setShapePickerOpen(nextTool==="shape");}if(event.key==="0"){setZoom(1);setOffset({x:0,y:0});}}
       if(event.key==="+"||event.key==="=")setZoom(z=>Math.min(5,Math.round((z+.2)*10)/10));
       if(event.key==="-")setZoom(z=>Math.max(.25,Math.round((z-.2)*10)/10));
@@ -129,6 +129,10 @@ export default function StratMeetPersonalEditor({map}:{map:StratMeetMap}) {
   const localPoint=(event:ReactPointerEvent<HTMLDivElement>):Point=>{const rect=boardRef.current!.getBoundingClientRect();return{x:clamp((event.clientX-rect.left)/rect.width*1000),y:clamp((event.clientY-rect.top)/rect.height*1000)};};
   const onPointerDown=(event:ReactPointerEvent<HTMLDivElement>)=>{
     if(loadedMapId!==map.id)return;
+    if(exportOpen&&exportMode==="region"&&regionSelecting){
+      event.preventDefault();event.stopPropagation();event.currentTarget.setPointerCapture(event.pointerId);
+      const p=localPoint(event);regionStart.current=p;setRegion({x:p.x,y:p.y,width:0,height:0});return;
+    }
     if(event.pointerType==="touch"){activePointers.current.set(event.pointerId,{x:event.clientX,y:event.clientY});if(activePointers.current.size===2){const pair=[...activePointers.current.values()];pinch.current={distance:Math.hypot(pair[0].x-pair[1].x,pair[0].y-pair[1].y),zoom};gesture.current=null;setDraft(null);event.preventDefault();return;}}
     if(event.pointerType==="mouse"&&event.button!==0&&event.button!==2)return;
     if(event.button===2&&tool!=="select")return;
