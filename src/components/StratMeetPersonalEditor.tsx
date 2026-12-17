@@ -192,7 +192,6 @@ export default function StratMeetPersonalEditor({map}:{map:StratMeetMap}) {
                 <button type="button" className="is-danger" aria-label="Delete object" title="Delete" onClick={()=>{commit(items.filter(item=>item.id!==hoveredItem.id));setSelected(null);setHovered(null);}}><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M9 7V4h6v3m3 0-1 13H7L6 7m3 4v5m6-5v5"/></svg></button>
               </div>}
               {!mapImageReady&&<span className="sme-board-black"/>}
-              {!mapImageReady&&<span className="sme-board-black"/>}
             </div>
           </div>
         </div>
