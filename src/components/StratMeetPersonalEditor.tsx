@@ -20,7 +20,7 @@ const smoothStrokePath = (points:Point[]) => { if(!points.length)return ""; if(p
 
 
 function PersonalToolGlyph({tool}:{tool:Tool}) {
-  const paths:Record<Tool | "rectangle",string>={
+  const paths:Record<Tool | "rectangle" | "circle" | "zone",string>={
     select:"M5 3l14 11-6 1.5L10 22 5 3z",
     pan:"M12 2v20M2 12h20M12 2l-3 3m3-3 3 3M22 12l-3-3m3 3-3 3M12 22l-3-3m3 3 3-3M2 12l3-3m-3 3 3 3",
     marker:"M12 21s7-6.1 7-12a7 7 0 1 0-14 0c0 5.9 7 12 7 12z M12 9a2.2 2.2 0 1 0 0 .1",
@@ -43,7 +43,7 @@ export default function StratMeetPersonalEditor({map}:{map:StratMeetMap}) {
   const [selected,setSelected]=useState<string|null>(null);
   const [editingTextId,setEditingTextId]=useState<string|null>(null);
   const [textEditValue,setTextEditValue]=useState("");
-  const [hovered,setHovered]=useState<string|null>(null);
+  const [,setHovered]=useState<string|null>(null);
   const [shortcutsOpen,setShortcutsOpen]=useState(false);
   const [color,setColor]=useState(COLORS[0]);
   const [size,setSize]=useState(3);
