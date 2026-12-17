@@ -1,16 +1,14 @@
 import { useState } from "react";
 import type { StratMeetMap } from "../data/stratMeetMaps";
-import { getStratMeetMapAssetKey, getStratMeetMapSourceLabel, type StratMeetMapAssetState } from "../lib/strat-meet/map-assets";
+import { getStratMeetMapAssetKey, type StratMeetMapAssetState } from "../lib/strat-meet/map-assets";
 
 type Props = { map: StratMeetMap };
 
 export default function StratMeetMapAssetCard({map}:Props) {
   const assetKey = getStratMeetMapAssetKey(map);
   const [state,setState] = useState<StratMeetMapAssetState>("loading");
-  const onError = () => setState("failed");
-  return <span className={"strat-map-asset-card"+(state==="failed"?" is-failed":"")} data-asset-state={state} data-asset-key={assetKey}>
-    {state!=="loaded"&&<span className="strat-map-asset-fallback" aria-hidden="true"><span>{map.name.slice(0,2).toUpperCase()}</span><small>{state==="failed"?"Preview unavailable":"Loading map"}</small></span>}
-    {state!=="failed"&&<img key={assetKey} src={map.src} alt={map.name+" full map"} loading="lazy" decoding="async" draggable={false} onLoad={()=>setState("loaded")} onError={onError} />}
-    <span className="strat-map-asset-resolution">{getStratMeetMapSourceLabel(map)}</span>
+  return <span className="strat-map-asset-card" data-asset-state={state} data-asset-key={assetKey}>
+    <span className="strat-map-asset-black" aria-hidden="true" />
+    {state!=="failed"&&<img key={assetKey} src={map.src} alt={map.name+" full map"} loading="lazy" decoding="async" draggable={false} onLoad={()=>setState("loaded")} onError={()=>setState("failed")} />}
   </span>;
 }
