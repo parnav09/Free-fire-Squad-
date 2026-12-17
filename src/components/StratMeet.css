@@ -1361,3 +1361,10 @@ button.strat-mode-card:hover { border-color: rgba(112,216,237,.62); transform: t
 
 /* Personal-only phase: keep the map library and editor fully interactive and responsive. */
 @media(max-width:760px){.strat-map-overview{padding:12px}.strat-map-overview-heading h2{overflow-wrap:anywhere}.strat-map-overview-header>*{min-width:0}}
+
+/* Personal map gallery asset recovery state. */
+.strat-map-card-error{position:absolute;inset:0;z-index:2;display:grid;align-content:center;justify-items:center;gap:7px;padding:12px;text-align:center;background:radial-gradient(ellipse at center,rgba(112,216,237,.08),transparent 68%),#080d17}
+.strat-map-card-error strong{color:#d9f5fb;font-size:12px;font-weight:850}
+.strat-map-card-error small{color:#8fa2bc;font-size:9px}
+.strat-map-card-error button{min-height:32px;padding:0 12px;border:1px solid rgba(112,216,237,.35);border-radius:8px;color:#c9f7ff;background:rgba(112,216,237,.09);font-size:10px;font-weight:800;cursor:pointer}
+.strat-map-card-error button:hover{border-color:rgba(139,228,242,.7);background:rgba(112,216,237,.16)}
