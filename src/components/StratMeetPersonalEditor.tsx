@@ -5,6 +5,8 @@ import "./StratMeetPersonalEditor.css";
 
 type Tool = "select" | "pan" | "marker" | "text" | "route" | "draw" | "shape" | "eraser";
 type ShapeKind = "rectangle" | "circle" | "triangle" | "diamond" | "arrow" | "hexagon" | "pentagon" | "star" | "zone";
+type ExportResolution = "original" | "1080p" | "2k" | "4k";
+const EXPORT_RESOLUTIONS: {id:ExportResolution;label:string;maxEdge:number|null;detail:string}[] = [{id:"original",label:"Original",maxEdge:null,detail:"Native map pixels"},{id:"1080p",label:"1080p",maxEdge:1920,detail:"Up to 1920 px"},{id:"2k",label:"2K",maxEdge:2560,detail:"Up to 2560 px"},{id:"4k",label:"4K",maxEdge:3840,detail:"Up to 3840 px"}];
 type Point = { x: number; y: number };
 type Item = { scale?: number; id: string; tool: Exclude<Tool,"select"|"pan"|"eraser"> | "rectangle" | "circle" | "zone"; points: Point[]; color: string; label?: string; size: number; fillOpacity?: number; opacity?: number; locked?: boolean; phase?: number; shape?: ShapeKind };
 const COLORS = ["#70d8ed","#8ce0ad","#f3ca79","#f28f9d","#b8a5ff","#f3f5fa","#ff8a3d","#ff5d73","#4d9dff","#43d6b5","#d5e45c","#ffffff"];
@@ -60,6 +62,7 @@ export default function StratMeetPersonalEditor({map}:{map:StratMeetMap}) {
   const [exportOpen,setExportOpen]=useState(false);
   const [clearConfirm,setClearConfirm]=useState(false);
   const [exportMode,setExportMode]=useState<"full"|"view"|"region">("full");
+  const [exportResolution,setExportResolution]=useState<ExportResolution>("original");
   const [exportBusy,setExportBusy]=useState(false);
   const [exportStage,setExportStage]=useState("");
   const [region,setRegion]=useState<{x:number;y:number;width:number;height:number}|null>(null);
@@ -229,8 +232,13 @@ export default function StratMeetPersonalEditor({map}:{map:StratMeetMap}) {
       }
       const source=sourceCanvas??image;
       const sourceW=regionPlane?sourceSize:sw,sourceH=regionPlane?sourceSize:sh;
-      const ratio=Math.min(3,4096/Math.max(1,crop.width/1000*sourceW),4096/Math.max(1,crop.height/1000*sourceH));
-      const w=Math.max(1,Math.round(crop.width/1000*sourceW*ratio)),h=Math.max(1,Math.round(crop.height/1000*sourceH*ratio));
+      const nativeW=Math.max(1,Math.round(crop.width/1000*sourceW)),nativeH=Math.max(1,Math.round(crop.height/1000*sourceH));
+      const requested=EXPORT_RESOLUTIONS.find(option=>option.id===exportResolution);
+      const targetEdge=requested?.maxEdge??Math.max(nativeW,nativeH);
+      // Resolution presets set a real maximum long edge. Never upscale beyond
+      // the pixels available in the selected source crop.
+      const ratio=Math.min(1,targetEdge/Math.max(nativeW,nativeH));
+      const w=Math.max(1,Math.round(nativeW*ratio)),h=Math.max(1,Math.round(nativeH*ratio));
       const canvas=document.createElement("canvas");canvas.width=w;canvas.height=h;const ctx=canvas.getContext("2d");if(!ctx)throw new Error("Canvas unavailable");
       ctx.drawImage(source,crop.x/1000*sourceW,crop.y/1000*sourceH,crop.width/1000*sourceW,crop.height/1000*sourceH,0,0,w,h);
       const sx=w/crop.width,sy=h/crop.height,unit=Math.min(sx,sy);
@@ -257,7 +265,7 @@ export default function StratMeetPersonalEditor({map}:{map:StratMeetMap}) {
         catch(shareError){if(shareError instanceof Error&&shareError.name==="AbortError")throw shareError;}
       }
       if(!shared){const url=URL.createObjectURL(blob),link=document.createElement("a");link.href=url;link.download=filename;link.style.display="none";document.body.appendChild(link);link.click();link.remove();window.setTimeout(()=>URL.revokeObjectURL(url),30000);}
-      setItems([]);setDraft(null);setSelected(null);setHistory([]);setFuture([]);gesture.current=null;localStorage.removeItem(keyFor(map.id));setNotice("Export saved · board cleared");setExportOpen(false);setRegion(null);setRegionSelecting(false);regionStart.current=null;setExportMode("full");
+      setItems([]);setDraft(null);setSelected(null);setHistory([]);setFuture([]);gesture.current=null;localStorage.removeItem(keyFor(map.id));setNotice(`PNG saved · ${w.toLocaleString()} × ${h.toLocaleString()} px · ${(blob.size/1024/1024).toFixed(2)} MB · ${requested?.label??"Original"}`);setExportOpen(false);setRegion(null);setRegionSelecting(false);regionStart.current=null;setExportMode("full");
     }catch(error){const msg=error instanceof Error?error.message:"Export failed";if(!msg.toLowerCase().includes("abort"))setNotice(msg==="Select a region on the map first"?msg:"Export failed. Your edits are unchanged.");}
     finally{setExportBusy(false);setExportStage("");}
   };
@@ -284,7 +292,8 @@ export default function StratMeetPersonalEditor({map}:{map:StratMeetMap}) {
           <button type="button" role="radio" aria-checked={exportMode==="region"} className={exportMode==="region"?"is-active":""} onClick={()=>{setExportMode("region");setRegion(null);setRegionSelecting(true);}}><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5"/></svg><strong>Custom Region</strong><small>Select an area on map</small></button>
         </div>
         {exportMode==="region"&&<div className="sme-export-region-note">{regionSelecting?"Drag on the map to select an area.":region?"Region selected.":"Select an area on the map."}<button type="button" onClick={()=>{setRegion(null);setRegionSelecting(true);setExportOpen(false);}}>Select region</button></div>}
-        <div className="sme-export-summary"><span>Format</span><strong>PNG</strong><span>Included</span><strong>Visible annotations</strong></div>
+        <div className="sme-export-resolution"><div className="sme-export-resolution-heading"><strong>Output resolution</strong><span>Actual pixels · no upscaling</span></div><div className="sme-export-resolution-options" role="radiogroup" aria-label="PNG output resolution">{EXPORT_RESOLUTIONS.map(option=><button type="button" key={option.id} role="radio" aria-checked={exportResolution===option.id} className={exportResolution===option.id?"is-active":""} onClick={()=>setExportResolution(option.id)}><strong>{option.label}</strong><small>{option.detail}</small></button>)}</div><p>Final dimensions and exact PNG file size are shown after encoding. PNG is lossless, so 4K files can still be large.</p></div>
+        <div className="sme-export-summary"><span>Format</span><strong>PNG · Lossless</strong><span>Included</span><strong>Visible annotations</strong></div>
         {exportBusy?<div className="sme-export-progress" role="status" aria-live="polite"><div className="sme-export-progress-track"><i/></div><span>{exportStage}</span></div>:<button className="sme-primary-action sme-export-submit" type="button" disabled={exportMode==="region"&&(!region||region.width<2||region.height<2||regionSelecting)} onClick={exportPng}>Export</button>}
         <p className="sme-export-footnote">Successful export clears this board. If saving fails, your edits remain.</p>
       </section>
