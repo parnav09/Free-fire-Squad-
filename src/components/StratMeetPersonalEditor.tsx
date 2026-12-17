@@ -212,10 +212,27 @@ export default function StratMeetPersonalEditor({map}:{map:StratMeetMap}) {
       if(exportMode==="view")crop={x:Math.max(0,Math.min(1000,(vr.left-br.left)/br.width*1000)),y:Math.max(0,Math.min(1000,(vr.top-br.top)/br.height*1000)),width:Math.min(1000,vr.width/br.width*1000),height:Math.min(1000,vr.height/br.height*1000)};
       if(exportMode==="region"){if(!region||region.width<2||region.height<2)throw new Error("Select a region on the map first");crop=region;}
       setExportStage("Rendering image");
-      const sw=image.naturalWidth||2048,sh=image.naturalHeight||2048,ratio=Math.min(3,4096/Math.max(1,crop.width/1000*sw),4096/Math.max(1,crop.height/1000*sh));
-      const w=Math.max(1,Math.round(crop.width/1000*sw*ratio)),h=Math.max(1,Math.round(crop.height/1000*sh*ratio));
+      const sw=image.naturalWidth||2048,sh=image.naturalHeight||2048;
+      // Custom-region coordinates are measured on the square editor board, not
+      // directly in the source image's pixel space. The map is rendered with
+      // object-fit:contain inside that square, so crop the same square image
+      // plane first; otherwise non-square source maps export a shifted region.
+      const regionPlane=exportMode==="region";
+      const sourceSize=Math.max(sw,sh);
+      const sourceCanvas=regionPlane?document.createElement("canvas"):null;
+      if(sourceCanvas){
+        sourceCanvas.width=sourceSize;sourceCanvas.height=sourceSize;
+        const sourceCtx=sourceCanvas.getContext("2d");if(!sourceCtx)throw new Error("Canvas unavailable");
+        sourceCtx.fillStyle="#000";sourceCtx.fillRect(0,0,sourceSize,sourceSize);
+        const fit=Math.min(sourceSize/sw,sourceSize/sh),drawW=sw*fit,drawH=sh*fit;
+        sourceCtx.drawImage(image,(sourceSize-drawW)/2,(sourceSize-drawH)/2,drawW,drawH);
+      }
+      const source=sourceCanvas??image;
+      const sourceW=regionPlane?sourceSize:sw,sourceH=regionPlane?sourceSize:sh;
+      const ratio=Math.min(3,4096/Math.max(1,crop.width/1000*sourceW),4096/Math.max(1,crop.height/1000*sourceH));
+      const w=Math.max(1,Math.round(crop.width/1000*sourceW*ratio)),h=Math.max(1,Math.round(crop.height/1000*sourceH*ratio));
       const canvas=document.createElement("canvas");canvas.width=w;canvas.height=h;const ctx=canvas.getContext("2d");if(!ctx)throw new Error("Canvas unavailable");
-      ctx.drawImage(image,crop.x/1000*sw,crop.y/1000*sh,crop.width/1000*sw,crop.height/1000*sh,0,0,w,h);
+      ctx.drawImage(source,crop.x/1000*sourceW,crop.y/1000*sourceH,crop.width/1000*sourceW,crop.height/1000*sourceH,0,0,w,h);
       const sx=w/crop.width,sy=h/crop.height,unit=Math.min(sx,sy);
       [...items,...(draft?[draft]:[])].forEach(item=>{
         if(!item.points.length)return;ctx.save();const a0=item.points[0];
