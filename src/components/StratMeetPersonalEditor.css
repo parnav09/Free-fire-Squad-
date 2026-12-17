@@ -276,3 +276,26 @@
 .sme-fill-preview{display:flex;align-items:center;justify-content:center;min-height:44px;border:1px solid rgba(145,170,205,.15);border-radius:9px;background-color:#101a2a;background-image:linear-gradient(45deg,rgba(160,180,205,.12) 25%,transparent 25%),linear-gradient(-45deg,rgba(160,180,205,.12) 25%,transparent 25%),linear-gradient(45deg,transparent 75%,rgba(160,180,205,.12) 75%),linear-gradient(-45deg,transparent 75%,rgba(160,180,205,.12) 75%);background-size:12px 12px;background-position:0 0,0 6px,6px -6px,-6px 0;}
 .sme-fill-preview i{display:block;width:58px;height:24px;border:1px solid rgba(255,255,255,.65);border-radius:5px;box-shadow:0 2px 8px rgba(0,0,0,.25)}
 @media(max-width:850px){.sme-fill-preview{min-height:40px}}
+
+/* Object-level controls: contextual, compact and anchored to the hovered annotation. */
+.sme-board{isolation:isolate}
+.sme-object-actions{position:absolute;z-index:12;display:flex;align-items:center;gap:5px;max-width:calc(100% - 12px);padding:5px;border:1px solid rgba(145,170,205,.28);border-radius:11px;background:linear-gradient(150deg,rgba(20,31,48,.98),rgba(7,12,21,.99));box-shadow:0 14px 34px rgba(0,0,0,.55),inset 0 1px 0 rgba(255,255,255,.07);transform:translate(-8%,-115%);pointer-events:auto;backdrop-filter:blur(14px)}
+.sme-object-actions>span{max-width:100px;overflow:hidden;padding:0 6px;color:#c7d7eb;font-size:9px;font-weight:800;text-overflow:ellipsis;white-space:nowrap}
+.sme-object-actions button{display:grid;place-items:center;width:30px;height:30px;padding:0;border:1px solid rgba(145,170,205,.15);border-radius:8px;color:#b8c9df;background:rgba(255,255,255,.035);cursor:pointer;transition:transform 150ms var(--sme-ease),color 150ms var(--sme-ease),border-color 150ms var(--sme-ease),background 150ms var(--sme-ease)}
+.sme-object-actions button svg{width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
+.sme-object-actions button:hover{transform:translateY(-1px);border-color:rgba(112,216,237,.42);color:#e8fbff;background:rgba(112,216,237,.1)}
+.sme-object-actions button.is-danger:hover,.sme-object-management button.is-danger{border-color:rgba(242,143,157,.28);color:#f1aab6;background:rgba(242,143,157,.08)}
+.sme-object-management{display:flex;flex-wrap:wrap;gap:6px}
+.sme-object-management button{min-height:32px;padding:0 9px;border:1px solid rgba(145,170,205,.2);border-radius:8px;color:#c9d8ea;background:rgba(255,255,255,.035);font-size:9px;font-weight:800;cursor:pointer}
+.sme-object-management button:hover{border-color:rgba(112,216,237,.4);color:#effcff;background:rgba(112,216,237,.08)}
+.sme-setting-group .sme-object-management{grid-column:1/-1}
+.sme-shortcut-area{position:relative;display:grid;gap:8px}
+.sme-shortcut-toggle{display:flex;align-items:center;justify-content:center;gap:8px;min-height:38px;padding:0 12px;border:1px solid rgba(145,170,205,.2);border-radius:9px;color:#b9cce2;background:rgba(255,255,255,.025);font-size:10px;font-weight:800;cursor:pointer}
+.sme-shortcut-toggle svg{width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
+.sme-shortcut-toggle:hover{border-color:rgba(112,216,237,.38);color:#eafaff;background:rgba(112,216,237,.07)}
+.sme-shortcut-panel{display:grid;grid-template-columns:1fr;gap:2px;padding:9px;border:1px solid rgba(145,170,205,.18);border-radius:10px;background:linear-gradient(155deg,rgba(14,23,37,.98),rgba(7,12,21,.99));box-shadow:0 12px 28px rgba(0,0,0,.22)}
+.sme-shortcut-panel>div{display:flex;align-items:center;justify-content:space-between;gap:10px;min-height:29px;color:#aebfd5;font-size:9px}
+.sme-shortcut-panel kbd{display:inline-flex;align-items:center;justify-content:center;min-width:26px;min-height:22px;padding:2px 7px;border:1px solid rgba(145,170,205,.25);border-bottom-width:2px;border-radius:6px;color:#d9f5fb;background:linear-gradient(180deg,rgba(38,55,76,.9),rgba(15,25,40,.98));font:750 9px/1.2 inherit;white-space:nowrap;box-shadow:0 2px 5px rgba(0,0,0,.2)}
+.sme-properties .sme-shortcut-area{grid-column:1/-1}
+@media(max-width:850px){.sme-object-actions{display:none}.sme-properties .sme-shortcut-panel{grid-template-columns:1fr 1fr;column-gap:12px}}
+@media(prefers-reduced-motion:reduce){.sme-object-actions button,.sme-shortcut-toggle{transition:none}}
