@@ -420,3 +420,17 @@
  .sme-properties input[type=range]{min-height:32px;touch-action:pan-x}
  .sme-export-backdrop{padding:8px}
 }
+
+
+/* Clear-board confirmation dialog */
+.sme-clear-dialog{width:min(430px,100%);padding:25px;border:1px solid rgba(145,170,205,.24);border-radius:19px;background:linear-gradient(155deg,#142238,#080f1b 78%);box-shadow:0 28px 90px rgba(0,0,0,.65),inset 0 1px 0 rgba(255,255,255,.07);color:#eaf3ff}
+.sme-clear-icon{display:grid;place-items:center;width:46px;height:46px;margin-bottom:15px;border:1px solid rgba(242,143,157,.32);border-radius:13px;color:#f0a5b0;background:rgba(242,143,157,.09)}
+.sme-clear-icon svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
+.sme-clear-dialog h2{margin:0 0 8px;font-size:20px;letter-spacing:-.025em}
+.sme-clear-dialog p{margin:0;color:#9aabc2;font-size:12px;line-height:1.65}
+.sme-clear-actions{display:flex;justify-content:flex-end;gap:9px;margin-top:22px}
+.sme-clear-actions button{min-height:42px;padding:0 14px;border:1px solid rgba(145,170,205,.22);border-radius:10px;font-size:11px;font-weight:820}
+.sme-clear-cancel{color:#cbd9ea;background:rgba(255,255,255,.04)}
+.sme-clear-confirm{border-color:rgba(242,143,157,.4)!important;color:#ffe8ec;background:linear-gradient(135deg,#8f3c50,#542433)}
+.sme-clear-actions button:focus-visible{outline:2px solid #a9eff8;outline-offset:3px}
+@media(max-width:520px){.sme-clear-dialog{padding:21px;border-radius:17px}.sme-clear-actions{display:grid;grid-template-columns:1fr 1fr}.sme-clear-actions button{padding:0 8px}}
