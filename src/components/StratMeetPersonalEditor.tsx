@@ -25,6 +25,7 @@ function PersonalToolGlyph({tool}:{tool:Tool}) {
     text:"M4 5h16M12 5v14M8 19h8",
     route:"M4 19L20 5M4 19l1-6M4 19l6-1",
     draw:"M4 20l4.5-1 10-10a2.1 2.1 0 0 0-3-3l-10 10L4 20zM13.5 7.5l3 3",
+    shape:"M12 3l9 18H3L12 3z",
     rectangle:"M4 5h16v14H4z",
     circle:"M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18z",
     zone:"M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zM12 7a5 5 0 1 0 0 10 5 5 0 0 0 0-10z",
