@@ -19,7 +19,7 @@
 .sme-board.is-pan{cursor:grab}.sme-board.is-pan:active{cursor:grabbing}.sme-board.is-select{cursor:default}
 .sme-board img{display:block;width:100%;height:100%;object-fit:contain;pointer-events:none;user-select:none}
 .sme-board svg{position:absolute;inset:0;width:100%;height:100%;overflow:visible;pointer-events:none}
-.sme-board svg g{pointer-events:visiblePainted;cursor:pointer}.sme-board svg g.sme-selected{filter:drop-shadow(0 0 5px #fff)}
+.sme-board svg g{pointer-events:visiblePainted;cursor:pointer}.sme-board svg g.sme-selected{filter:none}
 .sme-board-black{position:absolute;inset:0;background:#000}
 .sme-properties{display:flex;flex-direction:column;gap:15px;min-width:0;padding:14px;border:1px solid rgba(135,160,200,.15);border-radius:12px;background:#090e18}
 .sme-property-heading{display:grid;gap:4px;padding-bottom:11px;border-bottom:1px solid rgba(135,160,200,.13)}
@@ -94,10 +94,10 @@
 .sme-toolbar button small{font-size:9px;font-weight:760;letter-spacing:.02em}
 .sme-toolbar button:hover{transform:translateY(-1px);border-color:rgba(112,216,237,.3);color:#e7fbff;background:rgba(112,216,237,.065)}
 .sme-toolbar button.is-active{
-  border-color:var(--sme-line-active);
-  color:#d8faff;
-  background:linear-gradient(145deg,rgba(112,216,237,.17),rgba(112,216,237,.055));
-  box-shadow:inset 0 1px 0 rgba(255,255,255,.09),0 5px 18px rgba(0,0,0,.2),0 0 18px rgba(112,216,237,.07);
+  border-color:rgba(151,169,194,.38);
+  color:#e3eaf4;
+  background:linear-gradient(145deg,rgba(111,130,157,.17),rgba(75,91,115,.09));
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.045),0 3px 9px rgba(0,0,0,.16);
 }
 .sme-toolbar button:active,.sme-board-actions button:active,.sme-history-row button:active,.sme-properties button:active{transform:scale(.97)}
 .sme-toolbar button:focus-visible,.sme-editor button:focus-visible,.sme-editor input:focus-visible,.sme-editor select:focus-visible{
@@ -261,7 +261,7 @@
 .sme-shape-picker button svg{width:25px;height:25px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
 .sme-shape-picker button span{font-size:9px;font-weight:750;white-space:nowrap}
 .sme-shape-picker button:hover{transform:translateY(-1px);border-color:rgba(112,216,237,.35);color:#e9fbff;background:rgba(112,216,237,.07)}
-.sme-shape-picker button.is-selected{border-color:rgba(112,216,237,.58);color:#d8faff;background:linear-gradient(145deg,rgba(112,216,237,.16),rgba(112,216,237,.055));box-shadow:inset 0 1px 0 rgba(255,255,255,.07)}
+.sme-shape-picker button.is-selected{border-color:rgba(151,169,194,.4);color:#e3eaf4;background:rgba(111,130,157,.13);box-shadow:inset 0 1px 0 rgba(255,255,255,.035)}
 .sme-editor:focus{outline:none}
 .sme-board:focus-visible{outline:2px solid rgba(139,228,242,.9);outline-offset:2px}
 @media(max-width:850px){
@@ -367,7 +367,7 @@
 .sme-export-modes{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:9px}
 .sme-export-modes button{display:flex;min-width:0;min-height:126px;flex-direction:column;align-items:flex-start;justify-content:flex-start;gap:8px;padding:13px;border:1px solid rgba(145,170,205,.16);border-radius:13px;color:#aebfd4;background:rgba(255,255,255,.025);text-align:left;transition:background 160ms ease,border-color 160ms ease,transform 160ms ease}
 .sme-export-modes button:hover{transform:translateY(-2px);border-color:rgba(112,216,237,.38);background:rgba(112,216,237,.055)}
-.sme-export-modes button.is-active{border-color:rgba(112,216,237,.62);color:#e8fbff;background:linear-gradient(145deg,rgba(112,216,237,.15),rgba(112,216,237,.045));box-shadow:inset 0 1px 0 rgba(255,255,255,.06),0 0 0 1px rgba(112,216,237,.08)}
+.sme-export-modes button.is-active{border-color:rgba(151,169,194,.4);color:#e3eaf4;background:rgba(111,130,157,.13);box-shadow:inset 0 1px 0 rgba(255,255,255,.035)}
 .sme-export-modes svg{width:23px;height:23px;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
 .sme-export-modes strong{font-size:12px;font-weight:820}
 .sme-export-modes small{color:#8fa3bc;font-size:10px;line-height:1.35}
@@ -479,7 +479,7 @@
 .sme-export-resolution-options button strong{font-size:11px;font-weight:900;letter-spacing:.015em}
 .sme-export-resolution-options button small{color:#8498b2;font-size:8px;line-height:1.25}
 .sme-export-resolution-options button:hover{transform:translateY(-1px);border-color:rgba(112,216,237,.42);background:rgba(112,216,237,.06)}
-.sme-export-resolution-options button.is-active{border-color:rgba(112,216,237,.7);color:#e7fbff;background:linear-gradient(145deg,rgba(112,216,237,.16),rgba(112,216,237,.055));box-shadow:inset 0 1px 0 rgba(255,255,255,.07),0 0 0 1px rgba(112,216,237,.08)}
+.sme-export-resolution-options button.is-active{border-color:rgba(151,169,194,.4);color:#e3eaf4;background:rgba(111,130,157,.13);box-shadow:inset 0 1px 0 rgba(255,255,255,.035)}
 .sme-export-resolution-options button:focus-visible{outline:2px solid #a9eff8;outline-offset:3px}
 .sme-export-resolution>p{margin:0;color:#8498b2;font-size:9px;line-height:1.55}
 @media(max-width:520px){.sme-export-resolution{padding:11px}.sme-export-resolution-options{grid-template-columns:repeat(2,minmax(0,1fr))}.sme-export-resolution-options button{min-height:54px}.sme-export-resolution-heading{align-items:flex-start;flex-direction:column;gap:4px}}
@@ -498,7 +498,7 @@
 .sme-text-studio-top small{color:#7fa1b9;font-size:8px;font-weight:800;letter-spacing:.08em}
 .sme-text-input-label{color:#9fb4c9;font-size:9px;font-weight:800;letter-spacing:.06em;text-transform:uppercase}
 .sme-text-studio-input{width:100%;min-width:0;min-height:39px;padding:9px 10px;border:1px solid rgba(145,170,205,.24);border-radius:9px;outline:none;color:#edf8ff;background:rgba(3,9,17,.75);font-family:inherit;font-size:12px;font-weight:600;line-height:1.3}
-.sme-text-studio-input:focus{border-color:rgba(112,216,237,.72);box-shadow:0 0 0 3px rgba(112,216,237,.09)}
+.sme-text-studio-input:focus{border-color:rgba(151,169,194,.48);box-shadow:0 0 0 2px rgba(151,169,194,.07)}
 .sme-text-studio-actions{display:flex;justify-content:flex-end;gap:7px}
 .sme-text-studio-actions button{min-height:32px;padding:0 10px;border:1px solid rgba(145,170,205,.2);border-radius:8px;color:#aebfd0;background:rgba(255,255,255,.035);font-size:10px;font-weight:800}
 .sme-text-studio-actions button.sme-text-apply{border-color:rgba(112,216,237,.36);color:#dffaff;background:linear-gradient(135deg,rgba(52,145,167,.3),rgba(25,83,105,.3))}
