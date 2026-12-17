@@ -341,3 +341,10 @@
 @media(prefers-reduced-motion:reduce){
   .sme-editor [data-tooltip]::after{transition:none!important}
 }
+
+/* Personal editor refinements: pinch zoom and selected text editing. */
+.sme-board{touch-action:none}
+.sme-edit-text-action{border-color:rgba(112,216,237,.42)!important;color:#bdf4fc!important;background:rgba(112,216,237,.12)!important}
+.sme-edit-text-action:hover{border-color:rgba(169,239,248,.8)!important;color:#effcff!important}
+@media(max-width:850px){.sme-properties{grid-template-columns:minmax(0,1fr)}.sme-properties .sme-setting-group{min-width:0}.sme-object-actions{max-width:calc(100% - 8px);gap:4px}}
+@media(max-width:390px){.sme-toolbar{gap:5px;padding:6px}.sme-toolbar button{flex-basis:56px;min-width:56px}.sme-board-actions>div{width:100%;justify-content:flex-end}.sme-history-row button{flex:1 1 auto;min-width:0}}
