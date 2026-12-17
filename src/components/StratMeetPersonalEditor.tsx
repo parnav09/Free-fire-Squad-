@@ -107,7 +107,7 @@ export default function StratMeetPersonalEditor({map}:{map:StratMeetMap}) {
   },[items,draft,map.id,loadedMapId]);
 
   const commit = useCallback((next:Item[])=>{setHistory(old=>[...old.slice(-39),items]);setFuture([]);setItems(next);},[items]);
-  const armAutoSelect=()=>{if(autoSelectTimer.current!==null)window.clearTimeout(autoSelectTimer.current);if(tool==="select"||tool==="pan")return;autoSelectTimer.current=window.setTimeout(()=>{if(!gesture.current){setTool("select");setShapePickerOpen(false);}},6000);};
+  const armAutoSelect=(activeTool:Tool=tool)=>{if(autoSelectTimer.current!==null)window.clearTimeout(autoSelectTimer.current);if(activeTool==="select"||activeTool==="pan")return;autoSelectTimer.current=window.setTimeout(()=>{if(!gesture.current){setTool("select");setShapePickerOpen(false);}},6000);};
   useEffect(()=>()=>{if(autoSelectTimer.current!==null)window.clearTimeout(autoSelectTimer.current);},[]);
   useEffect(()=>{if(!editingTextId||!textStudioRef.current)return;const frame=window.requestAnimationFrame(()=>{textStudioRef.current?.scrollIntoView({behavior:"smooth",block:"nearest"});textInputRef.current?.focus({preventScroll:true});textInputRef.current?.select();});return()=>window.cancelAnimationFrame(frame);},[editingTextId]);
   const beginPropertyEdit=()=>{setHistory(old=>[...old.slice(-39),items]);setFuture([]);};
@@ -126,7 +126,7 @@ export default function StratMeetPersonalEditor({map}:{map:StratMeetMap}) {
       if((event.metaKey||event.ctrlKey)&&event.key.toLowerCase()==="y"){event.preventDefault();redo();}
       if((event.key==="Delete"||event.key==="Backspace")&&selected&&!items.find(item=>item.id===selected)?.locked){event.preventDefault();commit(items.filter(item=>item.id!==selected));setSelected(null);}
       if(event.key==="Escape"){if(exportOpen){setExportOpen(false);setRegionSelecting(false);}setSelected(null);setDraft(null);gesture.current=null;setShapePickerOpen(false);}
-      if(!event.metaKey&&!event.ctrlKey&&!event.altKey){const hotkeys:Record<string,Tool>={v:"select",h:"pan",m:"marker",t:"text",l:"route",d:"draw",s:"shape",e:"eraser"};const nextTool=hotkeys[event.key.toLowerCase()];if(nextTool){setTool(nextTool);setSelected(null);setShapePickerOpen(nextTool==="shape");if(nextTool==="select"||nextTool==="pan"){if(autoSelectTimer.current!==null)window.clearTimeout(autoSelectTimer.current);}else armAutoSelect();}if(event.key==="0"){setZoom(1);setOffset({x:0,y:0});}}
+      if(!event.metaKey&&!event.ctrlKey&&!event.altKey){const hotkeys:Record<string,Tool>={v:"select",h:"pan",m:"marker",t:"text",l:"route",d:"draw",s:"shape",e:"eraser"};const nextTool=hotkeys[event.key.toLowerCase()];if(nextTool){setTool(nextTool);setSelected(null);setShapePickerOpen(nextTool==="shape");if(nextTool==="select"||nextTool==="pan"){if(autoSelectTimer.current!==null)window.clearTimeout(autoSelectTimer.current);}else armAutoSelect(nextTool);}if(event.key==="0"){setZoom(1);setOffset({x:0,y:0});}}
       if(event.key==="+"||event.key==="=")setZoom(z=>Math.min(5,Math.round((z+.2)*10)/10));
       if(event.key==="-")setZoom(z=>Math.max(.25,Math.round((z-.2)*10)/10));
     };
@@ -314,7 +314,7 @@ export default function StratMeetPersonalEditor({map}:{map:StratMeetMap}) {
       </section>
     </div>}
     <div className="sme-toolbar" role="toolbar" aria-label="Map editing tools">
-      {(["select","pan","marker","text","route","draw","shape","eraser"] as Tool[]).map(t=>{const shortcuts:Partial<Record<Tool,string>>={select:"V",pan:"H / Space + drag",marker:"M",text:"T",route:"L",draw:"D",shape:"S",eraser:"E"};return <button type="button" key={t} className={tool===t?"is-active":""} aria-pressed={tool===t} onClick={()=>{setTool(t);setShapePickerOpen(t==="shape"?!shapePickerOpen:false);if(t==="select"||t==="pan"){if(autoSelectTimer.current!==null)window.clearTimeout(autoSelectTimer.current);}else armAutoSelect();}} data-tooltip={toolNames[t]} data-shortcut={shortcuts[t]??""} aria-label={toolNames[t]+(shortcuts[t]?", shortcut "+shortcuts[t]:"")}><PersonalToolGlyph tool={t}/><small>{toolNames[t]}</small></button>})}
+      {(["select","pan","marker","text","route","draw","shape","eraser"] as Tool[]).map(t=>{const shortcuts:Partial<Record<Tool,string>>={select:"V",pan:"H / Space + drag",marker:"M",text:"T",route:"L",draw:"D",shape:"S",eraser:"E"};return <button type="button" key={t} className={tool===t?"is-active":""} aria-pressed={tool===t} onClick={()=>{setTool(t);setShapePickerOpen(t==="shape"?!shapePickerOpen:false);if(t==="select"||t==="pan"){if(autoSelectTimer.current!==null)window.clearTimeout(autoSelectTimer.current);}else armAutoSelect(t);}} data-tooltip={toolNames[t]} data-shortcut={shortcuts[t]??""} aria-label={toolNames[t]+(shortcuts[t]?", shortcut "+shortcuts[t]:"")}><PersonalToolGlyph tool={t}/><small>{toolNames[t]}</small></button>})}
     </div>
     {shapePickerOpen&&<div className="sme-shape-picker" role="group" aria-label="Choose a map shape">{SHAPES.map(shape=><button type="button" key={shape.id} data-tooltip={shape.label} className={shapeKind===shape.id?"is-selected":""} onClick={()=>{setShapeKind(shape.id);setTool("shape");setShapePickerOpen(false);}}><svg viewBox="0 0 32 32" aria-hidden="true"><path d={shapePath(shape.id,{x:5,y:5},{x:27,y:27})}/></svg><span>{shape.label}</span></button>)}</div>}
     <div className="sme-editor-layout">
