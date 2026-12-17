@@ -434,3 +434,22 @@
 .sme-clear-confirm{border-color:rgba(242,143,157,.4)!important;color:#ffe8ec;background:linear-gradient(135deg,#8f3c50,#542433)}
 .sme-clear-actions button:focus-visible{outline:2px solid #a9eff8;outline-offset:3px}
 @media(max-width:520px){.sme-clear-dialog{padding:21px;border-radius:17px}.sme-clear-actions{display:grid;grid-template-columns:1fr 1fr}.sme-clear-actions button{padding:0 8px}}
+
+
+/* Workspace layout: give the map the full row; keep tool settings beneath it. */
+.sme-editor-layout{grid-template-columns:minmax(0,1fr)!important;grid-template-rows:auto auto;gap:14px}
+.sme-board-column{width:100%;min-width:0}
+.sme-board-viewport{width:100%;min-height:min(86vh,1100px)}
+.sme-board-transform{width:min(100%,min(86vh,1100px));max-width:100%}
+.sme-properties{width:100%;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));align-items:start}
+.sme-properties .sme-property-heading,.sme-properties .sme-property-spacer,.sme-properties .sme-shortcut-area,.sme-properties>p,.sme-properties>.sme-primary-action{grid-column:1/-1}
+@media(max-width:850px){
+ .sme-board-viewport{min-height:0;aspect-ratio:1/1}
+ .sme-board-transform{width:min(100%,72vh)}
+ .sme-properties{grid-template-columns:repeat(2,minmax(0,1fr))}
+}
+@media(max-width:520px){
+ .sme-board-viewport{aspect-ratio:1/1;min-height:0}
+ .sme-board-transform{width:100%}
+ .sme-properties{grid-template-columns:1fr}
+}
