@@ -388,3 +388,8 @@
 .sme-export-studio button:focus-visible{outline:2px solid #a9eff8;outline-offset:3px}
 @media(max-width:560px){.sme-export-backdrop{align-items:end;padding:8px}.sme-export-studio{max-height:88dvh;padding:17px;border-radius:18px 18px 13px 13px}.sme-export-modes{grid-template-columns:1fr;gap:7px}.sme-export-modes button{min-height:68px;display:grid;grid-template-columns:30px 1fr;grid-template-rows:auto auto;column-gap:9px;align-items:center;padding:10px 12px}.sme-export-modes svg{grid-row:1/3}.sme-export-modes small{grid-column:2}.sme-export-studio h2{font-size:21px}}
 @media(prefers-reduced-motion:reduce){.sme-export-modes button,.sme-export-progress-track i{animation:none;transition:none}}
+
+
+.sme-board-actions button svg,.sme-history-row button svg{display:inline-block;width:15px;height:15px;vertical-align:middle;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.sme-history-row button{display:inline-flex;align-items:center;justify-content:center;gap:6px}
+.sme-board-actions button{display:inline-grid;place-items:center}
