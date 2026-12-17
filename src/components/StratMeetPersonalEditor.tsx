@@ -139,7 +139,7 @@ export default function StratMeetPersonalEditor({map}:{map:StratMeetMap}) {
     event.preventDefault();event.currentTarget.setPointerCapture(event.pointerId);
     const point=localPoint(event);
     if(spacePan||event.button===1||event.button===2){gesture.current={pointer:event.pointerId,start:{x:event.clientX,y:event.clientY},last:{x:event.clientX,y:event.clientY},mode:"pan"};return;}
-    if(tool==="select"){
+    if(tool!=="eraser"){
       const routePoint=(event.target as HTMLElement).closest?.("[data-route-point-index]") as HTMLElement|null;
       if(routePoint&&selectedItem?.tool==="route"&&!selectedItem.locked){const pointIndex=Number(routePoint.dataset.routePointIndex);setHistory(old=>[...old.slice(-39),items]);setFuture([]);gesture.current={pointer:event.pointerId,start:point,last:point,mode:"point",itemId:selectedItem.id,origin:selectedItem,pointIndex};return;}
       const resizeHandle=(event.target as HTMLElement).closest?.("[data-resize-handle]") as HTMLElement|null;
