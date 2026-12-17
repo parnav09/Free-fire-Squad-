@@ -171,6 +171,7 @@ export default function StratMeetPersonalEditor({map}:{map:StratMeetMap}) {
       :item.tool==="shape"?<path d={shapePath(item.shape??"rectangle",a,b)} {...common} {...shapeFill}/> 
       :item.tool==="circle"||item.tool==="zone"?<circle cx={a.x} cy={a.y} r={Math.hypot(b.x-a.x,b.y-a.y)} {...common}/>
       :<path d={item.tool==="draw"?smoothStrokePath(item.points):`M${item.points.map(p=>`${p.x} ${p.y}`).join(" L")}`} {...common}/> }
+      {item.locked&&<g className="sme-map-lock" transform={`translate(${Math.min(960,a.x+18)} ${Math.max(24,a.y-28)})`} role="button" tabIndex={0} aria-label="Unlock object" onPointerDown={e=>e.stopPropagation()} onClick={e=>{e.stopPropagation();commit(items.map(entry=>entry.id===item.id?{...entry,locked:false}:entry));setSelected(item.id);}}><circle r="15" fill="#091522" stroke="#70d8ed" strokeWidth="2"/><path d="M-5 -2v-4a5 5 0 0 1 9-3M-7 -2h14v10H-7zM0 2v3" fill="none" stroke="#c9f7ff" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"/></g>}
     </g>;
   };
   const allItems=[...items,...(draft?[draft]:[])];
@@ -192,6 +193,7 @@ export default function StratMeetPersonalEditor({map}:{map:StratMeetMap}) {
                 <button type="button" aria-label={selectedItem.locked?"Unlock object":"Lock object"} data-tooltip={selectedItem.locked?"Unlock object":"Lock object"} onClick={()=>commit(items.map(item=>item.id===selectedItem.id?{...item,locked:!item.locked}:item))}><svg viewBox="0 0 24 24" aria-hidden="true"><path d={selectedItem.locked?"M7 10V7a5 5 0 0 1 9.6-2":"M7 10V7a5 5 0 0 1 10 0v3"} /><rect x="5" y="10" width="14" height="11" rx="2"/><path d="M12 14v3"/></svg></button>
                 <button type="button" aria-label="Duplicate object" data-tooltip="Duplicate object" onClick={()=>{const copy={...selectedItem,id:uid(),points:selectedItem.points.map(p=>({x:clamp(p.x+24),y:clamp(p.y+24)})),locked:false};commit([...items,copy]);setSelected(copy.id);setHovered(copy.id);}}><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="8" y="8" width="12" height="12" rx="2"/><path d="M16 8V5a1 1 0 0 0-1-1H5a1 1 0 0 0-1 1v10a1 1 0 0 0 1 1h3"/></svg></button>
                 <button type="button" className="is-danger" aria-label="Delete object" data-tooltip="Delete object" onClick={()=>{commit(items.filter(item=>item.id!==selectedItem.id));setSelected(null);setHovered(null);}}><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M9 7V4h6v3m3 0-1 13H7L6 7m3 4v5m6-5v5"/></svg></button>
+                <label className="sme-object-opacity" data-tooltip="Adjust selected object opacity"><span>Opacity</span><input aria-label="Selected object opacity" type="range" min="0" max="100" value={activeOpacity} onChange={e=>{const value=Number(e.target.value);setItems(old=>old.map(item=>item.id===selectedItem.id?{...item,opacity:value/100}:item));}}/></label>
               </div>}
               {!mapImageReady&&<span className="sme-board-black"/>}
             </div>
