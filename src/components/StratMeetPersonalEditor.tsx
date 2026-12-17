@@ -134,8 +134,7 @@ export default function StratMeetPersonalEditor({map}:{map:StratMeetMap}) {
       const p=localPoint(event);regionStart.current=p;setRegion({x:p.x,y:p.y,width:0,height:0});return;
     }
     if(event.pointerType==="touch"){activePointers.current.set(event.pointerId,{x:event.clientX,y:event.clientY});if(activePointers.current.size===2){const pair=[...activePointers.current.values()];pinch.current={distance:Math.hypot(pair[0].x-pair[1].x,pair[0].y-pair[1].y),zoom,center:{x:(pair[0].x+pair[1].x)/2,y:(pair[0].y+pair[1].y)/2},offset};gesture.current=null;setDraft(null);event.preventDefault();return;}}
-    if(event.pointerType==="mouse"&&event.button!==0&&event.button!==2)return;
-    if(event.button===2&&tool!=="select")return;
+    if(event.pointerType==="mouse"&&event.button!==0&&event.button!==1&&event.button!==2)return;
     event.preventDefault();event.currentTarget.setPointerCapture(event.pointerId);
     const point=localPoint(event);
     if(spacePan||event.button===1||event.button===2){gesture.current={pointer:event.pointerId,start:{x:event.clientX,y:event.clientY},last:{x:event.clientX,y:event.clientY},mode:"pan"};return;}
