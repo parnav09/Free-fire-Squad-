@@ -201,7 +201,10 @@ export default function StratMeetPersonalEditor({map}:{map:StratMeetMap}) {
       const filename=`squad-os-${map.id}-${exportMode}.png`,file=new File([blob],filename,{type:"image/png"});
       setExportStage("Saving image");
       let shared=false;
-      if(/Android|iPhone|iPad/i.test(navigator.userAgent)&&navigator.share&&navigator.canShare?.({files:[file]})){await navigator.share({files:[file],title:"Squad OS map export"});shared=true;}
+      if(/Android|iPhone|iPad/i.test(navigator.userAgent)&&navigator.share&&navigator.canShare?.({files:[file]})){
+        try{await navigator.share({files:[file],title:"Squad OS map export"});shared=true;}
+        catch(shareError){if(shareError instanceof Error&&shareError.name==="AbortError")throw shareError;}
+      }
       if(!shared){const url=URL.createObjectURL(blob),link=document.createElement("a");link.href=url;link.download=filename;link.style.display="none";document.body.appendChild(link);link.click();link.remove();window.setTimeout(()=>URL.revokeObjectURL(url),30000);}
       setItems([]);setDraft(null);setSelected(null);setHistory([]);setFuture([]);gesture.current=null;localStorage.removeItem(keyFor(map.id));setNotice("Export saved · board cleared");setExportOpen(false);setRegion(null);
     }catch(error){const msg=error instanceof Error?error.message:"Export failed";if(!msg.toLowerCase().includes("abort"))setNotice(msg==="Select a region on the map first"?msg:"Export failed. Your edits are unchanged.");}
