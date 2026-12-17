@@ -6,7 +6,7 @@ import "./StratMeetPersonalEditor.css";
 type Tool = "select" | "pan" | "marker" | "text" | "route" | "draw" | "shape" | "eraser";
 type ShapeKind = "rectangle" | "circle" | "triangle" | "diamond" | "arrow" | "hexagon" | "pentagon" | "star" | "zone";
 type Point = { x: number; y: number };
-type Item = { id: string; tool: Exclude<Tool,"select"|"pan"|"eraser"> | "rectangle" | "circle" | "zone"; points: Point[]; color: string; label?: string; size: number; phase?: number; shape?: ShapeKind };
+type Item = { id: string; tool: Exclude<Tool,"select"|"pan"|"eraser"> | "rectangle" | "circle" | "zone"; points: Point[]; color: string; label?: string; size: number; fillOpacity?: number; phase?: number; shape?: ShapeKind };
 const COLORS = ["#70d8ed","#8ce0ad","#f3ca79","#f28f9d","#b8a5ff","#f3f5fa","#ff8a3d","#ff5d73","#4d9dff","#43d6b5","#d5e45c","#ffffff"];
 const toolNames: Record<Tool | "rectangle" | "circle" | "zone",string> = {select:"Select",pan:"Pan",marker:"Marker",text:"Text",route:"Line",draw:"Pencil",shape:"Shapes",rectangle:"Rectangle",circle:"Circle",zone:"Zone ring",eraser:"Eraser"};
 const SHAPES: {id:ShapeKind;label:string}[]=[{id:"rectangle",label:"Rectangle"},{id:"circle",label:"Circle"},{id:"triangle",label:"Triangle"},{id:"diamond",label:"Diamond"},{id:"arrow",label:"Arrow"},{id:"hexagon",label:"Hexagon"},{id:"pentagon",label:"Pentagon"},{id:"star",label:"Star"},{id:"zone",label:"Zone ring"}];
@@ -40,6 +40,7 @@ export default function StratMeetPersonalEditor({map}:{map:StratMeetMap}) {
   const [selected,setSelected]=useState<string|null>(null);
   const [color,setColor]=useState(COLORS[0]);
   const [size,setSize]=useState(3);
+  const [fillOpacity,setFillOpacity]=useState(18);
   const [shapeKind,setShapeKind]=useState<ShapeKind>("rectangle");
   const [shapePickerOpen,setShapePickerOpen]=useState(false);
   const [zoom,setZoom]=useState(1);
@@ -112,7 +113,7 @@ export default function StratMeetPersonalEditor({map}:{map:StratMeetMap}) {
       return;
     }
     if(tool==="eraser"){const hit=[...items].reverse().find(item=>Math.hypot(point.x-item.points[0].x,point.y-item.points[0].y)<48);if(hit)commit(items.filter(item=>item.id!==hit.id));return;}
-    const item:Item={id:uid(),tool:tool==="shape"?"shape":tool as Item["tool"],points:[point],color,size,label:tool==="text"?"Label":undefined,phase:undefined,shape:tool==="shape"?shapeKind:undefined};
+    const item:Item={id:uid(),tool:tool==="shape"?"shape":tool as Item["tool"],points:[point],color,size,fillOpacity:fillOpacity/100,label:tool==="text"?"Label":undefined,phase:undefined,shape:tool==="shape"?shapeKind:undefined};
     setDraft(item);gesture.current={pointer:event.pointerId,start:point,last:point,mode:"draw"};
   };
   const onPointerMove=(event:ReactPointerEvent<HTMLDivElement>)=>{
@@ -135,7 +136,7 @@ export default function StratMeetPersonalEditor({map}:{map:StratMeetMap}) {
       if(item.tool==="marker"){ctx.beginPath();ctx.arc(a.x,a.y,12*scale,0,Math.PI*2);ctx.fill();}
       else if(item.tool==="text"){ctx.font=`bold ${22*scale}px sans-serif`;ctx.fillText(item.label??"Label",a.x,a.y);}
       else if(item.tool==="rectangle"){ctx.strokeRect(a.x,a.y,b.x-a.x,b.y-a.y);}
-      else if(item.tool==="shape"){const kind=item.shape??"rectangle";if(kind==="zone"){ctx.save();ctx.fillStyle="rgba(112,216,237,.13)";ctx.beginPath();ctx.rect(0,0,canvas.width,canvas.height);ctx.ellipse((a.x+b.x)/2,(a.y+b.y)/2,Math.abs(b.x-a.x)/2,Math.abs(b.y-a.y)/2,0,0,Math.PI*2,true);ctx.fill("evenodd");ctx.restore();}const p=new Path2D(shapePath(kind,a,b));ctx.stroke(p);}
+      else if(item.tool==="shape"){const p=new Path2D(shapePath(item.shape??"rectangle",a,b));const opacity=Math.max(0,Math.min(1,item.fillOpacity??0.18));if(opacity>0){ctx.save();ctx.globalAlpha=opacity;ctx.fill(p);ctx.restore();}ctx.stroke(p);}
       else if(item.tool==="circle"||item.tool==="zone"){const radius=Math.hypot(b.x-a.x,b.y-a.y);ctx.beginPath();ctx.arc(a.x,a.y,radius,0,Math.PI*2);ctx.stroke();}
       else{ctx.beginPath();ctx.moveTo(a.x,a.y);if(item.tool==="draw"&&pts.length>2){for(let i=1;i<pts.length-1;i++){const mid={x:(pts[i].x+pts[i+1].x)/2,y:(pts[i].y+pts[i+1].y)/2};ctx.quadraticCurveTo(pts[i].x,pts[i].y,mid.x,mid.y);}ctx.lineTo(b.x,b.y);}else pts.slice(1).forEach(p=>ctx.lineTo(p.x,p.y));ctx.stroke();}
       ctx.restore();};
@@ -145,12 +146,12 @@ export default function StratMeetPersonalEditor({map}:{map:StratMeetMap}) {
       setItems([]);setDraft(null);setSelected(null);setHistory([]);setFuture([]);gesture.current=null;localStorage.removeItem(keyFor(map.id));setNotice("PNG exported · draft cleared");
     }catch{setNotice("Could not export this map. Try again after it finishes loading.");}
   };
-  const renderItem=(item:Item)=>{const a=item.points[0],b=item.points[item.points.length-1];const common={stroke:item.color,strokeWidth:item.size*2,fill:"none",strokeLinecap:"round" as const,strokeLinejoin:"round" as const,vectorEffect:"non-scaling-stroke" as const};
+  const renderItem=(item:Item)=>{const a=item.points[0],b=item.points[item.points.length-1];const common={stroke:item.color,strokeWidth:item.size*2,fill:"none",strokeLinecap:"round" as const,strokeLinejoin:"round" as const,vectorEffect:"non-scaling-stroke" as const};const shapeFill={fill:item.color,fillOpacity:Math.max(0,Math.min(1,item.fillOpacity??0.18))};
     return <g key={item.id} onClick={()=>{if(tool==="select")setSelected(item.id);}} className={selected===item.id?"sme-selected":""}>
       {item.tool==="marker"?<><circle cx={a.x} cy={a.y} r="18" fill={item.color}/><circle cx={a.x} cy={a.y} r="7" fill="#08111d"/></>
       :item.tool==="text"?<text x={a.x} y={a.y} fill={item.color} fontSize="30" fontWeight="800" paintOrder="stroke" stroke="#07101b" strokeWidth="5">{item.label}</text>
        :item.tool==="rectangle"?<rect x={Math.min(a.x,b.x)} y={Math.min(a.y,b.y)} width={Math.abs(b.x-a.x)} height={Math.abs(b.y-a.y)} {...common}/>
-      :item.tool==="shape"?<path d={shapePath(item.shape??"rectangle",a,b)} {...common}/>
+      :item.tool==="shape"?<path d={shapePath(item.shape??"rectangle",a,b)} {...common} {...shapeFill}/> 
       :item.tool==="circle"||item.tool==="zone"?<circle cx={a.x} cy={a.y} r={Math.hypot(b.x-a.x,b.y-a.y)} {...common}/>
       :<path d={item.tool==="draw"?smoothStrokePath(item.points):`M${item.points.map(p=>`${p.x} ${p.y}`).join(" L")}`} {...common}/> }
     </g>;
@@ -178,7 +179,8 @@ export default function StratMeetPersonalEditor({map}:{map:StratMeetMap}) {
       <aside className="sme-properties">
         <div className="sme-property-heading"><strong>Tool settings</strong><span>PERSONAL BOARD</span></div>
         <div className="sme-setting-group"><span className="sme-setting-label">Colour</span><div className="sme-color-picker"><div className="sme-colors">{COLORS.map(c=><button type="button" key={c} aria-label={"Use "+c} className={color.toLowerCase()===c?"is-picked":""} style={{background:c}} onClick={()=>setColor(c)}/>)}</div><label className="sme-custom-color"><input type="color" aria-label="Choose custom stroke colour" value={color} onChange={e=>setColor(e.target.value)}/><span><i style={{background:color}}/>Custom colour</span></label></div></div>
-        <div className="sme-setting-group"><span className="sme-setting-label">Stroke size</span><div className="sme-size-heading"><small>Fine detail</small><strong>{Number(size.toFixed(2))} px</strong><small>Bold marking</small></div><input className="sme-stroke-range" type="range" min="0.25" max="18" step="0.25" value={size} onChange={e=>setSize(Number(e.target.value))}/><span className="sme-stroke-preview" aria-hidden="true"><i style={{width:Math.max(2,Math.min(36,size*1.8)),height:Math.max(2,Math.min(36,size*1.8)),background:color}}/></span></div>
+        <div className="sme-setting-group"><span className="sme-setting-label">Fill opacity</span><div className="sme-size-heading"><small>Transparent</small><strong>{selectedItem?.fillOpacity!==undefined?Math.round(selectedItem.fillOpacity*100):fillOpacity}%</strong><small>Solid</small></div><input className="sme-stroke-range" type="range" min="0" max="100" step="1" value={selectedItem?.fillOpacity!==undefined?Math.round(selectedItem.fillOpacity*100):fillOpacity} onChange={e=>{const value=Number(e.target.value);setFillOpacity(value);if(selectedItem?.tool==="shape")setItems(old=>old.map(item=>item.id===selectedItem.id?{...item,fillOpacity:value/100}:item));}}/><span className="sme-fill-preview" aria-hidden="true"><i style={{background:color,opacity:fillOpacity/100}}/></span></div>
+        <div className="sme-setting-group"><span className="sme-setting-label">Outline thickness</span><div className="sme-size-heading"><small>Fine detail</small><strong>{Number(size.toFixed(2))} px</strong><small>Bold marking</small></div><input className="sme-stroke-range" type="range" min="0.25" max="18" step="0.25" value={size} onChange={e=>setSize(Number(e.target.value))}/><span className="sme-stroke-preview" aria-hidden="true"><i style={{width:Math.max(2,Math.min(36,size*1.8)),height:Math.max(2,Math.min(36,size*1.8)),background:color}}/></span></div>
         
         {selectedItem&&<div className="sme-selected-settings"><strong>Selected annotation</strong><span>{toolNames[selectedItem.tool]}</span><button type="button" onClick={()=>{commit(items.filter(item=>item.id!==selectedItem.id));setSelected(null);}}>Delete selected</button></div>}
         <div className="sme-property-spacer"/>
