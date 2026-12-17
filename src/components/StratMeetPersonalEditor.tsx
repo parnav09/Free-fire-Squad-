@@ -40,9 +40,16 @@ export default function StratMeetPersonalEditor({map}:{map:StratMeetMap}) {
   },[map.id]);
   useEffect(()=>{
     if(loadedMapId!==map.id)return;
-    try { localStorage.setItem(keyFor(map.id),JSON.stringify(items));setNotice("Saved on this device"); }
-    catch { setNotice("Device storage is full. Export your board to keep a copy."); }
-  },[items,map.id,loadedMapId]);
+    // Persist in-progress strokes as recoverable annotations too. A reload turns
+    // the last in-progress shape into a normal editable item.
+    const snapshot=draft?[...items,draft]:items;
+    if(!snapshot.length){localStorage.removeItem(keyFor(map.id));return;}
+    const save=window.setTimeout(()=>{
+      try { localStorage.setItem(keyFor(map.id),JSON.stringify(snapshot));setNotice("Draft saved on this device"); }
+      catch { setNotice("Device storage is full. Export your board to keep a copy."); }
+    },180);
+    return()=>window.clearTimeout(save);
+  },[items,draft,map.id,loadedMapId]);
 
   const commit = useCallback((next:Item[])=>{setHistory(old=>[...old.slice(-39),items]);setFuture([]);setItems(next);},[items]);
   const undo=()=>{if(!history.length)return;setFuture(old=>[items,...old]);setItems(history[history.length-1]);setHistory(old=>old.slice(0,-1));setSelected(null);};
@@ -96,7 +103,7 @@ export default function StratMeetPersonalEditor({map}:{map:StratMeetMap}) {
     if(active.mode==="draw"&&draft){let next={...draft};if(next.tool==="marker"||next.tool==="text")next.points=[active.start];if(next.tool==="text"){const label=window.prompt("Enter a short map label","Label");if(label===null){setDraft(null);gesture.current=null;return;}next.label=label.trim().slice(0,40)||"Label";}if(next.tool==="draw"&&next.points.length<2)next.points=[active.start,{x:active.start.x+1,y:active.start.y+1}];commit([...items,next]);}
     setDraft(null);gesture.current=null;
   };
-  const clear=()=>{if(!items.length)return;if(window.confirm("Clear every annotation on this map?")){commit([]);setSelected(null);}};
+  const clear=()=>{if(!items.length&&!draft)return;if(window.confirm("Clear every annotation and remove this map's saved draft?")){setItems([]);setDraft(null);setSelected(null);setHistory([]);setFuture([]);gesture.current=null;localStorage.removeItem(keyFor(map.id));setNotice("Board cleared · draft removed");}};
   const exportPng=async()=>{
     const image=new Image();image.src=map.src;image.crossOrigin="anonymous";
     try{await image.decode();const canvas=document.createElement("canvas");canvas.width=Math.max(2048,image.naturalWidth);canvas.height=Math.max(2048,image.naturalHeight);const ctx=canvas.getContext("2d");if(!ctx)throw new Error("Canvas unavailable");ctx.drawImage(image,0,0,canvas.width,canvas.height);const scale=canvas.width/1000;
@@ -107,7 +114,10 @@ export default function StratMeetPersonalEditor({map}:{map:StratMeetMap}) {
       else if(item.tool==="circle"||item.tool==="zone"){const radius=Math.hypot(b.x-a.x,b.y-a.y);if(item.tool==="zone"){ctx.fillStyle="rgba(112,216,237,.13)";ctx.beginPath();ctx.rect(0,0,canvas.width,canvas.height);ctx.arc(a.x,a.y,radius,0,Math.PI*2,true);ctx.fill("evenodd");}ctx.beginPath();ctx.arc(a.x,a.y,radius,0,Math.PI*2);ctx.stroke();if(item.tool==="zone"){ctx.fillStyle=item.color;ctx.font=`bold ${18*scale}px sans-serif`;ctx.fillText(`Z${item.phase??1}`,a.x+radius*.72,a.y-radius*.72);}}
       else{ctx.beginPath();ctx.moveTo(a.x,a.y);pts.slice(1).forEach(p=>ctx.lineTo(p.x,p.y));ctx.stroke();}
       ctx.restore();};
-      [...items,...(draft?[draft]:[])].forEach(drawItem);const blob=await new Promise<Blob>((resolve,reject)=>canvas.toBlob(b=>b?resolve(b):reject(new Error("PNG export failed")),"image/png"));const url=URL.createObjectURL(blob);const a=document.createElement("a");a.href=url;a.download=`squad-os-${map.id}-board.png`;a.click();URL.revokeObjectURL(url);setNotice("PNG exported");
+      [...items,...(draft?[draft]:[])].forEach(drawItem);const blob=await new Promise<Blob>((resolve,reject)=>canvas.toBlob(b=>b?resolve(b):reject(new Error("PNG export failed")),"image/png"));const url=URL.createObjectURL(blob);const a=document.createElement("a");a.href=url;a.download=`squad-os-${map.id}-board.png`;a.click();URL.revokeObjectURL(url);
+      // Export is the user's explicit "finish" action: remove the working draft
+      // and clear the board only after the PNG has been generated successfully.
+      setItems([]);setDraft(null);setSelected(null);setHistory([]);setFuture([]);gesture.current=null;localStorage.removeItem(keyFor(map.id));setNotice("PNG exported · draft cleared");
     }catch{setNotice("Could not export this map. Try again after it finishes loading.");}
   };
   const renderItem=(item:Item)=>{const a=item.points[0],b=item.points[item.points.length-1];const common={stroke:item.color,strokeWidth:item.size*2,fill:"none",strokeLinecap:"round" as const,strokeLinejoin:"round" as const,vectorEffect:"non-scaling-stroke" as const};
