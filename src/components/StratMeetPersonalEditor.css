@@ -467,3 +467,20 @@
 .sme-object-actions button.is-active{border-color:rgba(112,216,237,.65);color:#dffaff;background:rgba(112,216,237,.15)}
 .sme-selected-opacity-setting{padding:12px;border:1px solid rgba(112,216,237,.2);border-radius:11px;background:linear-gradient(145deg,rgba(112,216,237,.065),rgba(255,255,255,.018))}
 @media(max-width:850px){.sme-color-well{min-height:62px}.sme-selected-opacity-setting{grid-column:1/-1}}
+
+
+/* Export resolution selector: compact, tactile and responsive across desktop/tablet/mobile. */
+.sme-export-resolution{display:grid;gap:10px;margin:16px 0;padding:13px;border:1px solid rgba(145,170,205,.18);border-radius:13px;background:linear-gradient(145deg,rgba(17,29,46,.78),rgba(8,14,24,.9));}
+.sme-export-resolution-heading{display:flex;align-items:center;justify-content:space-between;gap:10px}
+.sme-export-resolution-heading strong{color:#e8f4ff;font-size:12px;font-weight:850}
+.sme-export-resolution-heading span{color:#82a1b9;font-size:9px;font-weight:750;letter-spacing:.03em}
+.sme-export-resolution-options{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:7px}
+.sme-export-resolution-options button{display:grid;align-content:center;gap:5px;min-width:0;min-height:58px;padding:8px 6px;border:1px solid rgba(145,170,205,.2);border-radius:10px;color:#b9c9dd;background:rgba(255,255,255,.025);text-align:center;cursor:pointer;transition:border-color 160ms ease,background 160ms ease,transform 160ms ease,box-shadow 160ms ease}
+.sme-export-resolution-options button strong{font-size:11px;font-weight:900;letter-spacing:.015em}
+.sme-export-resolution-options button small{color:#8498b2;font-size:8px;line-height:1.25}
+.sme-export-resolution-options button:hover{transform:translateY(-1px);border-color:rgba(112,216,237,.42);background:rgba(112,216,237,.06)}
+.sme-export-resolution-options button.is-active{border-color:rgba(112,216,237,.7);color:#e7fbff;background:linear-gradient(145deg,rgba(112,216,237,.16),rgba(112,216,237,.055));box-shadow:inset 0 1px 0 rgba(255,255,255,.07),0 0 0 1px rgba(112,216,237,.08)}
+.sme-export-resolution-options button:focus-visible{outline:2px solid #a9eff8;outline-offset:3px}
+.sme-export-resolution>p{margin:0;color:#8498b2;font-size:9px;line-height:1.55}
+@media(max-width:520px){.sme-export-resolution{padding:11px}.sme-export-resolution-options{grid-template-columns:repeat(2,minmax(0,1fr))}.sme-export-resolution-options button{min-height:54px}.sme-export-resolution-heading{align-items:flex-start;flex-direction:column;gap:4px}}
+@media(prefers-reduced-motion:reduce){.sme-export-resolution-options button{transition:none}}
