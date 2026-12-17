@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import type { PointerEvent as ReactPointerEvent } from "react";
+import type { PointerEvent as ReactPointerEvent, WheelEvent as ReactWheelEvent } from "react";
 import type { StratMeetMap } from "../data/stratMeetMaps";
 import "./StratMeetPersonalEditor.css";
 
@@ -63,7 +63,7 @@ export default function StratMeetPersonalEditor({map}:{map:StratMeetMap}) {
     window.addEventListener("keydown",onKeyDown);window.addEventListener("keyup",onKeyUp);
     return()=>{window.removeEventListener("keydown",onKeyDown);window.removeEventListener("keyup",onKeyUp);};
   },[selected,items,history,future]);
-  const onBoardWheel=(event:React.WheelEvent<HTMLDivElement>)=>{
+  const onBoardWheel=(event:ReactWheelEvent<HTMLDivElement>)=>{
     if(!event.ctrlKey&&!event.metaKey)return;
     event.preventDefault();const factor=Math.exp(-event.deltaY*.002);
     setZoom(z=>Math.max(.6,Math.min(3,Math.round(z*factor*100)/100)));
