@@ -295,7 +295,7 @@
 .sme-shortcut-toggle:hover{border-color:rgba(112,216,237,.38);color:#eafaff;background:rgba(112,216,237,.07)}
 .sme-shortcut-panel{display:grid;grid-template-columns:1fr;gap:2px;padding:9px;border:1px solid rgba(145,170,205,.18);border-radius:10px;background:linear-gradient(155deg,rgba(14,23,37,.98),rgba(7,12,21,.99));box-shadow:0 12px 28px rgba(0,0,0,.22)}
 .sme-shortcut-panel>div{display:flex;align-items:center;justify-content:space-between;gap:10px;min-height:29px;color:#aebfd5;font-size:9px}
-.sme-shortcut-panel kbd{display:inline-flex;align-items:center;justify-content:center;min-width:26px;min-height:22px;padding:2px 7px;border:1px solid rgba(145,170,205,.25);border-bottom-width:2px;border-radius:6px;color:#d9f5fb;background:linear-gradient(180deg,rgba(38,55,76,.9),rgba(15,25,40,.98));font:750 9px/1.2 inherit;white-space:nowrap;box-shadow:0 2px 5px rgba(0,0,0,.2)}
+.sme-shortcut-panel kbd{display:inline-flex;align-items:center;justify-content:center;min-width:26px;min-height:22px;padding:2px 7px;border:1px solid rgba(145,170,205,.25);border-bottom-width:2px;border-radius:6px;color:#d9f5fb;background:linear-gradient(180deg,rgba(38,55,76,.9),rgba(15,25,40,.98));font-family:inherit;font-size:9px;font-weight:750;line-height:1.2;white-space:nowrap;box-shadow:0 2px 5px rgba(0,0,0,.2)}
 .sme-properties .sme-shortcut-area{grid-column:1/-1}
 @media(max-width:850px){.sme-object-actions{display:none}.sme-properties .sme-shortcut-panel{grid-template-columns:1fr 1fr;column-gap:12px}}
 @media(prefers-reduced-motion:reduce){.sme-object-actions button,.sme-shortcut-toggle{transition:none}}
