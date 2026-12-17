@@ -70,7 +70,6 @@ export default function StratMeetPersonalEditor({map}:{map:StratMeetMap}) {
   const onPointerUp=(event:ReactPointerEvent<HTMLDivElement>)=>{
     const active=gesture.current;if(!active||active.pointer!==event.pointerId)return;
     if(active.mode==="draw"&&draft){let next={...draft};if(next.tool==="marker"||next.tool==="text")next.points=[active.start];if(next.tool==="text"){const label=window.prompt("Enter a short map label","Label");if(label===null){setDraft(null);gesture.current=null;return;}next.label=label.trim().slice(0,40)||"Label";}if(next.tool==="draw"&&next.points.length<2)next.points=[active.start,{x:active.start.x+1,y:active.start.y+1}];commit([...items,next]);}
-    if(active.mode==="move"&&active.origin){setHistory(old=>[...old.slice(-39),items]);setFuture([]);}
     setDraft(null);gesture.current=null;
   };
   const clear=()=>{if(!items.length)return;if(window.confirm("Clear every annotation on this map?")){commit([]);setSelected(null);}};
