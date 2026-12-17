@@ -154,7 +154,7 @@
 @media (hover:hover) and (pointer:fine){
   .sme-editor :is(.sme-toolbar button,.sme-board-actions button,.sme-history-row button){position:relative}
   .sme-editor :is(.sme-toolbar button,.sme-board-actions button,.sme-history-row button)::after{
-    content:attr(data-tooltip) "\\A" attr(data-shortcut);
+    content:attr(data-tooltip) "\A" attr(data-shortcut);
     white-space:pre;
     position:absolute;
     z-index:40;
