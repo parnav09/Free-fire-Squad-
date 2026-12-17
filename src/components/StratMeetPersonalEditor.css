@@ -393,3 +393,30 @@
 .sme-board-actions button svg,.sme-history-row button svg{display:inline-block;width:15px;height:15px;vertical-align:middle;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
 .sme-history-row button{display:inline-flex;align-items:center;justify-content:center;gap:6px}
 .sme-board-actions button{display:inline-grid;place-items:center}
+
+
+/* Touch-first map editor: fixed-size controls, reachable sliders and visible resize handles. */
+.sme-object-actions{transform:translate(-8%,-115%) scale(var(--sme-control-scale,1));transform-origin:top left;z-index:30;max-width:min(360px,calc(100% - 12px));}
+.sme-object-actions button svg{position:static!important;inset:auto!important;width:17px!important;height:17px!important;max-width:17px!important;max-height:17px!important;overflow:visible!important;pointer-events:none}
+.sme-object-actions button{flex:0 0 38px;touch-action:manipulation}
+.sme-object-opacity{flex:1 1 120px;min-width:110px;touch-action:pan-x}
+.sme-object-opacity input{height:30px;min-width:84px;touch-action:pan-x;cursor:ew-resize}
+.sme-transform-handles{pointer-events:all}
+.sme-transform-handles rect{pointer-events:all;cursor:nwse-resize;touch-action:none}
+.sme-board svg .sme-transform-handles{overflow:visible;pointer-events:all}
+.sme-board svg .sme-transform-handles>rect:first-child{pointer-events:none}
+.sme-board svg .sme-transform-handles g{pointer-events:all;cursor:nwse-resize}
+.sme-board svg .sme-transform-handles g rect{pointer-events:all}
+.sme-export-backdrop{z-index:1100}
+.sme-export-studio{overscroll-behavior:contain}
+@media(max-width:850px){
+ .sme-object-actions{position:absolute;display:flex;flex-wrap:wrap;align-items:center;gap:5px;max-width:calc(100% - 8px);padding:6px;transform:translate(-5%,-112%) scale(var(--sme-control-scale,1));transform-origin:top left;touch-action:pan-y}
+ .sme-object-actions button{width:42px;height:42px;min-width:42px;min-height:42px;flex-basis:42px}
+ .sme-object-opacity{display:flex;flex:1 1 100%;min-height:38px;padding:2px 6px}
+ .sme-object-opacity input{width:auto;flex:1 1 auto;min-width:120px;height:34px}
+ .sme-board-viewport{touch-action:none}
+ .sme-board{touch-action:none}
+ .sme-transform-handles g rect{width:34px;height:34px}
+ .sme-properties input[type=range]{min-height:32px;touch-action:pan-x}
+ .sme-export-backdrop{padding:8px}
+}
