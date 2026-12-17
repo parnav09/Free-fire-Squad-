@@ -149,11 +149,11 @@ export default function StratMeetPersonalEditor({map}:{map:StratMeetMap}) {
   const allItems=[...items,...(draft?[draft]:[])];
   return <section className="sme-editor" aria-label={map.name+" personal map editor"}>
     <div className="sme-toolbar" role="toolbar" aria-label="Map editing tools">
-      {(["select","pan","marker","text","route","draw","rectangle","circle","zone","eraser"] as Tool[]).map(t=><button type="button" key={t} className={tool===t?"is-active":""} aria-pressed={tool===t} onClick={()=>setTool(t)} title={toolNames[t]}><PersonalToolGlyph tool={t}/><small>{toolNames[t]}</small></button>)}
+      {(["select","pan","marker","text","route","draw","rectangle","circle","zone","eraser"] as Tool[]).map(t=>{const shortcuts:Partial<Record<Tool,string>>={select:"V",pan:"Space + drag",marker:"M",text:"T",route:"L",draw:"D",rectangle:"R",circle:"C",zone:"Z",eraser:"E"};return <button type="button" key={t} className={tool===t?"is-active":""} aria-pressed={tool===t} onClick={()=>setTool(t)} data-tooltip={toolNames[t]} data-shortcut={shortcuts[t]??""} aria-label={toolNames[t]+(shortcuts[t]?", shortcut "+shortcuts[t]:"")}><PersonalToolGlyph tool={t}/><small>{toolNames[t]}</small></button>})}
     </div>
     <div className="sme-editor-layout">
       <div className="sme-board-column">
-        <div className="sme-board-actions"><span className="sme-tool-hint">{tool==="pan"?"Drag to move the map":tool==="select"?"Select and move an annotation":`Tap or drag to use ${toolNames[tool]}`}</span><div><button type="button" onClick={()=>setZoom(z=>Math.max(.6,Math.round((z-.2)*10)/10))} aria-label="Zoom out">−</button><strong>{Math.round(zoom*100)}%</strong><button type="button" onClick={()=>setZoom(z=>Math.min(3,Math.round((z+.2)*10)/10))} aria-label="Zoom in">+</button><button type="button" onClick={()=>{setZoom(1);setOffset({x:0,y:0});}}>Fit</button></div></div>
+        <div className="sme-board-actions"><span className="sme-tool-hint">{tool==="pan"?"Drag to move the map":tool==="select"?"Select and move an annotation":`Tap or drag to use ${toolNames[tool]}`}</span><div><button type="button" onClick={()=>setZoom(z=>Math.max(.6,Math.round((z-.2)*10)/10))} aria-label="Zoom out" data-tooltip="Zoom out" data-shortcut="Ctrl / ⌘ + Scroll">−</button><strong>{Math.round(zoom*100)}%</strong><button type="button" onClick={()=>setZoom(z=>Math.min(3,Math.round((z+.2)*10)/10))} aria-label="Zoom in" data-tooltip="Zoom in" data-shortcut="Ctrl / ⌘ + Scroll">+</button><button type="button" onClick={()=>{setZoom(1);setOffset({x:0,y:0});}} data-tooltip="Fit map to view" data-shortcut="0">Fit</button></div></div>
         <div className="sme-board-viewport">
           <div className="sme-board-transform" style={{transform:`translate(${offset.x}px,${offset.y}px) scale(${zoom})`}}>
             <div ref={boardRef} className={`sme-board ${tool==="pan"||spacePan?"is-pan":""} ${tool==="select"?"is-select":""}`} onWheel={onBoardWheel} onPointerDown={onPointerDown} onPointerMove={onPointerMove} onPointerUp={onPointerUp} onPointerCancel={e=>{pointers.current.delete(e.pointerId);pinch.current=null;gesture.current=null;setDraft(null);}} onContextMenu={e=>e.preventDefault()}>
@@ -163,7 +163,7 @@ export default function StratMeetPersonalEditor({map}:{map:StratMeetMap}) {
             </div>
           </div>
         </div>
-        <div className="sme-history-row"><button type="button" onClick={undo} disabled={!history.length}>↶ Undo</button><button type="button" onClick={redo} disabled={!future.length}>↷ Redo</button><button type="button" onClick={clear} disabled={!items.length}>Clear board</button><span>{items.length} edits · {notice}</span></div>
+        <div className="sme-history-row"><button type="button" onClick={undo} disabled={!history.length} data-tooltip="Undo last edit" data-shortcut="Ctrl / ⌘ + Z">↶ Undo</button><button type="button" onClick={redo} disabled={!future.length} data-tooltip="Redo last edit" data-shortcut="Ctrl / ⌘ + Shift + Z">↷ Redo</button><button type="button" onClick={clear} disabled={!items.length} data-tooltip="Clear all annotations" data-shortcut="—">Clear board</button><span>{items.length} edits · {notice}</span></div>
       </div>
       <aside className="sme-properties">
         <div className="sme-property-heading"><strong>Tool settings</strong><span>PERSONAL BOARD</span></div>
