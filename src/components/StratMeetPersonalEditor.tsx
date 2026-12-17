@@ -247,7 +247,7 @@ export default function StratMeetPersonalEditor({map}:{map:StratMeetMap}) {
       const sx=w/crop.width,sy=h/crop.height,unit=Math.min(sx,sy);
       [...items,...(draft?[draft]:[])].forEach(item=>{
         if(!item.points.length)return;ctx.save();const a0=item.points[0];
-        if(exportMode==="view"){ctx.translate((a0.x-crop.x)*sx,(a0.y-crop.y)*sy);ctx.scale(1/zoom,1/zoom);ctx.translate(-(a0.x-crop.x)*sx,-(a0.y-crop.y)*sy);}
+        if(exportMode==="view"&&item.locked){ctx.translate((a0.x-crop.x)*sx,(a0.y-crop.y)*sy);ctx.scale(1/zoom,1/zoom);ctx.translate(-(a0.x-crop.x)*sx,-(a0.y-crop.y)*sy);}
         ctx.globalAlpha=Math.max(0,Math.min(1,item.opacity??1));ctx.strokeStyle=item.color;ctx.fillStyle=item.color;ctx.lineWidth=item.size*2*unit;ctx.lineCap="round";ctx.lineJoin="round";
         const pts=item.points.map(p=>({x:(p.x-crop.x)*sx,y:(p.y-crop.y)*sy})),a=pts[0],b=pts[pts.length-1];
         if(item.tool==="marker"){ctx.beginPath();ctx.arc(a.x,a.y,18*unit,0,Math.PI*2);ctx.fill();ctx.beginPath();ctx.arc(a.x,a.y,7*unit,0,Math.PI*2);ctx.fillStyle="#08111d";ctx.fill();}
@@ -273,7 +273,7 @@ export default function StratMeetPersonalEditor({map}:{map:StratMeetMap}) {
     finally{setExportBusy(false);setExportStage("");}
   };
   const renderItem=(item:Item)=>{const a=item.points[0],b=item.points[item.points.length-1];const common={stroke:item.color,strokeWidth:item.size*2,fill:"none",strokeLinecap:"round" as const,strokeLinejoin:"round" as const,vectorEffect:"non-scaling-stroke" as const};const shapeFill={fill:item.color,fillOpacity:Math.max(0,Math.min(1,item.fillOpacity??0.18))};
-    return <g key={item.id} transform={`translate(${a.x} ${a.y}) scale(${(item.scale??1)/zoom}) translate(${-a.x} ${-a.y})`} opacity={Math.max(0,Math.min(1,item.opacity??1))} onMouseEnter={()=>setHovered(item.id)} onClick={()=>{if(tool==="select")setSelected(item.id);}} className={selected===item.id?"sme-selected":""}>
+    return <g key={item.id} transform={`translate(${a.x} ${a.y}) scale(${(item.scale??1)*(item.locked?1/zoom:1)}) translate(${-a.x} ${-a.y})`} opacity={Math.max(0,Math.min(1,item.opacity??1))} onMouseEnter={()=>setHovered(item.id)} onClick={()=>{if(tool==="select")setSelected(item.id);}} className={selected===item.id?"sme-selected":""}>
       {item.tool==="marker"?<><circle cx={a.x} cy={a.y} r="18" fill={item.color}/><circle cx={a.x} cy={a.y} r="7" fill="#08111d"/></>
       :item.tool==="text"?<text x={a.x} y={a.y} fill={item.color} fontSize="30" fontWeight="800" paintOrder="stroke" stroke="#07101b" strokeWidth="5">{item.label}</text>
        :item.tool==="rectangle"?<rect x={Math.min(a.x,b.x)} y={Math.min(a.y,b.y)} width={Math.abs(b.x-a.x)} height={Math.abs(b.y-a.y)} {...common}/>
