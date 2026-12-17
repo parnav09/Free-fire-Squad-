@@ -23,7 +23,7 @@ export default function StratMeetPersonalEditor({map}:{map:StratMeetMap}) {
   const [offset,setOffset]=useState<Point>({x:0,y:0});
   const [draft,setDraft]=useState<Item|null>(null);
   const [notice,setNotice]=useState("Changes are saved only on this device.");
-  const [loaded,setLoaded]=useState(false);
+  const [loadedMapId,setLoadedMapId]=useState<string|null>(null);
   const [history,setHistory]=useState<Item[][]>([]);
   const [future,setFuture]=useState<Item[][]>([]);
   const boardRef=useRef<HTMLDivElement>(null);
@@ -31,28 +31,28 @@ export default function StratMeetPersonalEditor({map}:{map:StratMeetMap}) {
   const selectedItem=useMemo(()=>items.find(item=>item.id===selected)??null,[items,selected]);
 
   useEffect(()=>{
-    setLoaded(false);setItems([]);setSelected(null);setHistory([]);setFuture([]);setZoom(1);setOffset({x:0,y:0});
+    setLoadedMapId(null);setItems([]);setSelected(null);setHistory([]);setFuture([]);setZoom(1);setOffset({x:0,y:0});
     try { const raw=localStorage.getItem(keyFor(map.id)); if(raw){const parsed=JSON.parse(raw);if(Array.isArray(parsed))setItems(parsed.filter((x)=>x&&typeof x.id==="string"&&Array.isArray(x.points)));} } catch { setNotice("Saved board could not be read. You can start a fresh board."); }
-    setLoaded(true);
+    setLoadedMapId(map.id);
   },[map.id]);
   useEffect(()=>{
-    if(!loaded)return;
+    if(loadedMapId!==map.id)return;
     try { localStorage.setItem(keyFor(map.id),JSON.stringify(items));setNotice("Saved on this device"); }
     catch { setNotice("Device storage is full. Export your board to keep a copy."); }
-  },[items,map.id,loaded]);
+  },[items,map.id,loadedMapId]);
 
   const commit = useCallback((next:Item[])=>{setHistory(old=>[...old.slice(-39),items]);setFuture([]);setItems(next);},[items]);
   const undo=()=>{if(!history.length)return;setFuture(old=>[items,...old]);setItems(history[history.length-1]);setHistory(old=>old.slice(0,-1));setSelected(null);};
   const redo=()=>{if(!future.length)return;setHistory(old=>[...old,items]);setItems(future[0]);setFuture(old=>old.slice(1));setSelected(null);};
   const localPoint=(event:ReactPointerEvent<HTMLDivElement>):Point=>{const rect=boardRef.current!.getBoundingClientRect();return{x:clamp((event.clientX-rect.left)/rect.width*1000),y:clamp((event.clientY-rect.top)/rect.height*1000)};};
   const onPointerDown=(event:ReactPointerEvent<HTMLDivElement>)=>{
-    if(!loaded)return;
+    if(loadedMapId!==map.id)return;
     event.preventDefault();event.currentTarget.setPointerCapture(event.pointerId);
     const point=localPoint(event);
     if(tool==="pan"){gesture.current={pointer:event.pointerId,start:{x:event.clientX,y:event.clientY},last:{x:event.clientX,y:event.clientY},mode:"pan"};return;}
     if(tool==="select"){
       const hit=[...items].reverse().find(item=>{const p=item.points[0];return Math.hypot(point.x-p.x,point.y-p.y)<(item.tool==="text"?75:38);});
-      if(hit){setSelected(hit.id);gesture.current={pointer:event.pointerId,start:point,last:point,mode:"move",itemId:hit.id,origin:hit};}
+      if(hit){setSelected(hit.id);setHistory(old=>[...old.slice(-39),items]);setFuture([]);gesture.current={pointer:event.pointerId,start:point,last:point,mode:"move",itemId:hit.id,origin:hit};}
       else setSelected(null);
       return;
     }
@@ -109,7 +109,7 @@ export default function StratMeetPersonalEditor({map}:{map:StratMeetMap}) {
             <div ref={boardRef} className={`sme-board ${tool==="pan"?"is-pan":""} ${tool==="select"?"is-select":""}`} onPointerDown={onPointerDown} onPointerMove={onPointerMove} onPointerUp={onPointerUp} onPointerCancel={()=>{gesture.current=null;setDraft(null);}} onContextMenu={e=>e.preventDefault()}>
               <img src={map.src} alt={map.name+" map"} draggable={false} onLoad={()=>setNotice("Map ready · edits stay on this device")}/>
               <svg viewBox="0 0 1000 1000" preserveAspectRatio="none" aria-label="Map annotations">{allItems.map(renderItem)}</svg>
-              {!loaded&&<span className="sme-board-black"/>}
+              {loadedMapId!==map.id&&<span className="sme-board-black"/>}
             </div>
           </div>
         </div>
