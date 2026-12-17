@@ -270,3 +270,9 @@
  .sme-shape-picker button svg{width:24px;height:24px}
 }
 @media(max-width:360px){.sme-shape-picker{grid-template-columns:repeat(3,minmax(0,1fr))}.sme-shape-picker button span{font-size:8px}}
+
+
+/* Independent translucent shape fill preview. */
+.sme-fill-preview{display:flex;align-items:center;justify-content:center;min-height:44px;border:1px solid rgba(145,170,205,.15);border-radius:9px;background-color:#101a2a;background-image:linear-gradient(45deg,rgba(160,180,205,.12) 25%,transparent 25%),linear-gradient(-45deg,rgba(160,180,205,.12) 25%,transparent 25%),linear-gradient(45deg,transparent 75%,rgba(160,180,205,.12) 75%),linear-gradient(-45deg,transparent 75%,rgba(160,180,205,.12) 75%);background-size:12px 12px;background-position:0 0,0 6px,6px -6px,-6px 0;}
+.sme-fill-preview i{display:block;width:58px;height:24px;border:1px solid rgba(255,255,255,.65);border-radius:5px;box-shadow:0 2px 8px rgba(0,0,0,.25)}
+@media(max-width:850px){.sme-fill-preview{min-height:40px}}
