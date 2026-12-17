@@ -77,7 +77,9 @@ export default function StratMeetPersonalEditor({map}:{map:StratMeetMap}) {
   const commit = useCallback((next:Item[])=>{setHistory(old=>[...old.slice(-39),items]);setFuture([]);setItems(next);},[items]);
   const undo=()=>{if(!history.length)return;setFuture(old=>[items,...old]);setItems(history[history.length-1]);setHistory(old=>old.slice(0,-1));setSelected(null);};
   const redo=()=>{if(!future.length)return;setHistory(old=>[...old,items]);setItems(future[0]);setFuture(old=>old.slice(1));setSelected(null);};
+  const editorRef=useRef<HTMLElement>(null);
   useEffect(()=>{
+    const root=editorRef.current;if(!root)return;
     const onKeyDown=(event:KeyboardEvent)=>{
       const target=event.target as HTMLElement|null;
       if(target?.closest("input,textarea,select,[contenteditable=true]"))return;
@@ -85,13 +87,14 @@ export default function StratMeetPersonalEditor({map}:{map:StratMeetMap}) {
       if((event.metaKey||event.ctrlKey)&&event.key.toLowerCase()==="z"){event.preventDefault();if(event.shiftKey)redo();else undo();}
       if((event.metaKey||event.ctrlKey)&&event.key.toLowerCase()==="y"){event.preventDefault();redo();}
       if((event.key==="Delete"||event.key==="Backspace")&&selected){event.preventDefault();commit(items.filter(item=>item.id!==selected));setSelected(null);}
-      if(event.key==="Escape"){setSelected(null);setDraft(null);gesture.current=null;}
+      if(event.key==="Escape"){setSelected(null);setDraft(null);gesture.current=null;setShapePickerOpen(false);}
       if(!event.metaKey&&!event.ctrlKey&&!event.altKey){const hotkeys:Record<string,Tool>={v:"select",m:"marker",t:"text",l:"route",d:"draw",s:"shape",e:"eraser"};const nextTool=hotkeys[event.key.toLowerCase()];if(nextTool){setTool(nextTool);setSelected(null);setShapePickerOpen(nextTool==="shape");}if(event.key==="0"){setZoom(1);setOffset({x:0,y:0});}}
       if(event.key==="+"||event.key==="=")setZoom(z=>Math.min(5,Math.round((z+.2)*10)/10));
       if(event.key==="-")setZoom(z=>Math.max(.25,Math.round((z-.2)*10)/10));
     };
     const onKeyUp=(event:KeyboardEvent)=>{if(event.code==="Space")setSpacePan(false);};
-    return;
+    root.addEventListener("keydown",onKeyDown);root.addEventListener("keyup",onKeyUp);
+    return()=>{root.removeEventListener("keydown",onKeyDown);root.removeEventListener("keyup",onKeyUp);};
   },[selected,items,history,future]);
   const onBoardWheel=(event:ReactWheelEvent<HTMLDivElement>)=>{
     if(!event.ctrlKey&&!event.metaKey)return;
@@ -135,7 +138,7 @@ export default function StratMeetPersonalEditor({map}:{map:StratMeetMap}) {
       if(item.tool==="marker"){ctx.beginPath();ctx.arc(a.x,a.y,12*scale,0,Math.PI*2);ctx.fill();}
       else if(item.tool==="text"){ctx.font=`bold ${22*scale}px sans-serif`;ctx.fillText(item.label??"Label",a.x,a.y);}
       else if(item.tool==="rectangle"){ctx.strokeRect(a.x,a.y,b.x-a.x,b.y-a.y);}
-      else if(item.tool==="shape"){const kind=item.shape??"rectangle";if(kind==="zone"){ctx.save();ctx.fillStyle="rgba(112,216,237,.13)";ctx.beginPath();ctx.rect(0,0,canvas.width,canvas.height);ctx.ellipse((a.x+b.x)/2,(a.y+b.y)/2,Math.abs(b.x-a.x)/2,Math.abs(b.y-a.y)/2,0,0,Math.PI*2,true);ctx.fill("evenodd");ctx.restore();}const p=new Path2D(shapePath(kind,{x:a.x/scale,y:a.y/scale},{x:b.x/scale,y:b.y/scale}));ctx.stroke(p);}
+      else if(item.tool==="shape"){const kind=item.shape??"rectangle";if(kind==="zone"){ctx.save();ctx.fillStyle="rgba(112,216,237,.13)";ctx.beginPath();ctx.rect(0,0,canvas.width,canvas.height);ctx.ellipse((a.x+b.x)/2,(a.y+b.y)/2,Math.abs(b.x-a.x)/2,Math.abs(b.y-a.y)/2,0,0,Math.PI*2,true);ctx.fill("evenodd");ctx.restore();}const p=new Path2D(shapePath(kind,a,b));ctx.stroke(p);}
       else if(item.tool==="circle"||item.tool==="zone"){const radius=Math.hypot(b.x-a.x,b.y-a.y);ctx.beginPath();ctx.arc(a.x,a.y,radius,0,Math.PI*2);ctx.stroke();}
       else{ctx.beginPath();ctx.moveTo(a.x,a.y);if(item.tool==="draw"&&pts.length>2){for(let i=1;i<pts.length-1;i++){const mid={x:(pts[i].x+pts[i+1].x)/2,y:(pts[i].y+pts[i+1].y)/2};ctx.quadraticCurveTo(pts[i].x,pts[i].y,mid.x,mid.y);}ctx.lineTo(b.x,b.y);}else pts.slice(1).forEach(p=>ctx.lineTo(p.x,p.y));ctx.stroke();}
       ctx.restore();};
@@ -156,7 +159,7 @@ export default function StratMeetPersonalEditor({map}:{map:StratMeetMap}) {
     </g>;
   };
   const allItems=[...items,...(draft?[draft]:[])];
-  return <section className="sme-editor" aria-label={map.name+" personal map editor"}>
+  return <section ref={editorRef} className="sme-editor" aria-label={map.name+" personal map editor"}>
     <div className="sme-toolbar" role="toolbar" aria-label="Map editing tools">
       {(["select","pan","marker","text","route","draw","shape","eraser"] as Tool[]).map(t=>{const shortcuts:Partial<Record<Tool,string>>={select:"V",pan:"Space + drag",marker:"M",text:"T",route:"L",draw:"D",shape:"S",eraser:"E"};return <button type="button" key={t} className={tool===t?"is-active":""} aria-pressed={tool===t} onClick={()=>{setTool(t);setShapePickerOpen(t==="shape"?!shapePickerOpen:false);}} data-tooltip={toolNames[t]} data-shortcut={shortcuts[t]??""} aria-label={toolNames[t]+(shortcuts[t]?", shortcut "+shortcuts[t]:"")}><PersonalToolGlyph tool={t}/><small>{toolNames[t]}</small></button>})}
     </div>
