@@ -57,6 +57,7 @@ export default function StratMeetPersonalEditor({map}:{map:StratMeetMap}) {
   const [loadedMapId,setLoadedMapId]=useState<string|null>(null);
   const [mapImageReady,setMapImageReady]=useState(false);
   const [exportOpen,setExportOpen]=useState(false);
+  const [clearConfirm,setClearConfirm]=useState(false);
   const [exportMode,setExportMode]=useState<"full"|"view"|"region">("full");
   const [exportBusy,setExportBusy]=useState(false);
   const [exportStage,setExportStage]=useState("");
@@ -167,7 +168,9 @@ export default function StratMeetPersonalEditor({map}:{map:StratMeetMap}) {
     if(active.mode==="draw"&&draft){let next={...draft};if(next.tool==="marker"||next.tool==="text")next.points=[active.start];if(next.tool==="text"){const label=window.prompt("Enter a short map label","Label");if(label===null){setDraft(null);gesture.current=null;return;}next.label=label.trim().slice(0,40)||"Label";}if(next.tool==="draw"&&next.points.length<2)next.points=[active.start,{x:active.start.x+1,y:active.start.y+1}];commit([...items,next]);setSelected(next.id);setTool("select");setShapePickerOpen(false);}
     setDraft(null);gesture.current=null;
   };
-  const clear=()=>{if(!items.length&&!draft)return;if(window.confirm("Clear every annotation and remove this map's saved draft?")){setItems([]);setDraft(null);setSelected(null);setHistory([]);setFuture([]);gesture.current=null;localStorage.removeItem(keyFor(map.id));setNotice("Board cleared · draft removed");}};
+  const clear=()=>{if(!items.length&&!draft)return;setClearConfirm(true);};
+  const confirmClear=()=>{setItems([]);setDraft(null);setSelected(null);setHistory([]);setFuture([]);gesture.current=null;localStorage.removeItem(keyFor(map.id));setNotice("Board cleared · draft removed");setClearConfirm(false);};
+
   const exportPng=async()=>{
     if(exportBusy)return;
     setExportBusy(true);setExportStage("Preparing map");
@@ -225,6 +228,7 @@ export default function StratMeetPersonalEditor({map}:{map:StratMeetMap}) {
   const selectedBounds=selectedItem?.points.length?(()=>{const xs=selectedItem.points.map(p=>p.x),ys=selectedItem.points.map(p=>p.y);return{left:Math.min(...xs),right:Math.max(...xs),top:Math.min(...ys),bottom:Math.max(...ys)};})():null;
   const allItems=[...items,...(draft?[draft]:[])];
   return <section ref={editorRef} className="sme-editor" aria-label={map.name+" personal map editor"}>
+    {clearConfirm&&<div className="sme-export-backdrop sme-clear-backdrop" role="presentation" onMouseDown={e=>{if(e.target===e.currentTarget)setClearConfirm(false);}}><section className="sme-clear-dialog" role="alertdialog" aria-modal="true" aria-labelledby="sme-clear-title" aria-describedby="sme-clear-description"><span className="sme-clear-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M9 7V4h6v3m3 0-1 13H7L6 7m3 4v5m6-5v5"/></svg></span><h2 id="sme-clear-title">Clear this map?</h2><p id="sme-clear-description">All annotations on this map board and its saved browser draft will be permanently cleared. This cannot be undone.</p><div className="sme-clear-actions"><button type="button" className="sme-clear-cancel" onClick={()=>setClearConfirm(false)}>Keep my work</button><button type="button" className="sme-clear-confirm" onClick={confirmClear}>Clear board</button></div></section></div>}
     {exportOpen&&<div className="sme-export-backdrop" role="presentation" onMouseDown={e=>{if(e.target===e.currentTarget&&!exportBusy)setExportOpen(false);}}>
       <section className="sme-export-studio" role="dialog" aria-modal="true" aria-labelledby="sme-export-title">
         <header><div><span className="sme-export-eyebrow">PERSONAL MAP</span><h2 id="sme-export-title">Export Studio</h2><p>Choose what to include in your image.</p></div><button type="button" className="sme-export-close" aria-label="Close export studio" disabled={exportBusy} onClick={()=>setExportOpen(false)}><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg></button></header>
