@@ -148,7 +148,13 @@ export default function StratMeetPersonalEditor({map}:{map:StratMeetMap}) {
       return;
     }
     if(tool==="eraser"){const hit=[...items].reverse().find(item=>!item.locked&&itemDistance(point,item)<Math.max(28,item.size*4)/zoom);if(hit)commit(items.filter(item=>item.id!==hit.id));return;}
-    if(tool==="route"){\n      if(draft?.tool==="route")setDraft(old=>old?.tool==="route"?{...old,points:[...old.points,point]}:old);\n      else setDraft({id:uid(),tool:"route",points:[point],color,size,fillOpacity:fillOpacity/100,opacity:1,locked:false});\n      return;\n    }\n    const item:Item={id:uid(),tool:tool==="shape"?"shape":tool as Item["tool"],points:[point],color,size,fillOpacity:fillOpacity/100,opacity:1,locked:false,label:tool==="text"?"Label":undefined,phase:undefined,shape:tool==="shape"?shapeKind:undefined};\n    setDraft(item);gesture.current={pointer:event.pointerId,start:point,last:point,mode:"draw"};
+    if(tool==="route"){
+      if(draft?.tool==="route")setDraft(old=>old?.tool==="route"?{...old,points:[...old.points,point]}:old);
+      else setDraft({id:uid(),tool:"route",points:[point],color,size,fillOpacity:fillOpacity/100,opacity:1,locked:false});
+      return;
+    }
+    const item:Item={id:uid(),tool:tool==="shape"?"shape":tool as Item["tool"],points:[point],color,size,fillOpacity:fillOpacity/100,opacity:1,locked:false,label:tool==="text"?"Label":undefined,phase:undefined,shape:tool==="shape"?shapeKind:undefined};
+    setDraft(item);gesture.current={pointer:event.pointerId,start:point,last:point,mode:"draw"};
   };
   const onPointerMove=(event:ReactPointerEvent<HTMLDivElement>)=>{
     if(regionSelecting&&regionStart.current){const p=localPoint(event),a=regionStart.current;setRegion({x:Math.min(a.x,p.x),y:Math.min(a.y,p.y),width:Math.abs(p.x-a.x),height:Math.abs(p.y-a.y)});event.preventDefault();return;}
@@ -167,7 +173,9 @@ export default function StratMeetPersonalEditor({map}:{map:StratMeetMap}) {
     if(active.mode==="draw"&&draft){let next={...draft};if(next.tool==="marker"||next.tool==="text")next.points=[active.start];if(next.tool==="text"){const label=window.prompt("Enter a short map label","Label");if(label===null){setDraft(null);gesture.current=null;return;}next.label=label.trim().slice(0,40)||"Label";}if(next.tool==="draw"&&next.points.length<2)next.points=[active.start,{x:active.start.x+1,y:active.start.y+1}];commit([...items,next]);setSelected(next.id);setTool("select");setShapePickerOpen(false);}
     setDraft(null);gesture.current=null;
   };
-  const finishRoute=()=>{if(!draft||draft.tool!=="route"||draft.points.length<2)return;const route={...draft};commit([...items,route]);setSelected(route.id);setDraft(null);setTool("select");setShapePickerOpen(false);};\n  const clearRoute=()=>{if(draft?.tool==="route")setDraft(null);};\n  const clear=()=>{if(!items.length&&!draft)return;setClearConfirm(true);};
+  const finishRoute=()=>{if(!draft||draft.tool!=="route"||draft.points.length<2)return;const route={...draft};commit([...items,route]);setSelected(route.id);setDraft(null);setTool("select");setShapePickerOpen(false);};
+  const clearRoute=()=>{if(draft?.tool==="route")setDraft(null);};
+  const clear=()=>{if(!items.length&&!draft)return;setClearConfirm(true);};
   const confirmClear=()=>{setItems([]);setDraft(null);setSelected(null);setHistory([]);setFuture([]);gesture.current=null;localStorage.removeItem(keyFor(map.id));setNotice("Board cleared · draft removed");setClearConfirm(false);};
 
   const exportPng=async()=>{
