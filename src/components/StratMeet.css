@@ -1206,3 +1206,165 @@ button.strat-mode-card:hover { border-color: rgba(112,216,237,.62); transform: t
 @media(max-width:760px){.strat-map-overview{min-height:calc(100dvh - 160px);padding:14px;border-radius:15px}.strat-map-overview-header{grid-template-columns:auto minmax(0,1fr) auto;gap:8px}.strat-map-overview-heading{text-align:left}.strat-map-overview-heading h2{font-size:22px}.strat-map-overview-frame{min-height:0;flex:1}.strat-map-overview-frame img{max-height:calc(100dvh - 260px)}.strat-map-overview-footer{font-size:8px}.strat-map-gallery{grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}}
 @media(max-width:390px){.strat-map-overview-header{grid-template-columns:1fr auto}.strat-map-overview-header>.strat-back-link{grid-column:1/-1}.strat-map-overview-heading{text-align:left}.strat-map-gallery{gap:9px}}
 @media(prefers-reduced-motion:reduce){.strat-map-overview *{scroll-behavior:auto!important;transition:none!important}}
+
+/* Personal map editor: black-only loading surfaces and no asset dimensions. */
+.strat-map-asset-card{position:relative;display:block;width:100%;height:100%;overflow:hidden;background:#000}
+.strat-map-asset-black{position:absolute;inset:0;background:#000}
+.strat-map-asset-card img{position:absolute;inset:0;display:block;width:100%;height:100%;object-fit:contain;background:#000}
+.strat-map-asset-resolution,.strat-map-asset-fallback{display:none!important}
+.strat-map-overview-frame{background:#000}
+
+
+/* Premium interaction finish — consistent hierarchy across Strat Meet surfaces. */
+.strat-meet{
+  --sm-surface:rgba(10,16,28,.94);
+  --sm-surface-raised:linear-gradient(155deg,rgba(19,31,48,.96),rgba(8,14,25,.98));
+  --sm-border:rgba(145,170,205,.18);
+  --sm-border-active:rgba(112,216,237,.48);
+  --sm-text:#edf5ff;
+  --sm-muted:#91a4bf;
+  --sm-accent:#8be4f2;
+  --sm-ease:cubic-bezier(.2,.75,.25,1);
+}
+.strat-meet :is(button,[role="button"],select,input,textarea){font-family:inherit}
+.strat-meet button{
+  -webkit-tap-highlight-color:transparent;
+  transition:
+    color 170ms var(--sm-ease),
+    background-color 170ms var(--sm-ease),
+    border-color 170ms var(--sm-ease),
+    box-shadow 190ms var(--sm-ease),
+    transform 170ms var(--sm-ease),
+    opacity 170ms var(--sm-ease);
+}
+.strat-meet button:disabled{cursor:not-allowed;filter:saturate(.55)}
+.strat-meet :is(button,input,select,textarea,[tabindex]):focus-visible{
+  outline:2px solid rgba(139,228,242,.9);
+  outline-offset:3px;
+}
+.strat-meet-heading,.strat-workstation-header{gap:clamp(12px,2vw,22px)}
+.strat-kicker,.strat-export-kicker,.strat-panel-heading>span{
+  text-transform:uppercase;
+  letter-spacing:.16em;
+}
+.strat-mode-card{
+  position:relative;
+  overflow:hidden;
+  isolation:isolate;
+  border-color:rgba(112,216,237,.2);
+  background:
+    radial-gradient(ellipse at 0% 0%,rgba(112,216,237,.12),transparent 54%),
+    linear-gradient(145deg,rgba(16,35,53,.98),rgba(8,14,26,.99) 72%);
+  transition:transform 220ms var(--sm-ease),border-color 220ms var(--sm-ease),box-shadow 220ms var(--sm-ease),background 220ms var(--sm-ease);
+}
+.strat-mode-card::after{
+  content:"";
+  position:absolute;
+  inset:0;
+  z-index:-1;
+  pointer-events:none;
+  opacity:0;
+  background:linear-gradient(112deg,transparent 25%,rgba(255,255,255,.055) 48%,transparent 70%);
+  transform:translateX(-35%);
+  transition:opacity 220ms var(--sm-ease),transform 420ms var(--sm-ease);
+}
+.strat-mode-card:hover::after{opacity:1;transform:translateX(35%)}
+.strat-mode-copy strong{letter-spacing:-.035em}
+.strat-tool-rail,.strat-properties,.strat-canvas-toolbar,.strat-mobile-tools{
+  border-color:var(--sm-border);
+  background:var(--sm-surface);
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.035),0 12px 28px rgba(0,0,0,.12);
+  backdrop-filter:blur(14px);
+}
+.strat-tool-rail button,.strat-mobile-tools button,.strat-mobile-more-panel button,.strat-desktop-more-panel button{
+  border:1px solid transparent;
+  border-radius:11px;
+  color:#aabbd1;
+  transition:transform 170ms var(--sm-ease),color 170ms var(--sm-ease),background 170ms var(--sm-ease),border-color 170ms var(--sm-ease),box-shadow 190ms var(--sm-ease);
+}
+.strat-tool-rail button small,.strat-mobile-tools button small,.strat-mobile-more-panel button small,.strat-desktop-more-panel button small{
+  font-size:9px;
+  font-weight:760;
+  letter-spacing:.025em;
+}
+.strat-tool-rail button.active,.strat-mobile-tools button.active,.strat-mobile-more-panel button.active,.strat-desktop-more-panel button.active{
+  border-color:var(--sm-border-active);
+  color:#d9fbff;
+  background:linear-gradient(145deg,rgba(112,216,237,.17),rgba(112,216,237,.065));
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.1),0 5px 18px rgba(0,0,0,.2),0 0 20px rgba(112,216,237,.075);
+}
+.strat-tool-rail button:hover,.strat-mobile-tools button:hover,.strat-mobile-more-panel button:hover,.strat-desktop-more-panel button:hover{
+  border-color:rgba(112,216,237,.34);
+  color:#effcff;
+  background-color:rgba(112,216,237,.075);
+  transform:translateY(-1px);
+}
+.strat-tool-rail button:active,.strat-mobile-tools button:active,.strat-mobile-more-panel button:active,.strat-desktop-more-panel button:active{
+  transform:scale(.965);
+}
+.strat-canvas-toolbar{
+  border-radius:12px;
+  padding:6px 10px;
+}
+.strat-canvas-toolbar button,.strat-back-link,.strat-clear-button,.strat-export-button{
+  border-radius:10px;
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.035);
+}
+.strat-canvas-toolbar button:hover,.strat-back-link:hover{
+  border-color:rgba(112,216,237,.4);
+  color:#effcff;
+  background-color:rgba(112,216,237,.09);
+}
+.strat-properties{
+  border-radius:15px;
+}
+.strat-panel-heading{gap:7px}
+.strat-control-group label,.strat-selected-editor label{
+  letter-spacing:.015em;
+}
+.strat-control-group :is(input,select),.strat-selected-editor :is(input,select,textarea){
+  transition:border-color 160ms var(--sm-ease),background-color 160ms var(--sm-ease),box-shadow 160ms var(--sm-ease);
+}
+.strat-control-group :is(input,select):focus,.strat-selected-editor :is(input,select,textarea):focus{
+  border-color:rgba(112,216,237,.58);
+  box-shadow:0 0 0 3px rgba(112,216,237,.09);
+  outline:none;
+}
+.strat-board-context-menu{
+  border-radius:13px;
+  padding:8px;
+  box-shadow:0 20px 54px rgba(0,0,0,.58),inset 0 1px 0 rgba(255,255,255,.045);
+}
+.strat-board-context-menu button{min-height:38px;border-radius:8px}
+.strat-export-studio,.strat-export-progress{
+  border-color:rgba(145,170,205,.24);
+  background:radial-gradient(ellipse at 0 0,rgba(112,216,237,.075),transparent 44%),linear-gradient(155deg,#0d1726,#070c15 75%);
+  box-shadow:0 30px 100px rgba(0,0,0,.68),inset 0 1px 0 rgba(255,255,255,.045);
+}
+.strat-export-choice-grid button,.strat-export-format-row button{
+  transition:transform 180ms var(--sm-ease),border-color 180ms var(--sm-ease),background 180ms var(--sm-ease),box-shadow 180ms var(--sm-ease);
+}
+.strat-export-choice-grid button:hover,.strat-export-format-row button:hover{transform:translateY(-1px);border-color:rgba(112,216,237,.38)}
+.strat-map-viewport{box-shadow:inset 0 1px 0 rgba(255,255,255,.025),0 12px 32px rgba(0,0,0,.18)}
+.strat-map-card:focus-visible{outline-offset:4px}
+@media(max-width:700px){
+  .strat-meet-heading,.strat-workstation-header{align-items:flex-start;flex-wrap:wrap}
+  .strat-tool-rail{border-radius:12px}
+  .strat-properties{padding:11px;border-radius:13px}
+  .strat-canvas-toolbar{flex-wrap:wrap}
+  .strat-export-studio,.strat-export-progress{width:min(100%,620px);max-height:calc(100dvh - 20px);padding:17px;border-radius:16px}
+}
+@media(prefers-reduced-motion:reduce){
+  .strat-meet button,.strat-mode-card,.strat-mode-card::after,.strat-export-choice-grid button,.strat-export-format-row button{transition:none!important}
+  .strat-mode-card::after{display:none}
+}
+
+/* Personal-only phase: keep the map library and editor fully interactive and responsive. */
+@media(max-width:760px){.strat-map-overview{padding:12px}.strat-map-overview-heading h2{overflow-wrap:anywhere}.strat-map-overview-header>*{min-width:0}}
+
+/* Personal map gallery asset recovery state. */
+.strat-map-card-error{position:absolute;inset:0;z-index:2;display:grid;align-content:center;justify-items:center;gap:7px;padding:12px;text-align:center;background:radial-gradient(ellipse at center,rgba(112,216,237,.08),transparent 68%),#080d17}
+.strat-map-card-error strong{color:#d9f5fb;font-size:12px;font-weight:850}
+.strat-map-card-error small{color:#8fa2bc;font-size:9px}
+.strat-map-card-error button{min-height:32px;padding:0 12px;border:1px solid rgba(112,216,237,.35);border-radius:8px;color:#c9f7ff;background:rgba(112,216,237,.09);font-size:10px;font-weight:800;cursor:pointer}
+.strat-map-card-error button:hover{border-color:rgba(139,228,242,.7);background:rgba(112,216,237,.16)}
