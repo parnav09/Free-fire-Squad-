@@ -129,7 +129,7 @@ export default function StratMeetPersonalEditor({map}:{map:StratMeetMap}) {
   const localPoint=(event:ReactPointerEvent<HTMLDivElement>):Point=>{const rect=boardRef.current!.getBoundingClientRect();return{x:clamp((event.clientX-rect.left)/rect.width*1000),y:clamp((event.clientY-rect.top)/rect.height*1000)};};
   const onPointerDown=(event:ReactPointerEvent<HTMLDivElement>)=>{
     if(loadedMapId!==map.id)return;
-    if(exportOpen&&exportMode==="region"&&regionSelecting){
+    if(exportMode==="region"&&regionSelecting){
       event.preventDefault();event.stopPropagation();event.currentTarget.setPointerCapture(event.pointerId);
       const p=localPoint(event);regionStart.current=p;setRegion({x:p.x,y:p.y,width:0,height:0});return;
     }
@@ -159,7 +159,7 @@ export default function StratMeetPersonalEditor({map}:{map:StratMeetMap}) {
     if(active.mode==="draw"&&draft){setDraft(old=>old?{...old,points:old.tool==="draw"?[...old.points,point]:[old.points[0],point]}:old);}
   };
   const onPointerUp=(event:ReactPointerEvent<HTMLDivElement>)=>{
-    if(regionSelecting&&regionStart.current){regionStart.current=null;setRegionSelecting(false);event.preventDefault();return;}
+    if(regionSelecting&&regionStart.current){regionStart.current=null;setRegionSelecting(false);setExportOpen(true);event.preventDefault();return;}
     if(event.pointerType==="touch"){activePointers.current.delete(event.pointerId);if(activePointers.current.size<2)pinch.current=null;if(!gesture.current)return;}
     const active=gesture.current;if(!active||active.pointer!==event.pointerId)return;
     if(active.mode==="draw"&&draft){let next={...draft};if(next.tool==="marker"||next.tool==="text")next.points=[active.start];if(next.tool==="text"){const label=window.prompt("Enter a short map label","Label");if(label===null){setDraft(null);gesture.current=null;return;}next.label=label.trim().slice(0,40)||"Label";}if(next.tool==="draw"&&next.points.length<2)next.points=[active.start,{x:active.start.x+1,y:active.start.y+1}];commit([...items,next]);setSelected(next.id);setTool("select");setShapePickerOpen(false);}
@@ -171,7 +171,7 @@ export default function StratMeetPersonalEditor({map}:{map:StratMeetMap}) {
     setExportBusy(true);setExportStage("Preparing map");
     try{
       const image=new Image();image.crossOrigin="anonymous";image.src=map.src;await image.decode();
-      const viewport=document.querySelector(".sme-board-viewport") as HTMLElement|null,board=boardRef.current;
+      const board=boardRef.current,viewport=board?.closest(".sme-board-viewport") as HTMLElement|null;
       if(!viewport||!board)throw new Error("Map view unavailable");
       const br=board.getBoundingClientRect(),vr=viewport.getBoundingClientRect();
       let crop={x:0,y:0,width:1000,height:1000};
@@ -227,7 +227,7 @@ export default function StratMeetPersonalEditor({map}:{map:StratMeetMap}) {
           <button type="button" role="radio" aria-checked={exportMode==="view"} className={exportMode==="view"?"is-active":""} onClick={()=>{setExportMode("view");setRegionSelecting(false);}}><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12s3.2-6 9-6 9 6 9 6-3.2 6-9 6-9-6-9-6z"/><circle cx="12" cy="12" r="2.5"/></svg><strong>Current View</strong><small>Visible map area</small></button>
           <button type="button" role="radio" aria-checked={exportMode==="region"} className={exportMode==="region"?"is-active":""} onClick={()=>{setExportMode("region");setRegion(null);setRegionSelecting(true);}}><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5"/></svg><strong>Custom Region</strong><small>Select an area on map</small></button>
         </div>
-        {exportMode==="region"&&<div className="sme-export-region-note">{regionSelecting?"Drag on the map to select an area.":region?"Region selected.":"Select an area on the map."}<button type="button" onClick={()=>{setRegion(null);setRegionSelecting(true);}}>Select region</button></div>}
+        {exportMode==="region"&&<div className="sme-export-region-note">{regionSelecting?"Drag on the map to select an area.":region?"Region selected.":"Select an area on the map."}<button type="button" onClick={()=>{setRegion(null);setRegionSelecting(true);setExportOpen(false);}}>Select region</button></div>}
         <div className="sme-export-summary"><span>Format</span><strong>PNG</strong><span>Included</span><strong>Visible annotations</strong></div>
         {exportBusy?<div className="sme-export-progress" role="status" aria-live="polite"><div className="sme-export-progress-track"><i/></div><span>{exportStage}</span></div>:<button className="sme-primary-action sme-export-submit" type="button" disabled={exportMode==="region"&&(!region||region.width<2||region.height<2||regionSelecting)} onClick={exportPng}>Export</button>}
         <p className="sme-export-footnote">Successful export clears this board. If saving fails, your edits remain.</p>
@@ -244,7 +244,7 @@ export default function StratMeetPersonalEditor({map}:{map:StratMeetMap}) {
           <div className="sme-board-transform" style={{transform:`translate(${offset.x}px,${offset.y}px) scale(${zoom})`}}>
             <div ref={boardRef} tabIndex={0} className={`sme-board ${tool==="pan"||spacePan?"is-pan":""} ${tool==="select"?"is-select":""} ${tool==="draw"?"is-pencil":""}`} onWheel={onBoardWheel} onPointerDown={onPointerDown} onPointerMove={onPointerMove} onPointerUp={onPointerUp} onPointerCancel={e=>{activePointers.current.delete(e.pointerId);pinch.current=null;gesture.current=null;setDraft(null);}} onMouseLeave={()=>setHovered(null)} onContextMenu={e=>e.preventDefault()}>
               <img src={map.src} alt={map.name+" map"} draggable={false} onLoad={()=>{setMapImageReady(true);setNotice("Map ready · edits stay on this device");}} onError={()=>setMapImageReady(false)}/>
-              {region&&exportOpen&&exportMode==="region"&&<div className="sme-region-selection" style={{left:`${region.x/10}%`,top:`${region.y/10}%`,width:`${region.width/10}%`,height:`${region.height/10}%`}} aria-label="Selected export region"/>}
+              {region&&exportMode==="region"&&<div className="sme-region-selection" style={{left:`${region.x/10}%`,top:`${region.y/10}%`,width:`${region.width/10}%`,height:`${region.height/10}%`}} aria-label="Selected export region"/>}
               <svg viewBox="0 0 1000 1000" preserveAspectRatio="none" aria-label="Map annotations">{allItems.map(renderItem)}{allItems.filter(item=>item.locked).map(item=>{const a=item.points[0];return <g key={item.id+"-lock"} className="sme-map-lock" transform={`translate(${Math.min(960,a.x+18)} ${Math.max(24,a.y-28)}) scale(${1/zoom})`} role="button" tabIndex={0} aria-label="Unlock object" onPointerDown={e=>e.stopPropagation()} onClick={e=>{e.stopPropagation();commit(items.map(entry=>entry.id===item.id?{...entry,locked:false}:entry));setSelected(item.id);}} onKeyDown={e=>{if(e.key==="Enter"||e.key===" "){e.preventDefault();e.stopPropagation();commit(items.map(entry=>entry.id===item.id?{...entry,locked:false}:entry));setSelected(item.id);}}}><circle r="15" fill="#091522" stroke="#70d8ed" strokeWidth="2"/><path d="M-5 -2v-4a5 5 0 0 1 9-3M-7 -2h14v10H-7zM0 2v3" fill="none" stroke="#c9f7ff" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"/></g>})}</svg>
               {selectedItem&&<div className="sme-object-actions" style={{left:`${Math.max(3,Math.min(82,selectedItem.points[0].x/10))}%`,top:`${Math.max(3,Math.min(88,selectedItem.points[0].y/10))}%`}} onMouseEnter={()=>setHovered(selectedItem.id)}>
                 <span>{toolNames[selectedItem.tool]}{selectedItem.locked?" · Locked":""}</span>
