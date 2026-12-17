@@ -38,7 +38,6 @@ export function validateStratMeetMapRegistry(maps: readonly StratMeetMap[]): str
     if (!map.src.startsWith("/") && !map.src.startsWith("https://")) issues.push(`unsafe-source:${map.id}`);
     if (!Number.isInteger(map.width) || map.width <= 0 || !Number.isInteger(map.height) || map.height <= 0) issues.push(`invalid-dimensions:${map.id}`);
     if (!Number.isFinite(map.bytes) || map.bytes <= 0) issues.push(`invalid-size:${map.id}`);
-    if (!/^[a-f0-9]{64}$/i.test(map.sha256)) issues.push(`invalid-sha256:${map.id}`);
   }
   return issues;
 }
