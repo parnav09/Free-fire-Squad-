@@ -24,7 +24,7 @@ export default function StratMeetPersonalEditor({map}:{map:StratMeetMap}) {
   const [offset,setOffset]=useState<Point>({x:0,y:0});
   const [draft,setDraft]=useState<Item|null>(null);
   const [notice,setNotice]=useState("Changes are saved only on this device.");
-  const [loadedMapId,setLoadedMapId]=useState<string|null>(null);
+  const [loadedMapId,setLoadedMapId]=useState<string|null>(null);\n  const [mapImageReady,setMapImageReady]=useState(false);
   const [history,setHistory]=useState<Item[][]>([]);
   const [future,setFuture]=useState<Item[][]>([]);
   const boardRef=useRef<HTMLDivElement>(null);
@@ -34,7 +34,7 @@ export default function StratMeetPersonalEditor({map}:{map:StratMeetMap}) {
   const selectedItem=useMemo(()=>items.find(item=>item.id===selected)??null,[items,selected]);
 
   useEffect(()=>{
-    setLoadedMapId(null);setItems([]);setSelected(null);setHistory([]);setFuture([]);setZoom(1);setOffset({x:0,y:0});
+    setMapImageReady(false);setLoadedMapId(null);setItems([]);setSelected(null);setHistory([]);setFuture([]);setZoom(1);setOffset({x:0,y:0});
     try { const raw=localStorage.getItem(keyFor(map.id)); if(raw){const parsed=JSON.parse(raw);if(Array.isArray(parsed))setItems(parsed.filter((x)=>x&&typeof x.id==="string"&&Array.isArray(x.points)));} } catch { setNotice("Saved board could not be read. You can start a fresh board."); }
     setLoadedMapId(map.id);
   },[map.id]);
@@ -130,9 +130,9 @@ export default function StratMeetPersonalEditor({map}:{map:StratMeetMap}) {
         <div className="sme-board-viewport">
           <div className="sme-board-transform" style={{transform:`translate(${offset.x}px,${offset.y}px) scale(${zoom})`}}>
             <div ref={boardRef} className={`sme-board ${tool==="pan"||spacePan?"is-pan":""} ${tool==="select"?"is-select":""}`} onWheel={onBoardWheel} onPointerDown={onPointerDown} onPointerMove={onPointerMove} onPointerUp={onPointerUp} onPointerCancel={e=>{pointers.current.delete(e.pointerId);pinch.current=null;gesture.current=null;setDraft(null);}} onContextMenu={e=>e.preventDefault()}>
-              <img src={map.src} alt={map.name+" map"} draggable={false} onLoad={()=>setNotice("Map ready · edits stay on this device")}/>
+              <img src={map.src} alt={map.name+" map"} draggable={false} onLoad={()=>{setMapImageReady(true);setNotice("Map ready · edits stay on this device");}} onError={()=>setMapImageReady(false)}/>
               <svg viewBox="0 0 1000 1000" preserveAspectRatio="none" aria-label="Map annotations">{allItems.map(renderItem)}</svg>
-              {loadedMapId!==map.id&&<span className="sme-board-black"/>}
+              {!mapImageReady&&<span className="sme-board-black"/>}
             </div>
           </div>
         </div>
