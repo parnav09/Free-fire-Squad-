@@ -2427,23 +2427,8 @@ export default function StratMeet({ teamId, userId, members, canEdit, isOwner, a
       <section className="strat-meet">
         <header className="strat-meet-heading">
           <div><span className="strat-kicker">TEAM STRATEGY WORKSPACE</span><h2>Strat Meet</h2><p>Open a map and build your team's plan.</p></div>
-          <span className="strat-local-badge">CLOUD + OFFLINE DRAFTS</span>
+          <span className="strat-local-badge">PERSONAL MAP EDITOR</span>
         </header>
-        {entryActiveMeeting && entryMeetingMap && (
-          <button
-            className="strat-active-meeting-card"
-            type="button"
-            onClick={joinActiveMeetingFromEntry}
-            aria-label={`Join the active Strat Meet on ${entryMeetingMap.name}`}
-          >
-            <span className="strat-active-meeting-status"><i aria-hidden="true" /> LIVE MEETING</span>
-            <span className="strat-active-meeting-copy">
-              <strong>Team meeting in progress</strong>
-              <small>{entryMeetingMap.name} · Presenter {members.find((member) => member.user_id === entryActiveMeeting.current_presenter_id)?.display_name ?? "Team member"}</small>
-            </span>
-            <span className="strat-active-meeting-join">JOIN LIVE MEETING <span aria-hidden="true">↗</span></span>
-          </button>
-        )}
         <div className="strat-mode-grid">
           <button className="strat-mode-card strat-mode-full" type="button" onClick={() => setScreen("gallery")}>
             <span className="strat-mode-icon" aria-hidden="true">⌖</span>
