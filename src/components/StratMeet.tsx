@@ -2461,7 +2461,7 @@ export default function StratMeet({ teamId, userId, members, canEdit, isOwner, a
 
   if (screen === "gallery") {
     return (
-      <section className="strat-meet strat-meet-read-only-shell" inert aria-readonly="true">
+      <section className="strat-meet">
         <header className="strat-meet-heading strat-gallery-heading">
           <div><button className="strat-back-link" type="button" onClick={() => setScreen("entry")}><span className="strat-icon-back"><StratBackGlyph /></span>Back</button><span className="strat-kicker">FULL MAP LIBRARY</span><h2>Choose a map</h2><p>Seven original maps · Full frame preserved</p></div>
           <span className="strat-map-count">07 MAPS</span>
@@ -2483,7 +2483,7 @@ export default function StratMeet({ teamId, userId, members, canEdit, isOwner, a
       <section className="strat-meet strat-map-overview">
         <header className="strat-map-overview-header">
           <button className="strat-back-link" type="button" onClick={() => setScreen("gallery")}><span className="strat-icon-back"><StratBackGlyph /></span>All maps</button>
-          <div className="strat-map-overview-heading"><span className="strat-kicker">STRAT MEET · FULL MAP</span><h2>{map.name}</h2><p>Full map overview</p></div>
+          <div className="strat-map-overview-heading"><span className="strat-kicker">STRAT MEET · FULL MAP</span><h2>{map.name}</h2><p>Personal map board · changes stay on this device</p></div>
           <span className="strat-map-overview-index">{String(STRAT_MEET_MAPS.findIndex(item => item.id === map.id) + 1).padStart(2,"0")} <i>/ 07</i></span>
         </header>
         <StratMeetPersonalEditor map={map} />
