@@ -1,0 +1,130 @@
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import type { PointerEvent as ReactPointerEvent } from "react";
+import type { StratMeetMap } from "../data/stratMeetMaps";
+import "./StratMeetPersonalEditor.css";
+
+type Tool = "select" | "pan" | "marker" | "text" | "route" | "draw" | "rectangle" | "circle" | "zone" | "eraser";
+type Point = { x: number; y: number };
+type Item = { id: string; tool: Exclude<Tool,"select"|"pan"|"eraser">; points: Point[]; color: string; label?: string; size: number; phase?: number };
+const COLORS = ["#70d8ed","#8ce0ad","#f3ca79","#f28f9d","#b8a5ff","#f3f5fa"];
+const toolNames: Record<Tool,string> = {select:"Select",pan:"Pan",marker:"Marker",text:"Text",route:"Line",draw:"Freehand",rectangle:"Rectangle",circle:"Circle",zone:"Safe zone",eraser:"Eraser"};
+const keyFor = (mapId:string) => `squad-os:personal-map:v1:${mapId}`;
+const uid = () => `local-${Date.now().toString(36)}-${Math.random().toString(36).slice(2,7)}`;
+const clamp = (n:number) => Math.max(0,Math.min(1000,n));
+
+export default function StratMeetPersonalEditor({map}:{map:StratMeetMap}) {
+  const [tool,setTool]=useState<Tool>("select");
+  const [items,setItems]=useState<Item[]>([]);
+  const [selected,setSelected]=useState<string|null>(null);
+  const [color,setColor]=useState(COLORS[0]);
+  const [size,setSize]=useState(3);
+  const [phase,setPhase]=useState(1);
+  const [zoom,setZoom]=useState(1);
+  const [offset,setOffset]=useState<Point>({x:0,y:0});
+  const [draft,setDraft]=useState<Item|null>(null);
+  const [notice,setNotice]=useState("Changes are saved only on this device.");
+  const [loaded,setLoaded]=useState(false);
+  const [history,setHistory]=useState<Item[][]>([]);
+  const [future,setFuture]=useState<Item[][]>([]);
+  const boardRef=useRef<HTMLDivElement>(null);
+  const gesture=useRef<{pointer:number;start:Point;last:Point;mode:"draw"|"move"|"pan";itemId?:string;origin?:Item} | null>(null);
+  const selectedItem=useMemo(()=>items.find(item=>item.id===selected)??null,[items,selected]);
+
+  useEffect(()=>{
+    setLoaded(false);setItems([]);setSelected(null);setHistory([]);setFuture([]);setZoom(1);setOffset({x:0,y:0});
+    try { const raw=localStorage.getItem(keyFor(map.id)); if(raw){const parsed=JSON.parse(raw);if(Array.isArray(parsed))setItems(parsed.filter((x)=>x&&typeof x.id==="string"&&Array.isArray(x.points)));} } catch { setNotice("Saved board could not be read. You can start a fresh board."); }
+    setLoaded(true);
+  },[map.id]);
+  useEffect(()=>{
+    if(!loaded)return;
+    try { localStorage.setItem(keyFor(map.id),JSON.stringify(items));setNotice("Saved on this device"); }
+    catch { setNotice("Device storage is full. Export your board to keep a copy."); }
+  },[items,map.id,loaded]);
+
+  const commit = useCallback((next:Item[])=>{setHistory(old=>[...old.slice(-39),items]);setFuture([]);setItems(next);},[items]);
+  const undo=()=>{if(!history.length)return;setFuture(old=>[items,...old]);setItems(history[history.length-1]);setHistory(old=>old.slice(0,-1));setSelected(null);};
+  const redo=()=>{if(!future.length)return;setHistory(old=>[...old,items]);setItems(future[0]);setFuture(old=>old.slice(1));setSelected(null);};
+  const localPoint=(event:ReactPointerEvent<HTMLDivElement>):Point=>{const rect=boardRef.current!.getBoundingClientRect();return{x:clamp((event.clientX-rect.left)/rect.width*1000),y:clamp((event.clientY-rect.top)/rect.height*1000)};};
+  const onPointerDown=(event:ReactPointerEvent<HTMLDivElement>)=>{
+    if(!loaded)return;
+    event.preventDefault();event.currentTarget.setPointerCapture(event.pointerId);
+    const point=localPoint(event);
+    if(tool==="pan"){gesture.current={pointer:event.pointerId,start:{x:event.clientX,y:event.clientY},last:{x:event.clientX,y:event.clientY},mode:"pan"};return;}
+    if(tool==="select"){
+      const hit=[...items].reverse().find(item=>{const p=item.points[0];return Math.hypot(point.x-p.x,point.y-p.y)<(item.tool==="text"?75:38);});
+      if(hit){setSelected(hit.id);gesture.current={pointer:event.pointerId,start:point,last:point,mode:"move",itemId:hit.id,origin:hit};}
+      else setSelected(null);
+      return;
+    }
+    if(tool==="eraser"){const hit=[...items].reverse().find(item=>Math.hypot(point.x-item.points[0].x,point.y-item.points[0].y)<48);if(hit)commit(items.filter(item=>item.id!==hit.id));return;}
+    const item:Item={id:uid(),tool:tool as Item["tool"],points:[point],color,size,label:tool==="text"?"Label":undefined,phase:tool==="zone"?phase:undefined};
+    setDraft(item);gesture.current={pointer:event.pointerId,start:point,last:point,mode:"draw"};
+  };
+  const onPointerMove=(event:ReactPointerEvent<HTMLDivElement>)=>{
+    const active=gesture.current;if(!active||active.pointer!==event.pointerId)return;
+    if(active.mode==="pan"){const dx=event.clientX-active.last.x,dy=event.clientY-active.last.y;setOffset(old=>({x:old.x+dx,y:old.y+dy}));active.last={x:event.clientX,y:event.clientY};return;}
+    const point=localPoint(event);
+    if(active.mode==="move"&&active.origin){const dx=point.x-active.last.x,dy=point.y-active.last.y;setItems(old=>old.map(item=>item.id===active.itemId?{...item,points:item.points.map(p=>({x:clamp(p.x+dx),y:clamp(p.y+dy)}))}:item));active.last=point;return;}
+    if(active.mode==="draw"&&draft){setDraft(old=>old?{...old,points:old.tool==="draw"?[...old.points,point]:[old.points[0],point]}:old);}
+  };
+  const onPointerUp=(event:ReactPointerEvent<HTMLDivElement>)=>{
+    const active=gesture.current;if(!active||active.pointer!==event.pointerId)return;
+    if(active.mode==="draw"&&draft){let next={...draft};if(next.tool==="marker"||next.tool==="text")next.points=[active.start];if(next.tool==="text"){const label=window.prompt("Enter a short map label","Label");if(label===null){setDraft(null);gesture.current=null;return;}next.label=label.trim().slice(0,40)||"Label";}if(next.tool==="draw"&&next.points.length<2)next.points=[active.start,{x:active.start.x+1,y:active.start.y+1}];commit([...items,next]);}
+    if(active.mode==="move"&&active.origin){setHistory(old=>[...old.slice(-39),items]);setFuture([]);}
+    setDraft(null);gesture.current=null;
+  };
+  const clear=()=>{if(!items.length)return;if(window.confirm("Clear every annotation on this map?")){commit([]);setSelected(null);}};
+  const exportPng=async()=>{
+    const image=new Image();image.src=map.src;image.crossOrigin="anonymous";
+    try{await image.decode();const canvas=document.createElement("canvas");canvas.width=Math.max(2048,image.naturalWidth);canvas.height=Math.max(2048,image.naturalHeight);const ctx=canvas.getContext("2d");if(!ctx)throw new Error("Canvas unavailable");ctx.drawImage(image,0,0,canvas.width,canvas.height);const scale=canvas.width/1000;
+      const drawItem=(item:Item)=>{ctx.save();ctx.strokeStyle=item.color;ctx.fillStyle=item.color;ctx.lineWidth=item.size*scale;ctx.lineCap="round";ctx.lineJoin="round";const pts=item.points.map(p=>({x:p.x*scale,y:p.y*scale}));const a=pts[0],b=pts[pts.length-1];
+      if(item.tool==="marker"){ctx.beginPath();ctx.arc(a.x,a.y,12*scale,0,Math.PI*2);ctx.fill();}
+      else if(item.tool==="text"){ctx.font=`bold ${22*scale}px sans-serif`;ctx.fillText(item.label??"Label",a.x,a.y);}
+      else if(item.tool==="rectangle"){ctx.strokeRect(a.x,a.y,b.x-a.x,b.y-a.y);}
+      else if(item.tool==="circle"||item.tool==="zone"){const radius=Math.hypot(b.x-a.x,b.y-a.y);if(item.tool==="zone"){ctx.fillStyle="rgba(112,216,237,.13)";ctx.beginPath();ctx.rect(0,0,canvas.width,canvas.height);ctx.arc(a.x,a.y,radius,0,Math.PI*2,true);ctx.fill("evenodd");}ctx.beginPath();ctx.arc(a.x,a.y,radius,0,Math.PI*2);ctx.stroke();if(item.tool==="zone"){ctx.fillStyle=item.color;ctx.font=`bold ${18*scale}px sans-serif`;ctx.fillText(`Z${item.phase??1}`,a.x+radius*.72,a.y-radius*.72);}}
+      else{ctx.beginPath();ctx.moveTo(a.x,a.y);pts.slice(1).forEach(p=>ctx.lineTo(p.x,p.y));ctx.stroke();}
+      ctx.restore();};
+      [...items,...(draft?[draft]:[])].forEach(drawItem);const blob=await new Promise<Blob>((resolve,reject)=>canvas.toBlob(b=>b?resolve(b):reject(new Error("PNG export failed")),"image/png"));const url=URL.createObjectURL(blob);const a=document.createElement("a");a.href=url;a.download=`squad-os-${map.id}-board.png`;a.click();URL.revokeObjectURL(url);setNotice("PNG exported");
+    }catch{setNotice("Could not export this map. Try again after it finishes loading.");}
+  };
+  const renderItem=(item:Item)=>{const a=item.points[0],b=item.points[item.points.length-1];const common={stroke:item.color,strokeWidth:item.size*2,fill:"none",strokeLinecap:"round" as const,strokeLinejoin:"round" as const,vectorEffect:"non-scaling-stroke" as const};
+    return <g key={item.id} onClick={()=>{if(tool==="select")setSelected(item.id);}} className={selected===item.id?"sme-selected":""}>
+      {item.tool==="marker"?<><circle cx={a.x} cy={a.y} r="18" fill={item.color}/><circle cx={a.x} cy={a.y} r="7" fill="#08111d"/></>
+      :item.tool==="text"?<text x={a.x} y={a.y} fill={item.color} fontSize="30" fontWeight="800" paintOrder="stroke" stroke="#07101b" strokeWidth="5">{item.label}</text>
+      :item.tool==="rectangle"?<rect x={Math.min(a.x,b.x)} y={Math.min(a.y,b.y)} width={Math.abs(b.x-a.x)} height={Math.abs(b.y-a.y)} {...common}/>
+      :item.tool==="circle"||item.tool==="zone"?<>{item.tool==="zone"&&<path d={`M0 0H1000V1000H0Z M${a.x} ${a.y} m-${Math.hypot(b.x-a.x,b.y-a.y)} 0 a${Math.hypot(b.x-a.x,b.y-a.y)} ${Math.hypot(b.x-a.x,b.y-a.y)} 0 1 0 ${Math.hypot(b.x-a.x,b.y-a.y)*2} 0 a${Math.hypot(b.x-a.x,b.y-a.y)} ${Math.hypot(b.x-a.x,b.y-a.y)} 0 1 0 -${Math.hypot(b.x-a.x,b.y-a.y)*2} 0`} fill="rgba(112,216,237,.12)" fillRule="evenodd"/>}<circle cx={a.x} cy={a.y} r={Math.hypot(b.x-a.x,b.y-a.y)} {...common}/>{item.tool==="zone"&&<text x={a.x+Math.hypot(b.x-a.x,b.y-a.y)*.7} y={a.y-Math.hypot(b.x-a.x,b.y-a.y)*.7} fill={item.color} fontSize="28" fontWeight="900">Z{item.phase??1}</text>}</>
+      :<polyline points={item.points.map(p=>`${p.x},${p.y}`).join(" ")} {...common}/>}
+    </g>;
+  };
+  const allItems=[...items,...(draft?[draft]:[])];
+  return <section className="sme-editor" aria-label={map.name+" personal map editor"}>
+    <div className="sme-toolbar" role="toolbar" aria-label="Map editing tools">
+      {(["select","pan","marker","text","route","draw","rectangle","circle","zone","eraser"] as Tool[]).map(t=><button type="button" key={t} className={tool===t?"is-active":""} aria-pressed={tool===t} onClick={()=>setTool(t)} title={toolNames[t]}><span>{({select:"↖",pan:"✥",marker:"●",text:"T",route:"／",draw:"✎",rectangle:"□",circle:"◯",zone:"◎",eraser:"⌫"} as Record<Tool,string>)[t]}</span><small>{toolNames[t]}</small></button>)}
+    </div>
+    <div className="sme-editor-layout">
+      <div className="sme-board-column">
+        <div className="sme-board-actions"><span className="sme-tool-hint">{tool==="pan"?"Drag to move the map":tool==="select"?"Select and move an annotation":`Tap or drag to use ${toolNames[tool]}`}</span><div><button type="button" onClick={()=>setZoom(z=>Math.max(.6,Math.round((z-.2)*10)/10))} aria-label="Zoom out">−</button><strong>{Math.round(zoom*100)}%</strong><button type="button" onClick={()=>setZoom(z=>Math.min(3,Math.round((z+.2)*10)/10))} aria-label="Zoom in">+</button><button type="button" onClick={()=>{setZoom(1);setOffset({x:0,y:0});}}>Fit</button></div></div>
+        <div className="sme-board-viewport">
+          <div className="sme-board-transform" style={{transform:`translate(${offset.x}px,${offset.y}px) scale(${zoom})`}}>
+            <div ref={boardRef} className={`sme-board ${tool==="pan"?"is-pan":""} ${tool==="select"?"is-select":""}`} onPointerDown={onPointerDown} onPointerMove={onPointerMove} onPointerUp={onPointerUp} onPointerCancel={()=>{gesture.current=null;setDraft(null);}} onContextMenu={e=>e.preventDefault()}>
+              <img src={map.src} alt={map.name+" map"} draggable={false} onLoad={()=>setNotice("Map ready · edits stay on this device")}/>
+              <svg viewBox="0 0 1000 1000" preserveAspectRatio="none" aria-label="Map annotations">{allItems.map(renderItem)}</svg>
+              {!loaded&&<span className="sme-board-black"/>}
+            </div>
+          </div>
+        </div>
+        <div className="sme-history-row"><button type="button" onClick={undo} disabled={!history.length}>↶ Undo</button><button type="button" onClick={redo} disabled={!future.length}>↷ Redo</button><button type="button" onClick={clear} disabled={!items.length}>Clear board</button><span>{items.length} edits · {notice}</span></div>
+      </div>
+      <aside className="sme-properties">
+        <div className="sme-property-heading"><strong>Tool settings</strong><span>PERSONAL BOARD</span></div>
+        <label>Colour <div className="sme-colors">{COLORS.map(c=><button type="button" key={c} aria-label={"Use "+c} className={color===c?"is-picked":""} style={{background:c}} onClick={()=>setColor(c)}/>)}</div></label>
+        <label>Stroke size <input type="range" min="1" max="8" value={size} onChange={e=>setSize(Number(e.target.value))}/><small>{size===1?"Fine":size<5?"Medium":"Bold"}</small></label>
+        {tool==="zone"&&<label>Safe zone phase <select value={phase} onChange={e=>setPhase(Number(e.target.value))}>{[1,2,3,4,5,6].map(n=><option key={n} value={n}>Zone {n}</option>)}</select></label>}
+        {selectedItem&&<div className="sme-selected-settings"><strong>Selected annotation</strong><span>{toolNames[selectedItem.tool]}</span><button type="button" onClick={()=>{commit(items.filter(item=>item.id!==selectedItem.id));setSelected(null);}}>Delete selected</button></div>}
+        <div className="sme-property-spacer"/>
+        <button className="sme-primary-action" type="button" onClick={exportPng}>Export PNG</button>
+        <p>Autosaved locally. This board is private to this browser and is not shared with your squad.</p>
+      </aside>
+    </div>
+  </section>;
+}
