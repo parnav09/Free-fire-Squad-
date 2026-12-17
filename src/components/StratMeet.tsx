@@ -2423,7 +2423,7 @@ export default function StratMeet({ teamId, userId, members, canEdit, isOwner, a
 
   if (screen === "entry") {
     return (
-      <section className="strat-meet strat-meet-read-only-shell" inert aria-readonly="true">
+      <section className="strat-meet">
         <header className="strat-meet-heading">
           <div><span className="strat-kicker">TEAM STRATEGY WORKSPACE</span><h2>Strat Meet</h2><p>Open a map and build your team's plan.</p></div>
           <span className="strat-local-badge">CLOUD + OFFLINE DRAFTS</span>
