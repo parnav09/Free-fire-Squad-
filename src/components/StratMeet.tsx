@@ -285,37 +285,6 @@ function StratActionGlyph({ name }: { name: "layer-visible" | "layer-hidden" | "
 
 export default function StratMeet({ teamId, userId, members, canEdit, isOwner, assignedIglId }: Props) {
   const [screen, setScreen] = useState<"entry" | "gallery" | "overview" | "workstation">("entry");
-  const [entryActiveMeeting, setEntryActiveMeeting] = useState<StratMeetSession | null>(null);
-  // Keep the entry screen's live indicator grounded in the server's active team session.
-  // Poll only while the entry screen is visible; failures fail closed and never show a stale meeting.
-  useEffect(() => {
-    const client = supabase;
-    if (screen !== "entry" || !client) {
-      setEntryActiveMeeting(null);
-      return;
-    }
-    setEntryActiveMeeting(null);
-    let active = true;
-    let requestInFlight = false;
-    const refreshActiveMeeting = async () => {
-      if (requestInFlight) return;
-      requestInFlight = true;
-      try {
-        const current = await loadActiveStratMeet(client, teamId);
-        if (active) setEntryActiveMeeting(current?.status === "active" ? current : null);
-      } catch {
-        if (active) setEntryActiveMeeting(null);
-      } finally {
-        requestInFlight = false;
-      }
-    };
-    void refreshActiveMeeting();
-    const timer = window.setInterval(() => void refreshActiveMeeting(), 5000);
-    return () => {
-      active = false;
-      window.clearInterval(timer);
-    };
-  }, [screen, teamId]);
   const [map, setMap] = useState<StratMeetMap | null>(null);
   const [tool, setTool] = useState<Tool>("select");
   const [moreToolsOpen, setMoreToolsOpen] = useState(false);
@@ -1317,14 +1286,6 @@ export default function StratMeet({ teamId, userId, members, canEdit, isOwner, a
     setSelectedId(null);setSelectedIds([]);
     undoStackRef.current=[];redoStackRef.current=[];
   }, [endedBoard?.session.id,endedBoard?.session.map_id]);
-  const entryMeetingMap = entryActiveMeeting?.team_id === teamId
-    ? STRAT_MEET_MAPS.find((item) => item.id === entryActiveMeeting.map_id) ?? null
-    : null;
-  const joinActiveMeetingFromEntry = () => {
-    if (!entryActiveMeeting || !entryMeetingMap) return;
-    // Reuse the existing active session by opening its map; never create a second meeting.
-    openMap(entryMeetingMap);
-  };
 
   const handleEndedBoardAvailable=useCallback((session:StratMeetSession,snapshot:unknown[])=>{
     const safeSnapshot=Array.isArray(snapshot)?snapshot.filter((item):item is Annotation=>!!item&&typeof item==="object"
@@ -2494,7 +2455,7 @@ export default function StratMeet({ teamId, userId, members, canEdit, isOwner, a
       </header>
       <StratMeetLiveControls
         teamId={teamId}
-        initialSession={entryActiveMeeting?.team_id===teamId?entryActiveMeeting:null}
+        initialSession={null}
         userId={userId}
         displayName={members.find((member) => member.user_id === userId)?.display_name ?? "Team member"}
         isOwner={isOwner}
