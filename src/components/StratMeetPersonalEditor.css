@@ -149,3 +149,65 @@
   .sme-editor button{transition:none!important}
   .sme-toolbar button:hover,.sme-primary-action:hover{transform:none}
 }
+
+/* Delayed shortcut tooltips — desktop pointer only; no clutter on touch screens. */
+@media (hover:hover) and (pointer:fine){
+  .sme-editor :is(.sme-toolbar button,.sme-board-actions button,.sme-history-row button){position:relative}
+  .sme-editor :is(.sme-toolbar button,.sme-board-actions button,.sme-history-row button)::after{
+    content:attr(data-tooltip) "\\A" attr(data-shortcut);
+    white-space:pre;
+    position:absolute;
+    z-index:40;
+    left:50%;
+    bottom:calc(100% + 11px);
+    min-width:max-content;
+    padding:8px 10px;
+    border:1px solid rgba(145,170,205,.24);
+    border-radius:9px;
+    color:#edf6ff;
+    background:linear-gradient(150deg,rgba(20,31,48,.98),rgba(7,12,21,.99));
+    box-shadow:0 12px 30px rgba(0,0,0,.46),inset 0 1px 0 rgba(255,255,255,.06);
+    font-size:11px;
+    font-weight:760;
+    line-height:1.45;
+    letter-spacing:.015em;
+    text-align:center;
+    pointer-events:none;
+    opacity:0;
+    visibility:hidden;
+    transform:translate(-50%,4px);
+    transition:opacity 150ms ease 560ms,transform 150ms ease 560ms,visibility 0s linear 710ms;
+  }
+  .sme-editor :is(.sme-toolbar button,.sme-board-actions button,.sme-history-row button)::before{
+    content:"";
+    position:absolute;
+    z-index:41;
+    left:50%;
+    bottom:calc(100% + 5px);
+    width:7px;
+    height:7px;
+    border-right:1px solid rgba(145,170,205,.24);
+    border-bottom:1px solid rgba(145,170,205,.24);
+    background:#0c1422;
+    transform:translate(-50%,4px) rotate(45deg);
+    opacity:0;
+    visibility:hidden;
+    pointer-events:none;
+    transition:opacity 150ms ease 560ms,transform 150ms ease 560ms,visibility 0s linear 710ms;
+  }
+  .sme-editor :is(.sme-toolbar button,.sme-board-actions button,.sme-history-row button):is(:hover,:focus-visible)::after,
+  .sme-editor :is(.sme-toolbar button,.sme-board-actions button,.sme-history-row button):is(:hover,:focus-visible)::before{
+    opacity:1;
+    visibility:visible;
+    transform:translate(-50%,0);
+    transition-delay:560ms;
+  }
+  .sme-editor :is(.sme-toolbar button,.sme-board-actions button,.sme-history-row button):disabled::after,
+  .sme-editor :is(.sme-toolbar button,.sme-board-actions button,.sme-history-row button):disabled::before{display:none}
+}
+@media (hover:none),(pointer:coarse){
+  .sme-editor [data-tooltip]::before,.sme-editor [data-tooltip]::after{display:none!important}
+}
+@media(prefers-reduced-motion:reduce){
+  .sme-editor [data-tooltip]::before,.sme-editor [data-tooltip]::after{transition:none!important}
+}
