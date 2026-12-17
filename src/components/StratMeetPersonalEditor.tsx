@@ -12,6 +12,23 @@ const keyFor = (mapId:string) => `squad-os:personal-map:v1:${mapId}`;
 const uid = () => `local-${Date.now().toString(36)}-${Math.random().toString(36).slice(2,7)}`;
 const clamp = (n:number) => Math.max(0,Math.min(1000,n));
 
+
+function PersonalToolGlyph({tool}:{tool:Tool}) {
+  const paths:Record<Tool,string>={
+    select:"M5 3l14 11-6 1.5L10 22 5 3z",
+    pan:"M12 2v20M2 12h20M12 2l-3 3m3-3 3 3M22 12l-3-3m3 3-3 3M12 22l-3-3m3 3 3-3M2 12l3-3m-3 3 3 3",
+    marker:"M12 21s7-6.1 7-12a7 7 0 1 0-14 0c0 5.9 7 12 7 12z M12 9a2.2 2.2 0 1 0 0 .1",
+    text:"M4 5h16M12 5v14M8 19h8",
+    route:"M4 19L20 5M4 19l1-6M4 19l6-1",
+    draw:"M4 20l4.5-1 10-10a2.1 2.1 0 0 0-3-3l-10 10L4 20zM13.5 7.5l3 3",
+    rectangle:"M4 5h16v14H4z",
+    circle:"M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18z",
+    zone:"M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zM12 7a5 5 0 1 0 0 10 5 5 0 0 0 0-10z",
+    eraser:"M4 14l8-9a2 2 0 0 1 3 0l5 5a2 2 0 0 1 0 3l-6 6H9zM9 19l5-5"
+  };
+  return <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d={paths[tool]}/></svg>;
+}
+
 export default function StratMeetPersonalEditor({map}:{map:StratMeetMap}) {
   const [tool,setTool]=useState<Tool>("select");
   const [spacePan,setSpacePan]=useState(false);
@@ -132,7 +149,7 @@ export default function StratMeetPersonalEditor({map}:{map:StratMeetMap}) {
   const allItems=[...items,...(draft?[draft]:[])];
   return <section className="sme-editor" aria-label={map.name+" personal map editor"}>
     <div className="sme-toolbar" role="toolbar" aria-label="Map editing tools">
-      {(["select","pan","marker","text","route","draw","rectangle","circle","zone","eraser"] as Tool[]).map(t=><button type="button" key={t} className={tool===t?"is-active":""} aria-pressed={tool===t} onClick={()=>setTool(t)} title={toolNames[t]}><span>{({select:"↖",pan:"✥",marker:"●",text:"T",route:"／",draw:"✎",rectangle:"□",circle:"◯",zone:"◎",eraser:"⌫"} as Record<Tool,string>)[t]}</span><small>{toolNames[t]}</small></button>)}
+      {(["select","pan","marker","text","route","draw","rectangle","circle","zone","eraser"] as Tool[]).map(t=><button type="button" key={t} className={tool===t?"is-active":""} aria-pressed={tool===t} onClick={()=>setTool(t)} title={toolNames[t]}><PersonalToolGlyph tool={t}/><small>{toolNames[t]}</small></button>)}
     </div>
     <div className="sme-editor-layout">
       <div className="sme-board-column">
