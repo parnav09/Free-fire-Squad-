@@ -250,3 +250,6 @@
 .sme-setting-label{color:#cbd8ec;font-size:10px;font-weight:800;letter-spacing:.015em}
 .sme-setting-group .sme-custom-color{margin:0}
 .sme-setting-group .sme-stroke-preview{width:100%}
+
+.sme-board.is-pencil{cursor:crosshair}
+@media(hover:none),(pointer:coarse){.sme-board.is-pencil{cursor:default}}
