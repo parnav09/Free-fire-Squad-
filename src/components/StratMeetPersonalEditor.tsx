@@ -56,6 +56,14 @@ export default function StratMeetPersonalEditor({map}:{map:StratMeetMap}) {
   const [notice,setNotice]=useState("Changes are saved only on this device.");
   const [loadedMapId,setLoadedMapId]=useState<string|null>(null);
   const [mapImageReady,setMapImageReady]=useState(false);
+  const [exportOpen,setExportOpen]=useState(false);
+  const [exportMode,setExportMode]=useState<"full"|"view"|"region">("full");
+  const [exportBusy,setExportBusy]=useState(false);
+  const [exportStage,setExportStage]=useState("");
+  const [region,setRegion]=useState<{x:number;y:number;width:number;height:number}|null>(null);
+  const [regionSelecting,setRegionSelecting]=useState(false);
+  const regionStart=useRef<Point|null>(null);
+
   const [history,setHistory]=useState<Item[][]>([]);
   const [future,setFuture]=useState<Item[][]>([]);
   const boardRef=useRef<HTMLDivElement>(null);
@@ -138,6 +146,7 @@ export default function StratMeetPersonalEditor({map}:{map:StratMeetMap}) {
     setDraft(item);gesture.current={pointer:event.pointerId,start:point,last:point,mode:"draw"};
   };
   const onPointerMove=(event:ReactPointerEvent<HTMLDivElement>)=>{
+    if(regionSelecting&&regionStart.current){const p=localPoint(event),a=regionStart.current;setRegion({x:Math.min(a.x,p.x),y:Math.min(a.y,p.y),width:Math.abs(p.x-a.x),height:Math.abs(p.y-a.y)});event.preventDefault();return;}
     if(event.pointerType==="touch"&&activePointers.current.has(event.pointerId)){activePointers.current.set(event.pointerId,{x:event.clientX,y:event.clientY});if(pinch.current&&activePointers.current.size>=2){const pair=[...activePointers.current.values()];const distance=Math.hypot(pair[0].x-pair[1].x,pair[0].y-pair[1].y);if(pinch.current.distance>0)setZoom(Math.max(.25,Math.min(5,pinch.current.zoom*distance/pinch.current.distance)));event.preventDefault();return;}}
     const active=gesture.current;if(!active||active.pointer!==event.pointerId)return;
     if(active.mode==="pan"){const dx=event.clientX-active.last.x,dy=event.clientY-active.last.y;setOffset(old=>({x:old.x+dx,y:old.y+dy}));active.last={x:event.clientX,y:event.clientY};return;}
@@ -146,6 +155,7 @@ export default function StratMeetPersonalEditor({map}:{map:StratMeetMap}) {
     if(active.mode==="draw"&&draft){setDraft(old=>old?{...old,points:old.tool==="draw"?[...old.points,point]:[old.points[0],point]}:old);}
   };
   const onPointerUp=(event:ReactPointerEvent<HTMLDivElement>)=>{
+    if(regionSelecting&&regionStart.current){regionStart.current=null;setRegionSelecting(false);event.preventDefault();return;}
     if(event.pointerType==="touch"){activePointers.current.delete(event.pointerId);if(activePointers.current.size<2)pinch.current=null;if(!gesture.current)return;}
     const active=gesture.current;if(!active||active.pointer!==event.pointerId)return;
     if(active.mode==="draw"&&draft){let next={...draft};if(next.tool==="marker"||next.tool==="text")next.points=[active.start];if(next.tool==="text"){const label=window.prompt("Enter a short map label","Label");if(label===null){setDraft(null);gesture.current=null;return;}next.label=label.trim().slice(0,40)||"Label";}if(next.tool==="draw"&&next.points.length<2)next.points=[active.start,{x:active.start.x+1,y:active.start.y+1}];commit([...items,next]);setSelected(next.id);setTool("select");setShapePickerOpen(false);}
@@ -153,21 +163,45 @@ export default function StratMeetPersonalEditor({map}:{map:StratMeetMap}) {
   };
   const clear=()=>{if(!items.length&&!draft)return;if(window.confirm("Clear every annotation and remove this map's saved draft?")){setItems([]);setDraft(null);setSelected(null);setHistory([]);setFuture([]);gesture.current=null;localStorage.removeItem(keyFor(map.id));setNotice("Board cleared · draft removed");}};
   const exportPng=async()=>{
-    const image=new Image();image.src=map.src;image.crossOrigin="anonymous";
-    try{await image.decode();const canvas=document.createElement("canvas");canvas.width=Math.max(2048,image.naturalWidth);canvas.height=Math.max(2048,image.naturalHeight);const ctx=canvas.getContext("2d");if(!ctx)throw new Error("Canvas unavailable");ctx.drawImage(image,0,0,canvas.width,canvas.height);const scale=canvas.width/1000;
-      const drawItem=(item:Item)=>{ctx.save();ctx.globalAlpha=Math.max(0,Math.min(1,item.opacity??1));ctx.strokeStyle=item.color;ctx.fillStyle=item.color;ctx.lineWidth=item.size*2*scale;ctx.lineCap="round";ctx.lineJoin="round";const pts=item.points.map(p=>({x:p.x*scale,y:p.y*scale}));const a=pts[0],b=pts[pts.length-1];
-      if(item.tool==="marker"){ctx.beginPath();ctx.arc(a.x,a.y,12*scale,0,Math.PI*2);ctx.fill();}
-      else if(item.tool==="text"){ctx.font=`bold ${22*scale}px sans-serif`;ctx.fillText(item.label??"Label",a.x,a.y);}
-      else if(item.tool==="rectangle"){ctx.strokeRect(a.x,a.y,b.x-a.x,b.y-a.y);}
-      else if(item.tool==="shape"){const p=new Path2D(shapePath(item.shape??"rectangle",a,b));const opacity=Math.max(0,Math.min(1,item.fillOpacity??0.18));if(opacity>0){ctx.save();ctx.globalAlpha=Math.max(0,Math.min(1,item.opacity??1))*opacity;ctx.fill(p);ctx.restore();}ctx.stroke(p);}
-      else if(item.tool==="circle"||item.tool==="zone"){const radius=Math.hypot(b.x-a.x,b.y-a.y);ctx.beginPath();ctx.arc(a.x,a.y,radius,0,Math.PI*2);ctx.stroke();}
-      else{ctx.beginPath();ctx.moveTo(a.x,a.y);if(item.tool==="draw"&&pts.length>2){for(let i=1;i<pts.length-1;i++){const mid={x:(pts[i].x+pts[i+1].x)/2,y:(pts[i].y+pts[i+1].y)/2};ctx.quadraticCurveTo(pts[i].x,pts[i].y,mid.x,mid.y);}ctx.lineTo(b.x,b.y);}else pts.slice(1).forEach(p=>ctx.lineTo(p.x,p.y));ctx.stroke();}
-      ctx.restore();};
-      [...items,...(draft?[draft]:[])].forEach(drawItem);const blob=await new Promise<Blob>((resolve,reject)=>canvas.toBlob(b=>b?resolve(b):reject(new Error("PNG export failed")),"image/png"));const url=URL.createObjectURL(blob);const a=document.createElement("a");a.href=url;a.download=`squad-os-${map.id}-board.png`;a.click();URL.revokeObjectURL(url);
-      // Export is the user's explicit "finish" action: remove the working draft
-      // and clear the board only after the PNG has been generated successfully.
-      setItems([]);setDraft(null);setSelected(null);setHistory([]);setFuture([]);gesture.current=null;localStorage.removeItem(keyFor(map.id));setNotice("PNG exported · draft cleared");
-    }catch{setNotice("Could not export this map. Try again after it finishes loading.");}
+    if(exportBusy)return;
+    setExportBusy(true);setExportStage("Preparing map");
+    try{
+      const image=new Image();image.crossOrigin="anonymous";image.src=map.src;await image.decode();
+      const viewport=document.querySelector(".sme-board-viewport") as HTMLElement|null,board=boardRef.current;
+      if(!viewport||!board)throw new Error("Map view unavailable");
+      const br=board.getBoundingClientRect(),vr=viewport.getBoundingClientRect();
+      let crop={x:0,y:0,width:1000,height:1000};
+      if(exportMode==="view")crop={x:Math.max(0,Math.min(1000,(vr.left-br.left)/br.width*1000)),y:Math.max(0,Math.min(1000,(vr.top-br.top)/br.height*1000)),width:Math.min(1000,vr.width/br.width*1000),height:Math.min(1000,vr.height/br.height*1000)};
+      if(exportMode==="region"){if(!region||region.width<2||region.height<2)throw new Error("Select a region on the map first");crop=region;}
+      setExportStage("Rendering image");
+      const sw=image.naturalWidth||2048,sh=image.naturalHeight||2048,ratio=Math.min(3,4096/Math.max(1,crop.width/1000*sw),4096/Math.max(1,crop.height/1000*sh));
+      const w=Math.max(1,Math.round(crop.width/1000*sw*ratio)),h=Math.max(1,Math.round(crop.height/1000*sh*ratio));
+      const canvas=document.createElement("canvas");canvas.width=w;canvas.height=h;const ctx=canvas.getContext("2d");if(!ctx)throw new Error("Canvas unavailable");
+      ctx.drawImage(image,crop.x/1000*sw,crop.y/1000*sh,crop.width/1000*sw,crop.height/1000*sh,0,0,w,h);
+      const sx=w/crop.width,sy=h/crop.height,unit=Math.min(sx,sy);
+      [...items,...(draft?[draft]:[])].forEach(item=>{
+        if(!item.points.length)return;ctx.save();const a0=item.points[0];
+        if(exportMode==="view"){ctx.translate((a0.x-crop.x)*sx,(a0.y-crop.y)*sy);ctx.scale(1/zoom,1/zoom);ctx.translate(-(a0.x-crop.x)*sx,-(a0.y-crop.y)*sy);}
+        ctx.globalAlpha=Math.max(0,Math.min(1,item.opacity??1));ctx.strokeStyle=item.color;ctx.fillStyle=item.color;ctx.lineWidth=item.size*2*unit;ctx.lineCap="round";ctx.lineJoin="round";
+        const pts=item.points.map(p=>({x:(p.x-crop.x)*sx,y:(p.y-crop.y)*sy})),a=pts[0],b=pts[pts.length-1];
+        if(item.tool==="marker"){ctx.beginPath();ctx.arc(a.x,a.y,18*unit,0,Math.PI*2);ctx.fill();ctx.beginPath();ctx.arc(a.x,a.y,7*unit,0,Math.PI*2);ctx.fillStyle="#08111d";ctx.fill();}
+        else if(item.tool==="text"){ctx.font=`800 ${30*unit}px system-ui,sans-serif`;ctx.fillText(item.label??"Label",a.x,a.y);}
+        else if(item.tool==="rectangle")ctx.strokeRect(a.x,a.y,b.x-a.x,b.y-a.y);
+        else if(item.tool==="shape"){const path=new Path2D(shapePath(item.shape??"rectangle",a,b));const alpha=Math.max(0,Math.min(1,item.fillOpacity??.18));if(alpha){ctx.save();ctx.globalAlpha*=alpha;ctx.fill(path);ctx.restore();}ctx.stroke(path);}
+        else if(item.tool==="circle"||item.tool==="zone"){ctx.beginPath();ctx.arc(a.x,a.y,Math.hypot(b.x-a.x,b.y-a.y),0,Math.PI*2);ctx.stroke();}
+        else{ctx.beginPath();ctx.moveTo(a.x,a.y);if(item.tool==="draw"&&pts.length>2){for(let i=1;i<pts.length-1;i++){const mid={x:(pts[i].x+pts[i+1].x)/2,y:(pts[i].y+pts[i+1].y)/2};ctx.quadraticCurveTo(pts[i].x,pts[i].y,mid.x,mid.y);}ctx.lineTo(b.x,b.y);}else pts.slice(1).forEach(p=>ctx.lineTo(p.x,p.y));ctx.stroke();}
+        ctx.restore();
+      });
+      setExportStage("Preparing PNG");
+      const blob=await new Promise<Blob>((resolve,reject)=>canvas.toBlob(b=>b?resolve(b):reject(new Error("PNG encoding failed")),"image/png"));
+      const filename=`squad-os-${map.id}-${exportMode}.png`,file=new File([blob],filename,{type:"image/png"});
+      setExportStage("Saving image");
+      let shared=false;
+      if(/Android|iPhone|iPad/i.test(navigator.userAgent)&&navigator.share&&navigator.canShare?.({files:[file]})){await navigator.share({files:[file],title:"Squad OS map export"});shared=true;}
+      if(!shared){const url=URL.createObjectURL(blob),link=document.createElement("a");link.href=url;link.download=filename;link.style.display="none";document.body.appendChild(link);link.click();link.remove();window.setTimeout(()=>URL.revokeObjectURL(url),30000);}
+      setItems([]);setDraft(null);setSelected(null);setHistory([]);setFuture([]);gesture.current=null;localStorage.removeItem(keyFor(map.id));setNotice("Export saved · board cleared");setExportOpen(false);setRegion(null);
+    }catch(error){const msg=error instanceof Error?error.message:"Export failed";if(!msg.toLowerCase().includes("abort"))setNotice(msg==="Select a region on the map first"?msg:"Export failed. Your edits are unchanged.");}
+    finally{setExportBusy(false);setExportStage("");}
   };
   const renderItem=(item:Item)=>{const a=item.points[0],b=item.points[item.points.length-1];const common={stroke:item.color,strokeWidth:item.size*2,fill:"none",strokeLinecap:"round" as const,strokeLinejoin:"round" as const,vectorEffect:"non-scaling-stroke" as const};const shapeFill={fill:item.color,fillOpacity:Math.max(0,Math.min(1,item.fillOpacity??0.18))};
     return <g key={item.id} transform={`translate(${a.x} ${a.y}) scale(${1/zoom}) translate(${-a.x} ${-a.y})`} opacity={Math.max(0,Math.min(1,item.opacity??1))} onMouseEnter={()=>setHovered(item.id)} onClick={()=>{if(tool==="select")setSelected(item.id);}} className={selected===item.id?"sme-selected":""}>
@@ -181,6 +215,20 @@ export default function StratMeetPersonalEditor({map}:{map:StratMeetMap}) {
   };
   const allItems=[...items,...(draft?[draft]:[])];
   return <section ref={editorRef} className="sme-editor" aria-label={map.name+" personal map editor"}>
+    {exportOpen&&<div className="sme-export-backdrop" role="presentation" onMouseDown={e=>{if(e.target===e.currentTarget&&!exportBusy)setExportOpen(false);}}>
+      <section className="sme-export-studio" role="dialog" aria-modal="true" aria-labelledby="sme-export-title">
+        <header><div><span className="sme-export-eyebrow">PERSONAL MAP</span><h2 id="sme-export-title">Export Studio</h2><p>Choose what to include in your image.</p></div><button type="button" className="sme-export-close" aria-label="Close export studio" disabled={exportBusy} onClick={()=>setExportOpen(false)}><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg></button></header>
+        <div className="sme-export-modes" role="radiogroup" aria-label="Export area">
+          <button type="button" role="radio" aria-checked={exportMode==="full"} className={exportMode==="full"?"is-active":""} onClick={()=>{setExportMode("full");setRegionSelecting(false);}}><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="2"/><path d="M8 3v18M16 3v18M3 8h18M3 16h18"/></svg><strong>Full Map</strong><small>Entire map and annotations</small></button>
+          <button type="button" role="radio" aria-checked={exportMode==="view"} className={exportMode==="view"?"is-active":""} onClick={()=>{setExportMode("view");setRegionSelecting(false);}}><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12s3.2-6 9-6 9 6 9 6-3.2 6-9 6-9-6-9-6z"/><circle cx="12" cy="12" r="2.5"/></svg><strong>Current View</strong><small>Visible map area</small></button>
+          <button type="button" role="radio" aria-checked={exportMode==="region"} className={exportMode==="region"?"is-active":""} onClick={()=>{setExportMode("region");setRegion(null);setRegionSelecting(true);}}><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5"/></svg><strong>Custom Region</strong><small>Select an area on map</small></button>
+        </div>
+        {exportMode==="region"&&<div className="sme-export-region-note">{regionSelecting?"Drag on the map to select an area.":region?"Region selected.":"Select an area on the map."}<button type="button" onClick={()=>{setRegion(null);setRegionSelecting(true);}}>Select region</button></div>}
+        <div className="sme-export-summary"><span>Format</span><strong>PNG</strong><span>Included</span><strong>Visible annotations</strong></div>
+        {exportBusy?<div className="sme-export-progress" role="status" aria-live="polite"><div className="sme-export-progress-track"><i/></div><span>{exportStage}</span></div>:<button className="sme-primary-action sme-export-submit" type="button" disabled={exportMode==="region"&&(!region||region.width<2||region.height<2||regionSelecting)} onClick={exportPng}>Export</button>}
+        <p className="sme-export-footnote">Successful export clears this board. If saving fails, your edits remain.</p>
+      </section>
+    </div>}
     <div className="sme-toolbar" role="toolbar" aria-label="Map editing tools">
       {(["select","pan","marker","text","route","draw","shape","eraser"] as Tool[]).map(t=>{const shortcuts:Partial<Record<Tool,string>>={select:"V",pan:"Space + drag",marker:"M",text:"T",route:"L",draw:"D",shape:"S",eraser:"E"};return <button type="button" key={t} className={tool===t?"is-active":""} aria-pressed={tool===t} onClick={()=>{setTool(t);setShapePickerOpen(t==="shape"?!shapePickerOpen:false);}} data-tooltip={toolNames[t]} data-shortcut={shortcuts[t]??""} aria-label={toolNames[t]+(shortcuts[t]?", shortcut "+shortcuts[t]:"")}><PersonalToolGlyph tool={t}/><small>{toolNames[t]}</small></button>})}
     </div>
@@ -192,6 +240,7 @@ export default function StratMeetPersonalEditor({map}:{map:StratMeetMap}) {
           <div className="sme-board-transform" style={{transform:`translate(${offset.x}px,${offset.y}px) scale(${zoom})`}}>
             <div ref={boardRef} tabIndex={0} className={`sme-board ${tool==="pan"||spacePan?"is-pan":""} ${tool==="select"?"is-select":""} ${tool==="draw"?"is-pencil":""}`} onWheel={onBoardWheel} onPointerDown={onPointerDown} onPointerMove={onPointerMove} onPointerUp={onPointerUp} onPointerCancel={e=>{activePointers.current.delete(e.pointerId);pinch.current=null;gesture.current=null;setDraft(null);}} onMouseLeave={()=>setHovered(null)} onContextMenu={e=>e.preventDefault()}>
               <img src={map.src} alt={map.name+" map"} draggable={false} onLoad={()=>{setMapImageReady(true);setNotice("Map ready · edits stay on this device");}} onError={()=>setMapImageReady(false)}/>
+              {region&&exportOpen&&exportMode==="region"&&<div className="sme-region-selection" style={{left:`${region.x/10}%`,top:`${region.y/10}%`,width:`${region.width/10}%`,height:`${region.height/10}%`}} aria-label="Selected export region"/>}
               <svg viewBox="0 0 1000 1000" preserveAspectRatio="none" aria-label="Map annotations">{allItems.map(renderItem)}{allItems.filter(item=>item.locked).map(item=>{const a=item.points[0];return <g key={item.id+"-lock"} className="sme-map-lock" transform={`translate(${Math.min(960,a.x+18)} ${Math.max(24,a.y-28)}) scale(${1/zoom})`} role="button" tabIndex={0} aria-label="Unlock object" onPointerDown={e=>e.stopPropagation()} onClick={e=>{e.stopPropagation();commit(items.map(entry=>entry.id===item.id?{...entry,locked:false}:entry));setSelected(item.id);}} onKeyDown={e=>{if(e.key==="Enter"||e.key===" "){e.preventDefault();e.stopPropagation();commit(items.map(entry=>entry.id===item.id?{...entry,locked:false}:entry));setSelected(item.id);}}}><circle r="15" fill="#091522" stroke="#70d8ed" strokeWidth="2"/><path d="M-5 -2v-4a5 5 0 0 1 9-3M-7 -2h14v10H-7zM0 2v3" fill="none" stroke="#c9f7ff" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"/></g>})}</svg>
               {selectedItem&&<div className="sme-object-actions" style={{left:`${Math.max(3,Math.min(82,selectedItem.points[0].x/10))}%`,top:`${Math.max(3,Math.min(88,selectedItem.points[0].y/10))}%`}} onMouseEnter={()=>setHovered(selectedItem.id)}>
                 <span>{toolNames[selectedItem.tool]}{selectedItem.locked?" · Locked":""}</span>
@@ -217,7 +266,7 @@ export default function StratMeetPersonalEditor({map}:{map:StratMeetMap}) {
         {selectedItem&&<div className="sme-setting-group"><span className="sme-setting-label">Overall opacity</span><div className="sme-size-heading"><small>Transparent</small><strong>{activeOpacity}%</strong><small>Opaque</small></div><input className="sme-stroke-range" type="range" min="0" max="100" step="1" value={activeOpacity} onPointerDown={beginPropertyEdit} onKeyDown={e=>{if(e.key.startsWith("Arrow"))beginPropertyEdit();}} onChange={e=>{const value=Number(e.target.value);setItems(old=>old.map(item=>item.id===selectedItem.id?{...item,opacity:value/100}:item));}}/></div>}
     <div className="sme-shortcut-area"><button type="button" className="sme-shortcut-toggle" aria-expanded={shortcutsOpen} data-tooltip="Keyboard shortcuts" onClick={()=>setShortcutsOpen(v=>!v)}><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M9.6 9a2.5 2.5 0 1 1 4.1 1.9c-1 .8-1.7 1.2-1.7 2.6M12 17h.01"/></svg><span>Keyboard shortcuts</span></button>{shortcutsOpen&&<div className="sme-shortcut-panel"><div><span>Select / Move</span><kbd>V</kbd></div><div><span>Pan while holding</span><kbd>Space</kbd></div><div><span>Marker</span><kbd>M</kbd></div><div><span>Text</span><kbd>T</kbd></div><div><span>Line / Route</span><kbd>L</kbd></div><div><span>Pencil</span><kbd>D</kbd></div><div><span>Shapes</span><kbd>S</kbd></div><div><span>Eraser</span><kbd>E</kbd></div><div><span>Delete selected</span><kbd>Delete</kbd></div><div><span>Undo</span><kbd>Ctrl / ⌘ + Z</kbd></div><div><span>Redo</span><kbd>Ctrl / ⌘ + Shift + Z</kbd></div><div><span>Redo (alternate)</span><kbd>Ctrl / ⌘ + Y</kbd></div><div><span>Zoom</span><kbd>Ctrl / ⌘ + Scroll</kbd></div><div><span>Zoom in / out</span><kbd>+ / −</kbd></div><div><span>Fit map</span><kbd>0</kbd></div></div>}</div>
         <div className="sme-property-spacer"/>
-        <button className="sme-primary-action" type="button" onClick={exportPng}>Export PNG</button>
+        <button className="sme-primary-action" type="button" onClick={()=>setExportOpen(true)}>Export</button>
         <p>Saved on this device. Desktop: Space + drag to pan · Ctrl/⌘ + wheel to zoom · Delete to remove · Ctrl/⌘ + Z to undo. Mobile: drag to draw · pinch to zoom.</p>
       </aside>
     </div>
