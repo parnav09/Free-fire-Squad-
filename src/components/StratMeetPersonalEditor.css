@@ -348,3 +348,8 @@
 .sme-edit-text-action:hover{border-color:rgba(169,239,248,.8)!important;color:#effcff!important}
 @media(max-width:850px){.sme-properties{grid-template-columns:minmax(0,1fr)}.sme-properties .sme-setting-group{min-width:0}.sme-object-actions{max-width:calc(100% - 8px);gap:4px}}
 @media(max-width:390px){.sme-toolbar{gap:5px;padding:6px}.sme-toolbar button{flex-basis:56px;min-width:56px}.sme-board-actions>div{width:100%;justify-content:flex-end}.sme-history-row button{flex:1 1 auto;min-width:0}}
+
+.sme-text-edit-inline{display:flex;align-items:center;gap:4px;min-width:0;padding:3px;border:1px solid rgba(112,216,237,.35);border-radius:9px;background:#081321}
+.sme-text-edit-inline input{width:clamp(92px,16vw,180px);min-width:0;height:34px;padding:0 8px;border:1px solid rgba(145,170,205,.24);border-radius:7px;color:#eff8ff;background:#101b2b;font:650 11px/1.2 inherit}
+.sme-text-edit-inline button{width:34px!important;height:34px!important;min-width:34px!important;min-height:34px!important}
+@media(max-width:850px){.sme-text-edit-inline{max-width:100%;flex:1 1 100%}.sme-text-edit-inline input{width:100%;flex:1 1 auto}.sme-object-actions{flex-wrap:wrap}}
