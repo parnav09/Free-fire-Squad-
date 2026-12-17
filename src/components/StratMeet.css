@@ -1206,3 +1206,10 @@ button.strat-mode-card:hover { border-color: rgba(112,216,237,.62); transform: t
 @media(max-width:760px){.strat-map-overview{min-height:calc(100dvh - 160px);padding:14px;border-radius:15px}.strat-map-overview-header{grid-template-columns:auto minmax(0,1fr) auto;gap:8px}.strat-map-overview-heading{text-align:left}.strat-map-overview-heading h2{font-size:22px}.strat-map-overview-frame{min-height:0;flex:1}.strat-map-overview-frame img{max-height:calc(100dvh - 260px)}.strat-map-overview-footer{font-size:8px}.strat-map-gallery{grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}}
 @media(max-width:390px){.strat-map-overview-header{grid-template-columns:1fr auto}.strat-map-overview-header>.strat-back-link{grid-column:1/-1}.strat-map-overview-heading{text-align:left}.strat-map-gallery{gap:9px}}
 @media(prefers-reduced-motion:reduce){.strat-map-overview *{scroll-behavior:auto!important;transition:none!important}}
+
+/* Personal map editor: black-only loading surfaces and no asset dimensions. */
+.strat-map-asset-card{position:relative;display:block;width:100%;height:100%;overflow:hidden;background:#000}
+.strat-map-asset-black{position:absolute;inset:0;background:#000}
+.strat-map-asset-card img{position:absolute;inset:0;display:block;width:100%;height:100%;object-fit:contain;background:#000}
+.strat-map-asset-resolution,.strat-map-asset-fallback{display:none!important}
+.strat-map-overview-frame{background:#000}
