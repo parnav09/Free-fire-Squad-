@@ -1184,3 +1184,25 @@ button.strat-mode-card:hover { border-color: rgba(112,216,237,.62); transform: t
 /* Strat Meet build phase: render-only shell; no interactive controls or pointer input. */
 .strat-meet-read-only-shell { pointer-events:none !important; user-select:none !important; -webkit-user-select:none !important; }
 .strat-meet-read-only-shell :is(button,a,input,select,textarea,[role="button"],[tabindex]) { pointer-events:none !important; cursor:default !important; }
+
+
+/* Full Map library and dedicated overview — responsive presentation. */
+.strat-meet:not(.strat-workstation){pointer-events:auto!important;user-select:auto!important;-webkit-user-select:auto!important}
+.strat-meet:not(.strat-workstation) :is(button,a,[role="button"],[tabindex]){pointer-events:auto!important;cursor:pointer!important}
+.strat-map-overview{display:grid;gap:clamp(14px,2vw,24px);width:100%;min-height:clamp(520px,72vh,900px);padding:clamp(16px,2.4vw,30px);border:1px solid rgba(135,160,200,.14);border-radius:20px;background:radial-gradient(ellipse at 50% 0%,rgba(65,113,145,.10),transparent 55%),#070a12;box-shadow:0 24px 70px rgba(0,0,0,.22)}
+.strat-map-overview-header{display:grid;grid-template-columns:minmax(110px,1fr) minmax(0,2fr) minmax(60px,1fr);align-items:center;gap:14px}
+.strat-map-overview-heading{text-align:center;min-width:0}
+.strat-map-overview-heading h2{margin:5px 0 3px;color:#eff7ff;font-size:clamp(22px,3vw,34px);font-weight:900;letter-spacing:-.035em}
+.strat-map-overview-heading p{margin:0;color:#8fa3bd;font-size:11px}
+.strat-map-overview-index{justify-self:end;color:#d7e8f8;font:800 14px/1 ui-monospace,monospace}
+.strat-map-overview-index i{color:#73859e;font-style:normal;font-size:11px}
+.strat-map-overview-frame{display:grid;place-items:center;min-height:320px;overflow:hidden;border:1px solid rgba(139,169,202,.18);border-radius:15px;background:radial-gradient(ellipse at center,rgba(38,63,85,.17),transparent 70%),#05070c;box-shadow:inset 0 1px 0 rgba(255,255,255,.035),0 16px 42px rgba(0,0,0,.28)}
+.strat-map-overview-frame img{display:block;width:100%;height:100%;max-height:min(72vh,850px);object-fit:contain;object-position:center}
+.strat-map-overview-footer{display:flex;justify-content:space-between;gap:12px;color:#7f93ad;font-size:9px;font-weight:850;letter-spacing:.14em}
+.strat-map-overview-footer span:last-child{color:#b8cbe0}
+.strat-map-card{cursor:pointer}
+.strat-map-card:focus-visible,.strat-map-overview .strat-back-link:focus-visible{outline:2px solid #8be5f3;outline-offset:4px}
+@media(min-width:1101px){.strat-map-gallery{grid-template-columns:repeat(3,minmax(0,1fr));gap:22px;overflow:visible}.strat-map-image-wrap{aspect-ratio:1.5/1}.strat-map-card{min-width:0}}
+@media(max-width:760px){.strat-map-overview{min-height:calc(100dvh - 160px);padding:14px;border-radius:15px}.strat-map-overview-header{grid-template-columns:auto minmax(0,1fr) auto;gap:8px}.strat-map-overview-heading{text-align:left}.strat-map-overview-heading h2{font-size:22px}.strat-map-overview-frame{min-height:0;flex:1}.strat-map-overview-frame img{max-height:calc(100dvh - 260px)}.strat-map-overview-footer{font-size:8px}.strat-map-gallery{grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}}
+@media(max-width:390px){.strat-map-overview-header{grid-template-columns:1fr auto}.strat-map-overview-header>.strat-back-link{grid-column:1/-1}.strat-map-overview-heading{text-align:left}.strat-map-gallery{gap:9px}}
+@media(prefers-reduced-motion:reduce){.strat-map-overview *{scroll-behavior:auto!important;transition:none!important}}

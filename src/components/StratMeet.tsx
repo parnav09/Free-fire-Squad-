@@ -283,7 +283,7 @@ function StratActionGlyph({ name }: { name: "layer-visible" | "layer-hidden" | "
 }
 
 export default function StratMeet({ teamId, userId, members, canEdit, isOwner, assignedIglId }: Props) {
-  const [screen, setScreen] = useState<"entry" | "gallery" | "workstation">("entry");
+  const [screen, setScreen] = useState<"entry" | "gallery" | "overview" | "workstation">("entry");
   const [entryActiveMeeting, setEntryActiveMeeting] = useState<StratMeetSession | null>(null);
   // Keep the entry screen's live indicator grounded in the server's active team session.
   // Poll only while the entry screen is visible; failures fail closed and never show a stale meeting.
@@ -1311,7 +1311,7 @@ export default function StratMeet({ teamId, userId, members, canEdit, isOwner, a
     }
     setMapImageReady(false);
     setMap(nextMap);
-    setScreen("workstation");
+    setScreen("overview");
     setTool("select");
     setSelectedId(null);setSelectedIds([]);
     undoStackRef.current=[];redoStackRef.current=[];
@@ -2423,7 +2423,7 @@ export default function StratMeet({ teamId, userId, members, canEdit, isOwner, a
 
   if (screen === "entry") {
     return (
-      <section className="strat-meet strat-meet-read-only-shell" inert aria-readonly="true">
+      <section className="strat-meet">
         <header className="strat-meet-heading">
           <div><span className="strat-kicker">TEAM STRATEGY WORKSPACE</span><h2>Strat Meet</h2><p>Open a map and build your team's plan.</p></div>
           <span className="strat-local-badge">CLOUD + OFFLINE DRAFTS</span>
@@ -2473,6 +2473,22 @@ export default function StratMeet({ teamId, userId, members, canEdit, isOwner, a
             </button>
           ))}
         </div>
+      </section>
+    );
+  }
+
+  if (screen === "overview" && map) {
+    return (
+      <section className="strat-meet strat-map-overview">
+        <header className="strat-map-overview-header">
+          <button className="strat-back-link" type="button" onClick={() => setScreen("gallery")}><span className="strat-icon-back"><StratBackGlyph /></span>All maps</button>
+          <div className="strat-map-overview-heading"><span className="strat-kicker">STRAT MEET · FULL MAP</span><h2>{map.name}</h2><p>Full map overview</p></div>
+          <span className="strat-map-overview-index">{String(STRAT_MEET_MAPS.findIndex(item => item.id === map.id) + 1).padStart(2,"0")} <i>/ 07</i></span>
+        </header>
+        <div className="strat-map-overview-frame">
+          <img src={map.src} alt={map.name + " full map overview"} draggable={false} />
+        </div>
+        <footer className="strat-map-overview-footer"><span>ORIGINAL MAP ARTWORK</span><span>{map.name.toUpperCase()}</span></footer>
       </section>
     );
   }
