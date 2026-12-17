@@ -245,3 +245,8 @@
 @media(prefers-reduced-motion:reduce){
   .sme-colors button{transition:none}
 }
+
+.sme-setting-group{display:grid;gap:9px;min-width:0}
+.sme-setting-label{color:#cbd8ec;font-size:10px;font-weight:800;letter-spacing:.015em}
+.sme-setting-group .sme-custom-color{margin:0}
+.sme-setting-group .sme-stroke-preview{width:100%}
