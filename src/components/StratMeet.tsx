@@ -10,7 +10,7 @@ import { supabase } from "../lib/supabase/client";
 import "./StratMeet.css";
 import StratMeetV2MeetingPanel from "./StratMeetV2MeetingPanel";
 import StratMeetMobileTouchpad from "./StratMeetMobileTouchpad";
-import { startStratMeetV2, appendStratMeetV2Operation } from "../lib/strat-meet-v2/realtime";
+import { startStratMeetV2, appendStratMeetV2Operation, type StratMeetV2OperationInput } from "../lib/strat-meet-v2/realtime";
 import { enqueueStratMeetV2Operation, isRetryableStratMeetV2Error } from "../lib/strat-meet-v2/offline-queue";
 import StratMeetColorPicker from "./StratMeetColorPicker";
 import { normalizeStratMeetPointer, type StratMeetEphemeralDraft, type StratMeetEphemeralEvent, type StratMeetSession } from "../lib/strat-meet/realtime";
@@ -470,7 +470,7 @@ export default function StratMeet({ teamId, userId, members, canEdit, isOwner, a
     routeDraftCreatedRef.current=true;
     routeDraftWriteRef.current=routeDraftWriteRef.current.then(async()=>{
       try{
-        const operation={sessionId:liveSessionId,opId:crypto.randomUUID(),clientId:routeDraftClientIdRef.current,clientSequence:++routeDraftClientSequenceRef.current,operationType,objectId,payload:{object:draft}};
+        const operation:StratMeetV2OperationInput={sessionId:liveSessionId,opId:crypto.randomUUID(),clientId:routeDraftClientIdRef.current,clientSequence:++routeDraftClientSequenceRef.current,operationType,objectId,payload:{object:draft}};
         try{await appendStratMeetV2Operation(supabase,operation,true);}
         catch(error){if(isRetryableStratMeetV2Error(error)){try{await enqueueStratMeetV2Operation(operation);setLiveWorkspaceError("Connection lost. Route progress is saved on this device and will sync after reconnect.");}catch{setLiveWorkspaceError("Connection lost and this device could not persist the route point. Keep this meeting open and reconnect before leaving.");}}else setLiveWorkspaceError(error instanceof Error?error.message:"Route point could not be synced.");}
     });
@@ -479,7 +479,7 @@ export default function StratMeet({ teamId, userId, members, canEdit, isOwner, a
     const objectId=routeDraftIdRef.current;
     if(objectId&&remove&&routeDraftCreatedRef.current&&liveMeetingActiveRef.current&&liveSessionId){
       routeDraftWriteRef.current=routeDraftWriteRef.current.then(async()=>{
-        const operation={sessionId:liveSessionId,opId:crypto.randomUUID(),clientId:routeDraftClientIdRef.current,clientSequence:++routeDraftClientSequenceRef.current,operationType:"delete" as const,objectId,payload:{deleted:true}};
+        const operation:StratMeetV2OperationInput={sessionId:liveSessionId,opId:crypto.randomUUID(),clientId:routeDraftClientIdRef.current,clientSequence:++routeDraftClientSequenceRef.current,operationType:"delete",objectId,payload:{deleted:true}};
         try{await appendStratMeetV2Operation(supabase,operation,true);}
         catch(error){if(isRetryableStratMeetV2Error(error)){try{await enqueueStratMeetV2Operation(operation);setLiveWorkspaceError("Route removal is saved on this device and will sync after reconnect.");}catch{setLiveWorkspaceError("Route removal could not be persisted offline. Reconnect before leaving this meeting.");}}else setLiveWorkspaceError(error instanceof Error?error.message:"Route draft could not be cleared for teammates.");}
       });
