@@ -32,20 +32,30 @@ test("Strat Meet v2 paginates operation history and recovers sequence gaps", asy
   assert.match(panel, /status===\"SUBSCRIBED\"/);
 });
 
-test("mobile touchpad is manual, sits below the map, and swaps with tool settings", async () => {
+test("mobile touchpad is a cursor-only controller with a deliberate hold-to-draw pen gesture", async () => {
   const workspace = await read("../src/components/StratMeet.tsx");
   const touchpad = await read("../src/components/StratMeetMobileTouchpad.tsx");
+  const touchpadCss = await read("../src/components/StratMeetMobileTouchpad.css");
   const mapViewport = workspace.indexOf('className="strat-map-viewport"');
   const mapStatus = workspace.indexOf('className="strat-readonly-note"');
   const touchpadIndex = workspace.indexOf("<StratMeetMobileTouchpad");
   const settingsIndex = workspace.indexOf('className={"strat-properties"');
-  assert.ok(mapViewport >= 0 && mapStatus < touchpadIndex && touchpadIndex < settingsIndex, "touchpad must be below the map viewport and before the settings panel");
+  assert.ok(mapViewport >= 0 && mapStatus < touchpadIndex && touchpadIndex < settingsIndex, "touchpad must stay below the map viewport and before the settings panel");
   assert.doesNotMatch(workspace, /pointerType==="touch"[\s\S]{0,600}setMobileTouchpadOpen\(true\)/);
   assert.match(workspace, /className="strat-touchpad-toggle"/);
-  assert.match(workspace, /setMobileSettingsOpen\(true\)/);
-  assert.match(workspace, /useEffect\(\(\)=>\{if\(mobileTouchpadOpen\)/);
-  assert.match(touchpad, /onPointerMove/);
-  assert.match(touchpad, /onPlace/);
+  assert.match(workspace, /onPenActivate=\{\(\)=>\{touchpadPenActivationRef\.current=true;setTool\("draw"\)/);
+  assert.match(workspace, /onDrawStart=\{point=>/);
+  assert.match(workspace, /onDrawMove=\{point=>/);
+  assert.match(workspace, /onDrawEnd=\{point=>/);
+  assert.match(touchpad, /const PEN_HOLD_MS = 4000/);
+  assert.match(touchpad, /window\.setTimeout\(\(\) =>/);
+  assert.match(touchpad, /onPenActivate\(\)/);
+  assert.match(touchpad, /penArmed\.current && allowPen/);
+  assert.match(touchpad, /onDrawStart\(next\)/);
+  assert.match(touchpad, /onDrawMove\(next\)/);
+  assert.match(touchpad, /onDrawEnd\(lastPoint\.current\)/);
+  assert.doesNotMatch(touchpad, /onPlace|Place \/ Select|dispatchEvent/);
+  assert.match(touchpadCss, /\.strat-touchpad-body\{display:grid;grid-template-columns:minmax\(0,1fr\)/);
 });
 
 test("touchpad and desktop mouse share one ephemeral Realtime cursor stream with per-player identity", async () => {
