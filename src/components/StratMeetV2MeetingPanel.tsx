@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { supabase } from "../lib/supabase/client";
 import { startStratMeetV2, setStratMeetV2LiveSyncConsent, appendStratMeetV2Operation, subscribeToStratMeetV2 } from "../lib/strat-meet-v2/realtime";
 import "./StratMeetV2MeetingPanel.css";
@@ -6,7 +6,7 @@ import "./StratMeetV2MeetingPanel.css";
 type Member = { user_id: string; display_name: string; player_number: number | null };
 type Session = { id: string; team_id: string; map_id: string; status: "active" | "ended"; started_by: string; created_at: string };
 type Proposal = { id: string; session_id: string; status: "pending" | "passed" | "cancelled"; electorate_size: number; yes_votes: number };
-type Props = { teamId: string; mapId: string; userId: string; members: Member[]; onMeetingStateChange?: (active: boolean, sessionId: string | null) => void; placement?: "entry" | "workspace"; autoJoin?: boolean; onOpenMap?: (mapId: string) => void; annotations?: unknown[]; onAnnotationsChange?: (items: unknown[]) => void };
+type Props = { teamId: string; mapId: string; userId: string; members: Member[]; onMeetingStateChange?: (active: boolean, sessionId: string | null) => void; placement?: "entry" | "workspace"; autoJoin?: boolean; onOpenMap?: (mapId: string) => void; annotations?: unknown[]; onAnnotationsChange?: (items: unknown[] | ((current: unknown[]) => unknown[])) => void };
 
 export default function StratMeetV2MeetingPanel(props: Props) {
   const { teamId, mapId, userId, members, onMeetingStateChange, placement = "workspace", autoJoin = false, onOpenMap, annotations = [], onAnnotationsChange } = props;
