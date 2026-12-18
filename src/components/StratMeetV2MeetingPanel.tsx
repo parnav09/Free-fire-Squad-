@@ -170,11 +170,15 @@ export default function StratMeetV2MeetingPanel(props: Props) {
       });
     };
     const fetchAfter = async (sequence: number, objects?: Map<string, Record<string, unknown>>) => {
+      const { data: boardState, error: boardStateError } = await supabase.from("strat_meet_board_state_v2")
+        .select("next_sequence").eq("session_id", session.id).maybeSingle();
+      if (boardStateError) throw boardStateError;
+      const highWaterSequence = Math.max(0, Number(boardState?.next_sequence ?? 1) - 1);
       let cursor = sequence;
-      while (!disposed) {
+      while (!disposed && cursor < highWaterSequence) {
         const { data, error } = await supabase.from("strat_meet_operations_v2")
           .select("session_id,operation_sequence,op_id,actor_id,client_id,client_sequence,operation_type,object_id,object_revision,payload,accepted_at")
-          .eq("session_id", session.id).gt("operation_sequence", cursor)
+          .eq("session_id", session.id).gt("operation_sequence", cursor).lte("operation_sequence", highWaterSequence)
           .order("operation_sequence", { ascending: true }).range(0, 499);
         if (error) throw error;
         const rows = (data ?? []) as unknown as import("../lib/strat-meet-v2/realtime").StratMeetV2Operation[];
