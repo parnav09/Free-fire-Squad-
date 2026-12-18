@@ -815,7 +815,8 @@ export default function StratMeetLiveControls(props: Props) {
     recordStratMeetMetric("meeting_realtime_auth_ms",performance.now()-realtimeAuthStartedAt);
     if(disposed)return;
     const createdChannel=createStratMeetChannel(client,sessionId,userId,(event:StratMeetBoardEvent)=>{
-      if(event.event_type==="board-cleared")setEphemeralEvents([]);\n      if(!hydratedOnce&&event.sequence_number>sequenceRef.current)lastRemoteRef.current=JSON.stringify(event.snapshot);
+      if(event.event_type==="board-cleared")setEphemeralEvents([]);
+      if(!hydratedOnce&&event.sequence_number>sequenceRef.current)lastRemoteRef.current=JSON.stringify(event.snapshot);
       else if(hydratedOnce&&event.sequence_number>sequenceRef.current){sequenceRef.current=event.sequence_number;void sync().then(()=>void drain()).catch(error=>{setOperationConflict(true);setNotice(error instanceof Error?error.message:"Legacy snapshot conflict; board editing paused.");});}
     },(rows)=>{
       setPresence(rows);
