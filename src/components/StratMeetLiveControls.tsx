@@ -296,7 +296,7 @@ export default function StratMeetLiveControls(props: Props) {
     const event:StratMeetEphemeralEvent={
       session_id:session.id,event_id:crypto.randomUUID(),actor_id:userId,user_id:userId,
       display_name:displayName,player_number:member?.player_number??null,
-      event_type:draft.event_type,intent:draft.intent,focus_sequence_number:draft.focus_sequence_number,x:draft.x,y:draft.y,region:draft.region,object_id:draft.object_id?.slice(0,128),label:draft.label?.slice(0,80),points:draft.points?.slice(0,100),color:draft.color,dash:draft.dash,arrowhead:draft.arrowhead,variant:draft.variant,
+      event_type:draft.event_type,intent:draft.intent,focus_sequence_number:draft.focus_sequence_number,x:draft.x,y:draft.y,region:draft.region,object_id:draft.object_id?.slice(0,128),label:draft.label?.slice(0,80),points:draft.points?.slice(0,100),color:draft.color,fill:draft.fill,width:draft.width,opacity:draft.opacity,shape:draft.shape,dash:draft.dash,arrowhead:draft.arrowhead,variant:draft.variant,
       sent_at:new Date(now).toISOString(),expires_at:new Date(now+(draft.event_type==="route-preview"?300000:draft.event_type==="focus"?4500:draft.event_type==="object-preview"?700:draft.event_type==="cursor"?1600:2200)).toISOString()
     };
     if(draft.event_type==="preview")incrementStratMeetCounter("shared_focus_preview_broadcasts");
@@ -815,7 +815,7 @@ export default function StratMeetLiveControls(props: Props) {
     recordStratMeetMetric("meeting_realtime_auth_ms",performance.now()-realtimeAuthStartedAt);
     if(disposed)return;
     const createdChannel=createStratMeetChannel(client,sessionId,userId,(event:StratMeetBoardEvent)=>{
-      if(!hydratedOnce&&event.sequence_number>sequenceRef.current)lastRemoteRef.current=JSON.stringify(event.snapshot);
+      if(event.event_type==="board-cleared")setEphemeralEvents([]);\n      if(!hydratedOnce&&event.sequence_number>sequenceRef.current)lastRemoteRef.current=JSON.stringify(event.snapshot);
       else if(hydratedOnce&&event.sequence_number>sequenceRef.current){sequenceRef.current=event.sequence_number;void sync().then(()=>void drain()).catch(error=>{setOperationConflict(true);setNotice(error instanceof Error?error.message:"Legacy snapshot conflict; board editing paused.");});}
     },(rows)=>{
       setPresence(rows);
