@@ -146,6 +146,7 @@ test("Strat Meet V2 streams transient tool previews without writing draft points
   const ephemeral = await read("../src/lib/strat-meet/ephemeral.ts");
   assert.match(workspace, /event_type:"route-preview"/);
   assert.match(workspace, /event_type:"shape-preview"/);
+  assert.match(workspace, /label:"Eraser path"/);
   assert.match(workspace, /event_type:"clear-previews"/);
   assert.doesNotMatch(workspace, /appendStratMeetV2Operation/);
   assert.match(panel, /onEphemeralPublisherReady\?\.\(publishPreview\)/);
