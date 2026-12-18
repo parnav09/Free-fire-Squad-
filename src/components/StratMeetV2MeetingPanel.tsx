@@ -222,7 +222,7 @@ export default function StratMeetV2MeetingPanel(props: Props) {
       channel.on("broadcast",{event:eventName},({payload})=>{
         if(disposed||!payload||typeof payload!=="object")return;
         const event=payload as StratMeetEphemeralEvent;
-        if(event.session_id!==session.id||event.actor_id===userId||!joinedParticipantsRef.current.some(row=>row.user_id===event.actor_id)||!isFreshStratMeetEphemeralEvent(event))return;
+        if(event.session_id!==session.id||event.event_type!==eventName||event.actor_id===userId||!joinedParticipantsRef.current.some(row=>row.user_id===event.actor_id)||!isFreshStratMeetEphemeralEvent(event))return;
         if(event.points&&(!Array.isArray(event.points)||event.points.length>100||!event.points.every(point=>Number.isFinite(point.x)&&Number.isFinite(point.y)&&point.x>=0&&point.x<=1&&point.y>=0&&point.y<=1)))return;
         if(event.event_type==="clear-previews")onEphemeralEventsChange?.([]);else onEphemeralEventsChange?.(current=>upsertStratMeetEphemeralEvent(current,event,userId,session.id));
       });
