@@ -2445,13 +2445,15 @@ export default function StratMeet({ teamId, userId, members, canEdit, isOwner, a
         </header>
         <div className="strat-map-gallery" onWheel={(event) => { if (window.matchMedia("(min-width: 1101px)").matches && Math.abs(event.deltaY) > Math.abs(event.deltaX)) { event.preventDefault(); event.currentTarget.scrollBy({ left: event.deltaY, behavior: "smooth" }); } }}>
           {STRAT_MEET_MAPS.map((item) => (
-            <button className="strat-map-card" type="button" key={item.id} onClick={() => openMap(item)}>
-              <span className="strat-map-image-wrap"><StratMeetMapAssetCard map={item} /></span>
-              <span className="strat-map-card-name">{item.name}</span>
-              <span className="strat-map-start-meeting" role="button" tabIndex={0} aria-label={"Start meeting on " + item.name} onClick={(event) => { event.stopPropagation(); void startMapMeeting(item); }} onKeyDown={(event) => { if (event.key === "Enter" || event.key === " ") { event.preventDefault(); event.stopPropagation(); void startMapMeeting(item); } }}>
+            <div className="strat-map-card-shell" key={item.id}>
+              <button className="strat-map-card" type="button" onClick={() => openMap(item)}>
+                <span className="strat-map-image-wrap"><StratMeetMapAssetCard map={item} /></span>
+                <span className="strat-map-card-name">{item.name}</span>
+              </button>
+              <button className="strat-map-start-meeting" type="button" aria-label={"Start meeting on " + item.name} onClick={() => void startMapMeeting(item)}>
                 <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>
-              </span>
-            </button>
+              </button>
+            </div>
           ))}
         </div>
       </section>
@@ -2495,7 +2497,10 @@ export default function StratMeet({ teamId, userId, members, canEdit, isOwner, a
         mapId={map.id}
         userId={userId}
         members={members}
-        onMeetingStateChange={(active, sessionId) => handleStratMeetBoardAccessState(active, active, true, sessionId)}
+        autoJoin={autoJoinLiveMeeting}
+        annotations={annotations}
+        onAnnotationsChange={setAnnotations}
+        onMeetingStateChange={(active, sessionId) => { handleStratMeetBoardAccessState(active, active, true, sessionId); if (active) setAutoJoinLiveMeeting(false); }}
       />
       {isArchivedPreview&&endedBoard&&<div className="strat-ended-board-banner" role="status"><div><strong>ENDED MEETING PLAN</strong><span>Read-only · export before {new Date(endedBoard.session.board_export_deadline??new Date(new Date(endedBoard.session.ended_at??new Date().toISOString()).getTime()+24*60*60*1000).toISOString()).toLocaleString()}. After this deadline, the shared plan and uploaded images are permanently cleared and cannot be restored from the server.</span></div><div className="strat-ended-board-actions"><button type="button" onClick={()=>{setExportProgress(null);setExportStudioOpen(true);}}>Export Plan</button><button type="button" onClick={()=>{setEndedBoardDismissedId(endedBoard.session.id);liveMeetingTouchedRef.current=false;setHydratedMapKey("");setEndedBoard(null);setSelectedId(null);setSelectedIds([]);setStatus("Returning to your personal map draft…");}}>Close archive</button></div></div>}
       <div className="strat-workspace-layout">
