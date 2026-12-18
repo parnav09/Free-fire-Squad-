@@ -15,7 +15,7 @@ test("Strat Meet v2 persists pending operations in a committed IndexedDB outbox"
 
 test("Strat Meet v2 replays queued edits only after authorization and consent can be rechecked", async () => {
   const panel = await read("../src/components/StratMeetV2MeetingPanel.tsx");
-  assert.match(panel, /appendStratMeetV2Operation\(supabase, item, true\)/);
+  assert.match(panel, /appendStratMeetV2Operation\(supabase!?\, item, true\)/);
   assert.match(panel, /removeStratMeetV2QueuedOperation\(session\.id, item\.opId\)/);
   assert.match(panel, /if \(!session \|\| !joined \|\| consentOpen\) return/);
   assert.match(panel, /replayQueuedOperationsRef\.current/);
