@@ -28,6 +28,7 @@ export default function StratMeetV2MeetingPanel(props: Props) {
   const lastSequenceRef = useRef(0);
   const replayInProgressRef = useRef(false);
   const recoveryInProgressRef = useRef<Promise<void> | null>(null);
+  const replayQueuedOperationsRef = useRef<() => void>(() => {});
   const remoteUpdateRef = useRef(false);
 
   const refresh = useCallback(async () => {
@@ -200,7 +201,7 @@ export default function StratMeetV2MeetingPanel(props: Props) {
     };
     const channel = subscribeToStratMeetV2(supabase, session.id, {
       onOperation: operation => { if (hydrating) buffered.push(operation); else applyOperation(operation); },
-      onStatus: status => setSyncState(status === "SUBSCRIBED" ? "synced" : "retrying"),
+      onStatus: status => {setSyncState(status === "SUBSCRIBED" ? "synced" : "retrying");if(status==="SUBSCRIBED"&&!hydrating){void recoverMissingOperations();replayQueuedOperationsRef.current();}},
     });
     void (async () => {
       const objects = new Map<string, Record<string, unknown>>();
@@ -301,9 +302,12 @@ export default function StratMeetV2MeetingPanel(props: Props) {
         setNotice("Offline edits could not be read from this device.");
       } finally { replayInProgressRef.current = false; }
     };
+    replayQueuedOperationsRef.current = () => { void replay(); };
+    const onVisible = () => { if (document.visibilityState === "visible") void replay(); };
     window.addEventListener("online", replay);
+    document.addEventListener("visibilitychange", onVisible);
     const timer = window.setTimeout(replay, 250);
-    return () => { window.removeEventListener("online", replay); window.clearTimeout(timer); };
+    return () => { replayQueuedOperationsRef.current = () => {}; window.removeEventListener("online", replay); document.removeEventListener("visibilitychange", onVisible); window.clearTimeout(timer); };
   }, [joined, session?.id]);
 
   useEffect(() => {
