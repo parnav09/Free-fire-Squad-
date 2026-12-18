@@ -60,6 +60,8 @@ test("mobile touchpad is a cursor-only controller with a deliberate hold-to-draw
   assert.match(workspaceCss, /\.strat-touchpad-shell\{position:fixed!important;left:50%!important;/, "mobile touchpad must float above the workspace instead of taking flex layout space");
   assert.match(workspaceCss, /\.strat-touchpad-shell\.is-open\{transform:translate3d\(-50%,0,0\) scale\(1\)!important;\}/);
   assert.doesNotMatch(workspaceCss, /\.strat-touchpad-shell\{position:relative!important;/, "touchpad must not reflow the map viewport when toggled");
+  assert.match(workspaceCss, /\.strat-properties\.is-collapsed\{[\s\S]{0,260}position:relative!important;/, "collapsed mobile settings must remain in the grid so the workspace height stays stable");
+  assert.match(workspaceCss, /\.strat-properties\.is-collapsed\{[\s\S]{0,520}visibility:hidden;[\s\S]{0,120}pointer-events:none;/, "collapsed settings should hide visually without being removed from layout flow");
 });
 
 test("touchpad and desktop mouse share one ephemeral Realtime cursor stream with per-player identity", async () => {
