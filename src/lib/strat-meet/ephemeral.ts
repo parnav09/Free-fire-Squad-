@@ -2,11 +2,11 @@ import type { StratMeetEphemeralEvent } from "./realtime";
 
 export type StratMeetEphemeralPointerEvent = {
   session_id: string; actor_id: string;
-  event_type: "cursor" | "focus" | "preview" | "object-preview" | "route-preview";
+  event_type: "cursor" | "focus" | "preview" | "object-preview" | "route-preview" | "shape-preview" | "clear-previews";
   sent_at: string; expires_at: string;
 };
 const MAX_AGE_MS: Record<StratMeetEphemeralPointerEvent["event_type"], number> = {
-  cursor: 1600, focus: 4500, preview: 2200, "object-preview": 700, "route-preview": 300000,
+  cursor: 1600, focus: 4500, preview: 2200, "object-preview": 700, "route-preview": 30000, "shape-preview": 2200, "clear-previews": 2200,
 };
 const CHANNEL_EVENT: Record<StratMeetEphemeralPointerEvent["event_type"],string> = {
   cursor:"board_cursor",focus:"board_focus",preview:"board_preview","object-preview":"board_object_preview","route-preview":"board_route_preview", "shape-preview":"board_shape_preview", "clear-previews":"board_clear_previews",
