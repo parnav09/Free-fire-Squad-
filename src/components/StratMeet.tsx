@@ -2657,11 +2657,11 @@ export default function StratMeet({ teamId, userId, members, canEdit, isOwner, a
             <div className="strat-player-follow-list">
               <div className="strat-player-follow-heading"><strong>Meeting players</strong><span>{joinedMeetingMembers.length} joined</span></div>
               {joinedMeetingMembers.filter(member=>member.user_id!==userId).map(member=><div className={"strat-player-follow-row"+(overviewPlayerId===member.user_id?" is-active":"")} key={member.user_id}>
-                <button type="button" className="strat-player-overview-trigger" onClick={()=>setOverviewPlayerId(current=>current===member.user_id?null:member.user_id)}>
+                <button type="button" className="strat-player-overview-trigger" aria-pressed={overviewPlayerId===member.user_id} onClick={()=>setOverviewPlayerId(current=>current===member.user_id?null:member.user_id)}>
                   <span className="strat-player-presence-dot"/><span>{member.player_number?"P"+member.player_number+" · ":""}{member.display_name}</span>
                 </button>
                 <label className="strat-player-follow-check" title={"Follow "+member.display_name}>
-                  <input type="checkbox" checked={followedPlayerId===member.user_id} onChange={event=>{
+                  <input type="checkbox" aria-label={"Follow "+member.display_name} checked={followedPlayerId===member.user_id} onChange={event=>{
                     if(event.target.checked){
                       if(!followedPlayerId)personalCameraBeforeFollowRef.current={zoom:cameraStateRef.current.zoom,offset:{...cameraStateRef.current.offset}};
                       setFollowedPlayerId(member.user_id);setOverviewPlayerId(member.user_id);
