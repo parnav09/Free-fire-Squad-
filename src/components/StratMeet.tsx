@@ -859,6 +859,18 @@ export default function StratMeet({ teamId, userId, members, canEdit, isOwner, a
     followCameraRef.current={...cameraStateRef.current,offset:{...cameraStateRef.current.offset}};
   },[getNormalizedViewport,followedPlayerId]);
   useEffect(()=>{
+    if(!liveMeetingActive){
+      setFollowPanelOpen(false);setFollowedPlayerId(null);setOverviewPlayerId(null);setJoinedMeetingMembers([]);setPlayerLiveStates({});personalCameraBeforeFollowRef.current=null;
+      return;
+    }
+    if(!followedPlayerId||joinedMeetingMembers.some(member=>member.user_id===followedPlayerId))return;
+    setFollowedPlayerId(null);setOverviewPlayerId(null);followTargetRef.current=null;
+    if(followAnimationRef.current!==undefined)cancelAnimationFrame(followAnimationRef.current);
+    followAnimationRef.current=undefined;followFrameTimeRef.current=undefined;
+    const saved=personalCameraBeforeFollowRef.current;if(saved){cameraStateRef.current={zoom:saved.zoom,offset:{...saved.offset}};setZoom(saved.zoom);setOffset({...saved.offset});}
+    personalCameraBeforeFollowRef.current=null;
+  },[liveMeetingActive,followedPlayerId,joinedMeetingMembers]);
+  useEffect(()=>{
     followPausedRef.current=true;setFollowPaused(true);setSharedFocus(null);followTargetRef.current=null;
     if(followAnimationRef.current!==undefined)cancelAnimationFrame(followAnimationRef.current);
     followAnimationRef.current=undefined;followFrameTimeRef.current=undefined;
