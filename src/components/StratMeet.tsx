@@ -9,6 +9,7 @@ import { STRAT_MEET_CHARACTER_PORTRAITS, STRAT_MEET_GARENA_CONCEPT_REFERENCE_MAR
 import { supabase } from "../lib/supabase/client";
 import "./StratMeet.css";
 import StratMeetV2MeetingPanel from "./StratMeetV2MeetingPanel";
+import { startStratMeetV2 } from "../lib/strat-meet-v2/realtime";
 import StratMeetColorPicker from "./StratMeetColorPicker";
 import { normalizeStratMeetPointer, type StratMeetEphemeralDraft, type StratMeetEphemeralEvent, type StratMeetSession } from "../lib/strat-meet/realtime";
 import { TACTICAL_LEGEND_DEFAULTS, copyTacticalObjects, pasteTacticalObjects, detectZoneOverlaps, duplicateTacticalObjects, eraseStrokeAlongPath, findTopmostHit, reconcileHistorySnapshot, focusCameraForRegion, interpolateFocusCamera, focusCameraOffset, insertPolygonVertex, removePolygonVertex, simplifyStrokePoints, validatePolygonGeometry, type TacticalLegendItem, type TacticalObject, type TacticalPoint } from "../lib/strat-meet/advanced-engine";
@@ -284,6 +285,7 @@ function StratActionGlyph({ name }: { name: "layer-visible" | "layer-hidden" | "
 
 export default function StratMeet({ teamId, userId, members, canEdit, isOwner, assignedIglId }: Props) {
   const [screen, setScreen] = useState<"entry" | "gallery" | "overview" | "workstation">("entry");
+  const [autoJoinLiveMeeting, setAutoJoinLiveMeeting] = useState(false);
   const [map, setMap] = useState<StratMeetMap | null>(null);
   const [tool, setTool] = useState<Tool>("select");
   const [moreToolsOpen, setMoreToolsOpen] = useState(false);
@@ -1270,6 +1272,24 @@ export default function StratMeet({ teamId, userId, members, canEdit, isOwner, a
       document.removeEventListener("visibilitychange", onVisibilityChange);
     };
   }, [annotations, hydratedMapKey, map?.id, teamId, userId]);
+
+  const startMapMeeting = useCallback(async (target: StratMeetMap) => {
+    const existing = await supabase.from("strat_meet_sessions_v2").select("id").eq("team_id", teamId).eq("map_id", target.id).eq("status", "active").maybeSingle();
+    if (existing.error) { setStatus("Meeting status is temporarily unavailable."); return; }
+    if (existing.data) { setStatus("A meeting is already active on this map."); return; }
+    try {
+      await startStratMeetV2(supabase, teamId, target.id);
+      setMap(target);
+      setMapImageReady(false);
+      setTool("select");
+      setSelectedId(null);setSelectedIds([]);
+      setAutoJoinLiveMeeting(true);
+      setScreen("workstation");
+    } catch (error) {
+      const message = error instanceof Error ? error.message : "";
+      setStatus(message.includes("duplicate") || message.includes("unique") ? "A meeting is already active on this map." : "Could not start the meeting.");
+    }
+  }, [teamId]);
 
   const openMap = useCallback((nextMap: StratMeetMap) => {
     if(endedBoard&&endedBoard.session.map_id!==nextMap.id){
@@ -2389,6 +2409,18 @@ export default function StratMeet({ teamId, userId, members, canEdit, isOwner, a
           <div><span className="strat-kicker">TEAM STRATEGY WORKSPACE</span><h2>Strat Meet</h2><p>Open a map and build your team's plan.</p></div>
           <span className="strat-local-badge">PERSONAL MAP EDITOR</span>
         </header>
+        <StratMeetV2MeetingPanel
+          teamId={teamId}
+          mapId=""
+          userId={userId}
+          members={members}
+          placement="entry"
+          onOpenMap={(mapId) => {
+            const target = STRAT_MEET_MAPS.find(item => item.id === mapId);
+            if (target) { setMap(target); setScreen("workstation"); }
+          }}
+          onMeetingStateChange={(active, sessionId) => handleStratMeetBoardAccessState(active, active, true, sessionId)}
+        />
         <div className="strat-mode-grid">
           <button className="strat-mode-card strat-mode-full" type="button" onClick={() => setScreen("gallery")}>
             <span className="strat-mode-icon" aria-hidden="true">⌖</span>
@@ -2416,6 +2448,9 @@ export default function StratMeet({ teamId, userId, members, canEdit, isOwner, a
             <button className="strat-map-card" type="button" key={item.id} onClick={() => openMap(item)}>
               <span className="strat-map-image-wrap"><StratMeetMapAssetCard map={item} /></span>
               <span className="strat-map-card-name">{item.name}</span>
+              <span className="strat-map-start-meeting" role="button" tabIndex={0} aria-label={"Start meeting on " + item.name} onClick={(event) => { event.stopPropagation(); void startMapMeeting(item); }} onKeyDown={(event) => { if (event.key === "Enter" || event.key === " ") { event.preventDefault(); event.stopPropagation(); void startMapMeeting(item); } }}>
+                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>
+              </span>
             </button>
           ))}
         </div>
@@ -2429,7 +2464,10 @@ export default function StratMeet({ teamId, userId, members, canEdit, isOwner, a
         <header className="strat-map-overview-header">
           <button className="strat-back-link" type="button" onClick={() => setScreen("gallery")}><span className="strat-icon-back"><StratBackGlyph /></span>All maps</button>
           <div className="strat-map-overview-heading"><span className="strat-kicker">STRAT MEET · FULL MAP</span><h2>{map.name}</h2><p>Personal map board · changes stay on this device</p></div>
-          <span className="strat-map-overview-index">{String(STRAT_MEET_MAPS.findIndex(item => item.id === map.id) + 1).padStart(2,"0")} <i>/ 07</i></span>
+          <div className="strat-map-overview-actions">
+            <button type="button" className="strat-overview-start-meeting" onClick={() => void startMapMeeting(map)} aria-label="Start meeting on this map"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>Start meeting</button>
+            <span className="strat-map-overview-index">{String(STRAT_MEET_MAPS.findIndex(item => item.id === map.id) + 1).padStart(2,"0")} <i>/ 07</i></span>
+          </div>
         </header>
         <StratMeetPersonalEditor map={map} />
       </section>
