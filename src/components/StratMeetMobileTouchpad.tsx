@@ -6,6 +6,7 @@ type Props = {
   open: boolean;
   onMove: (delta: Point) => Point;
   onPenActivate: () => void;
+  onClose: () => void;
   onDrawStart: (point: Point) => void;
   onDrawMove: (point: Point) => void;
   onDrawEnd: (point: Point) => void;
@@ -18,7 +19,7 @@ const PEN_HOLD_MS = 4000;
 const MOVEMENT_CANCEL_PX = 7;
 
 export default function StratMeetMobileTouchpad({
-  open, onMove, onPenActivate, onDrawStart, onDrawMove, onDrawEnd,
+  open, onMove, onPenActivate, onClose, onDrawStart, onDrawMove, onDrawEnd,
   penActive, allowPen, cursorColor,
 }: Props) {
   const pointer = useRef<{ id: number; x: number; y: number; startX: number; startY: number } | null>(null);
@@ -69,7 +70,7 @@ export default function StratMeetMobileTouchpad({
   if (!mounted) return null;
 
   return <div className={"strat-touchpad-shell" + (visible ? " is-open" : " is-closing")} aria-label="Map cursor controller" aria-hidden={!visible}>
-    <div className="strat-touchpad-topline"><span><i/> MAP CURSOR</span><button type="button" onClick={() => { clearHold(); finishStroke(); onDrawEnd(lastPoint.current ?? {x:0.5,y:0.5}); onCloseFallback(); }} aria-label="Hide touchpad">Hide</button></div>
+    <div className="strat-touchpad-topline"><span><i/> MAP CURSOR</span><button type="button" onClick={() => { clearHold(); finishStroke(); onClose(); }} aria-label="Hide touchpad">Hide</button></div>
     <div className="strat-touchpad-body">
       <div className="strat-touchpad-surface" role="application" aria-label="Drag to move the shared map cursor. Hold for four seconds to activate Pen, then drag to draw."
         onPointerDown={event => {
@@ -134,8 +135,4 @@ export default function StratMeetMobileTouchpad({
     <div className="strat-touchpad-hint">{penActive ? "Pen selected · press and drag to draw. Release to finish." : allowPen ? "Cursor only · hold still for 4 seconds to activate Pen, then drag while holding." : "Cursor only · movement is shared live with the meeting."}</div>
   </div>;
 
-  function onCloseFallback() {
-    pointer.current = null;
-    setPressed(false);
-  }
 }
