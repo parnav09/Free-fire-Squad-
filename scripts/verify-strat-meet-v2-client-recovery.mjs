@@ -59,3 +59,24 @@ test("touchpad and desktop mouse share one ephemeral Realtime cursor stream with
   assert.match(workspace, /strat-shared-cursor/);
   assert.doesNotMatch(panel, /strat_meet_operations_v2.*cursor/i);
 });
+
+test("shared cursor identity is stable across departures and private broadcast is participant-authorized", async () => {
+  const panel = await read("../src/components/StratMeetV2MeetingPanel.tsx");
+  const migration = await read("../supabase/migrations/20261218173000_strat_meet_v2_cursor_broadcast_actor_binding.sql");
+  assert.match(panel, /participantHistoryRef\.current/);
+  assert.match(panel, /select\("user_id,joined_at,left_at,last_seen_at"\)/);
+  assert.match(panel, /config:\{private:true\}/);
+  assert.match(panel, /channel\.subscribe\(status=>\{channelReady=status==="SUBSCRIBED"/);
+  assert.match(migration, /payload ->> 'actor_id' = \(select auth\.uid\(\)\)::text/);
+  assert.match(migration, /p\.last_seen_at > now\(\) - interval '45 seconds'/);
+  assert.match(migration, /event in \('cursor','cursor_leave'\)/);
+});
+
+test("shared cursor marker stays visually minimal and maps identity through the participant color", async () => {
+  const workspace = await read("../src/components/StratMeet.tsx");
+  const css = await read("../src/components/StratMeet.css");
+  assert.match(workspace, /cursor\.color/);
+  assert.match(workspace, /strat-shared-cursor/);
+  assert.doesNotMatch(workspace, /strat-shared-cursor[^\n]*cursor\.display_name/);
+  assert.doesNotMatch(css, /\.strat-shared-cursor span/);
+});
