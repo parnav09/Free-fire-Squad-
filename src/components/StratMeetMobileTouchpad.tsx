@@ -1,4 +1,4 @@
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import "./StratMeetMobileTouchpad.css";
 
 type Props = {
@@ -12,9 +12,30 @@ type Props = {
 export default function StratMeetMobileTouchpad({ open, onMove, onPlace, onClose, cursorColor }: Props) {
   const pointer = useRef<{ id: number; x: number; y: number } | null>(null);
   const [pressed, setPressed] = useState(false);
-  if (!open) return null;
+  const [mounted, setMounted] = useState(open);
+  const [visible, setVisible] = useState(false);
 
-  return <div className="strat-touchpad-shell" aria-label="Map cursor controller">
+  useEffect(() => {
+    let frame = 0;
+    let timer = 0;
+    if (open) {
+      setMounted(true);
+      frame = window.requestAnimationFrame(() => setVisible(true));
+    } else {
+      setVisible(false);
+      timer = window.setTimeout(() => setMounted(false), 210);
+      pointer.current = null;
+      setPressed(false);
+    }
+    return () => {
+      if (frame) window.cancelAnimationFrame(frame);
+      if (timer) window.clearTimeout(timer);
+    };
+  }, [open]);
+
+  if (!mounted) return null;
+
+  return <div className={"strat-touchpad-shell" + (visible ? " is-open" : " is-closing")} aria-label="Map cursor controller" aria-hidden={!visible}>
     <div className="strat-touchpad-topline"><span><i/> MAP CURSOR</span><button type="button" onClick={onClose} aria-label="Hide touchpad">Hide</button></div>
     <div className="strat-touchpad-body">
       <div className="strat-touchpad-surface" role="application" aria-label="Touchpad: drag to move map cursor" onPointerDown={event => {
