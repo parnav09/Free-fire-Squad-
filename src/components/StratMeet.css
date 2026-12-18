@@ -1463,3 +1463,10 @@ button.strat-mode-card:hover { border-color: rgba(112,216,237,.62); transform: t
   .strat-settings-advanced>summary::after,.strat-settings-advanced>summary,.strat-settings-edge-tab{transition:none!important}
   .strat-advanced-fields,.strat-board-management-content{animation:none!important}
 }
+
+.strat-pin-symbol{display:block;flex:0 0 22px;width:22px;height:22px;color:#d8f6ff;overflow:visible}
+.strat-pin-symbol.pin-symbol-plan{color:#70d8ed}
+.strat-pin-symbol.pin-symbol-hold{color:#b9aaff}
+.strat-pin-symbol.pin-symbol-danger{color:#ff9baa}
+.strat-settings-advanced>summary:focus-visible{outline:2px solid rgba(156,234,250,.82);outline-offset:2px;border-radius:8px}
+@media(prefers-reduced-motion:reduce){.strat-pin-symbol{transition:none}}
