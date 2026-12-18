@@ -8,10 +8,11 @@ import "./StratMeetV2MeetingPanel.css";
 type Member = { user_id: string; display_name: string; player_number: number | null };
 type Session = { id: string; team_id: string; map_id: string; status: "active" | "ended"; started_by: string; created_at: string };
 type Proposal = { id: string; session_id: string; status: "pending" | "passed" | "cancelled"; electorate_size: number; yes_votes: number };
-type Props = { teamId: string; mapId: string; userId: string; members: Member[]; onMeetingStateChange?: (active: boolean, sessionId: string | null) => void; placement?: "entry" | "workspace"; autoJoin?: boolean; onOpenMap?: (mapId: string) => void; annotations?: unknown[]; onAnnotationsChange?: (items: unknown[] | ((current: unknown[]) => unknown[])) => void; selectedObjectId?: string | null };
+type SharedCursor = { user_id: string; display_name: string; player_number: number | null; color: string; x: number; y: number; expires_at: number };
+type Props = { teamId: string; mapId: string; userId: string; members: Member[]; onMeetingStateChange?: (active: boolean, sessionId: string | null) => void; placement?: "entry" | "workspace"; autoJoin?: boolean; onOpenMap?: (mapId: string) => void; annotations?: unknown[]; onAnnotationsChange?: (items: unknown[] | ((current: unknown[]) => unknown[])) => void; selectedObjectId?: string | null; onCursorPublisherReady?: (publish: ((point:{x:number;y:number})=>void) | null) => void; onCursorEvent?: (cursor: SharedCursor) => void };
 
 export default function StratMeetV2MeetingPanel(props: Props) {
-  const { teamId, mapId, userId, members, onMeetingStateChange, placement = "workspace", autoJoin = false, onOpenMap, annotations = [], onAnnotationsChange, selectedObjectId = null } = props;
+  const { teamId, mapId, userId, members, onMeetingStateChange, placement = "workspace", autoJoin = false, onOpenMap, annotations = [], onAnnotationsChange, selectedObjectId = null, onCursorPublisherReady, onCursorEvent } = props;
   const [activeMeetings, setActiveMeetings] = useState<Session[]>([]);
   const [session, setSession] = useState<Session | null>(null);
   const [joined, setJoined] = useState(false);
@@ -22,6 +23,16 @@ export default function StratMeetV2MeetingPanel(props: Props) {
   const [notice, setNotice] = useState("");
   const [syncState, setSyncState] = useState("synced");
   const [editingConflict, setEditingConflict] = useState("");
+  const [joinedParticipants, setJoinedParticipants] = useState<Array<{user_id:string;joined_at:string}>>([]);
+  const [expandedParticipant, setExpandedParticipant] = useState<string | null>(null);
+  const joinedParticipantsRef = useRef<Array<{user_id:string;joined_at:string}>>([]);
+  joinedParticipantsRef.current = joinedParticipants;
+  const lastCursorSentAtRef = useRef(0);
+  const participantColor = useCallback((id:string) => {
+    const ordered = [...joinedParticipants].sort((a,b)=>a.joined_at.localeCompare(b.joined_at)||a.user_id.localeCompare(b.user_id));
+    const index = ordered.findIndex(row=>row.user_id===id);
+    return `hsl(${((Math.max(0,index))*137.508+18)%360} 78% 62%)`;
+  },[joinedParticipants]);
   const annotationsRef = useRef<unknown[]>([]);
   const clientIdRef = useRef(crypto.randomUUID());
   const clientSequenceRef = useRef(0);
@@ -119,6 +130,35 @@ export default function StratMeetV2MeetingPanel(props: Props) {
     } catch (error) { setNotice(error instanceof Error ? error.message : "Vote could not be recorded."); }
     finally { setBusy(false); }
   };
+
+  useEffect(() => {
+    if (!session || !joined || consentOpen || placement !== "workspace") { onCursorPublisherReady?.(null); return; }
+    let disposed=false;
+    const refreshParticipants=async()=>{
+      const {data,error}=await supabase.from("strat_meet_participants_v2").select("user_id,joined_at").eq("session_id",session.id).is("left_at",null).gt("last_seen_at",new Date(Date.now()-45000).toISOString()).order("joined_at",{ascending:true});
+      if(!disposed&&!error)setJoinedParticipants((data??[]) as Array<{user_id:string;joined_at:string}>);
+    };
+    void refreshParticipants();
+    const roster=supabase.channel("strat-meet-v2-roster:"+session.id).on("postgres_changes",{event:"*",schema:"public",table:"strat_meet_participants_v2",filter:"session_id=eq."+session.id},()=>{void refreshParticipants();}).subscribe();
+    const channel=supabase.channel("strat-meet-v2-cursors:"+session.id);
+    channel.on("broadcast",{event:"cursor"},({payload})=>{
+      if(disposed||!payload||typeof payload!=="object")return;
+      const value=payload as Record<string,unknown>,actorId=typeof value.actor_id==="string"?value.actor_id:"",x=Number(value.x),y=Number(value.y);
+      if(!actorId||actorId===userId||!Number.isFinite(x)||!Number.isFinite(y)||x<0||x>1||y<0||y>1)return;
+      if(!joinedParticipantsRef.current.some(row=>row.user_id===actorId))return;
+      const member=members.find(row=>row.user_id===actorId);
+      onCursorEvent?.({user_id:actorId,display_name:member?.display_name??"Team member",player_number:member?.player_number??null,color:participantColor(actorId),x,y,expires_at:Date.now()+2200});
+    }).subscribe();
+    const publish=(point:{x:number;y:number})=>{
+      if(disposed||!Number.isFinite(point.x)||!Number.isFinite(point.y))return;
+      const now=performance.now();if(now-lastCursorSentAtRef.current<33)return;lastCursorSentAtRef.current=now;
+      const x=Math.max(0,Math.min(1,point.x)),y=Math.max(0,Math.min(1,point.y)),member=members.find(row=>row.user_id===userId);
+      onCursorEvent?.({user_id:userId,display_name:member?.display_name??"You",player_number:member?.player_number??null,color:participantColor(userId),x,y,expires_at:Date.now()+2200});
+      void channel.send({type:"broadcast",event:"cursor",payload:{actor_id:userId,x,y}});
+    };
+    onCursorPublisherReady?.(publish);
+    return()=>{disposed=true;onCursorPublisherReady?.(null);void supabase.removeChannel(channel);void supabase.removeChannel(roster);};
+  },[session?.id,joined,consentOpen,placement,userId,members,participantColor,onCursorPublisherReady,onCursorEvent]);
 
   useEffect(() => {
     if (!session || !joined || !selectedObjectId) { setEditingConflict(""); return; }
@@ -347,6 +387,7 @@ export default function StratMeetV2MeetingPanel(props: Props) {
     {notice && <p className="strat-v2-notice" role="status">{notice}</p>}
     {editingConflict && <p className="strat-v2-conflict" role="status">{editingConflict}</p>}
     {joined && <span className="strat-v2-sync-state">{syncState === "syncing" ? "Syncing" : syncState === "failed" ? "Sync issue" : syncState === "retrying" ? "Reconnecting" : "Synced"}</span>}
+    {joined && <div className="strat-v2-participants" aria-label="Joined players">{[...joinedParticipants].sort((a,b)=>a.joined_at.localeCompare(b.joined_at)||a.user_id.localeCompare(b.user_id)).map(row=>{const member=members.find(item=>item.user_id===row.user_id),name=member?.display_name??"Team member";return <div className="strat-v2-participant" key={row.user_id}><button type="button" className="strat-v2-avatar" style={{"--participant-color":participantColor(row.user_id)} as React.CSSProperties} aria-label={"Show full name: "+name} aria-expanded={expandedParticipant===row.user_id} onClick={()=>setExpandedParticipant(current=>current===row.user_id?null:row.user_id)}>{name.trim().charAt(0).toUpperCase()||"?"}</button>{expandedParticipant===row.user_id&&<span className="strat-v2-participant-name">{name}</span>}</div>})}</div>}
     {consentOpen && <div className="strat-v2-backdrop"><section className="strat-v2-dialog" role="dialog" aria-modal="true" aria-labelledby="strat-v2-consent-title"><span className="strat-v2-eyebrow">LIVE COLLABORATION</span><h3 id="strat-v2-consent-title">Share edits with your team?</h3><p>Every change, including each route point, will sync to the meeting as you work.</p><div className="strat-v2-dialog-actions"><button className="is-quiet" disabled={busy} onClick={() => void leave()}>Not now</button><button disabled={busy} onClick={() => void confirmSync()}>Continue</button></div></section></div>}
     {endOpen && proposal && <div className="strat-v2-backdrop"><section className="strat-v2-dialog" role="dialog" aria-modal="true" aria-labelledby="strat-v2-end-title"><span className="strat-v2-eyebrow">TEAM DECISION</span><h3 id="strat-v2-end-title">End this meeting?</h3><p>A majority of joined members must confirm. One cancellation stops the request.</p><div className="strat-v2-votes">{proposal.yes_votes} / {Math.floor(proposal.electorate_size / 2) + 1} confirmations</div><div className="strat-v2-dialog-actions"><button className="is-quiet" disabled={busy} onClick={() => void vote("cancel")}>Cancel request</button><button className="is-end" disabled={busy} onClick={() => void vote("end")}>Confirm end</button></div></section></div>}
   </div>;
