@@ -113,7 +113,7 @@ test("advanced controls are progressively disclosed and mode/settings affordance
   assert.match(workspace, /<summary>Per-segment styling<\/summary>/);
   assert.match(workspace, /<summary>Board management/);
   assert.match(workspace, /strat-mode-icon-upcoming.*<svg/s);
-  assert.match(workspace, /strat-settings-edge-tab[^>]*><svg/s);
+  assert.match(workspace, /className="strat-settings-edge-tab"[\s\S]*?<svg/);
   assert.match(workspace, /function StratPinGlyph/);
   assert.match(workspace, /<StratPinGlyph type=/);
   assert.match(workspace, /<summary>Crop &amp; orientation<\/summary>/);
