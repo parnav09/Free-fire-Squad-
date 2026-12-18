@@ -57,7 +57,6 @@ export default function StratMeetV2MeetingPanel(props: Props) {
       master.gain.setValueAtTime(0.0001, now);
       master.gain.exponentialRampToValueAtTime(0.055, now + 0.018);
       master.gain.exponentialRampToValueAtTime(0.0001, now + 0.24);
-      master.connect(context.destination);
       for (const [frequency, offset] of [[740, 0], [988, 0.075]] as const) {
         const oscillator = context.createOscillator();
         const tone = context.createGain();
