@@ -32,8 +32,14 @@ function openQueueDb(): Promise<IDBDatabase> {
 function withStore<T>(mode: IDBTransactionMode, run: (store: IDBObjectStore, resolve: (value: T) => void, reject: (reason: unknown) => void) => void): Promise<T> {
   return openQueueDb().then(db => new Promise<T>((resolve, reject) => {
     const transaction = db.transaction(STORE_NAME, mode);
-    run(transaction.objectStore(STORE_NAME), resolve, reject);
-    transaction.oncomplete = () => db.close();
+    let result: T | undefined;
+    let hasResult = false;
+    run(transaction.objectStore(STORE_NAME), value => { result = value; hasResult = true; }, reject);
+    transaction.oncomplete = () => {
+      db.close();
+      if (hasResult) resolve(result as T);
+      else reject(new Error("offline_queue_transaction_completed_without_result"));
+    };
     transaction.onerror = () => { db.close(); reject(transaction.error ?? new Error("offline_queue_transaction_failed")); };
     transaction.onabort = () => { db.close(); reject(transaction.error ?? new Error("offline_queue_transaction_aborted")); };
   }));
@@ -50,7 +56,7 @@ export async function enqueueStratMeetV2Operation(input: StratMeetV2OperationInp
 export async function listStratMeetV2QueuedOperations(sessionId: string): Promise<StratMeetV2QueuedOperation[]> {
   return withStore<StratMeetV2QueuedOperation[]>("readonly", (store, resolve, reject) => {
     const request = store.index("by-session-order").getAll(IDBKeyRange.bound([sessionId, 0], [sessionId, Number.MAX_SAFE_INTEGER]));
-    request.onsuccess = () => resolve((request.result as StratMeetV2QueuedOperation[]).sort((a, b) => a.queuedAt - b.queuedAt));
+    request.onsuccess = () => resolve((request.result as StratMeetV2QueuedOperation[]).sort((a, b) => a.queuedAt - b.queuedAt || a.clientSequence - b.clientSequence));
     request.onerror = () => reject(request.error ?? new Error("offline_queue_read_failed"));
   });
 }
