@@ -482,7 +482,7 @@ export function createStratMeetChannel(
     if(event?.session_id===sessionId&&typeof event.user_id==="string"&&typeof event.granted==="boolean")onAccessChange(event);
   });
   if(onEphemeralEvent){
-    for(const channelEvent of ["board_cursor","board_focus","board_preview","board_object_preview","board_route_preview"] as const){
+    for(const channelEvent of ["board_cursor","board_focus","board_preview","board_object_preview","board_route_preview","board_shape_preview"] as const){
       channel.on("broadcast",{event:channelEvent},({payload})=>{
         const event=payload as StratMeetEphemeralEvent;
         if(!isValidStratMeetEphemeralChannelEvent(event,channelEvent,sessionId))return;
@@ -540,7 +540,7 @@ export async function broadcastStratMeetAccessChange(channel:RealtimeChannel,eve
   if(status!=="ok")throw new Error("Tool Access change notification could not be sent.");
 }
 export async function broadcastStratMeetEphemeral(channel:RealtimeChannel,event:StratMeetEphemeralEvent){
-  const channelEvent=event.event_type==="cursor"?"board_cursor":event.event_type==="focus"?"board_focus":event.event_type==="object-preview"?"board_object_preview":event.event_type==="route-preview"?"board_route_preview":"board_preview";
+  const channelEvent=event.event_type==="cursor"?"board_cursor":event.event_type==="focus"?"board_focus":event.event_type==="object-preview"?"board_object_preview":event.event_type==="route-preview"?"board_route_preview":event.event_type==="shape-preview"?"board_shape_preview":"board_preview";
   const status=await channel.send({type:"broadcast",event:channelEvent,payload:event});
   if(status!=="ok")throw new Error("Live collaboration signal could not be sent.");
 }
