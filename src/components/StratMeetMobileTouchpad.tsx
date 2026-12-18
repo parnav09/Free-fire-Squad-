@@ -3,13 +3,12 @@ import "./StratMeetMobileTouchpad.css";
 
 type Props = {
   open: boolean;
-  cursor: { x: number; y: number } | null;
   onMove: (point: { x: number; y: number }) => void;
   onPlace: () => void;
   onClose: () => void;
 };
 
-export default function StratMeetMobileTouchpad({ open, cursor, onMove, onPlace, onClose }: Props) {
+export default function StratMeetMobileTouchpad({ open, onMove, onPlace, onClose }: Props) {
   const pointer = useRef<{ id: number; x: number; y: number } | null>(null);
   const [pressed, setPressed] = useState(false);
   if (!open) return null;
