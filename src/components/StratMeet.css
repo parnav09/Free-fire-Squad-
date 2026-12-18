@@ -1368,3 +1368,13 @@ button.strat-mode-card:hover { border-color: rgba(112,216,237,.62); transform: t
 .strat-map-card-error small{color:#8fa2bc;font-size:9px}
 .strat-map-card-error button{min-height:32px;padding:0 12px;border:1px solid rgba(112,216,237,.35);border-radius:8px;color:#c9f7ff;background:rgba(112,216,237,.09);font-size:10px;font-weight:800;cursor:pointer}
 .strat-map-card-error button:hover{border-color:rgba(139,228,242,.7);background:rgba(112,216,237,.16)}
+
+.strat-map-card-shell{position:relative;min-width:0;}
+.strat-map-card-shell .strat-map-card{width:100%;height:100%;}
+.strat-map-start-meeting{position:absolute;right:18px;top:18px;z-index:3;display:grid;width:36px;height:36px;place-items:center;border:1px solid rgba(112,216,237,.42);border-radius:11px;color:#a9eff8;background:rgba(6,15,27,.88);box-shadow:0 6px 18px rgba(0,0,0,.3);backdrop-filter:blur(8px);cursor:pointer;transition:transform 160ms ease,border-color 160ms ease,background 160ms ease;}
+.strat-map-start-meeting:hover{transform:translateY(-2px);border-color:rgba(112,216,237,.8);background:rgba(16,42,60,.96);}
+.strat-map-start-meeting svg,.strat-overview-start-meeting svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;}
+.strat-map-overview-actions{display:flex;align-items:center;gap:14px;}
+.strat-overview-start-meeting{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:38px;padding:0 13px;border:1px solid rgba(112,216,237,.35);border-radius:10px;color:#a9eff8;background:rgba(112,216,237,.08);font-size:10px;font-weight:850;cursor:pointer;transition:transform 150ms ease,border-color 150ms ease,background 150ms ease;}
+.strat-overview-start-meeting:hover{transform:translateY(-1px);border-color:rgba(112,216,237,.7);background:rgba(112,216,237,.14);}
+@media(max-width:640px){.strat-map-start-meeting{right:15px;top:15px;width:40px;height:40px}.strat-map-overview-actions{gap:8px;flex-wrap:wrap;justify-content:flex-end}.strat-overview-start-meeting{min-height:40px;padding:0 10px}}
