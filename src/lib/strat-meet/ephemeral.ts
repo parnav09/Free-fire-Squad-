@@ -33,7 +33,11 @@ export function isValidStratMeetEphemeralChannelEvent(event:StratMeetEphemeralEv
     if(event.color!==undefined&&(typeof event.color!=="string"||!/^#[0-9a-f]{6}$/i.test(event.color)))return false;
     if(event.dash!==undefined&&!["solid","dashed","dotted","dash-dot"].includes(event.dash))return false;
     if(event.variant!==undefined&&!["straight","curved","orthogonal"].includes(event.variant))return false;
-    if(event.arrowhead!==undefined&&typeof event.arrowhead!=="boolean")return false;\n    if(event.event_type==="shape-preview"&&(!event.shape||!["circle","ellipse","rectangle","rounded-rectangle","triangle","polygon"].includes(event.shape)))return false;\n    if(event.fill!==undefined&&(typeof event.fill!=="string"||!/^#[0-9a-f]{6}$/i.test(event.fill)))return false;\n    if(event.opacity!==undefined&&(!Number.isFinite(event.opacity)||event.opacity<0||event.opacity>1))return false;\n    if(event.width!==undefined&&(!Number.isFinite(event.width)||event.width<1||event.width>20))return false;
+    if(event.arrowhead!==undefined&&typeof event.arrowhead!=="boolean")return false;
+    if(event.event_type==="shape-preview"&&(!event.shape||!["circle","ellipse","rectangle","rounded-rectangle","triangle","polygon"].includes(event.shape)))return false;
+    if(event.fill!==undefined&&(typeof event.fill!=="string"||!/^#[0-9a-f]{6}$/i.test(event.fill)))return false;
+    if(event.opacity!==undefined&&(!Number.isFinite(event.opacity)||event.opacity<0||event.opacity>1))return false;
+    if(event.width!==undefined&&(!Number.isFinite(event.width)||event.width<1||event.width>20))return false;
   }
   if(event.region&&(![event.region.x,event.region.y,event.region.width,event.region.height].every(Number.isFinite)||
     event.region.x<0||event.region.y<0||event.region.width<=0||event.region.height<=0||
