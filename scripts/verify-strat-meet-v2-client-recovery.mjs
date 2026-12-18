@@ -42,3 +42,20 @@ test("mobile touchpad opens from map input and retains manual drawer/touchpad co
   assert.match(touchpad, /onPointerMove/);
   assert.match(touchpad, /onPlace/);
 });
+
+test("touchpad and desktop mouse share one ephemeral Realtime cursor stream with per-player identity", async () => {
+  const panel = await read("../src/components/StratMeetV2MeetingPanel.tsx");
+  const workspace = await read("../src/components/StratMeet.tsx");
+  assert.match(panel, /strat-meet-v2-cursors:/);
+  assert.match(panel, /\.on\("broadcast",\s*\{event:"cursor"\}/);
+  assert.match(panel, /channel\.send\(\{type:"broadcast",event:"cursor"/);
+  assert.match(panel, /event:"cursor_leave"/);
+  assert.match(panel, /lastPoint\)sendPoint\(lastPoint\)/);
+  assert.match(panel, /joinedParticipants/);
+  assert.match(panel, /joined_at\.localeCompare/);
+  assert.match(panel, /aria-label=\{"Show full name: "\+name\}/);
+  assert.match(workspace, /cursorPublisherRef\.current\?\.\(point\)/);
+  assert.match(workspace, /onMove=\{delta=>setMobileTouchpadCursor/);
+  assert.match(workspace, /strat-shared-cursor/);
+  assert.doesNotMatch(panel, /strat_meet_operations_v2.*cursor/i);
+});
