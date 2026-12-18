@@ -10,8 +10,7 @@ import { supabase } from "../lib/supabase/client";
 import "./StratMeet.css";
 import StratMeetV2MeetingPanel from "./StratMeetV2MeetingPanel";
 import StratMeetMobileTouchpad from "./StratMeetMobileTouchpad";
-import { startStratMeetV2, appendStratMeetV2Operation, type StratMeetV2OperationInput } from "../lib/strat-meet-v2/realtime";
-import { enqueueStratMeetV2Operation, isRetryableStratMeetV2Error } from "../lib/strat-meet-v2/offline-queue";
+import { startStratMeetV2 } from "../lib/strat-meet-v2/realtime";
 import StratMeetColorPicker from "./StratMeetColorPicker";
 import { normalizeStratMeetPointer, type StratMeetEphemeralDraft, type StratMeetEphemeralEvent, type StratMeetSession } from "../lib/strat-meet/realtime";
 import { TACTICAL_LEGEND_DEFAULTS, copyTacticalObjects, pasteTacticalObjects, detectZoneOverlaps, duplicateTacticalObjects, eraseStrokeAlongPath, findTopmostHit, reconcileHistorySnapshot, focusCameraForRegion, interpolateFocusCamera, focusCameraOffset, insertPolygonVertex, removePolygonVertex, simplifyStrokePoints, validatePolygonGeometry, type TacticalLegendItem, type TacticalObject, type TacticalPoint } from "../lib/strat-meet/advanced-engine";
@@ -309,10 +308,6 @@ export default function StratMeet({ teamId, userId, members, canEdit, isOwner, a
   const [textVariant, setTextVariant] = useState("plain");
   const [routeDraft, setRouteDraft] = useState<{x:number;y:number}[]>([]);
   const routeDraftIdRef=useRef<string|null>(null);
-  const routeDraftCreatedRef=useRef(false);
-  const routeDraftClientIdRef=useRef(makeId());
-  const routeDraftClientSequenceRef=useRef(0);
-  const routeDraftWriteRef=useRef<Promise<void>>(Promise.resolve());
   const [drawPreview,setDrawPreview]=useState<{x:number;y:number;pressure?:number}[]>([]);
   const drawPreviewIdRef=useRef<string|null>(null);
   const drawPreviewLastSentAtRef=useRef(0);
@@ -486,7 +481,7 @@ export default function StratMeet({ teamId, userId, members, canEdit, isOwner, a
   const clearRouteDraftPreview=useCallback((_remove=true)=>{
     const objectId=routeDraftIdRef.current;
     if(objectId&&liveMeetingActiveRef.current&&liveSessionId)ephemeralPublisherRef.current({event_type:"route-preview",object_id:objectId,label:"Route draft",points:[],x:0,y:0});
-    routeDraftIdRef.current=null;routeDraftCreatedRef.current=false;
+    routeDraftIdRef.current=null;
   },[liveSessionId]);
   const shapeDraftIdRef=useRef<string|null>(null);
   const publishShapeDraftPreview=useCallback((points:{x:number;y:number}[],shape:string)=>{
