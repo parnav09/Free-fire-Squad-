@@ -105,7 +105,7 @@ export default function StratMeetV2MeetingPanel(props: Props) {
       const consent = await supabase.from("strat_meet_live_sync_consents_v2").select("confirmed_at").eq("session_id", target.id).eq("user_id", userId).maybeSingle();
       if (consent.error) throw consent.error;
       setSession(target); setJoined(true);
-      playJoinSound();
+      if (consent.data) playJoinSound();
       if (!consent.data) setConsentOpen(true);
       else { onOpenMap?.(target.map_id); onMeetingStateChange?.(true, target.id); }
     } catch (error) { setNotice(error instanceof Error ? error.message : "Could not join this meeting."); }
@@ -131,6 +131,7 @@ export default function StratMeetV2MeetingPanel(props: Props) {
     try {
       await setStratMeetV2LiveSyncConsent(supabase, session.id, true);
       setConsentOpen(false);
+      playJoinSound();
       onOpenMap?.(session.map_id);
       onMeetingStateChange?.(true, session.id);
     } catch (error) { setNotice(error instanceof Error ? error.message : "Could not enable live collaboration."); }
