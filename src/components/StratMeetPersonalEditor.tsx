@@ -120,7 +120,7 @@ export default function StratMeetPersonalEditor({map}:{map:StratMeetMap}) {
       if((event.metaKey||event.ctrlKey)&&event.key.toLowerCase()==="y"){event.preventDefault();redo();}
       if((event.key==="Delete"||event.key==="Backspace")&&selected&&!items.find(item=>item.id===selected)?.locked){event.preventDefault();commit(items.filter(item=>item.id!==selected));setSelected(null);}
       if(event.key==="Escape"){if(exportOpen){setExportOpen(false);setRegionSelecting(false);}setSelected(null);setDraft(null);gesture.current=null;setShapePickerOpen(false);}
-      if(!event.metaKey&&!event.ctrlKey&&!event.altKey){const hotkeys:Record<string,Tool>={m:"marker",t:"text",l:"route",d:"draw",s:"shape",e:"eraser"};const nextTool=hotkeys[event.key.toLowerCase()];if(nextTool&&nextTool!=="select"&&nextTool!=="pan"){setTool(nextTool);setSelected(null);setShapePickerOpen(nextTool==="shape");}if(event.key==="0"){setZoom(1);setOffset({x:0,y:0});}}
+      if(!event.metaKey&&!event.ctrlKey&&!event.altKey){const hotkeys:Record<string,Tool>={v:"select",h:"pan",m:"marker",t:"text",l:"route",d:"draw",s:"shape",e:"eraser"};const nextTool=hotkeys[event.key.toLowerCase()];if(nextTool&&nextTool!=="select"&&nextTool!=="pan"){setTool(nextTool);setSelected(null);setShapePickerOpen(nextTool==="shape");}if(event.key==="0"){setZoom(1);setOffset({x:0,y:0});}}
       if(event.key==="+"||event.key==="=")setZoom(z=>Math.min(5,Math.round((z+.2)*10)/10));
       if(event.key==="-")setZoom(z=>Math.max(.25,Math.round((z-.2)*10)/10));
     };
@@ -147,7 +147,7 @@ export default function StratMeetPersonalEditor({map}:{map:StratMeetMap}) {
     if(event.pointerType==="mouse"&&event.button!==0&&event.button!==1&&event.button!==2)return;
     event.preventDefault();event.currentTarget.setPointerCapture(event.pointerId);
     const point=localPoint(event);
-    if(spacePan||event.button===1||event.button===2){gesture.current={pointer:event.pointerId,start:{x:event.clientX,y:event.clientY},last:{x:event.clientX,y:event.clientY},mode:"pan"};return;}
+    if(tool==="pan"||spacePan||event.button===1||event.button===2){gesture.current={pointer:event.pointerId,start:{x:event.clientX,y:event.clientY},last:{x:event.clientX,y:event.clientY},mode:"pan"};return;}
     if(tool!=="eraser"){
       const routePoint=(event.target as HTMLElement).closest?.("[data-route-point-index]") as HTMLElement|null;
       if(routePoint&&selectedItem?.tool==="route"&&!selectedItem.locked){const pointIndex=Number(routePoint.dataset.routePointIndex);setHistory(old=>[...old.slice(-39),items]);setFuture([]);gesture.current={pointer:event.pointerId,start:point,last:point,mode:"point",itemId:selectedItem.id,origin:selectedItem,pointIndex};return;}
@@ -156,6 +156,7 @@ export default function StratMeetPersonalEditor({map}:{map:StratMeetMap}) {
       const hit=[...items].reverse().find(item=>item.points.length>0&&itemDistance(point,item)<(item.tool==="text"?38:Math.max(18,item.size*3))/zoom);
       if(hit){const now=Date.now(),previous=lastObjectTap.current;const isDoubleTap=previous?.id===hit.id&&now-previous.time<380;lastObjectTap.current=isDoubleTap?null:{id:hit.id,time:now};setSelected(hit.id);setActionsVisibleFor(isDoubleTap?hit.id:null);if(event.button===0&&!hit.locked){setHistory(old=>[...old.slice(-39),items]);setFuture([]);gesture.current={pointer:event.pointerId,start:point,last:point,mode:"move",itemId:hit.id,origin:hit};}return;}
       setSelected(null);setActionsVisibleFor(null);lastObjectTap.current=null;
+      if(tool==="select")return;
     }
     if(tool==="eraser"){const hit=[...items].reverse().find(item=>!item.locked&&itemDistance(point,item)<Math.max(28,item.size*4)/zoom);if(hit)commit(items.filter(item=>item.id!==hit.id));return;}
     if(tool==="route"){
@@ -307,7 +308,7 @@ export default function StratMeetPersonalEditor({map}:{map:StratMeetMap}) {
       </section>
     </div>}
     <div className="sme-toolbar" role="toolbar" aria-label="Map editing tools">
-      {(["marker","text","route","draw","shape","eraser"] as Tool[]).map(t=>{const shortcuts:Partial<Record<Tool,string>>={select:"V",pan:"Space + drag",marker:"M",text:"T",route:"L",draw:"D",shape:"S",eraser:"E"};return <button type="button" key={t} className={tool===t?"is-active":""} aria-pressed={tool===t} onClick={()=>{setTool(t);setShapePickerOpen(t==="shape"?!shapePickerOpen:false);}} data-tooltip={toolNames[t]} data-shortcut={shortcuts[t]??""} aria-label={toolNames[t]+(shortcuts[t]?", shortcut "+shortcuts[t]:"")}><PersonalToolGlyph tool={t}/><small>{toolNames[t]}</small></button>})}
+      {(["select","pan","marker","text","route","draw","shape","eraser"] as Tool[]).map(t=>{const shortcuts:Partial<Record<Tool,string>>={select:"V",pan:"H",marker:"M",text:"T",route:"L",draw:"D",shape:"S",eraser:"E"};return <button type="button" key={t} className={tool===t?"is-active":""} aria-pressed={tool===t} onClick={()=>{setTool(t);setSelected(null);setActionsVisibleFor(null);setShapePickerOpen(t==="shape"?!shapePickerOpen:false);}} data-tooltip={toolNames[t]} data-shortcut={shortcuts[t]??""} aria-label={toolNames[t]+(shortcuts[t]?", shortcut "+shortcuts[t]:"")}><PersonalToolGlyph tool={t}/><small>{toolNames[t]}</small></button>})}
     </div>
     {shapePickerOpen&&<div className="sme-shape-picker" role="group" aria-label="Choose a map shape">{SHAPES.map(shape=><button type="button" key={shape.id} data-tooltip={shape.label} className={shapeKind===shape.id?"is-selected":""} onClick={()=>{setShapeKind(shape.id);setTool("shape");setShapePickerOpen(false);}}><svg viewBox="0 0 32 32" aria-hidden="true"><path d={shapePath(shape.id,{x:5,y:5},{x:27,y:27})}/></svg><span>{shape.label}</span></button>)}</div>}
     <div className="sme-editor-layout">
