@@ -1,0 +1,45 @@
+import { useRef, useState } from "react";
+import "./StratMeetMobileTouchpad.css";
+
+type Props = {
+  open: boolean;
+  cursor: { x: number; y: number } | null;
+  onMove: (point: { x: number; y: number }) => void;
+  onPlace: () => void;
+  onClose: () => void;
+};
+
+export default function StratMeetMobileTouchpad({ open, cursor, onMove, onPlace, onClose }: Props) {
+  const pointer = useRef<{ id: number; x: number; y: number } | null>(null);
+  const [pressed, setPressed] = useState(false);
+  if (!open) return null;
+
+  return <div className="strat-touchpad-shell" aria-label="Map cursor controller">
+    <div className="strat-touchpad-topline"><span><i/> MAP CURSOR</span><button type="button" onClick={onClose} aria-label="Hide touchpad">Hide</button></div>
+    <div className="strat-touchpad-body">
+      <div className="strat-touchpad-surface" role="application" aria-label="Touchpad: drag to move map cursor" onPointerDown={event => {
+        if (event.button !== 0) return;
+        event.currentTarget.setPointerCapture(event.pointerId);
+        pointer.current = { id: event.pointerId, x: event.clientX, y: event.clientY };
+        setPressed(true);
+      }} onPointerMove={event => {
+        const start = pointer.current;
+        if (!start || start.id !== event.pointerId) return;
+        const bounds = event.currentTarget.getBoundingClientRect();
+        const dx = (event.clientX - start.x) / Math.max(1, bounds.width);
+        const dy = (event.clientY - start.y) / Math.max(1, bounds.height);
+        start.x = event.clientX; start.y = event.clientY;
+        onMove({ x: dx * 0.52, y: dy * 0.52 });
+      }} onPointerUp={event => {
+        if (pointer.current?.id !== event.pointerId) return;
+        pointer.current = null; setPressed(false);
+      }} onPointerCancel={() => { pointer.current = null; setPressed(false); }}>
+        <span className="strat-touchpad-grid" aria-hidden="true"/>
+        <span className={"strat-touchpad-cursor" + (pressed ? " is-moving" : "")} aria-hidden="true"/>
+        <small>DRAG TO MOVE</small>
+      </div>
+      <button type="button" className="strat-touchpad-place" onClick={onPlace}><span>＋</span> Place / Select</button>
+    </div>
+    <div className="strat-touchpad-hint">Move the cursor, then tap Place / Select.</div>
+  </div>;
+}
