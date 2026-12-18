@@ -77,7 +77,9 @@ test("shared cursor marker stays visually minimal and maps identity through the 
   const css = await read("../src/components/StratMeet.css");
   assert.match(workspace, /cursor\.color/);
   assert.match(workspace, /strat-shared-cursor/);
-  assert.doesNotMatch(workspace, /strat-shared-cursor[^\n]*cursor\.display_name/);
+  const cursorMarkup = workspace.match(/className="strat-shared-cursor"[\s\S]*?<\/div>/)?.[0] ?? "";
+  assert.match(cursorMarkup, /aria-label=\{cursor\.display_name\+" cursor"\}/);
+  assert.doesNotMatch(cursorMarkup, /<span\b/);
   assert.doesNotMatch(css, /\.strat-shared-cursor span/);
 });
 
