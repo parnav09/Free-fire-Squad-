@@ -504,3 +504,8 @@
 .sme-text-studio-actions button.sme-text-apply{border-color:rgba(112,216,237,.36);color:#dffaff;background:linear-gradient(135deg,rgba(52,145,167,.3),rgba(25,83,105,.3))}
 .sme-text-studio-actions button:disabled{opacity:.4;cursor:not-allowed}
 .sme-text-studio>p{margin:0;color:#7890a8;font-size:9px;line-height:1.5}
+
+
+/* Keep the personal Clear Board confirmation centered on every viewport. */
+.sme-clear-backdrop{place-items:center!important;align-items:center!important;justify-items:center!important;padding:18px!important;}
+@media(max-width:560px){.sme-clear-backdrop{align-items:center!important;padding:18px!important}.sme-clear-dialog{width:min(430px,100%);max-height:calc(100dvh - 36px);overflow:auto}}
