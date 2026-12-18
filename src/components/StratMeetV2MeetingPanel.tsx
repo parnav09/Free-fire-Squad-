@@ -3,21 +3,26 @@ import { supabase } from "../lib/supabase/client";
 import { STRAT_MEET_MAPS } from "../data/stratMeetMaps";
 import { startStratMeetV2, setStratMeetV2LiveSyncConsent, appendStratMeetV2Operation, subscribeToStratMeetV2, claimStratMeetV2Object, releaseStratMeetV2Object } from "../lib/strat-meet-v2/realtime";
 import { enqueueStratMeetV2Operation, listStratMeetV2QueuedOperations, removeStratMeetV2QueuedOperation, markStratMeetV2QueuedOperationAttempt, isRetryableStratMeetV2Error } from "../lib/strat-meet-v2/offline-queue";
+import type { StratMeetEphemeralDraft, StratMeetEphemeralEvent } from "../lib/strat-meet/realtime";
+import { isFreshStratMeetEphemeralEvent, upsertStratMeetEphemeralEvent } from "../lib/strat-meet/ephemeral";
 import "./StratMeetV2MeetingPanel.css";
 
 type Member = { user_id: string; display_name: string; player_number: number | null };
 type Session = { id: string; team_id: string; map_id: string; status: "active" | "ended"; started_by: string; created_at: string };
 type Proposal = { id: string; session_id: string; status: "pending" | "passed" | "cancelled"; electorate_size: number; yes_votes: number };
 type SharedCursor = { user_id: string; display_name: string; player_number: number | null; color: string; x: number; y: number; expires_at: number; left?: boolean };
-type Props = { teamId: string; mapId: string; userId: string; members: Member[]; onMeetingStateChange?: (active: boolean, sessionId: string | null) => void; placement?: "entry" | "workspace"; autoJoin?: boolean; onOpenMap?: (mapId: string) => void; annotations?: unknown[]; onAnnotationsChange?: (items: unknown[] | ((current: unknown[]) => unknown[])) => void; selectedObjectId?: string | null; onCursorPublisherReady?: (publish: ((point:{x:number;y:number}|null)=>void) | null) => void; onCursorEvent?: (cursor: SharedCursor) => void };
+type PlayerState = { actor_id:string; tool:string; zoom:number; region:{x:number;y:number;width:number;height:number}|null; activity:string; sent_at:string };
+type Props = { teamId: string; mapId: string; userId: string; members: Member[]; onMeetingStateChange?: (active: boolean, sessionId: string | null) => void; placement?: "entry" | "workspace"; autoJoin?: boolean; onOpenMap?: (mapId: string) => void; annotations?: unknown[]; onAnnotationsChange?: (items: unknown[] | ((current: unknown[]) => unknown[])) => void; selectedObjectId?: string | null; onCursorPublisherReady?: (publish: ((point:{x:number;y:number}|null)=>void) | null) => void; onCursorEvent?: (cursor: SharedCursor) => void; onEphemeralEventsChange?: (events: StratMeetEphemeralEvent[] | ((current:StratMeetEphemeralEvent[])=>StratMeetEphemeralEvent[])) => void; onEphemeralPublisherReady?: (publish: ((event:StratMeetEphemeralDraft)=>void) | null) => void; onJoinedParticipantsChange?: (participants:Member[])=>void; onPlayerStatePublisherReady?: (publish:((state:Omit<PlayerState,"actor_id"|"sent_at">)=>void)|null)=>void; onPlayerStateChange?: (state:PlayerState)=>void; boardGestureActive?: boolean; onBoardClear?: () => void };
 
 export default function StratMeetV2MeetingPanel(props: Props) {
-  const { teamId, mapId, userId, members, onMeetingStateChange, placement = "workspace", autoJoin = false, onOpenMap, annotations = [], onAnnotationsChange, selectedObjectId = null, onCursorPublisherReady, onCursorEvent } = props;
+  const { teamId, mapId, userId, members, onMeetingStateChange, placement = "workspace", autoJoin = false, onOpenMap, annotations = [], onAnnotationsChange, selectedObjectId = null, onCursorPublisherReady, onCursorEvent, onEphemeralEventsChange, onEphemeralPublisherReady, onJoinedParticipantsChange, onPlayerStatePublisherReady, onPlayerStateChange, boardGestureActive = false, onBoardClear } = props;
+  const onPlayerStateChangeRef=useRef(onPlayerStateChange);onPlayerStateChangeRef.current=onPlayerStateChange;
   const [activeMeetings, setActiveMeetings] = useState<Session[]>([]);
   const [session, setSession] = useState<Session | null>(null);
   const [joined, setJoined] = useState(false);
   const [consentOpen, setConsentOpen] = useState(false);
   const [endOpen, setEndOpen] = useState(false);
+  const dialogRef=useRef<HTMLElement|null>(null);
   const [proposal, setProposal] = useState<Proposal | null>(null);
   const [busy, setBusy] = useState(false);
   const [notice, setNotice] = useState("");
@@ -81,6 +86,9 @@ export default function StratMeetV2MeetingPanel(props: Props) {
   const recoveryInProgressRef = useRef<Promise<void> | null>(null);
   const replayQueuedOperationsRef = useRef<() => void>(() => {});
   const remoteUpdateRef = useRef(false);
+  const ephemeralChannelRef = useRef<import("@supabase/supabase-js").RealtimeChannel|null>(null);
+  const ephemeralChannelReadyRef = useRef(false);
+  const onOperationBroadcastRef = useRef<(operation:import("../lib/strat-meet-v2/realtime").StratMeetV2Operation)=>void>(()=>{});
 
   const refresh = useCallback(async () => {
     const result = await supabase!.from("strat_meet_sessions_v2").select("id,team_id,map_id,status,started_by,created_at").eq("team_id", teamId).eq("status", "active").order("created_at", { ascending: false });
@@ -90,6 +98,26 @@ export default function StratMeetV2MeetingPanel(props: Props) {
     setSession(rows.find(row => row.map_id === mapId) ?? null);
   }, [teamId, mapId]);
 
+  useEffect(() => {
+    if(!consentOpen&&!endOpen)return;
+    const dialog=dialogRef.current;
+    if(!dialog)return;
+    const previous=document.activeElement instanceof HTMLElement?document.activeElement:null;
+    const getFocusable=()=>Array.from(dialog.querySelectorAll<HTMLElement>('button:not([disabled]),a[href],input:not([disabled]),select:not([disabled]),textarea:not([disabled]),[tabindex]:not([tabindex="-1"])'));
+    const first=getFocusable()[0];
+    (first??dialog).focus();
+    const trapFocus=(event:KeyboardEvent)=>{
+      if(event.key==="Escape"){event.preventDefault();return;}
+      if(event.key!=="Tab")return;
+      const items=getFocusable();
+      if(!items.length){event.preventDefault();dialog.focus();return;}
+      const firstItem=items[0],lastItem=items[items.length-1];
+      if(event.shiftKey&&document.activeElement===firstItem){event.preventDefault();lastItem.focus();}
+      else if(!event.shiftKey&&document.activeElement===lastItem){event.preventDefault();firstItem.focus();}
+    };
+    document.addEventListener("keydown",trapFocus);
+    return()=>{document.removeEventListener("keydown",trapFocus);previous?.focus();};
+  },[consentOpen,endOpen]);
   useEffect(() => { void refresh(); }, [refresh]);
   useEffect(() => { if (autoJoin && session && !joined) void join(session); }, [autoJoin, session?.id]);
 
@@ -191,11 +219,21 @@ export default function StratMeetV2MeetingPanel(props: Props) {
         activeRosterIdsRef.current=nextIds;
         setParticipantHistory(rows);
         setJoinedParticipants(activeRows.map(({user_id,joined_at})=>({user_id,joined_at})));
+        onJoinedParticipantsChange?.(activeRows.map(row=>{const member=members.find(item=>item.user_id===row.user_id);return member??{user_id:row.user_id,display_name:"Team member",player_number:null};}));
       }
     };
     void refreshParticipants();
     const roster=supabase!.channel("strat-meet-v2-roster:"+session.id).on("postgres_changes",{event:"*",schema:"public",table:"strat_meet_participants_v2",filter:"session_id=eq."+session.id},()=>{void refreshParticipants();}).subscribe();
     const channel=supabase!.channel("strat-meet-v2-cursors:"+session.id,{config:{private:true}});
+    ephemeralChannelRef.current=channel;
+    let previewTimer:number|undefined;
+    let pendingPreview:StratMeetEphemeralEvent|null=null;
+    channel.on("broadcast",{event:"operation"},({payload})=>{
+      if(disposed||!payload||typeof payload!=="object")return;
+      const operation=payload as import("../lib/strat-meet-v2/realtime").StratMeetV2Operation;
+      if(operation.session_id!==session.id||operation.actor_id===userId||!Number.isSafeInteger(operation.operation_sequence)||operation.operation_sequence<1||typeof operation.object_id!=="string"||!["create","update","move","resize","rotate","delete","restore","reorder","group","ungroup","lock","unlock"].includes(operation.operation_type))return;
+      onOperationBroadcastRef.current(operation);
+    });
     channel.on("broadcast",{event:"cursor"},({payload})=>{
       if(disposed||!payload||typeof payload!=="object")return;
       const value=payload as Record<string,unknown>,actorId=typeof value.actor_id==="string"?value.actor_id:"";
@@ -206,7 +244,26 @@ export default function StratMeetV2MeetingPanel(props: Props) {
       if(!joinedParticipantsRef.current.some(row=>row.user_id===actorId))return;
       const member=members.find(row=>row.user_id===actorId);
       onCursorEvent?.({user_id:actorId,display_name:member?.display_name??"Team member",player_number:member?.player_number??null,color:participantColor(actorId),x,y,expires_at:Date.now()+6500});
-    }).on("broadcast",{event:"cursor_leave"},({payload})=>{
+    });
+    for(const eventName of ["focus","preview","object-preview","route-preview","shape-preview","clear-previews"] as const){
+      channel.on("broadcast",{event:eventName},({payload})=>{
+        if(disposed||!payload||typeof payload!=="object")return;
+        const event=payload as StratMeetEphemeralEvent;
+        if(event.session_id!==session.id||event.event_type!==eventName||event.actor_id===userId||!joinedParticipantsRef.current.some(row=>row.user_id===event.actor_id)||!isFreshStratMeetEphemeralEvent(event))return;
+        if(event.points&&(!Array.isArray(event.points)||event.points.length>100||!event.points.every(point=>Number.isFinite(point.x)&&Number.isFinite(point.y)&&point.x>=0&&point.x<=1&&point.y>=0&&point.y<=1)))return;
+        if(event.event_type==="clear-previews"){if(previewTimer!==undefined)window.clearTimeout(previewTimer);previewTimer=undefined;pendingPreview=null;onEphemeralEventsChange?.([]);onBoardClear?.();}else onEphemeralEventsChange?.(current=>upsertStratMeetEphemeralEvent(current,event,userId,session.id));
+      });
+    }
+    channel.on("broadcast",{event:"player_state"},({payload})=>{
+      if(disposed||!payload||typeof payload!=="object")return;
+      const value=payload as Record<string,unknown>,actorId=typeof value.actor_id==="string"?value.actor_id:"";
+      const region=value.region as PlayerState["region"];
+      if(value.session_id!==session.id||!actorId||actorId===userId||!joinedParticipantsRef.current.some(row=>row.user_id===actorId))return;
+      if(typeof value.tool!=="string"||value.tool.length>32||!Number.isFinite(Number(value.zoom))||Number(value.zoom)<1||Number(value.zoom)>5)return;
+      if(region&&(![region.x,region.y,region.width,region.height].every(Number.isFinite)||region.x<0||region.y<0||region.width<=0||region.height<=0||region.x+region.width>1.001||region.y+region.height>1.001))return;
+      onPlayerStateChangeRef.current?.({actor_id:actorId,tool:value.tool,zoom:Number(value.zoom),region:region??null,activity:typeof value.activity==="string"?value.activity.slice(0,80):"Map view updated",sent_at:typeof value.sent_at==="string"?value.sent_at:new Date().toISOString()});
+    });
+    channel.on("broadcast",{event:"cursor_leave"},({payload})=>{
       const actorId=payload&&typeof payload==="object"&&typeof (payload as Record<string,unknown>).actor_id==="string"?String((payload as Record<string,unknown>).actor_id):"";
       if(actorId&&actorId!==userId)onCursorEvent?.({user_id:actorId,display_name:"",player_number:null,color:"",x:0,y:0,expires_at:Date.now(),left:true});
     });
@@ -223,11 +280,39 @@ export default function StratMeetV2MeetingPanel(props: Props) {
       onCursorEvent?.({user_id:userId,display_name:member?.display_name??"You",player_number:member?.player_number??null,color:participantColor(userId),x:lastPoint.x,y:lastPoint.y,expires_at:Date.now()+6500});
       sendPoint(lastPoint);
     };
-    const heartbeat=window.setInterval(()=>{if(lastPoint)sendPoint(lastPoint);},1800);
-    channel.subscribe(status=>{channelReady=status==="SUBSCRIBED";if(channelReady&&lastPoint)sendPoint(lastPoint);});
+    let lastPreviewSentAt=0;
+    const sendPreviewNow=(event:StratMeetEphemeralEvent)=>{if(disposed)return;if(!channelReady){pendingPreview=event;return;}void channel.send({type:"broadcast",event:event.event_type,payload:event});};
+    const publishPreview=(draft:StratMeetEphemeralDraft)=>{
+      if(disposed||!navigator.onLine)return;
+      const now=Date.now(),member=members.find(row=>row.user_id===userId);
+      const ttl=draft.event_type==="focus"?4500:draft.event_type==="cursor"?1600:draft.event_type==="object-preview"?700:draft.event_type==="route-preview"?30000:2200;
+      const event:StratMeetEphemeralEvent={session_id:session.id,event_id:crypto.randomUUID(),actor_id:userId,user_id:userId,display_name:member?.display_name??"Team member",player_number:member?.player_number??null,event_type:draft.event_type,x:Math.max(0,Math.min(1,draft.x??0)),y:Math.max(0,Math.min(1,draft.y??0)),region:draft.region,object_id:draft.object_id?.slice(0,128),label:draft.label?.slice(0,80),points:draft.points?.slice(0,100),color:draft.color,fill:draft.fill,width:draft.width,opacity:draft.opacity,shape:draft.shape,dash:draft.dash,arrowhead:draft.arrowhead,variant:draft.variant,sent_at:new Date(now).toISOString(),expires_at:new Date(now+ttl).toISOString()};
+      const highFrequency=draft.event_type==="preview"||draft.event_type==="object-preview";
+      if(!highFrequency){sendPreviewNow(event);return;}
+      pendingPreview=event;
+      const remaining=20-(performance.now()-lastPreviewSentAt);
+      if(remaining<=0){lastPreviewSentAt=performance.now();pendingPreview=null;sendPreviewNow(event);return;}
+      if(previewTimer===undefined)previewTimer=window.setTimeout(()=>{previewTimer=undefined;const latest=pendingPreview;pendingPreview=null;if(latest){lastPreviewSentAt=performance.now();sendPreviewNow(latest);}},remaining);
+    };
+    let pendingPlayerState:Omit<PlayerState,"actor_id"|"sent_at">|null=null;
+    let latestPlayerState:Omit<PlayerState,"actor_id"|"sent_at">|null=null;
+    const sendPlayerState=(state:Omit<PlayerState,"actor_id"|"sent_at">)=>{
+      if(!channelReady||disposed)return;
+      void channel.send({type:"broadcast",event:"player_state",payload:{session_id:session.id,actor_id:userId,...state,sent_at:new Date().toISOString()}});
+    };
+    const publishPlayerState=(state:Omit<PlayerState,"actor_id"|"sent_at">)=>{
+      if(disposed||!navigator.onLine)return;
+      latestPlayerState=state;
+      if(!channelReady){pendingPlayerState=state;return;}
+      sendPlayerState(state);
+    };
+    const heartbeat=window.setInterval(()=>{if(lastPoint)sendPoint(lastPoint);if(latestPlayerState)sendPlayerState(latestPlayerState);},1800);
+    channel.subscribe(status=>{channelReady=status==="SUBSCRIBED";ephemeralChannelReadyRef.current=channelReady;if(channelReady){if(lastPoint)sendPoint(lastPoint);if(pendingPreview){const latest=pendingPreview;pendingPreview=null;sendPreviewNow(latest);}if(pendingPlayerState){const latest=pendingPlayerState;pendingPlayerState=null;publishPlayerState(latest);}}});
     onCursorPublisherReady?.(publish);
-    return()=>{disposed=true;window.clearInterval(heartbeat);if(lastPoint)void channel.send({type:"broadcast",event:"cursor_leave",payload:{actor_id:userId,left:true}});onCursorPublisherReady?.(null);void supabase!.removeChannel(channel);void supabase!.removeChannel(roster);};
-  },[session?.id,joined,consentOpen,placement,userId,members,participantColor,onCursorPublisherReady,onCursorEvent,playJoinSound]);
+    onEphemeralPublisherReady?.(publishPreview);
+    onPlayerStatePublisherReady?.(publishPlayerState);
+    return()=>{disposed=true;window.clearInterval(heartbeat);if(previewTimer!==undefined)window.clearTimeout(previewTimer);pendingPreview=null;pendingPlayerState=null;if(lastPoint)void channel.send({type:"broadcast",event:"cursor_leave",payload:{actor_id:userId,left:true}});onCursorPublisherReady?.(null);onEphemeralPublisherReady?.(null);onPlayerStatePublisherReady?.(null);onJoinedParticipantsChange?.([]);onEphemeralEventsChange?.([]);ephemeralChannelReadyRef.current=false;if(ephemeralChannelRef.current===channel)ephemeralChannelRef.current=null;void supabase!.removeChannel(channel);void supabase!.removeChannel(roster);};
+  },[session?.id,joined,consentOpen,placement,userId,members,participantColor,onCursorPublisherReady,onCursorEvent,onEphemeralEventsChange,onEphemeralPublisherReady,onJoinedParticipantsChange,onPlayerStatePublisherReady,onBoardClear,playJoinSound]);
 
   useEffect(() => {
     if (!session || !joined || !selectedObjectId) { setEditingConflict(""); return; }
@@ -270,6 +355,10 @@ export default function StratMeetV2MeetingPanel(props: Props) {
         else if (object && typeof object.id === "string") objects.set(operation.object_id, object);
         return;
       }
+      const baseline = Array.isArray(annotationsRef.current) ? annotationsRef.current.filter(item => item && typeof item === "object") as Record<string, unknown>[] : [];
+      annotationsRef.current = operation.operation_type === "delete"
+        ? baseline.filter(item => item.id !== operation.object_id)
+        : object && typeof object.id === "string" ? [...baseline.filter(item => item.id !== operation.object_id), object] : baseline;
       remoteUpdateRef.current = true;
       onAnnotationsChange(current => {
         const rows = Array.isArray(current) ? current.filter(item => item && typeof item === "object") as Record<string, unknown>[] : [];
@@ -278,6 +367,7 @@ export default function StratMeetV2MeetingPanel(props: Props) {
         return [...rows.filter(item => item.id !== operation.object_id), object];
       });
     };
+    onOperationBroadcastRef.current=operation=>{if(hydrating)buffered.push(operation);else applyOperation(operation);};
     const fetchAfter = async (sequence: number, objects?: Map<string, Record<string, unknown>>) => {
       const { data: boardState, error: boardStateError } = await supabase!.from("strat_meet_board_state_v2")
         .select("next_sequence").eq("session_id", session.id).maybeSingle();
@@ -334,13 +424,14 @@ export default function StratMeetV2MeetingPanel(props: Props) {
         setNotice("Meeting history is still loading. Reconnecting will resume recovery.");
       }
     })();
-    return () => { disposed = true; void supabase!.removeChannel(channel); };
+    return () => { disposed = true; onOperationBroadcastRef.current=()=>{}; void supabase!.removeChannel(channel); };
   }, [joined, onAnnotationsChange, session?.id, userId]);
 
   useEffect(() => {
     if (!session || !joined || !onAnnotationsChange) return;
     const current = Array.isArray(annotations) ? annotations.filter(item => item && typeof item === "object") as Record<string, unknown>[] : [];
-    if (remoteUpdateRef.current) { remoteUpdateRef.current = false; annotationsRef.current = current; return; }
+    if (remoteUpdateRef.current) { remoteUpdateRef.current = false; if(!boardGestureActive)annotationsRef.current = current; return; }
+    if(boardGestureActive)return;
     const previous = annotationsRef.current as Record<string, unknown>[];
     const before = new Map(previous.map(item => [String(item.id), item]));
     const after = new Map(current.map(item => [String(item.id), item]));
@@ -364,6 +455,11 @@ export default function StratMeetV2MeetingPanel(props: Props) {
         try {
           const ack = await appendStratMeetV2Operation(supabase!, operation, true);
           lastSequenceRef.current = Math.max(lastSequenceRef.current, ack.operation_sequence);
+          const liveChannel=ephemeralChannelRef.current;
+          if(liveChannel&&ephemeralChannelReadyRef.current){
+            const acceptedOperation:import("../lib/strat-meet-v2/realtime").StratMeetV2Operation={session_id:session.id,operation_sequence:ack.operation_sequence,op_id:ack.op_id,actor_id:userId,client_id:clientIdRef.current,client_sequence:operation.clientSequence,operation_type:operation.operationType,object_id:operation.objectId,object_revision:ack.object_revision,payload:operation.payload,accepted_at:ack.accepted_at??new Date().toISOString()};
+            void liveChannel.send({type:"broadcast",event:"operation",payload:acceptedOperation});
+          }
           setSyncState("synced");
         } catch (error) {
           if (isRetryableStratMeetV2Error(error)) {
@@ -384,7 +480,7 @@ export default function StratMeetV2MeetingPanel(props: Props) {
         }
       }
     })();
-  }, [annotations, joined, onAnnotationsChange, session?.id]);
+  }, [annotations, boardGestureActive, joined, onAnnotationsChange, session?.id]);
 
   useEffect(() => {
     if (!session || !joined || consentOpen) return;
@@ -455,9 +551,9 @@ export default function StratMeetV2MeetingPanel(props: Props) {
     </div>
     {notice && <p className="strat-v2-notice" role="status">{notice}</p>}
     {editingConflict && <p className="strat-v2-conflict" role="status">{editingConflict}</p>}
-    {joined && <span className="strat-v2-sync-state">{syncState === "syncing" ? "Syncing" : syncState === "failed" ? "Sync issue" : syncState === "retrying" ? "Reconnecting" : "Synced"}</span>}
+    
     {joined && <div className="strat-v2-participants" aria-label="Joined players">{[...joinedParticipants].sort((a,b)=>a.joined_at.localeCompare(b.joined_at)||a.user_id.localeCompare(b.user_id)).map(row=>{const member=members.find(item=>item.user_id===row.user_id),name=member?.display_name??"Team member";return <div className="strat-v2-participant" key={row.user_id}><button type="button" className="strat-v2-avatar" style={{"--participant-color":participantColor(row.user_id)} as import("react").CSSProperties} aria-label={"Show full name: "+name} aria-expanded={expandedParticipant===row.user_id} onClick={()=>setExpandedParticipant(current=>current===row.user_id?null:row.user_id)}>{name.trim().charAt(0).toUpperCase()||"?"}</button>{expandedParticipant===row.user_id&&<span className="strat-v2-participant-name">{name}</span>}</div>})}</div>}
-    {consentOpen && <div className="strat-v2-backdrop"><section className="strat-v2-dialog" role="dialog" aria-modal="true" aria-labelledby="strat-v2-consent-title"><span className="strat-v2-eyebrow">LIVE COLLABORATION</span><h3 id="strat-v2-consent-title">Share edits with your team?</h3><p>Every change, including each route point, will sync to the meeting as you work.</p><div className="strat-v2-dialog-actions"><button className="is-quiet" disabled={busy} onClick={() => void leave()}>Not now</button><button disabled={busy} onClick={() => void confirmSync()}>Continue</button></div></section></div>}
-    {endOpen && proposal && <div className="strat-v2-backdrop"><section className="strat-v2-dialog" role="dialog" aria-modal="true" aria-labelledby="strat-v2-end-title"><span className="strat-v2-eyebrow">TEAM DECISION</span><h3 id="strat-v2-end-title">End this meeting?</h3><p>A majority of joined members must confirm. One cancellation stops the request.</p><div className="strat-v2-votes">{proposal.yes_votes} / {Math.floor(proposal.electorate_size / 2) + 1} confirmations</div><div className="strat-v2-dialog-actions"><button className="is-quiet" disabled={busy} onClick={() => void vote("cancel")}>Cancel request</button><button className="is-end" disabled={busy} onClick={() => void vote("end")}>Confirm end</button></div></section></div>}
+    {consentOpen && <div className="strat-v2-backdrop"><section ref={dialogRef} tabIndex={-1} className="strat-v2-dialog" role="dialog" aria-modal="true" aria-labelledby="strat-v2-consent-title"><span className="strat-v2-eyebrow">LIVE COLLABORATION</span><h3 id="strat-v2-consent-title">Share edits with your team?</h3><p>Every change, including each route point, will sync to the meeting as you work.</p><div className="strat-v2-dialog-actions"><button className="is-quiet" disabled={busy} onClick={() => void leave()}>Not now</button><button disabled={busy} onClick={() => void confirmSync()}>Continue</button></div></section></div>}
+    {endOpen && proposal && <div className="strat-v2-backdrop"><section ref={dialogRef} tabIndex={-1} className="strat-v2-dialog" role="dialog" aria-modal="true" aria-labelledby="strat-v2-end-title"><span className="strat-v2-eyebrow">TEAM DECISION</span><h3 id="strat-v2-end-title">End this meeting?</h3><p>A majority of joined members must confirm. One cancellation stops the request.</p><div className="strat-v2-votes">{proposal.yes_votes} / {Math.floor(proposal.electorate_size / 2) + 1} confirmations</div><div className="strat-v2-dialog-actions"><button className="is-quiet" disabled={busy} onClick={() => void vote("cancel")}>Cancel request</button><button className="is-end" disabled={busy} onClick={() => void vote("end")}>Confirm end</button></div></section></div>}
   </div>;
 }

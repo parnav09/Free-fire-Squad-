@@ -32,15 +32,30 @@ test("Strat Meet v2 paginates operation history and recovers sequence gaps", asy
   assert.match(panel, /status===\"SUBSCRIBED\"/);
 });
 
-test("mobile touchpad opens from map input and retains manual drawer/touchpad controls", async () => {
+test("mobile touchpad is a cursor-only controller with a deliberate hold-to-draw pen gesture", async () => {
   const workspace = await read("../src/components/StratMeet.tsx");
   const touchpad = await read("../src/components/StratMeetMobileTouchpad.tsx");
-  assert.match(workspace, /pointerType===\"touch\"/);
-  assert.match(workspace, /setMobileTouchpadOpen\(true\)/);
-  assert.match(workspace, /strat-settings-edge-tab/);
-  assert.match(workspace, /strat-touchpad-toggle/);
-  assert.match(touchpad, /onPointerMove/);
-  assert.match(touchpad, /onPlace/);
+  const touchpadCss = await read("../src/components/StratMeetMobileTouchpad.css");
+  const mapViewport = workspace.indexOf('className="strat-map-viewport"');
+  const mapStatus = workspace.indexOf('className="strat-readonly-note"');
+  const touchpadIndex = workspace.indexOf("<StratMeetMobileTouchpad");
+  const settingsIndex = workspace.indexOf('className={"strat-properties"');
+  assert.ok(mapViewport >= 0 && mapStatus < touchpadIndex && touchpadIndex < settingsIndex, "touchpad must stay below the map viewport and before the settings panel");
+  assert.doesNotMatch(workspace, /pointerType==="touch"[\s\S]{0,600}setMobileTouchpadOpen\(true\)/);
+  assert.match(workspace, /className="strat-touchpad-toggle"/);
+  assert.match(workspace, /onPenActivate=\{\(\)=>\{touchpadPenActivationRef\.current=true;setTool\("draw"\)/);
+  assert.match(workspace, /onDrawStart=\{point=>/);
+  assert.match(workspace, /onDrawMove=\{point=>/);
+  assert.match(workspace, /onDrawEnd=\{point=>/);
+  assert.match(touchpad, /const PEN_HOLD_MS = 4000/);
+  assert.match(touchpad, /window\.setTimeout\(\(\) =>/);
+  assert.match(touchpad, /onPenActivate\(\)/);
+  assert.match(touchpad, /penArmed\.current && allowPen/);
+  assert.match(touchpad, /onDrawStart\(next\)/);
+  assert.match(touchpad, /onDrawMove\(next\)/);
+  assert.match(touchpad, /onDrawEnd\(lastPoint\.current\)/);
+  assert.doesNotMatch(touchpad, /onPlace|Place \/ Select|dispatchEvent/);
+  assert.match(touchpadCss, /\.strat-touchpad-body\{display:grid;grid-template-columns:minmax\(0,1fr\)/);
 });
 
 test("touchpad and desktop mouse share one ephemeral Realtime cursor stream with per-player identity", async () => {
@@ -123,4 +138,46 @@ test("advanced controls are progressively disclosed and mode/settings affordance
   assert.match(css, /\.strat-settings-advanced>summary/);
   assert.match(css, /strat-settings-reveal/);
   assert.match(css, /\.strat-mobile-tools button small\{font-size:8px/);
+});
+
+test("Strat Meet V2 streams transient tool previews without writing draft points to the operation journal", async () => {
+  const workspace = await read("../src/components/StratMeet.tsx");
+  const panel = await read("../src/components/StratMeetV2MeetingPanel.tsx");
+  const ephemeral = await read("../src/lib/strat-meet/ephemeral.ts");
+  assert.match(workspace, /event_type:"route-preview"/);
+  assert.match(workspace, /event_type:"shape-preview"/);
+  assert.match(workspace, /label:"Eraser path"/);
+  assert.match(workspace, /event_type:"clear-previews"/);
+  assert.doesNotMatch(workspace, /appendStratMeetV2Operation/);
+  assert.match(panel, /onEphemeralPublisherReady\?\.\(publishPreview\)/);
+  assert.match(panel, /event:"operation"/);
+  assert.match(panel, /boardGestureActive/);
+  assert.match(ephemeral, /"shape-preview":"board_shape_preview"/);
+  assert.match(ephemeral, /"clear-previews":"board_clear_previews"/);
+});
+
+test("redundant Share View toolbar control is removed while Follow and live board sync remain", async () => {
+  const workspace = await read("../src/components/StratMeet.tsx");
+  const panel = await read("../src/components/StratMeetV2MeetingPanel.tsx");
+  const css = await read("../src/components/StratMeet.css");
+  assert.doesNotMatch(workspace, /Share view/i);
+  assert.match(workspace, /className=\"strat-follow-toggle\"/);
+  assert.match(workspace, /strat-player-follow-panel/);
+  assert.match(workspace, /setFollowPanelOpen\(false\)/);
+  assert.match(workspace, /<StratChevronGlyph direction=\{followPanelOpen\?"up":"down"\} \/>/);
+  assert.match(workspace, /<StratActionGlyph name="close" \/>/);
+  assert.doesNotMatch(workspace, />[×↑↓−+]<\/button>/);
+  assert.match(css, /min-height:44px/);
+  assert.doesNotMatch(panel, /className="strat-v2-sync-state"/);
+  assert.doesNotMatch(css, /strat-v2-sync-state/);
+  assert.match(panel, /strat-v2-live/);
+  assert.match(panel, /appendStratMeetV2Operation/);
+  assert.match(panel, /event:\"operation\"/);
+  assert.match(panel, /dialogRef/);
+  assert.match(panel, /trapFocus/);
+  assert.match(panel, /document\.addEventListener\("keydown",trapFocus\)/);
+  assert.match(panel, /document\.removeEventListener\("keydown",trapFocus\)/);
+  assert.match(panel, /aria-modal="true"/);
+  assert.match(workspace, /Start meeting on /);
+  assert.match(workspace, /Share focus at this point/);
 });

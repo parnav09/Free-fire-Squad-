@@ -10,8 +10,7 @@ import { supabase } from "../lib/supabase/client";
 import "./StratMeet.css";
 import StratMeetV2MeetingPanel from "./StratMeetV2MeetingPanel";
 import StratMeetMobileTouchpad from "./StratMeetMobileTouchpad";
-import { startStratMeetV2, appendStratMeetV2Operation, type StratMeetV2OperationInput } from "../lib/strat-meet-v2/realtime";
-import { enqueueStratMeetV2Operation, isRetryableStratMeetV2Error } from "../lib/strat-meet-v2/offline-queue";
+import { startStratMeetV2 } from "../lib/strat-meet-v2/realtime";
 import StratMeetColorPicker from "./StratMeetColorPicker";
 import { normalizeStratMeetPointer, type StratMeetEphemeralDraft, type StratMeetEphemeralEvent, type StratMeetSession } from "../lib/strat-meet/realtime";
 import { TACTICAL_LEGEND_DEFAULTS, copyTacticalObjects, pasteTacticalObjects, detectZoneOverlaps, duplicateTacticalObjects, eraseStrokeAlongPath, findTopmostHit, reconcileHistorySnapshot, focusCameraForRegion, interpolateFocusCamera, focusCameraOffset, insertPolygonVertex, removePolygonVertex, simplifyStrokePoints, validatePolygonGeometry, type TacticalLegendItem, type TacticalObject, type TacticalPoint } from "../lib/strat-meet/advanced-engine";
@@ -278,6 +277,10 @@ function StratZoomGlyph({ mode }: { mode: "in" | "out" }) {
   return <svg className="strat-zoom-glyph" viewBox="0 0 20 20" aria-hidden="true" focusable="false"><path d="M4 10h12" />{mode === "in" && <path d="M10 4v12" />}</svg>;
 }
 
+function StratChevronGlyph({ direction }: { direction: "up" | "down" }) {
+  return <svg className="strat-chevron-glyph" viewBox="0 0 20 20" aria-hidden="true" focusable="false"><path d={direction === "up" ? "m4.5 12.5 5.5-5 5.5 5" : "m4.5 7.5 5.5 5 5.5-5"} /></svg>;
+}
+
 function StratActionGlyph({ name }: { name: "layer-visible" | "layer-hidden" | "up" | "down" | "rotate-left" | "rotate-right" | "close" }) {
   const paths = {
     "layer-visible": "M2.5 12s3.3-5.5 9.5-5.5 9.5 5.5 9.5 5.5-3.3 5.5-9.5 5.5S2.5 12 2.5 12Z M12 9a3 3 0 1 0 0 6 3 3 0 0 0 0-6Z",
@@ -297,7 +300,9 @@ export default function StratMeet({ teamId, userId, members, canEdit, isOwner, a
   const [map, setMap] = useState<StratMeetMap | null>(null);
   const [tool, setTool] = useState<Tool>("select");
   const [mobileTouchpadOpen,setMobileTouchpadOpen]=useState(false);
-  const [mobileTouchpadCursor,setMobileTouchpadCursor]=useState<{x:number;y:number}|null>(null);
+  const mobileTouchpadCursorRef=useRef<{x:number;y:number}|null>(null);
+  const touchpadPenActivationRef=useRef(false);
+  useEffect(()=>{if(mobileTouchpadOpen){if(touchpadPenActivationRef.current){touchpadPenActivationRef.current=false;return;}setMobileTouchpadOpen(false);setMobileSettingsOpen(true);}},[tool]);
   const [sharedCursors,setSharedCursors]=useState<Array<{user_id:string;display_name:string;player_number:number|null;color:string;x:number;y:number;expires_at:number;left?:boolean}>>([]);
   const [mobileSettingsOpen,setMobileSettingsOpen]=useState(true);
   const [moreToolsOpen, setMoreToolsOpen] = useState(false);
@@ -307,10 +312,6 @@ export default function StratMeet({ teamId, userId, members, canEdit, isOwner, a
   const [textVariant, setTextVariant] = useState("plain");
   const [routeDraft, setRouteDraft] = useState<{x:number;y:number}[]>([]);
   const routeDraftIdRef=useRef<string|null>(null);
-  const routeDraftCreatedRef=useRef(false);
-  const routeDraftClientIdRef=useRef(makeId());
-  const routeDraftClientSequenceRef=useRef(0);
-  const routeDraftWriteRef=useRef<Promise<void>>(Promise.resolve());
   const [drawPreview,setDrawPreview]=useState<{x:number;y:number;pressure?:number}[]>([]);
   const drawPreviewIdRef=useRef<string|null>(null);
   const drawPreviewLastSentAtRef=useRef(0);
@@ -463,6 +464,17 @@ export default function StratMeet({ teamId, userId, members, canEdit, isOwner, a
     return()=>{window.cancelAnimationFrame(frameId);document.removeEventListener("visibilitychange",updateVisibility);};
   },[]);
   const [ephemeralEvents,setEphemeralEvents]=useState<StratMeetEphemeralEvent[]>([]);
+  const [joinedMeetingMembers,setJoinedMeetingMembers]=useState<Array<{user_id:string;display_name:string;player_number:number|null}>>([]);
+  const [followPanelOpen,setFollowPanelOpen]=useState(false);
+  const [followedPlayerId,setFollowedPlayerId]=useState<string|null>(null);
+  const [overviewPlayerId,setOverviewPlayerId]=useState<string|null>(null);
+  const [playerLiveStates,setPlayerLiveStates]=useState<Record<string,{actor_id:string;tool:string;zoom:number;region:NormalizedFocusRegion|null;activity:string;sent_at:string}>>({});
+  const playerStatePublisherRef=useRef<((state:{tool:string;zoom:number;region:NormalizedFocusRegion|null;activity:string})=>void)|null>(null);
+  const personalCameraBeforeFollowRef=useRef<{zoom:number;offset:{x:number;y:number}}|null>(null);
+  const lastPlayerStateSentAtRef=useRef(0);
+  const [playerStatePublisherReady,setPlayerStatePublisherReady]=useState(0);
+  const registerPlayerStatePublisher=useCallback((publish:((state:{tool:string;zoom:number;region:NormalizedFocusRegion|null;activity:string})=>void)|null)=>{playerStatePublisherRef.current=publish;setPlayerStatePublisherReady(value=>value+1);},[]);
+  const handleJoinedParticipantsChange=useCallback((participants:Array<{user_id:string;display_name:string;player_number:number|null}>)=>{setJoinedMeetingMembers(participants);},[]);
   useEffect(()=>{const timer=window.setInterval(()=>setEphemeralEvents(current=>current.filter(event=>Date.parse(event.expires_at)>Date.now())),250);return()=>window.clearInterval(timer);},[]);
   useEffect(()=>{const timer=window.setInterval(()=>setSharedCursors(current=>current.filter(cursor=>cursor.expires_at>Date.now())),250);return()=>window.clearInterval(timer);},[]);
   const ephemeralPublisherRef=useRef<(event:StratMeetEphemeralDraft)=>void>(()=>{});
@@ -472,37 +484,48 @@ export default function StratMeet({ teamId, userId, members, canEdit, isOwner, a
   const imageUploadControllerRef=useRef<AbortController|null>(null);
   const imageUploadRetryRef=useRef<{source:string;label:string;x:number;y:number}|null>(null);
   const registerAssetUploader=useCallback((upload:((file:File,signal?:AbortSignal)=>Promise<{asset_path:string;signed_url:string;cleanup?:()=>Promise<void>}>)|null)=>{assetUploaderRef.current=upload;},[]);
-  const registerEphemeralPublisher=useCallback((publish:(event:StratMeetEphemeralDraft)=>void)=>{ephemeralPublisherRef.current=publish;},[]);
+  const registerEphemeralPublisher=useCallback((publish:((event:StratMeetEphemeralDraft)=>void)|null)=>{ephemeralPublisherRef.current=publish??(()=>{});},[]);
   const registerCursorPublisher=useCallback((publish:((point:{x:number;y:number}|null)=>void)|null)=>{cursorPublisherRef.current=publish;},[]);
   const receiveSharedCursor=useCallback((cursor:{user_id:string;display_name:string;player_number:number|null;color:string;x:number;y:number;expires_at:number;left?:boolean})=>{setSharedCursors(current=>cursor.left?current.filter(item=>item.user_id!==cursor.user_id):[...current.filter(item=>item.user_id!==cursor.user_id),cursor].slice(-16));},[]);
   const publishRouteDraftPreview=useCallback((points:{x:number;y:number}[])=>{
     if(!liveMeetingActiveRef.current||!liveSessionId||points.length===0)return;
-    const objectId=routeDraftIdRef.current??makeId();
-    routeDraftIdRef.current=objectId;
-    const draft={id:objectId,kind:"route",x:points[0].x,y:points[0].y,label:"Route draft",points,color:objectColor,width:strokeWidth,variant:routeStyle,dash:routeDash,arrowhead:routeArrow,layer:"Routes",ephemeral:true};
-    const operationType=routeDraftCreatedRef.current?"update":"create";
-    routeDraftCreatedRef.current=true;
-    routeDraftWriteRef.current=routeDraftWriteRef.current.then(async()=>{
-        const operation:StratMeetV2OperationInput={sessionId:liveSessionId,opId:crypto.randomUUID(),clientId:routeDraftClientIdRef.current,clientSequence:++routeDraftClientSequenceRef.current,operationType,objectId,payload:{object:draft}};
-        try{await appendStratMeetV2Operation(supabase!,operation,true);}
-        catch(error){if(isRetryableStratMeetV2Error(error)){try{await enqueueStratMeetV2Operation(operation);setLiveWorkspaceError("Connection lost. Route progress is saved on this device and will sync after reconnect.");}catch{setLiveWorkspaceError("Connection lost and this device could not persist the route point. Keep this meeting open and reconnect before leaving.");}}else setLiveWorkspaceError(error instanceof Error?error.message:"Route point could not be synced.");}
-    });
-  },[liveSessionId,objectColor,routeDash,routeArrow,routeStyle,strokeWidth]);
-  const clearRouteDraftPreview=useCallback((remove=true)=>{
+    const objectId=routeDraftIdRef.current??makeId();routeDraftIdRef.current=objectId;
+    // In-progress routes are ephemeral broadcasts, not durable database operations.
+    ephemeralPublisherRef.current({event_type:"route-preview",object_id:objectId,label:"Route draft",points,color:objectColor,dash:routeDash,arrowhead:routeArrow,variant:routeStyle,x:points.at(-1)?.x??0,y:points.at(-1)?.y??0});
+  },[liveSessionId,objectColor,routeDash,routeArrow,routeStyle]);
+  const clearRouteDraftPreview=useCallback((_remove=true)=>{
     const objectId=routeDraftIdRef.current;
-    if(objectId&&remove&&routeDraftCreatedRef.current&&liveMeetingActiveRef.current&&liveSessionId){
-      routeDraftWriteRef.current=routeDraftWriteRef.current.then(async()=>{
-        const operation:StratMeetV2OperationInput={sessionId:liveSessionId,opId:crypto.randomUUID(),clientId:routeDraftClientIdRef.current,clientSequence:++routeDraftClientSequenceRef.current,operationType:"delete",objectId,payload:{deleted:true}};
-        try{await appendStratMeetV2Operation(supabase!,operation,true);}
-        catch(error){if(isRetryableStratMeetV2Error(error)){try{await enqueueStratMeetV2Operation(operation);setLiveWorkspaceError("Route removal is saved on this device and will sync after reconnect.");}catch{setLiveWorkspaceError("Route removal could not be persisted offline. Reconnect before leaving this meeting.");}}else setLiveWorkspaceError(error instanceof Error?error.message:"Route draft could not be cleared for teammates.");}
-      });
-    }
-    routeDraftIdRef.current=null;routeDraftCreatedRef.current=false;
+    if(objectId&&liveMeetingActiveRef.current&&liveSessionId)ephemeralPublisherRef.current({event_type:"route-preview",object_id:objectId,label:"Route draft",points:[],x:0,y:0});
+    routeDraftIdRef.current=null;
+  },[liveSessionId]);
+  const shapeDraftIdRef=useRef<string|null>(null);
+  const publishEraserPreview=useCallback((points:{x:number;y:number}[])=>{
+    if(!liveMeetingActiveRef.current||!liveSessionId||points.length===0)return;
+    const now=performance.now();if(now-eraserPreviewLastSentAtRef.current<20)return;eraserPreviewLastSentAtRef.current=now;
+    const objectId=eraserPreviewIdRef.current??makeId();eraserPreviewIdRef.current=objectId;
+    const simplified=simplifyStrokePoints(points,.001,100),tail=simplified.at(-1)??points.at(-1)!;
+    ephemeralPublisherRef.current({event_type:"preview",object_id:objectId,label:"Eraser path",points:simplified,x:tail.x,y:tail.y,color:"#ff6b78",variant:"straight",intent:"gesture"});
+  },[liveSessionId]);
+  const clearEraserPreview=useCallback(()=>{
+    const objectId=eraserPreviewIdRef.current;
+    if(objectId&&liveMeetingActiveRef.current&&liveSessionId)ephemeralPublisherRef.current({event_type:"preview",object_id:objectId,label:"Eraser path",points:[],x:0,y:0,color:"#ff6b78",intent:"gesture"});
+    eraserPreviewIdRef.current=null;
+  },[liveSessionId]);
+  const publishShapeDraftPreview=useCallback((points:{x:number;y:number}[],shape:string)=>{
+    if(!liveMeetingActiveRef.current||!liveSessionId||points.length===0)return;
+    const objectId=shapeDraftIdRef.current??makeId();shapeDraftIdRef.current=objectId;
+    ephemeralPublisherRef.current({event_type:"shape-preview",object_id:objectId,label:tool==="zone"?"Zone draft":"Shape draft",points,x:points.at(-1)?.x??0,y:points.at(-1)?.y??0,color:objectColor,fill:fillColor,width:strokeWidth,opacity:.2,shape:shape as "circle"|"ellipse"|"rectangle"|"rounded-rectangle"|"triangle"|"polygon"});
+  },[liveSessionId,tool,objectColor,fillColor,strokeWidth]);
+  const clearShapeDraftPreview=useCallback(()=>{
+    const objectId=shapeDraftIdRef.current;
+    if(objectId&&liveMeetingActiveRef.current&&liveSessionId)ephemeralPublisherRef.current({event_type:"shape-preview",object_id:objectId,label:"Shape draft",points:[],x:0,y:0,shape:"circle"});
+    shapeDraftIdRef.current=null;
   },[liveSessionId]);
   useEffect(()=>{
     if(tool!=="route"&&tool!=="arrow"&&routeDraftIdRef.current){clearRouteDraftPreview();setRouteDraft([]);}
   },[tool,clearRouteDraftPreview]);
-  useEffect(()=>{if(!liveMeetingActive)routeDraftIdRef.current=null;},[liveMeetingActive,liveSessionId]);
+  useEffect(()=>{if(!liveMeetingActive){routeDraftIdRef.current=null;shapeDraftIdRef.current=null;}},[liveMeetingActive,liveSessionId]);
+  useEffect(()=>{if(tool!=="shape"&&tool!=="zone"&&shapeDraftIdRef.current){clearShapeDraftPreview();setShapeDraft([]);}},[tool,clearShapeDraftPreview]);
   const registerSharedFocusPublisher=useCallback((publish:((region:NormalizedFocusRegion)=>void)|null)=>{sharedFocusPublisherRef.current=publish;},[]);
   const historyActionsRef=useRef<{undo:()=>void;redo:()=>void}|null>(null);
   const registerHistoryActions=useCallback((actions:{undo:()=>void;redo:()=>void}|null)=>{historyActionsRef.current=actions;},[]);
@@ -622,6 +645,8 @@ export default function StratMeet({ teamId, userId, members, canEdit, isOwner, a
   const drawPointerRef = useRef<number | null>(null);
   const eraserPointerRef=useRef<number|null>(null);
   const eraserPointsRef=useRef<{x:number;y:number}[]>([]);
+  const eraserPreviewIdRef=useRef<string|null>(null);
+  const eraserPreviewLastSentAtRef=useRef(0);
   const drawPointsRef = useRef<{x:number;y:number;pressure?:number}[]>([]);
   const pinchRef = useRef<{ distance: number; zoom: number; offsetX: number; offsetY: number; centerX: number; centerY: number; originX:number; originY:number } | null>(null);
   const touchTapRef = useRef<{ pointerId: number; x: number; y: number } | null>(null);
@@ -677,9 +702,10 @@ export default function StratMeet({ teamId, userId, members, canEdit, isOwner, a
     selectionBoxRef.current=null;setSelectionBox(null);setSelectionLasso([]);
     if(drawPreviewIdRef.current&&liveMeetingActiveRef.current){const tail=drawPointsRef.current.at(-1)??{x:0,y:0};ephemeralPublisherRef.current({event_type:"preview",object_id:drawPreviewIdRef.current,label:"Pen stroke",x:tail.x,y:tail.y,points:[],color:"#72d8ee",variant:"straight",intent:"gesture"});}
     drawPointerRef.current=null;drawPointsRef.current=[];drawPreviewIdRef.current=null;setDrawPreview([]);
+    if(eraserPreviewIdRef.current&&liveMeetingActiveRef.current&&liveSessionId)ephemeralPublisherRef.current({event_type:"preview",object_id:eraserPreviewIdRef.current,label:"Eraser path",points:[],x:0,y:0,color:"#ff6b78",intent:"gesture"});eraserPreviewIdRef.current=null;
     eraserPointerRef.current=null;eraserPointsRef.current=[];
     vertexDragRef.current=null;transformDragRef.current=null;dragRef.current=null;setBoardGestureActive(false);
-  },[cancelFocusPress]);
+  },[cancelFocusPress,liveSessionId]);
   useEffect(()=>()=> {
     // Unmount cleanup is ref-only: never schedule React state updates while the
     // workspace is being removed. Roll back any live preview in the local draft
@@ -697,6 +723,7 @@ export default function StratMeet({ teamId, userId, members, canEdit, isOwner, a
     panRef.current=null;pinchRef.current=null;touchTapRef.current=null;
     if(drawPreviewIdRef.current&&liveMeetingActiveRef.current){const tail=drawPointsRef.current.at(-1)??{x:0,y:0};ephemeralPublisherRef.current({event_type:"preview",object_id:drawPreviewIdRef.current,label:"Pen stroke",x:tail.x,y:tail.y,points:[],color:"#72d8ee",variant:"straight",intent:"gesture"});}
     drawPointerRef.current=null;drawPointsRef.current=[];drawPreviewIdRef.current=null;
+    if(eraserPreviewIdRef.current&&liveMeetingActiveRef.current)ephemeralPublisherRef.current({event_type:"preview",object_id:eraserPreviewIdRef.current,label:"Eraser path",points:[],x:0,y:0,color:"#ff6b78",intent:"gesture"});eraserPreviewIdRef.current=null;
     eraserPointerRef.current=null;eraserPointsRef.current=[];
     selectionBoxRef.current=null;vertexDragRef.current=null;transformDragRef.current=null;dragRef.current=null;
     if(focusPressTimerRef.current!==undefined)window.clearTimeout(focusPressTimerRef.current);
@@ -807,17 +834,46 @@ export default function StratMeet({ teamId, userId, members, canEdit, isOwner, a
     followAnimationRef.current=requestAnimationFrame(animate);
   },[followPaused,getNormalizedViewport,getFocusOffset]);
   const applySharedFocusRef=useRef(applySharedFocus);applySharedFocusRef.current=applySharedFocus;
+  const handlePlayerStateChange=useCallback((state:{actor_id:string;tool:string;zoom:number;region:NormalizedFocusRegion|null;activity:string;sent_at:string})=>{
+    setPlayerLiveStates(current=>({...current,[state.actor_id]:state}));
+    if(state.actor_id===followedPlayerId&&state.region)applySharedFocus(state.region,"gesture",true);
+  },[followedPlayerId,applySharedFocus]);
+  useEffect(()=>{
+    if(!liveMeetingActive||followedPlayerId||!playerStatePublisherRef.current)return;
+    const now=performance.now();if(now-lastPlayerStateSentAtRef.current<50)return;lastPlayerStateSentAtRef.current=now;
+    const region=getNormalizedViewport();
+    const activity=tool==="pan"?"Moving map view":tool==="select"?"Selecting board objects":"Using "+tool+" tool";
+    playerStatePublisherRef.current({tool,zoom:cameraStateRef.current.zoom,region,activity});
+  },[tool,zoom,offset,liveMeetingActive,followedPlayerId,playerStatePublisherReady,getNormalizedViewport]);
   const pauseSharedFollow=useCallback(()=>{
     // Update the ref synchronously so a Realtime preview or ResizeObserver callback
     // in the same frame cannot restart following before React commits the state.
     followPausedRef.current=true;
+    if(followedPlayerId){
+      setFollowedPlayerId(null);setOverviewPlayerId(null);
+      const saved=personalCameraBeforeFollowRef.current;
+      if(saved){cameraStateRef.current={zoom:saved.zoom,offset:{...saved.offset}};setZoom(saved.zoom);setOffset({...saved.offset});}
+      personalCameraBeforeFollowRef.current=null;
+    }
     const visible=getNormalizedViewport();
     if(visible)followMapCenterRef.current={x:visible.x+visible.width/2,y:visible.y+visible.height/2};
     setFollowPaused(true);followTargetRef.current=null;
     if(followAnimationRef.current!==undefined)cancelAnimationFrame(followAnimationRef.current);
     followAnimationRef.current=undefined;followFrameTimeRef.current=undefined;
     followCameraRef.current={...cameraStateRef.current,offset:{...cameraStateRef.current.offset}};
-  },[getNormalizedViewport]);
+  },[getNormalizedViewport,followedPlayerId]);
+  useEffect(()=>{
+    if(!liveMeetingActive){
+      setFollowPanelOpen(false);setFollowedPlayerId(null);setOverviewPlayerId(null);setJoinedMeetingMembers([]);setPlayerLiveStates({});personalCameraBeforeFollowRef.current=null;
+      return;
+    }
+    if(!followedPlayerId||joinedMeetingMembers.some(member=>member.user_id===followedPlayerId))return;
+    setFollowedPlayerId(null);setOverviewPlayerId(null);followTargetRef.current=null;
+    if(followAnimationRef.current!==undefined)cancelAnimationFrame(followAnimationRef.current);
+    followAnimationRef.current=undefined;followFrameTimeRef.current=undefined;
+    const saved=personalCameraBeforeFollowRef.current;if(saved){cameraStateRef.current={zoom:saved.zoom,offset:{...saved.offset}};setZoom(saved.zoom);setOffset({...saved.offset});}
+    personalCameraBeforeFollowRef.current=null;
+  },[liveMeetingActive,followedPlayerId,joinedMeetingMembers]);
   useEffect(()=>{
     followPausedRef.current=true;setFollowPaused(true);setSharedFocus(null);followTargetRef.current=null;
     if(followAnimationRef.current!==undefined)cancelAnimationFrame(followAnimationRef.current);
@@ -1383,15 +1439,15 @@ export default function StratMeet({ teamId, userId, members, canEdit, isOwner, a
       setStatus(updated.length<2?(tool==="arrow"?"Arrow start set · add its next waypoint.":"Route start set · add another waypoint."):String(updated.length)+" connected route points · finish when the path is complete.");
       return;
     } else if ((tool === "shape" && shapeType === "polygon") || (tool === "zone" && zoneBoundary === "polygon")) {
-      setShapeDraft((current) => { if(current.length>=100){setStatus("Polygon limit reached · use at most 100 vertices.");return current;}const last=current.at(-1),first=current[0];if(last&&Math.hypot(last.x-x,last.y-y)<.003){setStatus("Move farther from the previous vertex.");return current;}if(current.length>=3&&first&&Math.hypot(first.x-x,first.y-y)<.003){setStatus("Polygon closes automatically · use Finish instead of repeating the first point.");return current;}const updated=[...current,{x,y}];setStatus(String(updated.length)+" polygon vertices · add at least 3, then finish.");return updated; });
+      if(shapeDraft.length>=100){setStatus("Polygon limit reached · use at most 100 vertices.");return;}const last=shapeDraft.at(-1),first=shapeDraft[0];if(last&&Math.hypot(last.x-x,last.y-y)<.003){setStatus("Move farther from the previous vertex.");return;}if(shapeDraft.length>=3&&first&&Math.hypot(first.x-x,first.y-y)<.003){setStatus("Polygon closes automatically · use Finish instead of repeating the first point.");return;}const updated=[...shapeDraft,{x,y}];setShapeDraft(updated);publishShapeDraftPreview(updated,"polygon");setStatus(String(updated.length)+" polygon vertices · add at least 3, then finish.");
       return;
     } else if (tool === "shape" || tool === "zone") {
-      if(shapeDraft.length===0){setShapeDraft([{x,y}]);setStatus("Start point set · tap the opposite corner to size this object.");return;}
+      if(shapeDraft.length===0){setShapeDraft([{x,y}]);publishShapeDraftPreview([{x,y}],shape);setStatus("Start point set · tap the opposite corner to size this object.");return;}
       const first=shapeDraft[0],shape=tool==="zone"?zoneBoundary:shapeType;
       const dx=x-first.x,dy=y-first.y,side=Math.min(Math.abs(dx),Math.abs(dy),dx>=0?1-first.x:first.x,dy>=0?1-first.y:first.y);
       const end=shape==="circle"?{x:clamp(first.x+Math.sign(dx||1)*side,0,1),y:clamp(first.y+Math.sign(dy||1)*side,0,1)}:{x,y};
       const item:Annotation={id:makeId(),kind:tool,x:first.x,y:first.y,points:[first,end],shape,variant:tool==="zone"?zoneType:undefined,label:tool==="zone"?zoneType.toUpperCase():shape,color:objectColor,fill:fillColor,opacity:.2,width:strokeWidth,layer:tool==="zone"?"Zones":"Shapes"};
-      commitAnnotations(items=>[...items,item]);setSelectedId(item.id);setSelectedIds([item.id]);setShapeDraft([]);setTool("select");setStatus(tool==="zone"?"Tactical zone added.":"Shape added.");
+      clearShapeDraftPreview();commitAnnotations(items=>[...items,item]);setSelectedId(item.id);setSelectedIds([item.id]);setShapeDraft([]);setTool("select");setStatus(tool==="zone"?"Tactical zone added.":"Shape added.");
       if(liveMeetingActive){}
       return;
     } else if (tool === "draw") {
@@ -1444,7 +1500,7 @@ export default function StratMeet({ teamId, userId, members, canEdit, isOwner, a
     
     setStatus("Saved locally · cloud sync queued.");
     setTool("select");
-  }, [annotations, annotations.length, canEditCanvas, fillColor, liveMeetingActive, map, markerType, objectColor, pinType, routeDraft, publishRouteDraftPreview, routeArrow, routeDash, routeStyle, selectedPlayer, shapeDraft, shapeType, strokeWidth, textDraft, tool, zoneBoundary, zoneType]);
+  }, [annotations, annotations.length, canEditCanvas, fillColor, liveMeetingActive, map, markerType, objectColor, pinType, routeDraft, publishRouteDraftPreview, routeArrow, routeDash, routeStyle, selectedPlayer, shapeDraft, shapeType, strokeWidth, textDraft, tool, zoneBoundary, zoneType, publishShapeDraftPreview, clearShapeDraftPreview]);
 
   const finishRoute = useCallback(() => {
     if(routePattern==="branch"&&routeDraft.length<3){setStatus("Branching needs a start point and at least two exit points.");return;}
@@ -1479,9 +1535,9 @@ export default function StratMeet({ teamId, userId, members, canEdit, isOwner, a
     if(!validation.valid){const messages:Record<string,string>={"too-few-vertices":"A polygon needs at least three vertices.","too-many-vertices":"A polygon can contain at most 100 vertices.","non-finite":"Polygon coordinates are invalid.","out-of-bounds":"Every polygon vertex must stay inside the map.","duplicate-vertices":"Polygon vertices must be distinct and separated.","zero-area":"Polygon needs a visible, non-zero area.","self-intersection":"Polygon edges cannot cross or overlap."};setStatus(messages[validation.reason]);return;}
     const isZone = tool === "zone";
     const polygon: Annotation = { id: makeId(), kind: isZone ? "zone" : "shape", x: shapeDraft[0].x, y: shapeDraft[0].y, points: shapeDraft, shape: "polygon", variant: isZone ? zoneType : undefined, label: isZone ? zoneType.toUpperCase() : "Polygon", color: objectColor, fill: fillColor, opacity: .2, width: strokeWidth, layer: isZone ? "Zones" : "Shapes" };
-    commitAnnotations((items) => [...items, polygon]); setSelectedId(polygon.id); setSelectedIds([polygon.id]); setShapeDraft([]); setTool("select"); setStatus(isZone ? "Tactical zone added." : "Polygon added.");
+    clearShapeDraftPreview(); commitAnnotations((items) => [...items, polygon]); setSelectedId(polygon.id); setSelectedIds([polygon.id]); setShapeDraft([]); setTool("select"); setStatus(isZone ? "Tactical zone added." : "Polygon added.");
     
-  }, [shapeDraft, objectColor, fillColor, strokeWidth, tool, zoneType, liveMeetingActive]);
+  }, [shapeDraft, objectColor, fillColor, strokeWidth, tool, zoneType, clearShapeDraftPreview]);
 
   const groupSelected = () => { if (selectedIds.length < 2) return; const groupId=makeId(); commitAnnotations((items)=>items.map((item)=>selectedIds.includes(item.id)&&!item.locked?{...item,groupId}:item)); setStatus("Selected objects grouped."); };
   const ungroupSelected = () => { const groups=new Set(annotations.filter((item)=>selectedIds.includes(item.id)&&item.groupId&&!item.locked).map((item)=>item.groupId)); if(!groups.size)return; commitAnnotations((items)=>items.map((item)=>groups.has(item.groupId)&&!item.locked?{...item,groupId:undefined}:item)); setStatus("Unlocked group members released."); };
@@ -2324,17 +2380,28 @@ export default function StratMeet({ teamId, userId, members, canEdit, isOwner, a
     return()=>{window.removeEventListener("blur",cancelOnBlur);document.removeEventListener("visibilitychange",cancelWhenHidden);};
   },[cancelPointerGestures]);
 
+  const handleRemoteBoardClear=useCallback(()=>{
+    cancelPointerGestures();
+    clearRouteDraftPreview();
+    clearShapeDraftPreview();
+    setRouteDraft([]);
+    setShapeDraft([]);
+    setEphemeralEvents([]);
+  },[cancelPointerGestures,clearRouteDraftPreview,clearShapeDraftPreview]);
+
   const clearCurrentMap = async() => {
     if(!canEditCanvas||clearBusyRef.current)return;
-    if(liveMeetingActive&&(!isOwner||!clearSharedBoardRef.current)){setStatus("Only the Team Owner can clear the shared board.");return;}
+    if(liveMeetingActive&&!isOwner){setStatus("Only the Team Owner can clear the shared board.");return;}
     clearBusyRef.current=true;setClearBusy(true);
     try{
       if(imageUploadControllerRef.current||imageUploadRetryRef.current)cancelImageUpload();
       if(liveMeetingActive){
-        if(pendingExport)try{await clearSharedBoardRef.current?.({type:"cancel-export",exportId:pendingExport.id});}catch{}
-        await clearSharedBoardRef.current!({type:"clear-without-export"});
-        annotationsRef.current=[];setAnnotations([]);
-        setStatus("Shared board cleared for everyone. The original map is untouched; old offline edits cannot replay.");
+        // Temporary cursors, pen strokes, routes and shape drafts are Realtime-only;
+        // clear their visible state for every connected participant before deleting committed objects.
+        ephemeralPublisherRef.current({event_type:"clear-previews",x:0,y:0});
+        setEphemeralEvents([]);
+        commitAnnotations(()=>[]);
+        setStatus("Shared board cleared for everyone. The original map is untouched; temporary previews and committed map objects were cleared.");
       }else{
         // Preserve internal legend/layer metadata only. Every visible item, including locked
         // and hidden-layer objects, is removed so Clear always means a truly blank map.
@@ -2343,7 +2410,7 @@ export default function StratMeet({ teamId, userId, members, canEdit, isOwner, a
       }
       undoStackRef.current=[];redoStackRef.current=[];
       setSelectedId(null);setSelectedIds([]);
-      clearRouteDraftPreview();setRouteDraft([]);setShapeDraft([]);
+      clearRouteDraftPreview();clearShapeDraftPreview();setRouteDraft([]);setShapeDraft([]);
       setSelectionBox(null);setSelectionLasso([]);setContextMenu(null);
       setImageDraft(null);setImageDraftName("");setTool("select");setMoreToolsOpen(false);
       setZoom(1);setOffset({x:0,y:0});cameraStateRef.current={zoom:1,offset:{x:0,y:0}};
@@ -2499,7 +2566,7 @@ export default function StratMeet({ teamId, userId, members, canEdit, isOwner, a
                 <span className="strat-map-card-name">{item.name}</span>
               </button>
               <button className="strat-map-start-meeting" type="button" aria-label={"Start meeting on " + item.name} onClick={() => void startMapMeeting(item)}>
-                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>
+                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5.5 18.5 12 8 18.5Z"/></svg>
               </button>
             </div>
           ))}
@@ -2562,6 +2629,13 @@ export default function StratMeet({ teamId, userId, members, canEdit, isOwner, a
         selectedObjectId={selectedId}
         onCursorPublisherReady={registerCursorPublisher}
         onCursorEvent={receiveSharedCursor}
+        onEphemeralEventsChange={setEphemeralEvents}
+        onEphemeralPublisherReady={registerEphemeralPublisher}
+        onJoinedParticipantsChange={handleJoinedParticipantsChange}
+        onPlayerStatePublisherReady={registerPlayerStatePublisher}
+        onPlayerStateChange={handlePlayerStateChange}
+        boardGestureActive={boardGestureActive}
+        onBoardClear={handleRemoteBoardClear}
         onMeetingStateChange={handleV2WorkspaceMeetingStateChange}
       />
       {isArchivedPreview&&endedBoard&&<div className="strat-ended-board-banner" role="status"><div><strong>ENDED MEETING PLAN</strong><span>Read-only · export before {new Date(endedBoard.session.board_export_deadline??new Date(new Date(endedBoard.session.ended_at??new Date().toISOString()).getTime()+24*60*60*1000).toISOString()).toLocaleString()}. After this deadline, the shared plan and uploaded images are permanently cleared and cannot be restored from the server.</span></div><div className="strat-ended-board-actions"><button type="button" onClick={()=>{setExportProgress(null);setExportStudioOpen(true);}}>Export Plan</button><button type="button" onClick={()=>{setEndedBoardDismissedId(endedBoard.session.id);liveMeetingTouchedRef.current=false;setHydratedMapKey("");setEndedBoard(null);setSelectedId(null);setSelectedIds([]);setStatus("Returning to your personal map draft…");}}>Close archive</button></div></div>}
@@ -2581,8 +2655,40 @@ export default function StratMeet({ teamId, userId, members, canEdit, isOwner, a
         <div className="strat-canvas-column">
           <div className="strat-canvas-toolbar">
             <span>{liveMeetingActive && !canEditLiveBoard ? "Following the active Presenter’s shared map view" : tool === "pan" ? "Drag to move the map" : tool === "select" ? "Select a marker to move or edit" : "Tap the map to place your item"}</span>
-            <div><button type="button" aria-label="Zoom out" disabled={zoom <= 1} onClick={() => zoomAt(clamp(Number((zoom - 0.2).toFixed(2)), 1, maxZoom))}><StratZoomGlyph mode="out" /></button><strong>{Math.round(zoom * 100)}%</strong><button type="button" aria-label="Zoom in" disabled={zoom >= maxZoom - 0.01} onClick={() => zoomAt(clamp(Number((zoom + 0.2).toFixed(2)), 1, maxZoom))}><StratZoomGlyph mode="in" /></button><button type="button" onClick={() => { pauseSharedFollow();followMapCenterRef.current={x:.5,y:.5};const fitOffset=getCenteredMapOffset(1);cameraStateRef.current={zoom:1,offset:fitOffset};setZoom(1);setOffset(fitOffset);pinchRef.current=null; }}>Fit</button>{liveMeetingActive&&tool!=="select"&&tool!=="pan"&&<button type="button" className="strat-touchpad-toggle" aria-pressed={mobileTouchpadOpen} onClick={()=>{if(mobileTouchpadOpen){setMobileTouchpadOpen(false);setMobileSettingsOpen(true);}else{const bounds=stageRef.current?.getBoundingClientRect();if(bounds){const point={x:.5,y:.5};setMobileTouchpadCursor(point);cursorPublisherRef.current?.(point);}setMobileSettingsOpen(false);setMobileTouchpadOpen(true);}}}>Touchpad</button>}{liveMeetingActive&&canEditCanvas&&<button type="button" onClick={()=>{const region=getNormalizedViewport();if(region)sharedFocusPublisherRef.current?.(region);}}>Share view</button>}{liveMeetingActive&&(followPaused?<button type="button" aria-label="Resume Follow Focus" title="Resume following the latest shared map focus" aria-pressed="true" onClick={()=>{followPausedRef.current=false;setFollowPaused(false);if(sharedFocus)applySharedFocus(sharedFocus,"settled-camera",true);}}>Resume Follow</button>:<button type="button" aria-label="Pause Follow Focus" title="Pause automatic shared map following" aria-pressed="false" onClick={pauseSharedFollow}>Pause Follow</button>)}</div>
+            <div><button type="button" aria-label="Zoom out" disabled={zoom <= 1} onClick={() => zoomAt(clamp(Number((zoom - 0.05).toFixed(2)), 1, maxZoom))}><StratZoomGlyph mode="out" /></button><strong>{Math.round(zoom * 100)}%</strong><button type="button" aria-label="Zoom in" disabled={zoom >= maxZoom - 0.01} onClick={() => zoomAt(clamp(Number((zoom + 0.05).toFixed(2)), 1, maxZoom))}><StratZoomGlyph mode="in" /></button><button type="button" onClick={() => { pauseSharedFollow();followMapCenterRef.current={x:.5,y:.5};const fitOffset=getCenteredMapOffset(1);cameraStateRef.current={zoom:1,offset:fitOffset};setZoom(1);setOffset(fitOffset);pinchRef.current=null; }}>Fit</button>{liveMeetingActive&&<button type="button" className="strat-touchpad-toggle" aria-pressed={mobileTouchpadOpen} onClick={()=>{if(mobileTouchpadOpen){setMobileTouchpadOpen(false);setMobileSettingsOpen(true);}else{const bounds=stageRef.current?.getBoundingClientRect();if(bounds){const point={x:.5,y:.5};mobileTouchpadCursorRef.current=point;cursorPublisherRef.current?.(point);}setMobileSettingsOpen(false);setMobileTouchpadOpen(true);}}}>Touchpad</button>}{liveMeetingActive&&<button type="button" className={"strat-follow-toggle"+(followedPlayerId?" is-following":"")} aria-expanded={followPanelOpen} aria-controls="strat-player-follow-panel" onClick={()=>setFollowPanelOpen(value=>!value)}><span>Follow</span>{followedPlayerId&&<small>{joinedMeetingMembers.find(member=>member.user_id===followedPlayerId)?.display_name??"Player"}</small>}<StratChevronGlyph direction={followPanelOpen?"up":"down"} /></button>}</div>
           </div>
+          {liveMeetingActive&&followPanelOpen&&<div id="strat-player-follow-panel" className="strat-player-follow-panel">
+            <div className="strat-player-follow-list">
+              <div className="strat-player-follow-heading"><strong>Meeting players</strong><span>{joinedMeetingMembers.length} joined</span></div>
+              {joinedMeetingMembers.filter(member=>member.user_id!==userId).map(member=><div className={"strat-player-follow-row"+(overviewPlayerId===member.user_id?" is-active":"")} key={member.user_id}>
+                <button type="button" className="strat-player-overview-trigger" aria-pressed={overviewPlayerId===member.user_id} onClick={()=>setOverviewPlayerId(current=>current===member.user_id?null:member.user_id)}>
+                  <span className="strat-player-presence-dot"/><span>{member.player_number?"P"+member.player_number+" · ":""}{member.display_name}</span>
+                </button>
+                <label className="strat-player-follow-check" title={"Follow "+member.display_name}>
+                  <input type="checkbox" aria-label={"Follow "+member.display_name} checked={followedPlayerId===member.user_id} onChange={event=>{
+                    if(event.target.checked){
+                      if(!followedPlayerId)personalCameraBeforeFollowRef.current={zoom:cameraStateRef.current.zoom,offset:{...cameraStateRef.current.offset}};
+                      setFollowedPlayerId(member.user_id);setOverviewPlayerId(member.user_id);
+                      const latest=playerLiveStates[member.user_id];if(latest?.region)applySharedFocus(latest.region,"gesture",true);
+                    }else if(followedPlayerId===member.user_id){
+                      setFollowedPlayerId(null);setOverviewPlayerId(null);followTargetRef.current=null;
+                      if(followAnimationRef.current!==undefined)cancelAnimationFrame(followAnimationRef.current);
+                      followAnimationRef.current=undefined;followFrameTimeRef.current=undefined;
+                      const saved=personalCameraBeforeFollowRef.current;if(saved){cameraStateRef.current={zoom:saved.zoom,offset:{...saved.offset}};setZoom(saved.zoom);setOffset({...saved.offset});}
+                      personalCameraBeforeFollowRef.current=null;
+                    }
+                    setFollowPanelOpen(false);
+                  }}/>
+                </label>
+              </div>)}
+              {joinedMeetingMembers.length<=1&&<div className="strat-player-follow-empty">No other players are currently joined.</div>}
+            </div>
+            {overviewPlayerId&&(()=>{const member=joinedMeetingMembers.find(row=>row.user_id===overviewPlayerId);const state=playerLiveStates[overviewPlayerId];const recent=ephemeralEvents.filter(event=>event.actor_id===overviewPlayerId).sort((a,b)=>Date.parse(b.sent_at)-Date.parse(a.sent_at))[0];return <div className="strat-player-follow-overview">
+              <div className="strat-player-overview-heading"><div><span>PLAYER OVERVIEW</span><strong>{member?.display_name??"Team member"}</strong></div><button type="button" aria-label="Close player overview" onClick={()=>setOverviewPlayerId(null)}><StratActionGlyph name="close" /></button></div>
+              <div className="strat-player-overview-stats"><div><span>Current tool</span><strong>{state?.tool??"Waiting for activity"}</strong></div><div><span>Map zoom</span><strong>{state?Math.round(state.zoom*100)+"%":"—"}</strong></div><div><span>Live activity</span><strong>{state?.activity??"No recent state"}</strong></div><div><span>Board preview</span><strong>{recent?.label??(recent?recent.event_type.replace("-"," "):"No active preview")}</strong></div></div>
+              {followedPlayerId===overviewPlayerId?<span className="strat-player-following-note">Following this player's live map view</span>:<span className="strat-player-following-note">Overview only · select the checkbox to follow</span>}
+            </div>;})()}
+          </div>}
           <div
             className="strat-map-viewport"
             ref={viewportRef}
@@ -2596,15 +2702,6 @@ export default function StratMeet({ teamId, userId, members, canEdit, isOwner, a
               ref={stageRef}
               style={{ transform: `translate(${offset.x}px, ${offset.y}px) scale(${zoom})` }}
               onPointerDownCapture={(event)=>{
-                if(event.pointerType==="touch"&&window.matchMedia("(pointer: coarse) and (max-width: 760px)").matches&&liveMeetingActive&&tool!=="select"&&tool!=="pan"){
-                  const bounds=stageRef.current?.getBoundingClientRect();
-                  if(bounds&&bounds.width>0&&bounds.height>0){
-                    event.preventDefault();event.stopPropagation();
-                    const point={x:clamp((event.clientX-bounds.left)/bounds.width,0,1),y:clamp((event.clientY-bounds.top)/bounds.height,0,1)};setMobileTouchpadCursor(point);cursorPublisherRef.current?.(point);
-                    if(!mobileTouchpadOpen){setMobileSettingsOpen(false);setMobileTouchpadOpen(true);}
-                    return;
-                  }
-                }
                 const pending=focusPressStartRef.current;
                 if(event.pointerType==="touch"&&pending&&pending.pointerId!==event.pointerId){cancelFocusPress();touchTapRef.current=null;}
               }}
@@ -2718,7 +2815,7 @@ export default function StratMeet({ teamId, userId, members, canEdit, isOwner, a
                   if(bounds&&bounds.width>0&&bounds.height>0){
                     eraserPointerRef.current=event.pointerId;
                     eraserPointsRef.current=[{x:clamp((event.clientX-bounds.left)/bounds.width,0,1),y:clamp((event.clientY-bounds.top)/bounds.height,0,1)}];
-                    setSelectionLasso([...eraserPointsRef.current]);
+                    setSelectionLasso([...eraserPointsRef.current]);publishEraserPreview(eraserPointsRef.current);
                     try{event.currentTarget.setPointerCapture(event.pointerId);}catch{}
                   }
                   return;
@@ -2886,7 +2983,7 @@ export default function StratMeet({ teamId, userId, members, canEdit, isOwner, a
                   if(bounds&&bounds.width>0&&bounds.height>0){
                     const point={x:clamp((event.clientX-bounds.left)/bounds.width,0,1),y:clamp((event.clientY-bounds.top)/bounds.height,0,1)};
                     const last=eraserPointsRef.current.at(-1);
-                    if((!last||Math.hypot(point.x-last.x,point.y-last.y)>.006)&&eraserPointsRef.current.length<512){eraserPointsRef.current.push(point);setSelectionLasso([...eraserPointsRef.current]);}
+                    if((!last||Math.hypot(point.x-last.x,point.y-last.y)>.006)&&eraserPointsRef.current.length<512){eraserPointsRef.current.push(point);setSelectionLasso([...eraserPointsRef.current]);publishEraserPreview(eraserPointsRef.current);}
                   }
                   return;
                 }
@@ -2921,7 +3018,7 @@ export default function StratMeet({ teamId, userId, members, canEdit, isOwner, a
                       drawPointsRef.current.push(point);
                       setDrawPreview([...drawPointsRef.current]);
                       const now=performance.now();
-                      if(liveMeetingActiveRef.current&&drawPreviewIdRef.current&&now-drawPreviewLastSentAtRef.current>=45){
+                      if(liveMeetingActiveRef.current&&drawPreviewIdRef.current&&now-drawPreviewLastSentAtRef.current>=20){
                         const points=simplifyStrokePoints(drawPointsRef.current,.001,120).map(({x,y})=>({x,y})),tail=points.at(-1)??drawPointsRef.current[0]??{x:0,y:0};
                         ephemeralPublisherRef.current({event_type:"preview",object_id:drawPreviewIdRef.current,label:"Pen stroke",x:tail.x,y:tail.y,points,color:objectColor,variant:"straight",intent:"gesture"});
                         drawPreviewLastSentAtRef.current=now;
@@ -2986,7 +3083,7 @@ export default function StratMeet({ teamId, userId, members, canEdit, isOwner, a
                     if(changed){commitAnnotations(()=>next);setSelectedId(null);setSelectedIds([]);setStatus("Stroke segments erased · tactical objects were protected.");}
                     }
                   }
-                  eraserPointerRef.current=null;eraserPointsRef.current=[];setSelectionLasso([]);clearPointerTracking(event.pointerId);
+                  clearEraserPreview();eraserPointerRef.current=null;eraserPointsRef.current=[];setSelectionLasso([]);clearPointerTracking(event.pointerId);
                   return;
                 }
                 if(dragRef.current?.pointerId===event.pointerId)endAnnotationDrag(event.pointerId);
@@ -3019,7 +3116,7 @@ export default function StratMeet({ teamId, userId, members, canEdit, isOwner, a
                 gestureEpochByPointerRef.current.delete(event.pointerId);
                 cancelAnnotationGesture(event.pointerId);
                 if(selectionBoxRef.current?.pointerId===event.pointerId){selectionBoxRef.current=null;setSelectionBox(null);setSelectionLasso([]);}
-                if(eraserPointerRef.current===event.pointerId){eraserPointerRef.current=null;eraserPointsRef.current=[];setSelectionLasso([]);}
+                if(eraserPointerRef.current===event.pointerId){clearEraserPreview();eraserPointerRef.current=null;eraserPointsRef.current=[];setSelectionLasso([]);}
                 if(focusPressStartRef.current?.pointerId===event.pointerId)cancelFocusPress();
                 if(drawPointerRef.current===event.pointerId){if(liveMeetingActiveRef.current&&drawPreviewIdRef.current){const tail=drawPointsRef.current.at(-1)??{x:0,y:0};ephemeralPublisherRef.current({event_type:"preview",object_id:drawPreviewIdRef.current,label:"Pen stroke",x:tail.x,y:tail.y,points:[],color:"#72d8ee",variant:"straight",intent:"gesture"});}drawPointerRef.current=null;drawPointsRef.current=[];drawPreviewIdRef.current=null;setDrawPreview([]);}
                 // WebKit may dispatch pointercancel immediately before the
@@ -3068,8 +3165,9 @@ export default function StratMeet({ teamId, userId, members, canEdit, isOwner, a
                   {(tool==="route"||tool==="arrow")&&routeDraft.length>0&&<g className="strat-route-draft-preview" aria-label="Live route preview"><polyline points={routeDraft.map(point=>(point.x*1000)+","+(point.y*1000)).join(" ")} fill="none" stroke={objectColor} strokeWidth={Math.max(4,strokeWidth*2)} strokeDasharray={routeDash==="dashed"?"12 8":routeDash==="dotted"?"2 8":routeDash==="dash-dot"?"12 6 2 6":undefined} strokeLinecap="round" strokeLinejoin="round" markerEnd={tool==="arrow"||routeArrow?"url(#strat-route-arrow)":undefined} vectorEffect="non-scaling-stroke"/>{routeDraft.map((point,index)=><circle key={"draft-"+index} cx={point.x*1000} cy={point.y*1000} r="9" fill="#07111d" stroke={objectColor} strokeWidth="3" vectorEffect="non-scaling-stroke"/> )}</g>}
                   {drawPreview.length>1&&<polyline className="strat-pen-live-preview" aria-label="Pen drawing preview" points={drawPreview.map(point=>(point.x*1000)+","+(point.y*1000)).join(" ")} fill="none" stroke={objectColor} strokeWidth={Math.max(3,strokeWidth*1.8)} strokeLinecap="round" strokeLinejoin="round" vectorEffect="non-scaling-stroke"/>}
                   {ephemeralEvents.filter(event=>event.event_type==="preview"&&!!event.object_id&&!!event.points?.length).map(event=><polyline key={event.event_id} className="strat-pen-live-preview strat-pen-live-preview-remote" aria-label={event.display_name+" live pen stroke"} points={(event.points??[]).map(point=>(point.x*1000)+","+(point.y*1000)).join(" ")} fill="none" stroke={event.color??"#72d8ee"} strokeWidth={Math.max(3,strokeWidth*1.8)} strokeLinecap="round" strokeLinejoin="round" vectorEffect="non-scaling-stroke"/>)}
+                  {ephemeralEvents.filter(event=>event.event_type==="shape-preview"&&!!event.object_id&&!!event.points?.length).map(event=>{const pts=event.points??[],a=pts[0],b=pts[1]??a,left=Math.min(a.x,b.x)*1000,top=Math.min(a.y,b.y)*1000,width=Math.abs(b.x-a.x)*1000,height=Math.abs(b.y-a.y)*1000;return <g key={event.event_id} className="strat-live-shape-preview" opacity=".82"><text x={a.x*1000} y={a.y*1000-14} fill={event.color??"#72d8ee"} fontSize="16" fontWeight="700">{event.display_name} · LIVE</text>{event.shape==="rectangle"||event.shape==="rounded-rectangle"?<rect x={left} y={top} width={Math.max(1,width)} height={Math.max(1,height)} rx={event.shape==="rounded-rectangle"?12:0} fill={event.fill??"#72d8ee"} fillOpacity={event.opacity??.2} stroke={event.color??"#72d8ee"} strokeWidth={event.width??3}/>:event.shape==="triangle"?<polygon points={((left+width/2)+","+top+" "+(left+width)+","+(top+height)+" "+left+","+(top+height))} fill={event.fill??"#72d8ee"} fillOpacity={event.opacity??.2} stroke={event.color??"#72d8ee"} strokeWidth={event.width??3}/>:event.shape==="polygon"?<polygon points={pts.map(point=>(point.x*1000)+","+(point.y*1000)).join(" ")} fill={event.fill??"#72d8ee"} fillOpacity={event.opacity??.2} stroke={event.color??"#72d8ee"} strokeWidth={event.width??3}/>:<ellipse cx={(a.x+b.x)*500} cy={(a.y+b.y)*500} rx={Math.max(2,(event.shape==="circle"?Math.min(Math.abs(b.x-a.x),Math.abs(b.y-a.y)):Math.abs(b.x-a.x))*500)} ry={Math.max(2,(event.shape==="circle"?Math.min(Math.abs(b.x-a.x),Math.abs(b.y-a.y)):Math.abs(b.y-a.y))*500)} fill={event.fill??"#72d8ee"} fillOpacity={event.opacity??.2} stroke={event.color??"#72d8ee"} strokeWidth={event.width??3}/>}</g>;})}
                   {ephemeralEvents.filter(event=>event.event_type==="route-preview"&&!!event.object_id&&!!event.points?.length).map(event=><g key={event.event_id} className="strat-live-route-preview" aria-label={event.display_name+" live route draft"}><polyline points={(event.points??[]).map(point=>(point.x*1000)+","+(point.y*1000)).join(" ")} fill="none" stroke={event.color??"#72d8ee"} strokeWidth={Math.max(4,strokeWidth*2)} strokeDasharray={event.dash==="dashed"?"12 8":event.dash==="dotted"?"2 8":event.dash==="dash-dot"?"12 6 2 6":undefined} strokeLinecap="round" strokeLinejoin="round" markerEnd={event.arrowhead===false?undefined:"url(#strat-route-arrow)"} vectorEffect="non-scaling-stroke"/>{(event.points??[]).map((point,index)=><circle key={index} cx={point.x*1000} cy={point.y*1000} r="8" fill="#07111d" stroke={event.color??"#72d8ee"} strokeWidth="3" vectorEffect="non-scaling-stroke"/>)}<text x={(event.points?.at(-1)?.x??0)*1000} y={(event.points?.at(-1)?.y??0)*1000-16} fill={event.color??"#72d8ee"} fontSize="18" fontWeight="700">{event.display_name} · LIVE</text></g>)}
-                  {annotations.filter((item)=>item.visible!==false&&["route","draw","shape","zone"].includes(item.kind)).map((item)=><g key={item.id} data-strat-annotation-id={item.id} data-locked={item.locked?"true":"false"} className={[selectedIds.includes(item.id)||selectedId===item.id?"is-selected":"",item.kind==="zone"&&overlappingZoneIds.has(item.id)?"is-overlapping":""] .filter(Boolean).join(" ")} transform={item.rotation ? "rotate(" + item.rotation + " " + item.x*1000 + " " + item.y*1000 + ")" : undefined} style={{pointerEvents:"auto",cursor:item.locked?"not-allowed":"move"}} onPointerDown={(event)=>{if(event.pointerType==="mouse"&&(event.button!==0||spacePanRef.current))return;event.stopPropagation();if(tool==="eraser"){if(item.kind==="draw"&&!item.locked&&canEditCanvas){const bounds=stageRef.current?.getBoundingClientRect();if(bounds&&bounds.width>0&&bounds.height>0){eraserPointerRef.current=event.pointerId;eraserPointsRef.current=[{x:clamp((event.clientX-bounds.left)/bounds.width,0,1),y:clamp((event.clientY-bounds.top)/bounds.height,0,1)}];setSelectionLasso([...eraserPointsRef.current]);try{stageRef.current?.setPointerCapture(event.pointerId);}catch{}}}return;}if(tool!=="select")return;if(canEditCanvas&&!item.locked)event.currentTarget.setPointerCapture(event.pointerId);beginAnnotationDrag(item.id,event);}} onPointerCancel={(event)=>{cancelAnnotationGesture(event.pointerId);clearPointerTracking(event.pointerId);}} onLostPointerCapture={(event)=>{cancelAnnotationGesture(event.pointerId);clearPointerTracking(event.pointerId);}} onClick={(event)=>{if(event.detail===0){setSelectedId(item.id);setSelectedIds([item.id]);}}}>
+                  {annotations.filter((item)=>item.visible!==false&&["route","draw","shape","zone"].includes(item.kind)).map((item)=><g key={item.id} data-strat-annotation-id={item.id} data-locked={item.locked?"true":"false"} className={[selectedIds.includes(item.id)||selectedId===item.id?"is-selected":"",item.kind==="zone"&&overlappingZoneIds.has(item.id)?"is-overlapping":""] .filter(Boolean).join(" ")} transform={item.rotation ? "rotate(" + item.rotation + " " + item.x*1000 + " " + item.y*1000 + ")" : undefined} style={{pointerEvents:"auto",cursor:item.locked?"not-allowed":"move"}} onPointerDown={(event)=>{if(event.pointerType==="mouse"&&(event.button!==0||spacePanRef.current))return;event.stopPropagation();if(tool==="eraser"){if(item.kind==="draw"&&!item.locked&&canEditCanvas){const bounds=stageRef.current?.getBoundingClientRect();if(bounds&&bounds.width>0&&bounds.height>0){eraserPointerRef.current=event.pointerId;eraserPointsRef.current=[{x:clamp((event.clientX-bounds.left)/bounds.width,0,1),y:clamp((event.clientY-bounds.top)/bounds.height,0,1)}];setSelectionLasso([...eraserPointsRef.current]);publishEraserPreview(eraserPointsRef.current);try{stageRef.current?.setPointerCapture(event.pointerId);}catch{}}}return;}if(tool!=="select")return;if(canEditCanvas&&!item.locked)event.currentTarget.setPointerCapture(event.pointerId);beginAnnotationDrag(item.id,event);}} onPointerCancel={(event)=>{cancelAnnotationGesture(event.pointerId);clearPointerTracking(event.pointerId);}} onLostPointerCapture={(event)=>{cancelAnnotationGesture(event.pointerId);clearPointerTracking(event.pointerId);}} onClick={(event)=>{if(event.detail===0){setSelectedId(item.id);setSelectedIds([item.id]);}}}>
                     {item.kind==="route" ? <>{(item.points??[]).slice(1).map((point,index)=>{const points=item.points??[],start=points[index],style=item.segmentStyles?.[index]??{},direction=style.direction??item.direction??(item.arrowhead===false?"none":"forward"),dash=style.dash??item.dash;const d="M "+(start.x*1000)+" "+(start.y*1000)+(item.variant==="orthogonal"?" L "+(point.x*1000)+" "+(start.y*1000)+" L "+(point.x*1000)+" "+(point.y*1000):item.variant==="curved"?" Q "+((start.x+point.x)*500)+" "+((start.y+point.y)*500-22)+" "+(point.x*1000)+" "+(point.y*1000):" L "+(point.x*1000)+" "+(point.y*1000));return <path key={"route-segment-"+index} d={d} fill="none" stroke={style.color??item.color??"#72d8ee"} strokeWidth={style.width??item.width??3} strokeOpacity={style.opacity??item.opacity??1} strokeLinecap="round" strokeLinejoin="round" strokeDasharray={dash==="dashed"?"12 8":dash==="dotted"?"2 8":dash==="dash-dot"?"12 6 2 6":undefined} markerStart={direction==="reverse"||direction==="both"?"url(#strat-route-arrow)":undefined} markerEnd={direction==="forward"||direction==="both"?"url(#strat-route-arrow)":undefined}/>;})}
                     {item.kind==="route"&&tool==="select"&&selectedId===item.id&&!item.locked&&canEditCanvas&&(item.points??[]).map((point,index)=><g key={"route-wp-"+index}><circle className="strat-route-waypoint-hit" cx={point.x*1000} cy={point.y*1000} r={9} fill="transparent" stroke="transparent" strokeWidth={44} vectorEffect="non-scaling-stroke" pointerEvents="stroke" onPointerDown={event=>{if((event.pointerType==="mouse"&&(event.button!==0||spacePanRef.current))||tool!=="select"||!canEditCanvas||item.locked)return;event.stopPropagation();event.preventDefault();setBoardGestureActive(true);vertexDragRef.current={pointerId:event.pointerId,objectId:item.id,vertexIndex:index,before:annotationsRef.current,moved:false};try{event.currentTarget.setPointerCapture(event.pointerId);}catch{}}}/><circle className="strat-route-waypoint" cx={point.x*1000} cy={point.y*1000} r={9} pointerEvents="none"/></g>)}</> : item.kind==="draw" ? <path d={(()=>{const pts=item.points??[];if(!pts.length)return "";const first=pts[0];let d="M "+(first.x*1000)+" "+(first.y*1000);for(let i=1;i<pts.length;i++){const a=pts[i-1],b=pts[i];if(item.variant==="orthogonal")d+=" L "+(b.x*1000)+" "+(a.y*1000)+" L "+(b.x*1000)+" "+(b.y*1000);else if(item.variant==="curved")d+=" Q "+((a.x+b.x)*500)+" "+((a.y+b.y)*500-22)+" "+(b.x*1000)+" "+(b.y*1000);else d+=" L "+(b.x*1000)+" "+(b.y*1000);}return d;})()} fill="none" stroke={item.color??"#72d8ee"} strokeWidth={item.width??3} strokeOpacity={item.opacity??1} strokeLinecap="round" strokeLinejoin="round" strokeDasharray={item.dash==="dashed"?"12 8":item.dash==="dotted"?"2 8":item.dash==="dash-dot"?"12 6 2 6":undefined}/> :
                     item.shape==="rectangle"||item.shape==="rounded-rectangle" ? <rect x={Math.min(item.points?.[0]?.x??item.x,item.points?.[1]?.x??item.x)*1000} y={Math.min(item.points?.[0]?.y??item.y,item.points?.[1]?.y??item.y)*1000} width={Math.abs((item.points?.[1]?.x??item.x)-(item.points?.[0]?.x??item.x))*1000} height={Math.abs((item.points?.[1]?.y??item.y)-(item.points?.[0]?.y??item.y))*1000} rx={item.shape==="rounded-rectangle"?12:0} fill={item.fill??"#72d8ee"} fillOpacity={item.opacity??.2} stroke={item.color??"#72d8ee"} strokeWidth={item.width??3}/> :
@@ -3107,7 +3205,7 @@ export default function StratMeet({ teamId, userId, members, canEdit, isOwner, a
                   return <div key={event.event_id} role="group" className={"strat-live-pointer strat-live-pointer-"+event.event_type} style={{left:String(event.x*100)+"%",top:String(event.y*100)+"%",transform:"translate3d(-50%,-50%,0) scale("+String(event.event_type==="cursor"?1/Math.max(1,zoom):1)+")",borderColor:"hsl("+hue+" 86% 68%)",color:"hsl("+hue+" 86% 74%)"}} aria-label={event.display_name+" shared "+event.event_type}>
                     {event.event_type==="cursor"?<svg className="strat-live-cursor-glyph" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 1v6M12 17v6M1 12h6M17 12h6"/></svg>:<span className="strat-live-focus-ring"/>}
                     <span className="strat-live-pointer-name">{event.player_number?"P"+event.player_number+" · ":""}{event.display_name}</span>
-                    {event.event_type==="focus"&&<button type="button" className="strat-live-pointer-dismiss" aria-label={"Dismiss "+event.display_name+" focus marker"} onClick={()=>setEphemeralEvents(current=>current.filter(row=>row.event_id!==event.event_id))}>×</button>}
+                    {event.event_type==="focus"&&<button type="button" className="strat-live-pointer-dismiss" aria-label={"Dismiss "+event.display_name+" focus marker"} onClick={()=>setEphemeralEvents(current=>current.filter(row=>row.event_id!==event.event_id))}><StratActionGlyph name="close" /></button>}
                   </div>;
                 })}
                 {ephemeralEvents.filter(event=>event.event_type==="object-preview"&&!!event.object_id).map(event=>{
@@ -3130,7 +3228,6 @@ export default function StratMeet({ teamId, userId, members, canEdit, isOwner, a
               
               {sharedCursors.map(cursor=><div key={cursor.user_id} className="strat-shared-cursor" style={{left:(cursor.x*100)+"%",top:(cursor.y*100)+"%",color:cursor.color,"--cursor-color":cursor.color} as import("react").CSSProperties} aria-label={cursor.display_name+" cursor"}><svg viewBox="0 0 24 28" aria-hidden="true"><path d="M3 2.5 20.5 16l-7.1 1.2-3.2 6.2L3 2.5Z" fill="currentColor" stroke="#07111d" strokeWidth="1.6" strokeLinejoin="round"/></svg></div>)}
             </div>
-            <StratMeetMobileTouchpad open={mobileTouchpadOpen} cursorColor={sharedCursors.find(cursor=>cursor.user_id===userId)?.color??"hsl(198 85% 66%)"} onMove={delta=>setMobileTouchpadCursor(current=>{if(!current)return current;const next={x:clamp(current.x+delta.x,0,1),y:clamp(current.y+delta.y,0,1)};cursorPublisherRef.current?.(next);return next;})} onClose={()=>{cursorPublisherRef.current?.(null);setMobileTouchpadOpen(false);setMobileSettingsOpen(true);}} onPlace={()=>{const stage=stageRef.current;if(!stage||!mobileTouchpadCursor)return;const bounds=stage.getBoundingClientRect(),clientX=bounds.left+mobileTouchpadCursor.x*bounds.width,clientY=bounds.top+mobileTouchpadCursor.y*bounds.height;const common={bubbles:true,cancelable:true,clientX,clientY,button:0,buttons:1,pointerId:991,pointerType:"mouse",isPrimary:true};stage.dispatchEvent(new PointerEvent("pointerdown",common));stage.dispatchEvent(new PointerEvent("pointerup",{...common,buttons:0}));}}/>
             {contextMenu&&<div className="strat-board-context-menu" role="menu" aria-label="Map context actions" style={{left:contextMenu.left,top:contextMenu.top}} onPointerDown={event=>event.stopPropagation()} onContextMenu={event=>event.preventDefault()}>
               {contextMenuObject?<>
                 <button type="button" role="menuitem" disabled={!!contextMenuObject.locked} onClick={()=>{clipboardRef.current=copyTacticalObjects(annotations,[contextMenuObject.id]) as Annotation[];setStatus("Object copied to the Strat Meet clipboard.");setContextMenu(null);}}>Copy</button>
@@ -3140,7 +3237,7 @@ export default function StratMeet({ teamId, userId, members, canEdit, isOwner, a
                 <button type="button" role="menuitem" disabled={!!contextMenuObject.locked} onClick={()=>{commitAnnotations(items=>items.filter(item=>item.id!==contextMenuObject.id));setSelectedId(null);setSelectedIds([]);setContextMenu(null);}}>Delete</button>
               </>:<>
                 <button type="button" role="menuitem" onClick={()=>{const pin:Annotation={id:makeId(),kind:"pin",x:contextMenu.mapX,y:contextMenu.mapY,label:"PLAN",pinType:"PLAN"};commitAnnotations(items=>[...items,pin]);setSelectedId(pin.id);setSelectedIds([pin.id]);setContextMenu(null);}}>Add PLAN pin here</button>
-                {liveMeetingActive&&<button type="button" role="menuitem" onClick={()=>{const region=focusRegionForAnnotations([{id:"focus",kind:"pin",x:contextMenu.mapX,y:contextMenu.mapY,label:"Focus"}]);if(region)sharedFocusPublisherRef.current?.(region);ephemeralPublisherRef.current({event_type:"focus",x:contextMenu.mapX,y:contextMenu.mapY});setContextMenu(null);}}>Share focus here</button>}
+                {liveMeetingActive&&<button type="button" role="menuitem" onClick={()=>{const region=focusRegionForAnnotations([{id:"focus",kind:"pin",x:contextMenu.mapX,y:contextMenu.mapY,label:"Focus"}]);if(region)sharedFocusPublisherRef.current?.(region);ephemeralPublisherRef.current({event_type:"focus",x:contextMenu.mapX,y:contextMenu.mapY});setContextMenu(null);}}>Share focus at this point</button>}
               </>}
               <button type="button" role="menuitem" onClick={()=>setContextMenu(null)}>Cancel</button>
             </div>}
@@ -3148,6 +3245,18 @@ export default function StratMeet({ teamId, userId, members, canEdit, isOwner, a
           {mapImageFailed ? <div className="strat-map-load-error" role="alert"><strong>Map image unavailable</strong><span>The map could not be loaded. Your saved discussion and annotations have not been cleared.</span><button type="button" onClick={()=>{setMapImageFailed(false);setMapImageReady(false);setMapImageRetryKey(value=>value+1);}}>Retry map</button></div> : !mapImageReady ? <p className="strat-map-loading" role="status">Loading {map.name}…</p> : hydratedMapKey !== draftKey(teamId, userId, map.id) ? <p className="strat-map-loading" role="status">{liveWorkspaceError ? "Saved discussion needs attention. See the meeting recovery notice above." : "Loading saved discussion…"}</p> : null}
           {status && <p className="strat-status" role="status">{status}</p>}
           {!canEditCanvas && <p className="strat-readonly-note">{liveMeetingActive ? "LIVE · VIEW ONLY — Ask the Owner or assigned IGL for Tool Access." : "Only the Team Owner or assigned IGL can edit this workspace."}</p>}
+          <StratMeetMobileTouchpad
+            open={mobileTouchpadOpen}
+            cursorColor={sharedCursors.find(cursor=>cursor.user_id===userId)?.color??"hsl(198 85% 66%)"}
+            penActive={tool==="draw"}
+            allowPen={canEditCanvas}
+            onMove={delta=>{const current=mobileTouchpadCursorRef.current;if(!current)return {x:.5,y:.5};const next={x:clamp(current.x+delta.x,0,1),y:clamp(current.y+delta.y,0,1)};mobileTouchpadCursorRef.current=next;cursorPublisherRef.current?.(next);return next;}}
+            onPenActivate={()=>{touchpadPenActivationRef.current=true;setTool("draw");setStatus("Pen activated from Touchpad · hold and drag to draw.");}}
+            onClose={()=>{cursorPublisherRef.current?.(null);setMobileTouchpadOpen(false);setMobileSettingsOpen(true);}}
+            onDrawStart={point=>{const stage=stageRef.current;if(!stage)return;const bounds=stage.getBoundingClientRect();const common={bubbles:true,cancelable:true,clientX:bounds.left+point.x*bounds.width,clientY:bounds.top+point.y*bounds.height,button:0,buttons:1,pointerId:991,pointerType:"mouse",isPrimary:true};stage.dispatchEvent(new PointerEvent("pointerdown",common));}}
+            onDrawMove={point=>{const stage=stageRef.current;if(!stage)return;const bounds=stage.getBoundingClientRect();const common={bubbles:true,cancelable:true,clientX:bounds.left+point.x*bounds.width,clientY:bounds.top+point.y*bounds.height,button:0,buttons:1,pointerId:991,pointerType:"mouse",isPrimary:true};stage.dispatchEvent(new PointerEvent("pointermove",common));}}
+            onDrawEnd={point=>{const stage=stageRef.current;if(!stage)return;const bounds=stage.getBoundingClientRect();const common={bubbles:true,cancelable:true,clientX:bounds.left+point.x*bounds.width,clientY:bounds.top+point.y*bounds.height,button:0,buttons:0,pointerId:991,pointerType:"mouse",isPrimary:true};stage.dispatchEvent(new PointerEvent("pointerup",common));}}
+          />
         </div>
         <button type="button" className="strat-settings-edge-tab" onClick={()=>{setMobileSettingsOpen(value=>!value);if(!mobileSettingsOpen)setMobileTouchpadOpen(false);}} aria-expanded={mobileSettingsOpen}><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3.5v2M12 18.5v2M3.5 12h2M18.5 12h2M5.99 5.99l1.42 1.42M16.59 16.59l1.42 1.42M18.01 5.99l-1.42 1.42M7.41 16.59l-1.42 1.42"/><circle cx="12" cy="12" r="5.2"/></svg><span>{mobileSettingsOpen?"Hide settings":"Tool settings"}</span></button>
         <aside className={"strat-properties"+(!mobileSettingsOpen?" is-collapsed":"")}>
@@ -3204,8 +3313,8 @@ export default function StratMeet({ teamId, userId, members, canEdit, isOwner, a
               <label>Symbol<select aria-label={"Legend symbol "+item.label} disabled={!canEditCanvas} value={item.symbol} onChange={event=>updateLegendItems(items=>items.map(row=>row.id===item.id?{...row,symbol:event.target.value}:row))}><option value="arrow">Arrow</option><option value="dashed-arrow">Dashed arrow</option><option value="zone">Zone</option><option value="circle">Circle</option><option value="square">Square</option><option value="triangle">Triangle</option></select></label>
               <label className="strat-legend-check"><input type="checkbox" disabled={!canEditCanvas} checked={item.visible} onChange={event=>updateLegendItems(items=>items.map(row=>row.id===item.id?{...row,visible:event.target.checked}:row))}/> Show</label>
               <label className="strat-legend-check"><input type="checkbox" disabled={!canEditCanvas} checked={item.includeInExport} onChange={event=>updateLegendItems(items=>items.map(row=>row.id===item.id?{...row,includeInExport:event.target.checked}:row))}/> Export</label>
-              <button type="button" disabled={!canEditCanvas||index===0} aria-label={"Move legend item "+item.label+" up"} onClick={()=>updateLegendItems(items=>{const next=[...items];[next[index-1],next[index]]=[next[index],next[index-1]];return next;})}>↑</button>
-              <button type="button" disabled={!canEditCanvas||index===legendItems.length-1} aria-label={"Move legend item "+item.label+" down"} onClick={()=>updateLegendItems(items=>{const next=[...items];[next[index+1],next[index]]=[next[index],next[index+1]];return next;})}>↓</button>
+              <button type="button" disabled={!canEditCanvas||index===0} aria-label={"Move legend item "+item.label+" up"} onClick={()=>updateLegendItems(items=>{const next=[...items];[next[index-1],next[index]]=[next[index],next[index-1]];return next;})}><StratActionGlyph name="up" /></button>
+              <button type="button" disabled={!canEditCanvas||index===legendItems.length-1} aria-label={"Move legend item "+item.label+" down"} onClick={()=>updateLegendItems(items=>{const next=[...items];[next[index+1],next[index]]=[next[index],next[index+1]];return next;})}><StratActionGlyph name="down" /></button>
               <button type="button" disabled={!canEditCanvas} aria-label={"Remove legend item "+item.label} onClick={()=>updateLegendItems(items=>items.filter(row=>row.id!==item.id))}>Remove</button>
             </div>)}
             <button type="button" className="strat-legend-add" disabled={!canEditCanvas||legendItems.length>=8} onClick={()=>updateLegendItems(items=>[...items,{id:makeId(),label:"New tactical marker",color:"#72d8ee",symbol:"circle",visible:true,includeInExport:true,order:items.length}])}>Add legend item</button>
@@ -3281,7 +3390,7 @@ export default function StratMeet({ teamId, userId, members, canEdit, isOwner, a
       </section></div>}
       {exportPreviewOpen&&exportPreviewCanvases.length>0&&exportPreviewUrl&&<div className="strat-export-studio-backdrop" role="presentation"><section ref={exportDialogRef} tabIndex={-1} className="strat-export-preview" role="dialog" aria-modal="true" aria-busy={exportPreviewLoading} aria-labelledby="strat-export-preview-title">
         <header className="strat-export-studio-header"><div><span className="strat-export-kicker">STRAT MEET · PREVIEW</span><h3 id="strat-export-preview-title">Review your tactical plan</h3><p>{map.name} · {exportFormat==="pdf"?"PDF":exportFormat==="png-pages"?"PNG Pages":"Complete Image"} layout</p></div><button type="button" className="strat-export-close" aria-label="Close preview" onClick={()=>{clearExportPreview();setExportStudioOpen(true);}}><svg className="strat-action-glyph" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M18 6 6 18M6 6l12 12"/></svg></button></header>
-        <div className="strat-export-preview-tools"><button type="button" aria-label="Zoom out" disabled={exportPreviewZoom<=0.6} onClick={()=>setExportPreviewZoom(value=>Math.max(.6,Number((value-.2).toFixed(2))))}>−</button><button type="button" onClick={()=>setExportPreviewZoom(1)}>Fit to Screen</button><button type="button" aria-label="Zoom in" disabled={exportPreviewZoom>=2.4} onClick={()=>setExportPreviewZoom(value=>Math.min(2.4,Number((value+.2).toFixed(2))))}>+</button></div><div className="strat-export-preview-page"><img style={{width:(exportPreviewZoom*100)+"%",maxWidth:"none"}} src={exportPreviewUrl??undefined} alt={"Tactical export preview page "+(exportPreviewIndex+1)}/></div>
+        <div className="strat-export-preview-tools"><button type="button" aria-label="Zoom out" disabled={exportPreviewZoom<=0.6} onClick={()=>setExportPreviewZoom(value=>Math.max(.6,Number((value-.2).toFixed(2))))}><StratZoomGlyph mode="out" /></button><button type="button" onClick={()=>setExportPreviewZoom(1)}>Fit to Screen</button><button type="button" aria-label="Zoom in" disabled={exportPreviewZoom>=2.4} onClick={()=>setExportPreviewZoom(value=>Math.min(2.4,Number((value+.2).toFixed(2))))}><StratZoomGlyph mode="in" /></button></div><div className="strat-export-preview-page"><img style={{width:(exportPreviewZoom*100)+"%",maxWidth:"none"}} src={exportPreviewUrl??undefined} alt={"Tactical export preview page "+(exportPreviewIndex+1)}/></div>
         <div className="strat-export-preview-navigation"><button type="button" disabled={exportPreviewIndex===0||exportPreviewLoading} onClick={()=>void loadExportPreviewPage(Math.max(0,exportPreviewIndex-1))}>Previous</button><span aria-live="polite">Page {exportPreviewLoading?"Preparing preview page…":"Page "+(exportPreviewIndex+1)+" of "+exportPreviewCanvases.length}</span><button type="button" disabled={exportPreviewIndex>=exportPreviewCanvases.length-1||exportPreviewLoading} onClick={()=>void loadExportPreviewPage(Math.min(exportPreviewCanvases.length-1,exportPreviewIndex+1))}>Next</button></div>
         <div className="strat-export-preview-actions"><button type="button" onClick={()=>{clearExportPreview();setExportStudioOpen(true);}}>Back to settings</button><button type="button" className="strat-export-start" onClick={()=>{
           if(getCurrentExportSnapshotKey()!==exportPreviewSnapshotKey){

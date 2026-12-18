@@ -2,17 +2,17 @@ import type { StratMeetEphemeralEvent } from "./realtime";
 
 export type StratMeetEphemeralPointerEvent = {
   session_id: string; actor_id: string;
-  event_type: "cursor" | "focus" | "preview" | "object-preview" | "route-preview";
+  event_type: "cursor" | "focus" | "preview" | "object-preview" | "route-preview" | "shape-preview" | "clear-previews";
   sent_at: string; expires_at: string;
 };
 const MAX_AGE_MS: Record<StratMeetEphemeralPointerEvent["event_type"], number> = {
-  cursor: 1600, focus: 4500, preview: 2200, "object-preview": 700, "route-preview": 300000,
+  cursor: 1600, focus: 4500, preview: 2200, "object-preview": 700, "route-preview": 30000, "shape-preview": 2200, "clear-previews": 2200,
 };
 const CHANNEL_EVENT: Record<StratMeetEphemeralPointerEvent["event_type"],string> = {
-  cursor:"board_cursor",focus:"board_focus",preview:"board_preview","object-preview":"board_object_preview","route-preview":"board_route_preview",
+  cursor:"board_cursor",focus:"board_focus",preview:"board_preview","object-preview":"board_object_preview","route-preview":"board_route_preview", "shape-preview":"board_shape_preview", "clear-previews":"board_clear_previews",
 };
 export function isStratMeetEphemeralPointerEvent(event: Pick<StratMeetEphemeralPointerEvent,"event_type">): boolean {
-  return event.event_type==="cursor"||event.event_type==="focus"||event.event_type==="preview"||event.event_type==="object-preview"||event.event_type==="route-preview";
+  return event.event_type==="cursor"||event.event_type==="focus"||event.event_type==="preview"||event.event_type==="object-preview"||event.event_type==="route-preview"||event.event_type==="shape-preview"||event.event_type==="clear-previews";
 }
 export function isFreshStratMeetEphemeralEvent(event: StratMeetEphemeralPointerEvent, now=Date.now()): boolean {
   if(!isStratMeetEphemeralPointerEvent(event))return false;
@@ -27,13 +27,13 @@ export function isValidStratMeetEphemeralChannelEvent(event:StratMeetEphemeralEv
     !Number.isFinite(event.x)||!Number.isFinite(event.y)||event.x<0||event.x>1||event.y<0||event.y>1||
     !isFreshStratMeetEphemeralEvent(event,now))return false;
   if(event.event_type==="object-preview"&&(typeof event.object_id!=="string"||event.object_id.length>128||typeof event.label!=="string"||event.label.length>80))return false;
-  if(event.event_type==="route-preview"){
+  if(event.event_type==="route-preview"||event.event_type==="shape-preview"){
     if(typeof event.object_id!=="string"||event.object_id.length>128||!Array.isArray(event.points)||event.points.length>100)return false;
     if(!event.points.every(point=>point&&Number.isFinite(point.x)&&Number.isFinite(point.y)&&point.x>=0&&point.x<=1&&point.y>=0&&point.y<=1))return false;
     if(event.color!==undefined&&(typeof event.color!=="string"||!/^#[0-9a-f]{6}$/i.test(event.color)))return false;
     if(event.dash!==undefined&&!["solid","dashed","dotted","dash-dot"].includes(event.dash))return false;
     if(event.variant!==undefined&&!["straight","curved","orthogonal"].includes(event.variant))return false;
-    if(event.arrowhead!==undefined&&typeof event.arrowhead!=="boolean")return false;
+    if(event.arrowhead!==undefined&&typeof event.arrowhead!=="boolean")return false;\n    if(event.event_type==="shape-preview"&&(!event.shape||!["circle","ellipse","rectangle","rounded-rectangle","triangle","polygon"].includes(event.shape)))return false;\n    if(event.fill!==undefined&&(typeof event.fill!=="string"||!/^#[0-9a-f]{6}$/i.test(event.fill)))return false;\n    if(event.opacity!==undefined&&(!Number.isFinite(event.opacity)||event.opacity<0||event.opacity>1))return false;\n    if(event.width!==undefined&&(!Number.isFinite(event.width)||event.width<1||event.width>20))return false;
   }
   if(event.region&&(![event.region.x,event.region.y,event.region.width,event.region.height].every(Number.isFinite)||
     event.region.x<0||event.region.y<0||event.region.width<=0||event.region.height<=0||
@@ -60,7 +60,7 @@ export function acceptStratMeetSharedFocusPreview(
 }
 export function upsertStratMeetEphemeralEvent<T extends StratMeetEphemeralEvent>(events:T[],event:T,localActorId:string,sessionId:string,now=Date.now()):T[] {
   if(event.actor_id===localActorId||event.session_id!==sessionId||!isFreshStratMeetEphemeralEvent(event,now))return events;
-  if(event.event_type==="route-preview"&&event.points?.length===0)return events.filter(row=>row.actor_id!==event.actor_id||row.event_type!=="route-preview");
+  if((event.event_type==="route-preview"||event.event_type==="shape-preview")&&event.points?.length===0)return events.filter(row=>row.actor_id!==event.actor_id||row.event_type!=="route-preview");
   if(event.event_type==="preview"&&event.object_id&&event.points?.length===0)return events.filter(row=>row.actor_id!==event.actor_id||row.event_type!=="preview"||row.object_id!==event.object_id);
   const previous=events.find(row=>row.actor_id===event.actor_id&&row.event_type===event.event_type&&(event.event_type!=="preview"||row.object_id===event.object_id));
   if(previous&&Date.parse(previous.sent_at)>=Date.parse(event.sent_at))return events;
