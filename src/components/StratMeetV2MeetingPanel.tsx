@@ -309,6 +309,10 @@ export default function StratMeetV2MeetingPanel(props: Props) {
         else if (object && typeof object.id === "string") objects.set(operation.object_id, object);
         return;
       }
+      const baseline = Array.isArray(annotationsRef.current) ? annotationsRef.current.filter(item => item && typeof item === "object") as Record<string, unknown>[] : [];
+      annotationsRef.current = operation.operation_type === "delete"
+        ? baseline.filter(item => item.id !== operation.object_id)
+        : object && typeof object.id === "string" ? [...baseline.filter(item => item.id !== operation.object_id), object] : baseline;
       remoteUpdateRef.current = true;
       onAnnotationsChange(current => {
         const rows = Array.isArray(current) ? current.filter(item => item && typeof item === "object") as Record<string, unknown>[] : [];
@@ -378,9 +382,10 @@ export default function StratMeetV2MeetingPanel(props: Props) {
   }, [joined, onAnnotationsChange, session?.id, userId]);
 
   useEffect(() => {
-    if (!session || !joined || !onAnnotationsChange || boardGestureActive) return;
+    if (!session || !joined || !onAnnotationsChange) return;
     const current = Array.isArray(annotations) ? annotations.filter(item => item && typeof item === "object") as Record<string, unknown>[] : [];
-    if (remoteUpdateRef.current) { remoteUpdateRef.current = false; annotationsRef.current = current; return; }
+    if (remoteUpdateRef.current) { remoteUpdateRef.current = false; if(!boardGestureActive)annotationsRef.current = current; return; }
+    if(boardGestureActive)return;
     const previous = annotationsRef.current as Record<string, unknown>[];
     const before = new Map(previous.map(item => [String(item.id), item]));
     const after = new Map(current.map(item => [String(item.id), item]));
