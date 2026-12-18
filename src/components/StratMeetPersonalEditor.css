@@ -422,6 +422,9 @@
 }
 
 
+.sme-clear-backdrop{place-items:center!important;align-items:center!important;justify-items:center!important;padding:16px!important}
+@media(max-width:560px){.sme-clear-backdrop{place-items:center!important;align-items:center!important;padding:16px!important}.sme-clear-dialog{width:min(430px,100%);max-height:calc(100dvh - 32px);overflow:auto}}
+
 /* Clear-board confirmation dialog */
 .sme-clear-dialog{width:min(430px,100%);padding:25px;border:1px solid rgba(145,170,205,.24);border-radius:19px;background:linear-gradient(155deg,#142238,#080f1b 78%);box-shadow:0 28px 90px rgba(0,0,0,.65),inset 0 1px 0 rgba(255,255,255,.07);color:#eaf3ff}
 .sme-clear-icon{display:grid;place-items:center;width:46px;height:46px;margin-bottom:15px;border:1px solid rgba(242,143,157,.32);border-radius:13px;color:#f0a5b0;background:rgba(242,143,157,.09)}
