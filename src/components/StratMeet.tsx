@@ -2419,7 +2419,7 @@ export default function StratMeet({ teamId, userId, members, canEdit, isOwner, a
             const target = STRAT_MEET_MAPS.find(item => item.id === mapId);
             if (target) { setMap(target); setScreen("workstation"); }
           }}
-          onMeetingStateChange={(active, sessionId) => handleStratMeetBoardAccessState(active, active, true, sessionId)}
+          onMeetingStateChange={(active, sessionId) => { handleStratMeetBoardAccessState(active, active, true, sessionId); if (active) setAutoJoinLiveMeeting(true); }}
         />
         <div className="strat-mode-grid">
           <button className="strat-mode-card strat-mode-full" type="button" onClick={() => setScreen("gallery")}>
@@ -2443,6 +2443,7 @@ export default function StratMeet({ teamId, userId, members, canEdit, isOwner, a
           <div><button className="strat-back-link" type="button" onClick={() => setScreen("entry")}><span className="strat-icon-back"><StratBackGlyph /></span>Back</button><span className="strat-kicker">FULL MAP LIBRARY</span><h2>Choose a map</h2><p>Seven original maps · Full frame preserved</p></div>
           <span className="strat-map-count">07 MAPS</span>
         </header>
+        {status && <p className="strat-map-gallery-notice" role="status">{status}</p>}
         <div className="strat-map-gallery" onWheel={(event) => { if (window.matchMedia("(min-width: 1101px)").matches && Math.abs(event.deltaY) > Math.abs(event.deltaX)) { event.preventDefault(); event.currentTarget.scrollBy({ left: event.deltaY, behavior: "smooth" }); } }}>
           {STRAT_MEET_MAPS.map((item) => (
             <div className="strat-map-card-shell" key={item.id}>
