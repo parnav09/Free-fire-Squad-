@@ -468,7 +468,8 @@ export default function StratMeet({ teamId, userId, members, canEdit, isOwner, a
   const playerStatePublisherRef=useRef<((state:{tool:string;zoom:number;region:NormalizedFocusRegion|null;activity:string})=>void)|null>(null);
   const personalCameraBeforeFollowRef=useRef<{zoom:number;offset:{x:number;y:number}}|null>(null);
   const lastPlayerStateSentAtRef=useRef(0);
-  const registerPlayerStatePublisher=useCallback((publish:((state:{tool:string;zoom:number;region:NormalizedFocusRegion|null;activity:string})=>void)|null)=>{playerStatePublisherRef.current=publish;},[]);
+  const [playerStatePublisherReady,setPlayerStatePublisherReady]=useState(0);
+  const registerPlayerStatePublisher=useCallback((publish:((state:{tool:string;zoom:number;region:NormalizedFocusRegion|null;activity:string})=>void)|null)=>{playerStatePublisherRef.current=publish;setPlayerStatePublisherReady(value=>value+1);},[]);
   const handleJoinedParticipantsChange=useCallback((participants:Array<{user_id:string;display_name:string;player_number:number|null}>)=>{setJoinedMeetingMembers(participants);},[]);
   useEffect(()=>{const timer=window.setInterval(()=>setEphemeralEvents(current=>current.filter(event=>Date.parse(event.expires_at)>Date.now())),250);return()=>window.clearInterval(timer);},[]);
   useEffect(()=>{const timer=window.setInterval(()=>setSharedCursors(current=>current.filter(cursor=>cursor.expires_at>Date.now())),250);return()=>window.clearInterval(timer);},[]);
@@ -839,7 +840,7 @@ export default function StratMeet({ teamId, userId, members, canEdit, isOwner, a
     const region=getNormalizedViewport();
     const activity=tool==="pan"?"Moving map view":tool==="select"?"Selecting board objects":"Using "+tool+" tool";
     playerStatePublisherRef.current({tool,zoom:cameraStateRef.current.zoom,region,activity});
-  },[tool,zoom,offset,liveMeetingActive,followedPlayerId,getNormalizedViewport]);
+  },[tool,zoom,offset,liveMeetingActive,followedPlayerId,playerStatePublisherReady,getNormalizedViewport]);
   const pauseSharedFollow=useCallback(()=>{
     // Update the ref synchronously so a Realtime preview or ResizeObserver callback
     // in the same frame cannot restart following before React commits the state.
