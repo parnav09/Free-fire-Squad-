@@ -39,10 +39,10 @@ test("mobile touchpad is manual, sits below the map, and swaps with tool setting
   const touchpadIndex = workspace.indexOf("<StratMeetMobileTouchpad");
   const settingsIndex = workspace.indexOf('className="strat-properties"');
   assert.ok(mapViewport >= 0 && mapViewport < touchpadIndex && touchpadIndex < settingsIndex, "touchpad must follow the map and precede the settings panel");
-  assert.doesNotMatch(workspace, /pointerType==="touch"[\\s\\S]{0,600}setMobileTouchpadOpen\\(true\\)/);
+  assert.doesNotMatch(workspace, /pointerType==="touch"[\s\S]{0,600}setMobileTouchpadOpen\(true\)/);
   assert.match(workspace, /className="strat-touchpad-toggle"/);
-  assert.match(workspace, /setMobileSettingsOpen\\(true\\)/);
-  assert.match(workspace, /useEffect\\(\\(\\)=>\\{if\\(mobileTouchpadOpen\\)/);
+  assert.match(workspace, /setMobileSettingsOpen\(true\)/);
+  assert.match(workspace, /useEffect\(\(\)=>\{if\(mobileTouchpadOpen\)/);
   assert.match(touchpad, /onPointerMove/);
   assert.match(touchpad, /onPlace/);
 });
