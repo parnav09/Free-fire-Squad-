@@ -114,7 +114,10 @@ test("advanced controls are progressively disclosed and mode/settings affordance
   assert.match(workspace, /<summary>Board management/);
   assert.match(workspace, /strat-mode-icon-upcoming.*<svg/s);
   assert.match(workspace, /strat-settings-edge-tab[^>]*><svg/s);
-  assert.doesNotMatch(workspace, /aria-hidden="true">[⌖◌⚙]<\/span>/);
+  assert.match(workspace, /function StratPinGlyph/);
+  assert.match(workspace, /<StratPinGlyph type=/);
+  assert.match(workspace, /<summary>Crop &amp; orientation<\/summary>/);
+  assert.doesNotMatch(workspace, /aria-hidden="true">[⌖◌⚙⬟⚠⚑]<\/span>/);
   assert.match(css, /\.strat-settings-advanced>summary/);
   assert.match(css, /strat-settings-reveal/);
   assert.match(css, /\.strat-mobile-tools button small\{font-size:8px/);
