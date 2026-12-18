@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { supabase } from "../lib/supabase/client";
 import { STRAT_MEET_MAPS } from "../data/stratMeetMaps";
 import { startStratMeetV2, setStratMeetV2LiveSyncConsent, appendStratMeetV2Operation, subscribeToStratMeetV2, claimStratMeetV2Object, releaseStratMeetV2Object } from "../lib/strat-meet-v2/realtime";
+import { enqueueStratMeetV2Operation, listStratMeetV2QueuedOperations, removeStratMeetV2QueuedOperation, markStratMeetV2QueuedOperationAttempt, isRetryableStratMeetV2Error } from "../lib/strat-meet-v2/offline-queue";
 import "./StratMeetV2MeetingPanel.css";
 
 type Member = { user_id: string; display_name: string; player_number: number | null };
@@ -25,6 +26,8 @@ export default function StratMeetV2MeetingPanel(props: Props) {
   const clientIdRef = useRef(crypto.randomUUID());
   const clientSequenceRef = useRef(0);
   const lastSequenceRef = useRef(0);
+  const replayInProgressRef = useRef(false);
+  const recoveryInProgressRef = useRef<Promise<void> | null>(null);
   const remoteUpdateRef = useRef(false);
 
   const refresh = useCallback(async () => {
@@ -139,42 +142,85 @@ export default function StratMeetV2MeetingPanel(props: Props) {
 
   useEffect(() => {
     if (!session || !joined || !onAnnotationsChange) return;
+    let disposed = false;
+    let hydrating = true;
+    const buffered: import("../lib/strat-meet-v2/realtime").StratMeetV2Operation[] = [];
+    const applyOperation = (operation: import("../lib/strat-meet-v2/realtime").StratMeetV2Operation, objects?: Map<string, Record<string, unknown>>) => {
+      if (operation.operation_sequence <= lastSequenceRef.current) return;
+      if (operation.operation_sequence > lastSequenceRef.current + 1 && lastSequenceRef.current > 0) {
+        buffered.push(operation);
+        void recoverMissingOperations();
+        return;
+      }
+      lastSequenceRef.current = operation.operation_sequence;
+      if (operation.actor_id === userId) return;
+      const object = operation.payload.object as Record<string, unknown> | undefined;
+      if (objects) {
+        if (operation.operation_type === "delete") objects.delete(operation.object_id);
+        else if (object && typeof object.id === "string") objects.set(operation.object_id, object);
+        return;
+      }
+      remoteUpdateRef.current = true;
+      onAnnotationsChange(current => {
+        const rows = Array.isArray(current) ? current.filter(item => item && typeof item === "object") as Record<string, unknown>[] : [];
+        if (operation.operation_type === "delete") return rows.filter(item => item.id !== operation.object_id);
+        if (!object || typeof object.id !== "string") return current;
+        return [...rows.filter(item => item.id !== operation.object_id), object];
+      });
+    };
+    const fetchAfter = async (sequence: number, objects?: Map<string, Record<string, unknown>>) => {
+      let cursor = sequence;
+      while (!disposed) {
+        const { data, error } = await supabase.from("strat_meet_operations_v2")
+          .select("session_id,operation_sequence,op_id,actor_id,client_id,client_sequence,operation_type,object_id,object_revision,payload,accepted_at")
+          .eq("session_id", session.id).gt("operation_sequence", cursor)
+          .order("operation_sequence", { ascending: true }).range(0, 499);
+        if (error) throw error;
+        const rows = (data ?? []) as unknown as import("../lib/strat-meet-v2/realtime").StratMeetV2Operation[];
+        if (!rows.length) break;
+        for (const row of rows) {
+          if (objects) {
+            if (row.operation_type === "delete") objects.delete(row.object_id);
+            else { const value = row.payload?.object; if (value && typeof value === "object") objects.set(row.object_id, value as Record<string, unknown>); }
+            lastSequenceRef.current = Math.max(lastSequenceRef.current, row.operation_sequence);
+          } else applyOperation(row);
+          cursor = Math.max(cursor, row.operation_sequence);
+        }
+        if (rows.length < 500) break;
+      }
+    };
+    const recoverMissingOperations = () => {
+      if (recoveryInProgressRef.current) return recoveryInProgressRef.current;
+      recoveryInProgressRef.current = fetchAfter(lastSequenceRef.current).then(() => {
+        buffered.sort((a,b)=>a.operation_sequence-b.operation_sequence);
+        const pending = buffered.splice(0);
+        for (const item of pending) applyOperation(item);
+      }).catch(() => setSyncState("retrying")).finally(() => { recoveryInProgressRef.current = null; });
+      return recoveryInProgressRef.current;
+    };
     const channel = subscribeToStratMeetV2(supabase, session.id, {
-      onOperation: operation => {
-        if (operation.operation_sequence <= lastSequenceRef.current) return;
-        lastSequenceRef.current = operation.operation_sequence;
-        if (operation.actor_id === userId) return;
-        const object = operation.payload.object as Record<string, unknown> | undefined;
-        remoteUpdateRef.current = true;
-        onAnnotationsChange(current => {
-          const rows = Array.isArray(current) ? current.filter(item => item && typeof item === "object") as Record<string, unknown>[] : [];
-          if (operation.operation_type === "delete") return rows.filter(item => item.id !== operation.object_id);
-          if (!object || typeof object.id !== "string") return current;
-          return [...rows.filter(item => item.id !== operation.object_id), object];
-        });
-      },
+      onOperation: operation => { if (hydrating) buffered.push(operation); else applyOperation(operation); },
       onStatus: status => setSyncState(status === "SUBSCRIBED" ? "synced" : "retrying"),
     });
     void (async () => {
-      const { data, error } = await supabase.from("strat_meet_operations_v2")
-        .select("session_id,operation_sequence,op_id,actor_id,client_id,client_sequence,operation_type,object_id,object_revision,payload,accepted_at")
-        .eq("session_id", session.id).order("operation_sequence", { ascending: true }).limit(1000);
-      if (error || !data) return;
       const objects = new Map<string, Record<string, unknown>>();
-      for (const operation of data as unknown as Array<{operation_sequence:number;operation_type:string;object_id:string;payload:Record<string,unknown>}>) {
-        lastSequenceRef.current = Math.max(lastSequenceRef.current, operation.operation_sequence);
-        if (operation.operation_type === "delete") objects.delete(operation.object_id);
-        else {
-          const object = operation.payload?.object;
-          if (object && typeof object === "object") objects.set(operation.object_id, object as Record<string, unknown>);
-        }
+      try {
+        await fetchAfter(0, objects);
+        if (disposed) return;
+        const snapshot = Array.from(objects.values());
+        annotationsRef.current = snapshot;
+        remoteUpdateRef.current = true;
+        onAnnotationsChange(snapshot);
+        hydrating = false;
+        buffered.sort((a,b)=>a.operation_sequence-b.operation_sequence);
+        for (const operation of buffered.splice(0)) applyOperation(operation);
+        if (buffered.length) await recoverMissingOperations();
+      } catch {
+        setSyncState("retrying");
+        setNotice("Meeting history is still loading. Reconnecting will resume recovery.");
       }
-      remoteUpdateRef.current = true;
-      const snapshot = Array.from(objects.values());
-      annotationsRef.current = snapshot;
-      onAnnotationsChange(snapshot);
     })();
-    return () => { void supabase.removeChannel(channel); };
+    return () => { disposed = true; void supabase.removeChannel(channel); };
   }, [joined, onAnnotationsChange, session?.id, userId]);
 
   useEffect(() => {
@@ -196,15 +242,28 @@ export default function StratMeetV2MeetingPanel(props: Props) {
     void (async () => {
       for (const change of changes) {
         setSyncState("syncing");
+        const operation = {
+          sessionId: session.id, opId: crypto.randomUUID(), clientId: clientIdRef.current,
+          clientSequence: ++clientSequenceRef.current, operationType: change.type,
+          objectId: change.id, payload: change.type === "delete" ? {deleted:true} : {object:change.object!},
+        } as const;
         try {
-          const ack = await appendStratMeetV2Operation(supabase, {
-            sessionId: session.id, opId: crypto.randomUUID(), clientId: clientIdRef.current,
-            clientSequence: ++clientSequenceRef.current, operationType: change.type,
-            objectId: change.id, payload: change.type === "delete" ? {deleted:true} : {object:change.object!},
-          }, true);
+          const ack = await appendStratMeetV2Operation(supabase, operation, true);
           lastSequenceRef.current = Math.max(lastSequenceRef.current, ack.operation_sequence);
           setSyncState("synced");
         } catch (error) {
+          if (isRetryableStratMeetV2Error(error)) {
+            try {
+              await enqueueStratMeetV2Operation(operation);
+              setSyncState("retrying");
+              setNotice("Connection lost. Your edits are saved on this device and will sync when reconnected.");
+              continue;
+            } catch {
+              setSyncState("failed");
+              setNotice("Connection lost and this device could not save the pending edit. Keep this meeting open and reconnect before leaving.");
+              break;
+            }
+          }
           setSyncState("failed");
           setNotice(error instanceof Error ? error.message : "An edit could not be synced.");
           break;
@@ -212,6 +271,40 @@ export default function StratMeetV2MeetingPanel(props: Props) {
       }
     })();
   }, [annotations, joined, onAnnotationsChange, session?.id]);
+
+  useEffect(() => {
+    if (!session || !joined) return;
+    const replay = async () => {
+      if (replayInProgressRef.current || !navigator.onLine) return;
+      replayInProgressRef.current = true;
+      try {
+        const pending = await listStratMeetV2QueuedOperations(session.id);
+        if (!pending.length) return;
+        setSyncState("retrying");
+        for (const item of pending) {
+          await markStratMeetV2QueuedOperationAttempt(session.id, item.opId);
+          try {
+            const ack = await appendStratMeetV2Operation(supabase, item, true);
+            lastSequenceRef.current = Math.max(lastSequenceRef.current, ack.operation_sequence);
+            await removeStratMeetV2QueuedOperation(session.id, item.opId);
+          } catch (error) {
+            if (isRetryableStratMeetV2Error(error)) { setSyncState("retrying"); return; }
+            setSyncState("failed");
+            setNotice("Pending edits are paused because meeting access or live-sync consent needs to be verified. The queue remains safely stored on this device.");
+            return;
+          }
+        }
+        setSyncState("synced");
+        setNotice("All saved offline edits have been synchronized.");
+      } catch {
+        setSyncState("failed");
+        setNotice("Offline edits could not be read from this device.");
+      } finally { replayInProgressRef.current = false; }
+    };
+    window.addEventListener("online", replay);
+    const timer = window.setTimeout(replay, 250);
+    return () => { window.removeEventListener("online", replay); window.clearTimeout(timer); };
+  }, [joined, session?.id]);
 
   useEffect(() => {
     if (joined) annotationsRef.current = Array.isArray(annotations) ? annotations : [];
