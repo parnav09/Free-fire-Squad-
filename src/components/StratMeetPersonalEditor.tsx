@@ -120,7 +120,7 @@ export default function StratMeetPersonalEditor({map}:{map:StratMeetMap}) {
       if((event.metaKey||event.ctrlKey)&&event.key.toLowerCase()==="y"){event.preventDefault();redo();}
       if((event.key==="Delete"||event.key==="Backspace")&&selected&&!items.find(item=>item.id===selected)?.locked){event.preventDefault();commit(items.filter(item=>item.id!==selected));setSelected(null);}
       if(event.key==="Escape"){if(exportOpen){setExportOpen(false);setRegionSelecting(false);}setSelected(null);setDraft(null);gesture.current=null;setShapePickerOpen(false);}
-      if(!event.metaKey&&!event.ctrlKey&&!event.altKey){const hotkeys:Record<string,Tool>={v:"select",p:"pan",m:"marker",t:"text",l:"route",d:"draw",s:"shape",e:"eraser"};const nextTool=hotkeys[event.key.toLowerCase()];if(nextTool&&nextTool!=="select"&&nextTool!=="pan"){setTool(nextTool);setSelected(null);setShapePickerOpen(nextTool==="shape");}if(event.key==="0"){setZoom(1);setOffset({x:0,y:0});}}
+      if(!event.metaKey&&!event.ctrlKey&&!event.altKey){const hotkeys:Record<string,Tool>={v:"select",p:"pan",m:"marker",t:"text",l:"route",d:"draw",s:"shape",e:"eraser"};const nextTool=hotkeys[event.key.toLowerCase()];if(nextTool){setTool(nextTool);setSelected(null);setShapePickerOpen(nextTool==="shape");}if(event.key==="0"){setZoom(1);setOffset({x:0,y:0});}}
       if(event.key==="+"||event.key==="=")setZoom(z=>Math.min(5,Math.round((z+.2)*10)/10));
       if(event.key==="-")setZoom(z=>Math.max(.25,Math.round((z-.2)*10)/10));
     };
