@@ -35,7 +35,7 @@ export default function StratMeetMobileTouchpad({ open, onMove, onPlace, onClose
         pointer.current = null; setPressed(false);
       }} onPointerCancel={() => { pointer.current = null; setPressed(false); }}>
         <span className="strat-touchpad-grid" aria-hidden="true"/>
-        <span className={"strat-touchpad-cursor" + (pressed ? " is-moving" : "")} style={{"--touchpad-cursor-color":cursorColor} as React.CSSProperties} aria-hidden="true"/>
+        <span className={"strat-touchpad-cursor" + (pressed ? " is-moving" : "")} style={{"--touchpad-cursor-color":cursorColor} as import("react").CSSProperties} aria-hidden="true"/>
         <small>DRAG TO MOVE</small>
       </div>
       <button type="button" className="strat-touchpad-place" onClick={onPlace}><span>＋</span> Place / Select</button>
