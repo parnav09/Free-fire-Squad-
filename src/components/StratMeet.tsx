@@ -460,6 +460,15 @@ export default function StratMeet({ teamId, userId, members, canEdit, isOwner, a
     return()=>{window.cancelAnimationFrame(frameId);document.removeEventListener("visibilitychange",updateVisibility);};
   },[]);
   const [ephemeralEvents,setEphemeralEvents]=useState<StratMeetEphemeralEvent[]>([]);
+  const [joinedMeetingMembers,setJoinedMeetingMembers]=useState<Array<{user_id:string;display_name:string;player_number:number|null}>>([]);
+  const [followPanelOpen,setFollowPanelOpen]=useState(false);
+  const [followedPlayerId,setFollowedPlayerId]=useState<string|null>(null);
+  const [overviewPlayerId,setOverviewPlayerId]=useState<string|null>(null);
+  const [playerLiveStates,setPlayerLiveStates]=useState<Record<string,{actor_id:string;tool:string;zoom:number;region:NormalizedFocusRegion|null;activity:string;sent_at:string}>>({});
+  const playerStatePublisherRef=useRef<((state:{tool:string;zoom:number;region:NormalizedFocusRegion|null;activity:string})=>void)|null>(null);
+  const personalCameraBeforeFollowRef=useRef<{zoom:number;offset:{x:number;y:number}}|null>(null);
+  const registerPlayerStatePublisher=useCallback((publish:((state:{tool:string;zoom:number;region:NormalizedFocusRegion|null;activity:string})=>void)|null)=>{playerStatePublisherRef.current=publish;},[]);
+  const handleJoinedParticipantsChange=useCallback((participants:Array<{user_id:string;display_name:string;player_number:number|null}>)=>{setJoinedMeetingMembers(participants);},[]);
   useEffect(()=>{const timer=window.setInterval(()=>setEphemeralEvents(current=>current.filter(event=>Date.parse(event.expires_at)>Date.now())),250);return()=>window.clearInterval(timer);},[]);
   useEffect(()=>{const timer=window.setInterval(()=>setSharedCursors(current=>current.filter(cursor=>cursor.expires_at>Date.now())),250);return()=>window.clearInterval(timer);},[]);
   const ephemeralPublisherRef=useRef<(event:StratMeetEphemeralDraft)=>void>(()=>{});
@@ -819,6 +828,16 @@ export default function StratMeet({ teamId, userId, members, canEdit, isOwner, a
     followAnimationRef.current=requestAnimationFrame(animate);
   },[followPaused,getNormalizedViewport,getFocusOffset]);
   const applySharedFocusRef=useRef(applySharedFocus);applySharedFocusRef.current=applySharedFocus;
+  const handlePlayerStateChange=useCallback((state:{actor_id:string;tool:string;zoom:number;region:NormalizedFocusRegion|null;activity:string;sent_at:string})=>{
+    setPlayerLiveStates(current=>({...current,[state.actor_id]:state}));
+    if(state.actor_id===followedPlayerId&&state.region)applySharedFocus(state.region,"gesture",true);
+  },[followedPlayerId,applySharedFocus]);
+  useEffect(()=>{
+    if(!liveMeetingActive||followedPlayerId||!playerStatePublisherRef.current)return;
+    const region=getNormalizedViewport();
+    const activity=tool==="pan"?"Moving map view":tool==="select"?"Selecting board objects":"Using "+tool+" tool";
+    playerStatePublisherRef.current({tool,zoom:cameraStateRef.current.zoom,region,activity});
+  },[tool,zoom,offset,liveMeetingActive,followedPlayerId,getNormalizedViewport]);
   const pauseSharedFollow=useCallback(()=>{
     // Update the ref synchronously so a Realtime preview or ResizeObserver callback
     // in the same frame cannot restart following before React commits the state.
@@ -2587,6 +2606,9 @@ export default function StratMeet({ teamId, userId, members, canEdit, isOwner, a
         onCursorEvent={receiveSharedCursor}
         onEphemeralEventsChange={setEphemeralEvents}
         onEphemeralPublisherReady={registerEphemeralPublisher}
+        onJoinedParticipantsChange={handleJoinedParticipantsChange}
+        onPlayerStatePublisherReady={registerPlayerStatePublisher}
+        onPlayerStateChange={handlePlayerStateChange}
         boardGestureActive={boardGestureActive}
         onBoardClear={handleRemoteBoardClear}
         onMeetingStateChange={handleV2WorkspaceMeetingStateChange}
@@ -2608,8 +2630,39 @@ export default function StratMeet({ teamId, userId, members, canEdit, isOwner, a
         <div className="strat-canvas-column">
           <div className="strat-canvas-toolbar">
             <span>{liveMeetingActive && !canEditLiveBoard ? "Following the active Presenter’s shared map view" : tool === "pan" ? "Drag to move the map" : tool === "select" ? "Select a marker to move or edit" : "Tap the map to place your item"}</span>
-            <div><button type="button" aria-label="Zoom out" disabled={zoom <= 1} onClick={() => zoomAt(clamp(Number((zoom - 0.2).toFixed(2)), 1, maxZoom))}><StratZoomGlyph mode="out" /></button><strong>{Math.round(zoom * 100)}%</strong><button type="button" aria-label="Zoom in" disabled={zoom >= maxZoom - 0.01} onClick={() => zoomAt(clamp(Number((zoom + 0.2).toFixed(2)), 1, maxZoom))}><StratZoomGlyph mode="in" /></button><button type="button" onClick={() => { pauseSharedFollow();followMapCenterRef.current={x:.5,y:.5};const fitOffset=getCenteredMapOffset(1);cameraStateRef.current={zoom:1,offset:fitOffset};setZoom(1);setOffset(fitOffset);pinchRef.current=null; }}>Fit</button>{liveMeetingActive&&<button type="button" className="strat-touchpad-toggle" aria-pressed={mobileTouchpadOpen} onClick={()=>{if(mobileTouchpadOpen){setMobileTouchpadOpen(false);setMobileSettingsOpen(true);}else{const bounds=stageRef.current?.getBoundingClientRect();if(bounds){const point={x:.5,y:.5};mobileTouchpadCursorRef.current=point;cursorPublisherRef.current?.(point);}setMobileSettingsOpen(false);setMobileTouchpadOpen(true);}}}>Touchpad</button>}{liveMeetingActive&&canEditCanvas&&<button type="button" onClick={()=>{const region=getNormalizedViewport();if(region)sharedFocusPublisherRef.current?.(region);}}>Share view</button>}{liveMeetingActive&&(followPaused?<button type="button" aria-label="Resume Follow Focus" title="Resume following the latest shared map focus" aria-pressed="true" onClick={()=>{followPausedRef.current=false;setFollowPaused(false);if(sharedFocus)applySharedFocus(sharedFocus,"settled-camera",true);}}>Resume Follow</button>:<button type="button" aria-label="Pause Follow Focus" title="Pause automatic shared map following" aria-pressed="false" onClick={pauseSharedFollow}>Pause Follow</button>)}</div>
+            <div><button type="button" aria-label="Zoom out" disabled={zoom <= 1} onClick={() => zoomAt(clamp(Number((zoom - 0.05).toFixed(2)), 1, maxZoom))}><StratZoomGlyph mode="out" /></button><strong>{Math.round(zoom * 100)}%</strong><button type="button" aria-label="Zoom in" disabled={zoom >= maxZoom - 0.01} onClick={() => zoomAt(clamp(Number((zoom + 0.05).toFixed(2)), 1, maxZoom))}><StratZoomGlyph mode="in" /></button><button type="button" onClick={() => { pauseSharedFollow();followMapCenterRef.current={x:.5,y:.5};const fitOffset=getCenteredMapOffset(1);cameraStateRef.current={zoom:1,offset:fitOffset};setZoom(1);setOffset(fitOffset);pinchRef.current=null; }}>Fit</button>{liveMeetingActive&&<button type="button" className="strat-touchpad-toggle" aria-pressed={mobileTouchpadOpen} onClick={()=>{if(mobileTouchpadOpen){setMobileTouchpadOpen(false);setMobileSettingsOpen(true);}else{const bounds=stageRef.current?.getBoundingClientRect();if(bounds){const point={x:.5,y:.5};mobileTouchpadCursorRef.current=point;cursorPublisherRef.current?.(point);}setMobileSettingsOpen(false);setMobileTouchpadOpen(true);}}}>Touchpad</button>}{liveMeetingActive&&canEditCanvas&&<button type="button" onClick={()=>{const region=getNormalizedViewport();if(region)sharedFocusPublisherRef.current?.(region);}}>Share view</button>}{liveMeetingActive&&<button type="button" className={"strat-follow-toggle"+(followedPlayerId?" is-following":"")} aria-expanded={followPanelOpen} aria-controls="strat-player-follow-panel" onClick={()=>setFollowPanelOpen(value=>!value)}><span>Follow</span>{followedPlayerId&&<small>{joinedMeetingMembers.find(member=>member.user_id===followedPlayerId)?.display_name??"Player"}</small>}<span aria-hidden="true">{followPanelOpen?"⌃":"⌄"}</span></button>}</div>
           </div>
+          {liveMeetingActive&&followPanelOpen&&<div id="strat-player-follow-panel" className="strat-player-follow-panel">
+            <div className="strat-player-follow-list">
+              <div className="strat-player-follow-heading"><strong>Meeting players</strong><span>{joinedMeetingMembers.length} joined</span></div>
+              {joinedMeetingMembers.filter(member=>member.user_id!==userId).map(member=><div className={"strat-player-follow-row"+(overviewPlayerId===member.user_id?" is-active":"")} key={member.user_id}>
+                <button type="button" className="strat-player-overview-trigger" onClick={()=>setOverviewPlayerId(current=>current===member.user_id?null:member.user_id)}>
+                  <span className="strat-player-presence-dot"/><span>{member.player_number?"P"+member.player_number+" · ":""}{member.display_name}</span>
+                </button>
+                <label className="strat-player-follow-check" title={"Follow "+member.display_name}>
+                  <input type="checkbox" checked={followedPlayerId===member.user_id} onChange={event=>{
+                    if(event.target.checked){
+                      if(!followedPlayerId)personalCameraBeforeFollowRef.current={zoom:cameraStateRef.current.zoom,offset:{...cameraStateRef.current.offset}};
+                      setFollowedPlayerId(member.user_id);setOverviewPlayerId(member.user_id);
+                      const latest=playerLiveStates[member.user_id];if(latest?.region)applySharedFocus(latest.region,"gesture",true);
+                    }else if(followedPlayerId===member.user_id){
+                      setFollowedPlayerId(null);setOverviewPlayerId(null);followTargetRef.current=null;
+                      if(followAnimationRef.current!==undefined)cancelAnimationFrame(followAnimationRef.current);
+                      followAnimationRef.current=undefined;followFrameTimeRef.current=undefined;
+                      const saved=personalCameraBeforeFollowRef.current;if(saved){cameraStateRef.current={zoom:saved.zoom,offset:{...saved.offset}};setZoom(saved.zoom);setOffset({...saved.offset});}
+                      personalCameraBeforeFollowRef.current=null;
+                    }
+                  }}/>
+                </label>
+              </div>)}
+              {joinedMeetingMembers.length<=1&&<div className="strat-player-follow-empty">No other players are currently joined.</div>}
+            </div>
+            {overviewPlayerId&&(()=>{const member=joinedMeetingMembers.find(row=>row.user_id===overviewPlayerId);const state=playerLiveStates[overviewPlayerId];const recent=ephemeralEvents.filter(event=>event.actor_id===overviewPlayerId).sort((a,b)=>Date.parse(b.sent_at)-Date.parse(a.sent_at))[0];return <div className="strat-player-follow-overview">
+              <div className="strat-player-overview-heading"><div><span>PLAYER OVERVIEW</span><strong>{member?.display_name??"Team member"}</strong></div><button type="button" aria-label="Close player overview" onClick={()=>setOverviewPlayerId(null)}>×</button></div>
+              <div className="strat-player-overview-stats"><div><span>Current tool</span><strong>{state?.tool??"Waiting for activity"}</strong></div><div><span>Map zoom</span><strong>{state?Math.round(state.zoom*100)+"%":"—"}</strong></div><div><span>Live activity</span><strong>{state?.activity??"No recent state"}</strong></div><div><span>Board preview</span><strong>{recent?.label??(recent?recent.event_type.replace("-"," "):"No active preview")}</strong></div></div>
+              {followedPlayerId===overviewPlayerId?<span className="strat-player-following-note">Following this player's live map view</span>:<span className="strat-player-following-note">Overview only · select the checkbox to follow</span>}
+            </div>;})()}
+          </div>}
           <div
             className="strat-map-viewport"
             ref={viewportRef}
