@@ -1545,3 +1545,35 @@ button.strat-mode-card:hover { border-color: rgba(112,216,237,.62); transform: t
 @media(prefers-reduced-motion:reduce){.strat-follow-toggle,.strat-canvas-toolbar>div>button{transition:none!important}}
 
 @media(max-width:760px){.strat-touchpad-topline button{min-height:44px;padding-inline:12px}.strat-map-start-meeting{width:44px;height:44px}.strat-overview-start-meeting{min-height:44px}.strat-color-swatch-button{min-width:44px;min-height:44px}.strat-player-overview-stats>div{padding:9px}.strat-player-overview-stats strong{font-size:11px}.strat-live-pointer-name{font-size:10px}}
+
+
+/* Touchpad mode must not remove the settings grid track.
+   Keeping the collapsed panel in normal flow prevents mobile scroll anchoring
+   from shifting the map/workspace when Touchpad is toggled. */
+@media(max-width:760px){
+  .strat-properties.is-collapsed{
+    position:relative!important;
+    inset:auto!important;
+    grid-column:1!important;
+    grid-row:2!important;
+    width:auto!important;
+    max-width:none!important;
+    max-height:38dvh;
+    min-height:0;
+    overflow:hidden;
+    visibility:hidden;
+    opacity:0;
+    transform:translateY(6px);
+    pointer-events:none;
+    transition:opacity 160ms ease,transform 180ms ease,visibility 0s linear 180ms;
+  }
+  .strat-properties:not(.is-collapsed){
+    visibility:visible;
+    opacity:1;
+    transform:translateY(0);
+    transition:opacity 160ms ease,transform 180ms ease;
+  }
+}
+@media(prefers-reduced-motion:reduce){
+  .strat-properties.is-collapsed,.strat-properties:not(.is-collapsed){transition:none!important}
+}
