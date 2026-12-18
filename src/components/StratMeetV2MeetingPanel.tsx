@@ -218,6 +218,7 @@ export default function StratMeetV2MeetingPanel(props: Props) {
       if(!joinedParticipantsRef.current.some(row=>row.user_id===actorId))return;
       const member=members.find(row=>row.user_id===actorId);
       onCursorEvent?.({user_id:actorId,display_name:member?.display_name??"Team member",player_number:member?.player_number??null,color:participantColor(actorId),x,y,expires_at:Date.now()+6500});
+    });
     for(const eventName of ["focus","preview","object-preview","route-preview","shape-preview","clear-previews"] as const){
       channel.on("broadcast",{event:eventName},({payload})=>{
         if(disposed||!payload||typeof payload!=="object")return;
@@ -227,7 +228,7 @@ export default function StratMeetV2MeetingPanel(props: Props) {
         if(event.event_type==="clear-previews")onEphemeralEventsChange?.([]);else onEphemeralEventsChange?.(current=>upsertStratMeetEphemeralEvent(current,event,userId,session.id));
       });
     }
-    }).on("broadcast",{event:"cursor_leave"},({payload})=>{
+    channel.on("broadcast",{event:"cursor_leave"},({payload})=>{
       const actorId=payload&&typeof payload==="object"&&typeof (payload as Record<string,unknown>).actor_id==="string"?String((payload as Record<string,unknown>).actor_id):"";
       if(actorId&&actorId!==userId)onCursorEvent?.({user_id:actorId,display_name:"",player_number:null,color:"",x:0,y:0,expires_at:Date.now(),left:true});
     });
