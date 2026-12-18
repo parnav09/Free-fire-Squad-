@@ -2518,7 +2518,8 @@ export default function StratMeet({ teamId, userId, members, canEdit, isOwner, a
         members={members}
         autoJoin={autoJoinLiveMeeting}
         annotations={annotations}
-        onAnnotationsChange={setAnnotations}
+        onAnnotationsChange={(value) => setAnnotations(current => typeof value === "function" ? value(current) as Annotation[] : value as Annotation[])}
+        selectedObjectId={selectedId}
         onMeetingStateChange={(active, sessionId) => { handleStratMeetBoardAccessState(active, active, true, sessionId); if (active) setAutoJoinLiveMeeting(false); }}
       />
       {isArchivedPreview&&endedBoard&&<div className="strat-ended-board-banner" role="status"><div><strong>ENDED MEETING PLAN</strong><span>Read-only · export before {new Date(endedBoard.session.board_export_deadline??new Date(new Date(endedBoard.session.ended_at??new Date().toISOString()).getTime()+24*60*60*1000).toISOString()).toLocaleString()}. After this deadline, the shared plan and uploaded images are permanently cleared and cannot be restored from the server.</span></div><div className="strat-ended-board-actions"><button type="button" onClick={()=>{setExportProgress(null);setExportStudioOpen(true);}}>Export Plan</button><button type="button" onClick={()=>{setEndedBoardDismissedId(endedBoard.session.id);liveMeetingTouchedRef.current=false;setHydratedMapKey("");setEndedBoard(null);setSelectedId(null);setSelectedIds([]);setStatus("Returning to your personal map draft…");}}>Close archive</button></div></div>}
