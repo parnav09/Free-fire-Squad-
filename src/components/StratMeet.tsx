@@ -11,6 +11,7 @@ import "./StratMeet.css";
 import StratMeetV2MeetingPanel from "./StratMeetV2MeetingPanel";
 import StratMeetMobileTouchpad from "./StratMeetMobileTouchpad";
 import { startStratMeetV2, appendStratMeetV2Operation } from "../lib/strat-meet-v2/realtime";
+import { enqueueStratMeetV2Operation, isRetryableStratMeetV2Error } from "../lib/strat-meet-v2/offline-queue";
 import StratMeetColorPicker from "./StratMeetColorPicker";
 import { normalizeStratMeetPointer, type StratMeetEphemeralDraft, type StratMeetEphemeralEvent, type StratMeetSession } from "../lib/strat-meet/realtime";
 import { TACTICAL_LEGEND_DEFAULTS, copyTacticalObjects, pasteTacticalObjects, detectZoneOverlaps, duplicateTacticalObjects, eraseStrokeAlongPath, findTopmostHit, reconcileHistorySnapshot, focusCameraForRegion, interpolateFocusCamera, focusCameraOffset, insertPolygonVertex, removePolygonVertex, simplifyStrokePoints, validatePolygonGeometry, type TacticalLegendItem, type TacticalObject, type TacticalPoint } from "../lib/strat-meet/advanced-engine";
@@ -469,16 +470,18 @@ export default function StratMeet({ teamId, userId, members, canEdit, isOwner, a
     routeDraftCreatedRef.current=true;
     routeDraftWriteRef.current=routeDraftWriteRef.current.then(async()=>{
       try{
-        await appendStratMeetV2Operation(supabase,{sessionId:liveSessionId,opId:crypto.randomUUID(),clientId:routeDraftClientIdRef.current,clientSequence:++routeDraftClientSequenceRef.current,operationType,objectId,payload:{object:draft}},true);
-      }catch(error){setLiveWorkspaceError(error instanceof Error?error.message:"Route point could not be synced.");}
+        const operation={sessionId:liveSessionId,opId:crypto.randomUUID(),clientId:routeDraftClientIdRef.current,clientSequence:++routeDraftClientSequenceRef.current,operationType,objectId,payload:{object:draft}};
+        try{await appendStratMeetV2Operation(supabase,operation,true);}
+        catch(error){if(isRetryableStratMeetV2Error(error)){await enqueueStratMeetV2Operation(operation);setLiveWorkspaceError("Connection lost. Route progress is saved on this device and will sync after reconnect.");}else setLiveWorkspaceError(error instanceof Error?error.message:"Route point could not be synced.");}
     });
   },[liveSessionId,objectColor,routeDash,routeArrow,routeStyle,strokeWidth]);
   const clearRouteDraftPreview=useCallback((remove=true)=>{
     const objectId=routeDraftIdRef.current;
     if(objectId&&remove&&routeDraftCreatedRef.current&&liveMeetingActiveRef.current&&liveSessionId){
       routeDraftWriteRef.current=routeDraftWriteRef.current.then(async()=>{
-        try{await appendStratMeetV2Operation(supabase,{sessionId:liveSessionId,opId:crypto.randomUUID(),clientId:routeDraftClientIdRef.current,clientSequence:++routeDraftClientSequenceRef.current,operationType:"delete",objectId,payload:{deleted:true}},true);}
-        catch(error){setLiveWorkspaceError(error instanceof Error?error.message:"Route draft could not be cleared for teammates.");}
+        const operation={sessionId:liveSessionId,opId:crypto.randomUUID(),clientId:routeDraftClientIdRef.current,clientSequence:++routeDraftClientSequenceRef.current,operationType:"delete" as const,objectId,payload:{deleted:true}};
+        try{await appendStratMeetV2Operation(supabase,operation,true);}
+        catch(error){if(isRetryableStratMeetV2Error(error)){await enqueueStratMeetV2Operation(operation);setLiveWorkspaceError("Route removal is saved on this device and will sync after reconnect.");}else setLiveWorkspaceError(error instanceof Error?error.message:"Route draft could not be cleared for teammates.");}
       });
     }
     routeDraftIdRef.current=null;routeDraftCreatedRef.current=false;
