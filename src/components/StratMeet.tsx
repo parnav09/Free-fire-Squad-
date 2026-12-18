@@ -535,9 +535,21 @@ export default function StratMeet({ teamId, userId, members, canEdit, isOwner, a
     setLiveMeetingActive(active);setCanEditLiveBoard(editor);setLiveMapMatches(mapMatches);
     if(active){setEndedBoard(null);setEndedBoardDismissedId(null);}
   }, []);
+  const workspaceMeetingWasActiveRef = useRef(false);
   const handleV2WorkspaceMeetingStateChange = useCallback((active: boolean, sessionId: string | null) => {
     handleStratMeetBoardAccessState(active, active, true, sessionId);
-    if (active) setAutoJoinLiveMeeting(false);
+    if (active) {
+      workspaceMeetingWasActiveRef.current = true;
+      setAutoJoinLiveMeeting(false);
+      return;
+    }
+    if (workspaceMeetingWasActiveRef.current) {
+      workspaceMeetingWasActiveRef.current = false;
+      setAutoJoinLiveMeeting(false);
+      setSelectedId(null);
+      setSelectedIds([]);
+      setScreen("overview");
+    }
   }, [handleStratMeetBoardAccessState]);
   const handleV2EntryMeetingStateChange = useCallback((active: boolean, sessionId: string | null) => {
     handleStratMeetBoardAccessState(active, active, true, sessionId);
