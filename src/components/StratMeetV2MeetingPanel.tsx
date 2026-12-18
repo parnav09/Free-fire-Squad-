@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { supabase } from "../lib/supabase/client";
+import { STRAT_MEET_MAPS } from "../data/stratMeetMaps";
 import { startStratMeetV2, setStratMeetV2LiveSyncConsent, appendStratMeetV2Operation, subscribeToStratMeetV2 } from "../lib/strat-meet-v2/realtime";
 import "./StratMeetV2MeetingPanel.css";
 
@@ -37,6 +38,7 @@ export default function StratMeetV2MeetingPanel(props: Props) {
   useEffect(() => { if (autoJoin && session && !joined) void join(session); }, [autoJoin, session?.id]);
 
   const memberName = (id: string) => members.find(member => member.user_id === id)?.display_name ?? "Team member";
+  const mapName = (id: string) => STRAT_MEET_MAPS.find(item => item.id === id)?.name ?? id;
 
   const join = async (target: Session) => {
     setBusy(true); setNotice("");
@@ -191,7 +193,7 @@ export default function StratMeetV2MeetingPanel(props: Props) {
 
   if (placement === "entry") {
     const active = activeMeetings[0];
-    return active ? <div className="strat-v2-join-card"><div><span>ACTIVE TEAM MEETING</span><strong>{active.map_id}</strong><small>Started by {memberName(active.started_by)}</small></div><button disabled={busy} onClick={() => void join(active)}>Join</button></div> : null;
+    return activeMeetings.length ? <div className="strat-v2-entry-list">{activeMeetings.map(meeting => <div className="strat-v2-join-card" key={meeting.id}><div><span>ACTIVE TEAM MEETING</span><strong>{mapName(meeting.map_id)}</strong><small>Started by {memberName(meeting.started_by)}</small></div><button disabled={busy} onClick={() => void join(meeting)}>Join</button></div>)}</div> : null;
   }
 
   return <div className="strat-v2-panel">
