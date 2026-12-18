@@ -11,10 +11,10 @@ type Member = { user_id: string; display_name: string; player_number: number | n
 type Session = { id: string; team_id: string; map_id: string; status: "active" | "ended"; started_by: string; created_at: string };
 type Proposal = { id: string; session_id: string; status: "pending" | "passed" | "cancelled"; electorate_size: number; yes_votes: number };
 type SharedCursor = { user_id: string; display_name: string; player_number: number | null; color: string; x: number; y: number; expires_at: number; left?: boolean };
-type Props = { teamId: string; mapId: string; userId: string; members: Member[]; onMeetingStateChange?: (active: boolean, sessionId: string | null) => void; placement?: "entry" | "workspace"; autoJoin?: boolean; onOpenMap?: (mapId: string) => void; annotations?: unknown[]; onAnnotationsChange?: (items: unknown[] | ((current: unknown[]) => unknown[])) => void; selectedObjectId?: string | null; onCursorPublisherReady?: (publish: ((point:{x:number;y:number}|null)=>void) | null) => void; onCursorEvent?: (cursor: SharedCursor) => void; onEphemeralEventsChange?: (events: StratMeetEphemeralEvent[] | ((current:StratMeetEphemeralEvent[])=>StratMeetEphemeralEvent[])) => void; onEphemeralPublisherReady?: (publish: ((event:StratMeetEphemeralDraft)=>void) | null) => void; boardGestureActive?: boolean };
+type Props = { teamId: string; mapId: string; userId: string; members: Member[]; onMeetingStateChange?: (active: boolean, sessionId: string | null) => void; placement?: "entry" | "workspace"; autoJoin?: boolean; onOpenMap?: (mapId: string) => void; annotations?: unknown[]; onAnnotationsChange?: (items: unknown[] | ((current: unknown[]) => unknown[])) => void; selectedObjectId?: string | null; onCursorPublisherReady?: (publish: ((point:{x:number;y:number}|null)=>void) | null) => void; onCursorEvent?: (cursor: SharedCursor) => void; onEphemeralEventsChange?: (events: StratMeetEphemeralEvent[] | ((current:StratMeetEphemeralEvent[])=>StratMeetEphemeralEvent[])) => void; onEphemeralPublisherReady?: (publish: ((event:StratMeetEphemeralDraft)=>void) | null) => void; boardGestureActive?: boolean; onBoardClear?: () => void };
 
 export default function StratMeetV2MeetingPanel(props: Props) {
-  const { teamId, mapId, userId, members, onMeetingStateChange, placement = "workspace", autoJoin = false, onOpenMap, annotations = [], onAnnotationsChange, selectedObjectId = null, onCursorPublisherReady, onCursorEvent, onEphemeralEventsChange, onEphemeralPublisherReady, boardGestureActive = false } = props;
+  const { teamId, mapId, userId, members, onMeetingStateChange, placement = "workspace", autoJoin = false, onOpenMap, annotations = [], onAnnotationsChange, selectedObjectId = null, onCursorPublisherReady, onCursorEvent, onEphemeralEventsChange, onEphemeralPublisherReady, boardGestureActive = false, onBoardClear } = props;
   const [activeMeetings, setActiveMeetings] = useState<Session[]>([]);
   const [session, setSession] = useState<Session | null>(null);
   const [joined, setJoined] = useState(false);
@@ -202,6 +202,8 @@ export default function StratMeetV2MeetingPanel(props: Props) {
     const roster=supabase!.channel("strat-meet-v2-roster:"+session.id).on("postgres_changes",{event:"*",schema:"public",table:"strat_meet_participants_v2",filter:"session_id=eq."+session.id},()=>{void refreshParticipants();}).subscribe();
     const channel=supabase!.channel("strat-meet-v2-cursors:"+session.id,{config:{private:true}});
     ephemeralChannelRef.current=channel;
+    let previewTimer:number|undefined;
+    let pendingPreview:StratMeetEphemeralEvent|null=null;
     channel.on("broadcast",{event:"operation"},({payload})=>{
       if(disposed||!payload||typeof payload!=="object")return;
       const operation=payload as import("../lib/strat-meet-v2/realtime").StratMeetV2Operation;
@@ -225,7 +227,7 @@ export default function StratMeetV2MeetingPanel(props: Props) {
         const event=payload as StratMeetEphemeralEvent;
         if(event.session_id!==session.id||event.event_type!==eventName||event.actor_id===userId||!joinedParticipantsRef.current.some(row=>row.user_id===event.actor_id)||!isFreshStratMeetEphemeralEvent(event))return;
         if(event.points&&(!Array.isArray(event.points)||event.points.length>100||!event.points.every(point=>Number.isFinite(point.x)&&Number.isFinite(point.y)&&point.x>=0&&point.x<=1&&point.y>=0&&point.y<=1)))return;
-        if(event.event_type==="clear-previews")onEphemeralEventsChange?.([]);else onEphemeralEventsChange?.(current=>upsertStratMeetEphemeralEvent(current,event,userId,session.id));
+        if(event.event_type==="clear-previews"){if(previewTimer!==undefined)window.clearTimeout(previewTimer);previewTimer=undefined;pendingPreview=null;onEphemeralEventsChange?.([]);onBoardClear?.();}else onEphemeralEventsChange?.(current=>upsertStratMeetEphemeralEvent(current,event,userId,session.id));
       });
     }
     channel.on("broadcast",{event:"cursor_leave"},({payload})=>{
@@ -246,8 +248,6 @@ export default function StratMeetV2MeetingPanel(props: Props) {
       sendPoint(lastPoint);
     };
     let lastPreviewSentAt=0;
-    let previewTimer:number|undefined;
-    let pendingPreview:StratMeetEphemeralEvent|null=null;
     const sendPreviewNow=(event:StratMeetEphemeralEvent)=>{if(disposed)return;if(!channelReady){pendingPreview=event;return;}void channel.send({type:"broadcast",event:event.event_type,payload:event});};
     const publishPreview=(draft:StratMeetEphemeralDraft)=>{
       if(disposed||!navigator.onLine)return;
@@ -266,7 +266,7 @@ export default function StratMeetV2MeetingPanel(props: Props) {
     onCursorPublisherReady?.(publish);
     onEphemeralPublisherReady?.(publishPreview);
     return()=>{disposed=true;window.clearInterval(heartbeat);if(previewTimer!==undefined)window.clearTimeout(previewTimer);pendingPreview=null;if(lastPoint)void channel.send({type:"broadcast",event:"cursor_leave",payload:{actor_id:userId,left:true}});onCursorPublisherReady?.(null);onEphemeralPublisherReady?.(null);onEphemeralEventsChange?.([]);ephemeralChannelReadyRef.current=false;if(ephemeralChannelRef.current===channel)ephemeralChannelRef.current=null;void supabase!.removeChannel(channel);void supabase!.removeChannel(roster);};
-  },[session?.id,joined,consentOpen,placement,userId,members,participantColor,onCursorPublisherReady,onCursorEvent,onEphemeralEventsChange,onEphemeralPublisherReady,playJoinSound]);
+  },[session?.id,joined,consentOpen,placement,userId,members,participantColor,onCursorPublisherReady,onCursorEvent,onEphemeralEventsChange,onEphemeralPublisherReady,onBoardClear,playJoinSound]);
 
   useEffect(() => {
     if (!session || !joined || !selectedObjectId) { setEditingConflict(""); return; }
