@@ -102,12 +102,12 @@ export type StratMeetOperationAck = {
 };
 
 export type StratMeetToolAccessGrant = { user_id:string; granted_by:string; granted_at:string };
-export type StratMeetEphemeralDraft=Pick<StratMeetEphemeralEvent,"event_type"|"intent"|"x"|"y"|"region"|"object_id"|"label"|"focus_sequence_number"|"points"|"color"|"dash"|"arrowhead"|"variant">;
+export type StratMeetEphemeralDraft=Pick<StratMeetEphemeralEvent,"event_type"|"intent"|"x"|"y"|"region"|"object_id"|"label"|"focus_sequence_number"|"points"|"color"|"dash"|"arrowhead"|"variant"|"shape"|"fill"|"opacity"|"width">;
 export type StratMeetAccessEvent={session_id:string;actor_id:string;user_id:string;granted:boolean;sent_at:string};
 export type StratMeetEphemeralEvent = {
   session_id:string;event_id:string;actor_id:string;user_id:string;display_name:string;
-  player_number:number|null;event_type:"cursor"|"focus"|"preview"|"object-preview"|"route-preview";intent?:"gesture"|"settled-camera";focus_sequence_number?:number;
-  x:number;y:number;region?:{x:number;y:number;width:number;height:number};object_id?:string;label?:string;points?:{x:number;y:number}[];color?:string;dash?:"solid"|"dashed"|"dotted"|"dash-dot";arrowhead?:boolean;variant?:"straight"|"curved"|"orthogonal";sent_at:string;expires_at:string;
+  player_number:number|null;event_type:"cursor"|"focus"|"preview"|"object-preview"|"route-preview"|"shape-preview";intent?:"gesture"|"settled-camera";focus_sequence_number?:number;
+  x:number;y:number;region?:{x:number;y:number;width:number;height:number};object_id?:string;label?:string;points?:{x:number;y:number}[];color?:string;dash?:"solid"|"dashed"|"dotted"|"dash-dot";arrowhead?:boolean;variant?:"straight"|"curved"|"orthogonal";shape?:"circle"|"ellipse"|"rectangle"|"rounded-rectangle"|"triangle"|"polygon";fill?:string;opacity?:number;width?:number;sent_at:string;expires_at:string;
 };
 export type StratMeetFocusState={actor_id:string;intent:"settled-camera";region:{x:number;y:number;width:number;height:number};sent_at:string};
 
