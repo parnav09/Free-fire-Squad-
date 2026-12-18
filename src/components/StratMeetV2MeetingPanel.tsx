@@ -274,12 +274,18 @@ export default function StratMeetV2MeetingPanel(props: Props) {
       if(previewTimer===undefined)previewTimer=window.setTimeout(()=>{previewTimer=undefined;const latest=pendingPreview;pendingPreview=null;if(latest){lastPreviewSentAt=performance.now();sendPreviewNow(latest);}},remaining);
     };
     let pendingPlayerState:Omit<PlayerState,"actor_id"|"sent_at">|null=null;
-    const publishPlayerState=(state:Omit<PlayerState,"actor_id"|"sent_at">)=>{
-      if(disposed||!navigator.onLine)return;
-      if(!channelReady){pendingPlayerState=state;return;}
+    let latestPlayerState:Omit<PlayerState,"actor_id"|"sent_at">|null=null;
+    const sendPlayerState=(state:Omit<PlayerState,"actor_id"|"sent_at">)=>{
+      if(!channelReady||disposed)return;
       void channel.send({type:"broadcast",event:"player_state",payload:{session_id:session.id,actor_id:userId,...state,sent_at:new Date().toISOString()}});
     };
-    const heartbeat=window.setInterval(()=>{if(lastPoint)sendPoint(lastPoint);},1800);
+    const publishPlayerState=(state:Omit<PlayerState,"actor_id"|"sent_at">)=>{
+      if(disposed||!navigator.onLine)return;
+      latestPlayerState=state;
+      if(!channelReady){pendingPlayerState=state;return;}
+      sendPlayerState(state);
+    };
+    const heartbeat=window.setInterval(()=>{if(lastPoint)sendPoint(lastPoint);if(latestPlayerState)sendPlayerState(latestPlayerState);},1800);
     channel.subscribe(status=>{channelReady=status==="SUBSCRIBED";ephemeralChannelReadyRef.current=channelReady;if(channelReady){if(lastPoint)sendPoint(lastPoint);if(pendingPreview){const latest=pendingPreview;pendingPreview=null;sendPreviewNow(latest);}if(pendingPlayerState){const latest=pendingPlayerState;pendingPlayerState=null;publishPlayerState(latest);}}});
     onCursorPublisherReady?.(publish);
     onEphemeralPublisherReady?.(publishPreview);
