@@ -22,7 +22,8 @@ export default function StratMeetV2MeetingPanel(props: Props) {
   const annotationsRef = useRef<unknown[]>([]);
   const clientIdRef = useRef(crypto.randomUUID());
   const clientSequenceRef = useRef(0);
-  const lastSequenceRef = useRef(0);\n  const [syncState, setSyncState] = useState("synced");\n  const annotationsRef = useRef<unknown[]>([]);\n  const clientIdRef = useRef(crypto.randomUUID());\n  const clientSequenceRef = useRef(0);\n  const lastSequenceRef = useRef(0);
+  const lastSequenceRef = useRef(0);
+  const remoteUpdateRef = useRef(false);
 
   const refresh = useCallback(async () => {
     const result = await supabase.from("strat_meet_sessions_v2").select("id,team_id,map_id,status,started_by,created_at").eq("team_id", teamId).eq("status", "active").order("created_at", { ascending: false });
@@ -33,7 +34,7 @@ export default function StratMeetV2MeetingPanel(props: Props) {
   }, [teamId, mapId]);
 
   useEffect(() => { void refresh(); }, [refresh]);
-  useEffect(() => { if (autoJoin && session && !joined) void join(session); }, [autoJoin, session?.id]);\n  useEffect(() => { if (autoJoin && session && !joined) void join(session); }, [autoJoin, session?.id]);
+  useEffect(() => { if (autoJoin && session && !joined) void join(session); }, [autoJoin, session?.id]);
 
   const memberName = (id: string) => members.find(member => member.user_id === id)?.display_name ?? "Team member";
 
@@ -119,6 +120,7 @@ export default function StratMeetV2MeetingPanel(props: Props) {
         lastSequenceRef.current = operation.operation_sequence;
         if (operation.actor_id === userId) return;
         const object = operation.payload.object as Record<string, unknown> | undefined;
+        remoteUpdateRef.current = true;
         onAnnotationsChange(current => {
           const rows = Array.isArray(current) ? current.filter(item => item && typeof item === "object") as Record<string, unknown>[] : [];
           if (operation.operation_type === "delete") return rows.filter(item => item.id !== operation.object_id);
@@ -134,6 +136,7 @@ export default function StratMeetV2MeetingPanel(props: Props) {
   useEffect(() => {
     if (!session || !joined || !onAnnotationsChange) return;
     const current = Array.isArray(annotations) ? annotations.filter(item => item && typeof item === "object") as Record<string, unknown>[] : [];
+    if (remoteUpdateRef.current) { remoteUpdateRef.current = false; annotationsRef.current = current; return; }
     const previous = annotationsRef.current as Record<string, unknown>[];
     const before = new Map(previous.map(item => [String(item.id), item]));
     const after = new Map(current.map(item => [String(item.id), item]));
@@ -197,7 +200,8 @@ export default function StratMeetV2MeetingPanel(props: Props) {
       {joined ? <div className="strat-v2-actions"><button className="is-quiet" onClick={() => void leave()}>Leave</button><button className="is-end" disabled={busy} onClick={() => void requestEnd()}>End meeting</button></div>
         : <button disabled={busy || !!session} onClick={() => session ? void join(session) : void start()}>{session ? "Join meeting" : "Start meeting"}</button>}
     </div>
-    {notice && <p className="strat-v2-notice" role="status">{notice}</p>}\n    {joined && <span className="strat-v2-sync-state">{syncState === "syncing" ? "Syncing" : syncState === "failed" ? "Sync issue" : syncState === "retrying" ? "Reconnecting" : "Synced"}</span>}
+    {notice && <p className="strat-v2-notice" role="status">{notice}</p>}
+    {joined && <span className="strat-v2-sync-state">{syncState === "syncing" ? "Syncing" : syncState === "failed" ? "Sync issue" : syncState === "retrying" ? "Reconnecting" : "Synced"}</span>}
     {consentOpen && <div className="strat-v2-backdrop"><section className="strat-v2-dialog" role="dialog" aria-modal="true" aria-labelledby="strat-v2-consent-title"><span className="strat-v2-eyebrow">LIVE COLLABORATION</span><h3 id="strat-v2-consent-title">Share edits with your team?</h3><p>Every change, including each route point, will sync to the meeting as you work.</p><div className="strat-v2-dialog-actions"><button className="is-quiet" disabled={busy} onClick={() => void leave()}>Not now</button><button disabled={busy} onClick={() => void confirmSync()}>Continue</button></div></section></div>}
     {endOpen && proposal && <div className="strat-v2-backdrop"><section className="strat-v2-dialog" role="dialog" aria-modal="true" aria-labelledby="strat-v2-end-title"><span className="strat-v2-eyebrow">TEAM DECISION</span><h3 id="strat-v2-end-title">End this meeting?</h3><p>A majority of joined members must confirm. One cancellation stops the request.</p><div className="strat-v2-votes">{proposal.yes_votes} / {Math.floor(proposal.electorate_size / 2) + 1} confirmations</div><div className="strat-v2-dialog-actions"><button className="is-quiet" disabled={busy} onClick={() => void vote("cancel")}>Cancel request</button><button className="is-end" disabled={busy} onClick={() => void vote("end")}>Confirm end</button></div></section></div>}
   </div>;
