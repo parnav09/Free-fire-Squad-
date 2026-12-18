@@ -6,9 +6,10 @@ type Props = {
   onMove: (point: { x: number; y: number }) => void;
   onPlace: () => void;
   onClose: () => void;
+  cursorColor: string;
 };
 
-export default function StratMeetMobileTouchpad({ open, onMove, onPlace, onClose }: Props) {
+export default function StratMeetMobileTouchpad({ open, onMove, onPlace, onClose, cursorColor }: Props) {
   const pointer = useRef<{ id: number; x: number; y: number } | null>(null);
   const [pressed, setPressed] = useState(false);
   if (!open) return null;
@@ -34,7 +35,7 @@ export default function StratMeetMobileTouchpad({ open, onMove, onPlace, onClose
         pointer.current = null; setPressed(false);
       }} onPointerCancel={() => { pointer.current = null; setPressed(false); }}>
         <span className="strat-touchpad-grid" aria-hidden="true"/>
-        <span className={"strat-touchpad-cursor" + (pressed ? " is-moving" : "")} aria-hidden="true"/>
+        <span className={"strat-touchpad-cursor" + (pressed ? " is-moving" : "")} style={{"--touchpad-cursor-color":cursorColor} as React.CSSProperties} aria-hidden="true"/>
         <small>DRAG TO MOVE</small>
       </div>
       <button type="button" className="strat-touchpad-place" onClick={onPlace}><span>＋</span> Place / Select</button>
