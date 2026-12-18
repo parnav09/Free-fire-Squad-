@@ -328,9 +328,9 @@ export default function StratMeet({ teamId, userId, members, canEdit, isOwner, a
   const [markerType, setMarkerType] = useState("checkpoint");
   const [selectedCharacterId,setSelectedCharacterId]=useState(STRAT_MEET_CHARACTER_PORTRAITS[0]?.id??"");
   const [selectedSegmentIndex,setSelectedSegmentIndex]=useState(0);
-  const [routeStyle, setRouteStyle] = useState("straight");
+  const [routeStyle, setRouteStyle] = useState<"straight" | "curved" | "orthogonal">("straight");
   const [routePattern,setRoutePattern]=useState<"single"|"branch"|"parallel"|"retreat">("single");
-  const [routeDash, setRouteDash] = useState("solid");
+  const [routeDash, setRouteDash] = useState<"solid" | "dashed" | "dotted" | "dash-dot">("solid");
   const [routeArrow, setRouteArrow] = useState(true);
   const [strokeWidth, setStrokeWidth] = useState(3);
   const [fillColor, setFillColor] = useState("#72d8ee");
@@ -435,7 +435,7 @@ export default function StratMeet({ teamId, userId, members, canEdit, isOwner, a
   const [mapImageRetryKey,setMapImageRetryKey]=useState(0);
   const [annotationLabelVisibleId, setAnnotationLabelVisibleId] = useState<string | null>(null);
   const [liveMeetingActive, setLiveMeetingActive] = useState(false);
-  const [liveWorkspaceError,setLiveWorkspaceError]=useState<string|null>(null);
+  const [liveWorkspaceError]=useState<string|null>(null);
   const [liveSessionId,setLiveSessionId]=useState<string|null>(null);
   const liveMeetingTouchedRef = useRef(false);
   const liveMeetingActiveRef = useRef(liveMeetingActive);
@@ -1442,8 +1442,9 @@ export default function StratMeet({ teamId, userId, members, canEdit, isOwner, a
       if(shapeDraft.length>=100){setStatus("Polygon limit reached · use at most 100 vertices.");return;}const last=shapeDraft.at(-1),first=shapeDraft[0];if(last&&Math.hypot(last.x-x,last.y-y)<.003){setStatus("Move farther from the previous vertex.");return;}if(shapeDraft.length>=3&&first&&Math.hypot(first.x-x,first.y-y)<.003){setStatus("Polygon closes automatically · use Finish instead of repeating the first point.");return;}const updated=[...shapeDraft,{x,y}];setShapeDraft(updated);publishShapeDraftPreview(updated,"polygon");setStatus(String(updated.length)+" polygon vertices · add at least 3, then finish.");
       return;
     } else if (tool === "shape" || tool === "zone") {
+      const shape=tool==="zone"?zoneBoundary:shapeType;
       if(shapeDraft.length===0){setShapeDraft([{x,y}]);publishShapeDraftPreview([{x,y}],shape);setStatus("Start point set · tap the opposite corner to size this object.");return;}
-      const first=shapeDraft[0],shape=tool==="zone"?zoneBoundary:shapeType;
+      const first=shapeDraft[0];
       const dx=x-first.x,dy=y-first.y,side=Math.min(Math.abs(dx),Math.abs(dy),dx>=0?1-first.x:first.x,dy>=0?1-first.y:first.y);
       const end=shape==="circle"?{x:clamp(first.x+Math.sign(dx||1)*side,0,1),y:clamp(first.y+Math.sign(dy||1)*side,0,1)}:{x,y};
       const item:Annotation={id:makeId(),kind:tool,x:first.x,y:first.y,points:[first,end],shape,variant:tool==="zone"?zoneType:undefined,label:tool==="zone"?zoneType.toUpperCase():shape,color:objectColor,fill:fillColor,opacity:.2,width:strokeWidth,layer:tool==="zone"?"Zones":"Shapes"};
