@@ -2912,7 +2912,7 @@ export default function StratMeet({ teamId, userId, members, canEdit, isOwner, a
                       drawPointsRef.current.push(point);
                       setDrawPreview([...drawPointsRef.current]);
                       const now=performance.now();
-                      if(liveMeetingActiveRef.current&&drawPreviewIdRef.current&&now-drawPreviewLastSentAtRef.current>=45){
+                      if(liveMeetingActiveRef.current&&drawPreviewIdRef.current&&now-drawPreviewLastSentAtRef.current>=20){
                         const points=simplifyStrokePoints(drawPointsRef.current,.001,120).map(({x,y})=>({x,y})),tail=points.at(-1)??drawPointsRef.current[0]??{x:0,y:0};
                         ephemeralPublisherRef.current({event_type:"preview",object_id:drawPreviewIdRef.current,label:"Pen stroke",x:tail.x,y:tail.y,points,color:objectColor,variant:"straight",intent:"gesture"});
                         drawPreviewLastSentAtRef.current=now;
