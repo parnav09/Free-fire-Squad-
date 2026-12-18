@@ -464,7 +464,6 @@ export default function StratMeet({ teamId, userId, members, canEdit, isOwner, a
     if(!liveMeetingActiveRef.current||!liveSessionId||points.length===0)return;
     const objectId=routeDraftIdRef.current??makeId();
     routeDraftIdRef.current=objectId;
-    const last=points.at(-1)!;
     const draft={id:objectId,kind:"route",x:points[0].x,y:points[0].y,label:"Route draft",points,color:objectColor,width:strokeWidth,variant:routeStyle,dash:routeDash,arrowhead:routeArrow,layer:"Routes",ephemeral:true};
     const operationType=routeDraftCreatedRef.current?"update":"create";
     routeDraftCreatedRef.current=true;
