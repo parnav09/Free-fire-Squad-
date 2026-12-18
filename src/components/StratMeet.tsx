@@ -559,7 +559,7 @@ export default function StratMeet({ teamId, userId, members, canEdit, isOwner, a
   useEffect(()=>{
     // A coarse primary pointer identifies a touch-first device; maxTouchPoints alone
     // would incorrectly show the mobile tutorial on touchscreen laptops/desktops.
-    const coarsePointer=window.matchMedia("(pointer: coarse)").matches;
+    const coarsePointer=window.matchMedia("(pointer: coarse) and (max-width: 760px)").matches;
     const key=getStratMeetFocusCoachStorageKey(userId);
     let storedValue:string|null=null;
     try{storedValue=window.localStorage.getItem(key);}catch{}
