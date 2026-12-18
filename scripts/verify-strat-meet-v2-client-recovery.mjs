@@ -35,9 +35,11 @@ test("Strat Meet v2 paginates operation history and recovers sequence gaps", asy
 test("mobile touchpad is manual, sits below the map, and swaps with tool settings", async () => {
   const workspace = await read("../src/components/StratMeet.tsx");
   const touchpad = await read("../src/components/StratMeetMobileTouchpad.tsx");
-  const mapViewportEnd = workspace.indexOf("</div>\\n          <StratMeetMobileTouchpad");
-  assert.ok(mapViewportEnd > 0, "touchpad must be rendered after the map viewport, not over the map");
-  assert.doesNotMatch(workspace, /onPointerDownCapture=\\{\\(event\\)=>\\{[\\s\\S]{0,900}setMobileTouchpadOpen\\(true\\)/);
+  const mapViewport = workspace.indexOf('className="strat-map-viewport"');
+  const touchpadIndex = workspace.indexOf("<StratMeetMobileTouchpad");
+  const settingsIndex = workspace.indexOf('className="strat-properties"');
+  assert.ok(mapViewport >= 0 && mapViewport < touchpadIndex && touchpadIndex < settingsIndex, "touchpad must follow the map and precede the settings panel");
+  assert.doesNotMatch(workspace, /pointerType==="touch"[\\s\\S]{0,600}setMobileTouchpadOpen\\(true\\)/);
   assert.match(workspace, /className="strat-touchpad-toggle"/);
   assert.match(workspace, /setMobileSettingsOpen\\(true\\)/);
   assert.match(workspace, /useEffect\\(\\(\\)=>\\{if\\(mobileTouchpadOpen\\)/);
