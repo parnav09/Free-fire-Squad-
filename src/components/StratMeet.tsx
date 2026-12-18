@@ -460,14 +460,14 @@ export default function StratMeet({ teamId, userId, members, canEdit, isOwner, a
   useEffect(()=>{const timer=window.setInterval(()=>setEphemeralEvents(current=>current.filter(event=>Date.parse(event.expires_at)>Date.now())),250);return()=>window.clearInterval(timer);},[]);
   useEffect(()=>{const timer=window.setInterval(()=>setSharedCursors(current=>current.filter(cursor=>cursor.expires_at>Date.now())),250);return()=>window.clearInterval(timer);},[]);
   const ephemeralPublisherRef=useRef<(event:StratMeetEphemeralDraft)=>void>(()=>{});
-  const cursorPublisherRef=useRef<((point:{x:number;y:number})=>void)|null>(null);
+  const cursorPublisherRef=useRef<((point:{x:number;y:number}|null)=>void)|null>(null);
   const sharedFocusPublisherRef=useRef<((region:NormalizedFocusRegion)=>void)|null>(null);
   const assetUploaderRef=useRef<((file:File,signal?:AbortSignal)=>Promise<{asset_path:string;signed_url:string;cleanup?:()=>Promise<void>}>)|null>(null);
   const imageUploadControllerRef=useRef<AbortController|null>(null);
   const imageUploadRetryRef=useRef<{source:string;label:string;x:number;y:number}|null>(null);
   const registerAssetUploader=useCallback((upload:((file:File,signal?:AbortSignal)=>Promise<{asset_path:string;signed_url:string;cleanup?:()=>Promise<void>}>)|null)=>{assetUploaderRef.current=upload;},[]);
   const registerEphemeralPublisher=useCallback((publish:(event:StratMeetEphemeralDraft)=>void)=>{ephemeralPublisherRef.current=publish;},[]);
-  const registerCursorPublisher=useCallback((publish:((point:{x:number;y:number})=>void)|null)=>{cursorPublisherRef.current=publish;},[]);
+  const registerCursorPublisher=useCallback((publish:((point:{x:number;y:number}|null)=>void)|null)=>{cursorPublisherRef.current=publish;},[]);
   const receiveSharedCursor=useCallback((cursor:{user_id:string;display_name:string;player_number:number|null;color:string;x:number;y:number;expires_at:number;left?:boolean})=>{setSharedCursors(current=>cursor.left?current.filter(item=>item.user_id!==cursor.user_id):[...current.filter(item=>item.user_id!==cursor.user_id),cursor].slice(-16));},[]);
   const publishRouteDraftPreview=useCallback((points:{x:number;y:number}[])=>{
     if(!liveMeetingActiveRef.current||!liveSessionId||points.length===0)return;
