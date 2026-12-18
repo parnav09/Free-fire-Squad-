@@ -9,7 +9,7 @@ import { STRAT_MEET_CHARACTER_PORTRAITS, STRAT_MEET_GARENA_CONCEPT_REFERENCE_MAR
 import { supabase } from "../lib/supabase/client";
 import "./StratMeet.css";
 import StratMeetV2MeetingPanel from "./StratMeetV2MeetingPanel";
-import { startStratMeetV2 } from "../lib/strat-meet-v2/realtime";
+import { startStratMeetV2, appendStratMeetV2Operation } from "../lib/strat-meet-v2/realtime";
 import StratMeetColorPicker from "./StratMeetColorPicker";
 import { normalizeStratMeetPointer, type StratMeetEphemeralDraft, type StratMeetEphemeralEvent, type StratMeetSession } from "../lib/strat-meet/realtime";
 import { TACTICAL_LEGEND_DEFAULTS, copyTacticalObjects, pasteTacticalObjects, detectZoneOverlaps, duplicateTacticalObjects, eraseStrokeAlongPath, findTopmostHit, reconcileHistorySnapshot, focusCameraForRegion, interpolateFocusCamera, focusCameraOffset, insertPolygonVertex, removePolygonVertex, simplifyStrokePoints, validatePolygonGeometry, type TacticalLegendItem, type TacticalObject, type TacticalPoint } from "../lib/strat-meet/advanced-engine";
@@ -295,6 +295,10 @@ export default function StratMeet({ teamId, userId, members, canEdit, isOwner, a
   const [textVariant, setTextVariant] = useState("plain");
   const [routeDraft, setRouteDraft] = useState<{x:number;y:number}[]>([]);
   const routeDraftIdRef=useRef<string|null>(null);
+  const routeDraftCreatedRef=useRef(false);
+  const routeDraftClientIdRef=useRef(makeId());
+  const routeDraftClientSequenceRef=useRef(0);
+  const routeDraftWriteRef=useRef<Promise<void>>(Promise.resolve());
   const [drawPreview,setDrawPreview]=useState<{x:number;y:number;pressure?:number}[]>([]);
   const drawPreviewIdRef=useRef<string|null>(null);
   const drawPreviewLastSentAtRef=useRef(0);
@@ -453,17 +457,29 @@ export default function StratMeet({ teamId, userId, members, canEdit, isOwner, a
   const registerAssetUploader=useCallback((upload:((file:File,signal?:AbortSignal)=>Promise<{asset_path:string;signed_url:string;cleanup?:()=>Promise<void>}>)|null)=>{assetUploaderRef.current=upload;},[]);
   const registerEphemeralPublisher=useCallback((publish:(event:StratMeetEphemeralDraft)=>void)=>{ephemeralPublisherRef.current=publish;},[]);
   const publishRouteDraftPreview=useCallback((points:{x:number;y:number}[])=>{
-    if(!liveMeetingActiveRef.current)return;
+    if(!liveMeetingActiveRef.current||!liveSessionId||points.length===0)return;
     const objectId=routeDraftIdRef.current??makeId();
     routeDraftIdRef.current=objectId;
-    const last=points.at(-1)??{x:0,y:0};
-    ephemeralPublisherRef.current({event_type:"route-preview",object_id:objectId,label:"Route draft",x:last.x,y:last.y,points,color:objectColor,dash:routeDash as "solid"|"dashed"|"dotted"|"dash-dot",arrowhead:routeArrow,variant:routeStyle as "straight"|"curved"|"orthogonal"});
-  },[objectColor,routeDash,routeArrow,routeStyle]);
-  const clearRouteDraftPreview=useCallback(()=>{
+    const last=points.at(-1)!;
+    const draft={id:objectId,kind:"route",x:points[0].x,y:points[0].y,label:"Route draft",points,color:objectColor,width:strokeWidth,variant:routeStyle,dash:routeDash,arrowhead:routeArrow,layer:"Routes",ephemeral:true};
+    const operationType=routeDraftCreatedRef.current?"update":"create";
+    routeDraftCreatedRef.current=true;
+    routeDraftWriteRef.current=routeDraftWriteRef.current.then(async()=>{
+      try{
+        await appendStratMeetV2Operation(supabase,{sessionId:liveSessionId,opId:crypto.randomUUID(),clientId:routeDraftClientIdRef.current,clientSequence:++routeDraftClientSequenceRef.current,operationType,objectId,payload:{object:draft}},true);
+      }catch(error){setLiveWorkspaceError(error instanceof Error?error.message:"Route point could not be synced.");}
+    });
+  },[liveSessionId,objectColor,routeDash,routeArrow,routeStyle,strokeWidth]);
+  const clearRouteDraftPreview=useCallback((remove=true)=>{
     const objectId=routeDraftIdRef.current;
-    if(objectId&&liveMeetingActiveRef.current)ephemeralPublisherRef.current({event_type:"route-preview",object_id:objectId,label:"Route draft",x:0,y:0,points:[],color:objectColor,dash:routeDash as "solid"|"dashed"|"dotted"|"dash-dot",arrowhead:routeArrow,variant:routeStyle as "straight"|"curved"|"orthogonal"});
-    routeDraftIdRef.current=null;
-  },[objectColor,routeDash,routeArrow,routeStyle]);
+    if(objectId&&remove&&routeDraftCreatedRef.current&&liveMeetingActiveRef.current&&liveSessionId){
+      routeDraftWriteRef.current=routeDraftWriteRef.current.then(async()=>{
+        try{await appendStratMeetV2Operation(supabase,{sessionId:liveSessionId,opId:crypto.randomUUID(),clientId:routeDraftClientIdRef.current,clientSequence:++routeDraftClientSequenceRef.current,operationType:"delete",objectId,payload:{deleted:true}},true);}
+        catch(error){setLiveWorkspaceError(error instanceof Error?error.message:"Route draft could not be cleared for teammates.");}
+      });
+    }
+    routeDraftIdRef.current=null;routeDraftCreatedRef.current=false;
+  },[liveSessionId]);
   useEffect(()=>{
     if(tool!=="route"&&tool!=="arrow"&&routeDraftIdRef.current){clearRouteDraftPreview();setRouteDraft([]);}
   },[tool,clearRouteDraftPreview]);
@@ -1422,7 +1438,9 @@ export default function StratMeet({ teamId, userId, members, canEdit, isOwner, a
       const points=routePattern==="retreat"?[...routeDraft].reverse():routeDraft;
       routes=[{id:makeId(),kind:"route",x:points[0].x,y:points[0].y,points,label:tool==="arrow"?"Direction":routePattern==="retreat"?"Retreat":"Rotation",color:objectColor,width:strokeWidth,variant:routeStyle,dash:routeDash,arrowhead:tool==="arrow"?true:routeArrow,layer:"Routes"}];
     }
-    clearRouteDraftPreview();
+    const draftRouteId=routeDraftIdRef.current;
+    if(routePattern==="single"||routePattern==="retreat") routes=routes.map(route=>({...route,id:draftRouteId??route.id}));
+    clearRouteDraftPreview(routePattern!=="single"&&routePattern!=="retreat");
     commitAnnotations(items=>[...items,...routes]);
     setSelectedId(routes.at(-1)?.id??null);setSelectedIds(routes.map(route=>route.id));
     setRouteDraft([]);setTool("select");setStatus(tool==="arrow"?"Arrow path added.":routePattern==="branch"?"Branching routes added.":routePattern==="parallel"?"Parallel lanes added.":routePattern==="retreat"?"Return / retreat route added.":"Route added.");
