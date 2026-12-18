@@ -2571,9 +2571,14 @@ export default function StratMeet({ teamId, userId, members, canEdit, isOwner, a
               ref={stageRef}
               style={{ transform: `translate(${offset.x}px, ${offset.y}px) scale(${zoom})` }}
               onPointerDownCapture={(event)=>{
-                if(event.pointerType==="touch"&&window.matchMedia("(pointer: coarse)").matches&&canEditCanvas&&tool!=="select"&&tool!=="pan"&&!mobileTouchpadOpen){
+                if(event.pointerType==="touch"&&window.matchMedia("(pointer: coarse) and (max-width: 760px)").matches&&canEditCanvas&&tool!=="select"&&tool!=="pan"){
                   const bounds=stageRef.current?.getBoundingClientRect();
-                  if(bounds&&bounds.width>0&&bounds.height>0){event.preventDefault();event.stopPropagation();setMobileTouchpadCursor({x:clamp((event.clientX-bounds.left)/bounds.width,0,1),y:clamp((event.clientY-bounds.top)/bounds.height,0,1)});setMobileSettingsOpen(false);setMobileTouchpadOpen(true);return;}
+                  if(bounds&&bounds.width>0&&bounds.height>0){
+                    event.preventDefault();event.stopPropagation();
+                    setMobileTouchpadCursor({x:clamp((event.clientX-bounds.left)/bounds.width,0,1),y:clamp((event.clientY-bounds.top)/bounds.height,0,1)});
+                    if(!mobileTouchpadOpen){setMobileSettingsOpen(false);setMobileTouchpadOpen(true);}
+                    return;
+                  }
                 }
                 const pending=focusPressStartRef.current;
                 if(event.pointerType==="touch"&&pending&&pending.pointerId!==event.pointerId){cancelFocusPress();touchTapRef.current=null;}
