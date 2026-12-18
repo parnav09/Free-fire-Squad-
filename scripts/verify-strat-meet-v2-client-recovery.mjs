@@ -169,6 +169,7 @@ test("redundant Share View toolbar control is removed while Follow and live boar
   assert.doesNotMatch(workspace, />[×↑↓−+]<\/button>/);
   assert.match(css, /min-height:44px/);
   assert.doesNotMatch(panel, /className="strat-v2-sync-state"/);
+  assert.doesNotMatch(css, /strat-v2-sync-state/);
   assert.match(panel, /strat-v2-live/);
   assert.match(panel, /appendStratMeetV2Operation/);
   assert.match(panel, /event:\"operation\"/);
