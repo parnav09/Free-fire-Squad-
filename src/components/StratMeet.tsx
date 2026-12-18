@@ -2331,10 +2331,12 @@ export default function StratMeet({ teamId, userId, members, canEdit, isOwner, a
     try{
       if(imageUploadControllerRef.current||imageUploadRetryRef.current)cancelImageUpload();
       if(liveMeetingActive){
-        if(pendingExport)try{await clearSharedBoardRef.current?.({type:"cancel-export",exportId:pendingExport.id});}catch{}
-        await clearSharedBoardRef.current!({type:"clear-without-export"});
-        annotationsRef.current=[];setAnnotations([]);
-        setStatus("Shared board cleared for everyone. The original map is untouched; old offline edits cannot replay.");
+        // Temporary cursors, pen strokes, routes and shape drafts are Realtime-only;
+        // clear their visible state for every connected participant before deleting committed objects.
+        ephemeralPublisherRef.current({event_type:"clear-previews",x:0,y:0});
+        setEphemeralEvents([]);
+        commitAnnotations(()=>[]);
+        setStatus("Shared board cleared for everyone. The original map is untouched; temporary previews and committed map objects were cleared.");
       }else{
         // Preserve internal legend/layer metadata only. Every visible item, including locked
         // and hidden-layer objects, is removed so Clear always means a truly blank map.
@@ -2343,7 +2345,7 @@ export default function StratMeet({ teamId, userId, members, canEdit, isOwner, a
       }
       undoStackRef.current=[];redoStackRef.current=[];
       setSelectedId(null);setSelectedIds([]);
-      clearRouteDraftPreview();setRouteDraft([]);setShapeDraft([]);
+      clearRouteDraftPreview();clearShapeDraftPreview();setRouteDraft([]);setShapeDraft([]);
       setSelectionBox(null);setSelectionLasso([]);setContextMenu(null);
       setImageDraft(null);setImageDraftName("");setTool("select");setMoreToolsOpen(false);
       setZoom(1);setOffset({x:0,y:0});cameraStateRef.current={zoom:1,offset:{x:0,y:0}};
