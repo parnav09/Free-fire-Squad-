@@ -292,6 +292,7 @@ export default function StratMeet({ teamId, userId, members, canEdit, isOwner, a
   const [tool, setTool] = useState<Tool>("select");
   const [mobileTouchpadOpen,setMobileTouchpadOpen]=useState(false);
   const [mobileTouchpadCursor,setMobileTouchpadCursor]=useState<{x:number;y:number}|null>(null);
+  const [sharedCursors,setSharedCursors]=useState<Array<{user_id:string;display_name:string;player_number:number|null;color:string;x:number;y:number;expires_at:number}>>([]);
   const [mobileSettingsOpen,setMobileSettingsOpen]=useState(true);
   const [moreToolsOpen, setMoreToolsOpen] = useState(false);
   const [pinType, setPinType] = useState<"PLAN" | "HOLD" | "DANGER">("PLAN");
@@ -457,13 +458,17 @@ export default function StratMeet({ teamId, userId, members, canEdit, isOwner, a
   },[]);
   const [ephemeralEvents,setEphemeralEvents]=useState<StratMeetEphemeralEvent[]>([]);
   useEffect(()=>{const timer=window.setInterval(()=>setEphemeralEvents(current=>current.filter(event=>Date.parse(event.expires_at)>Date.now())),250);return()=>window.clearInterval(timer);},[]);
+  useEffect(()=>{const timer=window.setInterval(()=>setSharedCursors(current=>current.filter(cursor=>cursor.expires_at>Date.now())),250);return()=>window.clearInterval(timer);},[]);
   const ephemeralPublisherRef=useRef<(event:StratMeetEphemeralDraft)=>void>(()=>{});
+  const cursorPublisherRef=useRef<((point:{x:number;y:number})=>void)|null>(null);
   const sharedFocusPublisherRef=useRef<((region:NormalizedFocusRegion)=>void)|null>(null);
   const assetUploaderRef=useRef<((file:File,signal?:AbortSignal)=>Promise<{asset_path:string;signed_url:string;cleanup?:()=>Promise<void>}>)|null>(null);
   const imageUploadControllerRef=useRef<AbortController|null>(null);
   const imageUploadRetryRef=useRef<{source:string;label:string;x:number;y:number}|null>(null);
   const registerAssetUploader=useCallback((upload:((file:File,signal?:AbortSignal)=>Promise<{asset_path:string;signed_url:string;cleanup?:()=>Promise<void>}>)|null)=>{assetUploaderRef.current=upload;},[]);
   const registerEphemeralPublisher=useCallback((publish:(event:StratMeetEphemeralDraft)=>void)=>{ephemeralPublisherRef.current=publish;},[]);
+  const registerCursorPublisher=useCallback((publish:((point:{x:number;y:number})=>void)|null)=>{cursorPublisherRef.current=publish;},[]);
+  const receiveSharedCursor=useCallback((cursor:{user_id:string;display_name:string;player_number:number|null;color:string;x:number;y:number;expires_at:number})=>{setSharedCursors(current=>[...current.filter(item=>item.user_id!==cursor.user_id),cursor].slice(-16));},[]);
   const publishRouteDraftPreview=useCallback((points:{x:number;y:number}[])=>{
     if(!liveMeetingActiveRef.current||!liveSessionId||points.length===0)return;
     const objectId=routeDraftIdRef.current??makeId();
@@ -2450,6 +2455,8 @@ export default function StratMeet({ teamId, userId, members, canEdit, isOwner, a
           userId={userId}
           members={members}
           placement="entry"
+          onCursorPublisherReady={registerCursorPublisher}
+          onCursorEvent={receiveSharedCursor}
           onOpenMap={(mapId) => {
             const target = STRAT_MEET_MAPS.find(item => item.id === mapId);
             if (target) { setMap(target); setScreen("workstation"); }
@@ -2537,6 +2544,8 @@ export default function StratMeet({ teamId, userId, members, canEdit, isOwner, a
         annotations={annotations}
         onAnnotationsChange={handleV2AnnotationsChange}
         selectedObjectId={selectedId}
+        onCursorPublisherReady={registerCursorPublisher}
+        onCursorEvent={receiveSharedCursor}
         onMeetingStateChange={handleV2WorkspaceMeetingStateChange}
       />
       {isArchivedPreview&&endedBoard&&<div className="strat-ended-board-banner" role="status"><div><strong>ENDED MEETING PLAN</strong><span>Read-only · export before {new Date(endedBoard.session.board_export_deadline??new Date(new Date(endedBoard.session.ended_at??new Date().toISOString()).getTime()+24*60*60*1000).toISOString()).toLocaleString()}. After this deadline, the shared plan and uploaded images are permanently cleared and cannot be restored from the server.</span></div><div className="strat-ended-board-actions"><button type="button" onClick={()=>{setExportProgress(null);setExportStudioOpen(true);}}>Export Plan</button><button type="button" onClick={()=>{setEndedBoardDismissedId(endedBoard.session.id);liveMeetingTouchedRef.current=false;setHydratedMapKey("");setEndedBoard(null);setSelectedId(null);setSelectedIds([]);setStatus("Returning to your personal map draft…");}}>Close archive</button></div></div>}
@@ -2746,7 +2755,7 @@ export default function StratMeet({ teamId, userId, members, canEdit, isOwner, a
                 // moving crosshair trail.
                 if(shouldPublishStratMeetCursor({pointerType:event.pointerType,meetingActive:liveMeetingActive,canEdit:canEditCanvas,cameraPanActive:!!(panRef.current?.pointerId===event.pointerId)})){
                   const bounds=stageRef.current?.getBoundingClientRect();
-                  if(bounds){const point=normalizeStratMeetPointer(event.clientX,event.clientY,bounds);if(point)ephemeralPublisherRef.current({event_type:"cursor",x:point.x,y:point.y});}
+                  if(bounds){const point=normalizeStratMeetPointer(event.clientX,event.clientY,bounds);if(point)cursorPublisherRef.current?.(point);}
                 }
                 if(pointersRef.current.has(event.pointerId)){
                   const tracked=pointersRef.current.get(event.pointerId)!;
@@ -3103,8 +3112,9 @@ export default function StratMeet({ teamId, userId, members, canEdit, isOwner, a
                 </svg>}
               </div>}
               {mobileTouchpadOpen&&mobileTouchpadCursor&&<div className="strat-mobile-virtual-cursor" style={{left:(mobileTouchpadCursor.x*100)+"%",top:(mobileTouchpadCursor.y*100)+"%"}} aria-hidden="true"/>}
+              {sharedCursors.map(cursor=><div key={cursor.user_id} className="strat-shared-cursor" style={{left:(cursor.x*100)+"%",top:(cursor.y*100)+"%",color:cursor.color,"--cursor-color":cursor.color} as React.CSSProperties} aria-label={cursor.display_name+" cursor"}><svg viewBox="0 0 24 28" aria-hidden="true"><path d="M3 2.5 20.5 16l-7.1 1.2-3.2 6.2L3 2.5Z" fill="currentColor" stroke="#07111d" strokeWidth="1.6" strokeLinejoin="round"/></svg><span>{cursor.display_name}</span></div>)}
             </div>
-            <StratMeetMobileTouchpad open={mobileTouchpadOpen} onMove={delta=>setMobileTouchpadCursor(current=>current?{x:clamp(current.x+delta.x,0,1),y:clamp(current.y+delta.y,0,1)}:current)} onClose={()=>{setMobileTouchpadOpen(false);setMobileSettingsOpen(true);}} onPlace={()=>{const stage=stageRef.current;if(!stage||!mobileTouchpadCursor)return;const bounds=stage.getBoundingClientRect(),clientX=bounds.left+mobileTouchpadCursor.x*bounds.width,clientY=bounds.top+mobileTouchpadCursor.y*bounds.height;const common={bubbles:true,cancelable:true,clientX,clientY,button:0,buttons:1,pointerId:991,pointerType:"mouse",isPrimary:true};stage.dispatchEvent(new PointerEvent("pointerdown",common));stage.dispatchEvent(new PointerEvent("pointerup",{...common,buttons:0}));}}/>
+            <StratMeetMobileTouchpad open={mobileTouchpadOpen} onMove={delta=>setMobileTouchpadCursor(current=>{if(!current)return current;const next={x:clamp(current.x+delta.x,0,1),y:clamp(current.y+delta.y,0,1)};cursorPublisherRef.current?.(next);return next;})} onClose={()=>{setMobileTouchpadOpen(false);setMobileSettingsOpen(true);}} onPlace={()=>{const stage=stageRef.current;if(!stage||!mobileTouchpadCursor)return;const bounds=stage.getBoundingClientRect(),clientX=bounds.left+mobileTouchpadCursor.x*bounds.width,clientY=bounds.top+mobileTouchpadCursor.y*bounds.height;const common={bubbles:true,cancelable:true,clientX,clientY,button:0,buttons:1,pointerId:991,pointerType:"mouse",isPrimary:true};stage.dispatchEvent(new PointerEvent("pointerdown",common));stage.dispatchEvent(new PointerEvent("pointerup",{...common,buttons:0}));}}/>
             {contextMenu&&<div className="strat-board-context-menu" role="menu" aria-label="Map context actions" style={{left:contextMenu.left,top:contextMenu.top}} onPointerDown={event=>event.stopPropagation()} onContextMenu={event=>event.preventDefault()}>
               {contextMenuObject?<>
                 <button type="button" role="menuitem" disabled={!!contextMenuObject.locked} onClick={()=>{clipboardRef.current=copyTacticalObjects(annotations,[contextMenuObject.id]) as Annotation[];setStatus("Object copied to the Strat Meet clipboard.");setContextMenu(null);}}>Copy</button>
