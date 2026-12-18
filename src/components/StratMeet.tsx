@@ -8,7 +8,7 @@ import { getStratMeetMapAssetKey, getStratMeetMapMaxZoom, getStratMeetMapSourceL
 import { STRAT_MEET_CHARACTER_PORTRAITS, STRAT_MEET_GARENA_CONCEPT_REFERENCE_MARKERS, STRAT_MEET_OBJECT_MARKERS, STRAT_MEET_TRUSTED_ASSET_SOURCES } from "../data/stratMeetAssetLibrary";
 import { supabase } from "../lib/supabase/client";
 import "./StratMeet.css";
-import StratMeetLiveControls from "./StratMeetLiveControls";
+import StratMeetV2MeetingPanel from "./StratMeetV2MeetingPanel";
 import StratMeetColorPicker from "./StratMeetColorPicker";
 import { normalizeStratMeetPointer, type StratMeetEphemeralDraft, type StratMeetEphemeralEvent, type StratMeetSession } from "../lib/strat-meet/realtime";
 import { TACTICAL_LEGEND_DEFAULTS, copyTacticalObjects, pasteTacticalObjects, detectZoneOverlaps, duplicateTacticalObjects, eraseStrokeAlongPath, findTopmostHit, reconcileHistorySnapshot, focusCameraForRegion, interpolateFocusCamera, focusCameraOffset, insertPolygonVertex, removePolygonVertex, simplifyStrokePoints, validatePolygonGeometry, type TacticalLegendItem, type TacticalObject, type TacticalPoint } from "../lib/strat-meet/advanced-engine";
@@ -20,8 +20,7 @@ import { createStratMeetExportJob, getStratMeetExportDownloadUrl, getStratMeetEx
 import { createStratMeetExportSnapshotAdapters, type StratMeetExportLayerSnapshotRecord } from "../lib/strat-meet/export";
 import { buildStratMeetExportManifest, composeStratMeetSmartPng, createStratMeetCanvasRecorder, createStratMeetDetailPageFromCommands, createStratMeetOverviewPage, resolveStratMeetExportLabelPositions, validateStratMeetPngArchive, createStratMeetPdfBlob, createStratMeetPngPagesZip, cropStratMeetCanvasToViewport, createStratMeetBuiltinExportLayerAdapters, detectStratMeetExportRegions, getStratMeetExportViewport, inspectStratMeetExportLayers, validateStratMeetExportSnapshot, validateStratMeetRenderedPage, splitStratMeetExportRegion, combineStratMeetExportRegions, canCombineStratMeetExportRegions, createStratMeetExportDetailViews, attachCrossRegionTacticalContext, type TacticalExportRegion } from "../lib/strat-meet/export";
 
-// Build-phase read-only shell: keep hook order but suppress all effects and background work.
-const useEffect = (_effect: Parameters<typeof useReactEffect>[0], deps?: Parameters<typeof useReactEffect>[1]) => useReactEffect(() => undefined, deps);
+const useEffect = useReactEffect;
 type Tool = "select" | "pan" | "pin" | "player" | "text" | "route" | "draw" | "highlighter" | "brush" | "arrow" | "shape" | "zone" | "marker" | "image" | "eraser";
 type AnnotationKind = "pin" | "player" | "text" | "route" | "draw" | "shape" | "zone" | "marker" | "image";
 type Annotation = {
@@ -2441,7 +2440,7 @@ export default function StratMeet({ teamId, userId, members, canEdit, isOwner, a
 
   return (
     <>
-    <section className={`strat-meet strat-workstation strat-meet-read-only-shell${liveMeetingActive && !canEditLiveBoard ? " is-live-viewer" : ""}`} inert aria-readonly="true">
+    <section className={`strat-meet strat-workstation${liveMeetingActive && !canEditLiveBoard ? " is-live-viewer" : ""}`}>
       <header className="strat-workstation-header">
         <div className="strat-workstation-title">
           <button className="strat-back-link" type="button" disabled={liveMeetingActive && !canEditLiveBoard} onClick={() => { setScreen("gallery"); setSelectedId(null); }}><span className="strat-icon-back"><StratBackGlyph /></span>Maps</button>
@@ -2453,34 +2452,12 @@ export default function StratMeet({ teamId, userId, members, canEdit, isOwner, a
           {!liveMeetingActive || canEditLiveBoard ? <button className="strat-export-button" type="button" onClick={() => {setExportProgress(null);setExportStudioOpen(true);}}><span className="strat-icon-export" aria-hidden="true" />Export</button> : null}
         </div>
       </header>
-      <StratMeetLiveControls
+      <StratMeetV2MeetingPanel
         teamId={teamId}
-        initialSession={null}
-        userId={userId}
-        displayName={members.find((member) => member.user_id === userId)?.display_name ?? "Team member"}
-        isOwner={isOwner}
-        assignedIglId={assignedIglId}
-        canPresent={canEdit}
-        onBoardAccessStateChange={handleStratMeetBoardAccessState}
-        onWorkspaceErrorChange={setLiveWorkspaceError}
-        onEphemeralEventsChange={setEphemeralEvents}
-        onRegisterEphemeralPublisher={registerEphemeralPublisher}
-        onRegisterSharedFocusPublisher={registerSharedFocusPublisher}
-        onRegisterAssetUploader={registerAssetUploader}
-        onRegisterHistoryActions={registerHistoryActions}
-        onRegisterClearBoard={registerClearSharedBoard}
-        getNormalizedViewport={getNormalizedViewport}
-        onFollowFocus={applySharedFocus}
-        onOpenMap={(mapId)=>{const target=STRAT_MEET_MAPS.find((item)=>item.id===mapId);if(target)openMap(target);}}
         mapId={map.id}
+        userId={userId}
         members={members}
-        annotations={annotations}
-        onAnnotationsChange={(items) => setAnnotations(items as Annotation[])}
-        camera={{ zoom, x: offset.x, y: offset.y }}
-        onCameraChange={handleStratMeetCameraChange}
-        boardGestureActive={boardGestureActive}
-        endedBoardDismissedId={endedBoardDismissedId}
-        onEndedBoardAvailable={handleEndedBoardAvailable}
+        onMeetingStateChange={(active, sessionId) => handleStratMeetBoardAccessState(active, active, true, sessionId)}
       />
       {isArchivedPreview&&endedBoard&&<div className="strat-ended-board-banner" role="status"><div><strong>ENDED MEETING PLAN</strong><span>Read-only · export before {new Date(endedBoard.session.board_export_deadline??new Date(new Date(endedBoard.session.ended_at??new Date().toISOString()).getTime()+24*60*60*1000).toISOString()).toLocaleString()}. After this deadline, the shared plan and uploaded images are permanently cleared and cannot be restored from the server.</span></div><div className="strat-ended-board-actions"><button type="button" onClick={()=>{setExportProgress(null);setExportStudioOpen(true);}}>Export Plan</button><button type="button" onClick={()=>{setEndedBoardDismissedId(endedBoard.session.id);liveMeetingTouchedRef.current=false;setHydratedMapKey("");setEndedBoard(null);setSelectedId(null);setSelectedIds([]);setStatus("Returning to your personal map draft…");}}>Close archive</button></div></div>}
       <div className="strat-workspace-layout">
