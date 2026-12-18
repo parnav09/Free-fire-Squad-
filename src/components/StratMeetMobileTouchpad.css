@@ -22,3 +22,6 @@
 @media(prefers-reduced-motion:reduce){
   .strat-touchpad-shell,.strat-touchpad-shell.is-open{transition:none!important;transform:translateX(-50%)}
 }
+
+.strat-touchpad-place svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.9;stroke-linecap:round}
+.strat-touchpad-place span{font-size:10px;line-height:1.2}
