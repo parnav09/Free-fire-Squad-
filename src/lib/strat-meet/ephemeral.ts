@@ -9,10 +9,10 @@ const MAX_AGE_MS: Record<StratMeetEphemeralPointerEvent["event_type"], number> =
   cursor: 1600, focus: 4500, preview: 2200, "object-preview": 700, "route-preview": 300000,
 };
 const CHANNEL_EVENT: Record<StratMeetEphemeralPointerEvent["event_type"],string> = {
-  cursor:"board_cursor",focus:"board_focus",preview:"board_preview","object-preview":"board_object_preview","route-preview":"board_route_preview", "shape-preview":"board_shape_preview",
+  cursor:"board_cursor",focus:"board_focus",preview:"board_preview","object-preview":"board_object_preview","route-preview":"board_route_preview", "shape-preview":"board_shape_preview", "clear-previews":"board_clear_previews",
 };
 export function isStratMeetEphemeralPointerEvent(event: Pick<StratMeetEphemeralPointerEvent,"event_type">): boolean {
-  return event.event_type==="cursor"||event.event_type==="focus"||event.event_type==="preview"||event.event_type==="object-preview"||event.event_type==="route-preview"||event.event_type==="shape-preview";
+  return event.event_type==="cursor"||event.event_type==="focus"||event.event_type==="preview"||event.event_type==="object-preview"||event.event_type==="route-preview"||event.event_type==="shape-preview"||event.event_type==="clear-previews";
 }
 export function isFreshStratMeetEphemeralEvent(event: StratMeetEphemeralPointerEvent, now=Date.now()): boolean {
   if(!isStratMeetEphemeralPointerEvent(event))return false;
