@@ -70,7 +70,8 @@ test("touchpad and desktop mouse share one ephemeral Realtime cursor stream with
   assert.match(panel, /joined_at\.localeCompare/);
   assert.match(panel, /aria-label=\{"Show full name: "\+name\}/);
   assert.match(workspace, /cursorPublisherRef\.current\?\.\(point\)/);
-  assert.match(workspace, /onMove=\{delta=>setMobileTouchpadCursor/);
+  assert.match(workspace, /onMove=\{delta=>\{const current=mobileTouchpadCursorRef\.current;/);
+  assert.match(workspace, /cursorPublisherRef\.current\?\.\(next\)/);
   assert.match(workspace, /strat-shared-cursor/);
   assert.doesNotMatch(panel, /strat_meet_operations_v2.*cursor/i);
 });
