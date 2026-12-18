@@ -9,6 +9,7 @@ import { STRAT_MEET_CHARACTER_PORTRAITS, STRAT_MEET_GARENA_CONCEPT_REFERENCE_MAR
 import { supabase } from "../lib/supabase/client";
 import "./StratMeet.css";
 import StratMeetV2MeetingPanel from "./StratMeetV2MeetingPanel";
+import StratMeetMobileTouchpad from "./StratMeetMobileTouchpad";
 import { startStratMeetV2, appendStratMeetV2Operation } from "../lib/strat-meet-v2/realtime";
 import StratMeetColorPicker from "./StratMeetColorPicker";
 import { normalizeStratMeetPointer, type StratMeetEphemeralDraft, type StratMeetEphemeralEvent, type StratMeetSession } from "../lib/strat-meet/realtime";
@@ -288,6 +289,9 @@ export default function StratMeet({ teamId, userId, members, canEdit, isOwner, a
   const [autoJoinLiveMeeting, setAutoJoinLiveMeeting] = useState(false);
   const [map, setMap] = useState<StratMeetMap | null>(null);
   const [tool, setTool] = useState<Tool>("select");
+  const [mobileTouchpadOpen,setMobileTouchpadOpen]=useState(false);
+  const [mobileTouchpadCursor,setMobileTouchpadCursor]=useState<{x:number;y:number}|null>(null);
+  const [mobileSettingsOpen,setMobileSettingsOpen]=useState(true);
   const [moreToolsOpen, setMoreToolsOpen] = useState(false);
   const [pinType, setPinType] = useState<"PLAN" | "HOLD" | "DANGER">("PLAN");
   const [selectedPlayerId, setSelectedPlayerId] = useState("");
@@ -2523,7 +2527,7 @@ export default function StratMeet({ teamId, userId, members, canEdit, isOwner, a
         onMeetingStateChange={(active, sessionId) => { handleStratMeetBoardAccessState(active, active, true, sessionId); if (active) setAutoJoinLiveMeeting(false); }}
       />
       {isArchivedPreview&&endedBoard&&<div className="strat-ended-board-banner" role="status"><div><strong>ENDED MEETING PLAN</strong><span>Read-only · export before {new Date(endedBoard.session.board_export_deadline??new Date(new Date(endedBoard.session.ended_at??new Date().toISOString()).getTime()+24*60*60*1000).toISOString()).toLocaleString()}. After this deadline, the shared plan and uploaded images are permanently cleared and cannot be restored from the server.</span></div><div className="strat-ended-board-actions"><button type="button" onClick={()=>{setExportProgress(null);setExportStudioOpen(true);}}>Export Plan</button><button type="button" onClick={()=>{setEndedBoardDismissedId(endedBoard.session.id);liveMeetingTouchedRef.current=false;setHydratedMapKey("");setEndedBoard(null);setSelectedId(null);setSelectedIds([]);setStatus("Returning to your personal map draft…");}}>Close archive</button></div></div>}
-      <div className="strat-workspace-layout">
+      <div className={"strat-workspace-layout"+(mobileTouchpadOpen&&!mobileSettingsOpen?" touchpad-settings-collapsed":"")}>
         <aside className="strat-tool-rail" aria-label="Map tools">
           <button type="button" className={tool === "select" ? "active" : ""} onClick={() => setTool("select")} title="Select and move"><StratToolIcon tool="select" /><small>Select</small></button>
           <button type="button" className={tool === "pin" ? "active" : ""} onClick={() => setTool("pin")} title="Add pin"><StratToolIcon tool="pin" /><small>Pin</small></button>
@@ -2554,6 +2558,10 @@ export default function StratMeet({ teamId, userId, members, canEdit, isOwner, a
               ref={stageRef}
               style={{ transform: `translate(${offset.x}px, ${offset.y}px) scale(${zoom})` }}
               onPointerDownCapture={(event)=>{
+                if(event.pointerType==="touch"&&window.matchMedia("(pointer: coarse)").matches&&canEditCanvas&&tool!=="select"&&tool!=="pan"&&!mobileTouchpadOpen){
+                  const bounds=stageRef.current?.getBoundingClientRect();
+                  if(bounds&&bounds.width>0&&bounds.height>0){event.preventDefault();event.stopPropagation();setMobileTouchpadCursor({x:clamp((event.clientX-bounds.left)/bounds.width,0,1),y:clamp((event.clientY-bounds.top)/bounds.height,0,1)});setMobileSettingsOpen(false);setMobileTouchpadOpen(true);return;}
+                }
                 const pending=focusPressStartRef.current;
                 if(event.pointerType==="touch"&&pending&&pending.pointerId!==event.pointerId){cancelFocusPress();touchTapRef.current=null;}
               }}
@@ -3077,6 +3085,7 @@ export default function StratMeet({ teamId, userId, members, canEdit, isOwner, a
                 </svg>}
               </div>}
             </div>
+            <StratMeetMobileTouchpad open={mobileTouchpadOpen} cursor={mobileTouchpadCursor} onMove={delta=>setMobileTouchpadCursor(current=>current?{x:clamp(current.x+delta.x,0,1),y:clamp(current.y+delta.y,0,1)}:current)} onClose={()=>setMobileTouchpadOpen(false)} onPlace={()=>{const stage=stageRef.current;if(!stage||!mobileTouchpadCursor)return;const bounds=stage.getBoundingClientRect(),clientX=bounds.left+mobileTouchpadCursor.x*bounds.width,clientY=bounds.top+mobileTouchpadCursor.y*bounds.height;const common={bubbles:true,cancelable:true,clientX,clientY,button:0,buttons:1,pointerId:991,pointerType:"mouse",isPrimary:true};stage.dispatchEvent(new PointerEvent("pointerdown",common));stage.dispatchEvent(new PointerEvent("pointerup",{...common,buttons:0}));}}/>
             {contextMenu&&<div className="strat-board-context-menu" role="menu" aria-label="Map context actions" style={{left:contextMenu.left,top:contextMenu.top}} onPointerDown={event=>event.stopPropagation()} onContextMenu={event=>event.preventDefault()}>
               {contextMenuObject?<>
                 <button type="button" role="menuitem" disabled={!!contextMenuObject.locked} onClick={()=>{clipboardRef.current=copyTacticalObjects(annotations,[contextMenuObject.id]) as Annotation[];setStatus("Object copied to the Strat Meet clipboard.");setContextMenu(null);}}>Copy</button>
@@ -3095,7 +3104,8 @@ export default function StratMeet({ teamId, userId, members, canEdit, isOwner, a
           {status && <p className="strat-status" role="status">{status}</p>}
           {!canEditCanvas && <p className="strat-readonly-note">{liveMeetingActive ? "LIVE · VIEW ONLY — Ask the Owner or assigned IGL for Tool Access." : "Only the Team Owner or assigned IGL can edit this workspace."}</p>}
         </div>
-        <aside className="strat-properties">
+        <button type="button" className="strat-settings-edge-tab" onClick={()=>{setMobileSettingsOpen(value=>!value);if(!mobileSettingsOpen)setMobileTouchpadOpen(false);}} aria-expanded={mobileSettingsOpen}>⚙ <span>{mobileSettingsOpen?"Hide settings":"Tool settings"}</span></button>
+        <aside className={"strat-properties"+(mobileTouchpadOpen&&!mobileSettingsOpen?" is-collapsed":"")}>
           <div className="strat-panel-heading"><span className="strat-kicker">TOOL SETTINGS</span><strong>{tool==="select"?(selected?(selectedIds.length>1?selectedIds.length+" selected":"Selected item"):"Select & edit"):tool==="pan"?"Pan map":tool==="highlighter"?"Highlighter":tool==="draw"?"Pen":tool.charAt(0).toUpperCase()+tool.slice(1)}</strong></div>
           {tool==="select"&&<label className="strat-multiselect-toggle"><input type="checkbox" checked={multiSelectMode} onChange={(event)=>{setMultiSelectMode(event.target.checked);if(!event.target.checked&&selectedId)setSelectedIds([selectedId]);}}/> Multi-select</label>}
           {tool==="select"&&<label className="strat-multiselect-toggle"><input type="checkbox" checked={snapToGrid} onChange={event=>setSnapToGrid(event.target.checked)}/> Snap to grid</label>}
