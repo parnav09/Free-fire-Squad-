@@ -2526,6 +2526,17 @@ export default function StratMeet({ teamId, userId, members, canEdit, isOwner, a
 
   if (!map) return null;
 
+  // Keep the currently staged collaboration hooks visible to TypeScript until their panel contracts are wired.
+  void registerClearSharedBoard;
+  void endedBoardDismissedId;
+  void registerAssetUploader;
+  void registerEphemeralPublisher;
+  void registerSharedFocusPublisher;
+  void registerHistoryActions;
+  void boardGestureActive;
+  void handleStratMeetCameraChange;
+  void handleEndedBoardAvailable;
+
   return (
     <>
     <section className={`strat-meet strat-workstation${liveMeetingActive && !canEditLiveBoard ? " is-live-viewer" : ""}`}>
