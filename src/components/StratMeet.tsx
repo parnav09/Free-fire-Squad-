@@ -331,6 +331,9 @@ export default function StratMeet({ teamId, userId, members, canEdit, isOwner, a
   const [layerNameDraft,setLayerNameDraft]=useState("");
   const [newLayerName,setNewLayerName]=useState("");
   const [annotations, setAnnotations] = useState<Annotation[]>([]);
+  const handleV2AnnotationsChange = useCallback((value: unknown[] | ((current: unknown[]) => unknown[])) => {
+    setAnnotations(current => typeof value === "function" ? value(current) as Annotation[] : value as Annotation[]);
+  }, []);
   const [syncRetryToken, setSyncRetryToken] = useState(0);
   const [hydratedMapKey, setHydratedMapKey] = useState("");
   const [selectedId, setSelectedId] = useState<string | null>(null);
@@ -2524,7 +2527,7 @@ export default function StratMeet({ teamId, userId, members, canEdit, isOwner, a
         members={members}
         autoJoin={autoJoinLiveMeeting}
         annotations={annotations}
-        onAnnotationsChange={(value) => setAnnotations(current => typeof value === "function" ? value(current) as Annotation[] : value as Annotation[])}
+        onAnnotationsChange={handleV2AnnotationsChange}
         selectedObjectId={selectedId}
         onMeetingStateChange={(active, sessionId) => { handleStratMeetBoardAccessState(active, active, true, sessionId); if (active) setAutoJoinLiveMeeting(false); }}
       />
