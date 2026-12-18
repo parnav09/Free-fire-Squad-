@@ -17,7 +17,12 @@ export default function StratMeetV2MeetingPanel(props: Props) {
   const [endOpen, setEndOpen] = useState(false);
   const [proposal, setProposal] = useState<Proposal | null>(null);
   const [busy, setBusy] = useState(false);
-  const [notice, setNotice] = useState("");\n  const [syncState, setSyncState] = useState("synced");\n  const annotationsRef = useRef<unknown[]>([]);\n  const clientIdRef = useRef(crypto.randomUUID());\n  const clientSequenceRef = useRef(0);\n  const lastSequenceRef = useRef(0);
+  const [notice, setNotice] = useState("");
+  const [syncState, setSyncState] = useState("synced");
+  const annotationsRef = useRef<unknown[]>([]);
+  const clientIdRef = useRef(crypto.randomUUID());
+  const clientSequenceRef = useRef(0);
+  const lastSequenceRef = useRef(0);\n  const [syncState, setSyncState] = useState("synced");\n  const annotationsRef = useRef<unknown[]>([]);\n  const clientIdRef = useRef(crypto.randomUUID());\n  const clientSequenceRef = useRef(0);\n  const lastSequenceRef = useRef(0);
 
   const refresh = useCallback(async () => {
     const result = await supabase.from("strat_meet_sessions_v2").select("id,team_id,map_id,status,started_by,created_at").eq("team_id", teamId).eq("status", "active").order("created_at", { ascending: false });
@@ -27,7 +32,8 @@ export default function StratMeetV2MeetingPanel(props: Props) {
     setSession(rows.find(row => row.map_id === mapId) ?? null);
   }, [teamId, mapId]);
 
-  useEffect(() => { void refresh(); }, [refresh]);\n  useEffect(() => { if (autoJoin && session && !joined) void join(session); }, [autoJoin, session?.id]);
+  useEffect(() => { void refresh(); }, [refresh]);
+  useEffect(() => { if (autoJoin && session && !joined) void join(session); }, [autoJoin, session?.id]);\n  useEffect(() => { if (autoJoin && session && !joined) void join(session); }, [autoJoin, session?.id]);
 
   const memberName = (id: string) => members.find(member => member.user_id === id)?.display_name ?? "Team member";
 
@@ -38,7 +44,7 @@ export default function StratMeetV2MeetingPanel(props: Props) {
       if (joinedResult.error) throw joinedResult.error;
       const consent = await supabase.from("strat_meet_live_sync_consents_v2").select("confirmed_at").eq("session_id", target.id).eq("user_id", userId).maybeSingle();
       if (consent.error) throw consent.error;
-      setSession(target); setJoined(true);
+      setSession(target); setJoined(true); onOpenMap?.(target.map_id);
       if (!consent.data) setConsentOpen(true);
       else onMeetingStateChange?.(true, target.id);
     } catch (error) { setNotice(error instanceof Error ? error.message : "Could not join this meeting."); }
@@ -106,6 +112,65 @@ export default function StratMeetV2MeetingPanel(props: Props) {
   };
 
   useEffect(() => {
+    if (!session || !joined || !onAnnotationsChange) return;
+    const channel = subscribeToStratMeetV2(supabase, session.id, {
+      onOperation: operation => {
+        if (operation.operation_sequence <= lastSequenceRef.current) return;
+        lastSequenceRef.current = operation.operation_sequence;
+        if (operation.actor_id === userId) return;
+        const object = operation.payload.object as Record<string, unknown> | undefined;
+        onAnnotationsChange(current => {
+          const rows = Array.isArray(current) ? current.filter(item => item && typeof item === "object") as Record<string, unknown>[] : [];
+          if (operation.operation_type === "delete") return rows.filter(item => item.id !== operation.object_id);
+          if (!object || typeof object.id !== "string") return current;
+          return [...rows.filter(item => item.id !== operation.object_id), object];
+        });
+      },
+      onStatus: status => setSyncState(status === "SUBSCRIBED" ? "synced" : "retrying"),
+    });
+    return () => { void supabase.removeChannel(channel); };
+  }, [joined, onAnnotationsChange, session?.id, userId]);
+
+  useEffect(() => {
+    if (!session || !joined || !onAnnotationsChange) return;
+    const current = Array.isArray(annotations) ? annotations.filter(item => item && typeof item === "object") as Record<string, unknown>[] : [];
+    const previous = annotationsRef.current as Record<string, unknown>[];
+    const before = new Map(previous.map(item => [String(item.id), item]));
+    const after = new Map(current.map(item => [String(item.id), item]));
+    const changes: Array<{type:"create"|"update"|"delete";id:string;object?:Record<string,unknown>}> = [];
+    for (const [id, object] of after) {
+      const old = before.get(id);
+      if (!old) changes.push({type:"create",id,object});
+      else if (JSON.stringify(old) !== JSON.stringify(object)) changes.push({type:"update",id,object});
+    }
+    for (const id of before.keys()) if (!after.has(id)) changes.push({type:"delete",id});
+    annotationsRef.current = current;
+    if (!changes.length) return;
+    void (async () => {
+      for (const change of changes) {
+        setSyncState("syncing");
+        try {
+          const ack = await appendStratMeetV2Operation(supabase, {
+            sessionId: session.id, opId: crypto.randomUUID(), clientId: clientIdRef.current,
+            clientSequence: ++clientSequenceRef.current, operationType: change.type,
+            objectId: change.id, payload: change.type === "delete" ? {deleted:true} : {object:change.object!},
+          }, true);
+          lastSequenceRef.current = Math.max(lastSequenceRef.current, ack.operation_sequence);
+          setSyncState("synced");
+        } catch (error) {
+          setSyncState("failed");
+          setNotice(error instanceof Error ? error.message : "An edit could not be synced.");
+          break;
+        }
+      }
+    })();
+  }, [annotations, joined, onAnnotationsChange, session?.id]);
+
+  useEffect(() => {
+    if (joined) annotationsRef.current = Array.isArray(annotations) ? annotations : [];
+  }, [joined, session?.id]);
+
+  useEffect(() => {
     if (!session || !joined) return;
     const channel = supabase.channel("strat-meet-end-" + session.id)
       .on("postgres_changes", { event: "*", schema: "public", table: "strat_meet_end_proposals_v2", filter: "session_id=eq." + session.id }, payload => {
@@ -128,7 +193,7 @@ export default function StratMeetV2MeetingPanel(props: Props) {
 
   return <div className="strat-v2-panel">
     <div className="strat-v2-toolbar">
-      <span className={joined ? "strat-v2-live" : "strat-v2-solo"}>{joined ? "Meeting joined" : "Solo edit"}</span>
+      <span className={joined ? "strat-v2-live" : "strat-v2-solo"}>{joined ? (syncState === "syncing" ? "Syncing" : syncState === "failed" ? "Sync issue" : syncState === "retrying" ? "Reconnecting" : "Synced") : "Solo edit"}</span>
       {joined ? <div className="strat-v2-actions"><button className="is-quiet" onClick={() => void leave()}>Leave</button><button className="is-end" disabled={busy} onClick={() => void requestEnd()}>End meeting</button></div>
         : <button disabled={busy || !!session} onClick={() => session ? void join(session) : void start()}>{session ? "Join meeting" : "Start meeting"}</button>}
     </div>
