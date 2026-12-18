@@ -91,3 +91,31 @@ test("cursor broadcast is consent-gated and the touchpad uses the assigned playe
   assert.match(touchpad, /touchpad-cursor-color/);
   assert.match(touchpadCss, /var\(--touchpad-cursor-color/);
 });
+
+
+test("touchpad entrance and dismissal are animated while reduced-motion preferences are respected", async () => {
+  const touchpad = await read("../src/components/StratMeetMobileTouchpad.tsx");
+  const css = await read("../src/components/StratMeetMobileTouchpad.css");
+  assert.match(touchpad, /const \[mounted, setMounted\]/);
+  assert.match(touchpad, /const \[visible, setVisible\]/);
+  assert.match(touchpad, /requestAnimationFrame\(\(\) => setVisible\(true\)\)/);
+  assert.match(touchpad, /setTimeout\(\(\) => setMounted\(false\), 210\)/);
+  assert.match(touchpad, /strat-touchpad-shell.*is-open/);
+  assert.match(css, /\.strat-touchpad-shell\.is-open/);
+  assert.match(css, /\.strat-touchpad-shell\.is-closing/);
+  assert.match(css, /prefers-reduced-motion:reduce/);
+});
+
+test("advanced controls are progressively disclosed and mode/settings affordances use consistent SVG icons", async () => {
+  const workspace = await read("../src/components/StratMeet.tsx");
+  const css = await read("../src/components/StratMeet.css");
+  assert.match(workspace, /<summary>Advanced route options<\/summary>/);
+  assert.match(workspace, /<summary>Per-segment styling<\/summary>/);
+  assert.match(workspace, /<summary>Board management/);
+  assert.match(workspace, /strat-mode-icon-upcoming.*<svg/s);
+  assert.match(workspace, /strat-settings-edge-tab[^>]*><svg/s);
+  assert.doesNotMatch(workspace, /aria-hidden="true">[⌖◌⚙]<\/span>/);
+  assert.match(css, /\.strat-settings-advanced>summary/);
+  assert.match(css, /strat-settings-reveal/);
+  assert.match(css, /\.strat-mobile-tools button small\{font-size:8px/);
+});
