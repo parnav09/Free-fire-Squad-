@@ -201,7 +201,7 @@ export default function StratMeetV2MeetingPanel(props: Props) {
     };
     const channel = subscribeToStratMeetV2(supabase, session.id, {
       onOperation: operation => { if (hydrating) buffered.push(operation); else applyOperation(operation); },
-      onStatus: status => {setSyncState(status === "SUBSCRIBED" ? "synced" : "retrying");if(status==="SUBSCRIBED"&&!hydrating){void recoverMissingOperations();replayQueuedOperationsRef.current();}},
+      onStatus: status => {setSyncState(status === "SUBSCRIBED" ? "synced" : "retrying");if(status==="SUBSCRIBED"&&!hydrating){void recoverMissingOperations();if(!consentOpen)replayQueuedOperationsRef.current();}},
     });
     void (async () => {
       const objects = new Map<string, Record<string, unknown>>();
@@ -274,7 +274,7 @@ export default function StratMeetV2MeetingPanel(props: Props) {
   }, [annotations, joined, onAnnotationsChange, session?.id]);
 
   useEffect(() => {
-    if (!session || !joined) return;
+    if (!session || !joined || consentOpen) return;
     const replay = async () => {
       if (replayInProgressRef.current || !navigator.onLine) return;
       replayInProgressRef.current = true;
@@ -308,7 +308,7 @@ export default function StratMeetV2MeetingPanel(props: Props) {
     document.addEventListener("visibilitychange", onVisible);
     const timer = window.setTimeout(replay, 250);
     return () => { replayQueuedOperationsRef.current = () => {}; window.removeEventListener("online", replay); document.removeEventListener("visibilitychange", onVisible); window.clearTimeout(timer); };
-  }, [joined, session?.id]);
+  }, [joined, session?.id, consentOpen]);
 
   useEffect(() => {
     if (joined) annotationsRef.current = Array.isArray(annotations) ? annotations : [];
