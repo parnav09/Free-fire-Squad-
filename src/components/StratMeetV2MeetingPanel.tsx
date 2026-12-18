@@ -11,10 +11,10 @@ type Member = { user_id: string; display_name: string; player_number: number | n
 type Session = { id: string; team_id: string; map_id: string; status: "active" | "ended"; started_by: string; created_at: string };
 type Proposal = { id: string; session_id: string; status: "pending" | "passed" | "cancelled"; electorate_size: number; yes_votes: number };
 type SharedCursor = { user_id: string; display_name: string; player_number: number | null; color: string; x: number; y: number; expires_at: number; left?: boolean };
-type Props = { teamId: string; mapId: string; userId: string; members: Member[]; onMeetingStateChange?: (active: boolean, sessionId: string | null) => void; placement?: "entry" | "workspace"; autoJoin?: boolean; onOpenMap?: (mapId: string) => void; annotations?: unknown[]; onAnnotationsChange?: (items: unknown[] | ((current: unknown[]) => unknown[])) => void; selectedObjectId?: string | null; onCursorPublisherReady?: (publish: ((point:{x:number;y:number}|null)=>void) | null) => void; onCursorEvent?: (cursor: SharedCursor) => void; onEphemeralEventsChange?: (events: StratMeetEphemeralEvent[] | ((current:StratMeetEphemeralEvent[])=>StratMeetEphemeralEvent[])) => void; onEphemeralPublisherReady?: (publish: ((event:StratMeetEphemeralDraft)=>void) | null) => void };
+type Props = { teamId: string; mapId: string; userId: string; members: Member[]; onMeetingStateChange?: (active: boolean, sessionId: string | null) => void; placement?: "entry" | "workspace"; autoJoin?: boolean; onOpenMap?: (mapId: string) => void; annotations?: unknown[]; onAnnotationsChange?: (items: unknown[] | ((current: unknown[]) => unknown[])) => void; selectedObjectId?: string | null; onCursorPublisherReady?: (publish: ((point:{x:number;y:number}|null)=>void) | null) => void; onCursorEvent?: (cursor: SharedCursor) => void; onEphemeralEventsChange?: (events: StratMeetEphemeralEvent[] | ((current:StratMeetEphemeralEvent[])=>StratMeetEphemeralEvent[])) => void; onEphemeralPublisherReady?: (publish: ((event:StratMeetEphemeralDraft)=>void) | null) => void; boardGestureActive?: boolean };
 
 export default function StratMeetV2MeetingPanel(props: Props) {
-  const { teamId, mapId, userId, members, onMeetingStateChange, placement = "workspace", autoJoin = false, onOpenMap, annotations = [], onAnnotationsChange, selectedObjectId = null, onCursorPublisherReady, onCursorEvent, onEphemeralEventsChange, onEphemeralPublisherReady } = props;
+  const { teamId, mapId, userId, members, onMeetingStateChange, placement = "workspace", autoJoin = false, onOpenMap, annotations = [], onAnnotationsChange, selectedObjectId = null, onCursorPublisherReady, onCursorEvent, onEphemeralEventsChange, onEphemeralPublisherReady, boardGestureActive = false } = props;
   const [activeMeetings, setActiveMeetings] = useState<Session[]>([]);
   const [session, setSession] = useState<Session | null>(null);
   const [joined, setJoined] = useState(false);
@@ -83,6 +83,9 @@ export default function StratMeetV2MeetingPanel(props: Props) {
   const recoveryInProgressRef = useRef<Promise<void> | null>(null);
   const replayQueuedOperationsRef = useRef<() => void>(() => {});
   const remoteUpdateRef = useRef(false);
+  const ephemeralChannelRef = useRef<import("@supabase/supabase-js").RealtimeChannel|null>(null);
+  const ephemeralChannelReadyRef = useRef(false);
+  const onOperationBroadcastRef = useRef<(operation:import("../lib/strat-meet-v2/realtime").StratMeetV2Operation)=>void>(()=>{});
 
   const refresh = useCallback(async () => {
     const result = await supabase!.from("strat_meet_sessions_v2").select("id,team_id,map_id,status,started_by,created_at").eq("team_id", teamId).eq("status", "active").order("created_at", { ascending: false });
@@ -198,6 +201,13 @@ export default function StratMeetV2MeetingPanel(props: Props) {
     void refreshParticipants();
     const roster=supabase!.channel("strat-meet-v2-roster:"+session.id).on("postgres_changes",{event:"*",schema:"public",table:"strat_meet_participants_v2",filter:"session_id=eq."+session.id},()=>{void refreshParticipants();}).subscribe();
     const channel=supabase!.channel("strat-meet-v2-cursors:"+session.id,{config:{private:true}});
+    ephemeralChannelRef.current=channel;
+    channel.on("broadcast",{event:"operation"},({payload})=>{
+      if(disposed||!payload||typeof payload!=="object")return;
+      const operation=payload as import("../lib/strat-meet-v2/realtime").StratMeetV2Operation;
+      if(operation.session_id!==session.id||operation.actor_id===userId||!Number.isSafeInteger(operation.operation_sequence)||operation.operation_sequence<1||typeof operation.object_id!=="string"||!["create","update","move","resize","rotate","delete","restore","reorder","group","ungroup","lock","unlock"].includes(operation.operation_type))return;
+      onOperationBroadcastRef.current(operation);
+    });
     channel.on("broadcast",{event:"cursor"},({payload})=>{
       if(disposed||!payload||typeof payload!=="object")return;
       const value=payload as Record<string,unknown>,actorId=typeof value.actor_id==="string"?value.actor_id:"";
@@ -251,10 +261,10 @@ export default function StratMeetV2MeetingPanel(props: Props) {
       if(previewTimer===undefined)previewTimer=window.setTimeout(()=>{previewTimer=undefined;const latest=pendingPreview;pendingPreview=null;if(latest){lastPreviewSentAt=performance.now();sendPreviewNow(latest);}},remaining);
     };
     const heartbeat=window.setInterval(()=>{if(lastPoint)sendPoint(lastPoint);},1800);
-    channel.subscribe(status=>{channelReady=status==="SUBSCRIBED";if(channelReady){if(lastPoint)sendPoint(lastPoint);if(pendingPreview){const latest=pendingPreview;pendingPreview=null;sendPreviewNow(latest);}}});
+    channel.subscribe(status=>{channelReady=status==="SUBSCRIBED";ephemeralChannelReadyRef.current=channelReady;if(channelReady){if(lastPoint)sendPoint(lastPoint);if(pendingPreview){const latest=pendingPreview;pendingPreview=null;sendPreviewNow(latest);}}});
     onCursorPublisherReady?.(publish);
     onEphemeralPublisherReady?.(publishPreview);
-    return()=>{disposed=true;window.clearInterval(heartbeat);if(previewTimer!==undefined)window.clearTimeout(previewTimer);pendingPreview=null;if(lastPoint)void channel.send({type:"broadcast",event:"cursor_leave",payload:{actor_id:userId,left:true}});onCursorPublisherReady?.(null);onEphemeralPublisherReady?.(null);onEphemeralEventsChange?.([]);void supabase!.removeChannel(channel);void supabase!.removeChannel(roster);};
+    return()=>{disposed=true;window.clearInterval(heartbeat);if(previewTimer!==undefined)window.clearTimeout(previewTimer);pendingPreview=null;if(lastPoint)void channel.send({type:"broadcast",event:"cursor_leave",payload:{actor_id:userId,left:true}});onCursorPublisherReady?.(null);onEphemeralPublisherReady?.(null);onEphemeralEventsChange?.([]);ephemeralChannelReadyRef.current=false;if(ephemeralChannelRef.current===channel)ephemeralChannelRef.current=null;void supabase!.removeChannel(channel);void supabase!.removeChannel(roster);};
   },[session?.id,joined,consentOpen,placement,userId,members,participantColor,onCursorPublisherReady,onCursorEvent,onEphemeralEventsChange,onEphemeralPublisherReady,playJoinSound]);
 
   useEffect(() => {
@@ -306,6 +316,7 @@ export default function StratMeetV2MeetingPanel(props: Props) {
         return [...rows.filter(item => item.id !== operation.object_id), object];
       });
     };
+    onOperationBroadcastRef.current=operation=>{if(hydrating)buffered.push(operation);else applyOperation(operation);};
     const fetchAfter = async (sequence: number, objects?: Map<string, Record<string, unknown>>) => {
       const { data: boardState, error: boardStateError } = await supabase!.from("strat_meet_board_state_v2")
         .select("next_sequence").eq("session_id", session.id).maybeSingle();
@@ -362,11 +373,11 @@ export default function StratMeetV2MeetingPanel(props: Props) {
         setNotice("Meeting history is still loading. Reconnecting will resume recovery.");
       }
     })();
-    return () => { disposed = true; void supabase!.removeChannel(channel); };
+    return () => { disposed = true; onOperationBroadcastRef.current=()=>{}; void supabase!.removeChannel(channel); };
   }, [joined, onAnnotationsChange, session?.id, userId]);
 
   useEffect(() => {
-    if (!session || !joined || !onAnnotationsChange) return;
+    if (!session || !joined || !onAnnotationsChange || boardGestureActive) return;
     const current = Array.isArray(annotations) ? annotations.filter(item => item && typeof item === "object") as Record<string, unknown>[] : [];
     if (remoteUpdateRef.current) { remoteUpdateRef.current = false; annotationsRef.current = current; return; }
     const previous = annotationsRef.current as Record<string, unknown>[];
@@ -392,6 +403,11 @@ export default function StratMeetV2MeetingPanel(props: Props) {
         try {
           const ack = await appendStratMeetV2Operation(supabase!, operation, true);
           lastSequenceRef.current = Math.max(lastSequenceRef.current, ack.operation_sequence);
+          const liveChannel=ephemeralChannelRef.current;
+          if(liveChannel&&ephemeralChannelReadyRef.current){
+            const acceptedOperation:import("../lib/strat-meet-v2/realtime").StratMeetV2Operation={session_id:session.id,operation_sequence:ack.operation_sequence,op_id:ack.op_id,actor_id:userId,client_id:clientIdRef.current,client_sequence:operation.clientSequence,operation_type:operation.operationType,object_id:operation.objectId,object_revision:ack.object_revision,payload:operation.payload,accepted_at:ack.accepted_at??new Date().toISOString()};
+            void liveChannel.send({type:"broadcast",event:"operation",payload:acceptedOperation});
+          }
           setSyncState("synced");
         } catch (error) {
           if (isRetryableStratMeetV2Error(error)) {
@@ -412,7 +428,7 @@ export default function StratMeetV2MeetingPanel(props: Props) {
         }
       }
     })();
-  }, [annotations, joined, onAnnotationsChange, session?.id]);
+  }, [annotations, boardGestureActive, joined, onAnnotationsChange, session?.id]);
 
   useEffect(() => {
     if (!session || !joined || consentOpen) return;
