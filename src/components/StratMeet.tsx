@@ -497,7 +497,8 @@ export default function StratMeet({ teamId, userId, members, canEdit, isOwner, a
   useEffect(()=>{
     if(tool!=="route"&&tool!=="arrow"&&routeDraftIdRef.current){clearRouteDraftPreview();setRouteDraft([]);}
   },[tool,clearRouteDraftPreview]);
-  useEffect(()=>{if(!liveMeetingActive)routeDraftIdRef.current=null;},[liveMeetingActive,liveSessionId]);
+  useEffect(()=>{if(!liveMeetingActive){routeDraftIdRef.current=null;shapeDraftIdRef.current=null;}},[liveMeetingActive,liveSessionId]);
+  useEffect(()=>{if(tool!=="shape"&&tool!=="zone"&&shapeDraftIdRef.current){clearShapeDraftPreview();setShapeDraft([]);}},[tool,clearShapeDraftPreview]);
   const registerSharedFocusPublisher=useCallback((publish:((region:NormalizedFocusRegion)=>void)|null)=>{sharedFocusPublisherRef.current=publish;},[]);
   const historyActionsRef=useRef<{undo:()=>void;redo:()=>void}|null>(null);
   const registerHistoryActions=useCallback((actions:{undo:()=>void;redo:()=>void}|null)=>{historyActionsRef.current=actions;},[]);
