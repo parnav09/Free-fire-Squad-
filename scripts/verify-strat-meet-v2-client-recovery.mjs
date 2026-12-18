@@ -162,6 +162,13 @@ test("redundant Share View toolbar control is removed while Follow and live boar
   assert.doesNotMatch(workspace, /Share view/i);
   assert.match(workspace, /className=\"strat-follow-toggle\"/);
   assert.match(workspace, /strat-player-follow-panel/);
+  assert.match(workspace, /setFollowPanelOpen\(false\)/);
+  assert.match(workspace, /<StratChevronGlyph direction=\{followPanelOpen\?"up":"down"\} \/>/);
+  assert.match(workspace, /<StratActionGlyph name="close" \/>/);
+  assert.doesNotMatch(workspace, />[×↑↓−+]<\/button>/);
+  assert.match(workspace, /min-height:44px/);
+  assert.doesNotMatch(panel, /className="strat-v2-sync-state"/);
+  assert.match(panel, /strat-v2-live/);
   assert.match(panel, /appendStratMeetV2Operation/);
   assert.match(panel, /event:\"operation\"/);
 });
