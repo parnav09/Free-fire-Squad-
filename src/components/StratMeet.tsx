@@ -484,7 +484,7 @@ export default function StratMeet({ teamId, userId, members, canEdit, isOwner, a
     routeDraftCreatedRef.current=true;
     routeDraftWriteRef.current=routeDraftWriteRef.current.then(async()=>{
         const operation:StratMeetV2OperationInput={sessionId:liveSessionId,opId:crypto.randomUUID(),clientId:routeDraftClientIdRef.current,clientSequence:++routeDraftClientSequenceRef.current,operationType,objectId,payload:{object:draft}};
-        try{await appendStratMeetV2Operation(supabase,operation,true);}
+        try{await appendStratMeetV2Operation(supabase!,operation,true);}
         catch(error){if(isRetryableStratMeetV2Error(error)){try{await enqueueStratMeetV2Operation(operation);setLiveWorkspaceError("Connection lost. Route progress is saved on this device and will sync after reconnect.");}catch{setLiveWorkspaceError("Connection lost and this device could not persist the route point. Keep this meeting open and reconnect before leaving.");}}else setLiveWorkspaceError(error instanceof Error?error.message:"Route point could not be synced.");}
     });
   },[liveSessionId,objectColor,routeDash,routeArrow,routeStyle,strokeWidth]);
@@ -493,7 +493,7 @@ export default function StratMeet({ teamId, userId, members, canEdit, isOwner, a
     if(objectId&&remove&&routeDraftCreatedRef.current&&liveMeetingActiveRef.current&&liveSessionId){
       routeDraftWriteRef.current=routeDraftWriteRef.current.then(async()=>{
         const operation:StratMeetV2OperationInput={sessionId:liveSessionId,opId:crypto.randomUUID(),clientId:routeDraftClientIdRef.current,clientSequence:++routeDraftClientSequenceRef.current,operationType:"delete",objectId,payload:{deleted:true}};
-        try{await appendStratMeetV2Operation(supabase,operation,true);}
+        try{await appendStratMeetV2Operation(supabase!,operation,true);}
         catch(error){if(isRetryableStratMeetV2Error(error)){try{await enqueueStratMeetV2Operation(operation);setLiveWorkspaceError("Route removal is saved on this device and will sync after reconnect.");}catch{setLiveWorkspaceError("Route removal could not be persisted offline. Reconnect before leaving this meeting.");}}else setLiveWorkspaceError(error instanceof Error?error.message:"Route draft could not be cleared for teammates.");}
       });
     }
@@ -1317,11 +1317,11 @@ export default function StratMeet({ teamId, userId, members, canEdit, isOwner, a
   }, [annotations, hydratedMapKey, map?.id, teamId, userId]);
 
   const startMapMeeting = useCallback(async (target: StratMeetMap) => {
-    const existing = await supabase.from("strat_meet_sessions_v2").select("id").eq("team_id", teamId).eq("map_id", target.id).eq("status", "active").maybeSingle();
+    const existing = await supabase!.from("strat_meet_sessions_v2").select("id").eq("team_id", teamId).eq("map_id", target.id).eq("status", "active").maybeSingle();
     if (existing.error) { setStatus("Meeting status is temporarily unavailable."); return; }
     if (existing.data) { setStatus("A meeting is already active on this map."); return; }
     try {
-      await startStratMeetV2(supabase, teamId, target.id);
+      await startStratMeetV2(supabase!, teamId, target.id);
       setMap(target);
       setMapImageReady(false);
       setTool("select");
@@ -1559,13 +1559,13 @@ export default function StratMeet({ teamId, userId, members, canEdit, isOwner, a
     if(!exportStudioOpen||!teamId||!supabase)return;
     let active=true;
     setExportHistoryLoading(true);
-    void listStratMeetExportJobs(supabase,teamId).then(rows=>{if(active)setExportJobHistory(rows);}).catch(error=>{if(active)setStatus(error instanceof Error?error.message:"Export history could not be loaded.");}).finally(()=>{if(active)setExportHistoryLoading(false);});
+    void listStratMeetExportJobs(supabase!,teamId).then(rows=>{if(active)setExportJobHistory(rows);}).catch(error=>{if(active)setStatus(error instanceof Error?error.message:"Export history could not be loaded.");}).finally(()=>{if(active)setExportHistoryLoading(false);});
     return()=>{active=false;};
   },[exportStudioOpen,teamId]);
   const downloadSavedExport=async(job:StratMeetExportJob)=>{
     if(!supabase||!job.artifact_path)return;
     try{
-      const url=await getStratMeetExportDownloadUrl(supabase,job.artifact_path);
+      const url=await getStratMeetExportDownloadUrl(supabase!,job.artifact_path);
       const link=document.createElement("a");link.href=url;link.download=job.file_name;link.rel="noopener";link.click();
     }catch(error){setStatus(error instanceof Error?error.message:"The saved export could not be downloaded.");}
   };
@@ -1820,7 +1820,7 @@ export default function StratMeet({ teamId, userId, members, canEdit, isOwner, a
       if(resumeJob){
         if(liveMeetingActive&&resumeJob.session_id!==liveSessionId)throw new Error("This saved export belongs to a different meeting.");
         persistentJobId=resumeJob.id;exportJobIdRef.current=resumeJob.id;
-        await updateStratMeetExportJob(supabase,resumeJob.id,userId,{status:"processing",progress:0,stage:"Resuming saved snapshot",error_message:null});
+        await updateStratMeetExportJob(supabase!,resumeJob.id,userId,{status:"processing",progress:0,stage:"Resuming saved snapshot",error_message:null});
         updateProgress("Resuming saved export snapshot…",3);
       }else{
         const durableSnapshot={
@@ -1831,7 +1831,7 @@ export default function StratMeet({ teamId, userId, members, canEdit, isOwner, a
           regionOverrides:{split:snapshotSplitRegionIds,merge:snapshotMergeGroups},capturedAt:new Date().toISOString(),
         };
         try{
-          await createStratMeetExportJob(supabase,{id:exportId,sessionId:liveMeetingActive?liveSessionId:null,teamId,actorId:userId,mapId:map.id,format:requestedFormat,layout:requestedLayout,fileName,snapshot:durableSnapshot});
+          await createStratMeetExportJob(supabase!,{id:exportId,sessionId:liveMeetingActive?liveSessionId:null,teamId,actorId:userId,mapId:map.id,format:requestedFormat,layout:requestedLayout,fileName,snapshot:durableSnapshot});
           persistentJobId=exportId;exportJobIdRef.current=exportId;
           updateProgress("Saved a recoverable export job…",3);
         }catch(error){setStatus(error instanceof Error?error.message:"A durable export job could not be created.");}
@@ -2205,12 +2205,12 @@ export default function StratMeet({ teamId, userId, members, canEdit, isOwner, a
       await exportJobWriteRef.current;
       const contentType=requestedFormat==="pdf"?"application/pdf":requestedFormat==="png-pages"||completeImageSegmented?"application/zip":"image/png";
       try{
-        const saved=await persistStratMeetExportArtifact(supabase,persistentJobId,userId,outputBlob,outputFilename,contentType);
+        const saved=await persistStratMeetExportArtifact(supabase!,persistentJobId,userId,outputBlob,outputFilename,contentType);
         const completedJob:StratMeetExportJob={id:persistentJobId!,session_id:liveMeetingActive?liveSessionId:null,map_id:map.id,format:requestedFormat,layout:requestedLayout,status:"complete",progress:100,stage:"Export saved",file_name:outputFilename,content_type:contentType,artifact_path:saved.path,artifact_size:outputBlob!.size,error_message:null,snapshot:{},created_at:new Date().toISOString(),completed_at:new Date().toISOString()};
         setExportJobHistory(current=>[completedJob,...current.filter(job=>job.id!==persistentJobId)].slice(0,8));
       }catch(error){
         persistenceWarning=error instanceof Error?error.message:"Secure export history could not be saved.";
-        void updateStratMeetExportJob(supabase,persistentJobId,userId,{status:"failed",progress:94,stage:"Local export ready · secure save failed",error_message:persistenceWarning}).catch(()=>{});
+        void updateStratMeetExportJob(supabase!,persistentJobId,userId,{status:"failed",progress:94,stage:"Local export ready · secure save failed",error_message:persistenceWarning}).catch(()=>{});
         setExportJobHistory(current=>current.map(job=>job.id===persistentJobId?{...job,status:"failed",progress:94,stage:"Local export ready · secure save failed",error_message:persistenceWarning}:job));
       }
     }
@@ -2241,7 +2241,7 @@ export default function StratMeet({ teamId, userId, members, canEdit, isOwner, a
   const resumeSavedExport=async(job:StratMeetExportJob)=>{
     if(!supabase)return;
     try{
-      const saved=await getStratMeetExportJobSnapshot(supabase,job.id,userId);
+      const saved=await getStratMeetExportJobSnapshot(supabase!,job.id,userId);
       if(!saved.snapshot||typeof saved.snapshot!=="object")throw new Error("This export has no recoverable snapshot. Start a new export from the current board.");
       await runTacticalExport(Boolean(saved.snapshot.compressed),saved.format,saved.layout,false,saved);
     }catch(error){setStatus(error instanceof Error?error.message:"The saved export could not be resumed.");}
