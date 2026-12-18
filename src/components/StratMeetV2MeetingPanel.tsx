@@ -1,15 +1,15 @@
 import { useCallback, useEffect, useState } from "react";
 import { supabase } from "../lib/supabase/client";
-import { startStratMeetV2, setStratMeetV2LiveSyncConsent } from "../lib/strat-meet-v2/realtime";
+import { startStratMeetV2, setStratMeetV2LiveSyncConsent, appendStratMeetV2Operation, subscribeToStratMeetV2 } from "../lib/strat-meet-v2/realtime";
 import "./StratMeetV2MeetingPanel.css";
 
 type Member = { user_id: string; display_name: string; player_number: number | null };
 type Session = { id: string; team_id: string; map_id: string; status: "active" | "ended"; started_by: string; created_at: string };
 type Proposal = { id: string; session_id: string; status: "pending" | "passed" | "cancelled"; electorate_size: number; yes_votes: number };
-type Props = { teamId: string; mapId: string; userId: string; members: Member[]; onMeetingStateChange?: (active: boolean, sessionId: string | null) => void; placement?: "entry" | "workspace" };
+type Props = { teamId: string; mapId: string; userId: string; members: Member[]; onMeetingStateChange?: (active: boolean, sessionId: string | null) => void; placement?: "entry" | "workspace"; autoJoin?: boolean; onOpenMap?: (mapId: string) => void; annotations?: unknown[]; onAnnotationsChange?: (items: unknown[]) => void };
 
 export default function StratMeetV2MeetingPanel(props: Props) {
-  const { teamId, mapId, userId, members, onMeetingStateChange, placement = "workspace" } = props;
+  const { teamId, mapId, userId, members, onMeetingStateChange, placement = "workspace", autoJoin = false, onOpenMap, annotations = [], onAnnotationsChange } = props;
   const [activeMeetings, setActiveMeetings] = useState<Session[]>([]);
   const [session, setSession] = useState<Session | null>(null);
   const [joined, setJoined] = useState(false);
@@ -17,7 +17,7 @@ export default function StratMeetV2MeetingPanel(props: Props) {
   const [endOpen, setEndOpen] = useState(false);
   const [proposal, setProposal] = useState<Proposal | null>(null);
   const [busy, setBusy] = useState(false);
-  const [notice, setNotice] = useState("");
+  const [notice, setNotice] = useState("");\n  const [syncState, setSyncState] = useState("synced");\n  const annotationsRef = useRef<unknown[]>([]);\n  const clientIdRef = useRef(crypto.randomUUID());\n  const clientSequenceRef = useRef(0);\n  const lastSequenceRef = useRef(0);
 
   const refresh = useCallback(async () => {
     const result = await supabase.from("strat_meet_sessions_v2").select("id,team_id,map_id,status,started_by,created_at").eq("team_id", teamId).eq("status", "active").order("created_at", { ascending: false });
@@ -27,7 +27,7 @@ export default function StratMeetV2MeetingPanel(props: Props) {
     setSession(rows.find(row => row.map_id === mapId) ?? null);
   }, [teamId, mapId]);
 
-  useEffect(() => { void refresh(); }, [refresh]);
+  useEffect(() => { void refresh(); }, [refresh]);\n  useEffect(() => { if (autoJoin && session && !joined) void join(session); }, [autoJoin, session?.id]);
 
   const memberName = (id: string) => members.find(member => member.user_id === id)?.display_name ?? "Team member";
 
@@ -132,7 +132,7 @@ export default function StratMeetV2MeetingPanel(props: Props) {
       {joined ? <div className="strat-v2-actions"><button className="is-quiet" onClick={() => void leave()}>Leave</button><button className="is-end" disabled={busy} onClick={() => void requestEnd()}>End meeting</button></div>
         : <button disabled={busy || !!session} onClick={() => session ? void join(session) : void start()}>{session ? "Join meeting" : "Start meeting"}</button>}
     </div>
-    {notice && <p className="strat-v2-notice" role="status">{notice}</p>}
+    {notice && <p className="strat-v2-notice" role="status">{notice}</p>}\n    {joined && <span className="strat-v2-sync-state">{syncState === "syncing" ? "Syncing" : syncState === "failed" ? "Sync issue" : syncState === "retrying" ? "Reconnecting" : "Synced"}</span>}
     {consentOpen && <div className="strat-v2-backdrop"><section className="strat-v2-dialog" role="dialog" aria-modal="true" aria-labelledby="strat-v2-consent-title"><span className="strat-v2-eyebrow">LIVE COLLABORATION</span><h3 id="strat-v2-consent-title">Share edits with your team?</h3><p>Every change, including each route point, will sync to the meeting as you work.</p><div className="strat-v2-dialog-actions"><button className="is-quiet" disabled={busy} onClick={() => void leave()}>Not now</button><button disabled={busy} onClick={() => void confirmSync()}>Continue</button></div></section></div>}
     {endOpen && proposal && <div className="strat-v2-backdrop"><section className="strat-v2-dialog" role="dialog" aria-modal="true" aria-labelledby="strat-v2-end-title"><span className="strat-v2-eyebrow">TEAM DECISION</span><h3 id="strat-v2-end-title">End this meeting?</h3><p>A majority of joined members must confirm. One cancellation stops the request.</p><div className="strat-v2-votes">{proposal.yes_votes} / {Math.floor(proposal.electorate_size / 2) + 1} confirmations</div><div className="strat-v2-dialog-actions"><button className="is-quiet" disabled={busy} onClick={() => void vote("cancel")}>Cancel request</button><button className="is-end" disabled={busy} onClick={() => void vote("end")}>Confirm end</button></div></section></div>}
   </div>;
