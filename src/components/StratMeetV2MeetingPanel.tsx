@@ -8,8 +8,8 @@ import "./StratMeetV2MeetingPanel.css";
 type Member = { user_id: string; display_name: string; player_number: number | null };
 type Session = { id: string; team_id: string; map_id: string; status: "active" | "ended"; started_by: string; created_at: string };
 type Proposal = { id: string; session_id: string; status: "pending" | "passed" | "cancelled"; electorate_size: number; yes_votes: number };
-type SharedCursor = { user_id: string; display_name: string; player_number: number | null; color: string; x: number; y: number; expires_at: number };
-type Props = { teamId: string; mapId: string; userId: string; members: Member[]; onMeetingStateChange?: (active: boolean, sessionId: string | null) => void; placement?: "entry" | "workspace"; autoJoin?: boolean; onOpenMap?: (mapId: string) => void; annotations?: unknown[]; onAnnotationsChange?: (items: unknown[] | ((current: unknown[]) => unknown[])) => void; selectedObjectId?: string | null; onCursorPublisherReady?: (publish: ((point:{x:number;y:number})=>void) | null) => void; onCursorEvent?: (cursor: SharedCursor) => void };
+type SharedCursor = { user_id: string; display_name: string; player_number: number | null; color: string; x: number; y: number; expires_at: number; left?: boolean };
+type Props = { teamId: string; mapId: string; userId: string; members: Member[]; onMeetingStateChange?: (active: boolean, sessionId: string | null) => void; placement?: "entry" | "workspace"; autoJoin?: boolean; onOpenMap?: (mapId: string) => void; annotations?: unknown[]; onAnnotationsChange?: (items: unknown[] | ((current: unknown[]) => unknown[])) => void; selectedObjectId?: string | null; onCursorPublisherReady?: (publish: ((point:{x:number;y:number}|null)=>void) | null) => void; onCursorEvent?: (cursor: SharedCursor) => void };
 
 export default function StratMeetV2MeetingPanel(props: Props) {
   const { teamId, mapId, userId, members, onMeetingStateChange, placement = "workspace", autoJoin = false, onOpenMap, annotations = [], onAnnotationsChange, selectedObjectId = null, onCursorPublisherReady, onCursorEvent } = props;
@@ -143,21 +143,33 @@ export default function StratMeetV2MeetingPanel(props: Props) {
     const channel=supabase.channel("strat-meet-v2-cursors:"+session.id);
     channel.on("broadcast",{event:"cursor"},({payload})=>{
       if(disposed||!payload||typeof payload!=="object")return;
-      const value=payload as Record<string,unknown>,actorId=typeof value.actor_id==="string"?value.actor_id:"",x=Number(value.x),y=Number(value.y);
-      if(!actorId||actorId===userId||!Number.isFinite(x)||!Number.isFinite(y)||x<0||x>1||y<0||y>1)return;
+      const value=payload as Record<string,unknown>,actorId=typeof value.actor_id==="string"?value.actor_id:"";
+      if(!actorId||actorId===userId)return;
+      if(value.left===true){onCursorEvent?.({user_id:actorId,display_name:"",player_number:null,color:"",x:0,y:0,expires_at:Date.now(),left:true});return;}
+      const x=Number(value.x),y=Number(value.y);
+      if(!Number.isFinite(x)||!Number.isFinite(y)||x<0||x>1||y<0||y>1)return;
       if(!joinedParticipantsRef.current.some(row=>row.user_id===actorId))return;
       const member=members.find(row=>row.user_id===actorId);
-      onCursorEvent?.({user_id:actorId,display_name:member?.display_name??"Team member",player_number:member?.player_number??null,color:participantColor(actorId),x,y,expires_at:Date.now()+2200});
+      onCursorEvent?.({user_id:actorId,display_name:member?.display_name??"Team member",player_number:member?.player_number??null,color:participantColor(actorId),x,y,expires_at:Date.now()+6500});
+    }).on("broadcast",{event:"cursor_leave"},({payload})=>{
+      const actorId=payload&&typeof payload==="object"&&typeof (payload as Record<string,unknown>).actor_id==="string"?String((payload as Record<string,unknown>).actor_id):"";
+      if(actorId&&actorId!==userId)onCursorEvent?.({user_id:actorId,display_name:"",player_number:null,color:"",x:0,y:0,expires_at:Date.now(),left:true});
     }).subscribe();
-    const publish=(point:{x:number;y:number})=>{
-      if(disposed||!Number.isFinite(point.x)||!Number.isFinite(point.y))return;
+    let lastPoint:{x:number;y:number}|null=null;
+    const sendPoint=(point:{x:number;y:number})=>{void channel.send({type:"broadcast",event:"cursor",payload:{actor_id:userId,x:point.x,y:point.y}});};
+    const publish=(point:{x:number;y:number}|null)=>{
+      if(disposed)return;
+      if(point===null){lastPoint=null;onCursorEvent?.({user_id:userId,display_name:"",player_number:null,color:"",x:0,y:0,expires_at:Date.now(),left:true});void channel.send({type:"broadcast",event:"cursor_leave",payload:{actor_id:userId,left:true}});return;}
+      if(!Number.isFinite(point.x)||!Number.isFinite(point.y))return;
       const now=performance.now();if(now-lastCursorSentAtRef.current<33)return;lastCursorSentAtRef.current=now;
-      const x=Math.max(0,Math.min(1,point.x)),y=Math.max(0,Math.min(1,point.y)),member=members.find(row=>row.user_id===userId);
-      onCursorEvent?.({user_id:userId,display_name:member?.display_name??"You",player_number:member?.player_number??null,color:participantColor(userId),x,y,expires_at:Date.now()+2200});
-      void channel.send({type:"broadcast",event:"cursor",payload:{actor_id:userId,x,y}});
+      lastPoint={x:Math.max(0,Math.min(1,point.x)),y:Math.max(0,Math.min(1,point.y))};
+      const member=members.find(row=>row.user_id===userId);
+      onCursorEvent?.({user_id:userId,display_name:member?.display_name??"You",player_number:member?.player_number??null,color:participantColor(userId),x:lastPoint.x,y:lastPoint.y,expires_at:Date.now()+6500});
+      sendPoint(lastPoint);
     };
+    const heartbeat=window.setInterval(()=>{if(lastPoint)sendPoint(lastPoint);},1800);
     onCursorPublisherReady?.(publish);
-    return()=>{disposed=true;onCursorPublisherReady?.(null);void supabase.removeChannel(channel);void supabase.removeChannel(roster);};
+    return()=>{disposed=true;window.clearInterval(heartbeat);if(lastPoint)void channel.send({type:"broadcast",event:"cursor_leave",payload:{actor_id:userId,left:true}});onCursorPublisherReady?.(null);void supabase.removeChannel(channel);void supabase.removeChannel(roster);};
   },[session?.id,joined,consentOpen,placement,userId,members,participantColor,onCursorPublisherReady,onCursorEvent]);
 
   useEffect(() => {
