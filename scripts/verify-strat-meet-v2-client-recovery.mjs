@@ -25,6 +25,8 @@ test("Strat Meet v2 replays queued edits only after authorization and consent ca
 test("Strat Meet v2 paginates operation history and recovers sequence gaps", async () => {
   const panel = await read("../src/components/StratMeetV2MeetingPanel.tsx");
   assert.match(panel, /gt\("operation_sequence", cursor\)/);
+  assert.match(panel, /lte\("operation_sequence", highWaterSequence\)/);
+  assert.match(panel, /strat_meet_board_state_v2/);
   assert.match(panel, /range\(0, 499\)/);
   assert.match(panel, /recoverMissingOperations/);
   assert.match(panel, /status===\"SUBSCRIBED\"/);
