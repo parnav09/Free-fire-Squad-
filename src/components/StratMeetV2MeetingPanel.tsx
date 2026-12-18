@@ -24,12 +24,15 @@ export default function StratMeetV2MeetingPanel(props: Props) {
   const [syncState, setSyncState] = useState("synced");
   const [editingConflict, setEditingConflict] = useState("");
   const [joinedParticipants, setJoinedParticipants] = useState<Array<{user_id:string;joined_at:string}>>([]);
+  const [participantHistory, setParticipantHistory] = useState<Array<{user_id:string;joined_at:string;left_at:string|null;last_seen_at:string}>>([]);
   const [expandedParticipant, setExpandedParticipant] = useState<string | null>(null);
   const joinedParticipantsRef = useRef<Array<{user_id:string;joined_at:string}>>([]);
+  const participantHistoryRef = useRef<Array<{user_id:string;joined_at:string;left_at:string|null;last_seen_at:string}>>([]);
   joinedParticipantsRef.current = joinedParticipants;
+  participantHistoryRef.current = participantHistory;
   const lastCursorSentAtRef = useRef(0);
   const participantColor = useCallback((id:string) => {
-    const ordered = [...joinedParticipantsRef.current].sort((a,b)=>a.joined_at.localeCompare(b.joined_at)||a.user_id.localeCompare(b.user_id));
+    const ordered = [...participantHistoryRef.current].sort((a,b)=>a.joined_at.localeCompare(b.joined_at)||a.user_id.localeCompare(b.user_id));
     const index = ordered.findIndex(row=>row.user_id===id);
     return `hsl(${((Math.max(0,index))*137.508+18)%360} 78% 62%)`;
   },[]);
@@ -135,12 +138,12 @@ export default function StratMeetV2MeetingPanel(props: Props) {
     if (!session || !joined || consentOpen || placement !== "workspace") { onCursorPublisherReady?.(null); return; }
     let disposed=false;
     const refreshParticipants=async()=>{
-      const {data,error}=await supabase.from("strat_meet_participants_v2").select("user_id,joined_at").eq("session_id",session.id).is("left_at",null).gt("last_seen_at",new Date(Date.now()-45000).toISOString()).order("joined_at",{ascending:true});
-      if(!disposed&&!error)setJoinedParticipants((data??[]) as Array<{user_id:string;joined_at:string}>);
+      const {data,error}=await supabase.from("strat_meet_participants_v2").select("user_id,joined_at,left_at,last_seen_at").eq("session_id",session.id).order("joined_at",{ascending:true});
+      if(!disposed&&!error){const rows=(data??[]) as Array<{user_id:string;joined_at:string;left_at:string|null;last_seen_at:string}>;setParticipantHistory(rows);setJoinedParticipants(rows.filter(row=>row.left_at===null&&Date.parse(row.last_seen_at)>Date.now()-45000).map(({user_id,joined_at})=>({user_id,joined_at})));}
     };
     void refreshParticipants();
     const roster=supabase.channel("strat-meet-v2-roster:"+session.id).on("postgres_changes",{event:"*",schema:"public",table:"strat_meet_participants_v2",filter:"session_id=eq."+session.id},()=>{void refreshParticipants();}).subscribe();
-    const channel=supabase.channel("strat-meet-v2-cursors:"+session.id);
+    const channel=supabase.channel("strat-meet-v2-cursors:"+session.id,{config:{private:true}});
     channel.on("broadcast",{event:"cursor"},({payload})=>{
       if(disposed||!payload||typeof payload!=="object")return;
       const value=payload as Record<string,unknown>,actorId=typeof value.actor_id==="string"?value.actor_id:"";
