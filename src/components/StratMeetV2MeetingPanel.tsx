@@ -157,9 +157,10 @@ export default function StratMeetV2MeetingPanel(props: Props) {
     }).on("broadcast",{event:"cursor_leave"},({payload})=>{
       const actorId=payload&&typeof payload==="object"&&typeof (payload as Record<string,unknown>).actor_id==="string"?String((payload as Record<string,unknown>).actor_id):"";
       if(actorId&&actorId!==userId)onCursorEvent?.({user_id:actorId,display_name:"",player_number:null,color:"",x:0,y:0,expires_at:Date.now(),left:true});
-    }).subscribe();
+    });
+    let channelReady=false;
     let lastPoint:{x:number;y:number}|null=null;
-    const sendPoint=(point:{x:number;y:number})=>{void channel.send({type:"broadcast",event:"cursor",payload:{actor_id:userId,x:point.x,y:point.y}});};
+    const sendPoint=(point:{x:number;y:number})=>{if(channelReady)void channel.send({type:"broadcast",event:"cursor",payload:{actor_id:userId,x:point.x,y:point.y}});};
     const publish=(point:{x:number;y:number}|null)=>{
       if(disposed)return;
       if(point===null){lastPoint=null;onCursorEvent?.({user_id:userId,display_name:"",player_number:null,color:"",x:0,y:0,expires_at:Date.now(),left:true});void channel.send({type:"broadcast",event:"cursor_leave",payload:{actor_id:userId,left:true}});return;}
@@ -171,6 +172,7 @@ export default function StratMeetV2MeetingPanel(props: Props) {
       sendPoint(lastPoint);
     };
     const heartbeat=window.setInterval(()=>{if(lastPoint)sendPoint(lastPoint);},1800);
+    channel.subscribe(status=>{channelReady=status==="SUBSCRIBED";if(channelReady&&lastPoint)sendPoint(lastPoint);});
     onCursorPublisherReady?.(publish);
     return()=>{disposed=true;window.clearInterval(heartbeat);if(lastPoint)void channel.send({type:"broadcast",event:"cursor_leave",payload:{actor_id:userId,left:true}});onCursorPublisherReady?.(null);void supabase.removeChannel(channel);void supabase.removeChannel(roster);};
   },[session?.id,joined,consentOpen,placement,userId,members,participantColor,onCursorPublisherReady,onCursorEvent]);
