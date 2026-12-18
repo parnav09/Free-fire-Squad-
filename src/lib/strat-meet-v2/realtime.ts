@@ -70,6 +70,21 @@ export async function endStratMeetV2(client: SupabaseClient, sessionId: string) 
  * The UI must obtain the member's explicit live-sync confirmation before
  * calling this method. Each route point/shape edit is appended independently.
  */
+export async function setStratMeetV2LiveSyncConsent(
+  client: SupabaseClient,
+  sessionId: string,
+  confirmed: boolean,
+): Promise<void> {
+  const { data, error } = await client.rpc("strat_meet_set_live_sync_consent_v2", {
+    p_session_id: sessionId,
+    p_confirmed: confirmed,
+  });
+  if (error) throw new Error(error.message);
+  if (!data || data.confirmed !== confirmed) {
+    throw new Error("live_sync_consent_response_invalid");
+  }
+}
+
 export async function appendStratMeetV2Operation(
   client: SupabaseClient,
   input: StratMeetV2OperationInput,
