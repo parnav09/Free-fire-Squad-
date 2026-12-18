@@ -104,7 +104,7 @@ export default function StratMeetMobileTouchpad({
           start.x = event.clientX;
           start.y = event.clientY;
           const next = onMove({ x: dx * 0.52, y: dy * 0.52 });
-          if (penArmed.current && allowPen) {
+          if (penArmed.current && allowPen && Math.hypot(movedX, movedY) > MOVEMENT_CANCEL_PX) {
             if (!drawing.current) {
               drawing.current = true;
               onDrawStart(next);
