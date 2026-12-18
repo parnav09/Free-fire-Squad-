@@ -1383,7 +1383,7 @@ export default function StratMeet({ teamId, userId, members, canEdit, isOwner, a
       setStatus(updated.length<2?(tool==="arrow"?"Arrow start set · add its next waypoint.":"Route start set · add another waypoint."):String(updated.length)+" connected route points · finish when the path is complete.");
       return;
     } else if ((tool === "shape" && shapeType === "polygon") || (tool === "zone" && zoneBoundary === "polygon")) {
-      setShapeDraft((current) => { if(current.length>=100){setStatus("Polygon limit reached · use at most 100 vertices.");return current;}const last=current.at(-1),first=current[0];if(last&&Math.hypot(last.x-x,last.y-y)<.003){setStatus("Move farther from the previous vertex.");return current;}if(current.length>=3&&first&&Math.hypot(first.x-x,first.y-y)<.003){setStatus("Polygon closes automatically · use Finish instead of repeating the first point.");return current;}const updated=[...current,{x,y}];publishShapeDraftPreview(updated,"polygon");setStatus(String(updated.length)+" polygon vertices · add at least 3, then finish.");return updated; });
+      if(shapeDraft.length>=100){setStatus("Polygon limit reached · use at most 100 vertices.");return;}const last=shapeDraft.at(-1),first=shapeDraft[0];if(last&&Math.hypot(last.x-x,last.y-y)<.003){setStatus("Move farther from the previous vertex.");return;}if(shapeDraft.length>=3&&first&&Math.hypot(first.x-x,first.y-y)<.003){setStatus("Polygon closes automatically · use Finish instead of repeating the first point.");return;}const updated=[...shapeDraft,{x,y}];setShapeDraft(updated);publishShapeDraftPreview(updated,"polygon");setStatus(String(updated.length)+" polygon vertices · add at least 3, then finish.");
       return;
     } else if (tool === "shape" || tool === "zone") {
       if(shapeDraft.length===0){setShapeDraft([{x,y}]);publishShapeDraftPreview([{x,y}],shape);setStatus("Start point set · tap the opposite corner to size this object.");return;}
@@ -1444,7 +1444,7 @@ export default function StratMeet({ teamId, userId, members, canEdit, isOwner, a
     
     setStatus("Saved locally · cloud sync queued.");
     setTool("select");
-  }, [annotations, annotations.length, canEditCanvas, fillColor, liveMeetingActive, map, markerType, objectColor, pinType, routeDraft, publishRouteDraftPreview, routeArrow, routeDash, routeStyle, selectedPlayer, shapeDraft, shapeType, strokeWidth, textDraft, tool, zoneBoundary, zoneType]);
+  }, [annotations, annotations.length, canEditCanvas, fillColor, liveMeetingActive, map, markerType, objectColor, pinType, routeDraft, publishRouteDraftPreview, routeArrow, routeDash, routeStyle, selectedPlayer, shapeDraft, shapeType, strokeWidth, textDraft, tool, zoneBoundary, zoneType, publishShapeDraftPreview, clearShapeDraftPreview]);
 
   const finishRoute = useCallback(() => {
     if(routePattern==="branch"&&routeDraft.length<3){setStatus("Branching needs a start point and at least two exit points.");return;}
@@ -1481,7 +1481,7 @@ export default function StratMeet({ teamId, userId, members, canEdit, isOwner, a
     const polygon: Annotation = { id: makeId(), kind: isZone ? "zone" : "shape", x: shapeDraft[0].x, y: shapeDraft[0].y, points: shapeDraft, shape: "polygon", variant: isZone ? zoneType : undefined, label: isZone ? zoneType.toUpperCase() : "Polygon", color: objectColor, fill: fillColor, opacity: .2, width: strokeWidth, layer: isZone ? "Zones" : "Shapes" };
     clearShapeDraftPreview(); commitAnnotations((items) => [...items, polygon]); setSelectedId(polygon.id); setSelectedIds([polygon.id]); setShapeDraft([]); setTool("select"); setStatus(isZone ? "Tactical zone added." : "Polygon added.");
     
-  }, [shapeDraft, objectColor, fillColor, strokeWidth, tool, zoneType, liveMeetingActive]);
+  }, [shapeDraft, objectColor, fillColor, strokeWidth, tool, zoneType, clearShapeDraftPreview]);
 
   const groupSelected = () => { if (selectedIds.length < 2) return; const groupId=makeId(); commitAnnotations((items)=>items.map((item)=>selectedIds.includes(item.id)&&!item.locked?{...item,groupId}:item)); setStatus("Selected objects grouped."); };
   const ungroupSelected = () => { const groups=new Set(annotations.filter((item)=>selectedIds.includes(item.id)&&item.groupId&&!item.locked).map((item)=>item.groupId)); if(!groups.size)return; commitAnnotations((items)=>items.map((item)=>groups.has(item.groupId)&&!item.locked?{...item,groupId:undefined}:item)); setStatus("Unlocked group members released."); };
