@@ -1504,3 +1504,42 @@ button.strat-mode-card:hover { border-color: rgba(112,216,237,.62); transform: t
 .strat-player-overview-stats strong{overflow-wrap:anywhere;color:#d6e8f5;font-size:10px;font-weight:800;}
 .strat-player-following-note{color:#8eb6c5;font-size:9px;}
 @media(max-width:700px){.strat-player-follow-panel{grid-template-columns:minmax(0,1fr);gap:8px;padding:8px}.strat-player-follow-overview{padding:9px}.strat-canvas-toolbar{gap:7px}.strat-follow-toggle{min-height:32px;padding:0 8px}}
+
+
+/* Follow roster: compact on desktop, comfortable and self-dismissing on touch screens. */
+.strat-chevron-glyph{display:block;width:15px;height:15px;flex:none;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.strat-player-overview-heading button .strat-action-glyph,.strat-live-pointer-dismiss .strat-action-glyph{display:block;width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.strat-player-overview-heading button{display:grid;place-items:center;min-width:36px;min-height:36px;width:36px;height:36px}
+.strat-live-pointer-dismiss{display:grid;place-items:center;min-width:32px;min-height:32px}
+.strat-player-follow-row{min-height:42px}
+.strat-player-follow-check{min-width:40px;min-height:40px}
+.strat-player-follow-check input{width:17px;height:17px}
+.strat-player-overview-trigger{min-height:40px;font-size:11px}
+.strat-player-overview-heading span,.strat-player-overview-stats span{font-size:9px}
+.strat-player-following-note{font-size:10px}
+.strat-follow-toggle{min-height:40px}
+.strat-canvas-toolbar{flex-wrap:wrap;row-gap:8px}
+.strat-canvas-toolbar>div{display:flex;align-items:center;justify-content:flex-end;gap:7px;flex-wrap:wrap;min-width:0}
+.strat-canvas-toolbar>div>button{min-width:38px;min-height:38px}
+.strat-export-preview-tools button{display:inline-grid;place-items:center;min-width:40px;min-height:40px}
+.strat-export-preview-tools .strat-zoom-glyph{width:17px;height:17px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round}
+.strat-legend-item>button .strat-action-glyph{display:block;width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+@media(max-width:760px){
+  .strat-follow-toggle,.strat-touchpad-toggle{min-height:44px;padding-inline:11px;font-size:10px}
+  .strat-canvas-toolbar{align-items:stretch;gap:8px}
+  .strat-canvas-toolbar>span{flex:1 1 100%;font-size:10px;line-height:1.45}
+  .strat-canvas-toolbar>div{justify-content:space-between;gap:6px;width:100%}
+  .strat-canvas-toolbar>div>button{min-width:40px;min-height:44px}
+  .strat-player-follow-panel{grid-template-columns:minmax(0,1fr);gap:9px;padding:9px}
+  .strat-player-follow-row{min-height:46px;padding-inline:8px}
+  .strat-player-overview-trigger{min-height:44px;font-size:11px}
+  .strat-player-follow-check{min-width:44px;min-height:44px}
+  .strat-player-follow-check input{width:18px;height:18px}
+  .strat-player-overview-heading button{min-width:40px;min-height:40px;width:40px;height:40px}
+  .strat-live-pointer-dismiss{min-width:40px;min-height:40px}
+  .strat-mobile-tools button{min-height:48px}
+  .strat-mobile-tools button small{font-size:9px;line-height:1.15}
+  .strat-export-preview-tools button{min-width:44px;min-height:44px}
+}
+@media(max-width:380px){.strat-canvas-toolbar>div{gap:4px}.strat-canvas-toolbar>div>button{min-width:36px;padding-inline:7px}.strat-follow-toggle small{max-width:72px}}
+@media(prefers-reduced-motion:reduce){.strat-follow-toggle,.strat-canvas-toolbar>div>button{transition:none!important}}
