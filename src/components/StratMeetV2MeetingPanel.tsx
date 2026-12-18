@@ -208,13 +208,13 @@ export default function StratMeetV2MeetingPanel(props: Props) {
       if(!joinedParticipantsRef.current.some(row=>row.user_id===actorId))return;
       const member=members.find(row=>row.user_id===actorId);
       onCursorEvent?.({user_id:actorId,display_name:member?.display_name??"Team member",player_number:member?.player_number??null,color:participantColor(actorId),x,y,expires_at:Date.now()+6500});
-    for(const eventName of ["focus","preview","object-preview","route-preview","shape-preview"] as const){
+    for(const eventName of ["focus","preview","object-preview","route-preview","shape-preview","clear-previews"] as const){
       channel.on("broadcast",{event:eventName},({payload})=>{
         if(disposed||!payload||typeof payload!=="object")return;
         const event=payload as StratMeetEphemeralEvent;
         if(event.session_id!==session.id||event.actor_id===userId||!joinedParticipantsRef.current.some(row=>row.user_id===event.actor_id)||!isFreshStratMeetEphemeralEvent(event))return;
         if(event.points&&(!Array.isArray(event.points)||event.points.length>100||!event.points.every(point=>Number.isFinite(point.x)&&Number.isFinite(point.y)&&point.x>=0&&point.x<=1&&point.y>=0&&point.y<=1)))return;
-        onEphemeralEventsChange?.(current=>upsertStratMeetEphemeralEvent(current,event,userId,session.id));
+        if(event.event_type==="clear-previews")onEphemeralEventsChange?.([]);else onEphemeralEventsChange?.(current=>upsertStratMeetEphemeralEvent(current,event,userId,session.id));
       });
     }
     }).on("broadcast",{event:"cursor_leave"},({payload})=>{
@@ -241,7 +241,7 @@ export default function StratMeetV2MeetingPanel(props: Props) {
     const publishPreview=(draft:StratMeetEphemeralDraft)=>{
       if(disposed||!navigator.onLine)return;
       const now=Date.now(),member=members.find(row=>row.user_id===userId);
-      const ttl=draft.event_type==="focus"?4500:draft.event_type==="cursor"?1600:draft.event_type==="object-preview"?700:draft.event_type==="route-preview"?300000:2200;
+      const ttl=draft.event_type==="focus"?4500:draft.event_type==="cursor"?1600:draft.event_type==="object-preview"?700:draft.event_type==="route-preview"?30000:2200;
       const event:StratMeetEphemeralEvent={session_id:session.id,event_id:crypto.randomUUID(),actor_id:userId,user_id:userId,display_name:member?.display_name??"Team member",player_number:member?.player_number??null,event_type:draft.event_type,x:Math.max(0,Math.min(1,draft.x??0)),y:Math.max(0,Math.min(1,draft.y??0)),region:draft.region,object_id:draft.object_id?.slice(0,128),label:draft.label?.slice(0,80),points:draft.points?.slice(0,100),color:draft.color,fill:draft.fill,width:draft.width,opacity:draft.opacity,shape:draft.shape,dash:draft.dash,arrowhead:draft.arrowhead,variant:draft.variant,sent_at:new Date(now).toISOString(),expires_at:new Date(now+ttl).toISOString()};
       const highFrequency=draft.event_type==="preview"||draft.event_type==="object-preview";
       if(!highFrequency){sendPreviewNow(event);return;}
