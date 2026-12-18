@@ -159,6 +159,7 @@ test("Strat Meet V2 streams transient tool previews without writing draft points
 test("redundant Share View toolbar control is removed while Follow and live board sync remain", async () => {
   const workspace = await read("../src/components/StratMeet.tsx");
   const panel = await read("../src/components/StratMeetV2MeetingPanel.tsx");
+  const css = await read("../src/components/StratMeet.css");
   assert.doesNotMatch(workspace, /Share view/i);
   assert.match(workspace, /className=\"strat-follow-toggle\"/);
   assert.match(workspace, /strat-player-follow-panel/);
@@ -166,7 +167,7 @@ test("redundant Share View toolbar control is removed while Follow and live boar
   assert.match(workspace, /<StratChevronGlyph direction=\{followPanelOpen\?"up":"down"\} \/>/);
   assert.match(workspace, /<StratActionGlyph name="close" \/>/);
   assert.doesNotMatch(workspace, />[×↑↓−+]<\/button>/);
-  assert.match(workspace, /min-height:44px/);
+  assert.match(css, /min-height:44px/);
   assert.doesNotMatch(panel, /className="strat-v2-sync-state"/);
   assert.match(panel, /strat-v2-live/);
   assert.match(panel, /appendStratMeetV2Operation/);
