@@ -36,6 +36,7 @@ test("mobile touchpad is a cursor-only controller with a deliberate hold-to-draw
   const workspace = await read("../src/components/StratMeet.tsx");
   const touchpad = await read("../src/components/StratMeetMobileTouchpad.tsx");
   const touchpadCss = await read("../src/components/StratMeetMobileTouchpad.css");
+  const workspaceCss = await read("../src/components/StratMeet.css");
   const mapViewport = workspace.indexOf('className="strat-map-viewport"');
   const mapStatus = workspace.indexOf('className="strat-readonly-note"');
   const touchpadIndex = workspace.indexOf("<StratMeetMobileTouchpad");
@@ -56,9 +57,9 @@ test("mobile touchpad is a cursor-only controller with a deliberate hold-to-draw
   assert.match(touchpad, /onDrawEnd\(lastPoint\.current\)/);
   assert.doesNotMatch(touchpad, /onPlace|Place \/ Select|dispatchEvent/);
   assert.match(touchpadCss, /\.strat-touchpad-body\{display:grid;grid-template-columns:minmax\(0,1fr\)/);
-  assert.match(touchpadCss, /\.strat-touchpad-shell\{position:fixed!important;left:50%!important;/, "mobile touchpad must float above the workspace instead of taking flex layout space");
-  assert.match(touchpadCss, /\.strat-touchpad-shell\.is-open\{transform:translate3d\(-50%,0,0\) scale\(1\)!important;\}/);
-  assert.doesNotMatch(touchpadCss, /\.strat-touchpad-shell\{position:relative!important;/, "touchpad must not reflow the map viewport when toggled");
+  assert.match(workspaceCss, /\.strat-touchpad-shell\{position:fixed!important;left:50%!important;/, "mobile touchpad must float above the workspace instead of taking flex layout space");
+  assert.match(workspaceCss, /\.strat-touchpad-shell\.is-open\{transform:translate3d\(-50%,0,0\) scale\(1\)!important;\}/);
+  assert.doesNotMatch(workspaceCss, /\.strat-touchpad-shell\{position:relative!important;/, "touchpad must not reflow the map viewport when toggled");
 });
 
 test("touchpad and desktop mouse share one ephemeral Realtime cursor stream with per-player identity", async () => {
