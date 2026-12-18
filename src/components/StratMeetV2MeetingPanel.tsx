@@ -47,9 +47,9 @@ export default function StratMeetV2MeetingPanel(props: Props) {
       if (joinedResult.error) throw joinedResult.error;
       const consent = await supabase.from("strat_meet_live_sync_consents_v2").select("confirmed_at").eq("session_id", target.id).eq("user_id", userId).maybeSingle();
       if (consent.error) throw consent.error;
-      setSession(target); setJoined(true); onOpenMap?.(target.map_id);
+      setSession(target); setJoined(true);
       if (!consent.data) setConsentOpen(true);
-      else onMeetingStateChange?.(true, target.id);
+      else { onOpenMap?.(target.map_id); onMeetingStateChange?.(true, target.id); }
     } catch (error) { setNotice(error instanceof Error ? error.message : "Could not join this meeting."); }
     finally { setBusy(false); }
   };
@@ -72,6 +72,7 @@ export default function StratMeetV2MeetingPanel(props: Props) {
     try {
       await setStratMeetV2LiveSyncConsent(supabase, session.id, true);
       setConsentOpen(false);
+      onOpenMap?.(session.map_id);
       onMeetingStateChange?.(true, session.id);
     } catch (error) { setNotice(error instanceof Error ? error.message : "Could not enable live collaboration."); }
     finally { setBusy(false); }
@@ -132,6 +133,25 @@ export default function StratMeetV2MeetingPanel(props: Props) {
       },
       onStatus: status => setSyncState(status === "SUBSCRIBED" ? "synced" : "retrying"),
     });
+    void (async () => {
+      const { data, error } = await supabase.from("strat_meet_operations_v2")
+        .select("session_id,operation_sequence,op_id,actor_id,client_id,client_sequence,operation_type,object_id,object_revision,payload,accepted_at")
+        .eq("session_id", session.id).order("operation_sequence", { ascending: true }).limit(1000);
+      if (error || !data) return;
+      const objects = new Map<string, Record<string, unknown>>();
+      for (const operation of data as unknown as Array<{operation_sequence:number;operation_type:string;object_id:string;payload:Record<string,unknown>}>) {
+        lastSequenceRef.current = Math.max(lastSequenceRef.current, operation.operation_sequence);
+        if (operation.operation_type === "delete") objects.delete(operation.object_id);
+        else {
+          const object = operation.payload?.object;
+          if (object && typeof object === "object") objects.set(operation.object_id, object as Record<string, unknown>);
+        }
+      }
+      remoteUpdateRef.current = true;
+      const snapshot = Array.from(objects.values());
+      annotationsRef.current = snapshot;
+      onAnnotationsChange(snapshot);
+    })();
     return () => { void supabase.removeChannel(channel); };
   }, [joined, onAnnotationsChange, session?.id, userId]);
 
