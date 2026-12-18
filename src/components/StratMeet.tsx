@@ -2319,6 +2319,15 @@ export default function StratMeet({ teamId, userId, members, canEdit, isOwner, a
     return()=>{window.removeEventListener("blur",cancelOnBlur);document.removeEventListener("visibilitychange",cancelWhenHidden);};
   },[cancelPointerGestures]);
 
+  const handleRemoteBoardClear=useCallback(()=>{
+    cancelPointerGestures();
+    clearRouteDraftPreview();
+    clearShapeDraftPreview();
+    setRouteDraft([]);
+    setShapeDraft([]);
+    setEphemeralEvents([]);
+  },[cancelPointerGestures,clearRouteDraftPreview,clearShapeDraftPreview]);
+
   const clearCurrentMap = async() => {
     if(!canEditCanvas||clearBusyRef.current)return;
     if(liveMeetingActive&&!isOwner){setStatus("Only the Team Owner can clear the shared board.");return;}
@@ -2562,7 +2571,7 @@ export default function StratMeet({ teamId, userId, members, canEdit, isOwner, a
         onEphemeralEventsChange={setEphemeralEvents}
         onEphemeralPublisherReady={registerEphemeralPublisher}
         boardGestureActive={boardGestureActive}
-        onBoardClear={()=>{cancelPointerGestures();clearRouteDraftPreview();clearShapeDraftPreview();setRouteDraft([]);setShapeDraft([]);setEphemeralEvents([]);}}
+        onBoardClear={handleRemoteBoardClear}
         onMeetingStateChange={handleV2WorkspaceMeetingStateChange}
       />
       {isArchivedPreview&&endedBoard&&<div className="strat-ended-board-banner" role="status"><div><strong>ENDED MEETING PLAN</strong><span>Read-only · export before {new Date(endedBoard.session.board_export_deadline??new Date(new Date(endedBoard.session.ended_at??new Date().toISOString()).getTime()+24*60*60*1000).toISOString()).toLocaleString()}. After this deadline, the shared plan and uploaded images are permanently cleared and cannot be restored from the server.</span></div><div className="strat-ended-board-actions"><button type="button" onClick={()=>{setExportProgress(null);setExportStudioOpen(true);}}>Export Plan</button><button type="button" onClick={()=>{setEndedBoardDismissedId(endedBoard.session.id);liveMeetingTouchedRef.current=false;setHydratedMapKey("");setEndedBoard(null);setSelectedId(null);setSelectedIds([]);setStatus("Returning to your personal map draft…");}}>Close archive</button></div></div>}
