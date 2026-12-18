@@ -845,13 +845,19 @@ export default function StratMeet({ teamId, userId, members, canEdit, isOwner, a
     // Update the ref synchronously so a Realtime preview or ResizeObserver callback
     // in the same frame cannot restart following before React commits the state.
     followPausedRef.current=true;
+    if(followedPlayerId){
+      setFollowedPlayerId(null);setOverviewPlayerId(null);
+      const saved=personalCameraBeforeFollowRef.current;
+      if(saved){cameraStateRef.current={zoom:saved.zoom,offset:{...saved.offset}};setZoom(saved.zoom);setOffset({...saved.offset});}
+      personalCameraBeforeFollowRef.current=null;
+    }
     const visible=getNormalizedViewport();
     if(visible)followMapCenterRef.current={x:visible.x+visible.width/2,y:visible.y+visible.height/2};
     setFollowPaused(true);followTargetRef.current=null;
     if(followAnimationRef.current!==undefined)cancelAnimationFrame(followAnimationRef.current);
     followAnimationRef.current=undefined;followFrameTimeRef.current=undefined;
     followCameraRef.current={...cameraStateRef.current,offset:{...cameraStateRef.current.offset}};
-  },[getNormalizedViewport]);
+  },[getNormalizedViewport,followedPlayerId]);
   useEffect(()=>{
     followPausedRef.current=true;setFollowPaused(true);setSharedFocus(null);followTargetRef.current=null;
     if(followAnimationRef.current!==undefined)cancelAnimationFrame(followAnimationRef.current);
