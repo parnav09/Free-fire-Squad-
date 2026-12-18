@@ -327,7 +327,6 @@ export default function StratMeetV2MeetingPanel(props: Props) {
   }, [joined, onMeetingStateChange, session]);
 
   if (placement === "entry") {
-    const active = activeMeetings[0];
     return activeMeetings.length ? <div className="strat-v2-entry-list">{activeMeetings.map(meeting => <div className="strat-v2-join-card" key={meeting.id}><div><span>ACTIVE TEAM MEETING</span><strong>{mapName(meeting.map_id)}</strong><small>Started by {memberName(meeting.started_by)}</small></div><button disabled={busy} onClick={() => void join(meeting)}>Join</button></div>)}</div> : null;
   }
 
