@@ -2566,7 +2566,7 @@ export default function StratMeet({ teamId, userId, members, canEdit, isOwner, a
                 <span className="strat-map-card-name">{item.name}</span>
               </button>
               <button className="strat-map-start-meeting" type="button" aria-label={"Start meeting on " + item.name} onClick={() => void startMapMeeting(item)}>
-                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>
+                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5.5 18.5 12 8 18.5Z"/></svg>
               </button>
             </div>
           ))}
@@ -3237,7 +3237,7 @@ export default function StratMeet({ teamId, userId, members, canEdit, isOwner, a
                 <button type="button" role="menuitem" disabled={!!contextMenuObject.locked} onClick={()=>{commitAnnotations(items=>items.filter(item=>item.id!==contextMenuObject.id));setSelectedId(null);setSelectedIds([]);setContextMenu(null);}}>Delete</button>
               </>:<>
                 <button type="button" role="menuitem" onClick={()=>{const pin:Annotation={id:makeId(),kind:"pin",x:contextMenu.mapX,y:contextMenu.mapY,label:"PLAN",pinType:"PLAN"};commitAnnotations(items=>[...items,pin]);setSelectedId(pin.id);setSelectedIds([pin.id]);setContextMenu(null);}}>Add PLAN pin here</button>
-                {liveMeetingActive&&<button type="button" role="menuitem" onClick={()=>{const region=focusRegionForAnnotations([{id:"focus",kind:"pin",x:contextMenu.mapX,y:contextMenu.mapY,label:"Focus"}]);if(region)sharedFocusPublisherRef.current?.(region);ephemeralPublisherRef.current({event_type:"focus",x:contextMenu.mapX,y:contextMenu.mapY});setContextMenu(null);}}>Share focus here</button>}
+                {liveMeetingActive&&<button type="button" role="menuitem" onClick={()=>{const region=focusRegionForAnnotations([{id:"focus",kind:"pin",x:contextMenu.mapX,y:contextMenu.mapY,label:"Focus"}]);if(region)sharedFocusPublisherRef.current?.(region);ephemeralPublisherRef.current({event_type:"focus",x:contextMenu.mapX,y:contextMenu.mapY});setContextMenu(null);}}>Share focus at this point</button>}
               </>}
               <button type="button" role="menuitem" onClick={()=>setContextMenu(null)}>Cancel</button>
             </div>}
