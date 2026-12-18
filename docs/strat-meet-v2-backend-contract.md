@@ -29,7 +29,7 @@ This additive collaboration slice follows the v1 retirement and keeps the v2 mee
 - Reconnect replay is ordered, sequential and idempotent. Successful acknowledgements remove their queue rows; retryable network failures retain them.
 - The server remains authoritative for membership, active meeting state and explicit live-sync consent. A permission/consent failure pauses replay and retains the pending operations rather than bypassing authorization.
 - Realtime resubscription triggers sequence recovery so missed events during a disconnect are fetched before normal live delivery continues.
-- Meeting history is reconstructed through sequence-cursor pagination in bounded 500-row pages; no fixed 1,000-operation ceiling truncates long meetings.
+- Meeting history is reconstructed through sequence-cursor pagination in bounded 500-row pages against a captured board-sequence watermark, preventing a busy live meeting from making the initial recovery loop chase an ever-moving tail. No fixed 1,000-operation ceiling truncates long meetings.
 
 ## Client confirmation
 Before enabling continuous per-operation sync the UI shows a one-time consent confirmation explaining that each edit (including each route point) is sent to teammates as it is made. Until confirmed, the member remains in Solo Edit and queued replay is paused.
