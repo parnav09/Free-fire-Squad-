@@ -687,9 +687,10 @@ export default function StratMeet({ teamId, userId, members, canEdit, isOwner, a
     selectionBoxRef.current=null;setSelectionBox(null);setSelectionLasso([]);
     if(drawPreviewIdRef.current&&liveMeetingActiveRef.current){const tail=drawPointsRef.current.at(-1)??{x:0,y:0};ephemeralPublisherRef.current({event_type:"preview",object_id:drawPreviewIdRef.current,label:"Pen stroke",x:tail.x,y:tail.y,points:[],color:"#72d8ee",variant:"straight",intent:"gesture"});}
     drawPointerRef.current=null;drawPointsRef.current=[];drawPreviewIdRef.current=null;setDrawPreview([]);
+    if(eraserPreviewIdRef.current&&liveMeetingActiveRef.current&&liveSessionId)ephemeralPublisherRef.current({event_type:"preview",object_id:eraserPreviewIdRef.current,label:"Eraser path",points:[],x:0,y:0,color:"#ff6b78",intent:"gesture"});eraserPreviewIdRef.current=null;
     eraserPointerRef.current=null;eraserPointsRef.current=[];
     vertexDragRef.current=null;transformDragRef.current=null;dragRef.current=null;setBoardGestureActive(false);
-  },[cancelFocusPress]);
+  },[cancelFocusPress,liveSessionId]);
   useEffect(()=>()=> {
     // Unmount cleanup is ref-only: never schedule React state updates while the
     // workspace is being removed. Roll back any live preview in the local draft
@@ -707,6 +708,7 @@ export default function StratMeet({ teamId, userId, members, canEdit, isOwner, a
     panRef.current=null;pinchRef.current=null;touchTapRef.current=null;
     if(drawPreviewIdRef.current&&liveMeetingActiveRef.current){const tail=drawPointsRef.current.at(-1)??{x:0,y:0};ephemeralPublisherRef.current({event_type:"preview",object_id:drawPreviewIdRef.current,label:"Pen stroke",x:tail.x,y:tail.y,points:[],color:"#72d8ee",variant:"straight",intent:"gesture"});}
     drawPointerRef.current=null;drawPointsRef.current=[];drawPreviewIdRef.current=null;
+    if(eraserPreviewIdRef.current&&liveMeetingActiveRef.current)ephemeralPublisherRef.current({event_type:"preview",object_id:eraserPreviewIdRef.current,label:"Eraser path",points:[],x:0,y:0,color:"#ff6b78",intent:"gesture"});eraserPreviewIdRef.current=null;
     eraserPointerRef.current=null;eraserPointsRef.current=[];
     selectionBoxRef.current=null;vertexDragRef.current=null;transformDragRef.current=null;dragRef.current=null;
     if(focusPressTimerRef.current!==undefined)window.clearTimeout(focusPressTimerRef.current);
