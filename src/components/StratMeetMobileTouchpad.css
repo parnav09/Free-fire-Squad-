@@ -23,3 +23,5 @@
   .strat-touchpad-shell,.strat-touchpad-shell.is-open{transition:none!important;transform:translateX(-50%)}
 }
 
+
+@media(max-width:760px){.strat-touchpad-topline button{min-height:44px;padding-inline:12px}.strat-touchpad-hint{font-size:10px;line-height:1.45}.strat-touchpad-surface small{font-size:8px}}
