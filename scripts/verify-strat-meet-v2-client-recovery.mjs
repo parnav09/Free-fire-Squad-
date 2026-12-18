@@ -80,3 +80,14 @@ test("shared cursor marker stays visually minimal and maps identity through the 
   assert.doesNotMatch(workspace, /strat-shared-cursor[^\n]*cursor\.display_name/);
   assert.doesNotMatch(css, /\.strat-shared-cursor span/);
 });
+
+test("cursor broadcast is consent-gated and the touchpad uses the assigned player color", async () => {
+  const consentMigration = await read("../supabase/migrations/20261218174000_strat_meet_v2_cursor_consent_gate.sql");
+  const workspace = await read("../src/components/StratMeet.tsx");
+  const touchpad = await read("../src/components/StratMeetMobileTouchpad.tsx");
+  const touchpadCss = await read("../src/components/StratMeetMobileTouchpad.css");
+  assert.match(consentMigration, /join public\.strat_meet_live_sync_consents_v2 c/);
+  assert.match(workspace, /cursorColor=\{sharedCursors\.find/);
+  assert.match(touchpad, /touchpad-cursor-color/);
+  assert.match(touchpadCss, /var\(--touchpad-cursor-color/);
+});
