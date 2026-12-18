@@ -237,7 +237,7 @@ export default function StratMeetV2MeetingPanel(props: Props) {
     let lastPreviewSentAt=0;
     let previewTimer:number|undefined;
     let pendingPreview:StratMeetEphemeralEvent|null=null;
-    const sendPreviewNow=(event:StratMeetEphemeralEvent)=>{if(channelReady&&!disposed)void channel.send({type:"broadcast",event:event.event_type,payload:event});};
+    const sendPreviewNow=(event:StratMeetEphemeralEvent)=>{if(disposed)return;if(!channelReady){pendingPreview=event;return;}void channel.send({type:"broadcast",event:event.event_type,payload:event});};
     const publishPreview=(draft:StratMeetEphemeralDraft)=>{
       if(disposed||!navigator.onLine)return;
       const now=Date.now(),member=members.find(row=>row.user_id===userId);
@@ -251,7 +251,7 @@ export default function StratMeetV2MeetingPanel(props: Props) {
       if(previewTimer===undefined)previewTimer=window.setTimeout(()=>{previewTimer=undefined;const latest=pendingPreview;pendingPreview=null;if(latest){lastPreviewSentAt=performance.now();sendPreviewNow(latest);}},remaining);
     };
     const heartbeat=window.setInterval(()=>{if(lastPoint)sendPoint(lastPoint);},1800);
-    channel.subscribe(status=>{channelReady=status==="SUBSCRIBED";if(channelReady&&lastPoint)sendPoint(lastPoint);});
+    channel.subscribe(status=>{channelReady=status==="SUBSCRIBED";if(channelReady){if(lastPoint)sendPoint(lastPoint);if(pendingPreview){const latest=pendingPreview;pendingPreview=null;sendPreviewNow(latest);}}});
     onCursorPublisherReady?.(publish);
     onEphemeralPublisherReady?.(publishPreview);
     return()=>{disposed=true;window.clearInterval(heartbeat);if(previewTimer!==undefined)window.clearTimeout(previewTimer);pendingPreview=null;if(lastPoint)void channel.send({type:"broadcast",event:"cursor_leave",payload:{actor_id:userId,left:true}});onCursorPublisherReady?.(null);onEphemeralPublisherReady?.(null);onEphemeralEventsChange?.([]);void supabase!.removeChannel(channel);void supabase!.removeChannel(roster);};
