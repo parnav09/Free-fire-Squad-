@@ -29,10 +29,10 @@ export default function StratMeetV2MeetingPanel(props: Props) {
   joinedParticipantsRef.current = joinedParticipants;
   const lastCursorSentAtRef = useRef(0);
   const participantColor = useCallback((id:string) => {
-    const ordered = [...joinedParticipants].sort((a,b)=>a.joined_at.localeCompare(b.joined_at)||a.user_id.localeCompare(b.user_id));
+    const ordered = [...joinedParticipantsRef.current].sort((a,b)=>a.joined_at.localeCompare(b.joined_at)||a.user_id.localeCompare(b.user_id));
     const index = ordered.findIndex(row=>row.user_id===id);
     return `hsl(${((Math.max(0,index))*137.508+18)%360} 78% 62%)`;
-  },[joinedParticipants]);
+  },[]);
   const annotationsRef = useRef<unknown[]>([]);
   const clientIdRef = useRef(crypto.randomUUID());
   const clientSequenceRef = useRef(0);
