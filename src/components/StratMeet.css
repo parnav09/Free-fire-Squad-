@@ -1389,3 +1389,10 @@ button.strat-mode-card:hover { border-color: rgba(112,216,237,.62); transform: t
 
 @media(max-width:760px){.strat-touchpad-toggle{min-height:32px;padding:0 9px;border:1px solid rgba(112,216,237,.28);border-radius:8px;color:#b9f2fb;background:rgba(112,216,237,.08);font-size:9px;font-weight:850}.strat-touchpad-toggle[aria-pressed=true]{border-color:rgba(112,216,237,.65);background:rgba(112,216,237,.18)}}
 @media(min-width:761px){.strat-touchpad-toggle{display:none}}
+
+/* Shared normalized map cursor, rendered identically for touchpad and physical pointer input. */
+.strat-shared-cursor{position:absolute;z-index:132;display:flex;align-items:flex-start;gap:3px;transform:translate(-2px,-2px);pointer-events:none;filter:drop-shadow(0 2px 5px rgba(0,0,0,.7))}
+.strat-shared-cursor svg{width:22px;height:26px;flex:none;overflow:visible}
+.strat-shared-cursor span{margin:14px 0 0 -1px;padding:3px 6px;border:1px solid color-mix(in srgb,var(--cursor-color) 70%,transparent);border-radius:6px;color:#f7fbff;background:color-mix(in srgb,var(--cursor-color) 24%,rgba(5,10,18,.96));font-size:9px;font-weight:850;line-height:1.2;white-space:nowrap;box-shadow:0 3px 12px rgba(0,0,0,.35)}
+@media(max-width:760px){.strat-shared-cursor svg{width:20px;height:24px}.strat-shared-cursor span{font-size:9px;padding:4px 6px}}
+@media(prefers-reduced-motion:reduce){.strat-shared-cursor{transition:none}}
