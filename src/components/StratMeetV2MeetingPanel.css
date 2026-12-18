@@ -7,3 +7,19 @@
 .strat-v2-avatar{display:grid!important;place-items:center;width:27px;min-width:27px;min-height:27px!important;height:27px;padding:0!important;border:2px solid var(--participant-color)!important;border-radius:50%!important;color:#f7fbff!important;background:color-mix(in srgb,var(--participant-color) 24%,#101827)!important;box-shadow:0 0 0 2px rgba(4,9,17,.9),0 0 12px color-mix(in srgb,var(--participant-color) 35%,transparent);font-size:10px!important;font-weight:900!important}
 .strat-v2-participant-name{position:absolute;top:34px;left:50%;z-index:160;transform:translateX(-50%);white-space:nowrap;padding:6px 9px;border:1px solid color-mix(in srgb,var(--participant-color) 48%,transparent);border-radius:8px;color:#f2f6ff;background:rgba(7,13,23,.97);box-shadow:0 8px 22px rgba(0,0,0,.38);font-size:10px;font-weight:750;pointer-events:none}
 @media(max-width:620px){.strat-v2-participants{gap:9px;min-height:38px}.strat-v2-avatar{width:30px;min-width:30px;height:30px;min-height:30px!important}}
+
+/* Join feedback is subtle and spatially tied to the participant identity chip. */
+.strat-v2-participant{animation:strat-v2-participant-in 220ms cubic-bezier(.2,.75,.25,1) both}
+.strat-v2-avatar{transition:transform 150ms ease,box-shadow 170ms ease,filter 150ms ease}
+.strat-v2-avatar:hover{transform:translateY(-1px) scale(1.045);filter:brightness(1.08)}
+.strat-v2-participant-name{animation:strat-v2-name-in 140ms ease-out both}
+.strat-v2-backdrop{animation:strat-v2-backdrop-in 150ms ease-out both}
+.strat-v2-dialog{animation:strat-v2-dialog-in 190ms cubic-bezier(.2,.75,.25,1) both}
+@keyframes strat-v2-participant-in{from{opacity:0;transform:translateY(4px) scale(.88)}to{opacity:1;transform:translateY(0) scale(1)}}
+@keyframes strat-v2-name-in{from{opacity:0;transform:translate(-50%,-3px)}to{opacity:1;transform:translate(-50%,0)}}
+@keyframes strat-v2-backdrop-in{from{opacity:0}to{opacity:1}}
+@keyframes strat-v2-dialog-in{from{opacity:0;transform:translateY(8px) scale(.985)}to{opacity:1;transform:translateY(0) scale(1)}}
+@media(prefers-reduced-motion:reduce){
+  .strat-v2-participant,.strat-v2-participant-name,.strat-v2-backdrop,.strat-v2-dialog{animation:none!important}
+  .strat-v2-avatar{transition:none!important}
+}
