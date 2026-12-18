@@ -257,7 +257,7 @@ export default function StratMeetV2MeetingPanel(props: Props) {
       const highFrequency=draft.event_type==="preview"||draft.event_type==="object-preview";
       if(!highFrequency){sendPreviewNow(event);return;}
       pendingPreview=event;
-      const remaining=33-(performance.now()-lastPreviewSentAt);
+      const remaining=20-(performance.now()-lastPreviewSentAt);
       if(remaining<=0){lastPreviewSentAt=performance.now();pendingPreview=null;sendPreviewNow(event);return;}
       if(previewTimer===undefined)previewTimer=window.setTimeout(()=>{previewTimer=undefined;const latest=pendingPreview;pendingPreview=null;if(latest){lastPreviewSentAt=performance.now();sendPreviewNow(latest);}},remaining);
     };
