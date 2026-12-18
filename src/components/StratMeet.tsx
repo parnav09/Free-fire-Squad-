@@ -2596,7 +2596,8 @@ export default function StratMeet({ teamId, userId, members, canEdit, isOwner, a
               className={"strat-map-stage" + (tool === "pan" || tool === "select" ? " is-panning" : "")}
               ref={stageRef}
               style={{ transform: `translate(${offset.x}px, ${offset.y}px) scale(${zoom})` }}
-              onPointerDownCapture={(event)=>{                const pending=focusPressStartRef.current;
+              onPointerDownCapture={(event)=>{
+                const pending=focusPressStartRef.current;
                 if(event.pointerType==="touch"&&pending&&pending.pointerId!==event.pointerId){cancelFocusPress();touchTapRef.current=null;}
               }}
               onContextMenu={(event)=>{
