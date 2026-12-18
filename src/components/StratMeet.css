@@ -1368,3 +1368,109 @@ button.strat-mode-card:hover { border-color: rgba(112,216,237,.62); transform: t
 .strat-map-card-error small{color:#8fa2bc;font-size:9px}
 .strat-map-card-error button{min-height:32px;padding:0 12px;border:1px solid rgba(112,216,237,.35);border-radius:8px;color:#c9f7ff;background:rgba(112,216,237,.09);font-size:10px;font-weight:800;cursor:pointer}
 .strat-map-card-error button:hover{border-color:rgba(139,228,242,.7);background:rgba(112,216,237,.16)}
+
+.strat-map-card-shell{position:relative;min-width:0;}
+.strat-map-card-shell .strat-map-card{width:100%;height:100%;}
+.strat-map-start-meeting{position:absolute;right:18px;top:18px;z-index:3;display:grid;width:36px;height:36px;place-items:center;border:1px solid rgba(112,216,237,.42);border-radius:11px;color:#a9eff8;background:rgba(6,15,27,.88);box-shadow:0 6px 18px rgba(0,0,0,.3);backdrop-filter:blur(8px);cursor:pointer;transition:transform 160ms ease,border-color 160ms ease,background 160ms ease;}
+.strat-map-start-meeting:hover{transform:translateY(-2px);border-color:rgba(112,216,237,.8);background:rgba(16,42,60,.96);}
+.strat-map-start-meeting svg,.strat-overview-start-meeting svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;}
+.strat-map-overview-actions{display:flex;align-items:center;gap:14px;}
+.strat-overview-start-meeting{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:38px;padding:0 13px;border:1px solid rgba(112,216,237,.35);border-radius:10px;color:#a9eff8;background:rgba(112,216,237,.08);font-size:10px;font-weight:850;cursor:pointer;transition:transform 150ms ease,border-color 150ms ease,background 150ms ease;}
+.strat-overview-start-meeting:hover{transform:translateY(-1px);border-color:rgba(112,216,237,.7);background:rgba(112,216,237,.14);}
+@media(max-width:640px){.strat-map-start-meeting{right:15px;top:15px;width:40px;height:40px}.strat-map-overview-actions{gap:8px;flex-wrap:wrap;justify-content:flex-end}.strat-overview-start-meeting{min-height:40px;padding:0 10px}}
+
+.strat-v2-entry-list{display:grid;gap:8px;min-width:0}.strat-v2-sync-state{color:#9be6c5;font-size:9px;font-weight:750;letter-spacing:.02em}.strat-map-gallery-notice{margin:0;padding:9px 12px;border:1px solid rgba(242,190,104,.2);border-radius:9px;color:#e7c894;background:rgba(242,190,104,.055);font-size:11px}
+
+/* Mobile virtual cursor + collapsible tool-settings drawer. */
+.strat-mobile-virtual-cursor{position:absolute;z-index:125;width:16px;height:16px;border:2px solid #d9fbff;border-radius:50%;transform:translate(-50%,-50%);box-shadow:0 0 0 5px rgba(112,216,237,.16),0 0 18px rgba(112,216,237,.9);pointer-events:none}
+.strat-settings-edge-tab{display:none}
+@media(max-width:760px){.strat-workspace-layout{position:relative}.strat-properties.is-collapsed{position:absolute;right:0;top:0;z-index:130;width:min(320px,88vw);transform:translateX(calc(100% + 24px));opacity:0;pointer-events:none}.strat-properties{transition:transform 220ms cubic-bezier(.2,.75,.25,1),opacity 180ms ease}.strat-settings-edge-tab{position:fixed;right:0;top:48%;z-index:145;display:flex;align-items:center;gap:6px;min-height:42px;padding:0 9px;border:1px solid rgba(112,216,237,.3);border-right:0;border-radius:11px 0 0 11px;color:#c8f6ff;background:rgba(8,17,30,.96);box-shadow:0 8px 24px rgba(0,0,0,.35);font-size:11px}.strat-settings-edge-tab span{font-size:9px;font-weight:800}.strat-touchpad-shell{position:fixed;bottom:max(12px,env(safe-area-inset-bottom));}.strat-map-viewport{touch-action:pan-x pan-y}}
+@media(prefers-reduced-motion:reduce){.strat-properties{transition:none}}
+
+@media(max-width:760px){.strat-touchpad-toggle{min-height:32px;padding:0 9px;border:1px solid rgba(112,216,237,.28);border-radius:8px;color:#b9f2fb;background:rgba(112,216,237,.08);font-size:9px;font-weight:850}.strat-touchpad-toggle[aria-pressed=true]{border-color:rgba(112,216,237,.65);background:rgba(112,216,237,.18)}}
+@media(min-width:761px){.strat-touchpad-toggle{display:none}}
+
+/* Shared normalized map cursor, rendered identically for touchpad and physical pointer input. */
+.strat-shared-cursor{position:absolute;z-index:132;display:flex;align-items:flex-start;gap:3px;transform:translate(-2px,-2px);pointer-events:none;filter:drop-shadow(0 2px 5px rgba(0,0,0,.7))}
+.strat-shared-cursor svg{width:22px;height:26px;flex:none;overflow:visible}
+.strat-shared-cursor svg{width:23px;height:27px;flex:none;overflow:visible}
+@media(max-width:760px){.strat-shared-cursor svg{width:21px;height:25px}}
+@media(prefers-reduced-motion:reduce){.strat-shared-cursor{transition:none}}
+
+/* Progressive disclosure keeps everyday controls visible and advanced controls quiet. */
+.strat-settings-advanced{
+  min-width:0;
+  border:1px solid rgba(135,160,200,.15);
+  border-radius:10px;
+  background:rgba(255,255,255,.018);
+}
+.strat-settings-advanced>summary{
+  display:flex;
+  align-items:center;
+  justify-content:space-between;
+  gap:10px;
+  min-height:40px;
+  padding:0 11px;
+  color:#c9d8eb;
+  font-size:10px;
+  font-weight:800;
+  letter-spacing:.015em;
+  list-style:none;
+  cursor:pointer;
+  user-select:none;
+}
+.strat-settings-advanced>summary::-webkit-details-marker{display:none}
+.strat-settings-advanced>summary::after{
+  content:"";
+  flex:0 0 7px;
+  width:7px;
+  height:7px;
+  margin-right:2px;
+  border-right:1.5px solid #8da7c1;
+  border-bottom:1.5px solid #8da7c1;
+  transform:rotate(45deg) translateY(-2px);
+  transition:transform 160ms var(--sm-ease);
+}
+.strat-settings-advanced[open]>summary::after{transform:rotate(225deg) translate(-1px,-1px)}
+.strat-settings-advanced>summary span{margin-left:auto;color:#8095ad;font-size:9px;font-weight:650}
+.strat-settings-advanced[open]>summary{border-bottom:1px solid rgba(135,160,200,.12);color:#e6f8ff}
+.strat-advanced-fields{display:grid;gap:9px;padding:10px;animation:strat-settings-reveal 170ms var(--sm-ease) both}
+.strat-board-management-content{display:grid;gap:12px;padding:10px;animation:strat-settings-reveal 170ms var(--sm-ease) both}
+.strat-settings-advanced .strat-legend-manager,.strat-settings-advanced .strat-layer-manager{min-width:0}
+.strat-settings-advanced .strat-legend-manager>strong,.strat-settings-advanced .strat-layer-manager>strong{display:block;margin-bottom:5px;color:#9db2c9;font-size:9px;letter-spacing:.09em}
+.strat-mobile-segment-details{grid-column:1/-1}
+.strat-mobile-segment-details>summary{min-height:38px}
+.strat-mode-icon svg{width:28px;height:28px;fill:none;stroke:currentColor;stroke-width:1.55;stroke-linecap:round;stroke-linejoin:round}
+.strat-mode-icon-upcoming svg{width:27px;height:27px}
+.strat-settings-edge-tab svg,.strat-empty-properties svg{width:17px;height:17px;flex:none;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
+.strat-settings-edge-tab{transition:transform 180ms var(--sm-ease),border-color 180ms var(--sm-ease),background 180ms var(--sm-ease)}
+.strat-settings-edge-tab:active{transform:translateX(-2px)}
+.strat-empty-properties svg{width:20px;height:20px;color:#83ddec}
+.strat-tool-rail button .strat-tool-icon,.strat-mobile-tools button .strat-tool-icon,.strat-mobile-more-panel button .strat-tool-icon{width:19px;height:19px;display:block;flex:none}
+@keyframes strat-settings-reveal{from{opacity:0;transform:translateY(-4px)}to{opacity:1;transform:translateY(0)}}
+@media(max-width:700px){
+  .strat-settings-advanced>summary{min-height:42px}
+  .strat-advanced-fields,.strat-board-management-content{gap:8px;padding:9px}
+}
+@media(max-width:380px){
+  .strat-mobile-tools{grid-template-columns:repeat(7,minmax(0,1fr));gap:3px;padding:7px 5px}
+  .strat-mobile-tools button{min-height:46px;gap:1px;padding:4px 1px}
+  .strat-mobile-tools button .strat-tool-icon{width:17px;height:17px}
+  .strat-mobile-tools button small{font-size:8px;letter-spacing:-.02em}
+  .strat-mobile-more-panel{grid-template-columns:repeat(3,minmax(0,1fr));gap:5px}
+}
+@media(prefers-reduced-motion:reduce){
+  .strat-settings-advanced>summary::after,.strat-settings-advanced>summary,.strat-settings-edge-tab{transition:none!important}
+  .strat-advanced-fields,.strat-board-management-content{animation:none!important}
+}
+
+.strat-pin-symbol{display:block;flex:0 0 22px;width:22px;height:22px;color:#d8f6ff;overflow:visible}
+.strat-pin-symbol.pin-symbol-plan{color:#70d8ed}
+.strat-pin-symbol.pin-symbol-hold{color:#b9aaff}
+.strat-pin-symbol.pin-symbol-danger{color:#ff9baa}
+.strat-settings-advanced>summary:focus-visible{outline:2px solid rgba(156,234,250,.82);outline-offset:2px;border-radius:8px}
+@media(prefers-reduced-motion:reduce){.strat-pin-symbol{transition:none}}
+
+@keyframes strat-selection-sheet-in{from{opacity:0;transform:translateY(9px) scale(.99)}to{opacity:1;transform:translateY(0) scale(1)}}
+@media(max-width:760px) and (pointer:coarse){.strat-mobile-selection-sheet{animation:strat-selection-sheet-in 180ms cubic-bezier(.2,.75,.25,1) both}}
+@media(prefers-reduced-motion:reduce){.strat-mobile-selection-sheet{animation:none!important}}
