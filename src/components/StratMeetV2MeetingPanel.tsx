@@ -115,8 +115,8 @@ export default function StratMeetV2MeetingPanel(props: Props) {
       if(event.shiftKey&&document.activeElement===firstItem){event.preventDefault();lastItem.focus();}
       else if(!event.shiftKey&&document.activeElement===lastItem){event.preventDefault();firstItem.focus();}
     };
-    dialog.addEventListener("keydown",trapFocus);
-    return()=>{dialog.removeEventListener("keydown",trapFocus);previous?.focus();};
+    document.addEventListener("keydown",trapFocus);
+    return()=>{document.removeEventListener("keydown",trapFocus);previous?.focus();};
   },[consentOpen,endOpen]);
   useEffect(() => { void refresh(); }, [refresh]);
   useEffect(() => { if (autoJoin && session && !joined) void join(session); }, [autoJoin, session?.id]);
