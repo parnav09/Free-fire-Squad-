@@ -472,7 +472,7 @@ export default function StratMeet({ teamId, userId, members, canEdit, isOwner, a
       try{
         const operation={sessionId:liveSessionId,opId:crypto.randomUUID(),clientId:routeDraftClientIdRef.current,clientSequence:++routeDraftClientSequenceRef.current,operationType,objectId,payload:{object:draft}};
         try{await appendStratMeetV2Operation(supabase,operation,true);}
-        catch(error){if(isRetryableStratMeetV2Error(error)){await enqueueStratMeetV2Operation(operation);setLiveWorkspaceError("Connection lost. Route progress is saved on this device and will sync after reconnect.");}else setLiveWorkspaceError(error instanceof Error?error.message:"Route point could not be synced.");}
+        catch(error){if(isRetryableStratMeetV2Error(error)){try{await enqueueStratMeetV2Operation(operation);setLiveWorkspaceError("Connection lost. Route progress is saved on this device and will sync after reconnect.");}catch{setLiveWorkspaceError("Connection lost and this device could not persist the route point. Keep this meeting open and reconnect before leaving.");}}else setLiveWorkspaceError(error instanceof Error?error.message:"Route point could not be synced.");}
     });
   },[liveSessionId,objectColor,routeDash,routeArrow,routeStyle,strokeWidth]);
   const clearRouteDraftPreview=useCallback((remove=true)=>{
@@ -481,7 +481,7 @@ export default function StratMeet({ teamId, userId, members, canEdit, isOwner, a
       routeDraftWriteRef.current=routeDraftWriteRef.current.then(async()=>{
         const operation={sessionId:liveSessionId,opId:crypto.randomUUID(),clientId:routeDraftClientIdRef.current,clientSequence:++routeDraftClientSequenceRef.current,operationType:"delete" as const,objectId,payload:{deleted:true}};
         try{await appendStratMeetV2Operation(supabase,operation,true);}
-        catch(error){if(isRetryableStratMeetV2Error(error)){await enqueueStratMeetV2Operation(operation);setLiveWorkspaceError("Route removal is saved on this device and will sync after reconnect.");}else setLiveWorkspaceError(error instanceof Error?error.message:"Route draft could not be cleared for teammates.");}
+        catch(error){if(isRetryableStratMeetV2Error(error)){try{await enqueueStratMeetV2Operation(operation);setLiveWorkspaceError("Route removal is saved on this device and will sync after reconnect.");}catch{setLiveWorkspaceError("Route removal could not be persisted offline. Reconnect before leaving this meeting.");}}else setLiveWorkspaceError(error instanceof Error?error.message:"Route draft could not be cleared for teammates.");}
       });
     }
     routeDraftIdRef.current=null;routeDraftCreatedRef.current=false;
