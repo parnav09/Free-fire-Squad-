@@ -39,7 +39,10 @@ function PersonalToolGlyph({tool}:{tool:Tool}) {
 }
 
 export default function StratMeetPersonalEditor({map}:{map:StratMeetMap}) {
-  const [tool,setTool]=useState<Tool>("marker");
+  const [tool,setTool]=useState<Tool>("select");
+  const autoSelectTimer=useRef<number|null>(null);
+  const textStudioRef=useRef<HTMLDivElement>(null);
+  const textInputRef=useRef<HTMLInputElement>(null);
   const [spacePan,setSpacePan]=useState(false);
   const [items,setItems]=useState<Item[]>([]);
   const [selected,setSelected]=useState<string|null>(null);
@@ -104,6 +107,9 @@ export default function StratMeetPersonalEditor({map}:{map:StratMeetMap}) {
   },[items,draft,map.id,loadedMapId]);
 
   const commit = useCallback((next:Item[])=>{setHistory(old=>[...old.slice(-39),items]);setFuture([]);setItems(next);},[items]);
+  const armAutoSelect=(activeTool:Tool=tool)=>{if(autoSelectTimer.current!==null)window.clearTimeout(autoSelectTimer.current);if(activeTool==="select"||activeTool==="pan")return;autoSelectTimer.current=window.setTimeout(()=>{if(!gesture.current){setTool("select");setShapePickerOpen(false);}},6000);};
+  useEffect(()=>()=>{if(autoSelectTimer.current!==null)window.clearTimeout(autoSelectTimer.current);},[]);
+  useEffect(()=>{if(!editingTextId||!textStudioRef.current)return;const frame=window.requestAnimationFrame(()=>{textStudioRef.current?.scrollIntoView({behavior:"smooth",block:"nearest"});textInputRef.current?.focus({preventScroll:true});textInputRef.current?.select();});return()=>window.cancelAnimationFrame(frame);},[editingTextId]);
   const beginPropertyEdit=()=>{setHistory(old=>[...old.slice(-39),items]);setFuture([]);};
   const editSelectedText=()=>{if(!selectedItem||selectedItem.tool!=="text")return;setEditingTextId(selectedItem.id);setTextEditValue(selectedItem.label??"Label");};
   const saveSelectedText=()=>{if(!selectedItem||selectedItem.tool!=="text"||selectedItem.locked)return;commit(items.map(item=>item.id===selectedItem.id?{...item,label:textEditValue.trim().slice(0,40)||"Label"}:item));setEditingTextId(null);};
@@ -120,7 +126,7 @@ export default function StratMeetPersonalEditor({map}:{map:StratMeetMap}) {
       if((event.metaKey||event.ctrlKey)&&event.key.toLowerCase()==="y"){event.preventDefault();redo();}
       if((event.key==="Delete"||event.key==="Backspace")&&selected&&!items.find(item=>item.id===selected)?.locked){event.preventDefault();commit(items.filter(item=>item.id!==selected));setSelected(null);}
       if(event.key==="Escape"){if(exportOpen){setExportOpen(false);setRegionSelecting(false);}setSelected(null);setDraft(null);gesture.current=null;setShapePickerOpen(false);}
-      if(!event.metaKey&&!event.ctrlKey&&!event.altKey){const hotkeys:Record<string,Tool>={m:"marker",t:"text",l:"route",d:"draw",s:"shape",e:"eraser"};const nextTool=hotkeys[event.key.toLowerCase()];if(nextTool&&nextTool!=="select"&&nextTool!=="pan"){setTool(nextTool);setSelected(null);setShapePickerOpen(nextTool==="shape");}if(event.key==="0"){setZoom(1);setOffset({x:0,y:0});}}
+      if(!event.metaKey&&!event.ctrlKey&&!event.altKey){const hotkeys:Record<string,Tool>={v:"select",h:"pan",m:"marker",t:"text",l:"route",d:"draw",s:"shape",e:"eraser"};const nextTool=hotkeys[event.key.toLowerCase()];if(nextTool){setTool(nextTool);setSelected(null);setShapePickerOpen(nextTool==="shape");if(nextTool==="select"||nextTool==="pan"){if(autoSelectTimer.current!==null)window.clearTimeout(autoSelectTimer.current);}else armAutoSelect(nextTool);}if(event.key==="0"){setZoom(1);setOffset({x:0,y:0});}}
       if(event.key==="+"||event.key==="=")setZoom(z=>Math.min(5,Math.round((z+.2)*10)/10));
       if(event.key==="-")setZoom(z=>Math.max(.25,Math.round((z-.2)*10)/10));
     };
@@ -147,7 +153,7 @@ export default function StratMeetPersonalEditor({map}:{map:StratMeetMap}) {
     if(event.pointerType==="mouse"&&event.button!==0&&event.button!==1&&event.button!==2)return;
     event.preventDefault();event.currentTarget.setPointerCapture(event.pointerId);
     const point=localPoint(event);
-    if(spacePan||event.button===1||event.button===2){gesture.current={pointer:event.pointerId,start:{x:event.clientX,y:event.clientY},last:{x:event.clientX,y:event.clientY},mode:"pan"};return;}
+    if(tool==="pan"||spacePan||event.button===1||event.button===2){gesture.current={pointer:event.pointerId,start:{x:event.clientX,y:event.clientY},last:{x:event.clientX,y:event.clientY},mode:"pan"};return;}
     if(tool!=="eraser"){
       const routePoint=(event.target as HTMLElement).closest?.("[data-route-point-index]") as HTMLElement|null;
       if(routePoint&&selectedItem?.tool==="route"&&!selectedItem.locked){const pointIndex=Number(routePoint.dataset.routePointIndex);setHistory(old=>[...old.slice(-39),items]);setFuture([]);gesture.current={pointer:event.pointerId,start:point,last:point,mode:"point",itemId:selectedItem.id,origin:selectedItem,pointIndex};return;}
@@ -156,6 +162,7 @@ export default function StratMeetPersonalEditor({map}:{map:StratMeetMap}) {
       const hit=[...items].reverse().find(item=>item.points.length>0&&itemDistance(point,item)<(item.tool==="text"?38:Math.max(18,item.size*3))/zoom);
       if(hit){const now=Date.now(),previous=lastObjectTap.current;const isDoubleTap=previous?.id===hit.id&&now-previous.time<380;lastObjectTap.current=isDoubleTap?null:{id:hit.id,time:now};setSelected(hit.id);setActionsVisibleFor(isDoubleTap?hit.id:null);if(event.button===0&&!hit.locked){setHistory(old=>[...old.slice(-39),items]);setFuture([]);gesture.current={pointer:event.pointerId,start:point,last:point,mode:"move",itemId:hit.id,origin:hit};}return;}
       setSelected(null);setActionsVisibleFor(null);lastObjectTap.current=null;
+      if(tool==="select")return;
     }
     if(tool==="eraser"){const hit=[...items].reverse().find(item=>!item.locked&&itemDistance(point,item)<Math.max(28,item.size*4)/zoom);if(hit)commit(items.filter(item=>item.id!==hit.id));return;}
     if(tool==="route"){
@@ -198,10 +205,10 @@ export default function StratMeetPersonalEditor({map}:{map:StratMeetMap}) {
     if(regionSelecting&&regionStart.current){regionStart.current=null;setRegionSelecting(false);setExportOpen(true);event.preventDefault();return;}
     if(event.pointerType==="touch"){activePointers.current.delete(event.pointerId);if(activePointers.current.size<2)pinch.current=null;if(!gesture.current)return;}
     const active=gesture.current;if(!active||active.pointer!==event.pointerId)return;
-    if(active.mode==="draw"&&draft){let next={...draft};if(next.tool==="marker"||next.tool==="text")next.points=[active.start];if(next.tool==="text"){next.label="New label";}if(next.tool==="draw"&&next.points.length<2)next.points=[active.start,{x:active.start.x+1,y:active.start.y+1}];commit([...items,next]);setSelected(next.id);setActionsVisibleFor(null);if(next.tool==="text"){setEditingTextId(next.id);setTextEditValue("New label");}setShapePickerOpen(false);}
+    if(active.mode==="draw"&&draft){let next={...draft};if(next.tool==="marker"||next.tool==="text")next.points=[active.start];if(next.tool==="text"){next.label="New label";}if(next.tool==="draw"&&next.points.length<2)next.points=[active.start,{x:active.start.x+1,y:active.start.y+1}];commit([...items,next]);setSelected(next.id);setActionsVisibleFor(null);if(next.tool==="text"){setEditingTextId(next.id);setTextEditValue("New label");if(autoSelectTimer.current!==null)window.clearTimeout(autoSelectTimer.current);}else armAutoSelect();setShapePickerOpen(false);}
     setDraft(null);gesture.current=null;
   };
-  const finishRoute=()=>{if(!draft||draft.tool!=="route"||draft.points.length<2)return;const route={...draft};commit([...items,route]);setSelected(route.id);setDraft(null);setShapePickerOpen(false);};
+  const finishRoute=()=>{if(!draft||draft.tool!=="route"||draft.points.length<2)return;const route={...draft};commit([...items,route]);setSelected(route.id);setDraft(null);setShapePickerOpen(false);armAutoSelect();};
   const clearRoute=()=>{if(draft?.tool==="route")setDraft(null);};
   const clear=()=>{if(!items.length&&!draft)return;setClearConfirm(true);};
   const confirmClear=()=>{setItems([]);setDraft(null);setSelected(null);setHistory([]);setFuture([]);gesture.current=null;localStorage.removeItem(keyFor(map.id));setNotice("Board cleared · draft removed");setClearConfirm(false);};
@@ -247,7 +254,7 @@ export default function StratMeetPersonalEditor({map}:{map:StratMeetMap}) {
       const sx=w/crop.width,sy=h/crop.height,unit=Math.min(sx,sy);
       [...items,...(draft?[draft]:[])].forEach(item=>{
         if(!item.points.length)return;ctx.save();const a0=item.points[0];
-        if(exportMode==="view"){ctx.translate((a0.x-crop.x)*sx,(a0.y-crop.y)*sy);ctx.scale(1/zoom,1/zoom);ctx.translate(-(a0.x-crop.x)*sx,-(a0.y-crop.y)*sy);}
+        if(exportMode==="view"&&item.locked){ctx.translate((a0.x-crop.x)*sx,(a0.y-crop.y)*sy);ctx.scale(1/zoom,1/zoom);ctx.translate(-(a0.x-crop.x)*sx,-(a0.y-crop.y)*sy);}
         ctx.globalAlpha=Math.max(0,Math.min(1,item.opacity??1));ctx.strokeStyle=item.color;ctx.fillStyle=item.color;ctx.lineWidth=item.size*2*unit;ctx.lineCap="round";ctx.lineJoin="round";
         const pts=item.points.map(p=>({x:(p.x-crop.x)*sx,y:(p.y-crop.y)*sy})),a=pts[0],b=pts[pts.length-1];
         if(item.tool==="marker"){ctx.beginPath();ctx.arc(a.x,a.y,18*unit,0,Math.PI*2);ctx.fill();ctx.beginPath();ctx.arc(a.x,a.y,7*unit,0,Math.PI*2);ctx.fillStyle="#08111d";ctx.fill();}
@@ -273,7 +280,7 @@ export default function StratMeetPersonalEditor({map}:{map:StratMeetMap}) {
     finally{setExportBusy(false);setExportStage("");}
   };
   const renderItem=(item:Item)=>{const a=item.points[0],b=item.points[item.points.length-1];const common={stroke:item.color,strokeWidth:item.size*2,fill:"none",strokeLinecap:"round" as const,strokeLinejoin:"round" as const,vectorEffect:"non-scaling-stroke" as const};const shapeFill={fill:item.color,fillOpacity:Math.max(0,Math.min(1,item.fillOpacity??0.18))};
-    return <g key={item.id} transform={`translate(${a.x} ${a.y}) scale(${(item.scale??1)/zoom}) translate(${-a.x} ${-a.y})`} opacity={Math.max(0,Math.min(1,item.opacity??1))} onMouseEnter={()=>setHovered(item.id)} onClick={()=>{if(tool==="select")setSelected(item.id);}} className={selected===item.id?"sme-selected":""}>
+    return <g key={item.id} transform={`translate(${a.x} ${a.y}) scale(${(item.scale??1)*(item.locked?1/zoom:1)}) translate(${-a.x} ${-a.y})`} opacity={Math.max(0,Math.min(1,item.opacity??1))} onMouseEnter={()=>setHovered(item.id)} onClick={()=>{if(tool==="select")setSelected(item.id);}} className={selected===item.id?"sme-selected":""}>
       {item.tool==="marker"?<><circle cx={a.x} cy={a.y} r="18" fill={item.color}/><circle cx={a.x} cy={a.y} r="7" fill="#08111d"/></>
       :item.tool==="text"?<text x={a.x} y={a.y} fill={item.color} fontSize="30" fontWeight="800" paintOrder="stroke" stroke="#07101b" strokeWidth="5">{item.label}</text>
        :item.tool==="rectangle"?<rect x={Math.min(a.x,b.x)} y={Math.min(a.y,b.y)} width={Math.abs(b.x-a.x)} height={Math.abs(b.y-a.y)} {...common}/>
@@ -307,7 +314,7 @@ export default function StratMeetPersonalEditor({map}:{map:StratMeetMap}) {
       </section>
     </div>}
     <div className="sme-toolbar" role="toolbar" aria-label="Map editing tools">
-      {(["marker","text","route","draw","shape","eraser"] as Tool[]).map(t=>{const shortcuts:Partial<Record<Tool,string>>={select:"V",pan:"Space + drag",marker:"M",text:"T",route:"L",draw:"D",shape:"S",eraser:"E"};return <button type="button" key={t} className={tool===t?"is-active":""} aria-pressed={tool===t} onClick={()=>{setTool(t);setShapePickerOpen(t==="shape"?!shapePickerOpen:false);}} data-tooltip={toolNames[t]} data-shortcut={shortcuts[t]??""} aria-label={toolNames[t]+(shortcuts[t]?", shortcut "+shortcuts[t]:"")}><PersonalToolGlyph tool={t}/><small>{toolNames[t]}</small></button>})}
+      {(["select","pan","marker","text","route","draw","shape","eraser"] as Tool[]).map(t=>{const shortcuts:Partial<Record<Tool,string>>={select:"V",pan:"H",marker:"M",text:"T",route:"L",draw:"D",shape:"S",eraser:"E"};return <button type="button" key={t} className={tool===t?"is-active":""} aria-pressed={tool===t} onClick={()=>{setTool(t);setSelected(null);setActionsVisibleFor(null);setShapePickerOpen(t==="shape"?!shapePickerOpen:false);if(t==="select"||t==="pan"){if(autoSelectTimer.current!==null)window.clearTimeout(autoSelectTimer.current);}else armAutoSelect(t);}} data-tooltip={toolNames[t]} data-shortcut={shortcuts[t]??""} aria-label={toolNames[t]+(shortcuts[t]?", shortcut "+shortcuts[t]:"")}><PersonalToolGlyph tool={t}/><small>{toolNames[t]}</small></button>})}
     </div>
     {shapePickerOpen&&<div className="sme-shape-picker" role="group" aria-label="Choose a map shape">{SHAPES.map(shape=><button type="button" key={shape.id} data-tooltip={shape.label} className={shapeKind===shape.id?"is-selected":""} onClick={()=>{setShapeKind(shape.id);setTool("shape");setShapePickerOpen(false);}}><svg viewBox="0 0 32 32" aria-hidden="true"><path d={shapePath(shape.id,{x:5,y:5},{x:27,y:27})}/></svg><span>{shape.label}</span></button>)}</div>}
     <div className="sme-editor-layout">
@@ -337,7 +344,7 @@ export default function StratMeetPersonalEditor({map}:{map:StratMeetMap}) {
         <div className="sme-property-heading"><strong>Tool settings</strong><span>PERSONAL BOARD</span></div>
         <div className="sme-setting-group"><span className="sme-setting-label">Colour</span><label className="sme-color-well" aria-label="Choose annotation colour"><input type="color" aria-label="Choose custom annotation colour" value={activeColor} onChange={e=>{const value=e.target.value;setColor(value);if(selectedItem&&!selectedItem.locked)commit(items.map(item=>item.id===selectedItem.id?{...item,color:value}:item));}}/><span className="sme-color-well-preview"><i style={{background:activeColor}}/></span><span className="sme-color-well-copy"><strong>Choose colour</strong><small>{activeColor.toUpperCase()} · Tap to open colour picker</small></span><span className="sme-color-well-action">CUSTOM</span></label></div>
          {selectedItem?.tool==="shape"&&<div className="sme-setting-group"><span className="sme-setting-label">Fill opacity</span><div className="sme-size-heading"><small>Transparent</small><strong>{activeFillOpacity}%</strong><small>Solid</small></div><input className="sme-stroke-range" type="range" min="0" max="100" step="1" value={activeFillOpacity} disabled={!!selectedItem?.locked} onPointerDown={beginPropertyEdit} onKeyDown={e=>{if(e.key.startsWith("Arrow"))beginPropertyEdit();}} onChange={e=>{const value=Number(e.target.value);setFillOpacity(value);if(selectedItem?.tool==="shape")setItems(old=>old.map(item=>item.id===selectedItem.id?{...item,fillOpacity:value/100}:item));}}/><span className="sme-fill-preview" aria-hidden="true"><i style={{background:activeColor,opacity:activeFillOpacity/100}}/></span></div>}
-        {selectedItem?.tool==="text"&&<div className="sme-setting-group"><div className="sme-text-studio"><div className="sme-text-studio-top"><span className="sme-text-studio-icon">T</span><div><strong>Text label</strong><small>MAP ANNOTATION · {Math.max(0,40-textEditValue.length)} CHARACTERS LEFT</small></div></div><label className="sme-text-input-label" htmlFor="sme-map-label-input">Your label</label><input id="sme-map-label-input" className="sme-text-studio-input" type="text" maxLength={40} value={editingTextId===selectedItem.id?textEditValue:(selectedItem.label??"")} onChange={e=>{setEditingTextId(selectedItem.id);setTextEditValue(e.target.value);}} onKeyDown={e=>{if(e.key==="Enter")saveSelectedText();}} placeholder="Type a map label…"/><div className="sme-text-studio-actions"><button type="button" onClick={()=>{setTextEditValue(selectedItem.label??"");setEditingTextId(null);}}>Cancel</button><button type="button" className="sme-text-apply" disabled={selectedItem.locked} onClick={saveSelectedText}>Apply label</button></div><p>Keep it short and clear so teammates can read it on the map.</p></div></div>}
+        {selectedItem?.tool==="text"&&<div className="sme-setting-group"><div className="sme-text-studio" ref={textStudioRef}><div className="sme-text-studio-top"><span className="sme-text-studio-icon">T</span><div><strong>Text label</strong><small>MAP ANNOTATION · {Math.max(0,40-textEditValue.length)} CHARACTERS LEFT</small></div></div><label className="sme-text-input-label" htmlFor="sme-map-label-input">Your label</label><input ref={textInputRef} id="sme-map-label-input" className="sme-text-studio-input" type="text" maxLength={40} value={editingTextId===selectedItem.id?textEditValue:(selectedItem.label??"")} onChange={e=>{setEditingTextId(selectedItem.id);setTextEditValue(e.target.value);}} onKeyDown={e=>{if(e.key==="Enter")saveSelectedText();}} placeholder="Type a map label…"/><div className="sme-text-studio-actions"><button type="button" onClick={()=>{setTextEditValue(selectedItem.label??"");setEditingTextId(null);}}>Cancel</button><button type="button" className="sme-text-apply" disabled={selectedItem.locked} onClick={saveSelectedText}>Apply label</button></div><p>Keep it short and clear so teammates can read it on the map.</p></div></div>}
         <div className="sme-setting-group"><span className="sme-setting-label">Outline thickness</span><div className="sme-size-heading"><small>Fine detail</small><strong>{Number(activeSize.toFixed(2))} px</strong><small>Bold marking</small></div><input className="sme-stroke-range" type="range" min="0.25" max="18" step="0.25" value={activeSize} disabled={!!selectedItem?.locked} onPointerDown={beginPropertyEdit} onKeyDown={e=>{if(e.key.startsWith("Arrow"))beginPropertyEdit();}} onChange={e=>{const value=Number(e.target.value);setSize(value);if(selectedItem)setItems(old=>old.map(item=>item.id===selectedItem.id?{...item,size:value}:item));}}/><span className="sme-stroke-preview" aria-hidden="true"><i style={{width:Math.max(2,Math.min(36,activeSize*1.8)),height:Math.max(2,Math.min(36,size*1.8)),background:activeColor}}/></span></div>
         
         {selectedItem&&actionsVisibleFor===selectedItem.id&&<div className="sme-selected-settings"><strong>Selected annotation</strong><span>{toolNames[selectedItem.tool]}{selectedItem.locked?" · Locked":""}</span><div className="sme-object-management"><button type="button" onClick={()=>commit(items.map(item=>item.id===selectedItem.id?{...item,locked:!item.locked}:item))}>{selectedItem.locked?"Unlock":"Lock"} object</button><button type="button" disabled={selectedItem.locked} onClick={()=>{const copy={...selectedItem,id:uid(),points:selectedItem.points.map(p=>({x:clamp(p.x+24),y:clamp(p.y+24)})),locked:false};commit([...items,copy]);setSelected(copy.id);}}>Duplicate</button><button type="button" className="is-danger" disabled={selectedItem.locked} onClick={()=>{commit(items.filter(item=>item.id!==selectedItem.id));setSelected(null);}}>Delete</button></div></div>}
