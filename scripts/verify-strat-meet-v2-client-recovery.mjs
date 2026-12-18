@@ -139,3 +139,18 @@ test("advanced controls are progressively disclosed and mode/settings affordance
   assert.match(css, /strat-settings-reveal/);
   assert.match(css, /\.strat-mobile-tools button small\{font-size:8px/);
 });
+
+test("Strat Meet V2 streams transient tool previews without writing draft points to the operation journal", async () => {
+  const workspace = await read("../src/components/StratMeet.tsx");
+  const panel = await read("../src/components/StratMeetV2MeetingPanel.tsx");
+  const ephemeral = await read("../src/lib/strat-meet/ephemeral.ts");
+  assert.match(workspace, /event_type:"route-preview"/);
+  assert.match(workspace, /event_type:"shape-preview"/);
+  assert.match(workspace, /event_type:"clear-previews"/);
+  assert.doesNotMatch(workspace, /appendStratMeetV2Operation/);
+  assert.match(panel, /onEphemeralPublisherReady\?\.\(publishPreview\)/);
+  assert.match(panel, /event:"operation"/);
+  assert.match(panel, /boardGestureActive/);
+  assert.match(ephemeral, /"shape-preview":"board_shape_preview"/);
+  assert.match(ephemeral, /"clear-previews":"board_clear_previews"/);
+});
