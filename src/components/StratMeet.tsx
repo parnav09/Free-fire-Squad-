@@ -525,6 +525,14 @@ export default function StratMeet({ teamId, userId, members, canEdit, isOwner, a
     setLiveMeetingActive(active);setCanEditLiveBoard(editor);setLiveMapMatches(mapMatches);
     if(active){setEndedBoard(null);setEndedBoardDismissedId(null);}
   }, []);
+  const handleV2WorkspaceMeetingStateChange = useCallback((active: boolean, sessionId: string | null) => {
+    handleStratMeetBoardAccessState(active, active, true, sessionId);
+    if (active) setAutoJoinLiveMeeting(false);
+  }, [handleStratMeetBoardAccessState]);
+  const handleV2EntryMeetingStateChange = useCallback((active: boolean, sessionId: string | null) => {
+    handleStratMeetBoardAccessState(active, active, true, sessionId);
+    if (active) setAutoJoinLiveMeeting(true);
+  }, [handleStratMeetBoardAccessState]);
   const dismissFocusCoachMark=useCallback((result:"completed"|"dismissed"|"presented"="dismissed")=>{
     focusCoachGenerationRef.current+=1;
     const key=focusCoachKeyRef.current;
@@ -2446,7 +2454,7 @@ export default function StratMeet({ teamId, userId, members, canEdit, isOwner, a
             const target = STRAT_MEET_MAPS.find(item => item.id === mapId);
             if (target) { setMap(target); setScreen("workstation"); }
           }}
-          onMeetingStateChange={(active, sessionId) => { handleStratMeetBoardAccessState(active, active, true, sessionId); if (active) setAutoJoinLiveMeeting(true); }}
+          onMeetingStateChange={handleV2EntryMeetingStateChange}
         />
         <div className="strat-mode-grid">
           <button className="strat-mode-card strat-mode-full" type="button" onClick={() => setScreen("gallery")}>
@@ -2529,7 +2537,7 @@ export default function StratMeet({ teamId, userId, members, canEdit, isOwner, a
         annotations={annotations}
         onAnnotationsChange={handleV2AnnotationsChange}
         selectedObjectId={selectedId}
-        onMeetingStateChange={(active, sessionId) => { handleStratMeetBoardAccessState(active, active, true, sessionId); if (active) setAutoJoinLiveMeeting(false); }}
+        onMeetingStateChange={handleV2WorkspaceMeetingStateChange}
       />
       {isArchivedPreview&&endedBoard&&<div className="strat-ended-board-banner" role="status"><div><strong>ENDED MEETING PLAN</strong><span>Read-only · export before {new Date(endedBoard.session.board_export_deadline??new Date(new Date(endedBoard.session.ended_at??new Date().toISOString()).getTime()+24*60*60*1000).toISOString()).toLocaleString()}. After this deadline, the shared plan and uploaded images are permanently cleared and cannot be restored from the server.</span></div><div className="strat-ended-board-actions"><button type="button" onClick={()=>{setExportProgress(null);setExportStudioOpen(true);}}>Export Plan</button><button type="button" onClick={()=>{setEndedBoardDismissedId(endedBoard.session.id);liveMeetingTouchedRef.current=false;setHydratedMapKey("");setEndedBoard(null);setSelectedId(null);setSelectedIds([]);setStatus("Returning to your personal map draft…");}}>Close archive</button></div></div>}
       <div className={"strat-workspace-layout"+(!mobileSettingsOpen?" touchpad-settings-collapsed":"")}>
