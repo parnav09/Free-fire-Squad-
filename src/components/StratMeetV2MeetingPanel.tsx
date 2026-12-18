@@ -83,7 +83,7 @@ export default function StratMeetV2MeetingPanel(props: Props) {
   const remoteUpdateRef = useRef(false);
 
   const refresh = useCallback(async () => {
-    const result = await supabase.from("strat_meet_sessions_v2").select("id,team_id,map_id,status,started_by,created_at").eq("team_id", teamId).eq("status", "active").order("created_at", { ascending: false });
+    const result = await supabase!.from("strat_meet_sessions_v2").select("id,team_id,map_id,status,started_by,created_at").eq("team_id", teamId).eq("status", "active").order("created_at", { ascending: false });
     if (result.error) { setNotice("Meetings are temporarily unavailable."); return; }
     const rows = (result.data ?? []) as Session[];
     setActiveMeetings(rows);
@@ -100,9 +100,9 @@ export default function StratMeetV2MeetingPanel(props: Props) {
     unlockJoinAudio();
     setBusy(true); setNotice("");
     try {
-      const joinedResult = await supabase.rpc("strat_meet_join_v2", { p_session_id: target.id });
+      const joinedResult = await supabase!.rpc("strat_meet_join_v2", { p_session_id: target.id });
       if (joinedResult.error) throw joinedResult.error;
-      const consent = await supabase.from("strat_meet_live_sync_consents_v2").select("confirmed_at").eq("session_id", target.id).eq("user_id", userId).maybeSingle();
+      const consent = await supabase!.from("strat_meet_live_sync_consents_v2").select("confirmed_at").eq("session_id", target.id).eq("user_id", userId).maybeSingle();
       if (consent.error) throw consent.error;
       setSession(target); setJoined(true);
       if (consent.data) playJoinSound();
@@ -115,7 +115,7 @@ export default function StratMeetV2MeetingPanel(props: Props) {
   const start = async () => {
     setBusy(true); setNotice("");
     try {
-      const target = await startStratMeetV2(supabase, teamId, mapId) as Session;
+      const target = await startStratMeetV2(supabase!, teamId, mapId) as Session;
       await join(target);
     } catch (error) {
       const message = error instanceof Error ? error.message : "";
@@ -129,7 +129,7 @@ export default function StratMeetV2MeetingPanel(props: Props) {
     unlockJoinAudio();
     setBusy(true);
     try {
-      await setStratMeetV2LiveSyncConsent(supabase, session.id, true);
+      await setStratMeetV2LiveSyncConsent(supabase!, session.id, true);
       setConsentOpen(false);
       playJoinSound();
       onOpenMap?.(session.map_id);
@@ -140,7 +140,7 @@ export default function StratMeetV2MeetingPanel(props: Props) {
 
   const leave = async () => {
     if (!session) return;
-    await supabase.rpc("strat_meet_presence_v2", { p_session_id: session.id, p_leave: true });
+    await supabase!.rpc("strat_meet_presence_v2", { p_session_id: session.id, p_leave: true });
     setJoined(false); setConsentOpen(false); onMeetingStateChange?.(false, null);
   };
 
@@ -148,7 +148,7 @@ export default function StratMeetV2MeetingPanel(props: Props) {
     if (!session) return;
     setBusy(true);
     try {
-      const result = await supabase.rpc("strat_meet_propose_end_v2", { p_session_id: session.id });
+      const result = await supabase!.rpc("strat_meet_propose_end_v2", { p_session_id: session.id });
       if (result.error) throw result.error;
       const value = result.data as { proposal_id: string; status: Proposal["status"]; electorate_size: number; yes_votes: number };
       setProposal({ id: value.proposal_id, session_id: session.id, status: value.status, electorate_size: value.electorate_size, yes_votes: value.yes_votes });
@@ -162,7 +162,7 @@ export default function StratMeetV2MeetingPanel(props: Props) {
     if (!proposal) return;
     setBusy(true);
     try {
-      const result = await supabase.rpc("strat_meet_cast_end_vote_v2", { p_proposal_id: proposal.id, p_vote: choice });
+      const result = await supabase!.rpc("strat_meet_cast_end_vote_v2", { p_proposal_id: proposal.id, p_vote: choice });
       if (result.error) throw result.error;
       const value = result.data as { status: Proposal["status"]; yes_votes: number };
       setProposal(current => current ? { ...current, status: value.status, yes_votes: value.yes_votes } : current);
@@ -179,7 +179,7 @@ export default function StratMeetV2MeetingPanel(props: Props) {
     if (!session || !joined || consentOpen || placement !== "workspace") { onCursorPublisherReady?.(null); return; }
     let disposed=false;
     const refreshParticipants=async()=>{
-      const {data,error}=await supabase.from("strat_meet_participants_v2").select("user_id,joined_at,left_at,last_seen_at").eq("session_id",session.id).order("joined_at",{ascending:true});
+      const {data,error}=await supabase!.from("strat_meet_participants_v2").select("user_id,joined_at,left_at,last_seen_at").eq("session_id",session.id).order("joined_at",{ascending:true});
       if(!disposed&&!error){
         const rows=(data??[]) as Array<{user_id:string;joined_at:string;left_at:string|null;last_seen_at:string}>;
         const activeRows=rows.filter(row=>row.left_at===null&&Date.parse(row.last_seen_at)>Date.now()-45000);
@@ -194,8 +194,8 @@ export default function StratMeetV2MeetingPanel(props: Props) {
       }
     };
     void refreshParticipants();
-    const roster=supabase.channel("strat-meet-v2-roster:"+session.id).on("postgres_changes",{event:"*",schema:"public",table:"strat_meet_participants_v2",filter:"session_id=eq."+session.id},()=>{void refreshParticipants();}).subscribe();
-    const channel=supabase.channel("strat-meet-v2-cursors:"+session.id,{config:{private:true}});
+    const roster=supabase!.channel("strat-meet-v2-roster:"+session.id).on("postgres_changes",{event:"*",schema:"public",table:"strat_meet_participants_v2",filter:"session_id=eq."+session.id},()=>{void refreshParticipants();}).subscribe();
+    const channel=supabase!.channel("strat-meet-v2-cursors:"+session.id,{config:{private:true}});
     channel.on("broadcast",{event:"cursor"},({payload})=>{
       if(disposed||!payload||typeof payload!=="object")return;
       const value=payload as Record<string,unknown>,actorId=typeof value.actor_id==="string"?value.actor_id:"";
@@ -226,7 +226,7 @@ export default function StratMeetV2MeetingPanel(props: Props) {
     const heartbeat=window.setInterval(()=>{if(lastPoint)sendPoint(lastPoint);},1800);
     channel.subscribe(status=>{channelReady=status==="SUBSCRIBED";if(channelReady&&lastPoint)sendPoint(lastPoint);});
     onCursorPublisherReady?.(publish);
-    return()=>{disposed=true;window.clearInterval(heartbeat);if(lastPoint)void channel.send({type:"broadcast",event:"cursor_leave",payload:{actor_id:userId,left:true}});onCursorPublisherReady?.(null);void supabase.removeChannel(channel);void supabase.removeChannel(roster);};
+    return()=>{disposed=true;window.clearInterval(heartbeat);if(lastPoint)void channel.send({type:"broadcast",event:"cursor_leave",payload:{actor_id:userId,left:true}});onCursorPublisherReady?.(null);void supabase!.removeChannel(channel);void supabase!.removeChannel(roster);};
   },[session?.id,joined,consentOpen,placement,userId,members,participantColor,onCursorPublisherReady,onCursorEvent,playJoinSound]);
 
   useEffect(() => {
@@ -235,7 +235,7 @@ export default function StratMeetV2MeetingPanel(props: Props) {
     let acquired = false;
     const claim = async () => {
       try {
-        const result = await claimStratMeetV2Object(supabase, session.id, selectedObjectId);
+        const result = await claimStratMeetV2Object(supabase!, session.id, selectedObjectId);
         if (released) return;
         acquired = result.claimed;
         setEditingConflict(result.claimed || !result.held_by ? "" : memberName(result.held_by) + " is editing this item.");
@@ -246,7 +246,7 @@ export default function StratMeetV2MeetingPanel(props: Props) {
     return () => {
       released = true;
       window.clearInterval(renewal);
-      if (acquired) void releaseStratMeetV2Object(supabase, session.id, selectedObjectId);
+      if (acquired) void releaseStratMeetV2Object(supabase!, session.id, selectedObjectId);
     };
   }, [joined, selectedObjectId, session?.id]);
 
@@ -279,13 +279,13 @@ export default function StratMeetV2MeetingPanel(props: Props) {
       });
     };
     const fetchAfter = async (sequence: number, objects?: Map<string, Record<string, unknown>>) => {
-      const { data: boardState, error: boardStateError } = await supabase.from("strat_meet_board_state_v2")
+      const { data: boardState, error: boardStateError } = await supabase!.from("strat_meet_board_state_v2")
         .select("next_sequence").eq("session_id", session.id).maybeSingle();
       if (boardStateError) throw boardStateError;
       const highWaterSequence = Math.max(0, Number(boardState?.next_sequence ?? 1) - 1);
       let cursor = sequence;
       while (!disposed && cursor < highWaterSequence) {
-        const { data, error } = await supabase.from("strat_meet_operations_v2")
+        const { data, error } = await supabase!.from("strat_meet_operations_v2")
           .select("session_id,operation_sequence,op_id,actor_id,client_id,client_sequence,operation_type,object_id,object_revision,payload,accepted_at")
           .eq("session_id", session.id).gt("operation_sequence", cursor).lte("operation_sequence", highWaterSequence)
           .order("operation_sequence", { ascending: true }).range(0, 499);
@@ -312,7 +312,7 @@ export default function StratMeetV2MeetingPanel(props: Props) {
       }).catch(() => setSyncState("retrying")).finally(() => { recoveryInProgressRef.current = null; });
       return recoveryInProgressRef.current;
     };
-    const channel = subscribeToStratMeetV2(supabase, session.id, {
+    const channel = subscribeToStratMeetV2(supabase!, session.id, {
       onOperation: operation => { if (hydrating) buffered.push(operation); else applyOperation(operation); },
       onStatus: status => {setSyncState(status === "SUBSCRIBED" ? "synced" : "retrying");if(status==="SUBSCRIBED"&&!hydrating){void recoverMissingOperations();if(!consentOpen)replayQueuedOperationsRef.current();}},
     });
@@ -334,7 +334,7 @@ export default function StratMeetV2MeetingPanel(props: Props) {
         setNotice("Meeting history is still loading. Reconnecting will resume recovery.");
       }
     })();
-    return () => { disposed = true; void supabase.removeChannel(channel); };
+    return () => { disposed = true; void supabase!.removeChannel(channel); };
   }, [joined, onAnnotationsChange, session?.id, userId]);
 
   useEffect(() => {
@@ -362,7 +362,7 @@ export default function StratMeetV2MeetingPanel(props: Props) {
           objectId: change.id, payload: change.type === "delete" ? {deleted:true} : {object:change.object!},
         } as const;
         try {
-          const ack = await appendStratMeetV2Operation(supabase, operation, true);
+          const ack = await appendStratMeetV2Operation(supabase!, operation, true);
           lastSequenceRef.current = Math.max(lastSequenceRef.current, ack.operation_sequence);
           setSyncState("synced");
         } catch (error) {
@@ -398,7 +398,7 @@ export default function StratMeetV2MeetingPanel(props: Props) {
         for (const item of pending) {
           await markStratMeetV2QueuedOperationAttempt(session.id, item.opId);
           try {
-            const ack = await appendStratMeetV2Operation(supabase, item, true);
+            const ack = await appendStratMeetV2Operation(supabase!, item, true);
             lastSequenceRef.current = Math.max(lastSequenceRef.current, ack.operation_sequence);
             await removeStratMeetV2QueuedOperation(session.id, item.opId);
           } catch (error) {
@@ -429,7 +429,7 @@ export default function StratMeetV2MeetingPanel(props: Props) {
 
   useEffect(() => {
     if (!session || !joined) return;
-    const channel = supabase.channel("strat-meet-end-" + session.id)
+    const channel = supabase!.channel("strat-meet-end-" + session.id)
       .on("postgres_changes", { event: "*", schema: "public", table: "strat_meet_end_proposals_v2", filter: "session_id=eq." + session.id }, payload => {
         const row = payload.new as Proposal;
         if (!row?.id) return;
@@ -439,8 +439,8 @@ export default function StratMeetV2MeetingPanel(props: Props) {
           if (row.status === "passed") { setJoined(false); onMeetingStateChange?.(false, null); }
         }
       }).subscribe();
-    const timer = window.setInterval(() => { void supabase.rpc("strat_meet_presence_v2", { p_session_id: session.id, p_leave: false }); }, 12000);
-    return () => { window.clearInterval(timer); void supabase.removeChannel(channel); };
+    const timer = window.setInterval(() => { void supabase!.rpc("strat_meet_presence_v2", { p_session_id: session.id, p_leave: false }); }, 12000);
+    return () => { window.clearInterval(timer); void supabase!.removeChannel(channel); };
   }, [joined, onMeetingStateChange, session]);
 
   if (placement === "entry") {
