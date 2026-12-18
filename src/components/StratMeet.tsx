@@ -2321,7 +2321,7 @@ export default function StratMeet({ teamId, userId, members, canEdit, isOwner, a
 
   const clearCurrentMap = async() => {
     if(!canEditCanvas||clearBusyRef.current)return;
-    if(liveMeetingActive&&(!isOwner||!clearSharedBoardRef.current)){setStatus("Only the Team Owner can clear the shared board.");return;}
+    if(liveMeetingActive&&!isOwner){setStatus("Only the Team Owner can clear the shared board.");return;}
     clearBusyRef.current=true;setClearBusy(true);
     try{
       if(imageUploadControllerRef.current||imageUploadRetryRef.current)cancelImageUpload();
