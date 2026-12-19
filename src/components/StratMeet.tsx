@@ -849,11 +849,40 @@ export default function StratMeet({ teamId, userId, members, canEdit }: Props) {
   },[applySharedFocus]);
   useEffect(()=>{
     if(!liveMeetingActive||followedPlayerId||!playerStatePublisherRef.current)return;
-    const now=performance.now();if(now-lastPlayerStateSentAtRef.current<50)return;lastPlayerStateSentAtRef.current=now;
-    const region=getNormalizedViewport();
-    const activity=tool==="pan"?"Moving map view":tool==="select"?"Selecting board objects":"Using "+tool+" tool";
-    playerStatePublisherRef.current({tool,zoom:cameraStateRef.current.zoom,region,activity});
-  },[tool,zoom,offset,liveMeetingActive,followedPlayerId,playerStatePublisherReady,getNormalizedViewport]);
+    // Camera follow is a live stream, not a React-effect side effect. Sample the
+    // latest committed camera at 30 Hz so fast wheel/pinch zooms cannot be lost
+    // by the old leading-edge throttle (which dropped the final update).
+    let frame=0;
+    let disposed=false;
+    let lastSentAt=0;
+    let lastSent:{zoom:number;region:NormalizedFocusRegion|null;tool:string}|null=null;
+    const publishLatest=(now:number)=>{
+      if(disposed)return;
+      const camera=cameraStateRef.current;
+      const region=getNormalizedViewport();
+      const previous=lastSent;
+      const changed=!previous
+        ||previous.tool!==tool
+        ||Math.abs(previous.zoom-camera.zoom)>.001
+        ||(!previous.region)!==(!region)
+        ||Boolean(previous.region&&region&&(
+          Math.abs(previous.region.x-region.x)>.00035
+          ||Math.abs(previous.region.y-region.y)>.00035
+          ||Math.abs(previous.region.width-region.width)>.00035
+          ||Math.abs(previous.region.height-region.height)>.00035
+        ));
+      if(changed&&now-lastSentAt>=33){
+        const activity=tool==="pan"?"Moving map view":tool==="select"?"Selecting board objects":"Using "+tool+" tool";
+        playerStatePublisherRef.current?.({tool,zoom:camera.zoom,region,activity});
+        lastSent={zoom:camera.zoom,region:region?{...region}:null,tool};
+        lastSentAt=now;
+        lastPlayerStateSentAtRef.current=now;
+      }
+      frame=window.requestAnimationFrame(publishLatest);
+    };
+    frame=window.requestAnimationFrame(publishLatest);
+    return()=>{disposed=true;window.cancelAnimationFrame(frame);};
+  },[tool,liveMeetingActive,followedPlayerId,playerStatePublisherReady,getNormalizedViewport]);
   const pauseSharedFollow=useCallback(()=>{
     // Update the ref synchronously so a Realtime preview or ResizeObserver callback
     // in the same frame cannot restart following before React commits the state.
