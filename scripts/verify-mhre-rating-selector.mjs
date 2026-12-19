@@ -46,15 +46,14 @@ test("selector provides native horizontal scroll, magnetic snapping, keyboard an
   assert.match(selectorCss, /scroll-snap-align:center/);
 });
 
-test("haptic and sound feedback are optional, independently controlled and failure-safe", () => {
+test("haptic and sound feedback stay enabled without user-facing preference toggles", () => {
   assert.match(selector, /navigator\.vibrate/);
   assert.match(selector, /AudioContext/);
   assert.match(selector, /if \(!enabled/);
   assert.match(selector, /catch \{/);
-  assert.match(workspace, /hapticsEnabled/);
-  assert.match(workspace, /soundEnabled/);
-  assert.match(workspace, /aria-pressed=\{hapticsEnabled\}/);
-  assert.match(workspace, /aria-pressed=\{soundEnabled\}/);
+  assert.match(workspace, /const hapticsEnabled = true/);
+  assert.match(workspace, /const soundEnabled = true/);
+  assert.doesNotMatch(workspace, /setHapticsEnabled|setSoundEnabled|aria-pressed=\{(?:hapticsEnabled|soundEnabled)\}/);
 });
 
 test("core and IGL ratings both use the same isolated selector adapter", () => {
@@ -76,9 +75,8 @@ test("selector visual system uses existing onyx/cyan tokens and accessible focus
   assert.match(workspaceCss, /--cyan/);
 });
 
-test("feedback controls meet the app touch target contract and wrap on narrow screens", () => {
-  assert.match(selectorCss, /min-height:44px/);
-  assert.match(selectorCss, /flex-wrap:wrap/);
+test("rating feedback adds no preference controls to the evaluation surface", () => {
+  assert.doesNotMatch(workspace, /mhre-feedback-settings|SELECTOR FEEDBACK|Haptics <b>|Sound <b>/);
   assert.match(selectorCss, /max-width:100%/);
   assert.match(selectorCss, /@media\(max-width:420px\)/);
 });
