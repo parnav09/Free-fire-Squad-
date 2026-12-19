@@ -106,7 +106,7 @@ test("shared cursor marker stays visually minimal and maps identity through the 
 });
 
 test("ownerless cursor broadcast is available to active team participants and the touchpad uses the assigned player color", async () => {
-  const ownerlessMigration = await read("../supabase/migrations/20261219094500_strat_meet_v2_ownerless_team_collaboration.sql");
+  const ownerlessMigration = await read("../supabase/migrations/20261219041745_strat_meet_v2_ownerless_team_collaboration.sql");
   const workspace = await read("../src/components/StratMeet.tsx");
   const touchpad = await read("../src/components/StratMeetMobileTouchpad.tsx");
   const touchpadCss = await read("../src/components/StratMeetMobileTouchpad.css");
@@ -195,7 +195,7 @@ test("redundant Share View toolbar control is removed while Follow and live boar
 test("ownerless shared board joins immediately and all team members can end sessions", async () => {
   const panel = await read("../src/components/StratMeetV2MeetingPanel.tsx");
   const realtime = await read("../src/lib/strat-meet-v2/realtime.ts");
-  const migration = await read("../supabase/migrations/20261219094500_strat_meet_v2_ownerless_team_collaboration.sql");
+  const migration = await read("../supabase/migrations/20261219041745_strat_meet_v2_ownerless_team_collaboration.sql");
   const workspace = await read("../src/components/StratMeet.tsx");
   const panelCss = await read("../src/components/StratMeetV2MeetingPanel.css");
   assert.match(panel, /rpc\("strat_meet_join_v2"/);
