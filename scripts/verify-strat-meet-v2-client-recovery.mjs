@@ -43,7 +43,7 @@ test("mobile touchpad is a cursor-only controller with a deliberate hold-to-draw
   const settingsIndex = workspace.indexOf('className={"strat-properties"');
   assert.ok(mapViewport >= 0 && mapStatus < touchpadIndex && touchpadIndex < settingsIndex, "touchpad must stay below the map viewport and before the settings panel");
   assert.doesNotMatch(workspace, /pointerType==="touch"[\s\S]{0,600}setMobileTouchpadOpen\(true\)/);
-  assert.match(workspace, /className="strat-touchpad-toggle"/);
+  assert.match(workspace, /className=\{"strat-camera-action strat-touchpad-toggle"/);
   assert.match(workspace, /onPenActivate=\{\(\)=>\{touchpadPenActivationRef\.current=true;setTool\("draw"\)/);
   assert.match(workspace, /onDrawStart=\{point=>/);
   assert.match(workspace, /onDrawMove=\{point=>/);
