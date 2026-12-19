@@ -10,7 +10,7 @@ import "./StratMeetV2MeetingPanel.css";
 type Member = { user_id: string; display_name: string; player_number: number | null };
 type Session = { id: string; team_id: string; map_id: string; status: "active" | "ended"; started_by: string; created_at: string };
 type SharedCursor = { user_id: string; display_name: string; player_number: number | null; color: string; x: number; y: number; expires_at: number; left?: boolean };
-type PlayerState = { actor_id:string; tool:string; zoom:number; region:{x:number;y:number;width:number;height:number}|null; camera?:{center:{x:number;y:number};zoom:number}|null; activity:string; sent_at:string };
+type PlayerState = { actor_id:string; tool:string; zoom:number; region:{x:number;y:number;width:number;height:number}|null; camera:{center:{x:number;y:number};zoom:number}|null; activity:string; sent_at:string };
 function readableStratMeetError(error: unknown, fallback: string) {
   if (error && typeof error === "object" && "message" in error) {
     const message = (error as { message?: unknown }).message;
