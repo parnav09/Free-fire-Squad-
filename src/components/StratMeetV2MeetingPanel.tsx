@@ -519,7 +519,7 @@ export default function StratMeetV2MeetingPanel(props: Props) {
         }
       }
     })();
-  }, [annotations, boardGestureActive, joined, onAnnotationsChange, session?.id]);
+  }, [annotations, boardGestureActive, boardHistoryReady, joined, onAnnotationsChange, session?.id]);
 
   useEffect(() => {
     if (!session || !joined) return;
