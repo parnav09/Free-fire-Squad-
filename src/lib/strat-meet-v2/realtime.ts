@@ -41,7 +41,7 @@ export type StratMeetV2OperationInput = {
 
 /**
  * Start or return the active meeting for this team/map. The database enforces
- * one active meeting per map and team and checks active team membership.
+ * one active meeting per team (the first active map wins) and checks active team membership.
  */
 export async function startStratMeetV2(
   client: SupabaseClient,
