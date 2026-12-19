@@ -88,7 +88,7 @@ test("shared cursor identity is stable across departures and private broadcast i
   assert.match(panel, /participantHistoryRef\.current/);
   assert.match(panel, /select\("user_id,joined_at,left_at,last_seen_at"\)/);
   assert.match(panel, /config:\{private:true\}/);
-  assert.match(panel, /channel\.subscribe\(status=>\{channelReady=status==="SUBSCRIBED"/);
+  assert.match(panel, /channel\.subscribe\(status=>\{(?:if\(disposed\)return;)?channelReady=status==="SUBSCRIBED"/);
   assert.match(migration, /payload ->> 'actor_id' = \(select auth\.uid\(\)\)::text/);
   assert.match(migration, /p\.last_seen_at > now\(\) - interval '45 seconds'/);
   assert.match(migration, /event in \('cursor','cursor_leave'\)/);
