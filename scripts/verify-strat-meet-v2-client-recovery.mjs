@@ -199,8 +199,8 @@ test("redundant Share View toolbar control is removed while Follow and live boar
   assert.match(panel, /subscribe\(status => \{ if \(status === "SUBSCRIBED"\) void refresh\(\); \}\)/);
   assert.match(panel, /currentStillActive/);
   assert.doesNotMatch(panel, /claimStratMeetV2Object|releaseStratMeetV2Object|consentOpen|endOpen/);
-  assert.match(workspace, /Start meeting on /);
-  assert.match(workspace, /Share focus at this point/);
+  assert.match(workspace, /placement="map"/);
+  assert.match(workspace, /onStartMap=\{\(\) => void startMapMeeting\(map\)\}/);
 });
 
  
