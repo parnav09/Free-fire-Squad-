@@ -1384,18 +1384,31 @@ export default function StratMeet({ teamId, userId, members, canEdit }: Props) {
     const existing = await supabase!.from("strat_meet_sessions_v2").select("id,map_id").eq("team_id", teamId).eq("status", "active").order("created_at", { ascending: false }).limit(1).maybeSingle();
     if (existing.error) { setStatus("Meeting status is temporarily unavailable."); return; }
     const activeMap = existing.data ? STRAT_MEET_MAPS.find(item => item.id === existing.data.map_id) : null;
-    const destination = activeMap ?? target;
-    try {
-      if (!existing.data) await startStratMeetV2(supabase!, teamId, target.id);
+    if (existing.data && !activeMap) {
+      setStatus("The active meeting uses a map that is no longer available. Ask the team to end that session before starting another.");
+      return;
+    }
+    const enterWorkspace = (destination: StratMeetMap) => {
       setMap(destination);
       setMapImageReady(false);
       setTool("select");
       setSelectedId(null);setSelectedIds([]);
       setAutoJoinLiveMeeting(true);
       setScreen("workstation");
+    };
+    try {
+      if (!existing.data) await startStratMeetV2(supabase!, teamId, target.id);
+      enterWorkspace(activeMap ?? target);
     } catch (error) {
       const message = error instanceof Error ? error.message : "";
-      setStatus(message.includes("duplicate") || message.includes("unique") ? "A team meeting is already active. Join the active board instead." : "Could not start the meeting.");
+      if (message.includes("duplicate") || message.includes("unique")) {
+        const latest = await supabase!.from("strat_meet_sessions_v2").select("id,map_id").eq("team_id", teamId).eq("status", "active").order("created_at", { ascending: false }).limit(1).maybeSingle();
+        const latestMap = latest.data ? STRAT_MEET_MAPS.find(item => item.id === latest.data.map_id) : null;
+        if (latestMap) enterWorkspace(latestMap);
+        else setStatus("A team meeting is already active. Refresh and join the active board.");
+      } else {
+        setStatus("Could not start the meeting.");
+      }
     }
   }, [teamId]);
 
