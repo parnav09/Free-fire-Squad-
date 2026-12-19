@@ -1663,3 +1663,31 @@ button:focus-visible{outline:2px solid #66d7f4!important;outline-offset:2px!impo
     line-height:1.2;
   }
 }
+
+/* Strat Meet retirement placeholder */
+.strat-meet-rebuild-placeholder{
+  position:relative;
+  display:grid;
+  gap:12px;
+  max-width:760px;
+  margin:clamp(28px,6vh,64px) auto;
+  padding:clamp(24px,4vw,38px);
+  overflow:hidden;
+  border:1px solid rgba(151,169,218,.16);
+  border-radius:18px;
+  background:radial-gradient(ellipse at 92% 0%,rgba(74,112,168,.14),transparent 48%),linear-gradient(145deg,rgba(13,20,36,.96),rgba(7,10,19,.98));
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.035),0 22px 60px rgba(0,0,0,.22);
+}
+.strat-meet-rebuild-placeholder::before{
+  content:"";
+  position:absolute;
+  inset:0 auto auto 0;
+  width:100%;
+  height:2px;
+  background:linear-gradient(90deg,#69d9ef,rgba(105,217,239,.08) 72%,transparent);
+}
+.strat-meet-rebuild-kicker{color:#83cfe1;font-size:9px;font-weight:800;letter-spacing:.16em}
+.strat-meet-rebuild-placeholder h2{margin:0;color:#edf4ff;font-size:clamp(22px,3vw,29px);letter-spacing:-.035em}
+.strat-meet-rebuild-placeholder p{max-width:590px;margin:0;color:#9aa8c1;font-size:13px;line-height:1.75}
+.strat-meet-rebuild-status{display:inline-flex;align-items:center;gap:8px;width:max-content;margin-top:5px;padding:7px 10px;border:1px solid rgba(226,191,120,.18);border-radius:999px;color:#d8c18f;background:rgba(226,191,120,.055);font-size:10px;font-weight:700}
+.strat-meet-rebuild-status i{width:6px;height:6px;border-radius:50%;background:#d8b977;box-shadow:0 0 9px rgba(216,185,119,.28)}
