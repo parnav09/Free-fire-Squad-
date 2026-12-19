@@ -40,6 +40,7 @@ export default function StratMeetV2MeetingPanel(props: Props) {
   const joinedParticipantsRef = useRef<Array<{user_id:string;joined_at:string}>>([]);
   const participantHistoryRef = useRef<Array<{user_id:string;joined_at:string;left_at:string|null;last_seen_at:string}>>([]);
   const activeRosterIdsRef = useRef<Set<string> | null>(null);
+  const rosterRefreshSequenceRef = useRef(0);
   const joinAudioContextRef = useRef<AudioContext | null>(null);
   joinedParticipantsRef.current = joinedParticipants;
   participantHistoryRef.current = participantHistory;
@@ -49,15 +50,16 @@ export default function StratMeetV2MeetingPanel(props: Props) {
     const index = ordered.findIndex(row=>row.user_id===id);
     return `hsl(${((Math.max(0,index))*137.508+18)%360} 78% 62%)`;
   },[]);
-  const unlockJoinAudio = useCallback(() => {
-    if (typeof window === "undefined") return;
+  const unlockJoinAudio = useCallback(async (): Promise<boolean> => {
+    if (typeof window === "undefined") return false;
     try {
       const AudioContextCtor = window.AudioContext;
-      if (!AudioContextCtor) return;
+      if (!AudioContextCtor) return false;
       const context = joinAudioContextRef.current ?? new AudioContextCtor();
       joinAudioContextRef.current = context;
-      if (context.state === "suspended") void context.resume().catch(() => {});
-    } catch { /* Audio is optional; joining must never depend on it. */ }
+      if (context.state === "suspended") await context.resume();
+      return context.state === "running";
+    } catch { return false; /* Audio is optional; joining must never depend on it. */ }
   }, []);
   const playJoinSound = useCallback(() => {
     const context = joinAudioContextRef.current;
@@ -66,23 +68,45 @@ export default function StratMeetV2MeetingPanel(props: Props) {
       const now = context.currentTime;
       const master = context.createGain();
       master.gain.setValueAtTime(0.0001, now);
-      master.gain.exponentialRampToValueAtTime(0.055, now + 0.018);
-      master.gain.exponentialRampToValueAtTime(0.0001, now + 0.24);
-      for (const [frequency, offset] of [[740, 0], [988, 0.075]] as const) {
+      master.gain.exponentialRampToValueAtTime(0.075, now + 0.014);
+      master.gain.exponentialRampToValueAtTime(0.0001, now + 0.34);
+      master.connect(context.destination);
+      // A short, warm three-note confirmation with a soft upper harmonic.
+      for (const [frequency, offset, duration] of [[659.25, 0, 0.22], [830.61, 0.055, 0.24], [987.77, 0.11, 0.27]] as const) {
         const oscillator = context.createOscillator();
-        const tone = context.createGain();
+        const envelope = context.createGain();
+        const overtone = context.createOscillator();
+        const overtoneGain = context.createGain();
         oscillator.type = "sine";
         oscillator.frequency.setValueAtTime(frequency, now + offset);
-        tone.gain.setValueAtTime(0.0001, now + offset);
-        tone.gain.exponentialRampToValueAtTime(0.42, now + offset + 0.012);
-        tone.gain.exponentialRampToValueAtTime(0.0001, now + offset + 0.15);
-        oscillator.connect(tone);
-        tone.connect(master);
+        envelope.gain.setValueAtTime(0.0001, now + offset);
+        envelope.gain.exponentialRampToValueAtTime(0.34, now + offset + 0.012);
+        envelope.gain.exponentialRampToValueAtTime(0.0001, now + offset + duration);
+        oscillator.connect(envelope);
+        envelope.connect(master);
+        overtone.type = "sine";
+        overtone.frequency.setValueAtTime(frequency * 2, now + offset);
+        overtoneGain.gain.setValueAtTime(0.0001, now + offset);
+        overtoneGain.gain.exponentialRampToValueAtTime(0.035, now + offset + 0.014);
+        overtoneGain.gain.exponentialRampToValueAtTime(0.0001, now + offset + duration * 0.72);
+        overtone.connect(overtoneGain);
+        overtoneGain.connect(master);
         oscillator.start(now + offset);
-        oscillator.stop(now + offset + 0.16);
+        overtone.start(now + offset);
+        oscillator.stop(now + offset + duration + 0.01);
+        overtone.stop(now + offset + duration + 0.01);
       }
-      master.connect(context.destination);
     } catch { /* Audio is optional; joining must never depend on it. */ }
+  }, []);
+  const playJoinHaptic = useCallback(() => {
+    try {
+      if (typeof navigator !== "undefined" && typeof navigator.vibrate === "function") navigator.vibrate(12);
+    } catch { /* Haptics are optional and unsupported on some browsers. */ }
+  }, []);
+  useEffect(() => () => {
+    const context = joinAudioContextRef.current;
+    joinAudioContextRef.current = null;
+    if (context && context.state !== "closed") void context.close().catch(() => {});
   }, []);
   const annotationsRef = useRef<unknown[]>([]);
   const clientIdRef = useRef(crypto.randomUUID());
@@ -128,13 +152,15 @@ export default function StratMeetV2MeetingPanel(props: Props) {
   const mapName = (id: string) => STRAT_MEET_MAPS.find(item => item.id === id)?.name ?? id;
 
   const join = async (target: Session) => {
-    unlockJoinAudio();
+    // Start AudioContext.resume synchronously from the tap gesture before network work.
+    const audioUnlock = unlockJoinAudio();
     setBusy(true); setNotice("");
     try {
       const joinedResult = await supabase!.rpc("strat_meet_join_v2", { p_session_id: target.id });
       if (joinedResult.error) throw joinedResult.error;
       setSession(target); setJoined(true);
-      playJoinSound();
+      if (await audioUnlock) playJoinSound();
+      playJoinHaptic();
       onOpenMap?.(target.map_id);
       onMeetingStateChange?.(true, target.id);
     } catch (error) { setNotice(readableStratMeetError(error, "Could not join this meeting.")); }
@@ -185,8 +211,9 @@ export default function StratMeetV2MeetingPanel(props: Props) {
     if (!session || !joined || placement !== "workspace") { onCursorPublisherReady?.(null); return; }
     let disposed=false;
     const refreshParticipants=async()=>{
+      const refreshSequence=++rosterRefreshSequenceRef.current;
       const {data,error}=await supabase!.from("strat_meet_participants_v2").select("user_id,joined_at,left_at,last_seen_at").eq("session_id",session.id).order("joined_at",{ascending:true});
-      if(!disposed&&!error){
+      if(!disposed&&!error&&refreshSequence===rosterRefreshSequenceRef.current){
         const rows=(data??[]) as Array<{user_id:string;joined_at:string;left_at:string|null;last_seen_at:string}>;
         const activeRows=rows.filter(row=>row.left_at===null&&Date.parse(row.last_seen_at)>Date.now()-45000);
         const nextIds=new Set(activeRows.map(row=>row.user_id));
@@ -289,7 +316,7 @@ export default function StratMeetV2MeetingPanel(props: Props) {
     onCursorPublisherReady?.(publish);
     onEphemeralPublisherReady?.(publishPreview);
     onPlayerStatePublisherReady?.(publishPlayerState);
-    return()=>{disposed=true;window.clearInterval(heartbeat);if(previewTimer!==undefined)window.clearTimeout(previewTimer);pendingPreview=null;pendingPlayerState=null;if(lastPoint)void channel.send({type:"broadcast",event:"cursor_leave",payload:{actor_id:userId,left:true}});onCursorPublisherReady?.(null);onEphemeralPublisherReady?.(null);onPlayerStatePublisherReady?.(null);onJoinedParticipantsChange?.([]);onEphemeralEventsChange?.([]);ephemeralChannelReadyRef.current=false;if(ephemeralChannelRef.current===channel)ephemeralChannelRef.current=null;void supabase!.removeChannel(channel);void supabase!.removeChannel(roster);};
+    return()=>{disposed=true;rosterRefreshSequenceRef.current+=1;window.clearInterval(heartbeat);if(previewTimer!==undefined)window.clearTimeout(previewTimer);pendingPreview=null;pendingPlayerState=null;if(lastPoint)void channel.send({type:"broadcast",event:"cursor_leave",payload:{actor_id:userId,left:true}});onCursorPublisherReady?.(null);onEphemeralPublisherReady?.(null);onPlayerStatePublisherReady?.(null);onJoinedParticipantsChange?.([]);onEphemeralEventsChange?.([]);ephemeralChannelReadyRef.current=false;if(ephemeralChannelRef.current===channel)ephemeralChannelRef.current=null;void supabase!.removeChannel(channel);void supabase!.removeChannel(roster);};
   },[session?.id,joined,placement,userId,members,participantColor,onCursorPublisherReady,onCursorEvent,onEphemeralEventsChange,onEphemeralPublisherReady,onJoinedParticipantsChange,onPlayerStatePublisherReady,onBoardClear,playJoinSound]);
 
   useEffect(() => {
@@ -500,7 +527,7 @@ export default function StratMeetV2MeetingPanel(props: Props) {
     return activeMeetings.length ? <div className="strat-v2-entry-list" aria-label="Active team sessions">{activeMeetings.map(meeting => <div className="strat-v2-join-card" key={meeting.id}><div className="strat-v2-session-copy"><span className="strat-v2-kicker"><i aria-hidden="true" /> TEAM BOARD LIVE</span><strong>{mapName(meeting.map_id)}</strong><small>Shared tactical workspace · Open to every team member</small></div><button disabled={busy} onClick={() => void join(meeting)}>Join board <svg aria-hidden="true" viewBox="0 0 16 16" focusable="false"><path d="M4 12 12 4M5 4h7v7" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round"/></svg></button></div>)}</div> : null;
   }
 
-  return <div className="strat-v2-panel">
+  return <div className={joined ? "strat-v2-panel is-joined" : "strat-v2-panel"}>
     <div className="strat-v2-toolbar">
       <div className="strat-v2-status-block">
         <span className={joined ? "strat-v2-live" : "strat-v2-solo"}><i aria-hidden="true" />{joined ? (syncState === "syncing" ? "Syncing changes" : syncState === "failed" ? "Sync paused" : syncState === "retrying" ? "Reconnecting" : "Live with team") : session ? "Team board available" : "Private workspace"}</span>
