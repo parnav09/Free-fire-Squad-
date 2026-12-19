@@ -216,7 +216,7 @@ test("ownerless shared board joins immediately and all team members can end sess
   assert.match(panel, /rpc\("strat_meet_end_v2"/);
   assert.match(workspace, /handleStratMeetBoardAccessState\(active, active, true, sessionId\)/);
   assert.doesNotMatch(workspace, /liveMeetingActive&&!isOwner|liveMeetingActive\|\|isOwner|Only the Team Owner|assigned IGL|active Presenter/);
-  assert.match(workspace, /!isArchivedPreview && canEditCanvas && <button className="strat-clear-button"/);
+  assert.doesNotMatch(workspace, /isArchivedPreview|ENDED MEETING PLAN|endedBoard/);
   assert.match(workspace, /className="strat-confirm-danger" disabled=\{clearBusy\}/);
   assert.match(panelCss, /@media\(max-width:620px\)/);
   assert.match(panelCss, /width:44px;min-width:44px;height:44px;min-height:44px!important/);
@@ -234,4 +234,31 @@ test("ownerless shared board joins immediately and all team members can end sess
   assert.match(migration, /create table if not exists public\.strat_meet_drafts/);
   assert.match(migration, /drop policy if exists "strat meet v2 participants receive live previews"/);
   assert.match(migration, /drop policy if exists "strat meet v2 participants send live previews"/);
+});
+test("session hydration waits for a live Realtime subscription and reconciles sequence gaps", async () => {
+  const panel = await read("../src/components/StratMeetV2MeetingPanel.tsx");
+  const ready = panel.indexOf("await Promise.race([");
+  const snapshot = panel.indexOf("await fetchAfter(0, objects)");
+  assert.ok(ready >= 0 && snapshot > ready, "the subscription must be ready before the durable snapshot starts");
+  assert.match(panel, /resolveSubscriptionReady\(\)/);
+  assert.match(panel, /realtime_subscription_timeout/);
+  assert.match(panel, /buffered\.sort/);
+  assert.match(panel, /lastSequenceRef\.current = 0/);
+  assert.match(panel, /clientSequenceRef\.current = 0/);
+  assert.match(panel, /joinedResult\.data[\s\S]{0,240}joined === false/);
+});
+
+test("empty Strat Meet sessions resume during grace and are cleared after expiry or explicit End", async () => {
+  const migration = await read("../supabase/migrations/20261219050000_strat_meet_v2_session_lifecycle.sql");
+  const workspace = await read("../src/components/StratMeet.tsx");
+  assert.match(migration, /add column if not exists empty_since timestamptz/);
+  assert.match(migration, /empty_since <= now\(\) - interval '60 seconds'/);
+  assert.match(migration, /cron\.schedule\(/);
+  assert.match(migration, /strat_meet_sweep_empty_sessions_v2/);
+  assert.match(migration, /delete from public\.strat_meet_operations_v2/);
+  assert.match(migration, /delete from public\.strat_meet_board_state_v2/);
+  assert.match(migration, /delete from public\.strat_meet_participants_v2/);
+  assert.match(migration, /update public\.strat_meet_sessions_v2 set empty_since = null/);
+  assert.doesNotMatch(migration, /delete from public\.strat_meet_drafts/);
+  assert.doesNotMatch(workspace, /ENDED MEETING PLAN|endedBoard|isArchivedPreview/);
 });
