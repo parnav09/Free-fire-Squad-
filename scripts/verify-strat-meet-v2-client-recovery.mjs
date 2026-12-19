@@ -194,7 +194,7 @@ test("redundant Share View toolbar control is removed while Follow and live boar
   assert.match(workspace, /if\(followedPlayerIdRef\.current\)return;/);
   assert.match(workspace, /if\(followedPlayerIdRef\.current\)\{if\(event\.cancelable\)event\.preventDefault\(\);return;\}/);
   assert.match(workspace, /disabled=\{!!followedPlayerId\}/);
-  assert.match(workspace, /state\.actor_id===followedPlayerIdRef\.current/);
+  assert.match(workspace, /state\.actor_id!==followedPlayerIdRef\.current/);
   assert.match(workspace, /personalCameraBeforeFollowRef\.current=\{zoom:cameraStateRef\.current\.zoom,offset:\{\.\.\.cameraStateRef\.current\.offset\}\}/);
   assert.match(workspace, /followedPlayerIdRef\.current=null;setFollowedPlayerId\(null\);setFollowPaused\(true\)/);
   assert.doesNotMatch(workspace, />[×↑↓−+]<\/button>/);
@@ -274,4 +274,33 @@ test("ownerless shared board joins immediately and all team members can end sess
   assert.match(migration, /create table if not exists public\.strat_meet_drafts/);
   assert.match(migration, /drop policy if exists "strat meet v2 participants receive live previews"/);
   assert.match(migration, /drop policy if exists "strat meet v2 participants send live previews"/);
+});
+
+
+test("Strat Meet follow preserves the sender camera zoom through the full broadcast and RAF pipeline", async () => {
+  const workspace = await read("../src/components/StratMeet.tsx");
+  const panel = await read("../src/components/StratMeetV2MeetingPanel.tsx");
+  assert.match(workspace, /camera:region\?\{center:\{x:region\.x\+region\.width\/2,y:region\.y\+region\.height\/2\},zoom:camera\.zoom\}:null/);
+  assert.match(workspace, /followTargetRef\.current=\{region,intent:intent\?\?"settled-camera",zoom:sourceZoom\}/);
+  assert.match(workspace, /if\(Number\.isFinite\(nextTarget\.zoom\)\)targetCamera\.zoom=clamp\(nextTarget\.zoom!,1,maxZoomRef\.current\)/);
+  assert.match(workspace, /if\(Number\.isFinite\(sourceZoom\)\)target\.zoom=clamp\(sourceZoom!,1,maxZoomRef\.current\)/);
+  assert.match(workspace, /state\.camera\?\.zoom\?\?state\.zoom/);
+  assert.match(panel, /camera:\{center:\{x:number;y:number\};zoom:number\}\|null/);
+  assert.match(panel, /const camera=rawCamera&&rawCamera\.center/);
+  assert.match(panel, /onPlayerStateChangeRef\.current\?\.\(\{actor_id:actorId,tool:value\.tool,zoom:Number\(value\.zoom\),region:region\?\?null,camera,/);
+});
+
+
+test("joined members share one board and private Realtime subscriptions are not blocked by event filtering", async () => {
+  const migration = await read("../supabase/migrations/20261219080639_strat_meet_v2_joined_member_shared_board_authorization.sql");
+  const selectPolicy = migration.slice(migration.indexOf('create policy "strat meet v2 team members receive ownerless board broadcasts"'), migration.indexOf('drop policy if exists "strat meet v2 team members send ownerless board broadcasts"'));
+  const insertPolicy = migration.slice(migration.indexOf('create policy "strat meet v2 team members send ownerless board broadcasts"'), migration.indexOf('drop policy if exists "strat meet v2 members read operations"'));
+  assert.match(selectPolicy, /extension = 'broadcast'/);
+  assert.match(selectPolicy, /realtime\.topic\(\)/);
+  assert.match(selectPolicy, /p\.left_at is null/);
+  assert.match(selectPolicy, /p\.last_seen_at > now\(\) - interval '45 seconds'/);
+  assert.doesNotMatch(selectPolicy, /\bevent\s*=|event\s+any/i);
+  assert.match(insertPolicy, /event = any/);
+  assert.match(insertPolicy, /payload ->> 'actor_id' = \(select auth\.uid\(\)\)::text/);
+  assert.match(migration, /meeting_join_required/);
 });

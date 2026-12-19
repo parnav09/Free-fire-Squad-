@@ -124,6 +124,7 @@ const stableParticipantHue = (identity: string): number => {
 };
 const makeId = () => `mark-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`;
 type NormalizedFocusRegion={x:number;y:number;width:number;height:number};
+type SharedCameraState={center:{x:number;y:number};zoom:number};
 const focusRegionForAnnotations=(items:readonly Annotation[]):NormalizedFocusRegion|null=>{
   if(!items.length)return null;
   const points=items.flatMap(item=>[{x:item.x,y:item.y},...(item.points??[])]);
@@ -469,12 +470,12 @@ export default function StratMeet({ teamId, userId, members, canEdit }: Props) {
   const [followedPlayerId,setFollowedPlayerId]=useState<string|null>(null);
   const followedPlayerIdRef=useRef<string|null>(followedPlayerId);followedPlayerIdRef.current=followedPlayerId;
   const [overviewPlayerId,setOverviewPlayerId]=useState<string|null>(null);
-  const [playerLiveStates,setPlayerLiveStates]=useState<Record<string,{actor_id:string;tool:string;zoom:number;region:NormalizedFocusRegion|null;activity:string;sent_at:string}>>({});
-  const playerStatePublisherRef=useRef<((state:{tool:string;zoom:number;region:NormalizedFocusRegion|null;activity:string})=>void)|null>(null);
+  const [playerLiveStates,setPlayerLiveStates]=useState<Record<string,{actor_id:string;tool:string;zoom:number;region:NormalizedFocusRegion|null;camera:SharedCameraState|null;activity:string;sent_at:string}>>({});
+  const playerStatePublisherRef=useRef<((state:{tool:string;zoom:number;region:NormalizedFocusRegion|null;camera:SharedCameraState|null;activity:string})=>void)|null>(null);
   const personalCameraBeforeFollowRef=useRef<{zoom:number;offset:{x:number;y:number}}|null>(null);
   const lastPlayerStateSentAtRef=useRef(0);
   const [playerStatePublisherReady,setPlayerStatePublisherReady]=useState(0);
-  const registerPlayerStatePublisher=useCallback((publish:((state:{tool:string;zoom:number;region:NormalizedFocusRegion|null;activity:string})=>void)|null)=>{playerStatePublisherRef.current=publish;setPlayerStatePublisherReady(value=>value+1);},[]);
+  const registerPlayerStatePublisher=useCallback((publish:((state:{tool:string;zoom:number;region:NormalizedFocusRegion|null;camera:SharedCameraState|null;activity:string})=>void)|null)=>{playerStatePublisherRef.current=publish;setPlayerStatePublisherReady(value=>value+1);},[]);
   const handleJoinedParticipantsChange=useCallback((participants:Array<{user_id:string;display_name:string;player_number:number|null}>)=>{setJoinedMeetingMembers(participants);},[]);
   useEffect(()=>{const timer=window.setInterval(()=>setEphemeralEvents(current=>current.filter(event=>Date.parse(event.expires_at)>Date.now())),250);return()=>window.clearInterval(timer);},[]);
   useEffect(()=>{const timer=window.setInterval(()=>setSharedCursors(current=>current.filter(cursor=>cursor.expires_at>Date.now())),250);return()=>window.clearInterval(timer);},[]);
@@ -755,7 +756,7 @@ export default function StratMeet({ teamId, userId, members, canEdit }: Props) {
   const followAnimationRef=useRef<number|undefined>(undefined);
   const followCameraRef=useRef({zoom,offset});
   const followMapCenterRef=useRef<TacticalPoint>({x:.5,y:.5});
-  const followTargetRef=useRef<{region:{x:number;y:number;width:number;height:number};intent:"gesture"|"settled-camera"}|null>(null);
+  const followTargetRef=useRef<{region:{x:number;y:number;width:number;height:number};intent:"gesture"|"settled-camera";zoom?:number}|null>(null);
   const followFrameTimeRef=useRef<number|undefined>(undefined);
   useEffect(()=>{followCameraRef.current={zoom,offset};},[zoom,offset]);
   const getNormalizedViewport=useCallback(()=>{
@@ -773,7 +774,7 @@ export default function StratMeet({ teamId, userId, members, canEdit }: Props) {
     const width=clamp((right-left)/map.width,.001,1-x),height=clamp((bottom-top)/map.height,.001,1-y);
     return {x,y,width,height};
   },[]);
-  const applySharedFocus=useCallback((region:{x:number;y:number;width:number;height:number}|null,intent?:"gesture"|"settled-camera",force=false)=>{
+  const applySharedFocus=useCallback((region:{x:number;y:number;width:number;height:number}|null,intent?:"gesture"|"settled-camera",force=false,sourceZoom?:number)=>{
     if(!region||![region.x,region.y,region.width,region.height].every(Number.isFinite)
       ||region.width<=0||region.height<=0||region.x<0||region.y<0||region.x+region.width>1.000001||region.y+region.height>1.000001)return;
     setSharedFocus(region);
@@ -783,11 +784,12 @@ export default function StratMeet({ teamId, userId, members, canEdit }: Props) {
     const dimensions={mapWidth:stage.offsetWidth,mapHeight:stage.offsetHeight,viewWidth:viewport.clientWidth,viewHeight:viewport.clientHeight};
     if(!dimensions.mapWidth||!dimensions.mapHeight||!dimensions.viewWidth||!dimensions.viewHeight)return;
     const target=focusCameraForRegion(region,dimensions,maxZoomRef.current);
+    if(Number.isFinite(sourceZoom))target.zoom=clamp(sourceZoom!,1,maxZoomRef.current);
     const visible=getNormalizedViewport();
     if(followAnimationRef.current===undefined&&visible){
       followMapCenterRef.current={x:visible.x+visible.width/2,y:visible.y+visible.height/2};
     }
-    followTargetRef.current={region,intent:intent??"settled-camera"};
+    followTargetRef.current={region,intent:intent??"settled-camera",zoom:sourceZoom};
     if(window.matchMedia("(prefers-reduced-motion: reduce)").matches){
       if(followAnimationRef.current!==undefined)cancelAnimationFrame(followAnimationRef.current);
       const targetOffset=getFocusOffset(target,dimensions);
@@ -808,6 +810,7 @@ export default function StratMeet({ teamId, userId, members, canEdit }: Props) {
       const activeDimensions={mapWidth:activeStage.offsetWidth,mapHeight:activeStage.offsetHeight,viewWidth:activeViewport.clientWidth,viewHeight:activeViewport.clientHeight};
       if(!activeDimensions.mapWidth||!activeDimensions.mapHeight||!activeDimensions.viewWidth||!activeDimensions.viewHeight){followAnimationRef.current=undefined;followFrameTimeRef.current=undefined;return;}
       const targetCamera=focusCameraForRegion(nextTarget.region,activeDimensions,maxZoomRef.current);
+      if(Number.isFinite(nextTarget.zoom))targetCamera.zoom=clamp(nextTarget.zoom!,1,maxZoomRef.current);
       if(window.matchMedia("(prefers-reduced-motion: reduce)").matches){
         const finalOffset=getFocusOffset(targetCamera,activeDimensions);
         followMapCenterRef.current=targetCamera.center;
@@ -819,7 +822,7 @@ export default function StratMeet({ teamId, userId, members, canEdit }: Props) {
       const previous=followFrameTimeRef.current??now;
       const delta=Math.min(48,Math.max(0,now-previous));
       followFrameTimeRef.current=now;
-      const smoothingMs=nextTarget.intent==="gesture"?34:72;
+      const smoothingMs=nextTarget.intent==="gesture"?24:64;
       const current={center:followMapCenterRef.current,zoom:followCameraRef.current.zoom};
       const next=interpolateFocusCamera(current,targetCamera,delta,smoothingMs);
       const nextOffset=getFocusOffset(next,activeDimensions);
@@ -843,9 +846,11 @@ export default function StratMeet({ teamId, userId, members, canEdit }: Props) {
     followAnimationRef.current=requestAnimationFrame(animate);
   },[followPaused,getNormalizedViewport,getFocusOffset]);
   const applySharedFocusRef=useRef(applySharedFocus);applySharedFocusRef.current=applySharedFocus;
-  const handlePlayerStateChange=useCallback((state:{actor_id:string;tool:string;zoom:number;region:NormalizedFocusRegion|null;activity:string;sent_at:string})=>{
+  const handlePlayerStateChange=useCallback((state:{actor_id:string;tool:string;zoom:number;region:NormalizedFocusRegion|null;camera:SharedCameraState|null;activity:string;sent_at:string})=>{
     setPlayerLiveStates(current=>({...current,[state.actor_id]:state}));
-    if(state.actor_id===followedPlayerIdRef.current&&state.region)applySharedFocus(state.region,"gesture",true);
+    if(state.actor_id!==followedPlayerIdRef.current)return;
+    const region=state.region??(state.camera?{x:state.camera.center.x-.5/state.zoom,y:state.camera.center.y-.5/state.zoom,width:1/state.zoom,height:1/state.zoom}:null);
+    if(region)applySharedFocus(region,"gesture",true,state.camera?.zoom??state.zoom);
   },[applySharedFocus]);
   useEffect(()=>{
     if(!liveMeetingActive||followedPlayerId||!playerStatePublisherRef.current)return;
@@ -873,7 +878,7 @@ export default function StratMeet({ teamId, userId, members, canEdit }: Props) {
         ));
       if(changed&&now-lastSentAt>=33){
         const activity=tool==="pan"?"Moving map view":tool==="select"?"Selecting board objects":"Using "+tool+" tool";
-        playerStatePublisherRef.current?.({tool,zoom:camera.zoom,region,activity});
+        playerStatePublisherRef.current?.({tool,zoom:camera.zoom,region,camera:region?{center:{x:region.x+region.width/2,y:region.y+region.height/2},zoom:camera.zoom}:null,activity});
         lastSent={zoom:camera.zoom,region:region?{...region}:null,tool};
         lastSentAt=now;
         lastPlayerStateSentAtRef.current=now;
@@ -2730,7 +2735,7 @@ export default function StratMeet({ teamId, userId, members, canEdit }: Props) {
                       if(!followedPlayerIdRef.current)personalCameraBeforeFollowRef.current={zoom:cameraStateRef.current.zoom,offset:{...cameraStateRef.current.offset}};
                       followedPlayerIdRef.current=member.user_id;setFollowedPlayerId(member.user_id);setOverviewPlayerId(member.user_id);
                       followPausedRef.current=false;setFollowPaused(false);setMobileTouchpadOpen(false);
-                      const latest=playerLiveStates[member.user_id];if(latest?.region)applySharedFocus(latest.region,"gesture",true);
+                      const latest=playerLiveStates[member.user_id];if(latest?.region)applySharedFocus(latest.region,"gesture",true,latest.camera?.zoom??latest.zoom);
                     }else if(followedPlayerIdRef.current===member.user_id){
                       followedPlayerIdRef.current=null;setFollowedPlayerId(null);setOverviewPlayerId(null);followPausedRef.current=true;setFollowPaused(true);followTargetRef.current=null;
                       if(followAnimationRef.current!==undefined)cancelAnimationFrame(followAnimationRef.current);
