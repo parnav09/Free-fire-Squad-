@@ -470,7 +470,7 @@ export default function StratMeet({ teamId, userId, members, canEdit }: Props) {
   const [followedPlayerId,setFollowedPlayerId]=useState<string|null>(null);
   const followedPlayerIdRef=useRef<string|null>(followedPlayerId);followedPlayerIdRef.current=followedPlayerId;
   const [overviewPlayerId,setOverviewPlayerId]=useState<string|null>(null);
-  const [playerLiveStates,setPlayerLiveStates]=useState<Record<string,{actor_id:string;tool:string;zoom:number;region:NormalizedFocusRegion|null;activity:string;sent_at:string}>>({});
+  const [playerLiveStates,setPlayerLiveStates]=useState<Record<string,{actor_id:string;tool:string;zoom:number;region:NormalizedFocusRegion|null;camera:SharedCameraState|null;activity:string;sent_at:string}>>({});
   const playerStatePublisherRef=useRef<((state:{tool:string;zoom:number;region:NormalizedFocusRegion|null;camera:SharedCameraState|null;activity:string})=>void)|null>(null);
   const personalCameraBeforeFollowRef=useRef<{zoom:number;offset:{x:number;y:number}}|null>(null);
   const lastPlayerStateSentAtRef=useRef(0);
@@ -2735,7 +2735,7 @@ export default function StratMeet({ teamId, userId, members, canEdit }: Props) {
                       if(!followedPlayerIdRef.current)personalCameraBeforeFollowRef.current={zoom:cameraStateRef.current.zoom,offset:{...cameraStateRef.current.offset}};
                       followedPlayerIdRef.current=member.user_id;setFollowedPlayerId(member.user_id);setOverviewPlayerId(member.user_id);
                       followPausedRef.current=false;setFollowPaused(false);setMobileTouchpadOpen(false);
-                      const latest=playerLiveStates[member.user_id];if(latest?.region)applySharedFocus(latest.region,"gesture",true);
+                      const latest=playerLiveStates[member.user_id];if(latest?.region)applySharedFocus(latest.region,"gesture",true,latest.camera?.zoom??latest.zoom);
                     }else if(followedPlayerIdRef.current===member.user_id){
                       followedPlayerIdRef.current=null;setFollowedPlayerId(null);setOverviewPlayerId(null);followPausedRef.current=true;setFollowPaused(true);followTargetRef.current=null;
                       if(followAnimationRef.current!==undefined)cancelAnimationFrame(followAnimationRef.current);
