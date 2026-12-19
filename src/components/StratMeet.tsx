@@ -2306,7 +2306,7 @@ export default function StratMeet({ teamId, userId, members, canEdit }: Props) {
     if(exportAbortControllerRef.current===abortController)exportAbortControllerRef.current=null;
     exportBusyRef.current=false;
   }
-  }, [annotations, map, imageAssetUrls, legendItems, members, liveMeetingActive, liveSessionId, teamId, userId, isOwner, pendingExport, exportCompressed, exportFormat, exportLayout, exportSplitRegionIds, exportMergeGroups]);
+  }, [annotations, map, imageAssetUrls, legendItems, members, liveMeetingActive, liveSessionId, teamId, userId, pendingExport, exportCompressed, exportFormat, exportLayout, exportSplitRegionIds, exportMergeGroups]);
   const resumeSavedExport=async(job:StratMeetExportJob)=>{
     if(!supabase)return;
     try{
@@ -2404,7 +2404,6 @@ export default function StratMeet({ teamId, userId, members, canEdit }: Props) {
 
   const clearCurrentMap = async() => {
     if(!canEditCanvas||clearBusyRef.current)return;
-    if(liveMeetingActive&&!isOwner){setStatus("Only the Team Owner can clear the shared board.");return;}
     clearBusyRef.current=true;setClearBusy(true);
     try{
       if(imageUploadControllerRef.current||imageUploadRetryRef.current)cancelImageUpload();
@@ -3257,7 +3256,7 @@ export default function StratMeet({ teamId, userId, members, canEdit }: Props) {
           </div>
           {mapImageFailed ? <div className="strat-map-load-error" role="alert"><strong>Map image unavailable</strong><span>The map could not be loaded. Your saved discussion and annotations have not been cleared.</span><button type="button" onClick={()=>{setMapImageFailed(false);setMapImageReady(false);setMapImageRetryKey(value=>value+1);}}>Retry map</button></div> : !mapImageReady ? <p className="strat-map-loading" role="status">Loading {map.name}…</p> : hydratedMapKey !== draftKey(teamId, userId, map.id) ? <p className="strat-map-loading" role="status">{liveWorkspaceError ? "Saved discussion needs attention. See the meeting recovery notice above." : "Loading saved discussion…"}</p> : null}
           {status && <p className="strat-status" role="status">{status}</p>}
-          {!canEditCanvas && <p className="strat-readonly-note">{liveMeetingActive ? "LIVE · VIEW ONLY — Ask the Owner or assigned IGL for Tool Access." : "Only the Team Owner or assigned IGL can edit this workspace."}</p>}
+          {!canEditCanvas && <p className="strat-readonly-note">{liveMeetingActive ? "LIVE · CONNECTING — Preparing the shared board." : "This personal map is read-only for your current team role."}</p>}
           <StratMeetMobileTouchpad
             open={mobileTouchpadOpen}
             cursorColor={sharedCursors.find(cursor=>cursor.user_id===userId)?.color??"hsl(198 85% 66%)"}
