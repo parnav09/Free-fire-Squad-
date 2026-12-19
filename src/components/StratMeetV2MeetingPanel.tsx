@@ -22,7 +22,6 @@ export default function StratMeetV2MeetingPanel(props: Props) {
   const [busy, setBusy] = useState(false);
   const [notice, setNotice] = useState("");
   const [syncState, setSyncState] = useState("synced");
-  const [editingConflict, setEditingConflict] = useState("");
   const [joinedParticipants, setJoinedParticipants] = useState<Array<{user_id:string;joined_at:string}>>([]);
   const [participantHistory, setParticipantHistory] = useState<Array<{user_id:string;joined_at:string;left_at:string|null;last_seen_at:string}>>([]);
   const [expandedParticipant, setExpandedParticipant] = useState<string | null>(null);
@@ -463,20 +462,19 @@ export default function StratMeetV2MeetingPanel(props: Props) {
   }, [joined, onMeetingStateChange, session]);
 
   if (placement === "entry") {
-    return activeMeetings.length ? <div className="strat-v2-entry-list">{activeMeetings.map(meeting => <div className="strat-v2-join-card" key={meeting.id}><div><span>ACTIVE TEAM MEETING</span><strong>{mapName(meeting.map_id)}</strong><small>Started by {memberName(meeting.started_by)}</small></div><button disabled={busy} onClick={() => void join(meeting)}>Join</button></div>)}</div> : null;
+    return activeMeetings.length ? <div className="strat-v2-entry-list" aria-label="Active team sessions">{activeMeetings.map(meeting => <div className="strat-v2-join-card" key={meeting.id}><div className="strat-v2-session-copy"><span className="strat-v2-kicker"><i aria-hidden="true" /> TEAM BOARD LIVE</span><strong>{mapName(meeting.map_id)}</strong><small>Shared tactical workspace · Open to every team member</small></div><button disabled={busy} onClick={() => void join(meeting)}>Join board <span aria-hidden="true">↗</span></button></div>)}</div> : null;
   }
 
   return <div className="strat-v2-panel">
     <div className="strat-v2-toolbar">
-      <span className={joined ? "strat-v2-live" : "strat-v2-solo"}>{joined ? (syncState === "syncing" ? "Syncing" : syncState === "failed" ? "Sync issue" : syncState === "retrying" ? "Reconnecting" : "Synced") : "Solo edit"}</span>
-      {joined ? <div className="strat-v2-actions"><button className="is-quiet" onClick={() => void leave()}>Leave</button><button className="is-end" disabled={busy} onClick={() => void requestEnd()}>End meeting</button></div>
-        : <button disabled={busy || !!session} onClick={() => session ? void join(session) : void start()}>{session ? "Join meeting" : "Start meeting"}</button>}
+      <div className="strat-v2-status-block">
+        <span className={joined ? "strat-v2-live" : "strat-v2-solo"}><i aria-hidden="true" />{joined ? (syncState === "syncing" ? "Syncing changes" : syncState === "failed" ? "Sync paused" : syncState === "retrying" ? "Reconnecting" : "Live with team") : session ? "Team board available" : "Private workspace"}</span>
+        <small>{joined ? "Everyone can edit this board" : session ? "Join instantly · No approvals" : "Start a shared board for your team"}</small>
+      </div>
+      {joined ? <div className="strat-v2-actions"><button className="is-quiet" onClick={() => void leave()}>Leave board</button><button className="is-end" disabled={busy} onClick={() => void requestEnd()}>End session</button></div>
+        : <button className="strat-v2-primary" disabled={busy} onClick={() => session ? void join(session) : void start()}>{busy ? "Connecting…" : session ? "Join live board" : "Start live board"}</button>}
     </div>
     {notice && <p className="strat-v2-notice" role="status">{notice}</p>}
-    {editingConflict && <p className="strat-v2-conflict" role="status">{editingConflict}</p>}
-    
-    {joined && <div className="strat-v2-participants" aria-label="Joined players">{[...joinedParticipants].sort((a,b)=>a.joined_at.localeCompare(b.joined_at)||a.user_id.localeCompare(b.user_id)).map(row=>{const member=members.find(item=>item.user_id===row.user_id),name=member?.display_name??"Team member";return <div className="strat-v2-participant" key={row.user_id}><button type="button" className="strat-v2-avatar" style={{"--participant-color":participantColor(row.user_id)} as import("react").CSSProperties} aria-label={"Show full name: "+name} aria-expanded={expandedParticipant===row.user_id} onClick={()=>setExpandedParticipant(current=>current===row.user_id?null:row.user_id)}>{name.trim().charAt(0).toUpperCase()||"?"}</button>{expandedParticipant===row.user_id&&<span className="strat-v2-participant-name">{name}</span>}</div>})}</div>}
-    {consentOpen && <div className="strat-v2-backdrop"><section ref={dialogRef} tabIndex={-1} className="strat-v2-dialog" role="dialog" aria-modal="true" aria-labelledby="strat-v2-consent-title"><span className="strat-v2-eyebrow">LIVE COLLABORATION</span><h3 id="strat-v2-consent-title">Share edits with your team?</h3><p>Every change, including each route point, will sync to the meeting as you work.</p><div className="strat-v2-dialog-actions"><button className="is-quiet" disabled={busy} onClick={() => void leave()}>Not now</button><button disabled={busy} onClick={() => void confirmSync()}>Continue</button></div></section></div>}
-    {endOpen && proposal && <div className="strat-v2-backdrop"><section ref={dialogRef} tabIndex={-1} className="strat-v2-dialog" role="dialog" aria-modal="true" aria-labelledby="strat-v2-end-title"><span className="strat-v2-eyebrow">TEAM DECISION</span><h3 id="strat-v2-end-title">End this meeting?</h3><p>A majority of joined members must confirm. One cancellation stops the request.</p><div className="strat-v2-votes">{proposal.yes_votes} / {Math.floor(proposal.electorate_size / 2) + 1} confirmations</div><div className="strat-v2-dialog-actions"><button className="is-quiet" disabled={busy} onClick={() => void vote("cancel")}>Cancel request</button><button className="is-end" disabled={busy} onClick={() => void vote("end")}>Confirm end</button></div></section></div>}
+    {joined && <div className="strat-v2-presence-row"><span className="strat-v2-presence-label">IN THIS BOARD</span><div className="strat-v2-participants" aria-label="Joined players">{[...joinedParticipants].sort((a,b)=>a.joined_at.localeCompare(b.joined_at)||a.user_id.localeCompare(b.user_id)).map(row=>{const member=members.find(item=>item.user_id===row.user_id),name=member?.display_name??"Team member";return <div className="strat-v2-participant" key={row.user_id}><button type="button" className="strat-v2-avatar" style={{"--participant-color":participantColor(row.user_id)} as import("react").CSSProperties} aria-label={"Show full name: "+name} aria-expanded={expandedParticipant===row.user_id} onClick={()=>setExpandedParticipant(current=>current===row.user_id?null:row.user_id)}>{name.trim().charAt(0).toUpperCase()||"?"}</button>{expandedParticipant===row.user_id&&<span className="strat-v2-participant-name">{name}</span>}</div>})}</div><span className="strat-v2-presence-count">{joinedParticipants.length} online</span></div>}
   </div>;
 }
