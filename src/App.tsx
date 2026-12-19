@@ -1211,10 +1211,8 @@ export default function App() {
               </>}
             </section>
           </>:<>
-          {section !== "Tactical Lab" && section !== "Strat Meet" && <>
-            <div className="eyebrow">SQUAD MANAGEMENT PLATFORM · M3</div>
-            <h1>{section==="Players" ? <>Team roster.<br/><span>People & roles.</span></> : <>{section}.<br/><span>Team operations.</span></>}</h1>
-            <p className="intro">A focused workspace for tournament results, player development and team performance.</p>
+          {section !== "Tactical Lab" && section !== "Strat Meet" && section !== "Evolution" && section !== "Rubric Studio" && section !== "My Evolution" && <>
+            <h1>{section==="Players" ? <>Team roster.<br/><span>People & roles.</span></> : <>{section}.</>}</h1>
           </>}
           {section === "Tactical Lab" && <TacticalLab teamId={team?.id ?? null} />}
           {section === "Strat Meet" && <StratMeet teamId={team?.id ?? ""} userId={sessionUserId} members={teamMembers} canEdit={canPresentStratMeet} isOwner={team?.membership_role === "owner"} assignedIglId={iglUserId || null} />}
