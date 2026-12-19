@@ -20,13 +20,19 @@ export default function StratMeetV2MeetingPanel(props: Props) {
   const [activeMeetings, setActiveMeetings] = useState<Session[]>([]);
   const [session, setSession] = useState<Session | null>(null);
   const [joined, setJoined] = useState(false);
+  const [joining, setJoining] = useState(false);
+  const [historyReady, setHistoryReady] = useState(false);
+  const [realtimeReady, setRealtimeReady] = useState(false);
+  const [initializationError, setInitializationError] = useState("");
+  const [initializationRetryToken, setInitializationRetryToken] = useState(0);
+  const readyNotifiedRef = useRef<string>("");
   const [consentOpen, setConsentOpen] = useState(false);
   const [endOpen, setEndOpen] = useState(false);
   const dialogRef=useRef<HTMLElement|null>(null);
   const [proposal, setProposal] = useState<Proposal | null>(null);
   const [busy, setBusy] = useState(false);
   const [notice, setNotice] = useState("");
-  const [syncState, setSyncState] = useState("synced");
+  const [syncState, setSyncState] = useState("syncing");
   const [editingConflict, setEditingConflict] = useState("");
   const [joinedParticipants, setJoinedParticipants] = useState<Array<{user_id:string;joined_at:string}>>([]);
   const [participantHistory, setParticipantHistory] = useState<Array<{user_id:string;joined_at:string;left_at:string|null;last_seen_at:string}>>([]);
@@ -83,7 +89,7 @@ export default function StratMeetV2MeetingPanel(props: Props) {
   const clientSequenceRef = useRef(0);
   const lastSequenceRef = useRef(0);
   const replayInProgressRef = useRef(false);
-  const recoveryInProgressRef = useRef<Promise<void> | null>(null);
+  const recoveryInProgressRef = useRef<Promise<boolean> | null>(null);
   const replayQueuedOperationsRef = useRef<() => void>(() => {});
   const remoteUpdateRef = useRef(false);
   const ephemeralChannelRef = useRef<import("@supabase/supabase-js").RealtimeChannel|null>(null);
@@ -120,28 +126,36 @@ export default function StratMeetV2MeetingPanel(props: Props) {
   },[consentOpen,endOpen]);
   useEffect(() => { void refresh(); }, [refresh]);
   useEffect(() => { if (autoJoin && session && !joined) void join(session); }, [autoJoin, session?.id]);
+  useEffect(() => {
+    if (!session || !joined || consentOpen || !historyReady || !realtimeReady || readyNotifiedRef.current === session.id) return;
+    readyNotifiedRef.current = session.id;
+    setInitializationError("");
+    onOpenMap?.(session.map_id);
+    onMeetingStateChange?.(true, session.id);
+  }, [session?.id, session?.map_id, joined, consentOpen, historyReady, realtimeReady, onOpenMap, onMeetingStateChange]);
 
   const memberName = (id: string) => members.find(member => member.user_id === id)?.display_name ?? "Team member";
   const mapName = (id: string) => STRAT_MEET_MAPS.find(item => item.id === id)?.name ?? id;
 
   const join = async (target: Session) => {
     unlockJoinAudio();
-    setBusy(true); setNotice("");
+    setBusy(true); setJoining(true); setSyncState("syncing"); setNotice("");
     try {
       const joinedResult = await supabase!.rpc("strat_meet_join_v2", { p_session_id: target.id });
       if (joinedResult.error) throw joinedResult.error;
       const consent = await supabase!.from("strat_meet_live_sync_consents_v2").select("confirmed_at").eq("session_id", target.id).eq("user_id", userId).maybeSingle();
       if (consent.error) throw consent.error;
       setSession(target); setJoined(true);
+      setHistoryReady(false); setRealtimeReady(false); setInitializationError("");
+      readyNotifiedRef.current = "";
       if (consent.data) playJoinSound();
       if (!consent.data) setConsentOpen(true);
-      else { onOpenMap?.(target.map_id); onMeetingStateChange?.(true, target.id); }
     } catch (error) { setNotice(error instanceof Error ? error.message : "Could not join this meeting."); }
-    finally { setBusy(false); }
+    finally { setBusy(false); setJoining(false); }
   };
 
   const start = async () => {
-    setBusy(true); setNotice("");
+    setBusy(true); setJoining(true); setNotice("");
     try {
       const target = await startStratMeetV2(supabase!, teamId, mapId) as Session;
       await join(target);
@@ -149,7 +163,7 @@ export default function StratMeetV2MeetingPanel(props: Props) {
       const message = error instanceof Error ? error.message : "";
       setNotice(message.includes("duplicate") || message.includes("unique") ? "A meeting is already active on this map." : "Could not start the meeting.");
       await refresh();
-    } finally { setBusy(false); }
+    } finally { setBusy(false); setJoining(false); }
   };
 
   const confirmSync = async () => {
@@ -159,9 +173,9 @@ export default function StratMeetV2MeetingPanel(props: Props) {
     try {
       await setStratMeetV2LiveSyncConsent(supabase!, session.id, true);
       setConsentOpen(false);
+      setHistoryReady(false); setRealtimeReady(false); setInitializationError("");
+      readyNotifiedRef.current = "";
       playJoinSound();
-      onOpenMap?.(session.map_id);
-      onMeetingStateChange?.(true, session.id);
     } catch (error) { setNotice(error instanceof Error ? error.message : "Could not enable live collaboration."); }
     finally { setBusy(false); }
   };
@@ -169,7 +183,7 @@ export default function StratMeetV2MeetingPanel(props: Props) {
   const leave = async () => {
     if (!session) return;
     await supabase!.rpc("strat_meet_presence_v2", { p_session_id: session.id, p_leave: true });
-    setJoined(false); setConsentOpen(false); onMeetingStateChange?.(false, null);
+    setJoined(false); setConsentOpen(false); setHistoryReady(false); setRealtimeReady(false); readyNotifiedRef.current = ""; onMeetingStateChange?.(false, null);
   };
 
   const requestEnd = async () => {
@@ -336,9 +350,13 @@ export default function StratMeetV2MeetingPanel(props: Props) {
   }, [joined, selectedObjectId, session?.id]);
 
   useEffect(() => {
-    if (!session || !joined || !onAnnotationsChange) return;
+    if (!session || !joined || consentOpen || !onAnnotationsChange) return;
     let disposed = false;
     let hydrating = true;
+    let realtimeSubscribed = false;
+    lastSequenceRef.current = 0;
+    recoveryInProgressRef.current = null;
+    setHistoryReady(false); setRealtimeReady(false); setInitializationError("");
     const buffered: import("../lib/strat-meet-v2/realtime").StratMeetV2Operation[] = [];
     const applyOperation = (operation: import("../lib/strat-meet-v2/realtime").StratMeetV2Operation, objects?: Map<string, Record<string, unknown>>) => {
       if (operation.operation_sequence <= lastSequenceRef.current) return;
@@ -392,6 +410,9 @@ export default function StratMeetV2MeetingPanel(props: Props) {
         }
         if (rows.length < 500) break;
       }
+      if (!disposed && cursor < highWaterSequence) {
+        throw new Error("meeting_history_incomplete");
+      }
     };
     const recoverMissingOperations = () => {
       if (recoveryInProgressRef.current) return recoveryInProgressRef.current;
@@ -399,12 +420,24 @@ export default function StratMeetV2MeetingPanel(props: Props) {
         buffered.sort((a,b)=>a.operation_sequence-b.operation_sequence);
         const pending = buffered.splice(0);
         for (const item of pending) applyOperation(item);
-      }).catch(() => setSyncState("retrying")).finally(() => { recoveryInProgressRef.current = null; });
+        return true;
+      }).catch(() => {
+        setSyncState("retrying");
+        setInitializationError("Meeting history is incomplete. Retry before editing so no shared changes are missed.");
+        return false;
+      }).finally(() => { recoveryInProgressRef.current = null; });
       return recoveryInProgressRef.current;
     };
     const channel = subscribeToStratMeetV2(supabase!, session.id, {
       onOperation: operation => { if (hydrating) buffered.push(operation); else applyOperation(operation); },
-      onStatus: status => {setSyncState(status === "SUBSCRIBED" ? "synced" : "retrying");if(status==="SUBSCRIBED"&&!hydrating){void recoverMissingOperations();if(!consentOpen)replayQueuedOperationsRef.current();}},
+      onStatus: status => {
+        realtimeSubscribed = status === "SUBSCRIBED";
+        setRealtimeReady(realtimeSubscribed);
+        setSyncState(realtimeSubscribed ? (hydrating ? "syncing" : "synced") : "retrying");
+        if(!realtimeSubscribed && status !== "CHANNEL_ERROR" && status !== "CLOSED" && status !== "TIMED_OUT") setInitializationError("");
+        if(!realtimeSubscribed && (status === "CHANNEL_ERROR" || status === "CLOSED" || status === "TIMED_OUT")) setInitializationError("Live collaboration could not connect. Retry when your connection is available.");
+        if(realtimeSubscribed&&!hydrating){void recoverMissingOperations();if(!consentOpen)replayQueuedOperationsRef.current();}
+      },
     });
     void (async () => {
       const objects = new Map<string, Record<string, unknown>>();
@@ -418,14 +451,23 @@ export default function StratMeetV2MeetingPanel(props: Props) {
         hydrating = false;
         buffered.sort((a,b)=>a.operation_sequence-b.operation_sequence);
         for (const operation of buffered.splice(0)) applyOperation(operation);
-        if (buffered.length) await recoverMissingOperations();
+        if (recoveryInProgressRef.current) {
+          const recovered = await recoveryInProgressRef.current;
+          if (!recovered) throw new Error("meeting_history_recovery_failed");
+        }
+        while (!disposed && buffered.length) {
+          const recovered = await recoverMissingOperations();
+          if (!recovered) throw new Error("meeting_history_recovery_failed");
+        }
+        if (!disposed) setHistoryReady(true);
       } catch {
         setSyncState("retrying");
+        setInitializationError("Meeting history could not be verified. Retry the connection to protect your edits.");
         setNotice("Meeting history is still loading. Reconnecting will resume recovery.");
       }
     })();
     return () => { disposed = true; onOperationBroadcastRef.current=()=>{}; void supabase!.removeChannel(channel); };
-  }, [joined, onAnnotationsChange, session?.id, userId]);
+  }, [joined, consentOpen, initializationRetryToken, onAnnotationsChange, session?.id, userId]);
 
   useEffect(() => {
     if (!session || !joined || !onAnnotationsChange) return;
@@ -539,8 +581,21 @@ export default function StratMeetV2MeetingPanel(props: Props) {
     return () => { window.clearInterval(timer); void supabase!.removeChannel(channel); };
   }, [joined, onMeetingStateChange, session]);
 
+  const initializationReady = joined && !consentOpen && historyReady && realtimeReady;
+  const initializationStage = joining ? "joining" : !historyReady ? "hydrating" : !realtimeReady ? "connecting" : "ready";
+  const initializationVisible = joining || (joined && !consentOpen && !initializationReady);
+  const initializationScreen = initializationVisible ? <div className="strat-v2-initializing" role="status" aria-live="polite">
+    <div className="strat-v2-init-orbit" aria-hidden="true"><svg viewBox="0 0 64 64"><path d="M32 5 54 18v28L32 59 10 46V18L32 5Z"/><path d="M32 17 44 24v16l-12 7-12-7V24l12-7Z"/><path d="M32 25v14M25 32h14"/></svg></div>
+    <span className="strat-v2-init-kicker">SQUAD OS · STRAT MEET</span>
+    <h2>Preparing your live board</h2>
+    <p className="strat-v2-init-stage">{initializationStage === "joining" ? "Joining meeting" : initializationStage === "hydrating" ? "Hydrating tactical board" : "Connecting live collaboration"}</p>
+    <div className="strat-v2-init-track" aria-hidden="true"><span className={initializationReady ? "is-complete" : ""}/></div>
+    <span className="strat-v2-init-foot">Your editing tools unlock after the shared board is verified.</span>
+    {initializationError && <div className="strat-v2-init-error"><span>{initializationError}</span><button type="button" onClick={() => { setHistoryReady(false); setRealtimeReady(false); setInitializationError(""); setSyncState("retrying"); setInitializationRetryToken(value => value + 1); }}>Retry</button></div>}
+  </div> : null;
+
   if (placement === "entry") {
-    return activeMeetings.length ? <div className="strat-v2-entry-list">{activeMeetings.map(meeting => <div className="strat-v2-join-card" key={meeting.id}><div><span>ACTIVE TEAM MEETING</span><strong>{mapName(meeting.map_id)}</strong><small>Started by {memberName(meeting.started_by)}</small></div><button disabled={busy} onClick={() => void join(meeting)}>Join</button></div>)}</div> : null;
+    return <>{activeMeetings.length ? <div className="strat-v2-entry-list">{activeMeetings.map(meeting => <div className="strat-v2-join-card" key={meeting.id}><div><span>ACTIVE TEAM MEETING</span><strong>{mapName(meeting.map_id)}</strong><small>Started by {memberName(meeting.started_by)}</small></div><button disabled={busy} onClick={() => void join(meeting)}>Join</button></div>)}</div> : null}{initializationScreen}</>;
   }
 
   return <div className="strat-v2-panel">
@@ -550,6 +605,7 @@ export default function StratMeetV2MeetingPanel(props: Props) {
         : <button disabled={busy || !!session} onClick={() => session ? void join(session) : void start()}>{session ? "Join meeting" : "Start meeting"}</button>}
     </div>
     {notice && <p className="strat-v2-notice" role="status">{notice}</p>}
+    {initializationScreen}
     {editingConflict && <p className="strat-v2-conflict" role="status">{editingConflict}</p>}
     
     {joined && <div className="strat-v2-participants" aria-label="Joined players">{[...joinedParticipants].sort((a,b)=>a.joined_at.localeCompare(b.joined_at)||a.user_id.localeCompare(b.user_id)).map(row=>{const member=members.find(item=>item.user_id===row.user_id),name=member?.display_name??"Team member";return <div className="strat-v2-participant" key={row.user_id}><button type="button" className="strat-v2-avatar" style={{"--participant-color":participantColor(row.user_id)} as import("react").CSSProperties} aria-label={"Show full name: "+name} aria-expanded={expandedParticipant===row.user_id} onClick={()=>setExpandedParticipant(current=>current===row.user_id?null:row.user_id)}>{name.trim().charAt(0).toUpperCase()||"?"}</button>{expandedParticipant===row.user_id&&<span className="strat-v2-participant-name">{name}</span>}</div>})}</div>}
