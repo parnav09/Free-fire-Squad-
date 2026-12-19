@@ -467,6 +467,7 @@ export default function StratMeet({ teamId, userId, members, canEdit }: Props) {
   const [joinedMeetingMembers,setJoinedMeetingMembers]=useState<Array<{user_id:string;display_name:string;player_number:number|null}>>([]);
   const [followPanelOpen,setFollowPanelOpen]=useState(false);
   const [followedPlayerId,setFollowedPlayerId]=useState<string|null>(null);
+  const followedPlayerIdRef=useRef<string|null>(followedPlayerId);followedPlayerIdRef.current=followedPlayerId;
   const [overviewPlayerId,setOverviewPlayerId]=useState<string|null>(null);
   const [playerLiveStates,setPlayerLiveStates]=useState<Record<string,{actor_id:string;tool:string;zoom:number;region:NormalizedFocusRegion|null;activity:string;sent_at:string}>>({});
   const playerStatePublisherRef=useRef<((state:{tool:string;zoom:number;region:NormalizedFocusRegion|null;activity:string})=>void)|null>(null);
@@ -844,8 +845,8 @@ export default function StratMeet({ teamId, userId, members, canEdit }: Props) {
   const applySharedFocusRef=useRef(applySharedFocus);applySharedFocusRef.current=applySharedFocus;
   const handlePlayerStateChange=useCallback((state:{actor_id:string;tool:string;zoom:number;region:NormalizedFocusRegion|null;activity:string;sent_at:string})=>{
     setPlayerLiveStates(current=>({...current,[state.actor_id]:state}));
-    if(state.actor_id===followedPlayerId&&state.region)applySharedFocus(state.region,"gesture",true);
-  },[followedPlayerId,applySharedFocus]);
+    if(state.actor_id===followedPlayerIdRef.current&&state.region)applySharedFocus(state.region,"gesture",true);
+  },[applySharedFocus]);
   useEffect(()=>{
     if(!liveMeetingActive||followedPlayerId||!playerStatePublisherRef.current)return;
     const now=performance.now();if(now-lastPlayerStateSentAtRef.current<50)return;lastPlayerStateSentAtRef.current=now;
@@ -872,11 +873,11 @@ export default function StratMeet({ teamId, userId, members, canEdit }: Props) {
   },[getNormalizedViewport,followedPlayerId]);
   useEffect(()=>{
     if(!liveMeetingActive){
-      setFollowPanelOpen(false);setFollowedPlayerId(null);setOverviewPlayerId(null);setJoinedMeetingMembers([]);setPlayerLiveStates({});personalCameraBeforeFollowRef.current=null;
+      setFollowPanelOpen(false);followedPlayerIdRef.current=null;setFollowedPlayerId(null);setFollowPaused(true);followPausedRef.current=true;setOverviewPlayerId(null);setJoinedMeetingMembers([]);setPlayerLiveStates({});personalCameraBeforeFollowRef.current=null;
       return;
     }
     if(!followedPlayerId||joinedMeetingMembers.some(member=>member.user_id===followedPlayerId))return;
-    setFollowedPlayerId(null);setOverviewPlayerId(null);followTargetRef.current=null;
+    followedPlayerIdRef.current=null;setFollowedPlayerId(null);setFollowPaused(true);followPausedRef.current=true;setOverviewPlayerId(null);followTargetRef.current=null;
     if(followAnimationRef.current!==undefined)cancelAnimationFrame(followAnimationRef.current);
     followAnimationRef.current=undefined;followFrameTimeRef.current=undefined;
     const saved=personalCameraBeforeFollowRef.current;if(saved){cameraStateRef.current={zoom:saved.zoom,offset:{...saved.offset}};setZoom(saved.zoom);setOffset({...saved.offset});}
@@ -1122,6 +1123,7 @@ export default function StratMeet({ teamId, userId, members, canEdit }: Props) {
   },[clampOffset]);
 
   const handleStratMeetCameraChange = useCallback((nextCamera: { zoom: number; x: number; y: number }) => {
+    if(followedPlayerIdRef.current)return;
     const nextZoom=clamp(nextCamera.zoom,1,maxZoomRef.current);
     const nextOffset=clampOffset(nextCamera.x,nextCamera.y,nextZoom);
     cameraStateRef.current={zoom:nextZoom,offset:nextOffset};
@@ -1129,6 +1131,7 @@ export default function StratMeet({ teamId, userId, members, canEdit }: Props) {
   },[clampOffset]);
 
   const zoomAt = useCallback((nextZoom: number, clientX?: number, clientY?: number, deferPaint=false) => {
+    if(followedPlayerIdRef.current)return;
     pauseSharedFollow();
     const viewport=viewportRef.current;
     if(!viewport)return;
@@ -1153,6 +1156,7 @@ export default function StratMeet({ teamId, userId, members, canEdit }: Props) {
   // browsers. A native non-passive listener is required to reliably suppress
   // browser page zoom for Ctrl/Meta+trackpad pinch while keeping normal scrolling.
   const handleBoardWheel=useCallback((event:WheelEvent)=>{
+    if(followedPlayerIdRef.current){if(event.cancelable)event.preventDefault();return;}
     const viewport=viewportRef.current;
     if(!viewport)return;
     const normalized=normalizeStratMeetWheelDelta(
@@ -2682,7 +2686,7 @@ export default function StratMeet({ teamId, userId, members, canEdit }: Props) {
         <div className="strat-canvas-column">
           <div className="strat-canvas-toolbar">
             <span>{liveMeetingActive && !canEditLiveBoard ? "Connecting to the shared board…" : tool === "pan" ? "Drag to move the map" : tool === "select" ? "Select a marker to move or edit" : "Tap the map to place your item"}</span>
-            <div><button type="button" aria-label="Zoom out" disabled={zoom <= 1} onClick={() => zoomAt(clamp(Number((zoom - 0.05).toFixed(2)), 1, maxZoom))}><StratZoomGlyph mode="out" /></button><strong>{Math.round(zoom * 100)}%</strong><button type="button" aria-label="Zoom in" disabled={zoom >= maxZoom - 0.01} onClick={() => zoomAt(clamp(Number((zoom + 0.05).toFixed(2)), 1, maxZoom))}><StratZoomGlyph mode="in" /></button><button type="button" className="strat-camera-action" aria-label="Fit map to view" title="Fit map to view" onClick={() => { pauseSharedFollow();followMapCenterRef.current={x:.5,y:.5};const fitOffset=getCenteredMapOffset(1);cameraStateRef.current={zoom:1,offset:fitOffset};setZoom(1);setOffset(fitOffset);pinchRef.current=null; }}><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5M8 8l-4-4m12 4 4-4m-4 12 4 4m-12-4-4 4"/></svg><span>Fit</span></button>{liveMeetingActive&&<button type="button" className={"strat-camera-action strat-touchpad-toggle"+(mobileTouchpadOpen?" is-active":"")} aria-label={mobileTouchpadOpen?"Close touchpad":"Open touchpad"} title="Touchpad" aria-pressed={mobileTouchpadOpen} onClick={()=>{if(mobileTouchpadOpen){setMobileTouchpadOpen(false);setMobileSettingsOpen(true);}else{const bounds=stageRef.current?.getBoundingClientRect();if(bounds){const point={x:.5,y:.5};mobileTouchpadCursorRef.current=point;cursorPublisherRef.current?.(point);}setMobileSettingsOpen(false);setMobileTouchpadOpen(true);}}}><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3.5" y="4.5" width="17" height="15" rx="3"/><path d="M7 15.5h10M9 8.5h6M12 8.5v7"/></svg><span>Touchpad</span></button>}{liveMeetingActive&&<button type="button" className={"strat-camera-action strat-follow-toggle"+(followedPlayerId?" is-following":"")} aria-expanded={followPanelOpen} aria-controls="strat-player-follow-panel" aria-label="Follow a teammate" title="Follow a teammate" onClick={()=>setFollowPanelOpen(value=>!value)}><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10" cy="8" r="3"/><path d="M4.5 19c.5-3.2 2.3-4.8 5.5-4.8 1.5 0 2.7.4 3.6 1.2M17 11v8m-3-3 3 3 3-3"/></svg><span>Follow</span>{followedPlayerId&&<small>{joinedMeetingMembers.find(member=>member.user_id===followedPlayerId)?.display_name??"Player"}</small>}<StratChevronGlyph direction={followPanelOpen?"up":"down"} /></button>}<button type="button" className="strat-camera-action strat-history-action" aria-label="Undo last change" title="Undo" onClick={undoAnnotations}><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 7 4 12l5 5M4.5 12H14a5.5 5.5 0 0 1 0 11"/></svg><span>Undo</span></button><button type="button" className="strat-camera-action strat-history-action" aria-label="Redo last change" title="Redo" onClick={redoAnnotations}><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m15 7 5 5-5 5m4.5-5H10a5.5 5.5 0 0 0 0 11"/></svg><span>Redo</span></button></div>
+            <div><button type="button" aria-label="Zoom out" disabled={!!followedPlayerId||zoom <= 1} onClick={() => zoomAt(clamp(Number((zoom - 0.05).toFixed(2)), 1, maxZoom))}><StratZoomGlyph mode="out" /></button><strong>{Math.round(zoom * 100)}%</strong><button type="button" aria-label="Zoom in" disabled={!!followedPlayerId||zoom >= maxZoom - 0.01} onClick={() => zoomAt(clamp(Number((zoom + 0.05).toFixed(2)), 1, maxZoom))}><StratZoomGlyph mode="in" /></button><button type="button" className="strat-camera-action" aria-label="Fit map to view" title="Fit map to view" disabled={!!followedPlayerId} onClick={() => { pauseSharedFollow();followMapCenterRef.current={x:.5,y:.5};const fitOffset=getCenteredMapOffset(1);cameraStateRef.current={zoom:1,offset:fitOffset};setZoom(1);setOffset(fitOffset);pinchRef.current=null; }}><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5M8 8l-4-4m12 4 4-4m-4 12 4 4m-12-4-4 4"/></svg><span>Fit</span></button>{liveMeetingActive&&<button type="button" className={"strat-camera-action strat-touchpad-toggle"+(mobileTouchpadOpen?" is-active":"")} aria-label={mobileTouchpadOpen?"Close touchpad":"Open touchpad"} title="Touchpad" aria-pressed={mobileTouchpadOpen} disabled={!!followedPlayerId} onClick={()=>{if(mobileTouchpadOpen){setMobileTouchpadOpen(false);setMobileSettingsOpen(true);}else{const bounds=stageRef.current?.getBoundingClientRect();if(bounds){const point={x:.5,y:.5};mobileTouchpadCursorRef.current=point;cursorPublisherRef.current?.(point);}setMobileSettingsOpen(false);setMobileTouchpadOpen(true);}}}><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3.5" y="4.5" width="17" height="15" rx="3"/><path d="M7 15.5h10M9 8.5h6M12 8.5v7"/></svg><span>Touchpad</span></button>}{liveMeetingActive&&<button type="button" className={"strat-camera-action strat-follow-toggle"+(followedPlayerId?" is-following":"")} aria-expanded={followPanelOpen} aria-controls="strat-player-follow-panel" aria-label="Follow a teammate" title="Follow a teammate" onClick={()=>setFollowPanelOpen(value=>!value)}><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10" cy="8" r="3"/><path d="M4.5 19c.5-3.2 2.3-4.8 5.5-4.8 1.5 0 2.7.4 3.6 1.2M17 11v8m-3-3 3 3 3-3"/></svg><span>Follow</span>{followedPlayerId&&<small>{joinedMeetingMembers.find(member=>member.user_id===followedPlayerId)?.display_name??"Player"}</small>}<StratChevronGlyph direction={followPanelOpen?"up":"down"} /></button>}<button type="button" className="strat-camera-action strat-history-action" aria-label="Undo last change" title="Undo" onClick={undoAnnotations}><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 7 4 12l5 5M4.5 12H14a5.5 5.5 0 0 1 0 11"/></svg><span>Undo</span></button><button type="button" className="strat-camera-action strat-history-action" aria-label="Redo last change" title="Redo" onClick={redoAnnotations}><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m15 7 5 5-5 5m4.5-5H10a5.5 5.5 0 0 0 0 11"/></svg><span>Redo</span></button></div>
           </div>
           {liveMeetingActive&&followPanelOpen&&<div id="strat-player-follow-panel" className="strat-player-follow-panel">
             <div className="strat-player-follow-list">
@@ -2694,11 +2698,12 @@ export default function StratMeet({ teamId, userId, members, canEdit }: Props) {
                 <label className="strat-player-follow-check" title={"Follow "+member.display_name}>
                   <input type="checkbox" aria-label={"Follow "+member.display_name} checked={followedPlayerId===member.user_id} onChange={event=>{
                     if(event.target.checked){
-                      if(!followedPlayerId)personalCameraBeforeFollowRef.current={zoom:cameraStateRef.current.zoom,offset:{...cameraStateRef.current.offset}};
-                      setFollowedPlayerId(member.user_id);setOverviewPlayerId(member.user_id);
+                      if(!followedPlayerIdRef.current)personalCameraBeforeFollowRef.current={zoom:cameraStateRef.current.zoom,offset:{...cameraStateRef.current.offset}};
+                      followedPlayerIdRef.current=member.user_id;setFollowedPlayerId(member.user_id);setOverviewPlayerId(member.user_id);
+                      followPausedRef.current=false;setFollowPaused(false);setMobileTouchpadOpen(false);
                       const latest=playerLiveStates[member.user_id];if(latest?.region)applySharedFocus(latest.region,"gesture",true);
-                    }else if(followedPlayerId===member.user_id){
-                      setFollowedPlayerId(null);setOverviewPlayerId(null);followTargetRef.current=null;
+                    }else if(followedPlayerIdRef.current===member.user_id){
+                      followedPlayerIdRef.current=null;setFollowedPlayerId(null);setOverviewPlayerId(null);followPausedRef.current=true;setFollowPaused(true);followTargetRef.current=null;
                       if(followAnimationRef.current!==undefined)cancelAnimationFrame(followAnimationRef.current);
                       followAnimationRef.current=undefined;followFrameTimeRef.current=undefined;
                       const saved=personalCameraBeforeFollowRef.current;if(saved){cameraStateRef.current={zoom:saved.zoom,offset:{...saved.offset}};setZoom(saved.zoom);setOffset({...saved.offset});}
@@ -2764,6 +2769,7 @@ export default function StratMeet({ teamId, userId, members, canEdit }: Props) {
                 const isCanvasBackground = event.target === event.currentTarget || event.target === imageRef.current;
                 const inputMode=classifyStratMeetPointerInput({pointerType:event.pointerType,button:event.button,spaceKey:spacePanRef.current});
                 const forcePan=inputMode==="pan";
+                if(followedPlayerIdRef.current&&(forcePan||tool==="pan"||(tool==="select"&&isCanvasBackground))){event.preventDefault();return;}
                 // Middle-button and Space+primary pan must work even when the pointer starts over an SVG route,
                 // polygon handle, or HTML annotation. Child handlers deliberately let these gestures bubble.
                 if (!isCanvasBackground && !forcePan) return;
@@ -2799,6 +2805,7 @@ export default function StratMeet({ teamId, userId, members, canEdit }: Props) {
                 try { event.currentTarget.setPointerCapture(event.pointerId); } catch { /* Synthetic events cannot establish native capture. */ }
                 const activeTouchEntries=[...pointersRef.current.entries()].filter(([,point])=>point.pointerType==="touch");
                 if (event.pointerType==="touch" && activeTouchEntries.length >= 2) {
+                  if(followedPlayerIdRef.current){event.preventDefault();pointersRef.current.delete(event.pointerId);gestureEpochByPointerRef.current.delete(event.pointerId);return;}
                   // Pinch becomes the sole owner of the board. Roll back any
                   // one-pointer draw/transform/selection gesture before rebasing
                   // the first two active touches against the current camera.
@@ -2889,6 +2896,7 @@ export default function StratMeet({ teamId, userId, members, canEdit }: Props) {
                 if (event.target === event.currentTarget || event.target === imageRef.current) addAnnotation(event);
               }}
               onPointerMove={(event) => {
+                if(followedPlayerIdRef.current&&panRef.current?.pointerId===event.pointerId)return;
                 // Publish the physical mouse location before tool-specific handlers
                 // return early (draw, lasso, eraser, vertex and transform gestures).
                 // Camera pan owns the pointer exclusively and must not emit a false
