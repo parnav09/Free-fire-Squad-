@@ -314,6 +314,8 @@ test("first join keeps the board read-only until history and both live channels 
   assert.match(panel, /boardHistoryReady \|\| !boardRealtimeReady \|\| !ephemeralRealtimeReady/);
   assert.match(panel, /onMeetingStateChange\?\.\(false, target\.id\)/);
   assert.match(workspace, /!liveSessionId \|\| liveMeetingActive/);
+  assert.match(workspace, /if\(mapMatches&&sessionId&&liveBoardResetSessionRef\.current!==sessionId\)/);
+  assert.match(panel, /!boardHistoryReady \|\| readyNotifiedRef\.current !== session\.id/);
   assert.match(panel, /lastSequenceRef\.current = 0; clientSequenceRef\.current = 0/);
 });
 
