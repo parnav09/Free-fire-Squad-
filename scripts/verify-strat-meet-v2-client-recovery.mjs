@@ -194,10 +194,15 @@ test("ownerless shared board joins immediately and all team members can end sess
   const panel = await read("../src/components/StratMeetV2MeetingPanel.tsx");
   const realtime = await read("../src/lib/strat-meet-v2/realtime.ts");
   const migration = await read("../supabase/migrations/20261219094500_strat_meet_v2_ownerless_team_collaboration.sql");
+  const workspace = await read("../src/components/StratMeet.tsx");
   assert.match(panel, /rpc\("strat_meet_join_v2"/);
   assert.match(panel, /onOpenMap\?\.\(target\.map_id\)/);
   assert.doesNotMatch(panel, /strat_meet_live_sync_consents_v2|confirmSync|consentOpen/);
   assert.match(panel, /rpc\("strat_meet_end_v2"/);
+  assert.match(workspace, /handleStratMeetBoardAccessState\(active, active, true, sessionId\)/);
+  assert.doesNotMatch(workspace, /liveMeetingActive&&!isOwner|liveMeetingActive\|\|isOwner|Only the Team Owner|assigned IGL|active Presenter/);
+  assert.match(workspace, /!isArchivedPreview && canEditCanvas && <button className="strat-clear-button"/);
+  assert.match(workspace, /className="strat-confirm-danger" disabled=\{clearBusy\}/);
   assert.doesNotMatch(panel, /strat_meet_propose_end_v2|strat_meet_cast_end_vote_v2/);
   assert.doesNotMatch(realtime, /liveSyncConfirmed|live_sync_consent_required|claimStratMeetV2Object/);
   assert.match(migration, /s\.status = 'active'/);
