@@ -2767,9 +2767,9 @@ export default function StratMeet({ teamId, userId, members, canEdit }: Props) {
               }}
               onPointerDown={(event) => {
                 const isCanvasBackground = event.target === event.currentTarget || event.target === imageRef.current;
-                if(followedPlayerIdRef.current&&(forcePan||tool==="pan"||(tool==="select"&&isCanvasBackground))){event.preventDefault();return;}
                 const inputMode=classifyStratMeetPointerInput({pointerType:event.pointerType,button:event.button,spaceKey:spacePanRef.current});
                 const forcePan=inputMode==="pan";
+                if(followedPlayerIdRef.current&&(forcePan||tool==="pan"||(tool==="select"&&isCanvasBackground))){event.preventDefault();return;}
                 // Middle-button and Space+primary pan must work even when the pointer starts over an SVG route,
                 // polygon handle, or HTML annotation. Child handlers deliberately let these gestures bubble.
                 if (!isCanvasBackground && !forcePan) return;
