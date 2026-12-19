@@ -467,7 +467,7 @@ export default function StratMeetV2MeetingPanel(props: Props) {
   }, [joined, onAnnotationsChange, session?.id, userId]);
 
   useEffect(() => {
-    if (!session || !joined || !onAnnotationsChange) return;
+    if (!session || !joined || !onAnnotationsChange || !boardHistoryReady || readyNotifiedRef.current !== session.id) return;
     const current = Array.isArray(annotations) ? annotations.filter(item => item && typeof item === "object") as Record<string, unknown>[] : [];
     if (remoteUpdateRef.current) { remoteUpdateRef.current = false; if(!boardGestureActive)annotationsRef.current = current; return; }
     if(boardGestureActive)return;
