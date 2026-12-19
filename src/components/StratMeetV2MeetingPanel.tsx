@@ -335,7 +335,7 @@ export default function StratMeetV2MeetingPanel(props: Props) {
       sendPlayerState(state);
     };
     const heartbeat=window.setInterval(()=>{if(lastPoint)sendPoint(lastPoint);if(latestPlayerState)sendPlayerState(latestPlayerState);},1800);
-    channel.subscribe(status=>{channelReady=status==="SUBSCRIBED";ephemeralChannelReadyRef.current=channelReady;setEphemeralRealtimeReady(channelReady);if(channelReady){if(lastPoint)sendPoint(lastPoint);if(pendingPreview){const latest=pendingPreview;pendingPreview=null;sendPreviewNow(latest);}if(pendingPlayerState){const latest=pendingPlayerState;pendingPlayerState=null;publishPlayerState(latest);}}});
+    channel.subscribe(status=>{if(disposed)return;channelReady=status==="SUBSCRIBED";ephemeralChannelReadyRef.current=channelReady;setEphemeralRealtimeReady(channelReady);if(channelReady){if(lastPoint)sendPoint(lastPoint);if(pendingPreview){const latest=pendingPreview;pendingPreview=null;sendPreviewNow(latest);}if(pendingPlayerState){const latest=pendingPlayerState;pendingPlayerState=null;publishPlayerState(latest);}}});
     onCursorPublisherReady?.(publish);
     onEphemeralPublisherReady?.(publishPreview);
     onPlayerStatePublisherReady?.(publishPlayerState);
@@ -353,7 +353,7 @@ export default function StratMeetV2MeetingPanel(props: Props) {
       if (operation.operation_sequence <= lastSequenceRef.current) return;
       if (operation.operation_sequence > lastSequenceRef.current + 1 && lastSequenceRef.current > 0) {
         buffered.push(operation);
-        void recoverMissingOperations();
+        void recoverMissingOperations().catch(() => {});
         return;
       }
       lastSequenceRef.current = operation.operation_sequence;
@@ -419,7 +419,7 @@ export default function StratMeetV2MeetingPanel(props: Props) {
           }
         }
         if (buffered.length) throw new Error("meeting_history_recovery_failed");
-      })().catch(() => setSyncState("retrying")).finally(() => { recoveryInProgressRef.current = null; });
+      })().catch(error => { setSyncState("retrying"); throw error; }).finally(() => { recoveryInProgressRef.current = null; });
       return recoveryInProgressRef.current;
     };
     let resolveSubscriptionReady!: () => void;
@@ -430,12 +430,13 @@ export default function StratMeetV2MeetingPanel(props: Props) {
     const channel = subscribeToStratMeetV2(supabase!, session.id, {
       onOperation: operation => { if (hydrating) buffered.push(operation); else applyOperation(operation); },
       onStatus: status => {
+        if (disposed) return;
         const ready = status === "SUBSCRIBED";
         setBoardRealtimeReady(ready);
         setSyncState(ready ? (hydrating ? "syncing" : "synced") : "retrying");
         if (ready) {
           resolveSubscriptionReady();
-          if (!hydrating) { void recoverMissingOperations(); replayQueuedOperationsRef.current(); }
+          if (!hydrating) { void recoverMissingOperations().catch(() => {}); replayQueuedOperationsRef.current(); }
         }
       },
     });
@@ -567,7 +568,7 @@ export default function StratMeetV2MeetingPanel(props: Props) {
       .on("postgres_changes", { event: "UPDATE", schema: "public", table: "strat_meet_sessions_v2", filter: "id=eq." + session.id }, payload => {
         const row = payload.new as Session;
         if (row.status === "ended") {
-          setJoined(false); setSession(null);
+          setJoined(false); setSession(null); setBoardHistoryReady(false); setBoardRealtimeReady(false); setEphemeralRealtimeReady(false); readyNotifiedRef.current = null;
           setActiveMeetings(current => current.filter(item => item.id !== row.id));
           onMeetingStateChange?.(false, null);
           setNotice("This shared session has ended.");
