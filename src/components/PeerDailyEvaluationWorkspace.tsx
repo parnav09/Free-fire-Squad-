@@ -257,7 +257,7 @@ export default function PeerDailyEvaluationWorkspace({client,teamId,userId,autoO
                 </details>
               </article>)}
               {isIglTarget&&<section className="dew-dimension peer-evolution-igl-section">
-                <div className="dew-section-head peer-evolution-dimension-heading"><b>ADDITIONAL IGL CRITERIA</b><span>{iglRatedCount}/3 rated</span></div>
+                <div className="dew-section-head peer-evolution-dimension-heading"><b>IGL PERFORMANCE OVERLAY</b><span>{iglRatedCount}/3 rated</span></div>
                 {iglRatedCount<3&&<p className="dew-privacy peer-evolution-privacy">Rate all three IGL criteria before submitting this evaluation. Drafts can still be saved.</p>}
                 {iglCriteria.map(item=><article className="dew-dimension peer-evolution-dimension" key={item.criterion_key}>
                   <div className="dew-dimension-top peer-evolution-dimension-top"><div><b>{item.title}</b><p>{item.description}</p></div><div className="mhre-rating-control"><span className="mhre-rating-label">RATING</span>
