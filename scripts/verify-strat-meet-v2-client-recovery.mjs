@@ -106,16 +106,18 @@ test("shared cursor marker stays visually minimal and maps identity through the 
 });
 
 test("ownerless cursor broadcast is available to active team participants and the touchpad uses the assigned player color", async () => {
-  const consentMigration = await read("../supabase/migrations/20261219094500_strat_meet_v2_ownerless_team_collaboration.sql");
+  const ownerlessMigration = await read("../supabase/migrations/20261219094500_strat_meet_v2_ownerless_team_collaboration.sql");
   const workspace = await read("../src/components/StratMeet.tsx");
   const touchpad = await read("../src/components/StratMeetMobileTouchpad.tsx");
   const touchpadCss = await read("../src/components/StratMeetMobileTouchpad.css");
-  assert.match(consentMigration, /create policy "strat meet v2 team members receive ownerless board broadcasts"/);\n  assert.doesNotMatch(consentMigration, /join public\.strat_meet_live_sync_consents_v2 c/);\n  assert.match(consentMigration, /drop trigger if exists strat_meet_v2_require_live_sync_consent/);\n  assert.match(consentMigration, /revoke all on function private\.strat_meet_claim_object_v2/);
+  assert.match(ownerlessMigration, /create policy "strat meet v2 team members receive ownerless board broadcasts"/);
+  assert.doesNotMatch(ownerlessMigration, /join public\.strat_meet_live_sync_consents_v2 c/);
+  assert.match(ownerlessMigration, /drop trigger if exists strat_meet_v2_require_live_sync_consent/);
+  assert.match(ownerlessMigration, /revoke all on function private\.strat_meet_claim_object_v2/);
   assert.match(workspace, /cursorColor=\{sharedCursors\.find/);
   assert.match(touchpad, /touchpad-cursor-color/);
   assert.match(touchpadCss, /var\(--touchpad-cursor-color/);
 });
-
 
 test("touchpad entrance and dismissal are animated while reduced-motion preferences are respected", async () => {
   const touchpad = await read("../src/components/StratMeetMobileTouchpad.tsx");
