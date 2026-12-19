@@ -159,7 +159,10 @@ export default function StratMeetV2MeetingPanel(props: Props) {
       const joinedResult = await supabase!.rpc("strat_meet_join_v2", { p_session_id: target.id });
       if (joinedResult.error) throw joinedResult.error;
       setSession(target); setJoined(true);
-      if (await audioUnlock) playJoinSound();
+      // Never let an autoplay-restricted AudioContext delay the actual join.
+      void audioUnlock.then(ready => {
+        if (ready && sessionRef.current?.id === target.id && joinedRef.current) playJoinSound();
+      }).catch(() => {});
       playJoinHaptic();
       onOpenMap?.(target.map_id);
       onMeetingStateChange?.(true, target.id);
