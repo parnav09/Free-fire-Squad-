@@ -11,6 +11,14 @@ type Member = { user_id: string; display_name: string; player_number: number | n
 type Session = { id: string; team_id: string; map_id: string; status: "active" | "ended"; started_by: string; created_at: string };
 type SharedCursor = { user_id: string; display_name: string; player_number: number | null; color: string; x: number; y: number; expires_at: number; left?: boolean };
 type PlayerState = { actor_id:string; tool:string; zoom:number; region:{x:number;y:number;width:number;height:number}|null; activity:string; sent_at:string };
+function readableStratMeetError(error: unknown, fallback: string) {
+  if (error && typeof error === "object" && "message" in error) {
+    const message = (error as { message?: unknown }).message;
+    if (typeof message === "string" && message.trim()) return message;
+  }
+  return error instanceof Error && error.message ? error.message : fallback;
+}
+
 type Props = { teamId: string; mapId: string; userId: string; members: Member[]; onMeetingStateChange?: (active: boolean, sessionId: string | null) => void; placement?: "entry" | "workspace"; autoJoin?: boolean; onOpenMap?: (mapId: string) => void; annotations?: unknown[]; onAnnotationsChange?: (items: unknown[] | ((current: unknown[]) => unknown[])) => void; selectedObjectId?: string | null; onCursorPublisherReady?: (publish: ((point:{x:number;y:number}|null)=>void) | null) => void; onCursorEvent?: (cursor: SharedCursor) => void; onEphemeralEventsChange?: (events: StratMeetEphemeralEvent[] | ((current:StratMeetEphemeralEvent[])=>StratMeetEphemeralEvent[])) => void; onEphemeralPublisherReady?: (publish: ((event:StratMeetEphemeralDraft)=>void) | null) => void; onJoinedParticipantsChange?: (participants:Member[])=>void; onPlayerStatePublisherReady?: (publish:((state:Omit<PlayerState,"actor_id"|"sent_at">)=>void)|null)=>void; onPlayerStateChange?: (state:PlayerState)=>void; boardGestureActive?: boolean; onBoardClear?: () => void };
 
 export default function StratMeetV2MeetingPanel(props: Props) {
@@ -129,7 +137,7 @@ export default function StratMeetV2MeetingPanel(props: Props) {
       playJoinSound();
       onOpenMap?.(target.map_id);
       onMeetingStateChange?.(true, target.id);
-    } catch (error) { setNotice(error instanceof Error ? error.message : "Could not join this meeting."); }
+    } catch (error) { setNotice(readableStratMeetError(error, "Could not join this meeting.")); }
     finally { setBusy(false); }
   };
 
@@ -140,15 +148,21 @@ export default function StratMeetV2MeetingPanel(props: Props) {
       await join(target);
     } catch (error) {
       const message = error instanceof Error ? error.message : "";
-      setNotice(message.includes("duplicate") || message.includes("unique") ? "A meeting is already active on this map." : "Could not start the meeting.");
+      setNotice(message.includes("duplicate") || message.includes("unique") ? "A meeting is already active on this map." : readableStratMeetError(error, "Could not start the meeting."));
       await refresh();
     } finally { setBusy(false); }
   };
 
   const leave = async () => {
-    if (!session) return;
-    await supabase!.rpc("strat_meet_presence_v2", { p_session_id: session.id, p_leave: true });
-    setJoined(false); onMeetingStateChange?.(false, null);
+    if (!session || busy) return;
+    setBusy(true); setNotice("");
+    try {
+      const result = await supabase!.rpc("strat_meet_presence_v2", { p_session_id: session.id, p_leave: true });
+      if (result.error) throw result.error;
+      setJoined(false); onMeetingStateChange?.(false, null);
+    } catch (error) {
+      setNotice(readableStratMeetError(error, "Could not leave this board."));
+    } finally { setBusy(false); }
   };
 
   const requestEnd = async () => {
@@ -163,7 +177,7 @@ export default function StratMeetV2MeetingPanel(props: Props) {
       setNotice("Shared session ended.");
       await refresh();
     } catch (error) {
-      setNotice(error instanceof Error ? error.message : "Could not end this session.");
+      setNotice(readableStratMeetError(error, "Could not end this session."));
     } finally { setBusy(false); }
   };
 
