@@ -114,3 +114,50 @@
 .peer-my-evolution :where(.peer-my-evolution-grid,.peer-my-evolution-card,.peer-my-evolution-snapshot,.peer-my-evolution-insights){min-width:0}
 
 .peer-evolution-igl-section{display:grid;gap:12px;margin:18px 0;padding:14px;border:1px solid rgba(83,157,210,.28);border-radius:14px;background:rgba(13,24,42,.52)}.peer-evolution-igl-section>p{margin:0;color:var(--text-muted,#9aabc2);font-size:12px;line-height:1.5}.peer-evolution-igl-section .peer-evolution-dimension{border-color:rgba(83,157,210,.2)}
+
+
+/* Premium evaluation refinement: clearer hierarchy, fewer always-visible controls. */
+.peer-evolution-date small,
+.peer-evolution-progress small,
+.peer-evolution-target small { font-size: 10px; letter-spacing: .09em; }
+.peer-evolution-list-heading { font-size: 11px; letter-spacing: .08em; }
+.peer-evolution-roster button small { font-size: 11px; }
+.peer-evolution-dimension-heading b { font-size: 12px; letter-spacing: .07em; }
+.peer-evolution-dimension-top label { font-size: 10px; letter-spacing: .06em; }
+.peer-evolution-evidence,
+.peer-evolution-feedback { font-size: 10px; letter-spacing: .05em; }
+.peer-evolution-privacy { font-size: 11px; line-height: 1.6; }
+.peer-evolution-anchor { font-size: 12px; line-height: 1.55; }
+.peer-evolution-dimension { padding: 16px; }
+.peer-evidence-disclosure,
+.peer-feedback-disclosure { margin-top: 11px; border: 1px solid rgba(148,163,184,.12); border-radius: 10px; background: rgba(255,255,255,.012); }
+.peer-evidence-disclosure summary,
+.peer-feedback-disclosure summary { min-height: 42px; display: flex; align-items: center; padding: 0 12px; color: #a9c2d0; font-size: 12px; font-weight: 650; cursor: pointer; list-style-position: inside; }
+.peer-evidence-disclosure[open],
+.peer-feedback-disclosure[open] { padding: 0 10px 10px; }
+.peer-evidence-disclosure[open] summary,
+.peer-feedback-disclosure[open] summary { margin: 0 -10px 8px; border-bottom: 1px solid rgba(148,163,184,.1); }
+.peer-evidence-disclosure .peer-evolution-evidence,
+.peer-feedback-disclosure .peer-evolution-feedback { margin-top: 0; }
+.peer-evolution-form { padding: clamp(14px, 2vw, 22px); }
+.peer-evolution-roster button { min-height: 58px; padding: 11px 10px; }
+.peer-evolution-roster button:focus-visible,
+.peer-evidence-disclosure summary:focus-visible,
+.peer-feedback-disclosure summary:focus-visible { outline: 2px solid #69d9ef; outline-offset: 2px; }
+@media (min-width: 1100px) {
+  .peer-evolution-layout { grid-template-columns: minmax(230px, 285px) minmax(0, 1fr); gap: 20px; }
+  .peer-evolution-dimension { padding: 18px; }
+}
+@media (max-width: 760px) {
+  .peer-evolution-roster { max-height: 220px; }
+  .peer-evolution-dimension { padding: 13px; }
+  .peer-evolution-actions { position: sticky; bottom: calc(78px + env(safe-area-inset-bottom)); z-index: 4; padding: 10px; margin: 12px -4px 0; border: 1px solid rgba(148,163,184,.14); border-radius: 13px; background: rgba(7,10,17,.94); backdrop-filter: blur(14px); }
+}
+@media (max-width: 420px) {
+  .peer-evolution-shell { padding: 12px; }
+  .peer-evolution-date { white-space: normal; }
+  .peer-evolution-dimension-top p { font-size: 12px; line-height: 1.55; }
+  .peer-evolution-actions { grid-template-columns: 1fr 1fr; }
+  .peer-evidence-disclosure summary,
+  .peer-feedback-disclosure summary { font-size: 12px; }
+}
