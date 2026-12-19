@@ -538,7 +538,7 @@ export default function StratMeet({ teamId, userId, members, canEdit }: Props) {
   const focusCoachGenerationRef=useRef(0);
   const focusPressTimerRef=useRef<number|undefined>(undefined);
   const focusPressStartRef=useRef<FocusMarkerPress|null>(null);
-  const canEditCanvas = !isArchivedPreview && (canEdit || (liveMeetingActive && canEditLiveBoard)) && (!liveMeetingActive || (canEditLiveBoard && liveMapMatches));
+  const canEditCanvas = !isArchivedPreview && (!liveSessionId || liveMeetingActive) && (canEdit || (liveMeetingActive && canEditLiveBoard)) && (!liveMeetingActive || (canEditLiveBoard && liveMapMatches));
   const handleStratMeetBoardAccessState = useCallback((active: boolean, editor: boolean, mapMatches: boolean, sessionId:string|null) => {
     setLiveSessionId(sessionId);
     // Clear the personal draft once, before the live controller starts its async
