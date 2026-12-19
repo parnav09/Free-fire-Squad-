@@ -295,7 +295,7 @@ function StratActionGlyph({ name }: { name: "layer-visible" | "layer-hidden" | "
 }
 
 export default function StratMeet({ teamId, userId, members, canEdit }: Props) {
-  const [screen, setScreen] = useState<"entry" | "gallery" | "overview" | "workstation">("entry");
+  const [screen, setScreen] = useState<"gallery" | "overview" | "workstation">("gallery");
   const [autoJoinLiveMeeting, setAutoJoinLiveMeeting] = useState(false);
   const [map, setMap] = useState<StratMeetMap | null>(null);
   const [tool, setTool] = useState<Tool>("select");
@@ -2526,12 +2526,12 @@ export default function StratMeet({ teamId, userId, members, canEdit }: Props) {
     setSelectedId(joined.id);setSelectedIds([joined.id]);setStatus("Routes joined with endpoint orientation and segment styling preserved.");
   };
 
-  if (screen === "entry") {
+  if (screen === "gallery") {
     return (
       <section className="strat-meet">
-        <header className="strat-meet-heading">
-          <div><span className="strat-kicker">TEAM STRATEGY WORKSPACE</span><h2>Strat Meet</h2><p>Open a map and build your team's plan.</p></div>
-          <span className="strat-local-badge">PERSONAL MAP EDITOR</span>
+        <header className="strat-meet-heading strat-gallery-heading strat-library-heading">
+          <div className="strat-library-copy"><span className="strat-kicker">STRAT MEET</span><h2>Choose a map</h2><p>Open a map to edit privately. Start a team session only when you need everyone live together.</p></div>
+          <span className="strat-map-count">07 MAPS</span>
         </header>
         <StratMeetV2MeetingPanel
           teamId={teamId}
@@ -2547,28 +2547,6 @@ export default function StratMeet({ teamId, userId, members, canEdit }: Props) {
           }}
           onMeetingStateChange={handleV2EntryMeetingStateChange}
         />
-        <div className="strat-mode-grid">
-          <button className="strat-mode-card strat-mode-full" type="button" onClick={() => setScreen("gallery")}>
-            <span className="strat-mode-icon" aria-hidden="true"><svg viewBox="0 0 32 32"><circle cx="16" cy="16" r="10.5"/><circle cx="16" cy="16" r="2.5"/><path d="M16 2v6M16 24v6M2 16h6M24 16h6M8.5 8.5l4 4M19.5 19.5l4 4M23.5 8.5l-4 4M12.5 19.5l-4 4"/></svg></span>
-            <span className="strat-mode-copy"><strong>Full Map</strong><small>Open the seven-map library and start a plan.</small></span>
-          </button>
-          <div className="strat-mode-card strat-mode-upcoming" aria-disabled="true">
-            <span className="strat-mode-icon strat-mode-icon-upcoming" aria-hidden="true"><svg viewBox="0 0 32 32"><path d="M7 10h18M9 7l-2 3 2 3M23 7l2 3-2 3M16 13v6M11 23h10M13 19l-2 4M19 19l2 4"/><circle cx="16" cy="8" r="2.5"/></svg></span>
-            <span className="strat-mode-copy"><strong>Drone View</strong><small>More map views are planned for a later update.</small></span>
-            <span className="strat-upcoming">UPCOMING</span>
-          </div>
-        </div>
-      </section>
-    );
-  }
-
-  if (screen === "gallery") {
-    return (
-      <section className="strat-meet">
-        <header className="strat-meet-heading strat-gallery-heading">
-          <div><button className="strat-back-link" type="button" onClick={() => setScreen("entry")}><span className="strat-icon-back"><StratBackGlyph /></span>Back</button><span className="strat-kicker">FULL MAP LIBRARY</span><h2>Choose a map</h2><p>Seven original maps · Full frame preserved</p></div>
-          <span className="strat-map-count">07 MAPS</span>
-        </header>
         {status && <p className="strat-map-gallery-notice" role="status">{status}</p>}
         <div className="strat-map-gallery" onWheel={(event) => { if (window.matchMedia("(min-width: 1101px)").matches && Math.abs(event.deltaY) > Math.abs(event.deltaX)) { event.preventDefault(); event.currentTarget.scrollBy({ left: event.deltaY, behavior: "smooth" }); } }}>
           {STRAT_MEET_MAPS.map((item) => (
