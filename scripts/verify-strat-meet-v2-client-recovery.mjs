@@ -251,6 +251,7 @@ test("session hydration waits for a live Realtime subscription and reconciles se
 test("empty Strat Meet sessions resume during grace and are cleared after expiry or explicit End", async () => {
   const migration = await read("../supabase/migrations/20261219050000_strat_meet_v2_session_lifecycle.sql");
   const workspace = await read("../src/components/StratMeet.tsx");
+  const workspaceCss = await read("../src/components/StratMeet.css");
   assert.match(migration, /add column if not exists empty_since timestamptz/);
   assert.match(migration, /empty_since <= now\(\) - interval '60 seconds'/);
   assert.match(migration, /cron\.schedule\(/);
@@ -261,4 +262,5 @@ test("empty Strat Meet sessions resume during grace and are cleared after expiry
   assert.match(migration, /update public\.strat_meet_sessions_v2 set empty_since = null/);
   assert.doesNotMatch(migration, /delete from public\.strat_meet_drafts/);
   assert.doesNotMatch(workspace, /ENDED MEETING PLAN|endedBoard|isArchivedPreview/);
+  assert.doesNotMatch(workspaceCss, /strat-ended-board-banner|strat-ended-board-actions/);
 });
