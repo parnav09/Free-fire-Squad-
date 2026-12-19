@@ -1383,7 +1383,8 @@ export default function StratMeet({ teamId, userId, members, canEdit }: Props) {
   const startMapMeeting = useCallback(async (target: StratMeetMap) => {
     const existing = await supabase!.from("strat_meet_sessions_v2").select("id,map_id").eq("team_id", teamId).eq("status", "active").order("created_at", { ascending: false }).limit(1).maybeSingle();
     if (existing.error) { setStatus("Meeting status is temporarily unavailable."); return; }
-    const activeMap = existing.data ? STRAT_MEET_MAPS.find(item => item.id === existing.data.map_id) : null;
+    const existingSession = existing.data;
+    const activeMap = existingSession ? STRAT_MEET_MAPS.find(item => item.id === existingSession.map_id) : null;
     if (existing.data && !activeMap) {
       setStatus("The active meeting uses a map that is no longer available. Ask the team to end that session before starting another.");
       return;
@@ -1410,7 +1411,8 @@ export default function StratMeet({ teamId, userId, members, canEdit }: Props) {
       const message = error instanceof Error ? error.message : "";
       if (message.includes("duplicate") || message.includes("unique")) {
         const latest = await supabase!.from("strat_meet_sessions_v2").select("id,map_id").eq("team_id", teamId).eq("status", "active").order("created_at", { ascending: false }).limit(1).maybeSingle();
-        const latestMap = latest.data ? STRAT_MEET_MAPS.find(item => item.id === latest.data.map_id) : null;
+        const latestSession = latest.data;
+        const latestMap = latestSession ? STRAT_MEET_MAPS.find(item => item.id === latestSession.map_id) : null;
         if (latestMap) enterWorkspace(latestMap);
         else setStatus("A team meeting is already active. Refresh and join the active board.");
       } else {
