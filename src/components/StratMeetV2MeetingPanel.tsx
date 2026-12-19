@@ -89,7 +89,7 @@ export default function StratMeetV2MeetingPanel(props: Props) {
   const clientSequenceRef = useRef(0);
   const lastSequenceRef = useRef(0);
   const replayInProgressRef = useRef(false);
-  const recoveryInProgressRef = useRef<Promise<void> | null>(null);
+  const recoveryInProgressRef = useRef<Promise<boolean> | null>(null);
   const replayQueuedOperationsRef = useRef<() => void>(() => {});
   const remoteUpdateRef = useRef(false);
   const ephemeralChannelRef = useRef<import("@supabase/supabase-js").RealtimeChannel|null>(null);
