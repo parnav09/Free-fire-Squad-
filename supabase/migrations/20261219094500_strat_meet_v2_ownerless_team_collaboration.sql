@@ -6,27 +6,17 @@ drop trigger if exists strat_meet_v2_require_live_sync_consent
   on public.strat_meet_operations_v2;
 drop function if exists private.strat_meet_require_live_sync_consent_v2();
 
--- Editing is intentionally lock-free. The operation log's board-state row lock
--- remains the single server-side sequencer for durable commits.
-revoke all on function private.strat_meet_claim_object_v2(uuid, text, boolean)
-  from public, anon, authenticated;
-revoke all on function public.strat_meet_claim_object_v2(uuid, text, boolean)
-  from public, anon, authenticated;
-
--- Retire the old consent and end-vote RPCs from the active API surface.
--- Their tables remain untouched for historical audit/rollback.
-revoke all on function private.strat_meet_set_live_sync_consent_v2(uuid, boolean)
-  from public, anon, authenticated;
-revoke all on function public.strat_meet_set_live_sync_consent_v2(uuid, boolean)
-  from public, anon, authenticated;
-revoke all on function private.strat_meet_propose_end_v2(uuid)
-  from public, anon, authenticated;
-revoke all on function public.strat_meet_propose_end_v2(uuid)
-  from public, anon, authenticated;
-revoke all on function private.strat_meet_cast_end_vote_v2(uuid, text)
-  from public, anon, authenticated;
-revoke all on function public.strat_meet_cast_end_vote_v2(uuid, text)
-  from public, anon, authenticated;
+-- Editing is intentionally lock-free in the current client. Keep the legacy RPCs
+-- executable during rollout so already-open older clients are not broken. The
+-- new client never claims leases, asks for consent, or proposes end votes.
+comment on function public.strat_meet_claim_object_v2(uuid, text, boolean) is
+  'Deprecated for ownerless Strat Meet collaboration. Retained temporarily for in-flight older clients; the current client does not use object leases.';
+comment on function public.strat_meet_set_live_sync_consent_v2(uuid, boolean) is
+  'Deprecated for ownerless Strat Meet collaboration. Retained temporarily for in-flight older clients; consent no longer gates durable operations or broadcasts.';
+comment on function public.strat_meet_propose_end_v2(uuid) is
+  'Deprecated for ownerless Strat Meet collaboration. The current client ends sessions directly; no vote is required.';
+comment on function public.strat_meet_cast_end_vote_v2(uuid, text) is
+  'Deprecated for ownerless Strat Meet collaboration. The current client ends sessions directly; no vote is required.';
 
 -- A team member may publish/receive transient board frames only while actively
 -- participating in an active session belonging to their own team.
