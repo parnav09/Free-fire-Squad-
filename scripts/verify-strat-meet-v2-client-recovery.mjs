@@ -292,7 +292,7 @@ test("Strat Meet follow preserves the sender camera zoom through the full broadc
 
 
 test("joined members share one board and private Realtime subscriptions are not blocked by event filtering", async () => {
-  const migration = await read("../supabase/migrations/20261219103000_strat_meet_v2_joined_member_shared_board_authorization.sql");
+  const migration = await read("../supabase/migrations/20261219080639_strat_meet_v2_joined_member_shared_board_authorization.sql");
   const selectPolicy = migration.slice(migration.indexOf('create policy "strat meet v2 team members receive ownerless board broadcasts"'), migration.indexOf('drop policy if exists "strat meet v2 team members send ownerless board broadcasts"'));
   const insertPolicy = migration.slice(migration.indexOf('create policy "strat meet v2 team members send ownerless board broadcasts"'), migration.indexOf('drop policy if exists "strat meet v2 members read operations"'));
   assert.match(selectPolicy, /extension = 'broadcast'/);
