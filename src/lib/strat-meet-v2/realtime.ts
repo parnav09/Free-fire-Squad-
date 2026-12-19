@@ -66,31 +66,10 @@ export async function endStratMeetV2(client: SupabaseClient, sessionId: string) 
   return data;
 }
 
-/**
- * The UI must obtain the member's explicit live-sync confirmation before
- * calling this method. Each route point/shape edit is appended independently.
- */
-export async function setStratMeetV2LiveSyncConsent(
-  client: SupabaseClient,
-  sessionId: string,
-  confirmed: boolean,
-): Promise<void> {
-  const { data, error } = await client.rpc("strat_meet_set_live_sync_consent_v2", {
-    p_session_id: sessionId,
-    p_confirmed: confirmed,
-  });
-  if (error) throw new Error(error.message);
-  if (!data || data.confirmed !== confirmed) {
-    throw new Error("live_sync_consent_response_invalid");
-  }
-}
-
 export async function appendStratMeetV2Operation(
   client: SupabaseClient,
   input: StratMeetV2OperationInput,
-  liveSyncConfirmed: boolean,
 ): Promise<StratMeetV2Ack> {
-  if (!liveSyncConfirmed) throw new Error("live_sync_consent_required");
   const { data, error } = await client.rpc("strat_meet_append_operation_v2", {
     p_session_id: input.sessionId,
     p_op_id: input.opId,
@@ -105,40 +84,6 @@ export async function appendStratMeetV2Operation(
     throw new Error("operation_ack_invalid");
   }
   return data as StratMeetV2Ack;
-}
-
-/**
- * Claim/renew an object-scoped edit lease. A false result identifies the
- * teammate currently editing that object; unrelated objects remain editable.
- */
-export async function claimStratMeetV2Object(
-  client: SupabaseClient,
-  sessionId: string,
-  objectId: string,
-): Promise<StratMeetV2LeaseResult> {
-  const { data, error } = await client.rpc("strat_meet_claim_object_v2", {
-    p_session_id: sessionId,
-    p_object_id: objectId,
-    p_release: false,
-  });
-  if (error) throw new Error(error.message);
-  if (!data || typeof data.claimed !== "boolean") {
-    throw new Error("object_lease_response_invalid");
-  }
-  return data as StratMeetV2LeaseResult;
-}
-
-export async function releaseStratMeetV2Object(
-  client: SupabaseClient,
-  sessionId: string,
-  objectId: string,
-): Promise<void> {
-  const { error } = await client.rpc("strat_meet_claim_object_v2", {
-    p_session_id: sessionId,
-    p_object_id: objectId,
-    p_release: true,
-  });
-  if (error) throw new Error(error.message);
 }
 
 /**

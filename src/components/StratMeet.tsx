@@ -294,8 +294,8 @@ function StratActionGlyph({ name }: { name: "layer-visible" | "layer-hidden" | "
   return <svg className="strat-action-glyph" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d={paths[name]} /></svg>;
 }
 
-export default function StratMeet({ teamId, userId, members, canEdit, isOwner, assignedIglId }: Props) {
-  const [screen, setScreen] = useState<"entry" | "gallery" | "overview" | "workstation">("entry");
+export default function StratMeet({ teamId, userId, members, canEdit }: Props) {
+  const [screen, setScreen] = useState<"gallery" | "overview" | "workstation">("gallery");
   const [autoJoinLiveMeeting, setAutoJoinLiveMeeting] = useState(false);
   const [map, setMap] = useState<StratMeetMap | null>(null);
   const [tool, setTool] = useState<Tool>("select");
@@ -608,7 +608,7 @@ export default function StratMeet({ teamId, userId, members, canEdit, isOwner, a
     const key=getStratMeetFocusCoachStorageKey(userId);
     let storedValue:string|null=null;
     try{storedValue=window.localStorage.getItem(key);}catch{}
-    const hasToolAccess=canEditLiveBoard&&liveMapMatches&&!isOwner&&assignedIglId!==userId;
+    const hasToolAccess=canEditLiveBoard&&liveMapMatches;
     if(!shouldShowStratMeetFocusCoach({liveMeetingActive,hasToolAccess,coarsePointer,storedValue})||focusCoachShownKeyRef.current===key){
       setFocusCoachMarkVisible(false);
       return;
@@ -630,7 +630,7 @@ export default function StratMeet({ teamId, userId, members, canEdit, isOwner, a
       if(focusCoachGenerationRef.current===generation)focusCoachGenerationRef.current+=1;
       if(focusCoachKeyRef.current===key)focusCoachKeyRef.current="";
     };
-  },[liveMeetingActive,canEditLiveBoard,liveMapMatches,isOwner,assignedIglId,userId,dismissFocusCoachMark]);
+  },[liveMeetingActive,canEditLiveBoard,liveMapMatches,userId,dismissFocusCoachMark]);
   useEffect(()=>{
     const cancelForViewportChange=()=>cancelFocusPress();
     const cancelWhenHidden=()=>{if(document.visibilityState!=="visible")cancelFocusPress();};
@@ -1875,7 +1875,7 @@ export default function StratMeet({ teamId, userId, members, canEdit, isOwner, a
     }
     const exportId=crypto.randomUUID();
     let registeredExport:{generation:number;sequence:number}|undefined;
-    if(!resumeJob&&!previewOnly&&liveMeetingActive&&isOwner&&clearSharedBoardRef.current){
+    if(!resumeJob&&!previewOnly&&liveMeetingActive&&clearSharedBoardRef.current){
       try{
         const registration=await clearSharedBoardRef.current({type:"register",exportId});
         if(!registration||!Number.isSafeInteger(registration.generation)||!Number.isSafeInteger(registration.sequence)){setStatus("Could not bind this export to the current board state.");updateProgress("Export could not be prepared",0,"error");return;}
@@ -2306,7 +2306,7 @@ export default function StratMeet({ teamId, userId, members, canEdit, isOwner, a
     if(exportAbortControllerRef.current===abortController)exportAbortControllerRef.current=null;
     exportBusyRef.current=false;
   }
-  }, [annotations, map, imageAssetUrls, legendItems, members, liveMeetingActive, liveSessionId, teamId, userId, isOwner, pendingExport, exportCompressed, exportFormat, exportLayout, exportSplitRegionIds, exportMergeGroups]);
+  }, [annotations, map, imageAssetUrls, legendItems, members, liveMeetingActive, liveSessionId, teamId, userId, pendingExport, exportCompressed, exportFormat, exportLayout, exportSplitRegionIds, exportMergeGroups]);
   const resumeSavedExport=async(job:StratMeetExportJob)=>{
     if(!supabase)return;
     try{
@@ -2404,7 +2404,6 @@ export default function StratMeet({ teamId, userId, members, canEdit, isOwner, a
 
   const clearCurrentMap = async() => {
     if(!canEditCanvas||clearBusyRef.current)return;
-    if(liveMeetingActive&&!isOwner){setStatus("Only the Team Owner can clear the shared board.");return;}
     clearBusyRef.current=true;setClearBusy(true);
     try{
       if(imageUploadControllerRef.current||imageUploadRetryRef.current)cancelImageUpload();
@@ -2527,12 +2526,12 @@ export default function StratMeet({ teamId, userId, members, canEdit, isOwner, a
     setSelectedId(joined.id);setSelectedIds([joined.id]);setStatus("Routes joined with endpoint orientation and segment styling preserved.");
   };
 
-  if (screen === "entry") {
+  if (screen === "gallery") {
     return (
       <section className="strat-meet">
-        <header className="strat-meet-heading">
-          <div><span className="strat-kicker">TEAM STRATEGY WORKSPACE</span><h2>Strat Meet</h2><p>Open a map and build your team's plan.</p></div>
-          <span className="strat-local-badge">PERSONAL MAP EDITOR</span>
+        <header className="strat-meet-heading strat-gallery-heading strat-library-heading">
+          <div className="strat-library-copy"><span className="strat-kicker">STRAT MEET</span><h2>Choose a map</h2><p>Open a map to edit privately. Start a team session only when you need everyone live together.</p></div>
+          <span className="strat-map-count">07 MAPS</span>
         </header>
         <StratMeetV2MeetingPanel
           teamId={teamId}
@@ -2548,33 +2547,11 @@ export default function StratMeet({ teamId, userId, members, canEdit, isOwner, a
           }}
           onMeetingStateChange={handleV2EntryMeetingStateChange}
         />
-        <div className="strat-mode-grid">
-          <button className="strat-mode-card strat-mode-full" type="button" onClick={() => setScreen("gallery")}>
-            <span className="strat-mode-icon" aria-hidden="true"><svg viewBox="0 0 32 32"><circle cx="16" cy="16" r="10.5"/><circle cx="16" cy="16" r="2.5"/><path d="M16 2v6M16 24v6M2 16h6M24 16h6M8.5 8.5l4 4M19.5 19.5l4 4M23.5 8.5l-4 4M12.5 19.5l-4 4"/></svg></span>
-            <span className="strat-mode-copy"><strong>Full Map</strong><small>Open the seven-map library and start a plan.</small></span>
-          </button>
-          <div className="strat-mode-card strat-mode-upcoming" aria-disabled="true">
-            <span className="strat-mode-icon strat-mode-icon-upcoming" aria-hidden="true"><svg viewBox="0 0 32 32"><path d="M7 10h18M9 7l-2 3 2 3M23 7l2 3-2 3M16 13v6M11 23h10M13 19l-2 4M19 19l2 4"/><circle cx="16" cy="8" r="2.5"/></svg></span>
-            <span className="strat-mode-copy"><strong>Drone View</strong><small>More map views are planned for a later update.</small></span>
-            <span className="strat-upcoming">UPCOMING</span>
-          </div>
-        </div>
-      </section>
-    );
-  }
-
-  if (screen === "gallery") {
-    return (
-      <section className="strat-meet">
-        <header className="strat-meet-heading strat-gallery-heading">
-          <div><button className="strat-back-link" type="button" onClick={() => setScreen("entry")}><span className="strat-icon-back"><StratBackGlyph /></span>Back</button><span className="strat-kicker">FULL MAP LIBRARY</span><h2>Choose a map</h2><p>Seven original maps · Full frame preserved</p></div>
-          <span className="strat-map-count">07 MAPS</span>
-        </header>
         {status && <p className="strat-map-gallery-notice" role="status">{status}</p>}
         <div className="strat-map-gallery" onWheel={(event) => { if (window.matchMedia("(min-width: 1101px)").matches && Math.abs(event.deltaY) > Math.abs(event.deltaX)) { event.preventDefault(); event.currentTarget.scrollBy({ left: event.deltaY, behavior: "smooth" }); } }}>
           {STRAT_MEET_MAPS.map((item) => (
             <div className="strat-map-card-shell" key={item.id}>
-              <button className="strat-map-card" type="button" onClick={() => openMap(item)}>
+              <button className="strat-map-card" type="button" aria-label={"Open " + item.name + " map"} onClick={() => openMap(item)}>
                 <span className="strat-map-image-wrap"><StratMeetMapAssetCard map={item} /></span>
                 <span className="strat-map-card-name">{item.name}</span>
               </button>
@@ -2627,7 +2604,7 @@ export default function StratMeet({ teamId, userId, members, canEdit, isOwner, a
         </div>
         <div className="strat-workstation-actions">
           <span className="strat-save-state"><i/>{liveMeetingActive?"Live board":"Cloud + offline autosave"}</span>
-          {!isArchivedPreview && canEditCanvas && (!liveMeetingActive||isOwner) && <button className="strat-clear-button" type="button" onClick={() => setClearConfirmOpen(true)}>{liveMeetingActive?"Clear Board":"Clear Map"}</button>}
+          {!isArchivedPreview && canEditCanvas && <button className="strat-clear-button" type="button" onClick={() => setClearConfirmOpen(true)}>{liveMeetingActive?"Clear Board":"Clear Map"}</button>}
           {!liveMeetingActive || canEditLiveBoard ? <button className="strat-export-button" type="button" onClick={() => {setExportProgress(null);setExportStudioOpen(true);}}><span className="strat-icon-export" aria-hidden="true" />Export</button> : null}
         </div>
       </header>
@@ -2667,7 +2644,7 @@ export default function StratMeet({ teamId, userId, members, canEdit, isOwner, a
         </div>}
         <div className="strat-canvas-column">
           <div className="strat-canvas-toolbar">
-            <span>{liveMeetingActive && !canEditLiveBoard ? "Following the active Presenter’s shared map view" : tool === "pan" ? "Drag to move the map" : tool === "select" ? "Select a marker to move or edit" : "Tap the map to place your item"}</span>
+            <span>{liveMeetingActive && !canEditLiveBoard ? "Connecting to the shared board…" : tool === "pan" ? "Drag to move the map" : tool === "select" ? "Select a marker to move or edit" : "Tap the map to place your item"}</span>
             <div><button type="button" aria-label="Zoom out" disabled={zoom <= 1} onClick={() => zoomAt(clamp(Number((zoom - 0.05).toFixed(2)), 1, maxZoom))}><StratZoomGlyph mode="out" /></button><strong>{Math.round(zoom * 100)}%</strong><button type="button" aria-label="Zoom in" disabled={zoom >= maxZoom - 0.01} onClick={() => zoomAt(clamp(Number((zoom + 0.05).toFixed(2)), 1, maxZoom))}><StratZoomGlyph mode="in" /></button><button type="button" onClick={() => { pauseSharedFollow();followMapCenterRef.current={x:.5,y:.5};const fitOffset=getCenteredMapOffset(1);cameraStateRef.current={zoom:1,offset:fitOffset};setZoom(1);setOffset(fitOffset);pinchRef.current=null; }}>Fit</button>{liveMeetingActive&&<button type="button" className="strat-touchpad-toggle" aria-pressed={mobileTouchpadOpen} onClick={()=>{if(mobileTouchpadOpen){setMobileTouchpadOpen(false);setMobileSettingsOpen(true);}else{const bounds=stageRef.current?.getBoundingClientRect();if(bounds){const point={x:.5,y:.5};mobileTouchpadCursorRef.current=point;cursorPublisherRef.current?.(point);}setMobileSettingsOpen(false);setMobileTouchpadOpen(true);}}}>Touchpad</button>}{liveMeetingActive&&<button type="button" className={"strat-follow-toggle"+(followedPlayerId?" is-following":"")} aria-expanded={followPanelOpen} aria-controls="strat-player-follow-panel" onClick={()=>setFollowPanelOpen(value=>!value)}><span>Follow</span>{followedPlayerId&&<small>{joinedMeetingMembers.find(member=>member.user_id===followedPlayerId)?.display_name??"Player"}</small>}<StratChevronGlyph direction={followPanelOpen?"up":"down"} /></button>}</div>
           </div>
           {liveMeetingActive&&followPanelOpen&&<div id="strat-player-follow-panel" className="strat-player-follow-panel">
@@ -3257,7 +3234,7 @@ export default function StratMeet({ teamId, userId, members, canEdit, isOwner, a
           </div>
           {mapImageFailed ? <div className="strat-map-load-error" role="alert"><strong>Map image unavailable</strong><span>The map could not be loaded. Your saved discussion and annotations have not been cleared.</span><button type="button" onClick={()=>{setMapImageFailed(false);setMapImageReady(false);setMapImageRetryKey(value=>value+1);}}>Retry map</button></div> : !mapImageReady ? <p className="strat-map-loading" role="status">Loading {map.name}…</p> : hydratedMapKey !== draftKey(teamId, userId, map.id) ? <p className="strat-map-loading" role="status">{liveWorkspaceError ? "Saved discussion needs attention. See the meeting recovery notice above." : "Loading saved discussion…"}</p> : null}
           {status && <p className="strat-status" role="status">{status}</p>}
-          {!canEditCanvas && <p className="strat-readonly-note">{liveMeetingActive ? "LIVE · VIEW ONLY — Ask the Owner or assigned IGL for Tool Access." : "Only the Team Owner or assigned IGL can edit this workspace."}</p>}
+          {!canEditCanvas && <p className="strat-readonly-note">{liveMeetingActive ? "LIVE · CONNECTING — Preparing the shared board." : "This personal map is read-only for your current team role."}</p>}
           <StratMeetMobileTouchpad
             open={mobileTouchpadOpen}
             cursorColor={sharedCursors.find(cursor=>cursor.user_id===userId)?.color??"hsl(198 85% 66%)"}
@@ -3361,7 +3338,7 @@ export default function StratMeet({ teamId, userId, members, canEdit, isOwner, a
           <p>{liveMeetingActive?"Every tactical item will be removed for all meeting participants. The original map image stays in place. Old offline edits cannot return.":"Every tactical item on this map will be removed, including locked or hidden items. The original map image stays in place; other maps are not affected."}</p>
           <div className="strat-confirm-actions">
             <button type="button" className="strat-confirm-cancel" disabled={clearBusy} onClick={()=>setClearConfirmOpen(false)}>Cancel</button>
-            <button type="button" className="strat-confirm-danger" disabled={clearBusy||(liveMeetingActive&&!isOwner)} onClick={()=>void clearCurrentMap()}>{clearBusy?"Clearing…":"Clear entire map"}</button>
+            <button type="button" className="strat-confirm-danger" disabled={clearBusy} onClick={()=>void clearCurrentMap()}>{clearBusy?"Clearing…":"Clear entire map"}</button>
           </div>
         </section>
       </div>}
@@ -3417,11 +3394,11 @@ export default function StratMeet({ teamId, userId, members, canEdit, isOwner, a
     {typeof document !== "undefined" && !(liveMeetingActive && !canEditLiveBoard) && createPortal(
       <>
         <div className="strat-mobile-tools" aria-label="Primary map tools">
-          {(["select", "pan", "pin", "player", "route", "text"] as Tool[]).map((item) => <button type="button" key={item} className={tool === item ? "active" : ""} onClick={() => { setTool(item); setMoreToolsOpen(false); }}><StratToolIcon tool={item} /><small>{item}</small></button>)}
+          {(["select", "pan", "pin", "player", "route", "text"] as Tool[]).map((item) => <button type="button" key={item} aria-label={"Select " + item + " tool"} className={tool === item ? "active" : ""} onClick={() => { setTool(item); setMoreToolsOpen(false); }}><StratToolIcon tool={item} /><small>{item}</small></button>)}
           <button type="button" className={moreToolsOpen ? "active" : ""} aria-expanded={moreToolsOpen} aria-pressed={moreToolsOpen} aria-controls="strat-mobile-more-panel" onClick={(event) => { event.preventDefault(); event.stopPropagation(); setMoreToolsOpen((open) => !open); }}><StratMoreGlyph /><small>More</small></button>
         </div>
         {moreToolsOpen && <div id="strat-mobile-more-panel" className="strat-mobile-more-panel" aria-label="More map tools">
-          {(["draw", "highlighter", "brush", "arrow", "shape", "zone", "marker", "image", "eraser"] as Tool[]).map((item) => <button type="button" key={item} className={tool === item ? "active" : ""} onClick={() => { setTool(item); setMoreToolsOpen(false); if (item === "shape" || item === "zone") setShapeDraft([]); if (item === "arrow" || item === "route") setRouteDraft([]); }}><StratToolIcon tool={item} /><small>{item}</small></button>)}
+          {(["draw", "highlighter", "brush", "arrow", "shape", "zone", "marker", "image", "eraser"] as Tool[]).map((item) => <button type="button" key={item} aria-label={"Select " + item + " tool"} className={tool === item ? "active" : ""} onClick={() => { setTool(item); setMoreToolsOpen(false); if (item === "shape" || item === "zone") setShapeDraft([]); if (item === "arrow" || item === "route") setRouteDraft([]); }}><StratToolIcon tool={item} /><small>{item}</small></button>)}
         </div>}
         {tool==="select"&&selected&&selectedIds.length>0&&canEditCanvas&&<div className="strat-mobile-selection-sheet" role="region" aria-label="Selected object actions">
           <header><strong>{selectedIds.length>1?selectedIds.length+" objects selected":selected.label||selected.kind}</strong><button type="button" aria-label="Close selection actions" onClick={()=>{setSelectedId(null);setSelectedIds([]);}}>Close</button></header>

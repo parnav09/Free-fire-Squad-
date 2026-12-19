@@ -13,11 +13,11 @@ test("Strat Meet v2 persists pending operations in a committed IndexedDB outbox"
   assert.match(source, /export async function removeStratMeetV2QueuedOperation/);
 });
 
-test("Strat Meet v2 replays queued edits only after authorization and consent can be rechecked", async () => {
+test("Strat Meet v2 replays queued edits for every active team participant without a consent gate", async () => {
   const panel = await read("../src/components/StratMeetV2MeetingPanel.tsx");
-  assert.match(panel, /appendStratMeetV2Operation\(supabase!?\, item, true\)/);
+  assert.match(panel, /appendStratMeetV2Operation\(supabase!?\, item\)/);
   assert.match(panel, /removeStratMeetV2QueuedOperation\(session\.id, item\.opId\)/);
-  assert.match(panel, /if \(!session \|\| !joined \|\| consentOpen\) return/);
+  assert.doesNotMatch(panel, /consentOpen|live_sync_consent_required/);
   assert.match(panel, /replayQueuedOperationsRef\.current/);
   assert.match(panel, /isRetryableStratMeetV2Error/);
 });
@@ -105,17 +105,31 @@ test("shared cursor marker stays visually minimal and maps identity through the 
   assert.doesNotMatch(css, /\.strat-shared-cursor span/);
 });
 
-test("cursor broadcast is consent-gated and the touchpad uses the assigned player color", async () => {
-  const consentMigration = await read("../supabase/migrations/20261218174000_strat_meet_v2_cursor_consent_gate.sql");
+test("ownerless cursor broadcast is available to active team participants and the touchpad uses the assigned player color", async () => {
+  const ownerlessMigration = await read("../supabase/migrations/20261219041745_strat_meet_v2_ownerless_team_collaboration.sql");
   const workspace = await read("../src/components/StratMeet.tsx");
   const touchpad = await read("../src/components/StratMeetMobileTouchpad.tsx");
   const touchpadCss = await read("../src/components/StratMeetMobileTouchpad.css");
-  assert.match(consentMigration, /join public\.strat_meet_live_sync_consents_v2 c/);
+  assert.match(ownerlessMigration, /create policy "strat meet v2 team members receive ownerless board broadcasts"/);
+  assert.doesNotMatch(ownerlessMigration, /join public\.strat_meet_live_sync_consents_v2 c/);
+  assert.match(ownerlessMigration, /drop trigger if exists strat_meet_v2_require_live_sync_consent/);
+  assert.match(ownerlessMigration, /comment on function public\.strat_meet_claim_object_v2/);
   assert.match(workspace, /cursorColor=\{sharedCursors\.find/);
   assert.match(touchpad, /touchpad-cursor-color/);
   assert.match(touchpadCss, /var\(--touchpad-cursor-color/);
 });
 
+test("Strat Meet opens directly on a clean map-first library with optional live sessions", async () => {
+  const workspace = await read("../src/components/StratMeet.tsx");
+  const css = await read("../src/components/StratMeet.css");
+  assert.match(workspace, /useState<"gallery" \| "overview" \| "workstation">\("gallery"\)/);
+  assert.doesNotMatch(workspace, /screen === "entry"|strat-mode-grid|PERSONAL MAP EDITOR/);
+  assert.match(workspace, /placement="entry"/);
+  assert.match(workspace, /Start meeting on /);
+  assert.match(workspace, /strat-library-copy/);
+  assert.match(css, /\.strat-library-heading/);
+  assert.match(css, /@media\(max-width:640px\)/);
+});
 
 test("touchpad entrance and dismissal are animated while reduced-motion preferences are respected", async () => {
   const touchpad = await read("../src/components/StratMeetMobileTouchpad.tsx");
@@ -136,7 +150,7 @@ test("advanced controls are progressively disclosed and mode/settings affordance
   assert.match(workspace, /<summary>Advanced route options<\/summary>/);
   assert.match(workspace, /<summary>Per-segment styling<\/summary>/);
   assert.match(workspace, /<summary>Board management/);
-  assert.match(workspace, /strat-mode-icon-upcoming.*<svg/s);
+  assert.match(workspace, /className="strat-map-start-meeting"[\s\S]*?<svg/);
   assert.match(workspace, /className="strat-settings-edge-tab"[\s\S]*?<svg/);
   assert.match(workspace, /function StratPinGlyph/);
   assert.match(workspace, /<StratPinGlyph type=/);
@@ -180,11 +194,44 @@ test("redundant Share View toolbar control is removed while Follow and live boar
   assert.match(panel, /strat-v2-live/);
   assert.match(panel, /appendStratMeetV2Operation/);
   assert.match(panel, /event:\"operation\"/);
-  assert.match(panel, /dialogRef/);
-  assert.match(panel, /trapFocus/);
-  assert.match(panel, /document\.addEventListener\("keydown",trapFocus\)/);
-  assert.match(panel, /document\.removeEventListener\("keydown",trapFocus\)/);
-  assert.match(panel, /aria-modal="true"/);
+  assert.match(panel, /strat_meet_end_v2/);
+  assert.match(panel, /strat-meet-team-discovery/);
+  assert.match(panel, /subscribe\(status => \{ if \(status === "SUBSCRIBED"\) void refresh\(\); \}\)/);
+  assert.match(panel, /currentStillActive/);
+  assert.doesNotMatch(panel, /claimStratMeetV2Object|releaseStratMeetV2Object|consentOpen|endOpen/);
   assert.match(workspace, /Start meeting on /);
   assert.match(workspace, /Share focus at this point/);
+});
+
+ 
+test("ownerless shared board joins immediately and all team members can end sessions", async () => {
+  const panel = await read("../src/components/StratMeetV2MeetingPanel.tsx");
+  const realtime = await read("../src/lib/strat-meet-v2/realtime.ts");
+  const migration = await read("../supabase/migrations/20261219041745_strat_meet_v2_ownerless_team_collaboration.sql");
+  const workspace = await read("../src/components/StratMeet.tsx");
+  const panelCss = await read("../src/components/StratMeetV2MeetingPanel.css");
+  assert.match(panel, /rpc\("strat_meet_join_v2"/);
+  assert.match(panel, /onOpenMap\?\.\(target\.map_id\)/);
+  assert.doesNotMatch(panel, /strat_meet_live_sync_consents_v2|confirmSync|consentOpen/);
+  assert.match(panel, /rpc\("strat_meet_end_v2"/);
+  assert.match(workspace, /handleStratMeetBoardAccessState\(active, active, true, sessionId\)/);
+  assert.doesNotMatch(workspace, /liveMeetingActive&&!isOwner|liveMeetingActive\|\|isOwner|Only the Team Owner|assigned IGL|active Presenter/);
+  assert.match(workspace, /!isArchivedPreview && canEditCanvas && <button className="strat-clear-button"/);
+  assert.match(workspace, /className="strat-confirm-danger" disabled=\{clearBusy\}/);
+  assert.match(panelCss, /@media\(max-width:620px\)/);
+  assert.match(panelCss, /width:44px;min-width:44px;height:44px;min-height:44px!important/);
+  assert.match(panelCss, /overflow-wrap:anywhere/);
+  assert.match(panelCss, /prefers-reduced-motion:reduce/);
+  assert.doesNotMatch(panel, /strat_meet_propose_end_v2|strat_meet_cast_end_vote_v2/);
+  assert.doesNotMatch(realtime, /liveSyncConfirmed|live_sync_consent_required|claimStratMeetV2Object/);
+  assert.match(migration, /s\.status = 'active'/);
+  assert.match(migration, /private\.strat_meet_is_team_member\(s\.team_id\)/);
+  assert.match(migration, /comment on function public\.strat_meet_set_live_sync_consent_v2/);
+  assert.match(migration, /comment on function public\.strat_meet_propose_end_v2/);
+  assert.match(migration, /comment on function public\.strat_meet_cast_end_vote_v2/);
+  assert.match(migration, /grant execute on function public\.strat_meet_end_v2\(uuid\) to authenticated/);
+  assert.match(migration, /grant execute on function private\.strat_meet_end_v2\(uuid\) to authenticated/);
+  assert.match(migration, /create table if not exists public\.strat_meet_drafts/);
+  assert.match(migration, /drop policy if exists "strat meet v2 participants receive live previews"/);
+  assert.match(migration, /drop policy if exists "strat meet v2 participants send live previews"/);
 });

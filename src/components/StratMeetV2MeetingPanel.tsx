@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { supabase } from "../lib/supabase/client";
 import { STRAT_MEET_MAPS } from "../data/stratMeetMaps";
-import { startStratMeetV2, setStratMeetV2LiveSyncConsent, appendStratMeetV2Operation, subscribeToStratMeetV2, claimStratMeetV2Object, releaseStratMeetV2Object } from "../lib/strat-meet-v2/realtime";
+import { startStratMeetV2, appendStratMeetV2Operation, subscribeToStratMeetV2 } from "../lib/strat-meet-v2/realtime";
 import { enqueueStratMeetV2Operation, listStratMeetV2QueuedOperations, removeStratMeetV2QueuedOperation, markStratMeetV2QueuedOperationAttempt, isRetryableStratMeetV2Error } from "../lib/strat-meet-v2/offline-queue";
 import type { StratMeetEphemeralDraft, StratMeetEphemeralEvent } from "../lib/strat-meet/realtime";
 import { isFreshStratMeetEphemeralEvent, upsertStratMeetEphemeralEvent } from "../lib/strat-meet/ephemeral";
@@ -9,31 +9,38 @@ import "./StratMeetV2MeetingPanel.css";
 
 type Member = { user_id: string; display_name: string; player_number: number | null };
 type Session = { id: string; team_id: string; map_id: string; status: "active" | "ended"; started_by: string; created_at: string };
-type Proposal = { id: string; session_id: string; status: "pending" | "passed" | "cancelled"; electorate_size: number; yes_votes: number };
 type SharedCursor = { user_id: string; display_name: string; player_number: number | null; color: string; x: number; y: number; expires_at: number; left?: boolean };
 type PlayerState = { actor_id:string; tool:string; zoom:number; region:{x:number;y:number;width:number;height:number}|null; activity:string; sent_at:string };
+function readableStratMeetError(error: unknown, fallback: string) {
+  if (error && typeof error === "object" && "message" in error) {
+    const message = (error as { message?: unknown }).message;
+    if (typeof message === "string" && message.trim()) return message;
+  }
+  return error instanceof Error && error.message ? error.message : fallback;
+}
+
 type Props = { teamId: string; mapId: string; userId: string; members: Member[]; onMeetingStateChange?: (active: boolean, sessionId: string | null) => void; placement?: "entry" | "workspace"; autoJoin?: boolean; onOpenMap?: (mapId: string) => void; annotations?: unknown[]; onAnnotationsChange?: (items: unknown[] | ((current: unknown[]) => unknown[])) => void; selectedObjectId?: string | null; onCursorPublisherReady?: (publish: ((point:{x:number;y:number}|null)=>void) | null) => void; onCursorEvent?: (cursor: SharedCursor) => void; onEphemeralEventsChange?: (events: StratMeetEphemeralEvent[] | ((current:StratMeetEphemeralEvent[])=>StratMeetEphemeralEvent[])) => void; onEphemeralPublisherReady?: (publish: ((event:StratMeetEphemeralDraft)=>void) | null) => void; onJoinedParticipantsChange?: (participants:Member[])=>void; onPlayerStatePublisherReady?: (publish:((state:Omit<PlayerState,"actor_id"|"sent_at">)=>void)|null)=>void; onPlayerStateChange?: (state:PlayerState)=>void; boardGestureActive?: boolean; onBoardClear?: () => void };
 
 export default function StratMeetV2MeetingPanel(props: Props) {
-  const { teamId, mapId, userId, members, onMeetingStateChange, placement = "workspace", autoJoin = false, onOpenMap, annotations = [], onAnnotationsChange, selectedObjectId = null, onCursorPublisherReady, onCursorEvent, onEphemeralEventsChange, onEphemeralPublisherReady, onJoinedParticipantsChange, onPlayerStatePublisherReady, onPlayerStateChange, boardGestureActive = false, onBoardClear } = props;
+  const { teamId, mapId, userId, members, onMeetingStateChange, placement = "workspace", autoJoin = false, onOpenMap, annotations = [], onAnnotationsChange, onCursorPublisherReady, onCursorEvent, onEphemeralEventsChange, onEphemeralPublisherReady, onJoinedParticipantsChange, onPlayerStatePublisherReady, onPlayerStateChange, boardGestureActive = false, onBoardClear } = props;
   const onPlayerStateChangeRef=useRef(onPlayerStateChange);onPlayerStateChangeRef.current=onPlayerStateChange;
   const [activeMeetings, setActiveMeetings] = useState<Session[]>([]);
   const [session, setSession] = useState<Session | null>(null);
+  const sessionRef = useRef<Session | null>(null);
+  sessionRef.current = session;
   const [joined, setJoined] = useState(false);
-  const [consentOpen, setConsentOpen] = useState(false);
-  const [endOpen, setEndOpen] = useState(false);
-  const dialogRef=useRef<HTMLElement|null>(null);
-  const [proposal, setProposal] = useState<Proposal | null>(null);
+  const joinedRef = useRef(false);
+  joinedRef.current = joined;
   const [busy, setBusy] = useState(false);
   const [notice, setNotice] = useState("");
   const [syncState, setSyncState] = useState("synced");
-  const [editingConflict, setEditingConflict] = useState("");
   const [joinedParticipants, setJoinedParticipants] = useState<Array<{user_id:string;joined_at:string}>>([]);
   const [participantHistory, setParticipantHistory] = useState<Array<{user_id:string;joined_at:string;left_at:string|null;last_seen_at:string}>>([]);
   const [expandedParticipant, setExpandedParticipant] = useState<string | null>(null);
   const joinedParticipantsRef = useRef<Array<{user_id:string;joined_at:string}>>([]);
   const participantHistoryRef = useRef<Array<{user_id:string;joined_at:string;left_at:string|null;last_seen_at:string}>>([]);
   const activeRosterIdsRef = useRef<Set<string> | null>(null);
+  const rosterRefreshSequenceRef = useRef(0);
   const joinAudioContextRef = useRef<AudioContext | null>(null);
   joinedParticipantsRef.current = joinedParticipants;
   participantHistoryRef.current = participantHistory;
@@ -43,15 +50,16 @@ export default function StratMeetV2MeetingPanel(props: Props) {
     const index = ordered.findIndex(row=>row.user_id===id);
     return `hsl(${((Math.max(0,index))*137.508+18)%360} 78% 62%)`;
   },[]);
-  const unlockJoinAudio = useCallback(() => {
-    if (typeof window === "undefined") return;
+  const unlockJoinAudio = useCallback(async (): Promise<boolean> => {
+    if (typeof window === "undefined") return false;
     try {
       const AudioContextCtor = window.AudioContext;
-      if (!AudioContextCtor) return;
+      if (!AudioContextCtor) return false;
       const context = joinAudioContextRef.current ?? new AudioContextCtor();
       joinAudioContextRef.current = context;
-      if (context.state === "suspended") void context.resume().catch(() => {});
-    } catch { /* Audio is optional; joining must never depend on it. */ }
+      if (context.state === "suspended") await context.resume();
+      return context.state === "running";
+    } catch { return false; /* Audio is optional; joining must never depend on it. */ }
   }, []);
   const playJoinSound = useCallback(() => {
     const context = joinAudioContextRef.current;
@@ -60,23 +68,45 @@ export default function StratMeetV2MeetingPanel(props: Props) {
       const now = context.currentTime;
       const master = context.createGain();
       master.gain.setValueAtTime(0.0001, now);
-      master.gain.exponentialRampToValueAtTime(0.055, now + 0.018);
-      master.gain.exponentialRampToValueAtTime(0.0001, now + 0.24);
-      for (const [frequency, offset] of [[740, 0], [988, 0.075]] as const) {
+      master.gain.exponentialRampToValueAtTime(0.075, now + 0.014);
+      master.gain.exponentialRampToValueAtTime(0.0001, now + 0.34);
+      master.connect(context.destination);
+      // A short, warm three-note confirmation with a soft upper harmonic.
+      for (const [frequency, offset, duration] of [[659.25, 0, 0.22], [830.61, 0.055, 0.24], [987.77, 0.11, 0.27]] as const) {
         const oscillator = context.createOscillator();
-        const tone = context.createGain();
+        const envelope = context.createGain();
+        const overtone = context.createOscillator();
+        const overtoneGain = context.createGain();
         oscillator.type = "sine";
         oscillator.frequency.setValueAtTime(frequency, now + offset);
-        tone.gain.setValueAtTime(0.0001, now + offset);
-        tone.gain.exponentialRampToValueAtTime(0.42, now + offset + 0.012);
-        tone.gain.exponentialRampToValueAtTime(0.0001, now + offset + 0.15);
-        oscillator.connect(tone);
-        tone.connect(master);
+        envelope.gain.setValueAtTime(0.0001, now + offset);
+        envelope.gain.exponentialRampToValueAtTime(0.34, now + offset + 0.012);
+        envelope.gain.exponentialRampToValueAtTime(0.0001, now + offset + duration);
+        oscillator.connect(envelope);
+        envelope.connect(master);
+        overtone.type = "sine";
+        overtone.frequency.setValueAtTime(frequency * 2, now + offset);
+        overtoneGain.gain.setValueAtTime(0.0001, now + offset);
+        overtoneGain.gain.exponentialRampToValueAtTime(0.035, now + offset + 0.014);
+        overtoneGain.gain.exponentialRampToValueAtTime(0.0001, now + offset + duration * 0.72);
+        overtone.connect(overtoneGain);
+        overtoneGain.connect(master);
         oscillator.start(now + offset);
-        oscillator.stop(now + offset + 0.16);
+        overtone.start(now + offset);
+        oscillator.stop(now + offset + duration + 0.01);
+        overtone.stop(now + offset + duration + 0.01);
       }
-      master.connect(context.destination);
     } catch { /* Audio is optional; joining must never depend on it. */ }
+  }, []);
+  const playJoinHaptic = useCallback(() => {
+    try {
+      if (typeof navigator !== "undefined" && typeof navigator.vibrate === "function") navigator.vibrate(12);
+    } catch { /* Haptics are optional and unsupported on some browsers. */ }
+  }, []);
+  useEffect(() => () => {
+    const context = joinAudioContextRef.current;
+    joinAudioContextRef.current = null;
+    if (context && context.state !== "closed") void context.close().catch(() => {});
   }, []);
   const annotationsRef = useRef<unknown[]>([]);
   const clientIdRef = useRef(crypto.randomUUID());
@@ -95,120 +125,100 @@ export default function StratMeetV2MeetingPanel(props: Props) {
     if (result.error) { setNotice("Meetings are temporarily unavailable."); return; }
     const rows = (result.data ?? []) as Session[];
     setActiveMeetings(rows);
-    setSession(rows.find(row => row.map_id === mapId) ?? null);
-  }, [teamId, mapId]);
+    const currentSession = sessionRef.current;
+    const currentStillActive = !!currentSession && rows.some(row => row.id === currentSession.id);
+    const nextSession = currentStillActive ? currentSession : rows.find(row => row.map_id === mapId) ?? null;
+    if (joinedRef.current && currentSession && !currentStillActive) {
+      setJoined(false);
+      setJoinedParticipants([]);
+      setParticipantHistory([]);
+      onMeetingStateChange?.(false, null);
+      setNotice("This shared session has ended.");
+    }
+    setSession(nextSession);
+  }, [teamId, mapId, onMeetingStateChange]);
 
-  useEffect(() => {
-    if(!consentOpen&&!endOpen)return;
-    const dialog=dialogRef.current;
-    if(!dialog)return;
-    const previous=document.activeElement instanceof HTMLElement?document.activeElement:null;
-    const getFocusable=()=>Array.from(dialog.querySelectorAll<HTMLElement>('button:not([disabled]),a[href],input:not([disabled]),select:not([disabled]),textarea:not([disabled]),[tabindex]:not([tabindex="-1"])'));
-    const first=getFocusable()[0];
-    (first??dialog).focus();
-    const trapFocus=(event:KeyboardEvent)=>{
-      if(event.key==="Escape"){event.preventDefault();return;}
-      if(event.key!=="Tab")return;
-      const items=getFocusable();
-      if(!items.length){event.preventDefault();dialog.focus();return;}
-      const firstItem=items[0],lastItem=items[items.length-1];
-      if(event.shiftKey&&document.activeElement===firstItem){event.preventDefault();lastItem.focus();}
-      else if(!event.shiftKey&&document.activeElement===lastItem){event.preventDefault();firstItem.focus();}
-    };
-    document.addEventListener("keydown",trapFocus);
-    return()=>{document.removeEventListener("keydown",trapFocus);previous?.focus();};
-  },[consentOpen,endOpen]);
   useEffect(() => { void refresh(); }, [refresh]);
+  useEffect(() => {
+    const channel = supabase!.channel("strat-meet-team-discovery:" + teamId)
+      .on("postgres_changes", { event: "*", schema: "public", table: "strat_meet_sessions_v2", filter: "team_id=eq." + teamId }, () => { void refresh(); })
+      .subscribe(status => { if (status === "SUBSCRIBED") void refresh(); });
+    return () => { void supabase!.removeChannel(channel); };
+  }, [teamId, refresh]);
+
+
   useEffect(() => { if (autoJoin && session && !joined) void join(session); }, [autoJoin, session?.id]);
 
-  const memberName = (id: string) => members.find(member => member.user_id === id)?.display_name ?? "Team member";
   const mapName = (id: string) => STRAT_MEET_MAPS.find(item => item.id === id)?.name ?? id;
 
-  const join = async (target: Session) => {
-    unlockJoinAudio();
+  const join = async (target: Session, preparedAudioUnlock?: Promise<boolean>) => {
+    // Start AudioContext.resume synchronously from the tap gesture before network work.
+    const audioUnlock = preparedAudioUnlock ?? unlockJoinAudio();
     setBusy(true); setNotice("");
     try {
       const joinedResult = await supabase!.rpc("strat_meet_join_v2", { p_session_id: target.id });
       if (joinedResult.error) throw joinedResult.error;
-      const consent = await supabase!.from("strat_meet_live_sync_consents_v2").select("confirmed_at").eq("session_id", target.id).eq("user_id", userId).maybeSingle();
-      if (consent.error) throw consent.error;
       setSession(target); setJoined(true);
-      if (consent.data) playJoinSound();
-      if (!consent.data) setConsentOpen(true);
-      else { onOpenMap?.(target.map_id); onMeetingStateChange?.(true, target.id); }
-    } catch (error) { setNotice(error instanceof Error ? error.message : "Could not join this meeting."); }
+      // Never let an autoplay-restricted AudioContext delay the actual join.
+      void audioUnlock.then(ready => {
+        if (ready && sessionRef.current?.id === target.id && joinedRef.current) playJoinSound();
+      }).catch(() => {});
+      playJoinHaptic();
+      onOpenMap?.(target.map_id);
+      onMeetingStateChange?.(true, target.id);
+    } catch (error) { setNotice(readableStratMeetError(error, "Could not join this meeting.")); }
     finally { setBusy(false); }
   };
 
   const start = async () => {
+    // Preserve the original button gesture while the new session is created.
+    const audioUnlock = unlockJoinAudio();
     setBusy(true); setNotice("");
     try {
       const target = await startStratMeetV2(supabase!, teamId, mapId) as Session;
-      await join(target);
+      await join(target, audioUnlock);
     } catch (error) {
       const message = error instanceof Error ? error.message : "";
-      setNotice(message.includes("duplicate") || message.includes("unique") ? "A meeting is already active on this map." : "Could not start the meeting.");
+      setNotice(message.includes("duplicate") || message.includes("unique") ? "A meeting is already active on this map." : readableStratMeetError(error, "Could not start the meeting."));
       await refresh();
     } finally { setBusy(false); }
   };
 
-  const confirmSync = async () => {
-    if (!session) return;
-    unlockJoinAudio();
-    setBusy(true);
-    try {
-      await setStratMeetV2LiveSyncConsent(supabase!, session.id, true);
-      setConsentOpen(false);
-      playJoinSound();
-      onOpenMap?.(session.map_id);
-      onMeetingStateChange?.(true, session.id);
-    } catch (error) { setNotice(error instanceof Error ? error.message : "Could not enable live collaboration."); }
-    finally { setBusy(false); }
-  };
-
   const leave = async () => {
-    if (!session) return;
-    await supabase!.rpc("strat_meet_presence_v2", { p_session_id: session.id, p_leave: true });
-    setJoined(false); setConsentOpen(false); onMeetingStateChange?.(false, null);
+    if (!session || busy) return;
+    setBusy(true); setNotice("");
+    try {
+      const result = await supabase!.rpc("strat_meet_presence_v2", { p_session_id: session.id, p_leave: true });
+      if (result.error) throw result.error;
+      setJoined(false); onMeetingStateChange?.(false, null);
+    } catch (error) {
+      setNotice(readableStratMeetError(error, "Could not leave this board."));
+    } finally { setBusy(false); }
   };
 
   const requestEnd = async () => {
     if (!session) return;
-    setBusy(true);
+    setBusy(true); setNotice("");
     try {
-      const result = await supabase!.rpc("strat_meet_propose_end_v2", { p_session_id: session.id });
+      const result = await supabase!.rpc("strat_meet_end_v2", { p_session_id: session.id });
       if (result.error) throw result.error;
-      const value = result.data as { proposal_id: string; status: Proposal["status"]; electorate_size: number; yes_votes: number };
-      setProposal({ id: value.proposal_id, session_id: session.id, status: value.status, electorate_size: value.electorate_size, yes_votes: value.yes_votes });
-      setEndOpen(value.status === "pending");
-      if (value.status === "passed") { setJoined(false); onMeetingStateChange?.(false, null); }
-    } catch (error) { setNotice(error instanceof Error ? error.message : "Could not request meeting end."); }
-    finally { setBusy(false); }
-  };
-
-  const vote = async (choice: "end" | "cancel") => {
-    if (!proposal) return;
-    setBusy(true);
-    try {
-      const result = await supabase!.rpc("strat_meet_cast_end_vote_v2", { p_proposal_id: proposal.id, p_vote: choice });
-      if (result.error) throw result.error;
-      const value = result.data as { status: Proposal["status"]; yes_votes: number };
-      setProposal(current => current ? { ...current, status: value.status, yes_votes: value.yes_votes } : current);
-      if (value.status !== "pending") {
-        setEndOpen(false);
-        if (value.status === "passed") { setJoined(false); onMeetingStateChange?.(false, null); }
-        setNotice(value.status === "passed" ? "Meeting ended." : "End request cancelled.");
-      }
-    } catch (error) { setNotice(error instanceof Error ? error.message : "Vote could not be recorded."); }
-    finally { setBusy(false); }
+      setJoined(false); setSession(null);
+      setActiveMeetings(current => current.filter(item => item.id !== session.id));
+      onMeetingStateChange?.(false, null);
+      setNotice("Shared session ended.");
+      await refresh();
+    } catch (error) {
+      setNotice(readableStratMeetError(error, "Could not end this session."));
+    } finally { setBusy(false); }
   };
 
   useEffect(() => {
-    if (!session || !joined || consentOpen || placement !== "workspace") { onCursorPublisherReady?.(null); return; }
+    if (!session || !joined || placement !== "workspace") { onCursorPublisherReady?.(null); return; }
     let disposed=false;
     const refreshParticipants=async()=>{
+      const refreshSequence=++rosterRefreshSequenceRef.current;
       const {data,error}=await supabase!.from("strat_meet_participants_v2").select("user_id,joined_at,left_at,last_seen_at").eq("session_id",session.id).order("joined_at",{ascending:true});
-      if(!disposed&&!error){
+      if(!disposed&&!error&&refreshSequence===rosterRefreshSequenceRef.current){
         const rows=(data??[]) as Array<{user_id:string;joined_at:string;left_at:string|null;last_seen_at:string}>;
         const activeRows=rows.filter(row=>row.left_at===null&&Date.parse(row.last_seen_at)>Date.now()-45000);
         const nextIds=new Set(activeRows.map(row=>row.user_id));
@@ -311,29 +321,8 @@ export default function StratMeetV2MeetingPanel(props: Props) {
     onCursorPublisherReady?.(publish);
     onEphemeralPublisherReady?.(publishPreview);
     onPlayerStatePublisherReady?.(publishPlayerState);
-    return()=>{disposed=true;window.clearInterval(heartbeat);if(previewTimer!==undefined)window.clearTimeout(previewTimer);pendingPreview=null;pendingPlayerState=null;if(lastPoint)void channel.send({type:"broadcast",event:"cursor_leave",payload:{actor_id:userId,left:true}});onCursorPublisherReady?.(null);onEphemeralPublisherReady?.(null);onPlayerStatePublisherReady?.(null);onJoinedParticipantsChange?.([]);onEphemeralEventsChange?.([]);ephemeralChannelReadyRef.current=false;if(ephemeralChannelRef.current===channel)ephemeralChannelRef.current=null;void supabase!.removeChannel(channel);void supabase!.removeChannel(roster);};
-  },[session?.id,joined,consentOpen,placement,userId,members,participantColor,onCursorPublisherReady,onCursorEvent,onEphemeralEventsChange,onEphemeralPublisherReady,onJoinedParticipantsChange,onPlayerStatePublisherReady,onBoardClear,playJoinSound]);
-
-  useEffect(() => {
-    if (!session || !joined || !selectedObjectId) { setEditingConflict(""); return; }
-    let released = false;
-    let acquired = false;
-    const claim = async () => {
-      try {
-        const result = await claimStratMeetV2Object(supabase!, session.id, selectedObjectId);
-        if (released) return;
-        acquired = result.claimed;
-        setEditingConflict(result.claimed || !result.held_by ? "" : memberName(result.held_by) + " is editing this item.");
-      } catch { if (!released) setEditingConflict(""); }
-    };
-    void claim();
-    const renewal = window.setInterval(() => { void claim(); }, 8000);
-    return () => {
-      released = true;
-      window.clearInterval(renewal);
-      if (acquired) void releaseStratMeetV2Object(supabase!, session.id, selectedObjectId);
-    };
-  }, [joined, selectedObjectId, session?.id]);
+    return()=>{disposed=true;rosterRefreshSequenceRef.current+=1;window.clearInterval(heartbeat);if(previewTimer!==undefined)window.clearTimeout(previewTimer);pendingPreview=null;pendingPlayerState=null;if(lastPoint)void channel.send({type:"broadcast",event:"cursor_leave",payload:{actor_id:userId,left:true}});onCursorPublisherReady?.(null);onEphemeralPublisherReady?.(null);onPlayerStatePublisherReady?.(null);onJoinedParticipantsChange?.([]);onEphemeralEventsChange?.([]);ephemeralChannelReadyRef.current=false;if(ephemeralChannelRef.current===channel)ephemeralChannelRef.current=null;void supabase!.removeChannel(channel);void supabase!.removeChannel(roster);};
+  },[session?.id,joined,placement,userId,members,participantColor,onCursorPublisherReady,onCursorEvent,onEphemeralEventsChange,onEphemeralPublisherReady,onJoinedParticipantsChange,onPlayerStatePublisherReady,onBoardClear,playJoinSound]);
 
   useEffect(() => {
     if (!session || !joined || !onAnnotationsChange) return;
@@ -404,7 +393,7 @@ export default function StratMeetV2MeetingPanel(props: Props) {
     };
     const channel = subscribeToStratMeetV2(supabase!, session.id, {
       onOperation: operation => { if (hydrating) buffered.push(operation); else applyOperation(operation); },
-      onStatus: status => {setSyncState(status === "SUBSCRIBED" ? "synced" : "retrying");if(status==="SUBSCRIBED"&&!hydrating){void recoverMissingOperations();if(!consentOpen)replayQueuedOperationsRef.current();}},
+      onStatus: status => {setSyncState(status === "SUBSCRIBED" ? "synced" : "retrying");if(status==="SUBSCRIBED"&&!hydrating){void recoverMissingOperations();replayQueuedOperationsRef.current();}},
     });
     void (async () => {
       const objects = new Map<string, Record<string, unknown>>();
@@ -453,7 +442,7 @@ export default function StratMeetV2MeetingPanel(props: Props) {
           objectId: change.id, payload: change.type === "delete" ? {deleted:true} : {object:change.object!},
         } as const;
         try {
-          const ack = await appendStratMeetV2Operation(supabase!, operation, true);
+          const ack = await appendStratMeetV2Operation(supabase!, operation);
           lastSequenceRef.current = Math.max(lastSequenceRef.current, ack.operation_sequence);
           const liveChannel=ephemeralChannelRef.current;
           if(liveChannel&&ephemeralChannelReadyRef.current){
@@ -483,7 +472,7 @@ export default function StratMeetV2MeetingPanel(props: Props) {
   }, [annotations, boardGestureActive, joined, onAnnotationsChange, session?.id]);
 
   useEffect(() => {
-    if (!session || !joined || consentOpen) return;
+    if (!session || !joined) return;
     const replay = async () => {
       if (replayInProgressRef.current || !navigator.onLine) return;
       replayInProgressRef.current = true;
@@ -494,13 +483,13 @@ export default function StratMeetV2MeetingPanel(props: Props) {
         for (const item of pending) {
           await markStratMeetV2QueuedOperationAttempt(session.id, item.opId);
           try {
-            const ack = await appendStratMeetV2Operation(supabase!, item, true);
+            const ack = await appendStratMeetV2Operation(supabase!, item);
             lastSequenceRef.current = Math.max(lastSequenceRef.current, ack.operation_sequence);
             await removeStratMeetV2QueuedOperation(session.id, item.opId);
           } catch (error) {
             if (isRetryableStratMeetV2Error(error)) { setSyncState("retrying"); return; }
             setSyncState("failed");
-            setNotice("Pending edits are paused because meeting access or live-sync consent needs to be verified. The queue remains safely stored on this device.");
+            setNotice("Pending edits are paused because team membership or session access needs to be verified. The queue remains safely stored on this device.");
             return;
           }
         }
@@ -517,7 +506,7 @@ export default function StratMeetV2MeetingPanel(props: Props) {
     document.addEventListener("visibilitychange", onVisible);
     const timer = window.setTimeout(replay, 250);
     return () => { replayQueuedOperationsRef.current = () => {}; window.removeEventListener("online", replay); document.removeEventListener("visibilitychange", onVisible); window.clearTimeout(timer); };
-  }, [joined, session?.id, consentOpen]);
+  }, [joined, session?.id]);
 
   useEffect(() => {
     if (joined) annotationsRef.current = Array.isArray(annotations) ? annotations : [];
@@ -525,14 +514,14 @@ export default function StratMeetV2MeetingPanel(props: Props) {
 
   useEffect(() => {
     if (!session || !joined) return;
-    const channel = supabase!.channel("strat-meet-end-" + session.id)
-      .on("postgres_changes", { event: "*", schema: "public", table: "strat_meet_end_proposals_v2", filter: "session_id=eq." + session.id }, payload => {
-        const row = payload.new as Proposal;
-        if (!row?.id) return;
-        setProposal(row); setEndOpen(row.status === "pending");
-        if (row.status === "passed" || row.status === "cancelled") {
-          setEndOpen(false);
-          if (row.status === "passed") { setJoined(false); onMeetingStateChange?.(false, null); }
+    const channel = supabase!.channel("strat-meet-session:" + session.id)
+      .on("postgres_changes", { event: "UPDATE", schema: "public", table: "strat_meet_sessions_v2", filter: "id=eq." + session.id }, payload => {
+        const row = payload.new as Session;
+        if (row.status === "ended") {
+          setJoined(false); setSession(null);
+          setActiveMeetings(current => current.filter(item => item.id !== row.id));
+          onMeetingStateChange?.(false, null);
+          setNotice("This shared session has ended.");
         }
       }).subscribe();
     const timer = window.setInterval(() => { void supabase!.rpc("strat_meet_presence_v2", { p_session_id: session.id, p_leave: false }); }, 12000);
@@ -540,20 +529,19 @@ export default function StratMeetV2MeetingPanel(props: Props) {
   }, [joined, onMeetingStateChange, session]);
 
   if (placement === "entry") {
-    return activeMeetings.length ? <div className="strat-v2-entry-list">{activeMeetings.map(meeting => <div className="strat-v2-join-card" key={meeting.id}><div><span>ACTIVE TEAM MEETING</span><strong>{mapName(meeting.map_id)}</strong><small>Started by {memberName(meeting.started_by)}</small></div><button disabled={busy} onClick={() => void join(meeting)}>Join</button></div>)}</div> : null;
+    return activeMeetings.length ? <div className="strat-v2-entry-list" aria-label="Active team sessions">{activeMeetings.map(meeting => <div className="strat-v2-join-card" key={meeting.id}><div className="strat-v2-session-copy"><span className="strat-v2-kicker"><i aria-hidden="true" /> TEAM BOARD LIVE</span><strong>{mapName(meeting.map_id)}</strong><small>Shared tactical workspace · Open to every team member</small></div><button disabled={busy} onClick={() => void join(meeting)}>Join board <svg aria-hidden="true" viewBox="0 0 16 16" focusable="false"><path d="M4 12 12 4M5 4h7v7" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round"/></svg></button></div>)}</div> : null;
   }
 
-  return <div className="strat-v2-panel">
+  return <div className={joined ? "strat-v2-panel is-joined" : "strat-v2-panel"}>
     <div className="strat-v2-toolbar">
-      <span className={joined ? "strat-v2-live" : "strat-v2-solo"}>{joined ? (syncState === "syncing" ? "Syncing" : syncState === "failed" ? "Sync issue" : syncState === "retrying" ? "Reconnecting" : "Synced") : "Solo edit"}</span>
-      {joined ? <div className="strat-v2-actions"><button className="is-quiet" onClick={() => void leave()}>Leave</button><button className="is-end" disabled={busy} onClick={() => void requestEnd()}>End meeting</button></div>
-        : <button disabled={busy || !!session} onClick={() => session ? void join(session) : void start()}>{session ? "Join meeting" : "Start meeting"}</button>}
+      <div className="strat-v2-status-block">
+        <span className={joined ? "strat-v2-live" : "strat-v2-solo"}><i aria-hidden="true" />{joined ? (syncState === "syncing" ? "Syncing changes" : syncState === "failed" ? "Sync paused" : syncState === "retrying" ? "Reconnecting" : "Live with team") : session ? "Team board available" : "Private workspace"}</span>
+        <small>{joined ? "Everyone can edit this board" : session ? "Join instantly · No approvals" : "Start a shared board for your team"}</small>
+      </div>
+      {joined ? <div className="strat-v2-actions"><button className="is-quiet" onClick={() => void leave()}>Leave board</button><button className="is-end" disabled={busy} onClick={() => void requestEnd()}>End session</button></div>
+        : <button className="strat-v2-primary" disabled={busy} onClick={() => session ? void join(session) : void start()}>{busy ? "Connecting…" : session ? "Join live board" : "Start live board"}</button>}
     </div>
     {notice && <p className="strat-v2-notice" role="status">{notice}</p>}
-    {editingConflict && <p className="strat-v2-conflict" role="status">{editingConflict}</p>}
-    
-    {joined && <div className="strat-v2-participants" aria-label="Joined players">{[...joinedParticipants].sort((a,b)=>a.joined_at.localeCompare(b.joined_at)||a.user_id.localeCompare(b.user_id)).map(row=>{const member=members.find(item=>item.user_id===row.user_id),name=member?.display_name??"Team member";return <div className="strat-v2-participant" key={row.user_id}><button type="button" className="strat-v2-avatar" style={{"--participant-color":participantColor(row.user_id)} as import("react").CSSProperties} aria-label={"Show full name: "+name} aria-expanded={expandedParticipant===row.user_id} onClick={()=>setExpandedParticipant(current=>current===row.user_id?null:row.user_id)}>{name.trim().charAt(0).toUpperCase()||"?"}</button>{expandedParticipant===row.user_id&&<span className="strat-v2-participant-name">{name}</span>}</div>})}</div>}
-    {consentOpen && <div className="strat-v2-backdrop"><section ref={dialogRef} tabIndex={-1} className="strat-v2-dialog" role="dialog" aria-modal="true" aria-labelledby="strat-v2-consent-title"><span className="strat-v2-eyebrow">LIVE COLLABORATION</span><h3 id="strat-v2-consent-title">Share edits with your team?</h3><p>Every change, including each route point, will sync to the meeting as you work.</p><div className="strat-v2-dialog-actions"><button className="is-quiet" disabled={busy} onClick={() => void leave()}>Not now</button><button disabled={busy} onClick={() => void confirmSync()}>Continue</button></div></section></div>}
-    {endOpen && proposal && <div className="strat-v2-backdrop"><section ref={dialogRef} tabIndex={-1} className="strat-v2-dialog" role="dialog" aria-modal="true" aria-labelledby="strat-v2-end-title"><span className="strat-v2-eyebrow">TEAM DECISION</span><h3 id="strat-v2-end-title">End this meeting?</h3><p>A majority of joined members must confirm. One cancellation stops the request.</p><div className="strat-v2-votes">{proposal.yes_votes} / {Math.floor(proposal.electorate_size / 2) + 1} confirmations</div><div className="strat-v2-dialog-actions"><button className="is-quiet" disabled={busy} onClick={() => void vote("cancel")}>Cancel request</button><button className="is-end" disabled={busy} onClick={() => void vote("end")}>Confirm end</button></div></section></div>}
+    {joined && <div className="strat-v2-presence-row"><span className="strat-v2-presence-label">IN THIS BOARD</span><div className="strat-v2-participants" aria-label="Joined players">{[...joinedParticipants].sort((a,b)=>a.joined_at.localeCompare(b.joined_at)||a.user_id.localeCompare(b.user_id)).map(row=>{const member=members.find(item=>item.user_id===row.user_id),name=member?.display_name??"Team member";return <div className="strat-v2-participant" key={row.user_id}><button type="button" className="strat-v2-avatar" style={{"--participant-color":participantColor(row.user_id)} as import("react").CSSProperties} aria-label={"Show full name: "+name} aria-expanded={expandedParticipant===row.user_id} onClick={()=>setExpandedParticipant(current=>current===row.user_id?null:row.user_id)}>{name.trim().charAt(0).toUpperCase()||"?"}</button>{expandedParticipant===row.user_id&&<span className="strat-v2-participant-name">{name}</span>}</div>})}</div><span className="strat-v2-presence-count">{joinedParticipants.length} online</span></div>}
   </div>;
 }
