@@ -249,9 +249,16 @@ export default function PeerDailyEvaluationWorkspace({client,teamId,userId,autoO
                   </div>
                 </div>
                 <div className="dew-anchor peer-evolution-anchor">{ratings[item.dimension_key]!==undefined && ratings[item.dimension_key]!=="" ? item.rating_anchors?.[ratings[item.dimension_key]]??"Selected rating" : "Choose a rating to view its Rubric anchor."}</div>
-  <details className="peer-evidence-disclosure" open={!!evidence[item.dimension_key]}>\n                  <summary>Optional match evidence</summary>\n                  <label className="dew-evidence peer-evolution-evidence">OBSERVATION\n                    <textarea value={evidence[item.dimension_key]??""} maxLength={1200} onChange={e=>setEvidence(current=>({...current,[item.dimension_key]:e.target.value}))} placeholder="Add a specific moment from today’s match or practice, if useful."/>\n                  </label>\n                </details>\n              </article>)}
+  <details className="peer-evidence-disclosure" open={!!evidence[item.dimension_key]}>
+                  <summary>Optional match evidence</summary>
+                  <label className="dew-evidence peer-evolution-evidence">OBSERVATION
+                    <textarea value={evidence[item.dimension_key]??""} maxLength={1200} onChange={e=>setEvidence(current=>({...current,[item.dimension_key]:e.target.value}))} placeholder="Add a specific moment from today’s match or practice, if useful."/>
+                  </label>
+                </details>
+              </article>)}
               {isIglTarget&&<section className="dew-dimension peer-evolution-igl-section">
-                <div className="dew-section-head peer-evolution-dimension-heading"><b>ADDITIONAL IGL CRITERIA</b><span>{iglRatedCount}/3 rated</span></div>\n                {iglRatedCount<3&&<p className="dew-privacy peer-evolution-privacy">Rate all three IGL criteria before submitting this evaluation. Drafts can still be saved.</p>}
+                <div className="dew-section-head peer-evolution-dimension-heading"><b>ADDITIONAL IGL CRITERIA</b><span>{iglRatedCount}/3 rated</span></div>
+                {iglRatedCount<3&&<p className="dew-privacy peer-evolution-privacy">Rate all three IGL criteria before submitting this evaluation. Drafts can still be saved.</p>}
                 {iglCriteria.map(item=><article className="dew-dimension peer-evolution-dimension" key={item.criterion_key}>
                   <div className="dew-dimension-top peer-evolution-dimension-top"><div><b>{item.title}</b><p>{item.description}</p></div><div className="mhre-rating-control"><span className="mhre-rating-label">RATING</span>
                     <MagneticHapticRatingSelector label={item.title} value={iglRatings[item.criterion_key]??""} disabled={!!busy} hapticsEnabled={hapticsEnabled} soundEnabled={soundEnabled} onChange={value=>setIglRatings(current=>({...current,[item.criterion_key]:value}))}/>
@@ -259,7 +266,13 @@ export default function PeerDailyEvaluationWorkspace({client,teamId,userId,autoO
                   <div className="dew-anchor peer-evolution-anchor">{iglRatings[item.criterion_key]!==undefined&&iglRatings[item.criterion_key]!==""?item.rating_anchors?.[iglRatings[item.criterion_key]]??"Selected rating":"Choose a rating to view its IGL anchor."}</div>
                 </article>)}
               </section>}
-<details className="peer-feedback-disclosure" open={!!feedback}>\n                <summary>Optional teammate feedback</summary>\n                <label className="dew-notes peer-evolution-feedback">YOUR NOTE\n                  <textarea value={feedback} maxLength={1200} onChange={e=>setFeedback(e.target.value)} placeholder="Share one useful suggestion or positive observation."/>\n                </label>\n              </details>\n              <div className="dew-actions peer-evolution-actions">
+<details className="peer-feedback-disclosure" open={!!feedback}>
+                <summary>Optional teammate feedback</summary>
+                <label className="dew-notes peer-evolution-feedback">YOUR NOTE
+                  <textarea value={feedback} maxLength={1200} onChange={e=>setFeedback(e.target.value)} placeholder="Share one useful suggestion or positive observation."/>
+                </label>
+              </details>
+              <div className="dew-actions peer-evolution-actions">
                 <button type="button" className="secondary" disabled={!!busy} onClick={()=>void save("draft")}>{busy==="draft"?"Saving…":"Save draft"}</button>
                 <button type="button" className="primary" disabled={!!busy||ratedCount!==8||(isIglTarget&&iglRatedCount!==3)} onClick={()=>void save("submitted")}>{busy==="submitted"?"Submitting…":isSubmitted?"Update rating":"Submit rating"}</button>
               </div>
