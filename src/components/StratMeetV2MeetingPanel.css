@@ -118,3 +118,11 @@
     animation:none!important;transition:none!important;
   }
 }
+
+.strat-v2-map-entry{display:flex;align-items:center;justify-content:space-between;gap:16px;min-width:0;margin:0 0 14px;padding:14px 16px;border:1px solid rgba(116,202,225,.18);border-radius:15px;background:linear-gradient(115deg,rgba(12,22,37,.96),rgba(7,13,25,.96));box-shadow:inset 0 1px 0 rgba(255,255,255,.045),0 10px 28px rgba(0,0,0,.16)}
+.strat-v2-map-entry .strat-v2-session-copy strong{color:#f2f6ff;font-size:14px;letter-spacing:-.02em}
+.strat-v2-map-entry .strat-v2-session-copy small{color:#8fa2bb;font-size:10px;line-height:1.45}
+.strat-v2-map-entry button{display:inline-flex;align-items:center;justify-content:center;min-height:42px;min-width:142px;padding:0 16px;border:1px solid rgba(123,213,233,.32);border-radius:10px;color:#07151d;background:linear-gradient(135deg,#b9f1f7,#79d8e9);font-size:10px;font-weight:900;cursor:pointer;white-space:nowrap}
+.strat-v2-map-entry button:disabled{opacity:.55;cursor:not-allowed}
+.strat-v2-map-entry button:focus-visible{outline:2px solid #a8eff8;outline-offset:3px}
+@media(max-width:620px){.strat-v2-map-entry{align-items:stretch;flex-direction:column;gap:12px;padding:12px}.strat-v2-map-entry button{width:100%;min-height:44px}}

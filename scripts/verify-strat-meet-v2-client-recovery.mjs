@@ -204,6 +204,36 @@ test("redundant Share View toolbar control is removed while Follow and live boar
 });
 
  
+test("server serializes starts so one active meeting exists per team across maps", async () => {
+  const migration = await read("../supabase/migrations/20261219100000_strat_meet_v2_one_active_session_per_team.sql");
+  assert.match(migration, /pg_advisory_xact_lock\(hashtextextended\(p_team_id::text, 0\)\)/);
+  assert.match(migration, /where team_id = p_team_id and status = 'active'/);
+  assert.match(migration, /private\.strat_meet_is_team_member\(p_team_id, v_user_id\)/);
+  assert.match(migration, /return v_session/);
+});
+
+test("map overview offers Join for the team's active meeting and Start only when none is active", async () => {
+  const panel = await read("../src/components/StratMeetV2MeetingPanel.tsx");
+  const workspace = await read("../src/components/StratMeet.tsx");
+  assert.match(panel, /placement === "map"/);
+  assert.match(panel, /const activeMeeting = activeMeetings\[0\] \?\? null/);
+  assert.match(panel, /activeMeeting \? onOpenMap\?\.\(activeMeeting\.map_id\) : onStartMap\?\.\(\)/);
+  assert.match(workspace, /\.eq\("team_id", teamId\)\.eq\("status", "active"\)/);
+  assert.doesNotMatch(workspace, /className="strat-map-start-meeting"/);
+  assert.match(workspace, /placement="map"/);
+});
+
+test("entry Join hands off to the workspace before making the single authoritative join request", async () => {
+  const panel = await read("../src/components/StratMeetV2MeetingPanel.tsx");
+  const workspace = await read("../src/components/StratMeet.tsx");
+  const entry = panel.slice(panel.indexOf('if (placement === "entry")'), panel.indexOf('return <div className={joined'));
+  assert.match(entry, /onOpenMap\(meeting\.map_id\)/);
+  assert.doesNotMatch(entry, /onClick=\{\(\) => void join\(meeting\)\}/);
+  assert.match(workspace, /setAutoJoinLiveMeeting\(true\);[\s\S]{0,180}setMap\(target\);[\s\S]{0,100}setScreen\("workstation"\)/);
+  assert.match(panel, /if \(autoJoin && session && !joined\) void join\(session\)/);
+  assert.match(panel, /rpc\("strat_meet_join_v2", \{ p_session_id: target\.id \}\)/);
+});
+
 test("ownerless shared board joins immediately and all team members can end sessions", async () => {
   const panel = await read("../src/components/StratMeetV2MeetingPanel.tsx");
   const realtime = await read("../src/lib/strat-meet-v2/realtime.ts");

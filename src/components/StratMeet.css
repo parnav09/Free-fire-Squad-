@@ -1692,3 +1692,30 @@ button.strat-mode-card:hover { border-color: rgba(112,216,237,.62); transform: t
   .strat-settings-edge-tab{min-height:44px}
   .strat-properties input,.strat-properties select,.strat-properties textarea{min-height:44px}
 }
+
+
+/* Unified map camera actions: consistent SVG geometry and touch targets. */
+.strat-camera-action{display:inline-flex!important;align-items:center!important;justify-content:center!important;gap:7px!important;min-width:42px;min-height:40px;padding:0 11px!important;border:1px solid rgba(128,164,205,.22)!important;border-radius:10px!important;color:#c9d8ee!important;background:linear-gradient(145deg,rgba(21,34,54,.98),rgba(12,21,37,.98))!important;font-size:10px!important;font-weight:780!important;line-height:1!important;white-space:nowrap;cursor:pointer;transition:border-color 150ms ease,background 150ms ease,transform 150ms ease,box-shadow 150ms ease!important}
+.strat-camera-action:hover:not(:disabled){border-color:rgba(112,216,237,.55)!important;color:#effcff!important;background:linear-gradient(145deg,rgba(27,51,73,.98),rgba(15,29,48,.98))!important;transform:translateY(-1px)}
+.strat-camera-action:focus-visible{outline:2px solid rgba(112,216,237,.8);outline-offset:2px}
+.strat-camera-action:disabled{opacity:.38;cursor:not-allowed}
+.strat-camera-action>svg{display:block;flex:0 0 16px;width:16px;height:16px;overflow:visible;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round;pointer-events:none}
+.strat-camera-action>span{display:block;line-height:1;white-space:nowrap}
+.strat-camera-action.strat-follow-toggle{gap:6px;min-height:40px}
+.strat-camera-action.strat-follow-toggle>svg:first-child{width:17px;height:17px;flex-basis:17px}
+.strat-camera-action.strat-follow-toggle .strat-chevron-glyph{width:13px;height:13px;flex:0 0 13px}
+.strat-camera-action.strat-touchpad-toggle{display:inline-flex!important}
+.strat-camera-action.strat-touchpad-toggle.is-active,.strat-camera-action.strat-touchpad-toggle[aria-pressed=true]{border-color:rgba(112,216,237,.62)!important;color:#dffaff!important;background:rgba(49,157,183,.18)!important}
+.strat-history-action{min-width:72px}
+@media(max-width:760px){
+ .strat-canvas-toolbar>div{display:flex;align-items:center;justify-content:flex-start;gap:6px;flex-wrap:wrap;width:100%}
+ .strat-camera-action{min-width:44px;min-height:44px;padding:0 10px!important;gap:6px!important;border-radius:11px!important;font-size:10px!important}
+ .strat-camera-action>svg{width:17px;height:17px;flex-basis:17px}
+ .strat-history-action{min-width:68px}
+ .strat-camera-action.strat-follow-toggle{min-height:44px}
+}
+@media(max-width:380px){
+ .strat-camera-action{gap:5px!important;padding-inline:8px!important;font-size:9px!important}
+ .strat-history-action{min-width:62px}
+}
+@media(prefers-reduced-motion:reduce){.strat-camera-action{transition:none!important}}

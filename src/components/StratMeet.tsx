@@ -574,10 +574,6 @@ export default function StratMeet({ teamId, userId, members, canEdit }: Props) {
       setScreen("overview");
     }
   }, [handleStratMeetBoardAccessState]);
-  const handleV2EntryMeetingStateChange = useCallback((active: boolean, sessionId: string | null) => {
-    handleStratMeetBoardAccessState(active, active, true, sessionId);
-    if (active) setAutoJoinLiveMeeting(true);
-  }, [handleStratMeetBoardAccessState]);
   const dismissFocusCoachMark=useCallback((result:"completed"|"dismissed"|"presented"="dismissed")=>{
     focusCoachGenerationRef.current+=1;
     const key=focusCoachKeyRef.current;
@@ -994,7 +990,7 @@ export default function StratMeet({ teamId, userId, members, canEdit }: Props) {
     setAnnotations(next);
   };
   const undoAnnotations = () => {
-    if(liveMeetingActive){historyActionsRef.current?.undo();return;}
+    if(liveMeetingActive&&historyActionsRef.current?.undo){historyActionsRef.current.undo();return;}
     if(!canEditCanvas){setStatus("Undo is unavailable while this board is read-only.");return;}
     const entry=undoStackRef.current.pop();
     if(!entry)return;
@@ -1008,7 +1004,7 @@ export default function StratMeet({ teamId, userId, members, canEdit }: Props) {
     setStatus(result.conflicts.length?"Undo applied to unchanged objects only. Newer conflicting edits were preserved.":"Undo applied as a collaborative compensating edit.");
   };
   const redoAnnotations = () => {
-    if(liveMeetingActive){historyActionsRef.current?.redo();return;}
+    if(liveMeetingActive&&historyActionsRef.current?.redo){historyActionsRef.current.redo();return;}
     if(!canEditCanvas){setStatus("Redo is unavailable while this board is read-only.");return;}
     const entry=redoStackRef.current.pop();
     if(!entry)return;
@@ -1385,20 +1381,41 @@ export default function StratMeet({ teamId, userId, members, canEdit }: Props) {
   }, [annotations, hydratedMapKey, map?.id, teamId, userId]);
 
   const startMapMeeting = useCallback(async (target: StratMeetMap) => {
-    const existing = await supabase!.from("strat_meet_sessions_v2").select("id").eq("team_id", teamId).eq("map_id", target.id).eq("status", "active").maybeSingle();
+    const existing = await supabase!.from("strat_meet_sessions_v2").select("id,map_id").eq("team_id", teamId).eq("status", "active").order("created_at", { ascending: false }).limit(1).maybeSingle();
     if (existing.error) { setStatus("Meeting status is temporarily unavailable."); return; }
-    if (existing.data) { setStatus("A meeting is already active on this map."); return; }
-    try {
-      await startStratMeetV2(supabase!, teamId, target.id);
-      setMap(target);
+    const activeMap = existing.data ? STRAT_MEET_MAPS.find(item => item.id === existing.data.map_id) : null;
+    if (existing.data && !activeMap) {
+      setStatus("The active meeting uses a map that is no longer available. Ask the team to end that session before starting another.");
+      return;
+    }
+    const enterWorkspace = (destination: StratMeetMap) => {
+      setMap(destination);
       setMapImageReady(false);
       setTool("select");
       setSelectedId(null);setSelectedIds([]);
       setAutoJoinLiveMeeting(true);
       setScreen("workstation");
+    };
+    try {
+      if (!existing.data) {
+        const started = await startStratMeetV2(supabase!, teamId, target.id) as { map_id?: string };
+        const startedMap = STRAT_MEET_MAPS.find(item => item.id === started.map_id);
+        if (startedMap) {
+          enterWorkspace(startedMap);
+          return;
+        }
+      }
+      enterWorkspace(activeMap ?? target);
     } catch (error) {
       const message = error instanceof Error ? error.message : "";
-      setStatus(message.includes("duplicate") || message.includes("unique") ? "A meeting is already active on this map." : "Could not start the meeting.");
+      if (message.includes("duplicate") || message.includes("unique")) {
+        const latest = await supabase!.from("strat_meet_sessions_v2").select("id,map_id").eq("team_id", teamId).eq("status", "active").order("created_at", { ascending: false }).limit(1).maybeSingle();
+        const latestMap = latest.data ? STRAT_MEET_MAPS.find(item => item.id === latest.data.map_id) : null;
+        if (latestMap) enterWorkspace(latestMap);
+        else setStatus("A team meeting is already active. Refresh and join the active board.");
+      } else {
+        setStatus("Could not start the meeting.");
+      }
     }
   }, [teamId]);
 
@@ -2543,9 +2560,14 @@ export default function StratMeet({ teamId, userId, members, canEdit }: Props) {
           onCursorEvent={receiveSharedCursor}
           onOpenMap={(mapId) => {
             const target = STRAT_MEET_MAPS.find(item => item.id === mapId);
-            if (target) { setMap(target); setScreen("workstation"); }
+            if (target) {
+              setAutoJoinLiveMeeting(true);
+              setMap(target);
+              setScreen("workstation");
+            } else {
+              setStatus("This meeting uses an unavailable map. Refresh the map library and try again.");
+            }
           }}
-          onMeetingStateChange={handleV2EntryMeetingStateChange}
         />
         {status && <p className="strat-map-gallery-notice" role="status">{status}</p>}
         <div className="strat-map-gallery" onWheel={(event) => { if (window.matchMedia("(min-width: 1101px)").matches && Math.abs(event.deltaY) > Math.abs(event.deltaX)) { event.preventDefault(); event.currentTarget.scrollBy({ left: event.deltaY, behavior: "smooth" }); } }}>
@@ -2554,9 +2576,6 @@ export default function StratMeet({ teamId, userId, members, canEdit }: Props) {
               <button className="strat-map-card" type="button" aria-label={"Open " + item.name + " map"} onClick={() => openMap(item)}>
                 <span className="strat-map-image-wrap"><StratMeetMapAssetCard map={item} /></span>
                 <span className="strat-map-card-name">{item.name}</span>
-              </button>
-              <button className="strat-map-start-meeting" type="button" aria-label={"Start meeting on " + item.name} onClick={() => void startMapMeeting(item)}>
-                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5.5 18.5 12 8 18.5Z"/></svg>
               </button>
             </div>
           ))}
@@ -2572,10 +2591,26 @@ export default function StratMeet({ teamId, userId, members, canEdit }: Props) {
           <button className="strat-back-link" type="button" onClick={() => setScreen("gallery")}><span className="strat-icon-back"><StratBackGlyph /></span>All maps</button>
           <div className="strat-map-overview-heading"><span className="strat-kicker">STRAT MEET · FULL MAP</span><h2>{map.name}</h2><p>Personal map board · changes stay on this device</p></div>
           <div className="strat-map-overview-actions">
-            <button type="button" className="strat-overview-start-meeting" onClick={() => void startMapMeeting(map)} aria-label="Start meeting on this map"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>Start meeting</button>
             <span className="strat-map-overview-index">{String(STRAT_MEET_MAPS.findIndex(item => item.id === map.id) + 1).padStart(2,"0")} <i>/ 07</i></span>
           </div>
         </header>
+        <StratMeetV2MeetingPanel
+          teamId={teamId}
+          mapId={map.id}
+          userId={userId}
+          members={members}
+          placement="map"
+          onStartMap={() => void startMapMeeting(map)}
+          onOpenMap={(mapId) => {
+            const target = STRAT_MEET_MAPS.find(item => item.id === mapId);
+            if (target) {
+              setAutoJoinLiveMeeting(true);
+              setMap(target);
+              setMapImageReady(false);
+              setScreen("workstation");
+            }
+          }}
+        />
         <StratMeetPersonalEditor map={map} />
       </section>
     );
@@ -2645,7 +2680,7 @@ export default function StratMeet({ teamId, userId, members, canEdit }: Props) {
         <div className="strat-canvas-column">
           <div className="strat-canvas-toolbar">
             <span>{liveMeetingActive && !canEditLiveBoard ? "Connecting to the shared board…" : tool === "pan" ? "Drag to move the map" : tool === "select" ? "Select a marker to move or edit" : "Tap the map to place your item"}</span>
-            <div><button type="button" aria-label="Zoom out" disabled={zoom <= 1} onClick={() => zoomAt(clamp(Number((zoom - 0.05).toFixed(2)), 1, maxZoom))}><StratZoomGlyph mode="out" /></button><strong>{Math.round(zoom * 100)}%</strong><button type="button" aria-label="Zoom in" disabled={zoom >= maxZoom - 0.01} onClick={() => zoomAt(clamp(Number((zoom + 0.05).toFixed(2)), 1, maxZoom))}><StratZoomGlyph mode="in" /></button><button type="button" onClick={() => { pauseSharedFollow();followMapCenterRef.current={x:.5,y:.5};const fitOffset=getCenteredMapOffset(1);cameraStateRef.current={zoom:1,offset:fitOffset};setZoom(1);setOffset(fitOffset);pinchRef.current=null; }}>Fit</button>{liveMeetingActive&&<button type="button" className="strat-touchpad-toggle" aria-pressed={mobileTouchpadOpen} onClick={()=>{if(mobileTouchpadOpen){setMobileTouchpadOpen(false);setMobileSettingsOpen(true);}else{const bounds=stageRef.current?.getBoundingClientRect();if(bounds){const point={x:.5,y:.5};mobileTouchpadCursorRef.current=point;cursorPublisherRef.current?.(point);}setMobileSettingsOpen(false);setMobileTouchpadOpen(true);}}}>Touchpad</button>}{liveMeetingActive&&<button type="button" className={"strat-follow-toggle"+(followedPlayerId?" is-following":"")} aria-expanded={followPanelOpen} aria-controls="strat-player-follow-panel" onClick={()=>setFollowPanelOpen(value=>!value)}><span>Follow</span>{followedPlayerId&&<small>{joinedMeetingMembers.find(member=>member.user_id===followedPlayerId)?.display_name??"Player"}</small>}<StratChevronGlyph direction={followPanelOpen?"up":"down"} /></button>}</div>
+            <div><button type="button" aria-label="Zoom out" disabled={zoom <= 1} onClick={() => zoomAt(clamp(Number((zoom - 0.05).toFixed(2)), 1, maxZoom))}><StratZoomGlyph mode="out" /></button><strong>{Math.round(zoom * 100)}%</strong><button type="button" aria-label="Zoom in" disabled={zoom >= maxZoom - 0.01} onClick={() => zoomAt(clamp(Number((zoom + 0.05).toFixed(2)), 1, maxZoom))}><StratZoomGlyph mode="in" /></button><button type="button" className="strat-camera-action" aria-label="Fit map to view" title="Fit map to view" onClick={() => { pauseSharedFollow();followMapCenterRef.current={x:.5,y:.5};const fitOffset=getCenteredMapOffset(1);cameraStateRef.current={zoom:1,offset:fitOffset};setZoom(1);setOffset(fitOffset);pinchRef.current=null; }}><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5M8 8l-4-4m12 4 4-4m-4 12 4 4m-12-4-4 4"/></svg><span>Fit</span></button>{liveMeetingActive&&<button type="button" className={"strat-camera-action strat-touchpad-toggle"+(mobileTouchpadOpen?" is-active":"")} aria-label={mobileTouchpadOpen?"Close touchpad":"Open touchpad"} title="Touchpad" aria-pressed={mobileTouchpadOpen} onClick={()=>{if(mobileTouchpadOpen){setMobileTouchpadOpen(false);setMobileSettingsOpen(true);}else{const bounds=stageRef.current?.getBoundingClientRect();if(bounds){const point={x:.5,y:.5};mobileTouchpadCursorRef.current=point;cursorPublisherRef.current?.(point);}setMobileSettingsOpen(false);setMobileTouchpadOpen(true);}}}><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3.5" y="4.5" width="17" height="15" rx="3"/><path d="M7 15.5h10M9 8.5h6M12 8.5v7"/></svg><span>Touchpad</span></button>}{liveMeetingActive&&<button type="button" className={"strat-camera-action strat-follow-toggle"+(followedPlayerId?" is-following":"")} aria-expanded={followPanelOpen} aria-controls="strat-player-follow-panel" aria-label="Follow a teammate" title="Follow a teammate" onClick={()=>setFollowPanelOpen(value=>!value)}><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10" cy="8" r="3"/><path d="M4.5 19c.5-3.2 2.3-4.8 5.5-4.8 1.5 0 2.7.4 3.6 1.2M17 11v8m-3-3 3 3 3-3"/></svg><span>Follow</span>{followedPlayerId&&<small>{joinedMeetingMembers.find(member=>member.user_id===followedPlayerId)?.display_name??"Player"}</small>}<StratChevronGlyph direction={followPanelOpen?"up":"down"} /></button>}<button type="button" className="strat-camera-action strat-history-action" aria-label="Undo last change" title="Undo" onClick={undoAnnotations}><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 7 4 12l5 5M4.5 12H14a5.5 5.5 0 0 1 0 11"/></svg><span>Undo</span></button>}<button type="button" className="strat-camera-action strat-history-action" aria-label="Redo last change" title="Redo" onClick={redoAnnotations}><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m15 7 5 5-5 5m4.5-5H10a5.5 5.5 0 0 0 0 11"/></svg><span>Redo</span></button></div>
           </div>
           {liveMeetingActive&&followPanelOpen&&<div id="strat-player-follow-panel" className="strat-player-follow-panel">
             <div className="strat-player-follow-list">
