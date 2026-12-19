@@ -158,6 +158,10 @@ export default function StratMeetV2MeetingPanel(props: Props) {
     try {
       const joinedResult = await supabase!.rpc("strat_meet_join_v2", { p_session_id: target.id });
       if (joinedResult.error) throw joinedResult.error;
+      if (joinedResult.data && typeof joinedResult.data === "object" && (joinedResult.data as { joined?: unknown }).joined === false) {
+        await refresh();
+        throw new Error("This meeting has expired. Start a fresh meeting to continue.");
+      }
       setSession(target); setJoined(true);
       // Never let an autoplay-restricted AudioContext delay the actual join.
       void audioUnlock.then(ready => {
@@ -328,10 +332,14 @@ export default function StratMeetV2MeetingPanel(props: Props) {
     if (!session || !joined || !onAnnotationsChange) return;
     let disposed = false;
     let hydrating = true;
+    lastSequenceRef.current = 0;
+    clientSequenceRef.current = 0;
+    recoveryInProgressRef.current = null;
+    replayInProgressRef.current = false;
     const buffered: import("../lib/strat-meet-v2/realtime").StratMeetV2Operation[] = [];
     const applyOperation = (operation: import("../lib/strat-meet-v2/realtime").StratMeetV2Operation, objects?: Map<string, Record<string, unknown>>) => {
       if (operation.operation_sequence <= lastSequenceRef.current) return;
-      if (operation.operation_sequence > lastSequenceRef.current + 1 && lastSequenceRef.current > 0) {
+      if (operation.operation_sequence > lastSequenceRef.current + 1) {
         buffered.push(operation);
         void recoverMissingOperations();
         return;
@@ -384,20 +392,63 @@ export default function StratMeetV2MeetingPanel(props: Props) {
     };
     const recoverMissingOperations = () => {
       if (recoveryInProgressRef.current) return recoveryInProgressRef.current;
-      recoveryInProgressRef.current = fetchAfter(lastSequenceRef.current).then(() => {
-        buffered.sort((a,b)=>a.operation_sequence-b.operation_sequence);
-        const pending = buffered.splice(0);
-        for (const item of pending) applyOperation(item);
-      }).catch(() => setSyncState("retrying")).finally(() => { recoveryInProgressRef.current = null; });
+      recoveryInProgressRef.current = (async () => {
+        let passes = 0;
+        while (!disposed && passes < 5) {
+          passes += 1;
+          await fetchAfter(lastSequenceRef.current);
+          buffered.sort((a,b)=>a.operation_sequence-b.operation_sequence);
+          const pending = buffered.splice(0);
+          for (const item of pending) {
+            if (item.operation_sequence <= lastSequenceRef.current) continue;
+            if (item.operation_sequence > lastSequenceRef.current + 1) {
+              buffered.push(item);
+              continue;
+            }
+            applyOperation(item);
+          }
+          if (!buffered.length) break;
+        }
+        if (buffered.length) setSyncState("retrying");
+      })().catch(() => setSyncState("retrying")).finally(() => { recoveryInProgressRef.current = null; });
       return recoveryInProgressRef.current;
     };
+    let resolveSubscriptionReady!: () => void;
+    let rejectSubscriptionReady!: (error: Error) => void;
+    let subscriptionReadySettled = false;
+    const subscriptionReady = new Promise<void>((resolve, reject) => {
+      resolveSubscriptionReady = () => { if (!subscriptionReadySettled) { subscriptionReadySettled = true; resolve(); } };
+      rejectSubscriptionReady = error => { if (!subscriptionReadySettled) { subscriptionReadySettled = true; reject(error); } };
+    });
     const channel = subscribeToStratMeetV2(supabase!, session.id, {
       onOperation: operation => { if (hydrating) buffered.push(operation); else applyOperation(operation); },
-      onStatus: status => {setSyncState(status === "SUBSCRIBED" ? "synced" : "retrying");if(status==="SUBSCRIBED"&&!hydrating){void recoverMissingOperations();replayQueuedOperationsRef.current();}},
+      onStatus: status => {
+        if (status === "SUBSCRIBED") {
+          resolveSubscriptionReady();
+          setSyncState(hydrating ? "syncing" : "synced");
+          if (!hydrating) { void recoverMissingOperations(); replayQueuedOperationsRef.current(); }
+        } else {
+          setSyncState("retrying");
+          if (status === "CHANNEL_ERROR" || status === "TIMED_OUT" || status === "CLOSED") {
+            rejectSubscriptionReady(new Error("realtime_subscription_not_ready"));
+          }
+        }
+      },
     });
     void (async () => {
       const objects = new Map<string, Record<string, unknown>>();
+      let readinessTimer: number | undefined;
       try {
+        await Promise.race([
+          subscriptionReady,
+          new Promise<void>((_, reject) => {
+            readinessTimer = window.setTimeout(() => reject(new Error("realtime_subscription_timeout")), 12000);
+          }),
+        ]);
+        if (readinessTimer !== undefined) window.clearTimeout(readinessTimer);
+        if (disposed) return;
+        // Subscribe first, then take the durable snapshot. Events committed during
+        // hydration are buffered and reconciled against this snapshot's sequence.
         await fetchAfter(0, objects);
         if (disposed) return;
         const snapshot = Array.from(objects.values());
@@ -408,12 +459,39 @@ export default function StratMeetV2MeetingPanel(props: Props) {
         buffered.sort((a,b)=>a.operation_sequence-b.operation_sequence);
         for (const operation of buffered.splice(0)) applyOperation(operation);
         if (buffered.length) await recoverMissingOperations();
+        if (!disposed) setSyncState(buffered.length ? "retrying" : "synced");
       } catch {
-        setSyncState("retrying");
-        setNotice("Meeting history is still loading. Reconnecting will resume recovery.");
+        if (readinessTimer !== undefined) window.clearTimeout(readinessTimer);
+        if (!disposed) {
+          // Do not leave the board stuck in hydration mode after a transient fetch
+          // error. The session journal is authoritative; recover it from sequence 0.
+          hydrating = false;
+          lastSequenceRef.current = 0;
+          annotationsRef.current = [];
+          remoteUpdateRef.current = true;
+          onAnnotationsChange([]);
+          setSyncState("retrying");
+          setNotice("Live connection is reconnecting. Board history will sync when the connection is ready.");
+          void recoverMissingOperations();
+        }
       }
     })();
-    return () => { disposed = true; onOperationBroadcastRef.current=()=>{}; void supabase!.removeChannel(channel); };
+    const retryRecovery = () => {
+      if (document.visibilityState === "visible" && navigator.onLine && !hydrating) {
+        void recoverMissingOperations();
+        replayQueuedOperationsRef.current();
+      }
+    };
+    window.addEventListener("online", retryRecovery);
+    document.addEventListener("visibilitychange", retryRecovery);
+    return () => {
+      disposed = true;
+      window.removeEventListener("online", retryRecovery);
+      document.removeEventListener("visibilitychange", retryRecovery);
+      onOperationBroadcastRef.current=()=>{};
+      recoveryInProgressRef.current = null;
+      void supabase!.removeChannel(channel);
+    };
   }, [joined, onAnnotationsChange, session?.id, userId]);
 
   useEffect(() => {

@@ -1,0 +1,37 @@
+name: Strat Meet V2 Session Lifecycle
+
+on:
+  pull_request:
+    branches:
+      - main
+    paths:
+      - "src/components/StratMeet.tsx"
+      - "src/components/StratMeet.css"
+      - "src/components/StratMeetV2MeetingPanel.tsx"
+      - "src/lib/strat-meet-v2/**"
+      - "supabase/migrations/**"
+      - "scripts/verify-strat-meet-v2-client-recovery.mjs"
+      - ".github/workflows/strat-meet-v2-session-lifecycle.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    name: Typecheck and Strat Meet recovery regression tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v5
+      - name: Set up Node.js
+        uses: actions/setup-node@v5
+        with:
+          node-version: 22
+      - name: Install dependencies
+        run: npm install --no-package-lock
+      - name: TypeScript typecheck
+        run: npm run typecheck
+      - name: Strat Meet V2 regression tests
+        run: npm run test:strat-meet-v2-client-recovery
