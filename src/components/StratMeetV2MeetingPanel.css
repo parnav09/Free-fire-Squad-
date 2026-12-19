@@ -69,3 +69,52 @@
     min-height:44px!important;
   }
 }
+
+
+/* Join feedback polish: quiet motion, quick confirmation, no layout jumps. */
+.strat-v2-panel{
+  transition:box-shadow 240ms cubic-bezier(.2,.7,.2,1),border-color 220ms cubic-bezier(.2,.7,.2,1);
+}
+.strat-v2-panel.is-joined{
+  animation:strat-v2-join-confirm 520ms cubic-bezier(.16,1,.3,1) both;
+}
+.strat-v2-status-block>span{
+  transition:color 180ms ease,opacity 180ms ease;
+}
+.strat-v2-live i{
+  animation:strat-v2-live-pulse 2.4s ease-in-out infinite;
+}
+.strat-v2-entry-list .strat-v2-join-card{
+  animation:strat-v2-card-enter 300ms cubic-bezier(.16,1,.3,1) both;
+}
+.strat-v2-entry-list .strat-v2-join-card:nth-child(2){animation-delay:35ms}
+.strat-v2-entry-list .strat-v2-join-card:nth-child(3){animation-delay:70ms}
+.strat-v2-entry-list .strat-v2-join-card:nth-child(4){animation-delay:105ms}
+.strat-v2-participant-name{
+  animation:strat-v2-name-enter 140ms cubic-bezier(.16,1,.3,1) both;
+}
+.strat-v2-panel button,.strat-v2-join-card button{
+  transition:transform 180ms cubic-bezier(.2,.7,.2,1),filter 180ms ease,box-shadow 180ms ease,border-color 180ms ease,background 180ms ease;
+}
+@keyframes strat-v2-join-confirm{
+  0%{box-shadow:0 0 0 0 rgba(112,216,237,0),inset 0 1px 0 rgba(255,255,255,.045)}
+  35%{box-shadow:0 0 0 1px rgba(112,216,237,.22),0 0 24px rgba(72,188,213,.09),inset 0 1px 0 rgba(255,255,255,.06)}
+  100%{box-shadow:inset 0 1px 0 rgba(255,255,255,.045)}
+}
+@keyframes strat-v2-live-pulse{
+  0%,100%{box-shadow:0 0 0 4px rgba(112,227,176,.1),0 0 13px rgba(112,227,176,.45)}
+  50%{box-shadow:0 0 0 5px rgba(112,227,176,.13),0 0 16px rgba(112,227,176,.55)}
+}
+@keyframes strat-v2-card-enter{
+  from{opacity:0;transform:translateY(7px) scale(.992)}
+  to{opacity:1;transform:translateY(0) scale(1)}
+}
+@keyframes strat-v2-name-enter{
+  from{opacity:0;transform:translate(-50%,3px) scale(.98)}
+  to{opacity:1;transform:translate(-50%,0) scale(1)}
+}
+@media(prefers-reduced-motion:reduce){
+  .strat-v2-panel,.strat-v2-panel.is-joined,.strat-v2-live i,.strat-v2-entry-list .strat-v2-join-card,.strat-v2-participant-name{
+    animation:none!important;transition:none!important;
+  }
+}
