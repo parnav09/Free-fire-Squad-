@@ -77,8 +77,8 @@ export default function PeerDailyEvaluationWorkspace({client,teamId,userId,autoO
   const [loading,setLoading] = useState(true);
   const [error,setError] = useState("");
   const [notice,setNotice] = useState("");
-  const [hapticsEnabled,setHapticsEnabled] = useState(true);
-  const [soundEnabled,setSoundEnabled] = useState(true);
+  const hapticsEnabled = true;
+  const soundEnabled = true;
 
   const load = useCallback(async () => {
     if (!client || !teamId) { setAssignments([]); setLoading(false); return; }
