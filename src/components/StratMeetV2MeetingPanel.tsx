@@ -158,6 +158,10 @@ export default function StratMeetV2MeetingPanel(props: Props) {
     try {
       const joinedResult = await supabase!.rpc("strat_meet_join_v2", { p_session_id: target.id });
       if (joinedResult.error) throw joinedResult.error;
+      if (joinedResult.data && typeof joinedResult.data === "object" && (joinedResult.data as { joined?: unknown }).joined === false) {
+        await refresh();
+        throw new Error("This meeting has expired. Start a fresh meeting to continue.");
+      }
       setSession(target); setJoined(true);
       // Never let an autoplay-restricted AudioContext delay the actual join.
       void audioUnlock.then(ready => {
