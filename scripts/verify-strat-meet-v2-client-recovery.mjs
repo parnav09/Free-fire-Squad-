@@ -204,6 +204,14 @@ test("redundant Share View toolbar control is removed while Follow and live boar
 });
 
  
+test("server serializes starts so one active meeting exists per team across maps", async () => {
+  const migration = await read("../supabase/migrations/20261219100000_strat_meet_v2_one_active_session_per_team.sql");
+  assert.match(migration, /pg_advisory_xact_lock\(hashtextextended\(p_team_id::text, 0\)\)/);
+  assert.match(migration, /where team_id = p_team_id and status = 'active'/);
+  assert.match(migration, /private\.strat_meet_is_team_member\(p_team_id, v_user_id\)/);
+  assert.match(migration, /return v_session/);
+});
+
 test("map overview offers Join for the team's active meeting and Start only when none is active", async () => {
   const panel = await read("../src/components/StratMeetV2MeetingPanel.tsx");
   const workspace = await read("../src/components/StratMeet.tsx");
