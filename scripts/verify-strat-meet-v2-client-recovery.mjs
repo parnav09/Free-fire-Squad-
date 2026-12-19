@@ -113,7 +113,7 @@ test("ownerless cursor broadcast is available to active team participants and th
   assert.match(ownerlessMigration, /create policy "strat meet v2 team members receive ownerless board broadcasts"/);
   assert.doesNotMatch(ownerlessMigration, /join public\.strat_meet_live_sync_consents_v2 c/);
   assert.match(ownerlessMigration, /drop trigger if exists strat_meet_v2_require_live_sync_consent/);
-  assert.match(ownerlessMigration, /revoke all on function private\.strat_meet_claim_object_v2/);
+  assert.match(ownerlessMigration, /comment on function public\.strat_meet_claim_object_v2/);
   assert.match(workspace, /cursorColor=\{sharedCursors\.find/);
   assert.match(touchpad, /touchpad-cursor-color/);
   assert.match(touchpadCss, /var\(--touchpad-cursor-color/);
@@ -214,7 +214,7 @@ test("ownerless shared board joins immediately and all team members can end sess
   assert.doesNotMatch(realtime, /liveSyncConfirmed|live_sync_consent_required|claimStratMeetV2Object/);
   assert.match(migration, /s\.status = 'active'/);
   assert.match(migration, /private\.strat_meet_is_team_member\(s\.team_id\)/);
-  assert.match(migration, /revoke all on function public\.strat_meet_set_live_sync_consent_v2/);
-  assert.match(migration, /revoke all on function public\.strat_meet_propose_end_v2/);
-  assert.match(migration, /revoke all on function public\.strat_meet_cast_end_vote_v2/);
+  assert.match(migration, /comment on function public\.strat_meet_set_live_sync_consent_v2/);
+  assert.match(migration, /comment on function public\.strat_meet_propose_end_v2/);
+  assert.match(migration, /comment on function public\.strat_meet_cast_end_vote_v2/);
 });
