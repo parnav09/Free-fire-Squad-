@@ -543,10 +543,10 @@ export default function StratMeet({ teamId, userId, members, canEdit }: Props) {
     setLiveSessionId(sessionId);
     // Clear the personal draft once, before the live controller starts its async
     // snapshot/journal hydration. Never clear again when editor readiness changes.
-    if(active&&mapMatches&&sessionId&&liveBoardResetSessionRef.current!==sessionId){
+    if(mapMatches&&sessionId&&liveBoardResetSessionRef.current!==sessionId){
       liveBoardResetSessionRef.current=sessionId;
       setAnnotations([]);setSelectedId(null);setSelectedIds([]);
-    }else if(!active){liveBoardResetSessionRef.current=null;}
+    }else if(!sessionId){liveBoardResetSessionRef.current=null;}
     // The child invokes this when its session, map, or authorization changes.
     // Retire a pending touch so it cannot publish into a replacement meeting.
     if(focusPressTimerRef.current!==undefined)window.clearTimeout(focusPressTimerRef.current);
