@@ -151,9 +151,9 @@ export default function StratMeetV2MeetingPanel(props: Props) {
 
   const mapName = (id: string) => STRAT_MEET_MAPS.find(item => item.id === id)?.name ?? id;
 
-  const join = async (target: Session) => {
+  const join = async (target: Session, preparedAudioUnlock?: Promise<boolean>) => {
     // Start AudioContext.resume synchronously from the tap gesture before network work.
-    const audioUnlock = unlockJoinAudio();
+    const audioUnlock = preparedAudioUnlock ?? unlockJoinAudio();
     setBusy(true); setNotice("");
     try {
       const joinedResult = await supabase!.rpc("strat_meet_join_v2", { p_session_id: target.id });
@@ -168,10 +168,12 @@ export default function StratMeetV2MeetingPanel(props: Props) {
   };
 
   const start = async () => {
+    // Preserve the original button gesture while the new session is created.
+    const audioUnlock = unlockJoinAudio();
     setBusy(true); setNotice("");
     try {
       const target = await startStratMeetV2(supabase!, teamId, mapId) as Session;
-      await join(target);
+      await join(target, audioUnlock);
     } catch (error) {
       const message = error instanceof Error ? error.message : "";
       setNotice(message.includes("duplicate") || message.includes("unique") ? "A meeting is already active on this map." : readableStratMeetError(error, "Could not start the meeting."));
