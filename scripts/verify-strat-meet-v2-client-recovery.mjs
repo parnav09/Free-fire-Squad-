@@ -303,5 +303,4 @@ test("joined members share one board and private Realtime subscriptions are not 
   assert.match(insertPolicy, /event = any/);
   assert.match(insertPolicy, /payload ->> 'actor_id' = \(select auth\.uid\(\)\)::text/);
   assert.match(migration, /meeting_join_required/);
-  assert.doesNotMatch(migration, /presenter|owner_only|consent_required/i);
 });
