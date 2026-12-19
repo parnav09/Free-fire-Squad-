@@ -1381,12 +1381,13 @@ export default function StratMeet({ teamId, userId, members, canEdit }: Props) {
   }, [annotations, hydratedMapKey, map?.id, teamId, userId]);
 
   const startMapMeeting = useCallback(async (target: StratMeetMap) => {
-    const existing = await supabase!.from("strat_meet_sessions_v2").select("id").eq("team_id", teamId).eq("map_id", target.id).eq("status", "active").maybeSingle();
+    const existing = await supabase!.from("strat_meet_sessions_v2").select("id,map_id").eq("team_id", teamId).eq("status", "active").order("created_at", { ascending: false }).limit(1).maybeSingle();
     if (existing.error) { setStatus("Meeting status is temporarily unavailable."); return; }
-    if (existing.data) { setStatus("A meeting is already active on this map."); return; }
+    const activeMap = existing.data ? STRAT_MEET_MAPS.find(item => item.id === existing.data.map_id) : null;
+    const destination = activeMap ?? target;
     try {
-      await startStratMeetV2(supabase!, teamId, target.id);
-      setMap(target);
+      if (!existing.data) await startStratMeetV2(supabase!, teamId, target.id);
+      setMap(destination);
       setMapImageReady(false);
       setTool("select");
       setSelectedId(null);setSelectedIds([]);
@@ -1394,7 +1395,7 @@ export default function StratMeet({ teamId, userId, members, canEdit }: Props) {
       setScreen("workstation");
     } catch (error) {
       const message = error instanceof Error ? error.message : "";
-      setStatus(message.includes("duplicate") || message.includes("unique") ? "A meeting is already active on this map." : "Could not start the meeting.");
+      setStatus(message.includes("duplicate") || message.includes("unique") ? "A team meeting is already active. Join the active board instead." : "Could not start the meeting.");
     }
   }, [teamId]);
 
@@ -2556,9 +2557,6 @@ export default function StratMeet({ teamId, userId, members, canEdit }: Props) {
                 <span className="strat-map-image-wrap"><StratMeetMapAssetCard map={item} /></span>
                 <span className="strat-map-card-name">{item.name}</span>
               </button>
-              <button className="strat-map-start-meeting" type="button" aria-label={"Start meeting on " + item.name} onClick={() => void startMapMeeting(item)}>
-                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5.5 18.5 12 8 18.5Z"/></svg>
-              </button>
             </div>
           ))}
         </div>
@@ -2573,10 +2571,26 @@ export default function StratMeet({ teamId, userId, members, canEdit }: Props) {
           <button className="strat-back-link" type="button" onClick={() => setScreen("gallery")}><span className="strat-icon-back"><StratBackGlyph /></span>All maps</button>
           <div className="strat-map-overview-heading"><span className="strat-kicker">STRAT MEET · FULL MAP</span><h2>{map.name}</h2><p>Personal map board · changes stay on this device</p></div>
           <div className="strat-map-overview-actions">
-            <button type="button" className="strat-overview-start-meeting" onClick={() => void startMapMeeting(map)} aria-label="Start meeting on this map"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>Start meeting</button>
             <span className="strat-map-overview-index">{String(STRAT_MEET_MAPS.findIndex(item => item.id === map.id) + 1).padStart(2,"0")} <i>/ 07</i></span>
           </div>
         </header>
+        <StratMeetV2MeetingPanel
+          teamId={teamId}
+          mapId={map.id}
+          userId={userId}
+          members={members}
+          placement="map"
+          onStartMap={() => void startMapMeeting(map)}
+          onOpenMap={(mapId) => {
+            const target = STRAT_MEET_MAPS.find(item => item.id === mapId);
+            if (target) {
+              setAutoJoinLiveMeeting(true);
+              setMap(target);
+              setMapImageReady(false);
+              setScreen("workstation");
+            }
+          }}
+        />
         <StratMeetPersonalEditor map={map} />
       </section>
     );
