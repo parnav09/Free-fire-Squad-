@@ -119,6 +119,18 @@ test("ownerless cursor broadcast is available to active team participants and th
   assert.match(touchpadCss, /var\(--touchpad-cursor-color/);
 });
 
+test("Strat Meet opens directly on a clean map-first library with optional live sessions", async () => {
+  const workspace = await read("../src/components/StratMeet.tsx");
+  const css = await read("../src/components/StratMeet.css");
+  assert.match(workspace, /useState<"gallery" \| "overview" \| "workstation">\("gallery"\)/);
+  assert.doesNotMatch(workspace, /screen === "entry"|strat-mode-grid|PERSONAL MAP EDITOR/);
+  assert.match(workspace, /placement="entry"/);
+  assert.match(workspace, /Start meeting on /);
+  assert.match(workspace, /strat-library-copy/);
+  assert.match(css, /\.strat-library-heading/);
+  assert.match(css, /@media\(max-width:640px\)/);
+});
+
 test("touchpad entrance and dismissal are animated while reduced-motion preferences are respected", async () => {
   const touchpad = await read("../src/components/StratMeetMobileTouchpad.tsx");
   const css = await read("../src/components/StratMeetMobileTouchpad.css");
@@ -217,4 +229,9 @@ test("ownerless shared board joins immediately and all team members can end sess
   assert.match(migration, /comment on function public\.strat_meet_set_live_sync_consent_v2/);
   assert.match(migration, /comment on function public\.strat_meet_propose_end_v2/);
   assert.match(migration, /comment on function public\.strat_meet_cast_end_vote_v2/);
+  assert.match(migration, /grant execute on function public\.strat_meet_end_v2\(uuid\) to authenticated/);
+  assert.match(migration, /grant execute on function private\.strat_meet_end_v2\(uuid\) to authenticated/);
+  assert.match(migration, /create table if not exists public\.strat_meet_drafts/);
+  assert.match(migration, /drop policy if exists "strat meet v2 participants receive live previews"/);
+  assert.match(migration, /drop policy if exists "strat meet v2 participants send live previews"/);
 });
