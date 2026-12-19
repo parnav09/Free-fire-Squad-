@@ -2551,7 +2551,7 @@ export default function StratMeet({ teamId, userId, members, canEdit }: Props) {
         <div className="strat-map-gallery" onWheel={(event) => { if (window.matchMedia("(min-width: 1101px)").matches && Math.abs(event.deltaY) > Math.abs(event.deltaX)) { event.preventDefault(); event.currentTarget.scrollBy({ left: event.deltaY, behavior: "smooth" }); } }}>
           {STRAT_MEET_MAPS.map((item) => (
             <div className="strat-map-card-shell" key={item.id}>
-              <button className="strat-map-card" type="button" onClick={() => openMap(item)}>
+              <button className="strat-map-card" type="button" aria-label={"Open " + item.name + " map"} onClick={() => openMap(item)}>
                 <span className="strat-map-image-wrap"><StratMeetMapAssetCard map={item} /></span>
                 <span className="strat-map-card-name">{item.name}</span>
               </button>
@@ -3394,11 +3394,11 @@ export default function StratMeet({ teamId, userId, members, canEdit }: Props) {
     {typeof document !== "undefined" && !(liveMeetingActive && !canEditLiveBoard) && createPortal(
       <>
         <div className="strat-mobile-tools" aria-label="Primary map tools">
-          {(["select", "pan", "pin", "player", "route", "text"] as Tool[]).map((item) => <button type="button" key={item} className={tool === item ? "active" : ""} onClick={() => { setTool(item); setMoreToolsOpen(false); }}><StratToolIcon tool={item} /><small>{item}</small></button>)}
+          {(["select", "pan", "pin", "player", "route", "text"] as Tool[]).map((item) => <button type="button" key={item} aria-label={"Select " + item + " tool"} className={tool === item ? "active" : ""} onClick={() => { setTool(item); setMoreToolsOpen(false); }}><StratToolIcon tool={item} /><small>{item}</small></button>)}
           <button type="button" className={moreToolsOpen ? "active" : ""} aria-expanded={moreToolsOpen} aria-pressed={moreToolsOpen} aria-controls="strat-mobile-more-panel" onClick={(event) => { event.preventDefault(); event.stopPropagation(); setMoreToolsOpen((open) => !open); }}><StratMoreGlyph /><small>More</small></button>
         </div>
         {moreToolsOpen && <div id="strat-mobile-more-panel" className="strat-mobile-more-panel" aria-label="More map tools">
-          {(["draw", "highlighter", "brush", "arrow", "shape", "zone", "marker", "image", "eraser"] as Tool[]).map((item) => <button type="button" key={item} className={tool === item ? "active" : ""} onClick={() => { setTool(item); setMoreToolsOpen(false); if (item === "shape" || item === "zone") setShapeDraft([]); if (item === "arrow" || item === "route") setRouteDraft([]); }}><StratToolIcon tool={item} /><small>{item}</small></button>)}
+          {(["draw", "highlighter", "brush", "arrow", "shape", "zone", "marker", "image", "eraser"] as Tool[]).map((item) => <button type="button" key={item} aria-label={"Select " + item + " tool"} className={tool === item ? "active" : ""} onClick={() => { setTool(item); setMoreToolsOpen(false); if (item === "shape" || item === "zone") setShapeDraft([]); if (item === "arrow" || item === "route") setRouteDraft([]); }}><StratToolIcon tool={item} /><small>{item}</small></button>)}
         </div>}
         {tool==="select"&&selected&&selectedIds.length>0&&canEditCanvas&&<div className="strat-mobile-selection-sheet" role="region" aria-label="Selected object actions">
           <header><strong>{selectedIds.length>1?selectedIds.length+" objects selected":selected.label||selected.kind}</strong><button type="button" aria-label="Close selection actions" onClick={()=>{setSelectedId(null);setSelectedIds([]);}}>Close</button></header>
