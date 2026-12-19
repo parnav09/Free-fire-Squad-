@@ -339,7 +339,7 @@ export default function StratMeetV2MeetingPanel(props: Props) {
     const buffered: import("../lib/strat-meet-v2/realtime").StratMeetV2Operation[] = [];
     const applyOperation = (operation: import("../lib/strat-meet-v2/realtime").StratMeetV2Operation, objects?: Map<string, Record<string, unknown>>) => {
       if (operation.operation_sequence <= lastSequenceRef.current) return;
-      if (operation.operation_sequence > lastSequenceRef.current + 1 && lastSequenceRef.current > 0) {
+      if (operation.operation_sequence > lastSequenceRef.current + 1) {
         buffered.push(operation);
         void recoverMissingOperations();
         return;
@@ -394,7 +394,7 @@ export default function StratMeetV2MeetingPanel(props: Props) {
       if (recoveryInProgressRef.current) return recoveryInProgressRef.current;
       recoveryInProgressRef.current = (async () => {
         let passes = 0;
-        while (!disposed && buffered.length && passes < 5) {
+        while (!disposed && passes < 5) {
           passes += 1;
           await fetchAfter(lastSequenceRef.current);
           buffered.sort((a,b)=>a.operation_sequence-b.operation_sequence);
@@ -407,6 +407,7 @@ export default function StratMeetV2MeetingPanel(props: Props) {
             }
             applyOperation(item);
           }
+          if (!buffered.length) break;
         }
         if (buffered.length) setSyncState("retrying");
       })().catch(() => setSyncState("retrying")).finally(() => { recoveryInProgressRef.current = null; });
@@ -462,13 +463,31 @@ export default function StratMeetV2MeetingPanel(props: Props) {
       } catch {
         if (readinessTimer !== undefined) window.clearTimeout(readinessTimer);
         if (!disposed) {
+          // Do not leave the board stuck in hydration mode after a transient fetch
+          // error. The session journal is authoritative; recover it from sequence 0.
+          hydrating = false;
+          lastSequenceRef.current = 0;
+          annotationsRef.current = [];
+          remoteUpdateRef.current = true;
+          onAnnotationsChange([]);
           setSyncState("retrying");
           setNotice("Live connection is reconnecting. Board history will sync when the connection is ready.");
+          void recoverMissingOperations();
         }
       }
     })();
+    const retryRecovery = () => {
+      if (document.visibilityState === "visible" && navigator.onLine && !hydrating) {
+        void recoverMissingOperations();
+        replayQueuedOperationsRef.current();
+      }
+    };
+    window.addEventListener("online", retryRecovery);
+    document.addEventListener("visibilitychange", retryRecovery);
     return () => {
       disposed = true;
+      window.removeEventListener("online", retryRecovery);
+      document.removeEventListener("visibilitychange", retryRecovery);
       onOperationBroadcastRef.current=()=>{};
       recoveryInProgressRef.current = null;
       void supabase!.removeChannel(channel);
