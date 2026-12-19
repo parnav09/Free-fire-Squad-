@@ -125,7 +125,8 @@ test("Strat Meet opens directly on a clean map-first library with optional live 
   assert.match(workspace, /useState<"gallery" \| "overview" \| "workstation">\("gallery"\)/);
   assert.doesNotMatch(workspace, /screen === "entry"|strat-mode-grid|PERSONAL MAP EDITOR/);
   assert.match(workspace, /placement="entry"/);
-  assert.match(workspace, /Start meeting on /);
+  assert.match(workspace, /placement="map"/);
+  assert.match(workspace, /onStartMap=\{\(\) => void startMapMeeting\(map\)\}/);
   assert.match(workspace, /strat-library-copy/);
   assert.match(css, /\.strat-library-heading/);
   assert.match(css, /@media\(max-width:640px\)/);
