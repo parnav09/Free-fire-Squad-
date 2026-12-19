@@ -13,6 +13,21 @@ revoke all on function private.strat_meet_claim_object_v2(uuid, text, boolean)
 revoke all on function public.strat_meet_claim_object_v2(uuid, text, boolean)
   from public, anon, authenticated;
 
+-- Retire the old consent and end-vote RPCs from the active API surface.
+-- Their tables remain untouched for historical audit/rollback.
+revoke all on function private.strat_meet_set_live_sync_consent_v2(uuid, boolean)
+  from public, anon, authenticated;
+revoke all on function public.strat_meet_set_live_sync_consent_v2(uuid, boolean)
+  from public, anon, authenticated;
+revoke all on function private.strat_meet_propose_end_v2(uuid)
+  from public, anon, authenticated;
+revoke all on function public.strat_meet_propose_end_v2(uuid)
+  from public, anon, authenticated;
+revoke all on function private.strat_meet_cast_end_vote_v2(uuid, text)
+  from public, anon, authenticated;
+revoke all on function public.strat_meet_cast_end_vote_v2(uuid, text)
+  from public, anon, authenticated;
+
 -- A team member may publish/receive transient board frames only while actively
 -- participating in an active session belonging to their own team.
 create policy "strat meet v2 team members receive ownerless board broadcasts"
