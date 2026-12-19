@@ -12,7 +12,7 @@ import StratMeetV2MeetingPanel from "./StratMeetV2MeetingPanel";
 import StratMeetMobileTouchpad from "./StratMeetMobileTouchpad";
 import { startStratMeetV2 } from "../lib/strat-meet-v2/realtime";
 import StratMeetColorPicker from "./StratMeetColorPicker";
-import { normalizeStratMeetPointer, type StratMeetEphemeralDraft, type StratMeetEphemeralEvent, type StratMeetSession } from "../lib/strat-meet/realtime";
+import { normalizeStratMeetPointer, type StratMeetEphemeralDraft, type StratMeetEphemeralEvent } from "../lib/strat-meet/realtime";
 import { TACTICAL_LEGEND_DEFAULTS, copyTacticalObjects, pasteTacticalObjects, detectZoneOverlaps, duplicateTacticalObjects, eraseStrokeAlongPath, findTopmostHit, reconcileHistorySnapshot, focusCameraForRegion, interpolateFocusCamera, focusCameraOffset, insertPolygonVertex, removePolygonVertex, simplifyStrokePoints, validatePolygonGeometry, type TacticalLegendItem, type TacticalObject, type TacticalPoint } from "../lib/strat-meet/advanced-engine";
 import { recordStratMeetMetric } from "../lib/strat-meet/performance";
 import { getStratMeetParticipantHueMap } from "../lib/strat-meet/ephemeral";
