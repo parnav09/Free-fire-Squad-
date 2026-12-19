@@ -225,7 +225,14 @@ begin
 
   insert into public.strat_meet_sessions_v2(team_id, map_id, started_by)
   values (p_team_id, p_map_id, v_user_id)
-  returning * into v_session;
+  on conflict (team_id, map_id) where status = 'active' do nothing;
+
+  select * into v_session
+  from public.strat_meet_sessions_v2
+  where team_id = p_team_id and map_id = p_map_id and status = 'active'
+  for update;
+
+  if not found then raise exception 'meeting_start_failed'; end if;
 
   insert into public.strat_meet_board_state_v2(session_id)
   values (v_session.id)
