@@ -846,7 +846,7 @@ export default function StratMeet({ teamId, userId, members, canEdit }: Props) {
     followAnimationRef.current=requestAnimationFrame(animate);
   },[followPaused,getNormalizedViewport,getFocusOffset]);
   const applySharedFocusRef=useRef(applySharedFocus);applySharedFocusRef.current=applySharedFocus;
-  const handlePlayerStateChange=useCallback((state:{actor_id:string;tool:string;zoom:number;region:NormalizedFocusRegion|null;camera?:SharedCameraState|null;activity:string;sent_at:string})=>{
+  const handlePlayerStateChange=useCallback((state:{actor_id:string;tool:string;zoom:number;region:NormalizedFocusRegion|null;camera:SharedCameraState|null;activity:string;sent_at:string})=>{
     setPlayerLiveStates(current=>({...current,[state.actor_id]:state}));
     if(state.actor_id!==followedPlayerIdRef.current)return;
     const region=state.region??(state.camera?{x:state.camera.center.x-.5/state.zoom,y:state.camera.center.y-.5/state.zoom,width:1/state.zoom,height:1/state.zoom}:null);
