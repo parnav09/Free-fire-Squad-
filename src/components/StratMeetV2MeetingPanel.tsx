@@ -32,7 +32,7 @@ export default function StratMeetV2MeetingPanel(props: Props) {
   const [proposal, setProposal] = useState<Proposal | null>(null);
   const [busy, setBusy] = useState(false);
   const [notice, setNotice] = useState("");
-  const [syncState, setSyncState] = useState("synced");
+  const [syncState, setSyncState] = useState("syncing");
   const [editingConflict, setEditingConflict] = useState("");
   const [joinedParticipants, setJoinedParticipants] = useState<Array<{user_id:string;joined_at:string}>>([]);
   const [participantHistory, setParticipantHistory] = useState<Array<{user_id:string;joined_at:string;left_at:string|null;last_seen_at:string}>>([]);
@@ -139,7 +139,7 @@ export default function StratMeetV2MeetingPanel(props: Props) {
 
   const join = async (target: Session) => {
     unlockJoinAudio();
-    setBusy(true); setJoining(true); setNotice("");
+    setBusy(true); setJoining(true); setSyncState("syncing"); setNotice("");
     try {
       const joinedResult = await supabase!.rpc("strat_meet_join_v2", { p_session_id: target.id });
       if (joinedResult.error) throw joinedResult.error;
@@ -423,7 +423,9 @@ export default function StratMeetV2MeetingPanel(props: Props) {
       onStatus: status => {
         realtimeSubscribed = status === "SUBSCRIBED";
         setRealtimeReady(realtimeSubscribed);
-        setSyncState(realtimeSubscribed ? "synced" : "retrying");
+        setSyncState(realtimeSubscribed ? (hydrating ? "syncing" : "synced") : "retrying");
+        if(!realtimeSubscribed && status !== "CHANNEL_ERROR" && status !== "CLOSED" && status !== "TIMED_OUT") setInitializationError("");
+        if(!realtimeSubscribed && (status === "CHANNEL_ERROR" || status === "CLOSED" || status === "TIMED_OUT")) setInitializationError("Live collaboration could not connect. Retry when your connection is available.");
         if(realtimeSubscribed&&!hydrating){void recoverMissingOperations();if(!consentOpen)replayQueuedOperationsRef.current();}
       },
     });
@@ -570,7 +572,7 @@ export default function StratMeetV2MeetingPanel(props: Props) {
     <span className="strat-v2-init-kicker">SQUAD OS · STRAT MEET</span>
     <h2>Preparing your live board</h2>
     <p className="strat-v2-init-stage">{initializationStage === "joining" ? "Joining meeting" : initializationStage === "hydrating" ? "Hydrating tactical board" : "Connecting live collaboration"}</p>
-    <div className="strat-v2-init-track" aria-hidden="true"><span className={historyReady ? "is-complete" : ""}/></div>
+    <div className="strat-v2-init-track" aria-hidden="true"><span className={initializationReady ? "is-complete" : ""}/></div>
     <span className="strat-v2-init-foot">Your editing tools unlock after the shared board is verified.</span>
     {initializationError && <div className="strat-v2-init-error"><span>{initializationError}</span><button type="button" onClick={() => { setHistoryReady(false); setRealtimeReady(false); setInitializationError(""); setSyncState("retrying"); setInitializationRetryToken(value => value + 1); }}>Retry</button></div>}
   </div> : null;
