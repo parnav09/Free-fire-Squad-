@@ -574,10 +574,6 @@ export default function StratMeet({ teamId, userId, members, canEdit }: Props) {
       setScreen("overview");
     }
   }, [handleStratMeetBoardAccessState]);
-  const handleV2EntryMeetingStateChange = useCallback((active: boolean, sessionId: string | null) => {
-    handleStratMeetBoardAccessState(active, active, true, sessionId);
-    if (active) setAutoJoinLiveMeeting(true);
-  }, [handleStratMeetBoardAccessState]);
   const dismissFocusCoachMark=useCallback((result:"completed"|"dismissed"|"presented"="dismissed")=>{
     focusCoachGenerationRef.current+=1;
     const key=focusCoachKeyRef.current;
@@ -2543,9 +2539,14 @@ export default function StratMeet({ teamId, userId, members, canEdit }: Props) {
           onCursorEvent={receiveSharedCursor}
           onOpenMap={(mapId) => {
             const target = STRAT_MEET_MAPS.find(item => item.id === mapId);
-            if (target) { setMap(target); setScreen("workstation"); }
+            if (target) {
+              setAutoJoinLiveMeeting(true);
+              setMap(target);
+              setScreen("workstation");
+            } else {
+              setStatus("This meeting uses an unavailable map. Refresh the map library and try again.");
+            }
           }}
-          onMeetingStateChange={handleV2EntryMeetingStateChange}
         />
         {status && <p className="strat-map-gallery-notice" role="status">{status}</p>}
         <div className="strat-map-gallery" onWheel={(event) => { if (window.matchMedia("(min-width: 1101px)").matches && Math.abs(event.deltaY) > Math.abs(event.deltaX)) { event.preventDefault(); event.currentTarget.scrollBy({ left: event.deltaY, behavior: "smooth" }); } }}>
