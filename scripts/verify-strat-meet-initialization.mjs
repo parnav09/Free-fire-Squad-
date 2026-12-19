@@ -37,3 +37,11 @@ test("initialization progress is indeterminate until the board is fully ready", 
   assert.match(panel, /initializationReady \? "is-complete" : ""/);
   assert.match(css, /@keyframes strat-v2-init-progress/);
 });
+
+test("incomplete history pages cannot unlock editing or spin the recovery loop", () => {
+  assert.match(panel, /cursor < highWaterSequence/);
+  assert.match(panel, /meeting_history_incomplete/);
+  assert.match(panel, /setInitializationError\("Meeting history is incomplete/);
+  assert.match(panel, /if \(!recovered\) throw new Error\("meeting_history_recovery_failed"\)/);
+  assert.match(panel, /while \(!disposed && buffered\.length\)/);
+});
