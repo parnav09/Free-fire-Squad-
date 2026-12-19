@@ -13,11 +13,11 @@ test("Strat Meet v2 persists pending operations in a committed IndexedDB outbox"
   assert.match(source, /export async function removeStratMeetV2QueuedOperation/);
 });
 
-test("Strat Meet v2 replays queued edits only after authorization and consent can be rechecked", async () => {
+test("Strat Meet v2 replays queued edits for every active team participant without a consent gate", async () => {
   const panel = await read("../src/components/StratMeetV2MeetingPanel.tsx");
-  assert.match(panel, /appendStratMeetV2Operation\(supabase!?\, item, true\)/);
+  assert.match(panel, /appendStratMeetV2Operation\(supabase!?\, item\)/);
   assert.match(panel, /removeStratMeetV2QueuedOperation\(session\.id, item\.opId\)/);
-  assert.match(panel, /if \(!session \|\| !joined \|\| consentOpen\) return/);
+  assert.doesNotMatch(panel, /consentOpen|live_sync_consent_required/);
   assert.match(panel, /replayQueuedOperationsRef\.current/);
   assert.match(panel, /isRetryableStratMeetV2Error/);
 });
@@ -110,7 +110,7 @@ test("cursor broadcast is consent-gated and the touchpad uses the assigned playe
   const workspace = await read("../src/components/StratMeet.tsx");
   const touchpad = await read("../src/components/StratMeetMobileTouchpad.tsx");
   const touchpadCss = await read("../src/components/StratMeetMobileTouchpad.css");
-  assert.match(consentMigration, /join public\.strat_meet_live_sync_consents_v2 c/);
+  assert.match(consentMigration, /create policy "strat meet v2 team members receive ownerless board broadcasts"/);\n  assert.doesNotMatch(consentMigration, /join public\.strat_meet_live_sync_consents_v2 c/);\n  assert.match(consentMigration, /drop trigger if exists strat_meet_v2_require_live_sync_consent/);\n  assert.match(consentMigration, /revoke all on function private\.strat_meet_claim_object_v2/);
   assert.match(workspace, /cursorColor=\{sharedCursors\.find/);
   assert.match(touchpad, /touchpad-cursor-color/);
   assert.match(touchpadCss, /var\(--touchpad-cursor-color/);
@@ -187,4 +187,19 @@ test("redundant Share View toolbar control is removed while Follow and live boar
   assert.match(panel, /aria-modal="true"/);
   assert.match(workspace, /Start meeting on /);
   assert.match(workspace, /Share focus at this point/);
+});
+
+ 
+test("ownerless shared board joins immediately and all team members can end sessions", async () => {
+  const panel = await read("../src/components/StratMeetV2MeetingPanel.tsx");
+  const realtime = await read("../src/lib/strat-meet-v2/realtime.ts");
+  const migration = await read("../supabase/migrations/20261219094500_strat_meet_v2_ownerless_team_collaboration.sql");
+  assert.match(panel, /rpc\("strat_meet_join_v2"/);
+  assert.match(panel, /onOpenMap\?\.\(target\.map_id\)/);
+  assert.doesNotMatch(panel, /strat_meet_live_sync_consents_v2|confirmSync|consentOpen/);
+  assert.match(panel, /rpc\("strat_meet_end_v2"/);
+  assert.doesNotMatch(panel, /strat_meet_propose_end_v2|strat_meet_cast_end_vote_v2/);
+  assert.doesNotMatch(realtime, /liveSyncConfirmed|live_sync_consent_required|claimStratMeetV2Object/);
+  assert.match(migration, /s\.status = 'active'/);
+  assert.match(migration, /private\.strat_meet_is_team_member\(s\.team_id\)/);
 });
