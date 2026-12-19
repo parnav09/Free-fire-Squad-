@@ -410,6 +410,9 @@ export default function StratMeetV2MeetingPanel(props: Props) {
         }
         if (rows.length < 500) break;
       }
+      if (!disposed && cursor < highWaterSequence) {
+        throw new Error("meeting_history_incomplete");
+      }
     };
     const recoverMissingOperations = () => {
       if (recoveryInProgressRef.current) return recoveryInProgressRef.current;
@@ -417,7 +420,12 @@ export default function StratMeetV2MeetingPanel(props: Props) {
         buffered.sort((a,b)=>a.operation_sequence-b.operation_sequence);
         const pending = buffered.splice(0);
         for (const item of pending) applyOperation(item);
-      }).catch(() => setSyncState("retrying")).finally(() => { recoveryInProgressRef.current = null; });
+        return true;
+      }).catch(() => {
+        setSyncState("retrying");
+        setInitializationError("Meeting history is incomplete. Retry before editing so no shared changes are missed.");
+        return false;
+      }).finally(() => { recoveryInProgressRef.current = null; });
       return recoveryInProgressRef.current;
     };
     const channel = subscribeToStratMeetV2(supabase!, session.id, {
@@ -443,8 +451,14 @@ export default function StratMeetV2MeetingPanel(props: Props) {
         hydrating = false;
         buffered.sort((a,b)=>a.operation_sequence-b.operation_sequence);
         for (const operation of buffered.splice(0)) applyOperation(operation);
-        if (recoveryInProgressRef.current) await recoveryInProgressRef.current;
-        while (!disposed && buffered.length) await recoverMissingOperations();
+        if (recoveryInProgressRef.current) {
+          const recovered = await recoveryInProgressRef.current;
+          if (!recovered) throw new Error("meeting_history_recovery_failed");
+        }
+        while (!disposed && buffered.length) {
+          const recovered = await recoverMissingOperations();
+          if (!recovered) throw new Error("meeting_history_recovery_failed");
+        }
         if (!disposed) setHistoryReady(true);
       } catch {
         setSyncState("retrying");
