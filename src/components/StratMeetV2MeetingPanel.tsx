@@ -18,11 +18,11 @@ export default function StratMeetV2MeetingPanel(props: Props) {
   const onPlayerStateChangeRef=useRef(onPlayerStateChange);onPlayerStateChangeRef.current=onPlayerStateChange;
   const [activeMeetings, setActiveMeetings] = useState<Session[]>([]);
   const [session, setSession] = useState<Session | null>(null);
+  const sessionRef = useRef<Session | null>(null);
   sessionRef.current = session;
   const [joined, setJoined] = useState(false);
   const joinedRef = useRef(false);
   joinedRef.current = joined;
-  const sessionRef = useRef<Session | null>(null);
   const [busy, setBusy] = useState(false);
   const [notice, setNotice] = useState("");
   const [syncState, setSyncState] = useState("synced");
