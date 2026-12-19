@@ -204,6 +204,17 @@ test("redundant Share View toolbar control is removed while Follow and live boar
 });
 
  
+test("map overview offers Join for the team's active meeting and Start only when none is active", async () => {
+  const panel = await read("../src/components/StratMeetV2MeetingPanel.tsx");
+  const workspace = await read("../src/components/StratMeet.tsx");
+  assert.match(panel, /placement === "map"/);
+  assert.match(panel, /const activeMeeting = activeMeetings\[0\] \?\? null/);
+  assert.match(panel, /activeMeeting \? onOpenMap\?\.\(activeMeeting\.map_id\) : onStartMap\?\.\(\)/);
+  assert.match(workspace, /\.eq\("team_id", teamId\)\.eq\("status", "active"\)/);
+  assert.doesNotMatch(workspace, /className="strat-map-start-meeting"/);
+  assert.match(workspace, /placement="map"/);
+});
+
 test("entry Join hands off to the workspace before making the single authoritative join request", async () => {
   const panel = await read("../src/components/StratMeetV2MeetingPanel.tsx");
   const workspace = await read("../src/components/StratMeet.tsx");
