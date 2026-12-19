@@ -354,6 +354,8 @@ export default function StratMeetV2MeetingPanel(props: Props) {
     let disposed = false;
     let hydrating = true;
     let realtimeSubscribed = false;
+    lastSequenceRef.current = 0;
+    recoveryInProgressRef.current = null;
     setHistoryReady(false); setRealtimeReady(false); setInitializationError("");
     const buffered: import("../lib/strat-meet-v2/realtime").StratMeetV2Operation[] = [];
     const applyOperation = (operation: import("../lib/strat-meet-v2/realtime").StratMeetV2Operation, objects?: Map<string, Record<string, unknown>>) => {
@@ -441,7 +443,8 @@ export default function StratMeetV2MeetingPanel(props: Props) {
         hydrating = false;
         buffered.sort((a,b)=>a.operation_sequence-b.operation_sequence);
         for (const operation of buffered.splice(0)) applyOperation(operation);
-        if (buffered.length) await recoverMissingOperations();
+        if (recoveryInProgressRef.current) await recoveryInProgressRef.current;
+        while (!disposed && buffered.length) await recoverMissingOperations();
         if (!disposed) setHistoryReady(true);
       } catch {
         setSyncState("retrying");
