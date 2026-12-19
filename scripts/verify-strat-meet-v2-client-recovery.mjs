@@ -204,6 +204,17 @@ test("redundant Share View toolbar control is removed while Follow and live boar
 });
 
  
+test("entry Join hands off to the workspace before making the single authoritative join request", async () => {
+  const panel = await read("../src/components/StratMeetV2MeetingPanel.tsx");
+  const workspace = await read("../src/components/StratMeet.tsx");
+  const entry = panel.slice(panel.indexOf('if (placement === "entry")'), panel.indexOf('return <div className={joined'));
+  assert.match(entry, /onOpenMap\(meeting\.map_id\)/);
+  assert.doesNotMatch(entry, /onClick=\{\(\) => void join\(meeting\)\}/);
+  assert.match(workspace, /setAutoJoinLiveMeeting\(true\);[\s\S]{0,180}setMap\(target\);[\s\S]{0,100}setScreen\("workstation"\)/);
+  assert.match(panel, /if \(autoJoin && session && !joined\) void join\(session\)/);
+  assert.match(panel, /rpc\("strat_meet_join_v2", \{ p_session_id: target\.id \}\)/);
+});
+
 test("ownerless shared board joins immediately and all team members can end sessions", async () => {
   const panel = await read("../src/components/StratMeetV2MeetingPanel.tsx");
   const realtime = await read("../src/lib/strat-meet-v2/realtime.ts");
