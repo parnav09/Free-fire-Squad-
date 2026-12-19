@@ -241,11 +241,6 @@ export default function PeerDailyEvaluationWorkspace({client,teamId,userId,autoO
                 <span className={"dew-status "+(isSubmitted?"done":"pending")}>{isSubmitted?"Submitted":"In progress"}</span>
               </div>
               <div className="dew-section-head peer-evolution-dimension-heading"><b>CORE PERFORMANCE DIMENSIONS</b><span>{ratedCount}/8 rated</span></div>
-              <div className="mhre-feedback-settings" aria-label="Rating feedback preferences">
-                <span className="mhre-feedback-caption">SELECTOR FEEDBACK</span>
-                <button type="button" className={hapticsEnabled?"is-enabled":""} aria-pressed={hapticsEnabled} onClick={()=>setHapticsEnabled(current=>!current)}>Haptics <b>{hapticsEnabled?"ON":"OFF"}</b></button>
-                <button type="button" className={soundEnabled?"is-enabled":""} aria-pressed={soundEnabled} onClick={()=>setSoundEnabled(current=>!current)}>Sound <b>{soundEnabled?"ON":"OFF"}</b></button>
-              </div>
               {criteria.map(item=><article className="dew-dimension peer-evolution-dimension" key={item.dimension_key}>
                 <div className="dew-dimension-top peer-evolution-dimension-top">
                   <div><b>{LABELS[item.dimension_key]??item.dimension_key}</b><p>{item.criteria_guidance}</p></div>
@@ -254,14 +249,9 @@ export default function PeerDailyEvaluationWorkspace({client,teamId,userId,autoO
                   </div>
                 </div>
                 <div className="dew-anchor peer-evolution-anchor">{ratings[item.dimension_key]!==undefined && ratings[item.dimension_key]!=="" ? item.rating_anchors?.[ratings[item.dimension_key]]??"Selected rating" : "Choose a rating to view its Rubric anchor."}</div>
-                <label className="dew-evidence peer-evolution-evidence">EVIDENCE / OBSERVATION
-                  <textarea value={evidence[item.dimension_key]??""} maxLength={1200} onChange={e=>setEvidence(current=>({...current,[item.dimension_key]:e.target.value}))} placeholder="Optional: add a concrete observation from a match or practice."/>
-                </label>
-              </article>)}
+  <details className="peer-evidence-disclosure" open={!!evidence[item.dimension_key]}>\n                  <summary>Optional match evidence</summary>\n                  <label className="dew-evidence peer-evolution-evidence">OBSERVATION\n                    <textarea value={evidence[item.dimension_key]??""} maxLength={1200} onChange={e=>setEvidence(current=>({...current,[item.dimension_key]:e.target.value}))} placeholder="Add a specific moment from today’s match or practice, if useful."/>\n                  </label>\n                </details>\n              </article>)}
               {isIglTarget&&<section className="dew-dimension peer-evolution-igl-section">
-                <div className="dew-section-head peer-evolution-dimension-heading"><b>IGL PERFORMANCE OVERLAY</b><span>{iglRatedCount}/3 rated · v{iglSnapshot?.version_number??"—"}</span></div>
-                <p>These additional criteria apply because this teammate has a confirmed IGL assignment. They are separate from the core /80 score.</p>
-                {iglRatedCount<3&&<p className="dew-privacy peer-evolution-privacy">Rate all three IGL criteria before submitting this evaluation. Drafts can still be saved.</p>}
+                <div className="dew-section-head peer-evolution-dimension-heading"><b>ADDITIONAL IGL CRITERIA</b><span>{iglRatedCount}/3 rated</span></div>\n                {iglRatedCount<3&&<p className="dew-privacy peer-evolution-privacy">Rate all three IGL criteria before submitting this evaluation. Drafts can still be saved.</p>}
                 {iglCriteria.map(item=><article className="dew-dimension peer-evolution-dimension" key={item.criterion_key}>
                   <div className="dew-dimension-top peer-evolution-dimension-top"><div><b>{item.title}</b><p>{item.description}</p></div><div className="mhre-rating-control"><span className="mhre-rating-label">RATING</span>
                     <MagneticHapticRatingSelector label={item.title} value={iglRatings[item.criterion_key]??""} disabled={!!busy} hapticsEnabled={hapticsEnabled} soundEnabled={soundEnabled} onChange={value=>setIglRatings(current=>({...current,[item.criterion_key]:value}))}/>
@@ -269,10 +259,7 @@ export default function PeerDailyEvaluationWorkspace({client,teamId,userId,autoO
                   <div className="dew-anchor peer-evolution-anchor">{iglRatings[item.criterion_key]!==undefined&&iglRatings[item.criterion_key]!==""?item.rating_anchors?.[iglRatings[item.criterion_key]]??"Selected rating":"Choose a rating to view its IGL anchor."}</div>
                 </article>)}
               </section>}
-              <label className="dew-notes peer-evolution-feedback">TEAMMATE FEEDBACK <span>OPTIONAL</span>
-                <textarea value={feedback} maxLength={1200} onChange={e=>setFeedback(e.target.value)} placeholder="A constructive suggestion or positive observation for this teammate."/>
-              </label>
-              <div className="dew-actions peer-evolution-actions">
+<details className="peer-feedback-disclosure" open={!!feedback}>\n                <summary>Optional teammate feedback</summary>\n                <label className="dew-notes peer-evolution-feedback">YOUR NOTE\n                  <textarea value={feedback} maxLength={1200} onChange={e=>setFeedback(e.target.value)} placeholder="Share one useful suggestion or positive observation."/>\n                </label>\n              </details>\n              <div className="dew-actions peer-evolution-actions">
                 <button type="button" className="secondary" disabled={!!busy} onClick={()=>void save("draft")}>{busy==="draft"?"Saving…":"Save draft"}</button>
                 <button type="button" className="primary" disabled={!!busy||ratedCount!==8||(isIglTarget&&iglRatedCount!==3)} onClick={()=>void save("submitted")}>{busy==="submitted"?"Submitting…":isSubmitted?"Update rating":"Submit rating"}</button>
               </div>
