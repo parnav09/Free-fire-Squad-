@@ -207,4 +207,7 @@ test("ownerless shared board joins immediately and all team members can end sess
   assert.doesNotMatch(realtime, /liveSyncConfirmed|live_sync_consent_required|claimStratMeetV2Object/);
   assert.match(migration, /s\.status = 'active'/);
   assert.match(migration, /private\.strat_meet_is_team_member\(s\.team_id\)/);
+  assert.match(migration, /revoke all on function public\.strat_meet_set_live_sync_consent_v2/);
+  assert.match(migration, /revoke all on function public\.strat_meet_propose_end_v2/);
+  assert.match(migration, /revoke all on function public\.strat_meet_cast_end_vote_v2/);
 });
