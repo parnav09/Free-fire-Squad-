@@ -148,7 +148,7 @@ export default function StratMeetV2MeetingPanel(props: Props) {
   };
 
   useEffect(() => {
-    if (!session || !joined || consentOpen || placement !== "workspace") { onCursorPublisherReady?.(null); return; }
+    if (!session || !joined || placement !== "workspace") { onCursorPublisherReady?.(null); return; }
     let disposed=false;
     const refreshParticipants=async()=>{
       const {data,error}=await supabase!.from("strat_meet_participants_v2").select("user_id,joined_at,left_at,last_seen_at").eq("session_id",session.id).order("joined_at",{ascending:true});
@@ -256,28 +256,7 @@ export default function StratMeetV2MeetingPanel(props: Props) {
     onEphemeralPublisherReady?.(publishPreview);
     onPlayerStatePublisherReady?.(publishPlayerState);
     return()=>{disposed=true;window.clearInterval(heartbeat);if(previewTimer!==undefined)window.clearTimeout(previewTimer);pendingPreview=null;pendingPlayerState=null;if(lastPoint)void channel.send({type:"broadcast",event:"cursor_leave",payload:{actor_id:userId,left:true}});onCursorPublisherReady?.(null);onEphemeralPublisherReady?.(null);onPlayerStatePublisherReady?.(null);onJoinedParticipantsChange?.([]);onEphemeralEventsChange?.([]);ephemeralChannelReadyRef.current=false;if(ephemeralChannelRef.current===channel)ephemeralChannelRef.current=null;void supabase!.removeChannel(channel);void supabase!.removeChannel(roster);};
-  },[session?.id,joined,consentOpen,placement,userId,members,participantColor,onCursorPublisherReady,onCursorEvent,onEphemeralEventsChange,onEphemeralPublisherReady,onJoinedParticipantsChange,onPlayerStatePublisherReady,onBoardClear,playJoinSound]);
-
-  useEffect(() => {
-    if (!session || !joined || !selectedObjectId) { setEditingConflict(""); return; }
-    let released = false;
-    let acquired = false;
-    const claim = async () => {
-      try {
-        const result = await claimStratMeetV2Object(supabase!, session.id, selectedObjectId);
-        if (released) return;
-        acquired = result.claimed;
-        setEditingConflict(result.claimed || !result.held_by ? "" : memberName(result.held_by) + " is editing this item.");
-      } catch { if (!released) setEditingConflict(""); }
-    };
-    void claim();
-    const renewal = window.setInterval(() => { void claim(); }, 8000);
-    return () => {
-      released = true;
-      window.clearInterval(renewal);
-      if (acquired) void releaseStratMeetV2Object(supabase!, session.id, selectedObjectId);
-    };
-  }, [joined, selectedObjectId, session?.id]);
+  },[session?.id,joined,placement,userId,members,participantColor,onCursorPublisherReady,onCursorEvent,onEphemeralEventsChange,onEphemeralPublisherReady,onJoinedParticipantsChange,onPlayerStatePublisherReady,onBoardClear,playJoinSound]);
 
   useEffect(() => {
     if (!session || !joined || !onAnnotationsChange) return;
@@ -348,7 +327,7 @@ export default function StratMeetV2MeetingPanel(props: Props) {
     };
     const channel = subscribeToStratMeetV2(supabase!, session.id, {
       onOperation: operation => { if (hydrating) buffered.push(operation); else applyOperation(operation); },
-      onStatus: status => {setSyncState(status === "SUBSCRIBED" ? "synced" : "retrying");if(status==="SUBSCRIBED"&&!hydrating){void recoverMissingOperations();if(!consentOpen)replayQueuedOperationsRef.current();}},
+      onStatus: status => {setSyncState(status === "SUBSCRIBED" ? "synced" : "retrying");if(status==="SUBSCRIBED"&&!hydrating){void recoverMissingOperations();replayQueuedOperationsRef.current();}},
     });
     void (async () => {
       const objects = new Map<string, Record<string, unknown>>();
@@ -397,7 +376,7 @@ export default function StratMeetV2MeetingPanel(props: Props) {
           objectId: change.id, payload: change.type === "delete" ? {deleted:true} : {object:change.object!},
         } as const;
         try {
-          const ack = await appendStratMeetV2Operation(supabase!, operation, true);
+          const ack = await appendStratMeetV2Operation(supabase!, operation);
           lastSequenceRef.current = Math.max(lastSequenceRef.current, ack.operation_sequence);
           const liveChannel=ephemeralChannelRef.current;
           if(liveChannel&&ephemeralChannelReadyRef.current){
@@ -427,7 +406,7 @@ export default function StratMeetV2MeetingPanel(props: Props) {
   }, [annotations, boardGestureActive, joined, onAnnotationsChange, session?.id]);
 
   useEffect(() => {
-    if (!session || !joined || consentOpen) return;
+    if (!session || !joined) return;
     const replay = async () => {
       if (replayInProgressRef.current || !navigator.onLine) return;
       replayInProgressRef.current = true;
@@ -438,7 +417,7 @@ export default function StratMeetV2MeetingPanel(props: Props) {
         for (const item of pending) {
           await markStratMeetV2QueuedOperationAttempt(session.id, item.opId);
           try {
-            const ack = await appendStratMeetV2Operation(supabase!, item, true);
+            const ack = await appendStratMeetV2Operation(supabase!, item);
             lastSequenceRef.current = Math.max(lastSequenceRef.current, ack.operation_sequence);
             await removeStratMeetV2QueuedOperation(session.id, item.opId);
           } catch (error) {
@@ -461,7 +440,7 @@ export default function StratMeetV2MeetingPanel(props: Props) {
     document.addEventListener("visibilitychange", onVisible);
     const timer = window.setTimeout(replay, 250);
     return () => { replayQueuedOperationsRef.current = () => {}; window.removeEventListener("online", replay); document.removeEventListener("visibilitychange", onVisible); window.clearTimeout(timer); };
-  }, [joined, session?.id, consentOpen]);
+  }, [joined, session?.id]);
 
   useEffect(() => {
     if (joined) annotationsRef.current = Array.isArray(annotations) ? annotations : [];
@@ -469,14 +448,14 @@ export default function StratMeetV2MeetingPanel(props: Props) {
 
   useEffect(() => {
     if (!session || !joined) return;
-    const channel = supabase!.channel("strat-meet-end-" + session.id)
-      .on("postgres_changes", { event: "*", schema: "public", table: "strat_meet_end_proposals_v2", filter: "session_id=eq." + session.id }, payload => {
-        const row = payload.new as Proposal;
-        if (!row?.id) return;
-        setProposal(row); setEndOpen(row.status === "pending");
-        if (row.status === "passed" || row.status === "cancelled") {
-          setEndOpen(false);
-          if (row.status === "passed") { setJoined(false); onMeetingStateChange?.(false, null); }
+    const channel = supabase!.channel("strat-meet-session:" + session.id)
+      .on("postgres_changes", { event: "UPDATE", schema: "public", table: "strat_meet_sessions_v2", filter: "id=eq." + session.id }, payload => {
+        const row = payload.new as Session;
+        if (row.status === "ended") {
+          setJoined(false); setSession(null);
+          setActiveMeetings(current => current.filter(item => item.id !== row.id));
+          onMeetingStateChange?.(false, null);
+          setNotice("This shared session has ended.");
         }
       }).subscribe();
     const timer = window.setInterval(() => { void supabase!.rpc("strat_meet_presence_v2", { p_session_id: session.id, p_leave: false }); }, 12000);
