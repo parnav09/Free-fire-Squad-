@@ -35,3 +35,37 @@
 @keyframes strat-v2-participant-in{from{opacity:0;transform:translateY(4px) scale(.88)}to{opacity:1;transform:translateY(0) scale(1)}}
 @media(max-width:620px){.strat-v2-toolbar,.strat-v2-join-card{align-items:stretch;flex-direction:column;gap:12px;padding:12px}.strat-v2-actions{display:grid;grid-template-columns:1fr 1fr;width:100%}.strat-v2-actions button{width:100%;min-height:44px;padding-inline:8px}.strat-v2-panel button.strat-v2-primary{width:100%;min-height:44px}.strat-v2-join-card button{width:100%;min-height:44px}.strat-v2-presence-row{gap:7px;flex-wrap:wrap}.strat-v2-presence-label{font-size:7px}.strat-v2-participants{gap:6px}.strat-v2-avatar{width:44px;min-width:44px;height:44px;min-height:44px!important}.strat-v2-presence-count{font-size:8px}}
 @media(prefers-reduced-motion:reduce){.strat-v2-participant{animation:none!important}.strat-v2-panel button,.strat-v2-join-card button,.strat-v2-avatar{transition:none!important}}
+
+
+/* UI polish pass: readable meeting status and predictable participant hit targets. */
+.strat-v2-status-block>small,.strat-v2-session-copy small{
+  font-size:11px;
+  line-height:1.5;
+}
+.strat-v2-live,.strat-v2-solo{font-size:11px;line-height:1.35}
+.strat-v2-kicker{font-size:9px;line-height:1.3}
+.strat-v2-presence-label{font-size:9px;line-height:1.3}
+.strat-v2-presence-count{font-size:10px}
+.strat-v2-avatar{
+  width:36px;
+  min-width:36px;
+  height:36px;
+  min-height:36px!important;
+  cursor:pointer;
+}
+.strat-v2-panel button:focus-visible,.strat-v2-join-card button:focus-visible{
+  outline:2px solid #a8eff8;
+  outline-offset:3px;
+  box-shadow:0 0 0 4px rgba(112,216,237,.12);
+}
+@media(max-width:620px){
+  .strat-v2-status-block>small,.strat-v2-session-copy small{font-size:12px}
+  .strat-v2-presence-label{font-size:9px}
+  .strat-v2-presence-count{font-size:10px}
+  .strat-v2-avatar{
+    width:44px;
+    min-width:44px;
+    height:44px;
+    min-height:44px!important;
+  }
+}
