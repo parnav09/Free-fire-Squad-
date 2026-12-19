@@ -93,6 +93,14 @@ export default function StratMeetV2MeetingPanel(props: Props) {
   }, [teamId, mapId]);
 
   useEffect(() => { void refresh(); }, [refresh]);
+  useEffect(() => {
+    const channel = supabase!.channel("strat-meet-team-discovery:" + teamId)
+      .on("postgres_changes", { event: "*", schema: "public", table: "strat_meet_sessions_v2", filter: "team_id=eq." + teamId }, () => { void refresh(); })
+      .subscribe();
+    return () => { void supabase!.removeChannel(channel); };
+  }, [teamId, refresh]);
+
+
   useEffect(() => { if (autoJoin && session && !joined) void join(session); }, [autoJoin, session?.id]);
 
   const memberName = (id: string) => members.find(member => member.user_id === id)?.display_name ?? "Team member";
@@ -462,7 +470,7 @@ export default function StratMeetV2MeetingPanel(props: Props) {
   }, [joined, onMeetingStateChange, session]);
 
   if (placement === "entry") {
-    return activeMeetings.length ? <div className="strat-v2-entry-list" aria-label="Active team sessions">{activeMeetings.map(meeting => <div className="strat-v2-join-card" key={meeting.id}><div className="strat-v2-session-copy"><span className="strat-v2-kicker"><i aria-hidden="true" /> TEAM BOARD LIVE</span><strong>{mapName(meeting.map_id)}</strong><small>Shared tactical workspace · Open to every team member</small></div><button disabled={busy} onClick={() => void join(meeting)}>Join board <span aria-hidden="true">↗</span></button></div>)}</div> : null;
+    return activeMeetings.length ? <div className="strat-v2-entry-list" aria-label="Active team sessions">{activeMeetings.map(meeting => <div className="strat-v2-join-card" key={meeting.id}><div className="strat-v2-session-copy"><span className="strat-v2-kicker"><i aria-hidden="true" /> TEAM BOARD LIVE</span><strong>{mapName(meeting.map_id)}</strong><small>Shared tactical workspace · Open to every team member</small></div><button disabled={busy} onClick={() => void join(meeting)}>Join board <svg aria-hidden="true" viewBox="0 0 16 16" focusable="false"><path d="M4 12 12 4M5 4h7v7" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round"/></svg></button></div>)}</div> : null;
   }
 
   return <div className="strat-v2-panel">
