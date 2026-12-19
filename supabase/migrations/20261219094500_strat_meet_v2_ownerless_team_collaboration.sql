@@ -10,6 +10,8 @@ drop function if exists private.strat_meet_require_live_sync_consent_v2();
 -- remains the single server-side sequencer for durable commits.
 revoke all on function private.strat_meet_claim_object_v2(uuid, text, boolean)
   from public, anon, authenticated;
+revoke all on function public.strat_meet_claim_object_v2(uuid, text, boolean)
+  from public, anon, authenticated;
 
 -- A team member may publish/receive transient board frames only while actively
 -- participating in an active session belonging to their own team.
