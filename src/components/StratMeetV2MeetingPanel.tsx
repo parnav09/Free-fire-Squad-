@@ -23,6 +23,7 @@ export default function StratMeetV2MeetingPanel(props: Props) {
   const [historyReady, setHistoryReady] = useState(false);
   const [realtimeReady, setRealtimeReady] = useState(false);
   const [initializationError, setInitializationError] = useState("");
+  const [initializationRetryToken, setInitializationRetryToken] = useState(0);
   const readyNotifiedRef = useRef<string>("");
   const [consentOpen, setConsentOpen] = useState(false);
   const [endOpen, setEndOpen] = useState(false);
@@ -446,7 +447,7 @@ export default function StratMeetV2MeetingPanel(props: Props) {
       }
     })();
     return () => { disposed = true; onOperationBroadcastRef.current=()=>{}; void supabase!.removeChannel(channel); };
-  }, [joined, consentOpen, onAnnotationsChange, session?.id, userId]);
+  }, [joined, consentOpen, initializationRetryToken, onAnnotationsChange, session?.id, userId]);
 
   useEffect(() => {
     if (!session || !joined || !onAnnotationsChange) return;
@@ -581,7 +582,7 @@ export default function StratMeetV2MeetingPanel(props: Props) {
       <p className="strat-v2-init-stage">{initializationStage === "hydrating" ? "Hydrating tactical board" : "Connecting live collaboration"}</p>
       <div className="strat-v2-init-track" aria-hidden="true"><span className={historyReady ? "is-complete" : ""}/></div>
       <span className="strat-v2-init-foot">Your editing tools unlock after the shared board is verified.</span>
-      {initializationError && <div className="strat-v2-init-error"><span>{initializationError}</span><button type="button" onClick={() => { setHistoryReady(false); setRealtimeReady(false); setInitializationError(""); setSyncState("retrying"); }}>Retry</button></div>}
+      {initializationError && <div className="strat-v2-init-error"><span>{initializationError}</span><button type="button" onClick={() => { setHistoryReady(false); setRealtimeReady(false); setInitializationError(""); setSyncState("retrying"); setInitializationRetryToken(value => value + 1); }}>Retry</button></div>}
     </div>}
     {editingConflict && <p className="strat-v2-conflict" role="status">{editingConflict}</p>}
     
