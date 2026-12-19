@@ -443,9 +443,6 @@ export default function StratMeet({ teamId, userId, members, canEdit }: Props) {
   liveMeetingActiveRef.current = liveMeetingActive;
   const [canEditLiveBoard, setCanEditLiveBoard] = useState(false);
   const [liveMapMatches, setLiveMapMatches] = useState(true);
-  const [endedBoard,setEndedBoard]=useState<{session:StratMeetSession;snapshot:Annotation[]}|null>(null);
-  const [endedBoardDismissedId,setEndedBoardDismissedId]=useState<string|null>(null);
-  const isArchivedPreview=!!endedBoard&&endedBoard.session.map_id===map?.id;
   useEffect(()=>{
     let frameId=0;
     let previousFrame:number|null=null;
@@ -536,7 +533,7 @@ export default function StratMeet({ teamId, userId, members, canEdit }: Props) {
   const focusCoachGenerationRef=useRef(0);
   const focusPressTimerRef=useRef<number|undefined>(undefined);
   const focusPressStartRef=useRef<FocusMarkerPress|null>(null);
-  const canEditCanvas = !isArchivedPreview && (canEdit || (liveMeetingActive && canEditLiveBoard)) && (!liveMeetingActive || (canEditLiveBoard && liveMapMatches));
+  const canEditCanvas = (canEdit || (liveMeetingActive && canEditLiveBoard)) && (!liveMeetingActive || (canEditLiveBoard && liveMapMatches));
   const handleStratMeetBoardAccessState = useCallback((active: boolean, editor: boolean, mapMatches: boolean, sessionId:string|null) => {
     setLiveSessionId(sessionId);
     // Clear the personal draft once, before the live controller starts its async
@@ -1263,13 +1260,6 @@ export default function StratMeet({ teamId, userId, members, canEdit }: Props) {
       setOffset(fitOffset);
     }
     setStatus("Loading saved map…");
-    if (endedBoard && endedBoard.session.map_id===map.id) {
-      setAnnotations(valid(endedBoard.snapshot));
-      setHydratedMapKey(key);
-      setSelectedId(null);setSelectedIds([]);
-      setStatus("Ended meeting plan · read-only · export available for 24 hours after the meeting.");
-      return () => { cancelled = true; };
-    }
     if (liveMeetingActive) {
       // The shared board owns annotations during a meeting; do not leave the personal draft
       // hydration gate closed for viewers joining an already-running session.
@@ -1314,10 +1304,9 @@ export default function StratMeet({ teamId, userId, members, canEdit }: Props) {
       setHydratedMapKey(key);
     })();
     return () => { cancelled = true; };
-  }, [map?.id, teamId, userId, liveMeetingActive, endedBoard,getCenteredMapOffset]);
+  }, [map?.id, teamId, userId, liveMeetingActive,getCenteredMapOffset]);
 
   useEffect(() => {
-    if (isArchivedPreview) return;
     if (liveMeetingActive) { liveMeetingTouchedRef.current = true; return; }
     if (liveMeetingTouchedRef.current) { liveMeetingTouchedRef.current = false; return; }
     if (!map || !teamId || hydratedMapKey !== draftKey(teamId, userId, map.id)) return;
@@ -1361,7 +1350,7 @@ export default function StratMeet({ teamId, userId, members, canEdit }: Props) {
       })();
     }, 1100);
     return () => window.clearTimeout(timer);
-  }, [annotations, hydratedMapKey, map?.id, teamId, userId, syncRetryToken, liveMeetingActive, isArchivedPreview]);
+  }, [annotations, hydratedMapKey, map?.id, teamId, userId, syncRetryToken, liveMeetingActive]);
 
   useEffect(() => {
     const retry = () => setSyncRetryToken((value) => value + 1);
@@ -1403,117 +1392,14 @@ export default function StratMeet({ teamId, userId, members, canEdit }: Props) {
   }, [teamId]);
 
   const openMap = useCallback((nextMap: StratMeetMap) => {
-    if(endedBoard&&endedBoard.session.map_id!==nextMap.id){
-      setEndedBoardDismissedId(endedBoard.session.id);
-      setEndedBoard(null);
-      liveMeetingTouchedRef.current=false;
-      setHydratedMapKey("");
-    }
     setMapImageReady(false);
     setMap(nextMap);
     setScreen("overview");
     setTool("select");
     setSelectedId(null);setSelectedIds([]);
     undoStackRef.current=[];redoStackRef.current=[];
-  }, [endedBoard?.session.id,endedBoard?.session.map_id]);
+  }, []);
 
-  const handleEndedBoardAvailable=useCallback((session:StratMeetSession,snapshot:unknown[])=>{
-    const safeSnapshot=Array.isArray(snapshot)?snapshot.filter((item):item is Annotation=>!!item&&typeof item==="object"
-      &&typeof (item as Annotation).id==="string"&&typeof (item as Annotation).x==="number"
-      &&typeof (item as Annotation).y==="number"&&typeof (item as Annotation).label==="string"
-      &&["pin","player","text","route","draw","shape","zone","marker","image"].includes((item as Annotation).kind)).slice(0,250):[];
-    if(!safeSnapshot.length)return;
-    const target=STRAT_MEET_MAPS.find(item=>item.id===session.map_id);
-    if(target&&map?.id!==target.id)openMap(target);
-    liveMeetingTouchedRef.current=false;
-    setEndedBoard({session,snapshot:safeSnapshot});
-    setEndedBoardDismissedId(null);
-    setSelectedId(null);setSelectedIds([]);
-    const fitOffset=getCenteredMapOffset(1);
-    cameraStateRef.current={zoom:1,offset:fitOffset};
-    setZoom(1);setOffset(fitOffset);
-    setStatus("Ended meeting plan · read-only · export available for 24 hours after the meeting.");
-  },[map?.id,openMap,getCenteredMapOffset]);
-
-  const addAnnotation = useCallback((event: React.PointerEvent<HTMLDivElement>) => {
-    if (!canEditCanvas || !map || tool === "select" || tool === "pan") return;
-    if (annotations.length >= 250) { setStatus("Map limit reached · remove a marker before adding another."); return; }
-    const bounds = stageRef.current?.getBoundingClientRect();
-    if (!bounds || bounds.width === 0 || bounds.height === 0) return;
-    const x = clamp((event.clientX - bounds.left) / bounds.width, 0, 1);
-    const y = clamp((event.clientY - bounds.top) / bounds.height, 0, 1);
-    let next: Annotation;
-    if (tool === "route" || tool === "arrow") {
-      if(routeDraft.length>=100){setStatus("Route limit reached · use at most 100 waypoints.");return;}
-      const updated=[...routeDraft,{x,y}];
-      setRouteDraft(updated);
-      publishRouteDraftPreview(updated);
-      setStatus(updated.length<2?(tool==="arrow"?"Arrow start set · add its next waypoint.":"Route start set · add another waypoint."):String(updated.length)+" connected route points · finish when the path is complete.");
-      return;
-    } else if ((tool === "shape" && shapeType === "polygon") || (tool === "zone" && zoneBoundary === "polygon")) {
-      if(shapeDraft.length>=100){setStatus("Polygon limit reached · use at most 100 vertices.");return;}const last=shapeDraft.at(-1),first=shapeDraft[0];if(last&&Math.hypot(last.x-x,last.y-y)<.003){setStatus("Move farther from the previous vertex.");return;}if(shapeDraft.length>=3&&first&&Math.hypot(first.x-x,first.y-y)<.003){setStatus("Polygon closes automatically · use Finish instead of repeating the first point.");return;}const updated=[...shapeDraft,{x,y}];setShapeDraft(updated);publishShapeDraftPreview(updated,"polygon");setStatus(String(updated.length)+" polygon vertices · add at least 3, then finish.");
-      return;
-    } else if (tool === "shape" || tool === "zone") {
-      const shape=tool==="zone"?zoneBoundary:shapeType;
-      if(shapeDraft.length===0){setShapeDraft([{x,y}]);publishShapeDraftPreview([{x,y}],shape);setStatus("Start point set · tap the opposite corner to size this object.");return;}
-      const first=shapeDraft[0];
-      const dx=x-first.x,dy=y-first.y,side=Math.min(Math.abs(dx),Math.abs(dy),dx>=0?1-first.x:first.x,dy>=0?1-first.y:first.y);
-      const end=shape==="circle"?{x:clamp(first.x+Math.sign(dx||1)*side,0,1),y:clamp(first.y+Math.sign(dy||1)*side,0,1)}:{x,y};
-      const item:Annotation={id:makeId(),kind:tool,x:first.x,y:first.y,points:[first,end],shape,variant:tool==="zone"?zoneType:undefined,label:tool==="zone"?zoneType.toUpperCase():shape,color:objectColor,fill:fillColor,opacity:.2,width:strokeWidth,layer:tool==="zone"?"Zones":"Shapes"};
-      clearShapeDraftPreview();commitAnnotations(items=>[...items,item]);setSelectedId(item.id);setSelectedIds([item.id]);setShapeDraft([]);setTool("select");setStatus(tool==="zone"?"Tactical zone added.":"Shape added.");
-      if(liveMeetingActive){}
-      return;
-    } else if (tool === "draw") {
-      if(routeDraft.length===0){setRouteDraft([{x,y}]);setStatus("Line start set · tap its end point.");return;}
-      const first=routeDraft[0],item:Annotation={id:makeId(),kind:"draw",x:first.x,y:first.y,points:[first,{x,y}],label:"Line",color:objectColor,width:strokeWidth,layer:"Drawings"};
-      commitAnnotations(items=>[...items,item]);setSelectedId(item.id);setSelectedIds([item.id]);setRouteDraft([]);setTool("select");
-      if(liveMeetingActive){}
-      return;
-    } else if (tool === "marker") {
-      if(markerType==="character"){
-        const character=STRAT_MEET_CHARACTER_PORTRAITS.find(entry=>entry.id===selectedCharacterId); if(!character){setStatus("Choose a character portrait first.");return;} next={id:makeId(),kind:"marker",x,y,label:character.label,variant:"character",assetUrl:character.imageUrl,assetSource:character.sourceUrl,assetSourceLabel:character.sourceLabel,assetCategory:"character",assetVerified:false,assetCropMode:character.cropMode,color:objectColor,layer:"Characters"};
-      }else{
-        const marker=TACTICAL_MARKERS.find(entry=>entry.id===markerType);
-        if(!marker){setStatus("Choose a valid tactical marker.");return;}
-        next={id:makeId(),kind:"marker",x,y,label:marker.label,variant:marker.id,assetSource:marker.sourceUrl,assetSourceLabel:marker.sourceLabel,assetCategory:marker.category??"tactical",assetVerified:false,color:objectColor,layer:"Markers"};
-      }
-    } else if (tool === "eraser") {
-      return;
-    } else if (tool === "image") {
-      if (!imageDraft) { setStatus("Choose an image before placing it."); return; }
-      const imageCount = annotations.filter((item)=>item.kind==="image").length;
-      if (imageCount >= 8) { setStatus("Image limit reached · remove an image before adding another."); return; }
-      if(liveMeetingActive){
-        void startSharedImageUpload(imageDraft,imageDraftName||"Team image",x,y);
-        return;
-      }
-      next = { id:makeId(),kind:"image",x,y,label:imageDraftName || "Team image",imageData:imageDraft,imageAlt:imageDraftName || "Team image",size:1,imageWidth:1,imageHeight:1,aspectRatioLocked:true,cropX:.5,cropY:.5,rotation:0,layer:"Images" };
-      setImageDraft(null);
-    } else if (tool === "player") {
-      if (!selectedPlayer) {
-        setStatus("Choose a team player before placing their marker.");
-        return;
-      }
-      next = { id: makeId(), kind: "player", x, y, playerId: selectedPlayer.user_id, label: selectedPlayer.display_name, size: 1 };
-    } else if (tool === "text") {
-      const label = textDraft.trim();
-      if (!label) {
-        setStatus("Enter a short label before placing it.");
-        return;
-      }
-      next = { id: makeId(), kind: "text", x, y, label: label.slice(0, 180), fontSize: 14, variant: textVariant, color: objectColor, fill: fillColor };
-      setTextDraft("");
-    } else {
-      next = { id: makeId(), kind: "pin", x, y, label: pinType, pinType };
-    }
-    commitAnnotations((current) => [...current, next]);
-    setSelectedId(next.id); setSelectedIds([next.id]);
-    if (next.kind === "player") setAnnotationLabelVisibleId(next.id);
-    // Object placement never publishes focus or changes any participant's camera.
-    
-    setStatus("Saved locally · cloud sync queued.");
-    setTool("select");
-  }, [annotations, annotations.length, canEditCanvas, fillColor, liveMeetingActive, map, markerType, objectColor, pinType, routeDraft, publishRouteDraftPreview, routeArrow, routeDash, routeStyle, selectedPlayer, shapeDraft, shapeType, strokeWidth, textDraft, tool, zoneBoundary, zoneType, publishShapeDraftPreview, clearShapeDraftPreview]);
 
   const finishRoute = useCallback(() => {
     if(routePattern==="branch"&&routeDraft.length<3){setStatus("Branching needs a start point and at least two exit points.");return;}
@@ -2585,14 +2471,12 @@ export default function StratMeet({ teamId, userId, members, canEdit }: Props) {
 
   // Keep the currently staged collaboration hooks visible to TypeScript until their panel contracts are wired.
   void registerClearSharedBoard;
-  void endedBoardDismissedId;
   void registerAssetUploader;
   void registerEphemeralPublisher;
   void registerSharedFocusPublisher;
   void registerHistoryActions;
   void boardGestureActive;
   void handleStratMeetCameraChange;
-  void handleEndedBoardAvailable;
 
   return (
     <>
@@ -2604,7 +2488,7 @@ export default function StratMeet({ teamId, userId, members, canEdit }: Props) {
         </div>
         <div className="strat-workstation-actions">
           <span className="strat-save-state"><i/>{liveMeetingActive?"Live board":"Cloud + offline autosave"}</span>
-          {!isArchivedPreview && canEditCanvas && <button className="strat-clear-button" type="button" onClick={() => setClearConfirmOpen(true)}>{liveMeetingActive?"Clear Board":"Clear Map"}</button>}
+          {canEditCanvas && <button className="strat-clear-button" type="button" onClick={() => setClearConfirmOpen(true)}>{liveMeetingActive?"Clear Board":"Clear Map"}</button>}
           {!liveMeetingActive || canEditLiveBoard ? <button className="strat-export-button" type="button" onClick={() => {setExportProgress(null);setExportStudioOpen(true);}}><span className="strat-icon-export" aria-hidden="true" />Export</button> : null}
         </div>
       </header>
@@ -2628,7 +2512,6 @@ export default function StratMeet({ teamId, userId, members, canEdit }: Props) {
         onBoardClear={handleRemoteBoardClear}
         onMeetingStateChange={handleV2WorkspaceMeetingStateChange}
       />
-      {isArchivedPreview&&endedBoard&&<div className="strat-ended-board-banner" role="status"><div><strong>ENDED MEETING PLAN</strong><span>Read-only · export before {new Date(endedBoard.session.board_export_deadline??new Date(new Date(endedBoard.session.ended_at??new Date().toISOString()).getTime()+24*60*60*1000).toISOString()).toLocaleString()}. After this deadline, the shared plan and uploaded images are permanently cleared and cannot be restored from the server.</span></div><div className="strat-ended-board-actions"><button type="button" onClick={()=>{setExportProgress(null);setExportStudioOpen(true);}}>Export Plan</button><button type="button" onClick={()=>{setEndedBoardDismissedId(endedBoard.session.id);liveMeetingTouchedRef.current=false;setHydratedMapKey("");setEndedBoard(null);setSelectedId(null);setSelectedIds([]);setStatus("Returning to your personal map draft…");}}>Close archive</button></div></div>}
       <div className={"strat-workspace-layout"+(!mobileSettingsOpen?" touchpad-settings-collapsed":"")}>
         <aside className="strat-tool-rail" aria-label="Map tools">
           <button type="button" className={tool === "select" ? "active" : ""} onClick={() => setTool("select")} title="Select and move"><StratToolIcon tool="select" /><small>Select</small></button>
