@@ -180,11 +180,9 @@ test("redundant Share View toolbar control is removed while Follow and live boar
   assert.match(panel, /strat-v2-live/);
   assert.match(panel, /appendStratMeetV2Operation/);
   assert.match(panel, /event:\"operation\"/);
-  assert.match(panel, /dialogRef/);
-  assert.match(panel, /trapFocus/);
-  assert.match(panel, /document\.addEventListener\("keydown",trapFocus\)/);
-  assert.match(panel, /document\.removeEventListener\("keydown",trapFocus\)/);
-  assert.match(panel, /aria-modal="true"/);
+  assert.match(panel, /strat_meet_end_v2/);
+  assert.match(panel, /strat-meet-team-discovery/);
+  assert.doesNotMatch(panel, /claimStratMeetV2Object|releaseStratMeetV2Object|consentOpen|endOpen/);
   assert.match(workspace, /Start meeting on /);
   assert.match(workspace, /Share focus at this point/);
 });
