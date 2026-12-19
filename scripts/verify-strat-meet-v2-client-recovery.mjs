@@ -88,7 +88,7 @@ test("shared cursor identity is stable across departures and private broadcast i
   assert.match(panel, /participantHistoryRef\.current/);
   assert.match(panel, /select\("user_id,joined_at,left_at,last_seen_at"\)/);
   assert.match(panel, /config:\{private:true\}/);
-  assert.match(panel, /channel\.subscribe\(status=>\{channelReady=status==="SUBSCRIBED"/);
+  assert.match(panel, /channel\.subscribe\(status=>\{(?:if\(disposed\)return;)?channelReady=status==="SUBSCRIBED"/);
   assert.match(migration, /payload ->> 'actor_id' = \(select auth\.uid\(\)\)::text/);
   assert.match(migration, /p\.last_seen_at > now\(\) - interval '45 seconds'/);
   assert.match(migration, /event in \('cursor','cursor_leave'\)/);
@@ -303,4 +303,30 @@ test("joined members share one board and private Realtime subscriptions are not 
   assert.match(insertPolicy, /event = any/);
   assert.match(insertPolicy, /payload ->> 'actor_id' = \(select auth\.uid\(\)\)::text/);
   assert.match(migration, /meeting_join_required/);
+});
+
+
+test("first join keeps the board read-only until history and both live channels are ready", async () => {
+  const panel = await read("../src/components/StratMeetV2MeetingPanel.tsx");
+  const workspace = await read("../src/components/StratMeet.tsx");
+  assert.match(panel, /await subscriptionReady/);
+  assert.match(panel, /setBoardHistoryReady\(true\)/);
+  assert.match(panel, /boardHistoryReady \|\| !boardRealtimeReady \|\| !ephemeralRealtimeReady/);
+  assert.match(panel, /onMeetingStateChange\?\.\(false, target\.id\)/);
+  assert.match(workspace, /!liveSessionId \|\| liveMeetingActive/);
+  assert.match(workspace, /if\(mapMatches&&sessionId&&liveBoardResetSessionRef\.current!==sessionId\)/);
+  assert.match(panel, /!boardHistoryReady \|\| readyNotifiedRef\.current !== session\.id/);
+  assert.match(panel, /lastSequenceRef\.current = 0; clientSequenceRef\.current = 0/);
+});
+
+test("private broadcast channel authorization does not expire on a 45-second heartbeat window", async () => {
+  const migration = await read("../supabase/migrations/20261219083000_strat_meet_v2_remove_realtime_heartbeat_auth_race.sql");
+  const selectPolicy = migration.slice(migration.indexOf('create policy "strat meet v2 team members receive ownerless board broadcasts"'), migration.indexOf('drop policy if exists "strat meet v2 team members send ownerless board broadcasts"'));
+  const insertPolicy = migration.slice(migration.indexOf('create policy "strat meet v2 team members send ownerless board broadcasts"'));
+  assert.match(selectPolicy, /extension = 'broadcast'/);
+  assert.match(selectPolicy, /p\.left_at is null/);
+  assert.doesNotMatch(selectPolicy, /last_seen_at|45 seconds/i);
+  assert.match(insertPolicy, /event = any/);
+  assert.match(insertPolicy, /payload ->> 'actor_id'/);
+  assert.doesNotMatch(insertPolicy, /last_seen_at|45 seconds/i);
 });
