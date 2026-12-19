@@ -1685,3 +1685,10 @@ button.strat-mode-card:hover { border-color: rgba(112,216,237,.62); transform: t
 @media(prefers-reduced-motion:reduce){
   .strat-map-card{transition:none!important}
 }
+
+
+@media(max-width:640px){
+  .strat-map-start-meeting{width:44px;height:44px;right:12px;top:12px}
+  .strat-settings-edge-tab{min-height:44px}
+  .strat-properties input,.strat-properties select,.strat-properties textarea{min-height:44px}
+}
