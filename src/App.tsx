@@ -1211,7 +1211,10 @@ export default function App() {
               </>}
             </section>
           </>:<>
-          {section !== "Tactical Lab" && section !== "Strat Meet" && section !== "Evolution" && section !== "Rubric Studio" && section !== "My Evolution" && <>\n            <h1>{section==="Players" ? <>Team roster.<br/><span>People & roles.</span></> : <>{section}.</>}</h1>\n          </>}\n          {section === "Tactical Lab" && <TacticalLab teamId={team?.id ?? null} />}
+          {section !== "Tactical Lab" && section !== "Strat Meet" && section !== "Evolution" && section !== "Rubric Studio" && section !== "My Evolution" && <>
+            <h1>{section==="Players" ? <>Team roster.<br/><span>People & roles.</span></> : <>{section}.</>}</h1>
+          </>}
+          {section === "Tactical Lab" && <TacticalLab teamId={team?.id ?? null} />}
           {section === "Strat Meet" && <StratMeet teamId={team?.id ?? ""} userId={sessionUserId} members={teamMembers} canEdit={canPresentStratMeet} isOwner={team?.membership_role === "owner"} assignedIglId={iglUserId || null} />}
 
           {(section==="StratForge") && <Suspense fallback={<div className="pt-loading">Opening StratForge workspace…</div>}><PlanningTrainingCenter teamId={team?.id||""} members={teamMembers} userId={sessionUserId} canManage={!!team&&teamUiCapabilities.canManageAssignments} canAssignTasks={!!team&&teamUiCapabilities.canManageAssignments||teamMembers.some(m=>m.user_id===sessionUserId&&/igl/i.test(m.assigned_role||""))} language={drillLanguage} onLanguageChange={changeDrillLanguage}/></Suspense>}
