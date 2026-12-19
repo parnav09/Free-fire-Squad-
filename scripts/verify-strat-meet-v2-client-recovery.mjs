@@ -289,3 +289,19 @@ test("Strat Meet follow preserves the sender camera zoom through the full broadc
   assert.match(panel, /const camera=rawCamera&&rawCamera\.center/);
   assert.match(panel, /onPlayerStateChangeRef\.current\?\.\(\{actor_id:actorId,tool:value\.tool,zoom:Number\(value\.zoom\),region:region\?\?null,camera,/);
 });
+
+
+test("joined members share one board and private Realtime subscriptions are not blocked by event filtering", async () => {
+  const migration = await read("../supabase/migrations/20261219103000_strat_meet_v2_joined_member_shared_board_authorization.sql");
+  const selectPolicy = migration.slice(migration.indexOf('create policy "strat meet v2 team members receive ownerless board broadcasts"'), migration.indexOf('drop policy if exists "strat meet v2 team members send ownerless board broadcasts"'));
+  const insertPolicy = migration.slice(migration.indexOf('create policy "strat meet v2 team members send ownerless board broadcasts"'), migration.indexOf('drop policy if exists "strat meet v2 members read operations"'));
+  assert.match(selectPolicy, /extension = 'broadcast'/);
+  assert.match(selectPolicy, /realtime\\.topic\\(\\)/);
+  assert.match(selectPolicy, /p\\.left_at is null/);
+  assert.match(selectPolicy, /p\\.last_seen_at > now\\(\\) - interval '45 seconds'/);
+  assert.doesNotMatch(selectPolicy, /\\bevent\\s*=|event\\s+any/i);
+  assert.match(insertPolicy, /event = any/);
+  assert.match(insertPolicy, /payload ->> 'actor_id' = \\(select auth\\.uid\\(\\)\\)::text/);
+  assert.match(migration, /meeting_join_required/);
+  assert.doesNotMatch(migration, /presenter|owner_only|consent_required/i);
+});
