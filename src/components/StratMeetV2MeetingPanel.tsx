@@ -20,6 +20,7 @@ export default function StratMeetV2MeetingPanel(props: Props) {
   const [activeMeetings, setActiveMeetings] = useState<Session[]>([]);
   const [session, setSession] = useState<Session | null>(null);
   const [joined, setJoined] = useState(false);
+  const [joining, setJoining] = useState(false);
   const [historyReady, setHistoryReady] = useState(false);
   const [realtimeReady, setRealtimeReady] = useState(false);
   const [initializationError, setInitializationError] = useState("");
@@ -138,7 +139,7 @@ export default function StratMeetV2MeetingPanel(props: Props) {
 
   const join = async (target: Session) => {
     unlockJoinAudio();
-    setBusy(true); setNotice("");
+    setBusy(true); setJoining(true); setNotice("");
     try {
       const joinedResult = await supabase!.rpc("strat_meet_join_v2", { p_session_id: target.id });
       if (joinedResult.error) throw joinedResult.error;
@@ -150,11 +151,11 @@ export default function StratMeetV2MeetingPanel(props: Props) {
       if (consent.data) playJoinSound();
       if (!consent.data) setConsentOpen(true);
     } catch (error) { setNotice(error instanceof Error ? error.message : "Could not join this meeting."); }
-    finally { setBusy(false); }
+    finally { setBusy(false); setJoining(false); }
   };
 
   const start = async () => {
-    setBusy(true); setNotice("");
+    setBusy(true); setJoining(true); setNotice("");
     try {
       const target = await startStratMeetV2(supabase!, teamId, mapId) as Session;
       await join(target);
@@ -162,7 +163,7 @@ export default function StratMeetV2MeetingPanel(props: Props) {
       const message = error instanceof Error ? error.message : "";
       setNotice(message.includes("duplicate") || message.includes("unique") ? "A meeting is already active on this map." : "Could not start the meeting.");
       await refresh();
-    } finally { setBusy(false); }
+    } finally { setBusy(false); setJoining(false); }
   };
 
   const confirmSync = async () => {
@@ -562,10 +563,20 @@ export default function StratMeetV2MeetingPanel(props: Props) {
   }, [joined, onMeetingStateChange, session]);
 
   const initializationReady = joined && !consentOpen && historyReady && realtimeReady;
-  const initializationStage = !historyReady ? "hydrating" : !realtimeReady ? "connecting" : "ready";
+  const initializationStage = joining ? "joining" : !historyReady ? "hydrating" : !realtimeReady ? "connecting" : "ready";
+  const initializationVisible = joining || (joined && !consentOpen && !initializationReady);
+  const initializationScreen = initializationVisible ? <div className="strat-v2-initializing" role="status" aria-live="polite">
+    <div className="strat-v2-init-orbit" aria-hidden="true"><svg viewBox="0 0 64 64"><path d="M32 5 54 18v28L32 59 10 46V18L32 5Z"/><path d="M32 17 44 24v16l-12 7-12-7V24l12-7Z"/><path d="M32 25v14M25 32h14"/></svg></div>
+    <span className="strat-v2-init-kicker">SQUAD OS · STRAT MEET</span>
+    <h2>Preparing your live board</h2>
+    <p className="strat-v2-init-stage">{initializationStage === "joining" ? "Joining meeting" : initializationStage === "hydrating" ? "Hydrating tactical board" : "Connecting live collaboration"}</p>
+    <div className="strat-v2-init-track" aria-hidden="true"><span className={historyReady ? "is-complete" : ""}/></div>
+    <span className="strat-v2-init-foot">Your editing tools unlock after the shared board is verified.</span>
+    {initializationError && <div className="strat-v2-init-error"><span>{initializationError}</span><button type="button" onClick={() => { setHistoryReady(false); setRealtimeReady(false); setInitializationError(""); setSyncState("retrying"); setInitializationRetryToken(value => value + 1); }}>Retry</button></div>}
+  </div> : null;
 
   if (placement === "entry") {
-    return activeMeetings.length ? <div className="strat-v2-entry-list">{activeMeetings.map(meeting => <div className="strat-v2-join-card" key={meeting.id}><div><span>ACTIVE TEAM MEETING</span><strong>{mapName(meeting.map_id)}</strong><small>Started by {memberName(meeting.started_by)}</small></div><button disabled={busy} onClick={() => void join(meeting)}>Join</button></div>)}</div> : null;
+    return <>{activeMeetings.length ? <div className="strat-v2-entry-list">{activeMeetings.map(meeting => <div className="strat-v2-join-card" key={meeting.id}><div><span>ACTIVE TEAM MEETING</span><strong>{mapName(meeting.map_id)}</strong><small>Started by {memberName(meeting.started_by)}</small></div><button disabled={busy} onClick={() => void join(meeting)}>Join</button></div>)}</div> : null}{initializationScreen}</>;
   }
 
   return <div className="strat-v2-panel">
@@ -575,15 +586,7 @@ export default function StratMeetV2MeetingPanel(props: Props) {
         : <button disabled={busy || !!session} onClick={() => session ? void join(session) : void start()}>{session ? "Join meeting" : "Start meeting"}</button>}
     </div>
     {notice && <p className="strat-v2-notice" role="status">{notice}</p>}
-    {joined && !consentOpen && !initializationReady && <div className="strat-v2-initializing" role="status" aria-live="polite">
-      <div className="strat-v2-init-orbit" aria-hidden="true"><svg viewBox="0 0 64 64"><path d="M32 5 54 18v28L32 59 10 46V18L32 5Z"/><path d="M32 17 44 24v16l-12 7-12-7V24l12-7Z"/><path d="M32 25v14M25 32h14"/></svg></div>
-      <span className="strat-v2-init-kicker">SQUAD OS · STRAT MEET</span>
-      <h2>Preparing your live board</h2>
-      <p className="strat-v2-init-stage">{initializationStage === "hydrating" ? "Hydrating tactical board" : "Connecting live collaboration"}</p>
-      <div className="strat-v2-init-track" aria-hidden="true"><span className={historyReady ? "is-complete" : ""}/></div>
-      <span className="strat-v2-init-foot">Your editing tools unlock after the shared board is verified.</span>
-      {initializationError && <div className="strat-v2-init-error"><span>{initializationError}</span><button type="button" onClick={() => { setHistoryReady(false); setRealtimeReady(false); setInitializationError(""); setSyncState("retrying"); setInitializationRetryToken(value => value + 1); }}>Retry</button></div>}
-    </div>}
+    {initializationScreen}
     {editingConflict && <p className="strat-v2-conflict" role="status">{editingConflict}</p>}
     
     {joined && <div className="strat-v2-participants" aria-label="Joined players">{[...joinedParticipants].sort((a,b)=>a.joined_at.localeCompare(b.joined_at)||a.user_id.localeCompare(b.user_id)).map(row=>{const member=members.find(item=>item.user_id===row.user_id),name=member?.display_name??"Team member";return <div className="strat-v2-participant" key={row.user_id}><button type="button" className="strat-v2-avatar" style={{"--participant-color":participantColor(row.user_id)} as import("react").CSSProperties} aria-label={"Show full name: "+name} aria-expanded={expandedParticipant===row.user_id} onClick={()=>setExpandedParticipant(current=>current===row.user_id?null:row.user_id)}>{name.trim().charAt(0).toUpperCase()||"?"}</button>{expandedParticipant===row.user_id&&<span className="strat-v2-participant-name">{name}</span>}</div>})}</div>}
