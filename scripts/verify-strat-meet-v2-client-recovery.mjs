@@ -227,7 +227,7 @@ test("entry Join hands off to the workspace before making the single authoritati
   const panel = await read("../src/components/StratMeetV2MeetingPanel.tsx");
   const workspace = await read("../src/components/StratMeet.tsx");
   const entry = panel.slice(panel.indexOf('if (placement === "entry")'), panel.indexOf('return <div className={joined'));
-  assert.match(entry, /onOpenMap\(meeting\.map_id\)/);
+  assert.match(entry, /onOpenMap\?\.\(meeting\.map_id\)/);
   assert.doesNotMatch(entry, /onClick=\{\(\) => void join\(meeting\)\}/);
   assert.match(workspace, /setAutoJoinLiveMeeting\(true\);[\s\S]{0,180}setMap\(target\);[\s\S]{0,100}setScreen\("workstation"\)/);
   assert.match(panel, /if \(autoJoin && session && !joined\) void join\(session\)/);
