@@ -1397,7 +1397,14 @@ export default function StratMeet({ teamId, userId, members, canEdit }: Props) {
       setScreen("workstation");
     };
     try {
-      if (!existing.data) await startStratMeetV2(supabase!, teamId, target.id);
+      if (!existing.data) {
+        const started = await startStratMeetV2(supabase!, teamId, target.id) as { map_id?: string };
+        const startedMap = STRAT_MEET_MAPS.find(item => item.id === started.map_id);
+        if (startedMap) {
+          enterWorkspace(startedMap);
+          return;
+        }
+      }
       enterWorkspace(activeMap ?? target);
     } catch (error) {
       const message = error instanceof Error ? error.message : "";
