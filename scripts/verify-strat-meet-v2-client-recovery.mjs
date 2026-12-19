@@ -194,7 +194,7 @@ test("redundant Share View toolbar control is removed while Follow and live boar
   assert.match(workspace, /if\(followedPlayerIdRef\.current\)return;/);
   assert.match(workspace, /if\(followedPlayerIdRef\.current\)\{if\(event\.cancelable\)event\.preventDefault\(\);return;\}/);
   assert.match(workspace, /disabled=\{!!followedPlayerId\}/);
-  assert.match(workspace, /followedPlayerIdRef\.current===state\.actor_id/);
+  assert.match(workspace, /state\.actor_id===followedPlayerIdRef\.current/);
   assert.match(workspace, /personalCameraBeforeFollowRef\.current=\{zoom:cameraStateRef\.current\.zoom,offset:\{\.\.\.cameraStateRef\.current\.offset\}\}/);
   assert.match(workspace, /followedPlayerIdRef\.current=null;setFollowedPlayerId\(null\);setFollowPaused\(true\)/);
   assert.doesNotMatch(workspace, />[×↑↓−+]<\/button>/);
