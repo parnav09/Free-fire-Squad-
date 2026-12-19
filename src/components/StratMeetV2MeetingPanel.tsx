@@ -29,6 +29,10 @@ export default function StratMeetV2MeetingPanel(props: Props) {
   const sessionRef = useRef<Session | null>(null);
   sessionRef.current = session;
   const [joined, setJoined] = useState(false);
+  const [boardHistoryReady, setBoardHistoryReady] = useState(false);
+  const [boardRealtimeReady, setBoardRealtimeReady] = useState(false);
+  const [ephemeralRealtimeReady, setEphemeralRealtimeReady] = useState(false);
+  const readyNotifiedRef = useRef<string | null>(null);
   const joinedRef = useRef(false);
   joinedRef.current = joined;
   const [busy, setBusy] = useState(false);
@@ -148,6 +152,12 @@ export default function StratMeetV2MeetingPanel(props: Props) {
 
 
   useEffect(() => { if (autoJoin && session && !joined) void join(session); }, [autoJoin, session?.id]);
+  useEffect(() => {
+    if (!session || !joined || !boardHistoryReady || !boardRealtimeReady || !ephemeralRealtimeReady || readyNotifiedRef.current === session.id) return;
+    readyNotifiedRef.current = session.id;
+    setSyncState("synced");
+    onMeetingStateChange?.(true, session.id);
+  }, [session?.id, joined, boardHistoryReady, boardRealtimeReady, ephemeralRealtimeReady, onMeetingStateChange]);
 
   const mapName = (id: string) => STRAT_MEET_MAPS.find(item => item.id === id)?.name ?? id;
 
@@ -159,13 +169,17 @@ export default function StratMeetV2MeetingPanel(props: Props) {
       const joinedResult = await supabase!.rpc("strat_meet_join_v2", { p_session_id: target.id });
       if (joinedResult.error) throw joinedResult.error;
       setSession(target); setJoined(true);
+      setBoardHistoryReady(false); setBoardRealtimeReady(false); setEphemeralRealtimeReady(false);
+      readyNotifiedRef.current = null;
+      setSyncState("syncing");
+      // Reserve the session and lock map editing until history + both live channels are ready.
+      onMeetingStateChange?.(false, target.id);
       // Never let an autoplay-restricted AudioContext delay the actual join.
       void audioUnlock.then(ready => {
         if (ready && sessionRef.current?.id === target.id && joinedRef.current) playJoinSound();
       }).catch(() => {});
       playJoinHaptic();
       onOpenMap?.(target.map_id);
-      onMeetingStateChange?.(true, target.id);
     } catch (error) { setNotice(readableStratMeetError(error, "Could not join this meeting.")); }
     finally { setBusy(false); }
   };
@@ -190,7 +204,8 @@ export default function StratMeetV2MeetingPanel(props: Props) {
     try {
       const result = await supabase!.rpc("strat_meet_presence_v2", { p_session_id: session.id, p_leave: true });
       if (result.error) throw result.error;
-      setJoined(false); onMeetingStateChange?.(false, null);
+      setJoined(false); setBoardHistoryReady(false); setBoardRealtimeReady(false); setEphemeralRealtimeReady(false); readyNotifiedRef.current = null;
+      onMeetingStateChange?.(false, null);
     } catch (error) {
       setNotice(readableStratMeetError(error, "Could not leave this board."));
     } finally { setBusy(false); }
@@ -202,7 +217,7 @@ export default function StratMeetV2MeetingPanel(props: Props) {
     try {
       const result = await supabase!.rpc("strat_meet_end_v2", { p_session_id: session.id });
       if (result.error) throw result.error;
-      setJoined(false); setSession(null);
+      setJoined(false); setSession(null); setBoardHistoryReady(false); setBoardRealtimeReady(false); setEphemeralRealtimeReady(false); readyNotifiedRef.current = null;
       setActiveMeetings(current => current.filter(item => item.id !== session.id));
       onMeetingStateChange?.(false, null);
       setNotice("Shared session ended.");
@@ -320,17 +335,19 @@ export default function StratMeetV2MeetingPanel(props: Props) {
       sendPlayerState(state);
     };
     const heartbeat=window.setInterval(()=>{if(lastPoint)sendPoint(lastPoint);if(latestPlayerState)sendPlayerState(latestPlayerState);},1800);
-    channel.subscribe(status=>{channelReady=status==="SUBSCRIBED";ephemeralChannelReadyRef.current=channelReady;if(channelReady){if(lastPoint)sendPoint(lastPoint);if(pendingPreview){const latest=pendingPreview;pendingPreview=null;sendPreviewNow(latest);}if(pendingPlayerState){const latest=pendingPlayerState;pendingPlayerState=null;publishPlayerState(latest);}}});
+    channel.subscribe(status=>{channelReady=status==="SUBSCRIBED";ephemeralChannelReadyRef.current=channelReady;setEphemeralRealtimeReady(channelReady);if(channelReady){if(lastPoint)sendPoint(lastPoint);if(pendingPreview){const latest=pendingPreview;pendingPreview=null;sendPreviewNow(latest);}if(pendingPlayerState){const latest=pendingPlayerState;pendingPlayerState=null;publishPlayerState(latest);}}});
     onCursorPublisherReady?.(publish);
     onEphemeralPublisherReady?.(publishPreview);
     onPlayerStatePublisherReady?.(publishPlayerState);
-    return()=>{disposed=true;rosterRefreshSequenceRef.current+=1;window.clearInterval(heartbeat);if(previewTimer!==undefined)window.clearTimeout(previewTimer);pendingPreview=null;pendingPlayerState=null;if(lastPoint)void channel.send({type:"broadcast",event:"cursor_leave",payload:{actor_id:userId,left:true}});onCursorPublisherReady?.(null);onEphemeralPublisherReady?.(null);onPlayerStatePublisherReady?.(null);onJoinedParticipantsChange?.([]);onEphemeralEventsChange?.([]);ephemeralChannelReadyRef.current=false;if(ephemeralChannelRef.current===channel)ephemeralChannelRef.current=null;void supabase!.removeChannel(channel);void supabase!.removeChannel(roster);};
+    return()=>{disposed=true;rosterRefreshSequenceRef.current+=1;window.clearInterval(heartbeat);if(previewTimer!==undefined)window.clearTimeout(previewTimer);pendingPreview=null;pendingPlayerState=null;if(lastPoint)void channel.send({type:"broadcast",event:"cursor_leave",payload:{actor_id:userId,left:true}});onCursorPublisherReady?.(null);onEphemeralPublisherReady?.(null);onPlayerStatePublisherReady?.(null);onJoinedParticipantsChange?.([]);onEphemeralEventsChange?.([]);ephemeralChannelReadyRef.current=false;setEphemeralRealtimeReady(false);if(ephemeralChannelRef.current===channel)ephemeralChannelRef.current=null;void supabase!.removeChannel(channel);void supabase!.removeChannel(roster);};
   },[session?.id,joined,placement,userId,members,participantColor,onCursorPublisherReady,onCursorEvent,onEphemeralEventsChange,onEphemeralPublisherReady,onJoinedParticipantsChange,onPlayerStatePublisherReady,onBoardClear,playJoinSound]);
 
   useEffect(() => {
     if (!session || !joined || !onAnnotationsChange) return;
     let disposed = false;
     let hydrating = true;
+    setBoardHistoryReady(false); setBoardRealtimeReady(false);
+    lastSequenceRef.current = 0; clientSequenceRef.current = 0; recoveryInProgressRef.current = null;
     const buffered: import("../lib/strat-meet-v2/realtime").StratMeetV2Operation[] = [];
     const applyOperation = (operation: import("../lib/strat-meet-v2/realtime").StratMeetV2Operation, objects?: Map<string, Record<string, unknown>>) => {
       if (operation.operation_sequence <= lastSequenceRef.current) return;
@@ -384,23 +401,50 @@ export default function StratMeetV2MeetingPanel(props: Props) {
         }
         if (rows.length < 500) break;
       }
+      if (!disposed && cursor < highWaterSequence) throw new Error("meeting_history_incomplete");
     };
     const recoverMissingOperations = () => {
       if (recoveryInProgressRef.current) return recoveryInProgressRef.current;
-      recoveryInProgressRef.current = fetchAfter(lastSequenceRef.current).then(() => {
-        buffered.sort((a,b)=>a.operation_sequence-b.operation_sequence);
-        const pending = buffered.splice(0);
-        for (const item of pending) applyOperation(item);
-      }).catch(() => setSyncState("retrying")).finally(() => { recoveryInProgressRef.current = null; });
+      recoveryInProgressRef.current = (async () => {
+        let passes = 0;
+        while (!disposed && buffered.length && passes < 6) {
+          passes += 1;
+          await fetchAfter(lastSequenceRef.current);
+          buffered.sort((a,b)=>a.operation_sequence-b.operation_sequence);
+          const pending = buffered.splice(0);
+          for (const item of pending) {
+            if (item.operation_sequence <= lastSequenceRef.current) continue;
+            if (item.operation_sequence > lastSequenceRef.current + 1) { buffered.push(item); continue; }
+            applyOperation(item);
+          }
+        }
+        if (buffered.length) throw new Error("meeting_history_recovery_failed");
+      })().catch(() => setSyncState("retrying")).finally(() => { recoveryInProgressRef.current = null; });
       return recoveryInProgressRef.current;
     };
+    let resolveSubscriptionReady!: () => void;
+    let subscriptionReadySettled = false;
+    const subscriptionReady = new Promise<void>(resolve => {
+      resolveSubscriptionReady = () => { if (!subscriptionReadySettled) { subscriptionReadySettled = true; resolve(); } };
+    });
     const channel = subscribeToStratMeetV2(supabase!, session.id, {
       onOperation: operation => { if (hydrating) buffered.push(operation); else applyOperation(operation); },
-      onStatus: status => {setSyncState(status === "SUBSCRIBED" ? "synced" : "retrying");if(status==="SUBSCRIBED"&&!hydrating){void recoverMissingOperations();replayQueuedOperationsRef.current();}},
+      onStatus: status => {
+        const ready = status === "SUBSCRIBED";
+        setBoardRealtimeReady(ready);
+        setSyncState(ready ? (hydrating ? "syncing" : "synced") : "retrying");
+        if (ready) {
+          resolveSubscriptionReady();
+          if (!hydrating) { void recoverMissingOperations(); replayQueuedOperationsRef.current(); }
+        }
+      },
     });
     void (async () => {
       const objects = new Map<string, Record<string, unknown>>();
       try {
+        // Never expose the editable board until the private channel is actually subscribed.
+        await subscriptionReady;
+        if (disposed) return;
         await fetchAfter(0, objects);
         if (disposed) return;
         const snapshot = Array.from(objects.values());
@@ -411,7 +455,9 @@ export default function StratMeetV2MeetingPanel(props: Props) {
         buffered.sort((a,b)=>a.operation_sequence-b.operation_sequence);
         for (const operation of buffered.splice(0)) applyOperation(operation);
         if (buffered.length) await recoverMissingOperations();
+        if (!disposed) setBoardHistoryReady(true);
       } catch {
+        setBoardHistoryReady(false);
         setSyncState("retrying");
         setNotice("Meeting history is still loading. Reconnecting will resume recovery.");
       }
