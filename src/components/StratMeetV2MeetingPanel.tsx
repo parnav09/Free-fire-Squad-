@@ -18,7 +18,11 @@ export default function StratMeetV2MeetingPanel(props: Props) {
   const onPlayerStateChangeRef=useRef(onPlayerStateChange);onPlayerStateChangeRef.current=onPlayerStateChange;
   const [activeMeetings, setActiveMeetings] = useState<Session[]>([]);
   const [session, setSession] = useState<Session | null>(null);
+  sessionRef.current = session;
   const [joined, setJoined] = useState(false);
+  const joinedRef = useRef(false);
+  joinedRef.current = joined;
+  const sessionRef = useRef<Session | null>(null);
   const [busy, setBusy] = useState(false);
   const [notice, setNotice] = useState("");
   const [syncState, setSyncState] = useState("synced");
@@ -89,14 +93,24 @@ export default function StratMeetV2MeetingPanel(props: Props) {
     if (result.error) { setNotice("Meetings are temporarily unavailable."); return; }
     const rows = (result.data ?? []) as Session[];
     setActiveMeetings(rows);
-    setSession(rows.find(row => row.map_id === mapId) ?? null);
-  }, [teamId, mapId]);
+    const currentSession = sessionRef.current;
+    const currentStillActive = !!currentSession && rows.some(row => row.id === currentSession.id);
+    const nextSession = currentStillActive ? currentSession : rows.find(row => row.map_id === mapId) ?? null;
+    if (joinedRef.current && currentSession && !currentStillActive) {
+      setJoined(false);
+      setJoinedParticipants([]);
+      setParticipantHistory([]);
+      onMeetingStateChange?.(false, null);
+      setNotice("This shared session has ended.");
+    }
+    setSession(nextSession);
+  }, [teamId, mapId, onMeetingStateChange]);
 
   useEffect(() => { void refresh(); }, [refresh]);
   useEffect(() => {
     const channel = supabase!.channel("strat-meet-team-discovery:" + teamId)
       .on("postgres_changes", { event: "*", schema: "public", table: "strat_meet_sessions_v2", filter: "team_id=eq." + teamId }, () => { void refresh(); })
-      .subscribe();
+      .subscribe(status => { if (status === "SUBSCRIBED") void refresh(); });
     return () => { void supabase!.removeChannel(channel); };
   }, [teamId, refresh]);
 
