@@ -756,7 +756,7 @@ export default function StratMeet({ teamId, userId, members, canEdit }: Props) {
   const followAnimationRef=useRef<number|undefined>(undefined);
   const followCameraRef=useRef({zoom,offset});
   const followMapCenterRef=useRef<TacticalPoint>({x:.5,y:.5});
-  const followTargetRef=useRef<{region:{x:number;y:number;width:number;height:number};intent:"gesture"|"settled-camera"}|null>(null);
+  const followTargetRef=useRef<{region:{x:number;y:number;width:number;height:number};intent:"gesture"|"settled-camera";zoom?:number}|null>(null);
   const followFrameTimeRef=useRef<number|undefined>(undefined);
   useEffect(()=>{followCameraRef.current={zoom,offset};},[zoom,offset]);
   const getNormalizedViewport=useCallback(()=>{
@@ -789,7 +789,7 @@ export default function StratMeet({ teamId, userId, members, canEdit }: Props) {
     if(followAnimationRef.current===undefined&&visible){
       followMapCenterRef.current={x:visible.x+visible.width/2,y:visible.y+visible.height/2};
     }
-    followTargetRef.current={region,intent:intent??"settled-camera"};
+    followTargetRef.current={region,intent:intent??"settled-camera",zoom:sourceZoom};
     if(window.matchMedia("(prefers-reduced-motion: reduce)").matches){
       if(followAnimationRef.current!==undefined)cancelAnimationFrame(followAnimationRef.current);
       const targetOffset=getFocusOffset(target,dimensions);
@@ -810,6 +810,7 @@ export default function StratMeet({ teamId, userId, members, canEdit }: Props) {
       const activeDimensions={mapWidth:activeStage.offsetWidth,mapHeight:activeStage.offsetHeight,viewWidth:activeViewport.clientWidth,viewHeight:activeViewport.clientHeight};
       if(!activeDimensions.mapWidth||!activeDimensions.mapHeight||!activeDimensions.viewWidth||!activeDimensions.viewHeight){followAnimationRef.current=undefined;followFrameTimeRef.current=undefined;return;}
       const targetCamera=focusCameraForRegion(nextTarget.region,activeDimensions,maxZoomRef.current);
+      if(Number.isFinite(nextTarget.zoom))targetCamera.zoom=clamp(nextTarget.zoom!,1,maxZoomRef.current);
       if(window.matchMedia("(prefers-reduced-motion: reduce)").matches){
         const finalOffset=getFocusOffset(targetCamera,activeDimensions);
         followMapCenterRef.current=targetCamera.center;
