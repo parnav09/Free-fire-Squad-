@@ -146,11 +146,12 @@ test("touchpad entrance and dismissal are animated while reduced-motion preferen
 
 test("advanced controls are progressively disclosed and mode/settings affordances use consistent SVG icons", async () => {
   const workspace = await read("../src/components/StratMeet.tsx");
+  const meetingPanel = await read("../src/components/StratMeetV2MeetingPanel.tsx");
   const css = await read("../src/components/StratMeet.css");
   assert.match(workspace, /<summary>Advanced route options<\/summary>/);
   assert.match(workspace, /<summary>Per-segment styling<\/summary>/);
   assert.match(workspace, /<summary>Board management/);
-  assert.match(workspace, /className="strat-map-start-meeting"[\s\S]*?<svg/);
+  assert.match(meetingPanel, /className="strat-v2-map-entry"[\s\S]*?className="strat-v2-primary"/);
   assert.match(workspace, /className="strat-settings-edge-tab"[\s\S]*?<svg/);
   assert.match(workspace, /function StratPinGlyph/);
   assert.match(workspace, /<StratPinGlyph type=/);
