@@ -8,7 +8,6 @@ import PeerDailyEvaluationWorkspace from "./components/PeerDailyEvaluationWorksp
 import PeerDailyEvaluationOperations from "./components/PeerDailyEvaluationOperations";
 import PeerMyEvolutionDashboard from "./components/PeerMyEvolutionDashboard";
 import TacticalLab from "./components/TacticalLab";
-import StratMeet from "./components/StratMeet";
 import DailyEvolutionErrorBoundary from "./components/DailyEvolutionErrorBoundary";
 import { currentISOWeekKey, initialPlayers, makeSquareTeamLogo, readPlayers, safeStorageGetItem, safeStorageRemoveItem, safeStorageSetItem, type Player } from "./app/foundation-utils";
 import characterCatalogue from "./data/characterProfiles.json";
@@ -1100,7 +1099,6 @@ export default function App() {
   const mobileNavLabel: Record<string,string> = {Players:"Players",Tournament:"Matches",StratForge:"Forge","Tactical Lab":"Lab","Strat Meet":"Strat", "Weekly Review":"Review","Player Trends":"Trends","My Evolution":"My Evo",Profile:"Profile",Settings:"Settings"};
   const navIcon: Record<string,string> = {Players:"♙",Tournament:"◷",StratForge:"◈","Tactical Lab":"⌘","Strat Meet":"⌖","Weekly Review":"▤","Player Trends":"⌁",Evolution:"⌁","My Evolution":"⌖",Profile:"♙",Settings:"⚙"};
   const onboarding=!signedIn||!team;
-  const canPresentStratMeet = !!team && (team.membership_role === "owner" || iglUserId === sessionUserId);
   if (combatNexusView && !onboarding) {
     const isCharacters = combatNexusView === "characters";
     const isPets = combatNexusView === "pets";
@@ -1215,7 +1213,7 @@ export default function App() {
             <h1>{section==="Players" ? <>Team roster.<br/><span>People & roles.</span></> : <>{section}.</>}</h1>
           </>}
           {section === "Tactical Lab" && <TacticalLab teamId={team?.id ?? null} />}
-          {section === "Strat Meet" && <StratMeet teamId={team?.id ?? ""} userId={sessionUserId} members={teamMembers} canEdit={canPresentStratMeet} isOwner={team?.membership_role === "owner"} assignedIglId={iglUserId || null} />}
+          {section === "Strat Meet" && <section className="strat-meet-rebuild-placeholder" aria-labelledby="strat-meet-rebuild-title"><div className="strat-meet-rebuild-kicker">WORKSPACE UPDATE</div><h2 id="strat-meet-rebuild-title">Strat Meet is being rebuilt</h2><p>The previous shared live-map meeting has been retired while a clean replacement is prepared. Your other SQUAD OS workspaces remain available.</p><span className="strat-meet-rebuild-status"><i aria-hidden="true" /> Temporarily unavailable</span></section>}
 
           {(section==="StratForge") && <Suspense fallback={<div className="pt-loading">Opening StratForge workspace…</div>}><PlanningTrainingCenter teamId={team?.id||""} members={teamMembers} userId={sessionUserId} canManage={!!team&&teamUiCapabilities.canManageAssignments} canAssignTasks={!!team&&teamUiCapabilities.canManageAssignments||teamMembers.some(m=>m.user_id===sessionUserId&&/igl/i.test(m.assigned_role||""))} language={drillLanguage} onLanguageChange={changeDrillLanguage}/></Suspense>}
           {(section==="Evolution"||section==="Rubric Studio")&&<><div className="evolution-studio-tabs" role="tablist" aria-label="Evolution sections"><button type="button" role="tab" aria-selected={section==="Evolution"} className={section==="Evolution"?"active":""} onClick={()=>setSection("Evolution")}>Daily Evolution</button><button type="button" role="tab" aria-selected={section==="Rubric Studio"} className={section==="Rubric Studio"?"active":""} onClick={()=>setSection("Rubric Studio")}>Rubric Studio</button></div>{section==="Evolution"?<DailyEvolutionErrorBoundary key={team?.id||"no-team"}><PeerDailyEvaluationWorkspace client={supabase} teamId={team?.id||""} userId={sessionUserId} autoOpenPending={openPendingRatingOnEvolution} onPendingRatingOpened={()=>setOpenPendingRatingOnEvolution(false)}/></DailyEvolutionErrorBoundary>:team?.id&&supabase?<RubricRoleWeightEditor client={supabase} teamId={team.id} membershipRole={team.membership_role}/>:<p className="intro">Select a team to open Rubric Studio.</p>}</> }
