@@ -3,14 +3,33 @@
 -- the seven publication members, and the 19 live V2 functions.
 -- Storage buckets and unrelated objects are intentionally untouched.
 
--- Remove only Strat Meet tables from the existing realtime publication.
-ALTER PUBLICATION supabase_realtime DROP TABLE IF EXISTS public.strat_meet_sessions_v2;
-ALTER PUBLICATION supabase_realtime DROP TABLE IF EXISTS public.strat_meet_participants_v2;
-ALTER PUBLICATION supabase_realtime DROP TABLE IF EXISTS public.strat_meet_operations_v2;
-ALTER PUBLICATION supabase_realtime DROP TABLE IF EXISTS public.strat_meet_board_state_v2;
-ALTER PUBLICATION supabase_realtime DROP TABLE IF EXISTS public.strat_meet_end_proposals_v2;
-ALTER PUBLICATION supabase_realtime DROP TABLE IF EXISTS public.strat_meet_end_votes_v2;
-ALTER PUBLICATION supabase_realtime DROP TABLE IF EXISTS public.strat_meet_object_leases_v2;
+-- ALTER PUBLICATION ... DROP TABLE has no IF EXISTS clause in PostgreSQL 17.
+-- Guard each publication removal with an explicit membership IF EXISTS check.
+DO $$
+BEGIN
+  IF EXISTS (SELECT 1 FROM pg_publication_tables WHERE pubname = 'supabase_realtime' AND schemaname = 'public' AND tablename = 'strat_meet_sessions_v2') THEN
+    EXECUTE 'ALTER PUBLICATION supabase_realtime DROP TABLE public.strat_meet_sessions_v2';
+  END IF;
+  IF EXISTS (SELECT 1 FROM pg_publication_tables WHERE pubname = 'supabase_realtime' AND schemaname = 'public' AND tablename = 'strat_meet_participants_v2') THEN
+    EXECUTE 'ALTER PUBLICATION supabase_realtime DROP TABLE public.strat_meet_participants_v2';
+  END IF;
+  IF EXISTS (SELECT 1 FROM pg_publication_tables WHERE pubname = 'supabase_realtime' AND schemaname = 'public' AND tablename = 'strat_meet_operations_v2') THEN
+    EXECUTE 'ALTER PUBLICATION supabase_realtime DROP TABLE public.strat_meet_operations_v2';
+  END IF;
+  IF EXISTS (SELECT 1 FROM pg_publication_tables WHERE pubname = 'supabase_realtime' AND schemaname = 'public' AND tablename = 'strat_meet_board_state_v2') THEN
+    EXECUTE 'ALTER PUBLICATION supabase_realtime DROP TABLE public.strat_meet_board_state_v2';
+  END IF;
+  IF EXISTS (SELECT 1 FROM pg_publication_tables WHERE pubname = 'supabase_realtime' AND schemaname = 'public' AND tablename = 'strat_meet_end_proposals_v2') THEN
+    EXECUTE 'ALTER PUBLICATION supabase_realtime DROP TABLE public.strat_meet_end_proposals_v2';
+  END IF;
+  IF EXISTS (SELECT 1 FROM pg_publication_tables WHERE pubname = 'supabase_realtime' AND schemaname = 'public' AND tablename = 'strat_meet_end_votes_v2') THEN
+    EXECUTE 'ALTER PUBLICATION supabase_realtime DROP TABLE public.strat_meet_end_votes_v2';
+  END IF;
+  IF EXISTS (SELECT 1 FROM pg_publication_tables WHERE pubname = 'supabase_realtime' AND schemaname = 'public' AND tablename = 'strat_meet_object_leases_v2') THEN
+    EXECUTE 'ALTER PUBLICATION supabase_realtime DROP TABLE public.strat_meet_object_leases_v2';
+  END IF;
+END
+$$;
 
 -- Remove the live RLS policies from the Strat Meet tables.
 DROP POLICY IF EXISTS "strat meet v2 members read board state" ON public.strat_meet_board_state_v2;
