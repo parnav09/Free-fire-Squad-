@@ -37,7 +37,6 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 22.12.0
-          cache: npm
       - name: Install locked dependencies
         run: |
           npm install --package-lock-only --ignore-scripts --no-audit --no-fund
@@ -55,10 +54,11 @@ jobs:
       DATABASE_URL: postgresql://postgres:postgres@localhost:5432/squad_os_strat_meet_cleanup_ci
     steps:
       - uses: actions/checkout@v4
-      - name: Install PostgreSQL
+      - name: Install and start PostgreSQL
         run: |
           sudo apt-get update
-          sudo apt-get install --yes postgresql postgresql-client
+          sudo apt-get install --yes postgresql-16 postgresql-client-16
+          sudo service postgresql start
           sudo -u postgres psql -c "ALTER USER postgres WITH PASSWORD 'postgres';"
           sudo -u postgres psql -c "ALTER SYSTEM SET wal_level = 'logical';"
           sudo service postgresql restart
