@@ -7,6 +7,7 @@ on:
       - 'supabase/migrations/20261222040000_remove_strat_meet_v2_database.sql'
       - 'scripts/verify-strat-meet-cleanup-db.sh'
       - '.github/workflows/strat-meet-cleanup-verification.yml'
+      - '.github/workflows/legacy-assignments-removal.yml'
       - 'package.json'
       - 'package-lock.json'
   pull_request:
@@ -15,6 +16,7 @@ on:
       - 'supabase/migrations/20261222040000_remove_strat_meet_v2_database.sql'
       - 'scripts/verify-strat-meet-cleanup-db.sh'
       - '.github/workflows/strat-meet-cleanup-verification.yml'
+      - '.github/workflows/legacy-assignments-removal.yml'
       - 'package.json'
       - 'package-lock.json'
 
