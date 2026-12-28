@@ -39,7 +39,8 @@ export default function StratMeetDesignPreview() {
   const [marks, setMarks] = useState<Mark[]>([]);
   const [history, setHistory] = useState<Mark[][]>([]);
   const [notice, setNotice] = useState("");
-  const [textLabel, setTextLabel] = useState("DROP");\n  const [selectedId, setSelectedId] = useState<number | null>(null);
+  const [textLabel, setTextLabel] = useState("DROP");
+  const [selectedId, setSelectedId] = useState<number | null>(null);
   const currentMap = useMemo(() => STRAT_MEET_MAPS.find(m => m.id === mapId) ?? STRAT_MEET_MAPS[0], [mapId]);
 
   function addMark(event: PointerEvent<HTMLDivElement>) {
@@ -48,7 +49,13 @@ export default function StratMeetDesignPreview() {
     const rect = event.currentTarget.getBoundingClientRect();
     const x = Math.max(4, Math.min(96, (event.clientX - rect.left) / rect.width * 100));
     const y = Math.max(4, Math.min(96, (event.clientY - rect.top) / rect.height * 100));
-    if (tool === "select") {\n      if (selectedId !== null) { setHistory(h => [...h, marks]); setMarks(items => items.map(item => item.id === selectedId ? { ...item, x, y } : item)); setNotice("Selected mark moved to the new map position"); return; }\n      const nearest = marks.map(item => ({ item, distance: Math.hypot(item.x - x, item.y - y) })).sort((a, b) => a.distance - b.distance)[0];\n      if (nearest && nearest.distance < 16) { setSelectedId(nearest.item.id); setNotice("Mark selected · tap a new map position to move it"); }\n      else setNotice("Tap close to a mark to select it, then tap the destination to move it");\n      return;\n    }
+    if (tool === "select") {
+      if (selectedId !== null) { setHistory(h => [...h, marks]); setMarks(items => items.map(item => item.id === selectedId ? { ...item, x, y } : item)); setNotice("Selected mark moved to the new map position"); return; }
+      const nearest = marks.map(item => ({ item, distance: Math.hypot(item.x - x, item.y - y) })).sort((a, b) => a.distance - b.distance)[0];
+      if (nearest && nearest.distance < 16) { setSelectedId(nearest.item.id); setNotice("Mark selected · tap a new map position to move it"); }
+      else setNotice("Tap close to a mark to select it, then tap the destination to move it");
+      return;
+    }
     if (tool === "eraser") { setHistory(h => [...h, marks]); setMarks(m => m.slice(0, -1)); return; }
     setHistory(h => [...h, marks]);
     setSelectedId(null);
