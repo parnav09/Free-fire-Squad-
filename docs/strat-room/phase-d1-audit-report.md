@@ -51,3 +51,15 @@ Scale: 1–10. Scores assess existing repository readiness for a mobile-first St
 ## Validation status
 
 Validation must be recorded against the final D1 PR head. Until GitHub Actions reports completion, typecheck/build and browser interaction checks are PENDING / UNVERIFIED. This report intentionally does not claim successful tests that have not run.
+
+
+## Exact source locations
+
+- Token palette, semantic colors, tap target, focus and radius contracts: src/styles/tokens.css, lines 4–49.
+- Responsive baseline and safe-area shell: src/styles/foundation.css, lines 1–50 and 163–210.
+- Existing app section state and state-driven navigation: src/App.tsx, lines 158–172.
+- Existing Strat Meet retirement placeholder: src/App.tsx, line 1216.
+- Placeholder-only styling: src/styles.css, lines 1668–1694.
+- Seven-map data source and exact order: src/data/stratMeetMaps.ts, lines 1–15.
+- CSS import order and app entry: src/main.tsx, lines 1–18.
+- Preview route wrapper and component implementation are included in this PR at src/App.tsx and src/strat-room-design/StratMeetDesignPreview.tsx.
