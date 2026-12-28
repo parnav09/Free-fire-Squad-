@@ -1,83 +1,62 @@
 # Strat Meet — Phase D1 Mobile Design Specification
 
-Repository base: main at 8c1c5ec781d5bb0e756b860ce2acea57a3bf539f (PR #286 merge commit).
-Scope: mobile-first visual and interaction design only. No backend, database, Supabase, Realtime, or production changes.
+**Scope:** Local visual/interaction prototype only. No backend, database, Supabase, Realtime or production changes.  
+**Preview route:** `/strat-meet-design-preview`  
+**Existing app behavior:** Strat Meet retirement placeholder and main navigation remain unchanged.
 
-## 1. Existing design system audit
+## 1. Existing design foundation
 
-Inspected sources:
-- src/styles/tokens.css — canonical semantic and brand tokens.
-- src/styles/foundation.css — responsive shell, safe areas, focus treatment, and tap targets.
-- src/styles.css — existing feature styling and retirement placeholder.
-- src/App.tsx — app shell, state-driven section navigation, and retired Strat Meet placeholder.
-- src/data/stratMeetMaps.ts — seven existing full-map assets and display order.
-- src/data/stratMeetAssetLibrary.ts — existing character and marker asset catalog; preserved unchanged.
-- src/main.tsx, vite.config.ts, package.json — app entry, build configuration, and test scripts.
+- `src/styles/tokens.css`: source-of-truth palette, semantic surfaces, status colors, radii, focus and motion tokens.
+- `src/styles/foundation.css`: responsive baseline, safe areas, focus-visible and reduced-motion support.
+- `src/styles.css`: legacy global styling; new preview CSS remains namespaced.
+- `src/App.tsx`: state-driven app navigation and isolated preview path.
+- `src/data/stratMeetMaps.ts`: seven existing map assets/order, reused unchanged.
+- `src/data/stratMeetAssetLibrary.ts`: existing marker/character asset library, preserved.
 
-### Canonical visual tokens
+## 2. Nine-screen mobile flow
 
-| Purpose | Existing token/value |
+1. **Map gallery:** all seven existing maps.
+2. **Start / Join:** selected map, Start Meet, Join active meeting.
+3. **Tactical room:** map stage, status/latency pill, participant entry, tool dock, undo and room controls.
+4. **Tool options:** tool-specific settings, color, size/width, line/arrow/route style, zone opacity, marker type and eraser mode.
+5. **Participants / Follow:** mock participant list and Follow actions.
+6. **Spectator:** Watching bar, read-only map and Stop action.
+7. **Room feedback:** Loading, Hydrating and Reconnecting states.
+8. **Network:** Online/latency, Offline and Error states.
+9. **Meeting status:** Ended, Kicked and Empty states.
+
+A small three-dot **States** switcher exposes every screen and sub-state for review.
+
+## 3. Phase 4a tool specification in the prototype
+
+| Tool | Preview controls |
 |---|---|
-| Canvas | --brand-onyx-950: #05060b |
-| Surface | #080b14 |
-| Raised surface | #0b1020 |
-| Elevated surface | #10182a |
-| Primary accent | --brand-cyan-400: #70d8ed |
-| Secondary accent | --brand-violet-400: #9b86f4 |
-| Primary text | #eef3ff |
-| Secondary text | #b0bdd5 |
-| Muted text | #8493ad |
-| Success / warning / danger | #79d9b2 / #edc779 / #ff8999 |
-| Minimum target | --tap-min: 44px |
-| Control / card / panel radius | 10px / 14px / 18px |
-| Motion | 140ms / 190ms / 260ms |
-| Font | Existing global Inter-first system stack |
+| Select / Move | Select a local mark, tap a new position to move; resize, rotate, duplicate and delete selected mark |
+| Pen | Color and width; multi-point local path preview |
+| Line | Color, width and solid/dashed/dotted/dash-dot style |
+| Arrow | Color, width and filled/open/double arrowhead option |
+| Route | Multi-point local path and straight/curved/right-angle/branching/return pattern selector |
+| Zone circle | Fill opacity, outline thickness and color |
+| Markers | Drop, Rally, Rotate, Rush, Hold/Camp, Enemy Seen, Danger, Observation Point, Loot, Vehicle, Heal/Revive, Airdrop, Watch; size and color |
+| Text label | Editable text, size and color |
+| Eraser | Object or stroke mode |
 
-The prototype consumes these tokens and does not introduce a second brand palette.
+The prototype uses local React state. It does not include a production-grade geometry engine, object handles, snapping, persistence or collaboration. Marker initials are rendered on the map; the full type is shown in the marker picker.
 
-## 2. Mobile information architecture
+## 4. Interaction and responsive rules
 
-The design-preview route is isolated at /strat-meet-design-preview. The existing Strat Meet retirement placeholder and main navigation remain unchanged.
-
-1. Top bar: back-to-Squad-OS link, Strat Meet identity, D1 preview label.
-2. Room heading: contextual title and short instruction; squad member cluster.
-3. Map surface: selected map, personal/live state, full-map canvas, local marks, clear-preview control.
-4. Map selector: seven existing maps, in the existing source-of-truth order.
-5. Tool dock: Select, Pen, Route, Zone, Marker, Color. Six visible actions maximum.
-6. Primary action: Start Meet / End preview room; clear distinction between private planning and room-ready preview.
-7. Disclosure: prototype is local-only and does not connect to a backend.
-
-## 3. Interaction contract in this prototype
-
-- Map selector switches among all seven existing map assets.
-- Tool selection updates active state and accessibility pressed state.
-- Tapping the map places a local sample mark for the selected drawing tool.
-- Color control opens six color choices.
-- Clear-preview removes local sample marks only.
-- Squad cluster opens a mock participant list.
-- Start Meet toggles a local room-ready preview state. It does not create a room or broadcast anything.
-- Back link returns to the app root.
-- Map pan/zoom is not implemented; helper text is explicitly marked demo guidance only.
-
-## 4. Responsive and accessibility rules
-
-- Phone-first single-column layout; design targets: 360×640, 390×844, 430×932.
-- Tablet/desktop preview remains centered and bounded; map area expands without changing mobile hierarchy.
-- Safe-area padding uses env(safe-area-inset-top/bottom) where relevant.
-- Controls meet or exceed the existing 44px interaction contract where practical.
-- Tool buttons expose aria-pressed; expandable controls expose aria-expanded; map has an accessible label.
-- Reduced-motion preference disables entrance animation.
-- Narrow-width rules reduce spacing and label size to avoid horizontal overflow.
+- Phone-first, single-column layout; target review sizes: 360×640, 390×844, 430×932.
+- Tablet/desktop preview is centered and bounded without changing mobile hierarchy.
+- Safe-area padding is used for sticky controls.
+- Existing app token names are used; no new brand palette or font is introduced.
+- Buttons expose accessible names where needed; selected tools use pressed state; the States switcher exposes expanded state.
+- Reduced-motion styling is present.
+- Physical Android touch behavior, keyboard-only use, screen-reader output and no-overflow across the target matrix remain unverified until manual QA.
 
 ## 5. Explicit exclusions
 
-- No Supabase client calls, SQL, migrations, policies, edge functions, or Realtime subscriptions.
-- No changes to realtime.messages policies; policy work is deferred to later approved build phases.
+- No Supabase client calls, SQL, migrations, RLS policies, storage operations, edge functions or Realtime subscriptions.
+- No production room state, camera-follow, persistence, hydration, reconnect replay or multi-device broadcast.
 - No replacement of the current Strat Meet placeholder.
-- No edits to Scores, Scrims, Tournament, Characters, Pets, Evolution, or Player Overview.
-- No production deployment, merge, or production database operation.
-- No claim that real Android devices or multi-device synchronization were tested.
-
-## 6. Next-phase dependencies
-
-Before implementation phases, separately specify the real room state machine, authorization model, object persistence, event schemas, follow behavior, reconnect/hydration ordering, and operational rate/latency budgets. The visual prototype is not evidence that any of those systems exist.
+- No changes to Scores, Scrims, Tournament, Characters, Pets, Evolution or Player Overview.
+- No merge or production deployment.
