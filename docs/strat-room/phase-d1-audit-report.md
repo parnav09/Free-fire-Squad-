@@ -101,12 +101,17 @@ The 7/7 D1 automated checks validate source-level presence and isolation only; t
 
 ## Test evidence
 
-Final results must be read against the final PR head SHA and recorded below after CI finishes:
+**Validated implementation head:** `105208140601d0b6586f41a0b8c85de9bb78ce97`  
+**GitHub Actions:** `Strat Meet D1 Preview Validation`, run #13 — SUCCESS.
 
-- `npm run typecheck`: pending final-head confirmation.
-- `npm run build` (includes the repository test chain): pending final-head confirmation.
-- `npm run test:strat-meet-d1-preview`: pending final-head confirmation.
-- Physical Android and two-device testing: UNVERIFIED.
+- `npm run typecheck`: PASS.
+- `npm run build`: PASS; full chained regression suite and Vite production build completed.
+- Full chained suite: **439 passed / 439 total / 0 failed / 0 skipped**.
+- `npm run test:strat-meet-d1-preview`: PASS, **7/7**; also passed when run as part of the build chain.
+- The seven D1 checks cover isolated route/placeholder, local-only boundary, nine screens, nine tools, room/network/meeting states, seven-map/token use, and no backend calls.
+- Vercel preview for this implementation head: deployment `dpl_EeqpTxc1JyhXsC58pTKHWxGtgmdh`, state **READY**.
+- The audit report itself is being refreshed as a documentation-only change. CI and Vercel are rerun against the resulting exact PR head before handoff.
+- Physical Android, two-device, real Realtime, latency, accessibility audit and user task testing: **UNVERIFIED**.
 
 ## Rollback
 
