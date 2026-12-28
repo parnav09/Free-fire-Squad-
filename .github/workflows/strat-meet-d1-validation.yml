@@ -1,0 +1,43 @@
+name: Strat Meet D1 Preview Validation
+
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - "src/strat-room-design/**"
+      - "src/App.tsx"
+      - "src/data/stratMeetMaps.ts"
+      - "src/styles/tokens.css"
+      - "scripts/verify-strat-meet-d1-preview.mjs"
+      - "package.json"
+      - ".github/workflows/strat-meet-d1-validation.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: strat-meet-d1-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: Checkout exact PR head
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+      - name: Set up Node 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22.12.0"
+      - name: Install dependencies
+        run: npm install --no-audit --no-fund
+      - name: TypeScript typecheck
+        run: npm run typecheck
+      - name: Full build and chained regression suite
+        run: npm run build
+      - name: Explicit D1 preview verification
+        run: npm run test:strat-meet-d1-preview
