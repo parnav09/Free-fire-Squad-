@@ -14,7 +14,7 @@ test("preview route is isolated and the retirement placeholder remains", () => {
 });
 
 test("preview is local-only and contains no backend integration", () => {
-  assert.match(preview, /no Supabase, Realtime, persistence, authentication, or cross-device collaboration is connected/);
+  assert.match(preview, /No Supabase, Realtime, persistence, authentication, or cross-device collaboration is connected/);
   assert.doesNotMatch(preview, /createClient|supabase\.from|supabase\.channel|new WebSocket/i);
 });
 
