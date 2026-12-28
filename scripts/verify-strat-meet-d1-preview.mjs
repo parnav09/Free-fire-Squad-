@@ -43,7 +43,7 @@ test("loading, hydrating, reconnecting, offline, error, latency, ended, kicked a
   for (const option of ["Resize", "Rotate", "Duplicate", "Delete", "Line style", "Arrow head", "Route pattern", "Fill opacity", "Eraser mode", "Text size"]) {
     assert.ok(preview.includes(option), "missing tool option " + option);
   }
-  for (const marker of ["Drop", "Rally", "Rotate", "Rush", "Hold / Camp", "Enemy Seen", "Danger", "Sniper Spot", "Loot", "Vehicle", "Heal / Revive", "Airdrop", "Watch"]) {
+  for (const marker of ["Drop", "Rally", "Rotate", "Rush", "Hold / Camp", "Enemy Seen", "Danger", "Observation Point", "Loot", "Vehicle", "Heal / Revive", "Airdrop", "Watch"]) {
     assert.ok(preview.includes(marker), "missing tactical marker " + marker);
   }
 });
