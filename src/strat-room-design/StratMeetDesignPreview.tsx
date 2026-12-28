@@ -7,7 +7,8 @@ type Tool = "select" | "pen" | "line" | "arrow" | "route" | "zone" | "marker" | 
 type RoomFeedback = "loading" | "hydrating" | "reconnecting";
 type NetworkState = "online" | "offline" | "error";
 type MeetingState = "ended" | "kicked" | "empty";
-type Mark = { id: number; x: number; y: number; tool: Tool; color: string; label?: string };
+type MarkerKind = "Drop" | "Rally" | "Rotate" | "Rush" | "Hold / Camp" | "Enemy Seen" | "Danger" | "Sniper Spot" | "Loot" | "Vehicle" | "Heal / Revive" | "Airdrop" | "Watch";
+type Mark = { id: number; x: number; y: number; tool: Tool; color: string; label?: string; size?: number; rotation?: number; style?: string };
 
 const toolList: { id: Tool; label: string; icon: string }[] = [
   { id: "select", label: "Select / move", icon: "↖" }, { id: "pen", label: "Pen", icon: "✎" },
@@ -16,6 +17,7 @@ const toolList: { id: Tool; label: string; icon: string }[] = [
   { id: "marker", label: "Marker", icon: "⌖" }, { id: "text", label: "Text", icon: "T" },
   { id: "eraser", label: "Eraser", icon: "⌫" },
 ];
+const markerKinds: MarkerKind[] = ["Drop", "Rally", "Rotate", "Rush", "Hold / Camp", "Enemy Seen", "Danger", "Sniper Spot", "Loot", "Vehicle", "Heal / Revive", "Airdrop", "Watch"];
 const screenList: { id: Screen; label: string }[] = [
   { id: "gallery", label: "01 · Map gallery" }, { id: "lobby", label: "02 · Start / join" },
   { id: "room", label: "03 · Tactical room" }, { id: "tools", label: "04 · Tool options" },
@@ -41,6 +43,14 @@ export default function StratMeetDesignPreview() {
   const [notice, setNotice] = useState("");
   const [textLabel, setTextLabel] = useState("DROP");
   const [selectedId, setSelectedId] = useState<number | null>(null);
+  const [markerKind, setMarkerKind] = useState<MarkerKind>("Drop");
+  const [markerSize, setMarkerSize] = useState(30);
+  const [textSize, setTextSize] = useState(14);
+  const [lineStyle, setLineStyle] = useState("Solid");
+  const [arrowHead, setArrowHead] = useState("Filled");
+  const [routePattern, setRoutePattern] = useState("Straight");
+  const [eraserMode, setEraserMode] = useState("Object");
+  const [selectionMode, setSelectionMode] = useState("Single");
   const currentMap = useMemo(() => STRAT_MEET_MAPS.find(m => m.id === mapId) ?? STRAT_MEET_MAPS[0], [mapId]);
 
   function addMark(event: PointerEvent<HTMLDivElement>) {
@@ -56,12 +66,43 @@ export default function StratMeetDesignPreview() {
       else setNotice("Tap close to a mark to select it, then tap the destination to move it");
       return;
     }
-    if (tool === "eraser") { setHistory(h => [...h, marks]); setMarks(m => m.slice(0, -1)); return; }
+    if (tool === "eraser") {
+      const candidates = marks.map(item => ({ item, distance: Math.hypot(item.x - x, item.y - y) }))
+        .filter(entry => eraserMode === "Object" || entry.item.tool === "pen")
+        .sort((a, b) => a.distance - b.distance);
+      const target = candidates[0]?.item;
+      if (!target || candidates[0].distance > 18) { setNotice("Tap close to a mark to erase it"); return; }
+      setHistory(h => [...h, marks]);
+      setMarks(items => items.filter(item => item.id !== target.id));
+      setSelectedId(null);
+      return;
+    }
     setHistory(h => [...h, marks]);
     setSelectedId(null);
-    setMarks(m => [...m, { id: Date.now(), x, y, tool, color, label: tool === "text" ? textLabel : undefined }]);
+    setMarks(m => [...m, {
+      id: Date.now(), x, y, tool, color,
+      label: tool === "text" ? textLabel : tool === "marker" ? markerKind : undefined,
+      size: tool === "text" ? textSize : tool === "marker" ? markerSize : undefined,
+      style: tool === "line" ? lineStyle : tool === "arrow" ? arrowHead : tool === "route" ? routePattern : undefined,
+    }]);
   }
-  function undo() { if (!history.length) return; setMarks(history[history.length - 1]); setHistory(h => h.slice(0, -1)); }
+  function undo() { if (!history.length) return; setMarks(history[history.length - 1]); setHistory(h => h.slice(0, -1)); setSelectedId(null); }
+  function updateSelected(transform: (item: Mark) => Mark) {
+    if (selectedId === null) return;
+    setHistory(h => [...h, marks]);
+    setMarks(items => items.map(item => item.id === selectedId ? transform(item) : item));
+  }
+  function duplicateSelected() {
+    if (selectedId === null) return;
+    const selected = marks.find(item => item.id === selectedId);
+    if (!selected) return;
+    const copy = { ...selected, id: Date.now(), x: Math.min(96, selected.x + 5), y: Math.min(96, selected.y + 5) };
+    setHistory(h => [...h, marks]); setMarks(items => [...items, copy]); setSelectedId(copy.id);
+  }
+  function deleteSelected() {
+    if (selectedId === null) return;
+    setHistory(h => [...h, marks]); setMarks(items => items.filter(item => item.id !== selectedId)); setSelectedId(null);
+  }
   function setStateFromSwitcher(value: string) {
     const [kind, state] = value.split(":");
     if (kind === "screen") setScreen(state as Screen);
@@ -72,7 +113,7 @@ export default function StratMeetDesignPreview() {
   const mapStage = (interactive: boolean) => <div className={"sm-map-stage" + (following || screen === "spectator" ? " is-readonly" : "")} onPointerDown={interactive ? addMark : undefined} role={interactive ? "application" : "img"} aria-label={currentMap.name + " tactical map"}>
     <img src={currentMap.src} alt="" draggable={false}/>
     <div className="sm-map-shade"/>
-    {marks.map(m => <span key={m.id} className={"sm-mark sm-mark-" + m.tool + (selectedId === m.id ? " is-selected" : "")} style={{ left: m.x + "%", top: m.y + "%", color: m.color, borderColor: m.color, borderWidth: thickness, background: m.tool === "zone" ? m.color + Math.round(fill / 100 * 255).toString(16).padStart(2, "0") : "rgba(5,6,11,.84)" }}>{m.tool === "text" ? m.label : m.tool === "zone" ? "" : m.tool === "route" || m.tool === "arrow" ? "➜" : m.tool === "line" ? "／" : m.tool === "marker" ? "⌖" : "•"}</span>)}
+    {marks.map(m => <span key={m.id} className={"sm-mark sm-mark-" + m.tool + (selectedId === m.id ? " is-selected" : "")} style={{ left: m.x + "%", top: m.y + "%", color: m.color, borderColor: m.color, borderWidth: thickness, background: m.tool === "zone" ? m.color + Math.round(fill / 100 * 255).toString(16).padStart(2, "0") : "rgba(5,6,11,.84)", width: m.tool === "zone" ? 62 : m.size, height: m.tool === "zone" ? 62 : m.size, fontSize: m.size && m.tool === "text" ? m.size : undefined, transform: "translate(-50%,-50%) rotate(" + (m.rotation ?? 0) + "deg)" }}>{m.tool === "text" ? m.label : m.tool === "zone" ? "" : m.tool === "route" || m.tool === "arrow" ? "➜" : m.tool === "line" ? "／" : m.tool === "marker" ? (m.label?.slice(0, 1).toUpperCase() ?? "⌖") : "•"}</span>)}
     <span className="sm-map-label">TACTICAL GRID · LOCAL PREVIEW</span>
     <span className="sm-map-zoom">−　＋</span>
   </div>;
@@ -89,7 +130,19 @@ export default function StratMeetDesignPreview() {
 
       {screen === "room" && <><div className="sm-room-bar"><span className="sm-live-dot"/> ROOM READY <span className="sm-latency">● 42 ms</span><button onClick={() => setScreen("people")}>3 members　›</button></div><div className="sm-map-card">{mapStage(true)}</div><div className="sm-watch-row"><span>Shared board preview</span><button onClick={() => setScreen("people")}>Participants + Follow</button></div><div className="sm-toolbar">{toolList.map(t => <button key={t.id} className={tool === t.id ? "active" : ""} onClick={() => { setTool(t.id); }} aria-pressed={tool === t.id}><b>{t.icon}</b><small>{t.label.split(" ")[0]}</small></button>)}</div><div className="sm-room-controls"><button onClick={undo} disabled={!history.length}>↶ Undo</button><button onClick={() => setScreen("tools")}>Tool options</button><button onClick={() => setScreen("people")}>People</button><button onClick={() => setScreen("meeting")}>End / leave</button></div>{notice && <p className="sm-notice" role="status">{notice}</p>}</>}
 
-      {screen === "tools" && <section className="sm-card"><div className="sm-section-head"><div><span className="sm-eyebrow">CANVAS CONTROLS</span><h2>Tool options</h2></div><button className="sm-link" onClick={() => setScreen("room")}>Done</button></div><div className="sm-tool-list">{toolList.map(t => <button key={t.id} onClick={() => setTool(t.id)} className={tool === t.id ? "active" : ""}><b>{t.icon}</b><span>{t.label}</span><i>{tool === t.id ? "Selected" : "Choose"}</i></button>)}</div><div className="sm-options"><label>Stroke color</label><div className="sm-colors">{["#70d8ed","#edc779","#79d9b2","#ff8999","#9b86f4","#eef3ff"].map(c => <button key={c} style={{ background: c }} className={color === c ? "selected" : ""} onClick={() => setColor(c)} aria-label={"Color " + c}/>)}</div><label>Outline thickness <strong>{thickness}px</strong></label><input type="range" min="1" max="8" value={thickness} onChange={e => setThickness(Number(e.target.value))}/><label>Zone fill opacity <strong>{fill}%</strong></label><input type="range" min="0" max="70" step="5" value={fill} onChange={e => setFill(Number(e.target.value))}/><label>Text label</label><input value={textLabel} onChange={e => setTextLabel(e.target.value)} maxLength={18}/></div></section>}
+      {screen === "tools" && <section className="sm-card"><div className="sm-section-head"><div><span className="sm-eyebrow">CANVAS CONTROLS</span><h2>Tool options</h2></div><button className="sm-link" onClick={() => setScreen("room")}>Done</button></div><div className="sm-tool-list">{toolList.map(t => <button key={t.id} onClick={() => setTool(t.id)} className={tool === t.id ? "active" : ""}><b>{t.icon}</b><span>{t.label}</span><i>{tool === t.id ? "Selected" : "Choose"}</i></button>)}</div><div className="sm-options">
+          {tool === "select" && <><label>Selection mode</label><select value={selectionMode} onChange={e => setSelectionMode(e.target.value)}><option>Single</option><option>Multi-select</option></select><p className="sm-option-help">Tap near an object to select it, then tap a destination to move it.</p><div className="sm-selected-actions"><button disabled={selectedId === null} onClick={() => updateSelected(item => ({ ...item, size: Math.max(18, (item.size ?? 30) + 6) }))}>Resize +</button><button disabled={selectedId === null} onClick={() => updateSelected(item => ({ ...item, rotation: (item.rotation ?? 0) + 15 }))}>Rotate +15°</button><button disabled={selectedId === null} onClick={duplicateSelected}>Duplicate</button><button disabled={selectedId === null} onClick={deleteSelected}>Delete</button></div></>}
+          {tool === "marker" && <><label>Marker type</label><div className="sm-marker-grid">{markerKinds.map(kind => <button key={kind} className={markerKind === kind ? "active" : ""} onClick={() => setMarkerKind(kind)}>{kind}</button>)}</div><label>Marker size <strong>{markerSize}px</strong></label><input type="range" min="22" max="48" value={markerSize} onChange={e => setMarkerSize(Number(e.target.value))}/></>}
+          {tool === "pen" && <><label>Pen width <strong>{thickness}px</strong></label><input type="range" min="1" max="10" value={thickness} onChange={e => setThickness(Number(e.target.value))}/><p className="sm-option-help">Freehand mark preview · tap the map to place a sample point.</p></>}
+          {tool === "line" && <><label>Line style</label><select value={lineStyle} onChange={e => setLineStyle(e.target.value)}><option>Solid</option><option>Dashed</option><option>Dotted</option><option>Dash-dot</option></select></>}
+          {tool === "arrow" && <><label>Arrow head</label><select value={arrowHead} onChange={e => setArrowHead(e.target.value)}><option>Filled</option><option>Open</option><option>Double</option></select></>}
+          {tool === "route" && <><label>Route pattern</label><select value={routePattern} onChange={e => setRoutePattern(e.target.value)}><option>Straight</option><option>Curved</option><option>Right-angle</option><option>Branching</option><option>Return / retreat</option></select><p className="sm-option-help">Tap multiple map points to sketch a route preview.</p></>}
+          {tool === "zone" && <><label>Fill opacity <strong>{fill}%</strong></label><input type="range" min="0" max="70" step="5" value={fill} onChange={e => setFill(Number(e.target.value))}/><label>Outline thickness <strong>{thickness}px</strong></label><input type="range" min="1" max="8" value={thickness} onChange={e => setThickness(Number(e.target.value))}/></>}
+          {tool === "text" && <><label>Text label</label><input value={textLabel} onChange={e => setTextLabel(e.target.value)} maxLength={18}/><label>Text size <strong>{textSize}px</strong></label><input type="range" min="10" max="22" value={textSize} onChange={e => setTextSize(Number(e.target.value))}/></>}
+          {tool === "eraser" && <><label>Eraser mode</label><select value={eraserMode} onChange={e => setEraserMode(e.target.value)}><option>Object</option><option>Stroke</option></select><p className="sm-option-help">Object removes the nearest object. Stroke targets pen marks.</p></>}
+          <label>Stroke color</label><div className="sm-colors">{["#70d8ed","#edc779","#79d9b2","#ff8999","#9b86f4","#eef3ff"].map(c => <button key={c} style={{ background: c }} className={color === c ? "selected" : ""} onClick={() => setColor(c)} aria-label={"Color " + c}/>)}</div>
+          {tool !== "zone" && tool !== "pen" && tool !== "text" && tool !== "marker" && <><label>Outline thickness <strong>{thickness}px</strong></label><input type="range" min="1" max="8" value={thickness} onChange={e => setThickness(Number(e.target.value))}/></>}
+        </div></section>}
 
       {screen === "people" && <section className="sm-card"><div className="sm-section-head"><div><span className="sm-eyebrow">IN THIS ROOM</span><h2>Participants</h2></div><span className="sm-count">3 ONLINE</span></div><div className="sm-people-list">{[{name:"Oscar",role:"Squad member",color:"#70d8ed"},{name:"Chrono",role:"Squad member",color:"#edc779"},{name:"Rusher",role:"Squad member",color:"#9b86f4"}].map(p => <div className="sm-person" key={p.name}><span style={{background:p.color}}>{p.name[0]}</span><div><strong>{p.name}</strong><small>{p.role}</small></div><button onClick={() => { setFollowing(true); setScreen("spectator"); }}>Follow</button></div>)}</div><p className="sm-footnote">Follow is manual. Spectators mirror the selected player's viewport and cannot edit until they stop watching.</p><button className="sm-secondary full" onClick={() => setScreen("room")}>Back to room</button></section>}
 
