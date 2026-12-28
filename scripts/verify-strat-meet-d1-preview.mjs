@@ -15,7 +15,7 @@ test("preview route is isolated and the retirement placeholder remains", () => {
 
 test("preview is local-only and contains no backend integration", () => {
   assert.match(preview, /no Supabase, Realtime, persistence, authentication, or cross-device collaboration is connected/);
-  assert.doesNotMatch(preview, /supabase|createClient|channel\(/i);
+  assert.doesNotMatch(preview, /createClient|supabase\.from|supabase\.channel|new WebSocket/i);
 });
 
 test("all nine requested screens are declared and reachable in the state switcher", () => {
@@ -38,7 +38,8 @@ test("loading, hydrating, reconnecting, offline, error, latency, ended, kicked a
   }
   assert.match(preview, /Watching Oscar/);
   assert.match(preview, /Stop/);
-  assert.match(preview, /Follow/);\n  assert.match(preview, /Selected mark moved to the new map position/);
+  assert.match(preview, /Follow/);
+  assert.match(preview, /Selected mark moved to the new map position/);
 });
 
 test("canonical seven-map source and real token names are used", () => {
