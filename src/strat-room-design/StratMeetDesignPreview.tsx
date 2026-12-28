@@ -39,7 +39,7 @@ export default function StratMeetDesignPreview() {
   const [marks, setMarks] = useState<Mark[]>([]);
   const [history, setHistory] = useState<Mark[][]>([]);
   const [notice, setNotice] = useState("");
-  const [textLabel, setTextLabel] = useState("DROP");
+  const [textLabel, setTextLabel] = useState("DROP");\n  const [selectedId, setSelectedId] = useState<number | null>(null);
   const currentMap = useMemo(() => STRAT_MEET_MAPS.find(m => m.id === mapId) ?? STRAT_MEET_MAPS[0], [mapId]);
 
   function addMark(event: PointerEvent<HTMLDivElement>) {
@@ -48,7 +48,7 @@ export default function StratMeetDesignPreview() {
     const rect = event.currentTarget.getBoundingClientRect();
     const x = Math.max(4, Math.min(96, (event.clientX - rect.left) / rect.width * 100));
     const y = Math.max(4, Math.min(96, (event.clientY - rect.top) / rect.height * 100));
-    if (tool === "select") { setNotice("Select mode · choose an existing mark to move"); return; }
+    if (tool === "select") {\n      if (selectedId !== null) { setHistory(h => [...h, marks]); setMarks(items => items.map(item => item.id === selectedId ? { ...item, x, y } : item)); setNotice("Selected mark moved to the new map position"); return; }\n      const nearest = marks.map(item => ({ item, distance: Math.hypot(item.x - x, item.y - y) })).sort((a, b) => a.distance - b.distance)[0];\n      if (nearest && nearest.distance < 16) { setSelectedId(nearest.item.id); setNotice("Mark selected · tap a new map position to move it"); }\n      else setNotice("Tap close to a mark to select it, then tap the destination to move it");\n      return;\n    }
     if (tool === "eraser") { setHistory(h => [...h, marks]); setMarks(m => m.slice(0, -1)); return; }
     setHistory(h => [...h, marks]);
     setMarks(m => [...m, { id: Date.now(), x, y, tool, color, label: tool === "text" ? textLabel : undefined }]);
@@ -64,7 +64,7 @@ export default function StratMeetDesignPreview() {
   const mapStage = (interactive: boolean) => <div className={"sm-map-stage" + (following || screen === "spectator" ? " is-readonly" : "")} onPointerDown={interactive ? addMark : undefined} role={interactive ? "application" : "img"} aria-label={currentMap.name + " tactical map"}>
     <img src={currentMap.src} alt="" draggable={false}/>
     <div className="sm-map-shade"/>
-    {marks.map(m => <span key={m.id} className={"sm-mark sm-mark-" + m.tool} style={{ left: m.x + "%", top: m.y + "%", color: m.color, borderColor: m.color, borderWidth: thickness, background: m.tool === "zone" ? m.color + Math.round(fill / 100 * 255).toString(16).padStart(2, "0") : "rgba(5,6,11,.84)" }}>{m.tool === "text" ? m.label : m.tool === "zone" ? "" : m.tool === "route" || m.tool === "arrow" ? "➜" : m.tool === "line" ? "／" : m.tool === "marker" ? "⌖" : "•"}</span>)}
+    {marks.map(m => <span key={m.id} className={"sm-mark sm-mark-" + m.tool + (selectedId === m.id ? " is-selected" : "")} style={{ left: m.x + "%", top: m.y + "%", color: m.color, borderColor: m.color, borderWidth: thickness, background: m.tool === "zone" ? m.color + Math.round(fill / 100 * 255).toString(16).padStart(2, "0") : "rgba(5,6,11,.84)" }}>{m.tool === "text" ? m.label : m.tool === "zone" ? "" : m.tool === "route" || m.tool === "arrow" ? "➜" : m.tool === "line" ? "／" : m.tool === "marker" ? "⌖" : "•"}</span>)}
     <span className="sm-map-label">TACTICAL GRID · LOCAL PREVIEW</span>
     <span className="sm-map-zoom">−　＋</span>
   </div>;
