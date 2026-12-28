@@ -2,49 +2,100 @@ import { useMemo, useState, type PointerEvent } from "react";
 import { STRAT_MEET_MAPS } from "../data/stratMeetMaps";
 import "./strat-meet-design-preview.css";
 
-type Tool = "select" | "pen" | "route" | "zone" | "marker";
-const tools: Array<{ id: Tool; label: string; glyph: string }> = [
-  { id: "select", label: "Select", glyph: "↖" }, { id: "pen", label: "Pen", glyph: "✎" },
-  { id: "route", label: "Route", glyph: "⌁" }, { id: "zone", label: "Zone", glyph: "◉" },
-  { id: "marker", label: "Marker", glyph: "⌖" },
+type Screen = "gallery" | "lobby" | "room" | "tools" | "people" | "spectator" | "feedback" | "network" | "meeting";
+type Tool = "select" | "pen" | "line" | "arrow" | "route" | "zone" | "marker" | "text" | "eraser";
+type RoomFeedback = "loading" | "hydrating" | "reconnecting";
+type NetworkState = "online" | "offline" | "error";
+type MeetingState = "ended" | "kicked" | "empty";
+type Mark = { id: number; x: number; y: number; tool: Tool; color: string; label?: string };
+
+const toolList: { id: Tool; label: string; icon: string }[] = [
+  { id: "select", label: "Select / move", icon: "↖" }, { id: "pen", label: "Pen", icon: "✎" },
+  { id: "line", label: "Line", icon: "／" }, { id: "arrow", label: "Arrow", icon: "➜" },
+  { id: "route", label: "Route", icon: "⌁" }, { id: "zone", label: "Zone circle", icon: "◯" },
+  { id: "marker", label: "Marker", icon: "⌖" }, { id: "text", label: "Text", icon: "T" },
+  { id: "eraser", label: "Eraser", icon: "⌫" },
+];
+const screenList: { id: Screen; label: string }[] = [
+  { id: "gallery", label: "01 · Map gallery" }, { id: "lobby", label: "02 · Start / join" },
+  { id: "room", label: "03 · Tactical room" }, { id: "tools", label: "04 · Tool options" },
+  { id: "people", label: "05 · Participants + Follow" }, { id: "spectator", label: "06 · Spectator" },
+  { id: "feedback", label: "07 · Room feedback" }, { id: "network", label: "08 · Network" },
+  { id: "meeting", label: "09 · Meeting states" },
 ];
 
 export default function StratMeetDesignPreview() {
+  const [screen, setScreen] = useState<Screen>("gallery");
   const [mapId, setMapId] = useState(STRAT_MEET_MAPS[0].id);
-  const [tool, setTool] = useState<Tool>("pen");
+  const [tool, setTool] = useState<Tool>("select");
   const [color, setColor] = useState("#70d8ed");
-  const [meeting, setMeeting] = useState(false);
-  const [showMaps, setShowMaps] = useState(false);
-  const [showPalette, setShowPalette] = useState(false);
-  const [showMembers, setShowMembers] = useState(false);
-  const [marks, setMarks] = useState<Array<{id:number;x:number;y:number;color:string;tool:Tool}>>([
-    {id:1,x:31,y:39,color:"#70d8ed",tool:"marker"},{id:2,x:58,y:56,color:"#edc779",tool:"marker"}
-  ]);
-  const currentMap = useMemo(() => STRAT_MEET_MAPS.find((map) => map.id === mapId) ?? STRAT_MEET_MAPS[0], [mapId]);
-  function placeMark(event: PointerEvent<HTMLDivElement>) {
-    if (tool === "select") return;
+  const [thickness, setThickness] = useState(3);
+  const [fill, setFill] = useState(24);
+  const [showStates, setShowStates] = useState(false);
+  const [showToolOptions, setShowToolOptions] = useState(false);
+  const [following, setFollowing] = useState(false);
+  const [roomFeedback, setRoomFeedback] = useState<RoomFeedback>("hydrating");
+  const [networkState, setNetworkState] = useState<NetworkState>("online");
+  const [meetingState, setMeetingState] = useState<MeetingState>("ended");
+  const [marks, setMarks] = useState<Mark[]>([]);
+  const [history, setHistory] = useState<Mark[][]>([]);
+  const [notice, setNotice] = useState("");
+  const [textLabel, setTextLabel] = useState("DROP");
+  const currentMap = useMemo(() => STRAT_MEET_MAPS.find(m => m.id === mapId) ?? STRAT_MEET_MAPS[0], [mapId]);
+
+  function addMark(event: PointerEvent<HTMLDivElement>) {
+    if (screen !== "room" && screen !== "spectator") return;
+    if (screen === "spectator" || following) return;
     const rect = event.currentTarget.getBoundingClientRect();
-    setMarks(items => [...items,{id:Date.now(),x:Math.max(5,Math.min(95,(event.clientX-rect.left)/rect.width*100)),y:Math.max(5,Math.min(95,(event.clientY-rect.top)/rect.height*100)),color,tool}]);
+    const x = Math.max(4, Math.min(96, (event.clientX - rect.left) / rect.width * 100));
+    const y = Math.max(4, Math.min(96, (event.clientY - rect.top) / rect.height * 100));
+    if (tool === "select") { setNotice("Select mode · choose an existing mark to move"); return; }
+    if (tool === "eraser") { setHistory(h => [...h, marks]); setMarks(m => m.slice(0, -1)); return; }
+    setHistory(h => [...h, marks]);
+    setMarks(m => [...m, { id: Date.now(), x, y, tool, color, label: tool === "text" ? textLabel : undefined }]);
   }
+  function undo() { if (!history.length) return; setMarks(history[history.length - 1]); setHistory(h => h.slice(0, -1)); }
+  function setStateFromSwitcher(value: string) {
+    const [kind, state] = value.split(":");
+    if (kind === "screen") setScreen(state as Screen);
+    if (kind === "feedback") { setScreen("feedback"); setRoomFeedback(state as RoomFeedback); }
+    if (kind === "network") { setScreen("network"); setNetworkState(state as NetworkState); }
+    if (kind === "meeting") { setScreen("meeting"); setMeetingState(state as MeetingState); }
+  }
+  const mapStage = (interactive: boolean) => <div className={"sm-map-stage" + (following || screen === "spectator" ? " is-readonly" : "")} onPointerDown={interactive ? addMark : undefined} role={interactive ? "application" : "img"} aria-label={currentMap.name + " tactical map"}>
+    <img src={currentMap.src} alt="" draggable={false}/>
+    <div className="sm-map-shade"/>
+    {marks.map(m => <span key={m.id} className={"sm-mark sm-mark-" + m.tool} style={{ left: m.x + "%", top: m.y + "%", color: m.color, borderColor: m.color, borderWidth: thickness, background: m.tool === "zone" ? m.color + Math.round(fill / 100 * 255).toString(16).padStart(2, "0") : "rgba(5,6,11,.84)" }}>{m.tool === "text" ? m.label : m.tool === "zone" ? "" : m.tool === "route" || m.tool === "arrow" ? "➜" : m.tool === "line" ? "／" : m.tool === "marker" ? "⌖" : "•"}</span>)}
+    <span className="sm-map-label">TACTICAL GRID · LOCAL PREVIEW</span>
+    <span className="sm-map-zoom">−　＋</span>
+  </div>;
+
   return <main className="strat-preview">
-    <header className="strat-preview-topbar"><a className="strat-preview-back" href="/" aria-label="Back to Squad OS">←</a><div className="strat-preview-brand"><span className="strat-preview-eyebrow">SQUAD OS / DESIGN LAB</span><strong>Strat Meet</strong></div><span className="strat-preview-build-tag">D1 PREVIEW</span></header>
-    <section className="strat-preview-workspace" aria-label="Strat Meet mobile prototype">
-      <div className="strat-preview-heading"><div><span className="strat-preview-kicker">TACTICAL ROOM</span><h1>{meeting?"Bermuda briefing":"Plan the drop."}</h1><p>{meeting?"Live room preview · changes are simulated locally":"Choose a map, mark the plan, then bring your squad in."}</p></div>
-        <button className="strat-preview-member-button" onClick={()=>setShowMembers(v=>!v)} aria-expanded={showMembers} aria-label="Show squad members"><span>O</span><span>C</span><span>R</span><b>3</b></button></div>
-      {showMembers&&<div className="strat-preview-members"><div><i className="is-online"/> Oscar <span>Ready</span></div><div><i className="is-online"/> Chrono <span>Ready</span></div><div><i className="is-idle"/> Rusher <span>Preview</span></div></div>}
-      <div className="strat-preview-map-card">
-        <div className="strat-preview-map-head"><button className="strat-preview-map-select" onClick={()=>setShowMaps(v=>!v)} aria-expanded={showMaps}><span className="strat-preview-map-thumb">⌖</span><span><small>SELECTED MAP</small><strong>{currentMap.name}</strong></span><b>⌄</b></button><span className={meeting?"strat-preview-live is-live":"strat-preview-live"}><i/> {meeting?"ROOM READY":"PERSONAL PLAN"}</span></div>
-        {showMaps&&<div className="strat-preview-map-menu">{STRAT_MEET_MAPS.map(map=><button key={map.id} className={map.id===mapId?"is-selected":""} onClick={()=>{setMapId(map.id);setMarks([]);setShowMaps(false);}}><span>{map.name}</span>{map.id===mapId&&<b>✓</b>}</button>)}</div>}
-        <div className="strat-preview-map-stage" onPointerDown={placeMark} role="img" aria-label={currentMap.name+" tactical map. Tap to place the selected tool."}><img src={currentMap.src} alt="" draggable={false}/><div className="strat-preview-map-vignette"/>{marks.map(mark=><span key={mark.id} className={"strat-preview-map-mark mark-"+mark.tool} style={{left:mark.x+"%",top:mark.y+"%",borderColor:mark.color,color:mark.color}} aria-hidden="true">{mark.tool==="route"?"➜":mark.tool==="zone"?"◯":"•"}</span>)}<span className="strat-preview-map-scale">TACTICAL GRID · PREVIEW</span><button className="strat-preview-map-reset" onPointerDown={e=>e.stopPropagation()} onClick={()=>setMarks([])} aria-label="Clear preview marks">↺</button></div>
-        <div className="strat-preview-map-foot"><span><i/> Local canvas</span><span>Pinch to zoom · drag to pan <b>·</b> demo</span></div>
-      </div>
-      <div className="strat-preview-tool-section"><div className="strat-preview-tool-heading"><span>TOOLS</span><small>Tap map to place</small></div><div className="strat-preview-tool-dock" role="toolbar" aria-label="Map tools">
-        {tools.map(item=><button key={item.id} className={tool===item.id?"is-active":""} onClick={()=>setTool(item.id)} aria-pressed={tool===item.id}><span className="strat-preview-tool-icon">{item.glyph}</span><small>{item.label}</small></button>)}
-        <button className={showPalette?"is-active":""} onClick={()=>setShowPalette(v=>!v)} aria-expanded={showPalette}><span className="strat-preview-tool-icon"><i style={{background:color}}/></span><small>Color</small></button></div>
-        {showPalette&&<div className="strat-preview-palette" aria-label="Choose drawing color">{["#70d8ed","#edc779","#79d9b2","#ff8999","#b9aaff","#eef3ff"].map(value=><button key={value} className={color===value?"is-active":""} style={{background:value}} onClick={()=>{setColor(value);setShowPalette(false);}} aria-label={"Choose "+value}/>)}</div>}
-      </div>
-      <div className="strat-preview-actions"><div className="strat-preview-action-note"><span className="strat-preview-pulse"/><span><strong>{meeting?"Room is ready":"Your plan stays personal"}</strong><small>{meeting?"Prototype only · no network connection":"Nothing is broadcast before you start."}</small></span></div><button className="strat-preview-start" onClick={()=>setMeeting(v=>!v)}>{meeting?"End preview room":"Start Meet"} <span>{meeting?"×":"→"}</span></button></div>
-      <p className="strat-preview-disclaimer">Interactive design prototype. Map marks and room state stay on this device; no Supabase or Realtime calls are made.</p>
+    <header className="sm-topbar"><a href="/" className="sm-back" aria-label="Back to Squad OS">←</a><div><small>SQUAD OS / DESIGN LAB</small><strong>Strat Meet</strong></div><span className="sm-build-tag">PHASE D1</span></header>
+    <section className="sm-shell">
+      <div className="sm-title-row"><div><span className="sm-eyebrow">MOBILE INTERACTION PROTOTYPE</span><h1>{screen === "gallery" ? "Choose your map" : screen === "lobby" ? "Bring the squad in." : screen === "spectator" ? "Watching Oscar" : "Strat Meet"}</h1><p>Local-only prototype · no server or cross-device sync</p></div><button className="sm-state-toggle" onClick={() => setShowStates(v => !v)} aria-expanded={showStates}>⋯</button></div>
+      {showStates && <div className="sm-state-panel"><div className="sm-panel-head"><strong>Prototype states</strong><small>Hidden QA switcher</small></div><div className="sm-state-grid">{screenList.map(s => <button key={s.id} onClick={() => setScreen(s.id)} className={screen === s.id ? "active" : ""}>{s.label}</button>)}</div><div className="sm-state-subgrid"><button onClick={() => setStateFromSwitcher("feedback:loading")}>Loading</button><button onClick={() => setStateFromSwitcher("feedback:hydrating")}>Hydrating</button><button onClick={() => setStateFromSwitcher("feedback:reconnecting")}>Reconnecting</button><button onClick={() => setStateFromSwitcher("network:offline")}>Offline</button><button onClick={() => setStateFromSwitcher("network:error")}>Network error</button><button onClick={() => setStateFromSwitcher("network:online")}>Latency pill</button><button onClick={() => setStateFromSwitcher("meeting:ended")}>Ended</button><button onClick={() => setStateFromSwitcher("meeting:kicked")}>Kicked</button><button onClick={() => setStateFromSwitcher("meeting:empty")}>Empty room</button></div></div>}
+
+      {screen === "gallery" && <section className="sm-card"><div className="sm-section-head"><div><span className="sm-eyebrow">FULL MAP / DRONE VIEW</span><h2>Pick a battleground</h2></div><span className="sm-count">07 MAPS</span></div><div className="sm-map-grid">{STRAT_MEET_MAPS.map(m => <button key={m.id} onClick={() => { setMapId(m.id); setScreen("lobby"); }} className={"sm-map-choice" + (mapId === m.id ? " chosen" : "")}><img src={m.src} alt=""/><span><strong>{m.name}</strong><small>{m.width} × {m.height}</small></span><b>→</b></button>)}</div></section>}
+
+      {screen === "lobby" && <><section className="sm-card"><div className="sm-section-head"><div><span className="sm-eyebrow">SELECTED MAP</span><h2>{currentMap.name}</h2></div><button className="sm-link" onClick={() => setScreen("gallery")}>Change map</button></div><div className="sm-lobby-map"><img src={currentMap.src} alt={currentMap.name}/></div><div className="sm-action-stack"><button className="sm-primary" onClick={() => { setScreen("room"); setNotice("Room ready · preview only"); }}>Start Meet <b>→</b></button><button className="sm-secondary" onClick={() => { setScreen("room"); setNotice("Joined preview room"); }}>Join active meeting <b>→</b></button></div></section><p className="sm-footnote">Anyone in the squad can start or join. All members share the same editing permissions in the intended product.</p></>}
+
+      {screen === "room" && <><div className="sm-room-bar"><span className="sm-live-dot"/> ROOM READY <span className="sm-latency">● 42 ms</span><button onClick={() => setScreen("people")}>3 members　›</button></div><div className="sm-map-card">{mapStage(true)}</div><div className="sm-watch-row"><span>Shared board preview</span><button onClick={() => setScreen("people")}>Participants + Follow</button></div><div className="sm-toolbar">{toolList.map(t => <button key={t.id} className={tool === t.id ? "active" : ""} onClick={() => { setTool(t.id); setShowToolOptions(true); }} aria-pressed={tool === t.id}><b>{t.icon}</b><small>{t.label.split(" ")[0]}</small></button>)}</div><div className="sm-room-controls"><button onClick={undo} disabled={!history.length}>↶ Undo</button><button onClick={() => setScreen("tools")}>Tool options</button><button onClick={() => setScreen("people")}>People</button><button onClick={() => setScreen("meeting")}>End / leave</button></div>{notice && <p className="sm-notice" role="status">{notice}</p>}</>}
+
+      {screen === "tools" && <section className="sm-card"><div className="sm-section-head"><div><span className="sm-eyebrow">CANVAS CONTROLS</span><h2>Tool options</h2></div><button className="sm-link" onClick={() => setScreen("room")}>Done</button></div><div className="sm-tool-list">{toolList.map(t => <button key={t.id} onClick={() => setTool(t.id)} className={tool === t.id ? "active" : ""}><b>{t.icon}</b><span>{t.label}</span><i>{tool === t.id ? "Selected" : "Choose"}</i></button>)}</div><div className="sm-options"><label>Stroke color</label><div className="sm-colors">{["#70d8ed","#edc779","#79d9b2","#ff8999","#9b86f4","#eef3ff"].map(c => <button key={c} style={{ background: c }} className={color === c ? "selected" : ""} onClick={() => setColor(c)} aria-label={"Color " + c}/>)}</div><label>Outline thickness <strong>{thickness}px</strong></label><input type="range" min="1" max="8" value={thickness} onChange={e => setThickness(Number(e.target.value))}/><label>Zone fill opacity <strong>{fill}%</strong></label><input type="range" min="0" max="70" step="5" value={fill} onChange={e => setFill(Number(e.target.value))}/><label>Text label</label><input value={textLabel} onChange={e => setTextLabel(e.target.value)} maxLength={18}/></div></section>}
+
+      {screen === "people" && <section className="sm-card"><div className="sm-section-head"><div><span className="sm-eyebrow">IN THIS ROOM</span><h2>Participants</h2></div><span className="sm-count">3 ONLINE</span></div><div className="sm-people-list">{[{name:"Oscar",role:"Squad member",color:"#70d8ed"},{name:"Chrono",role:"Squad member",color:"#edc779"},{name:"Rusher",role:"Squad member",color:"#9b86f4"}].map(p => <div className="sm-person" key={p.name}><span style={{background:p.color}}>{p.name[0]}</span><div><strong>{p.name}</strong><small>{p.role}</small></div><button onClick={() => { setFollowing(true); setScreen("spectator"); }}>Follow</button></div>)}</div><p className="sm-footnote">Follow is manual. Spectators mirror the selected player's viewport and cannot edit until they stop watching.</p><button className="sm-secondary full" onClick={() => setScreen("room")}>Back to room</button></section>}
+
+      {screen === "spectator" && <><div className="sm-watching"><span className="sm-eye">◉</span><div><strong>Watching Oscar</strong><small>Mirroring viewport · read-only</small></div><button onClick={() => { setFollowing(false); setScreen("room"); }}>Stop</button></div><div className="sm-room-bar"><span className="sm-live-dot"/> SPECTATOR MODE <span className="sm-latency">● 48 ms</span></div><div className="sm-map-card">{mapStage(false)}</div><div className="sm-readonly-note">You're watching Oscar's map. Stop watching to edit your own view.</div></>}
+
+      {screen === "feedback" && <section className="sm-card sm-state-card"><span className="sm-eyebrow">ROOM CONNECTION</span><h2>{roomFeedback === "loading" ? "Joining room" : roomFeedback === "hydrating" ? "Preparing shared board" : "Reconnecting"}</h2><p>{roomFeedback === "loading" ? "Subscribing to the room…" : roomFeedback === "hydrating" ? "Loading saved objects and syncing recent edits…" : "Connection interrupted. Restoring your room state…"}</p><div className="sm-progress"><i style={{ width: roomFeedback === "loading" ? "28%" : roomFeedback === "hydrating" ? "68%" : "42%" }}/></div><div className="sm-steps"><span className="done">● Subscribing</span><span className={roomFeedback !== "loading" ? "done" : ""}>● Hydrating</span><span>● Ready</span></div><button className="sm-secondary full" onClick={() => setScreen("room")}>Preview ready state</button></section>}
+
+      {screen === "network" && <section className="sm-card"><div className="sm-section-head"><div><span className="sm-eyebrow">CONNECTION QUALITY</span><h2>Network status</h2></div><span className={"sm-network-pill " + networkState}>{networkState === "online" ? "● 42 ms" : networkState === "offline" ? "● Offline" : "● Connection error"}</span></div><div className={"sm-network-hero " + networkState}><strong>{networkState === "online" ? "Connected" : networkState === "offline" ? "You're offline" : "Connection interrupted"}</strong><p>{networkState === "online" ? "Latency is within the preview target." : networkState === "offline" ? "Your local board remains available. Changes are not broadcast." : "The room connection could not be confirmed. Editing is paused."}</p></div><div className="sm-state-subgrid"><button onClick={() => setNetworkState("online")}>Online / latency</button><button onClick={() => setNetworkState("offline")}>Simulate offline</button><button onClick={() => setNetworkState("error")}>Simulate error</button></div></section>}
+
+      {screen === "meeting" && <section className="sm-card sm-state-card"><span className="sm-eyebrow">MEETING STATUS</span><h2>{meetingState === "ended" ? "Meeting ended" : meetingState === "kicked" ? "You left this meeting" : "No active meeting"}</h2><p>{meetingState === "ended" ? "The room has closed. Your personal map is still available." : meetingState === "kicked" ? "Your access to this room has ended. You can return to the map." : "There isn't a meeting running for this squad right now."}</p><div className="sm-state-subgrid"><button onClick={() => setMeetingState("ended")}>Ended</button><button onClick={() => setMeetingState("kicked")}>Kicked</button><button onClick={() => setMeetingState("empty")}>Empty</button></div><button className="sm-primary full" onClick={() => setScreen("gallery")}>Back to maps <b>→</b></button></section>}
+
+      <div className="sm-bottom-nav"><button onClick={() => setScreen("gallery")}>Maps</button><button onClick={() => setScreen("lobby")}>Start / Join</button><button onClick={() => setScreen("room")}>Room</button><button onClick={() => setScreen("people")}>People</button></div>
+      <p className="sm-disclaimer">Design prototype only. Every screen and state is simulated locally. No Supabase, Realtime, persistence, authentication, or cross-device collaboration is connected.</p>
     </section>
   </main>;
 }
