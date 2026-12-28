@@ -9,7 +9,6 @@ on:
       - 'src/components/PlayerWeeklyInsights.tsx'
       - 'src/components/PlayerWeeklyInsights.css'
       - 'scripts/verify-legacy-assignments-removal.mjs'
-      - 'scripts/verify-strat-meet-phase-one.mjs'
       - '.github/workflows/legacy-assignments-removal.yml'
 
 permissions:
