@@ -1,65 +1,113 @@
-# Phase D1 — Repository Design Audit and Evidence
+# Phase D1 — Evidence Audit, Adversarial Review, and Scorecard
 
-Audited base: main / 8c1c5ec781d5bb0e756b860ce2acea57a3bf539f.
-PR #286: merged; merge commit 8c1c5ec781d5bb0e756b860ce2acea57a3bf539f.
-Audit scope: existing frontend design system and mobile design foundation.
+**PR:** [#288](https://github.com/parnav09/Free-fire-Squad-/pull/288)  
+**Base:** `main` at `8c1c5ec781d5bb0e756b860ce2acea57a3bf539f`  
+**Scope:** Mobile-first visual prototype and repository design audit only. No backend or production changes.
 
-## Evidence register
+## Repository design foundation
 
-| Area | Evidence | Finding |
+| Area | Source evidence | Finding |
 |---|---|---|
-| Brand tokens | src/styles/tokens.css | Canonical dark onyx palette, cyan/violet accents, semantic text/status colors, radii, focus and motion tokens. |
-| Responsive foundation | src/styles/foundation.css | 320px minimum viewport, safe-area-aware bottom nav, phone/tablet breakpoints, reduced-motion support, focus-visible styling. |
-| Existing feature CSS | src/styles.css | Legacy styles coexist with foundation layer; Strat Meet retirement placeholder has isolated styles at file end. |
-| Navigation/rendering | src/App.tsx | State-driven section navigation; placeholder is rendered in the Strat Meet section. No existing pathname router was found in inspected app code. |
-| Map source | src/data/stratMeetMaps.ts | Seven existing full-map assets with explicit dimensions and stable order. |
-| Asset library | src/data/stratMeetAssetLibrary.ts | Existing character and marker catalog; preserved, not duplicated or edited. |
-| App entry | src/main.tsx | React root imports tokens, feature styles, then foundation CSS. |
-| Build/test | package.json, vite.config.ts | Strict TypeScript mode and chained build/test pipeline; Vite 8 configuration. |
+| Brand and semantic tokens | `src/styles/tokens.css`, lines 4–49 | Existing onyx canvas, cyan/violet accents, semantic text/status colors, tap target, focus, radius and motion tokens. |
+| Responsive foundation | `src/styles/foundation.css`, lines 1–50 and 163–210 | 320px baseline, safe-area handling, phone/tablet breakpoints, reduced motion and focus-visible styles. |
+| App navigation | `src/App.tsx`, lines 158–172 | State-driven section navigation; no general pathname router was found in the inspected app. |
+| Retired Strat Meet surface | `src/App.tsx`, line 1216; `src/styles.css`, lines 1668–1694 | Existing placeholder retained; preview route is isolated. |
+| Map assets | `src/data/stratMeetMaps.ts`, lines 1–15 | Seven existing maps and source order reused. |
+| Marker/character library | `src/data/stratMeetAssetLibrary.ts` | Existing library preserved; no duplicate library introduced. |
+| App entry | `src/main.tsx`, lines 1–18 | Token, feature and foundation CSS import order confirmed. |
 
-## Scores
+## D1 prototype coverage
 
-Scale: 1–10. Scores assess existing repository readiness for a mobile-first Strat Meet design, not the completed product or live collaboration system.
+The hidden three-dot **States** switcher exposes all nine screens:
 
-| Category | Score | Evidence-based rationale |
-|---|---:|---|
-| Token consistency | 9.7 | Centralized palette, semantic surfaces, status colors, radii and motion. Legacy aliases remain in feature CSS. |
-| Mobile foundation | 9.6 | Safe-area handling, 320px baseline, phone/tablet breakpoints and touch-friendly controls. |
-| Accessibility foundation | 9.6 | Focus-visible ring, reduced-motion support and 44px target baseline. Feature-level keyboard semantics still need per-component verification. |
-| Component reuse/readiness | 9.5 | Shared button/nav/card patterns exist, but the app remains mostly feature-local JSX/CSS rather than a documented component library. |
-| Map asset readiness | 9.8 | Seven retained full-map assets, source dimensions and explicit order represented in data. Actual asset visual quality and mobile load performance require device/browser verification. |
-| Routing isolation | 9.5 | A dedicated preview path can be added without replacing the existing section placeholder; app uses state-driven navigation rather than an established router. |
-| Motion and feedback | 9.6 | Existing short motion tokens and reduced-motion foundation. No existing Strat Meet-specific interaction language remains after retirement. |
-| Overall D1 design readiness | 9.6 | Strong visual foundation and preserved map data; remaining risk is feature-level accessibility/performance validation and absence of shared routing/component abstraction. |
+1. Map gallery
+2. Start / Join
+3. Tactical room
+4. Tool options
+5. Participants and Follow list
+6. Spectator mode with Watching bar and Stop
+7. Room feedback: Loading, Hydrating, Reconnecting
+8. Network: Online/latency pill, Offline, Error
+9. Meeting status: Ended, Kicked, Empty
 
-## Risks / limitations
+Phase 4a tool coverage in the local prototype:
 
-1. Global stylesheet is large and includes legacy declarations; new preview styles must remain namespaced.
-2. The current app's section navigation is state-based. The D1 preview URL is an isolated path check, not a general router migration.
-3. Map files are multi-megabyte assets in some cases. Mobile network/loading behavior must be profiled before production map work.
-4. The preview uses local React state only. It does not validate realtime, database, persistence, room membership, follow, or reconnect behavior.
-5. Actual Android hardware testing is not claimed. Use the later two-device QA checklist for real-device validation.
+- Select / Move, including local Resize, Rotate, Duplicate and Delete controls
+- Pen with width/color options and multi-point visual path
+- Line with style option
+- Arrow with arrowhead option
+- Route with pattern option and multi-point visual path
+- Zone circle with fill opacity and outline thickness
+- Marker library with Drop, Rally, Rotate, Rush, Hold/Camp, Enemy Seen, Danger, Observation Point, Loot, Vehicle, Heal/Revive, Airdrop and Watch
+- Text label with size/color options
+- Eraser with Object and Stroke modes
 
-## Preservation checks
+These are local preview interactions, not the production collaboration engine. No claim is made that Follow mirrors a real camera, room state persists, network states reflect a real connection, or rejoin hydrates server state.
 
-- Existing placeholder remains in place.
-- Existing seven-map data source and asset library are unchanged.
-- Main navigation and unrelated feature workspaces are unchanged.
-- No backend or Supabase files are in scope.
-- No realtime.messages policy is created or modified.
+## Weighted self-audit — Section 12
 
-## Validation status
+Scoring rule: each unverified category is scored as **0/10 (failed)**. Scores are evidence-based; no estimate is substituted for a missing device, user, network, or backend test.
 
-Validation must be recorded against the final D1 PR head. Until GitHub Actions reports completion, typecheck/build and browser interaction checks are PENDING / UNVERIFIED. This report intentionally does not claim successful tests that have not run.
+| Category | Weight | Score | Weighted points | Evidence / failure reason |
+|---|---:|---:|---:|---|
+| Functional correctness | 20% | 6.0/10 | 1.20 | Nine screens and nine tools are present; local mark placement, selection/move, resize/rotate/duplicate/delete and undo are represented. Full object geometry, real pan/zoom, persisted state, and actual rejoin are absent. |
+| Real-time sync and latency | 15% | **0/10 — UNVERIFIED** | 0.00 | Local-only prototype; no Realtime channel, remote peer, latency measurement or two-device test. |
+| Smoothness / performance | 15% | **0/10 — UNVERIFIED** | 0.00 | No Android frame trace, FPS profile, long-session memory test or multi-user load test. |
+| Ease of use / clarity | 15% | **0/10 — UNVERIFIED** | 0.00 | No participant usability session or observed task completion/time/error data. |
+| Visual consistency | 10% | 8.0/10 | 0.80 | Existing app tokens and palette are used; CSS is namespaced and reduced-motion styling exists. No screenshot comparison or visual review on a physical phone was run. |
+| Responsive layout / input | 10% | **0/10 — UNVERIFIED** | 0.00 | Responsive CSS exists, but no verified viewport matrix, touch-gesture test or physical Android pass. |
+| Accessibility | 5% | **0/10 — UNVERIFIED** | 0.00 | Some semantic buttons, labels, pressed/expanded states and focus styles exist; no axe scan, screen-reader or keyboard-only interaction test was run. |
+| Security / data integrity | 5% | **0/10 — UNVERIFIED** | 0.00 | Backend work is explicitly excluded. No authorization, persistence, conflict, idempotency or RLS behavior is exercised by this local prototype. |
+| Code quality / tests | 5% | 9.5/10 | 0.475 | Exact-head TypeScript, full build/test chain and D1 static verification pass. The D1 checks are source-level assertions, not end-to-end interaction tests. |
+| **Weighted total** | **100%** |  | **2.475/10** | **Below the required 9.7/10 gate.** |
 
+**Approval gate:** Not met. Multiple categories are below 9.5, including categories intentionally unverified by the local-only scope. Do not request phase approval.
 
-## Exact source locations
+## Mobile usability task counts
 
-- Token palette, semantic colors, tap target, focus and radius contracts: src/styles/tokens.css, lines 4–49.
-- Responsive baseline and safe-area shell: src/styles/foundation.css, lines 1–50 and 163–210.
-- Existing app section state and state-driven navigation: src/App.tsx, lines 158–172.
-- Existing Strat Meet retirement placeholder: src/App.tsx, line 1216.
-- Placeholder-only styling: src/styles.css, lines 1668–1694.
-- Seven-map data source and exact order: src/data/stratMeetMaps.ts, lines 1–15.
-- CSS import order and app entry: src/main.tsx, lines 1–18.
-- Preview route wrapper and component implementation are included in this PR at src/App.tsx and src/strat-room-design/StratMeetDesignPreview.tsx.
+No physical Android usability session was performed. Therefore the verified mobile task count is **0/6**; the following are not claimed as passed:
+
+| Mobile task | Verified completions |
+|---|---:|
+| Start a meeting | 0/1 |
+| Draw a route | 0/1 |
+| Draw a zone | 0/1 |
+| Follow a player | 0/1 |
+| Undo | 0/1 |
+| Rejoin a meeting | 0/1 |
+| **Total** | **0/6** |
+
+The 7/7 D1 automated checks validate source-level presence and isolation only; they are not counted as mobile usability completions.
+
+## Adversarial pass
+
+- **Follow is not real follow:** the screen changes to a read-only spectator state, but no viewport/camera is received or mirrored.
+- **Network UI is simulated:** latency, offline and error pills do not reflect a real connection.
+- **Start / Join / Rejoin are local transitions:** they do not create, join, persist or hydrate a real room.
+- **Pan/zoom is not implemented:** the map's zoom glyphs are visual placeholders; no pinch, wheel, two-finger pan or map-camera controller exists.
+- **Tools are prototype-level:** line/arrow/route/pen paths are simplified SVG overlays; no production geometry engine, snapping, waypoint handles, partial stroke editing or collaborative object model exists.
+- **Marker UI is compact:** the map displays marker initials; marker type remains visible in the tool picker, not as a full text label on the map.
+- **Accessibility is not proven:** focus styling and ARIA attributes do not replace keyboard, screen-reader and automated accessibility testing.
+- **Mobile layout is not proven:** CSS media queries do not prove the design fits every Android viewport or that touch targets work reliably.
+- **Security is not proven:** local-only behavior has no security boundary to audit.
+
+## Preservation and scope checks
+
+- Existing Strat Meet retirement placeholder and navigation remain.
+- Existing seven-map assets/data and marker asset library remain untouched.
+- No Supabase, SQL, migration, RLS, Realtime, storage or edge-function work was performed.
+- No unrelated Squad OS module was intentionally changed.
+- No merge or production deployment was performed.
+
+## Test evidence
+
+Final results must be read against the final PR head SHA and recorded below after CI finishes:
+
+- `npm run typecheck`: pending final-head confirmation.
+- `npm run build` (includes the repository test chain): pending final-head confirmation.
+- `npm run test:strat-meet-d1-preview`: pending final-head confirmation.
+- Physical Android and two-device testing: UNVERIFIED.
+
+## Rollback
+
+Close PR #288 or revert its commits. The main branch and existing Strat Meet placeholder remain unchanged.
