@@ -51,6 +51,7 @@ export default function StratMeetDesignPreview() {
     if (tool === "select") {\n      if (selectedId !== null) { setHistory(h => [...h, marks]); setMarks(items => items.map(item => item.id === selectedId ? { ...item, x, y } : item)); setNotice("Selected mark moved to the new map position"); return; }\n      const nearest = marks.map(item => ({ item, distance: Math.hypot(item.x - x, item.y - y) })).sort((a, b) => a.distance - b.distance)[0];\n      if (nearest && nearest.distance < 16) { setSelectedId(nearest.item.id); setNotice("Mark selected · tap a new map position to move it"); }\n      else setNotice("Tap close to a mark to select it, then tap the destination to move it");\n      return;\n    }
     if (tool === "eraser") { setHistory(h => [...h, marks]); setMarks(m => m.slice(0, -1)); return; }
     setHistory(h => [...h, marks]);
+    setSelectedId(null);
     setMarks(m => [...m, { id: Date.now(), x, y, tool, color, label: tool === "text" ? textLabel : undefined }]);
   }
   function undo() { if (!history.length) return; setMarks(history[history.length - 1]); setHistory(h => h.slice(0, -1)); }
