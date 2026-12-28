@@ -38,7 +38,7 @@ test("loading, hydrating, reconnecting, offline, error, latency, ended, kicked a
   }
   assert.match(preview, /Watching Oscar/);
   assert.match(preview, /Stop/);
-  assert.match(preview, /Follow/);
+  assert.match(preview, /Follow/);\n  assert.match(preview, /Selected mark moved to the new map position/);
 });
 
 test("canonical seven-map source and real token names are used", () => {
