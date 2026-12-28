@@ -40,6 +40,12 @@ test("loading, hydrating, reconnecting, offline, error, latency, ended, kicked a
   assert.match(preview, /Stop/);
   assert.match(preview, /Follow/);
   assert.match(preview, /Selected mark moved to the new map position/);
+  for (const option of ["Resize", "Rotate", "Duplicate", "Delete", "Line style", "Arrow head", "Route pattern", "Fill opacity", "Eraser mode", "Text size"]) {
+    assert.ok(preview.includes(option), "missing tool option " + option);
+  }
+  for (const marker of ["Drop", "Rally", "Rotate", "Rush", "Hold / Camp", "Enemy Seen", "Danger", "Sniper Spot", "Loot", "Vehicle", "Heal / Revive", "Airdrop", "Watch"]) {
+    assert.ok(preview.includes(marker), "missing tactical marker " + marker);
+  }
 });
 
 test("canonical seven-map source and real token names are used", () => {
