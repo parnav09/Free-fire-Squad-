@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+import { useMemo, useState, type PointerEvent } from "react";
 import { STRAT_MEET_MAPS } from "../data/stratMeetMaps";
 import "./strat-meet-design-preview.css";
 
@@ -21,7 +21,7 @@ export default function StratMeetDesignPreview() {
     {id:1,x:31,y:39,color:"#70d8ed",tool:"marker"},{id:2,x:58,y:56,color:"#edc779",tool:"marker"}
   ]);
   const currentMap = useMemo(() => STRAT_MEET_MAPS.find((map) => map.id === mapId) ?? STRAT_MEET_MAPS[0], [mapId]);
-  function placeMark(event: React.PointerEvent<HTMLDivElement>) {
+  function placeMark(event: PointerEvent<HTMLDivElement>) {
     if (tool === "select") return;
     const rect = event.currentTarget.getBoundingClientRect();
     setMarks(items => [...items,{id:Date.now(),x:Math.max(5,Math.min(95,(event.clientX-rect.left)/rect.width*100)),y:Math.max(5,Math.min(95,(event.clientY-rect.top)/rect.height*100)),color,tool}]);
