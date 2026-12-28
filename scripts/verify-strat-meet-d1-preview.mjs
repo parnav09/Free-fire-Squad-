@@ -52,6 +52,6 @@ test("canonical seven-map source and real token names are used", () => {
 });
 
 test("preview has no production, Supabase or database file changes implied by its route", () => {
-  assert.match(preview, /Local Preview/);
+  assert.match(preview, /local-only prototype/i);
   assert.doesNotMatch(preview, /fetch\(|WebSocket|localStorage|indexedDB/i);
 });
