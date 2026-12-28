@@ -1,4 +1,5 @@
 import { lazy, Suspense, useEffect, useRef, useState } from "react";
+import StratMeetDesignPreview from "./strat-room-design/StratMeetDesignPreview";
 import { getTeamUiCapabilities, resolveActiveTeamIdentity, resolveTeamSessionEligibility } from "./lib/evolution-identity";
 import { createLatestRequestGuard } from "./lib/latest-request-guard";
 import { integrateCanonicalSource } from "./lib/canonical-module-integration";
@@ -155,7 +156,7 @@ async function fetchEvaluationHistory(client: SupabaseInstance, teamId: string, 
   });
 }
 
-export default function App() {
+function SquadOSApp() {
   const [supabase, setSupabase] = useState<SupabaseInstance | null>(null);
   const [supabaseReady, setSupabaseReady] = useState(false);
   const matchSyncTimerRef = useRef<number | null>(null);
@@ -1430,4 +1431,9 @@ export default function App() {
       {notice && <div className="smart-toast-layer"><div className={"smart-toast smart-toast-"+noticeTone} role={noticeTone==="error"?"alert":"status"} aria-live={noticeTone==="error"?"assertive":"polite"}><span className="smart-toast-mark" aria-hidden="true">{noticeTone==="error"?"!":noticeTone==="success"?"✓":"i"}</span><div className="smart-toast-copy"><strong>{noticeTone==="error"?"Action needs attention":noticeTone==="success"?"Action complete":"Squad OS notice"}</strong><p>{notice}</p></div><button className="smart-toast-dismiss" onClick={()=>setNotice("")} aria-label="Dismiss notification">×</button><span className="smart-toast-progress" aria-hidden="true"/></div></div>}
     </main>
   );
+}
+
+export default function App() {
+  if (window.location.pathname === "/strat-meet-design-preview") return <StratMeetDesignPreview />;
+  return <SquadOSApp />;
 }
