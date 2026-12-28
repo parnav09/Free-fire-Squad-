@@ -7,7 +7,7 @@ type Tool = "select" | "pen" | "line" | "arrow" | "route" | "zone" | "marker" | 
 type RoomFeedback = "loading" | "hydrating" | "reconnecting";
 type NetworkState = "online" | "offline" | "error";
 type MeetingState = "ended" | "kicked" | "empty";
-type MarkerKind = "Drop" | "Rally" | "Rotate" | "Rush" | "Hold / Camp" | "Enemy Seen" | "Danger" | "Sniper Spot" | "Loot" | "Vehicle" | "Heal / Revive" | "Airdrop" | "Watch";
+type MarkerKind = "Drop" | "Rally" | "Rotate" | "Rush" | "Hold / Camp" | "Enemy Seen" | "Danger" | "Observation Point" | "Loot" | "Vehicle" | "Heal / Revive" | "Airdrop" | "Watch";
 type Mark = { id: number; x: number; y: number; tool: Tool; color: string; label?: string; size?: number; rotation?: number; style?: string };
 
 const toolList: { id: Tool; label: string; icon: string }[] = [
@@ -17,7 +17,7 @@ const toolList: { id: Tool; label: string; icon: string }[] = [
   { id: "marker", label: "Marker", icon: "⌖" }, { id: "text", label: "Text", icon: "T" },
   { id: "eraser", label: "Eraser", icon: "⌫" },
 ];
-const markerKinds: MarkerKind[] = ["Drop", "Rally", "Rotate", "Rush", "Hold / Camp", "Enemy Seen", "Danger", "Sniper Spot", "Loot", "Vehicle", "Heal / Revive", "Airdrop", "Watch"];
+const markerKinds: MarkerKind[] = ["Drop", "Rally", "Rotate", "Rush", "Hold / Camp", "Enemy Seen", "Danger", "Observation Point", "Loot", "Vehicle", "Heal / Revive", "Airdrop", "Watch"];
 const screenList: { id: Screen; label: string }[] = [
   { id: "gallery", label: "01 · Map gallery" }, { id: "lobby", label: "02 · Start / join" },
   { id: "room", label: "03 · Tactical room" }, { id: "tools", label: "04 · Tool options" },
