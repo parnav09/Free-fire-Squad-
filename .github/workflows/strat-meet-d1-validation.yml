@@ -9,6 +9,7 @@ on:
       - "src/data/stratMeetMaps.ts"
       - "src/styles/tokens.css"
       - "scripts/verify-strat-meet-d1-preview.mjs"
+      - "scripts/verify-strat-meet-d1-layout.mjs"
       - "package.json"
       - ".github/workflows/strat-meet-d1-validation.yml"
   workflow_dispatch:
@@ -35,6 +36,8 @@ jobs:
           node-version: "22.12.0"
       - name: Install dependencies
         run: npm install --no-audit --no-fund
+      - name: Install Chromium for real layout geometry checks
+        run: npx playwright install --with-deps chromium
       - name: TypeScript typecheck
         run: npm run typecheck
       - name: Full build and chained regression suite
