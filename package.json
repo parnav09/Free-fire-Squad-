@@ -53,7 +53,7 @@
     "test:peer-daily-evolution-visual": "node scripts/run-peer-daily-evolution-visual.mjs",
     "test:mhre": "node --test scripts/verify-mhre-rating-selector.mjs",
     "test:tactical-lab-ui": "node --test scripts/verify-tactical-lab-ui.mjs scripts/verify-p2-secondary-rusher.mjs scripts/verify-p2-gap-closure.mjs",
-    "test:strat-meet-d1-preview": "node --test scripts/verify-strat-meet-d1-preview.mjs"
+    "test:strat-meet-d1-preview": "node --test scripts/verify-strat-meet-d1-preview.mjs && node scripts/verify-strat-meet-d1-layout.mjs"
   },
   "dependencies": {
     "@supabase/supabase-js": "2.117.1",
