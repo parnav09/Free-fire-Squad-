@@ -59,3 +59,7 @@
 .strat-preview .sm-colors button{width:44px;height:44px;min-width:44px;min-height:44px}
 .strat-preview .sm-title-row,.strat-preview .sm-section-head,.strat-preview .sm-watch-row,
 .strat-preview .sm-watching,.strat-preview .sm-panel-head{gap:8px}
+
+.strat-preview .sm-options select,
+.strat-preview .sm-options input:not([type="range"]){min-height:44px}
+.strat-preview .sm-options input[type="range"]{min-height:44px}
