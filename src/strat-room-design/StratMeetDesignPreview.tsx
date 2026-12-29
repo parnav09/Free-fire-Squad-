@@ -1,4 +1,4 @@
-import { useMemo, useState, type PointerEvent } from "react";
+import { useMemo, useRef, useState, type PointerEvent } from "react";
 import { STRAT_MEET_MAPS } from "../data/stratMeetMaps";
 import "./strat-meet-design-preview.css";
 
@@ -8,7 +8,7 @@ type RoomFeedback = "loading" | "hydrating" | "reconnecting";
 type NetworkState = "online" | "offline" | "error";
 type MeetingState = "ended" | "kicked" | "empty";
 type MarkerKind = "Drop" | "Rally" | "Rotate" | "Rush" | "Hold / Camp" | "Enemy Seen" | "Danger" | "Observation Point" | "Loot" | "Vehicle" | "Heal / Revive" | "Airdrop" | "Watch";
-type Mark = { id: number; x: number; y: number; tool: Tool; color: string; label?: string; size?: number; rotation?: number; style?: string };
+type MapPoint = { x: number; y: number };\ntype Mark = { id: number; x: number; y: number; tool: Tool; color: string; label?: string; size?: number; rotation?: number; style?: string; points?: MapPoint[] };
 
 const toolList: { id: Tool; label: string; icon: string }[] = [
   { id: "select", label: "Select / move", icon: "↖" }, { id: "pen", label: "Pen", icon: "✎" },
@@ -39,6 +39,11 @@ export default function StratMeetDesignPreview() {
   const [networkState, setNetworkState] = useState<NetworkState>("online");
   const [meetingState, setMeetingState] = useState<MeetingState>("ended");
   const [marks, setMarks] = useState<Mark[]>([]);
+  const [camera, setCamera] = useState({ x: 0, y: 0, zoom: 1 });
+  const [draftPoints, setDraftPoints] = useState<MapPoint[]>([]);
+  const pointers = useRef(new Map<number, { x: number; y: number }>());
+  const gesture = useRef<any>(null);
+  const stageRef = useRef<HTMLDivElement | null>(null);
   const [history, setHistory] = useState<Mark[][]>([]);
   const [notice, setNotice] = useState("");
   const [textLabel, setTextLabel] = useState("DROP");
@@ -53,12 +58,15 @@ export default function StratMeetDesignPreview() {
   const [selectionMode, setSelectionMode] = useState("Single");
   const currentMap = useMemo(() => STRAT_MEET_MAPS.find(m => m.id === mapId) ?? STRAT_MEET_MAPS[0], [mapId]);
 
+  function mapPoint(clientX: number, clientY: number): MapPoint {
+    const rect = stageRef.current?.getBoundingClientRect();
+    if (!rect) return { x: 50, y: 50 };
+    return { x: Math.max(0, Math.min(100, ((clientX - rect.left - camera.x) / camera.zoom) / rect.width * 100)), y: Math.max(0, Math.min(100, ((clientY - rect.top - camera.y) / camera.zoom) / rect.height * 100)) };
+  }
   function addMark(event: PointerEvent<HTMLDivElement>) {
     if (screen !== "room" && screen !== "spectator") return;
     if (screen === "spectator" || following) return;
-    const rect = event.currentTarget.getBoundingClientRect();
-    const x = Math.max(4, Math.min(96, (event.clientX - rect.left) / rect.width * 100));
-    const y = Math.max(4, Math.min(96, (event.clientY - rect.top) / rect.height * 100));
+    const { x, y } = mapPoint(event.clientX, event.clientY);
     if (tool === "select") {
       if (selectedId !== null) { setHistory(h => [...h, marks]); setMarks(items => items.map(item => item.id === selectedId ? { ...item, x, y } : item)); setNotice("Selected mark moved to the new map position"); return; }
       const nearest = marks.map(item => ({ item, distance: Math.hypot(item.x - x, item.y - y) })).sort((a, b) => a.distance - b.distance)[0];
@@ -110,17 +118,31 @@ export default function StratMeetDesignPreview() {
     if (kind === "network") { setScreen("network"); setNetworkState(state as NetworkState); }
     if (kind === "meeting") { setScreen("meeting"); setMeetingState(state as MeetingState); }
   }
-  const mapStage = (interactive: boolean) => <div className={"sm-map-stage" + (following || screen === "spectator" ? " is-readonly" : "")} onPointerDown={interactive ? addMark : undefined} role={interactive ? "application" : "img"} aria-label={currentMap.name + " tactical map"}>
-    <img src={currentMap.src} alt="" draggable={false}/>
-    <div className="sm-map-shade"/>
-    <svg className="sm-route-overlay" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">
-      {(() => { const route = marks.filter(m => m.tool === "route"); return route.length > 1 ? <polyline points={route.map(m => m.x + "," + m.y).join(" ")} /> : null; })()}
-      {(() => { const pen = marks.filter(m => m.tool === "pen"); return pen.length > 1 ? <polyline points={pen.map(m => m.x + "," + m.y).join(" ")} stroke="#9b86f4" /> : null; })()}
-      {(() => { const lines = marks.filter(m => m.tool === "line" || m.tool === "arrow"); return lines.filter((_, i) => i % 2 === 0 && lines[i + 1]).map((m, i) => <line key={m.id} x1={m.x} y1={m.y} x2={lines[i * 2 + 1].x} y2={lines[i * 2 + 1].y} />); })()}
-    </svg>
-    {marks.map(m => <span key={m.id} className={"sm-mark sm-mark-" + m.tool + (selectedId === m.id ? " is-selected" : "")} style={{ left: m.x + "%", top: m.y + "%", color: m.color, borderColor: m.color, borderWidth: thickness, background: m.tool === "zone" ? m.color + Math.round(fill / 100 * 255).toString(16).padStart(2, "0") : "rgba(5,6,11,.84)", width: m.tool === "zone" ? 62 : m.tool === "text" ? undefined : m.size, height: m.tool === "zone" ? 62 : m.tool === "text" ? undefined : m.size, fontSize: m.size && m.tool === "text" ? m.size : undefined, transform: "translate(-50%,-50%) rotate(" + (m.rotation ?? 0) + "deg)" }}>{m.tool === "text" ? m.label : m.tool === "zone" ? "" : m.tool === "route" || m.tool === "arrow" ? "➜" : m.tool === "line" ? "／" : m.tool === "marker" ? (m.label?.slice(0, 1).toUpperCase() ?? "⌖") : "•"}</span>)}
-    <span className="sm-map-label">TACTICAL GRID · LOCAL PREVIEW</span>
-    <span className="sm-map-zoom">−　＋</span>
+  function pointerDown(event: PointerEvent<HTMLDivElement>) {
+    if (screen !== "room" || following) return;
+    event.currentTarget.setPointerCapture(event.pointerId); pointers.current.set(event.pointerId, { x: event.clientX, y: event.clientY });
+    if (pointers.current.size >= 2) { const p=[...pointers.current.values()].slice(0,2), r=event.currentTarget.getBoundingClientRect(), dx=p[1].x-p[0].x, dy=p[1].y-p[0].y; gesture.current={kind:"camera",distance:Math.max(1,Math.hypot(dx,dy)),cx:(p[0].x+p[1].x)/2-r.left,cy:(p[0].y+p[1].y)/2-r.top,...camera}; setDraftPoints([]); return; }
+    const point=mapPoint(event.clientX,event.clientY);
+    if (["pen","route","line","arrow"].includes(tool)) { gesture.current={kind:"draw",id:event.pointerId,points:[point]}; setDraftPoints([point]); } else gesture.current={kind:"tap",id:event.pointerId};
+  }
+  function pointerMove(event: PointerEvent<HTMLDivElement>) {
+    if(!pointers.current.has(event.pointerId)) return; pointers.current.set(event.pointerId,{x:event.clientX,y:event.clientY}); const g=gesture.current;
+    if(g?.kind==="camera" && pointers.current.size>=2) { const p=[...pointers.current.values()].slice(0,2),r=event.currentTarget.getBoundingClientRect(),dx=p[1].x-p[0].x,dy=p[1].y-p[0].y,cx=(p[0].x+p[1].x)/2-r.left,cy=(p[0].y+p[1].y)/2-r.top,z=Math.max(1,Math.min(4,g.zoom*Math.hypot(dx,dy)/g.distance)),wx=(g.cx-g.x)/g.zoom,wy=(g.cy-g.y)/g.zoom; setCamera({zoom:z,x:cx-wx*z,y:cy-wy*z}); }
+    else if(g?.kind==="draw" && pointers.current.size===1 && g.id===event.pointerId) { const points=[...g.points,mapPoint(event.clientX,event.clientY)]; gesture.current={...g,points}; setDraftPoints(points); }
+  }
+  function pointerUp(event: PointerEvent<HTMLDivElement>) { const g=gesture.current; pointers.current.delete(event.pointerId);
+    if(g?.kind==="draw" && g.id===event.pointerId && pointers.current.size===0) { if(g.points.length>1) { setHistory(h=>[...h,marks]); setMarks(items=>[...items,{id:Date.now(),x:g.points[0].x,y:g.points[0].y,tool,color,points:g.points}]); } else addMark(event); setDraftPoints([]); gesture.current=null; }
+    else if(g?.kind==="tap" && g.id===event.pointerId && pointers.current.size===0) { addMark(event); gesture.current=null; }
+    else if(g?.kind==="camera" && pointers.current.size<2) { gesture.current=null; setDraftPoints([]); }
+  }
+  function zoomBy(factor:number){setCamera(c=>({...c,zoom:Math.max(1,Math.min(4,c.zoom*factor))}));}
+  function resetCamera(){setCamera({x:0,y:0,zoom:1});}
+  const mapStage=(interactive:boolean)=><div ref={stageRef} className={"sm-map-stage"+(following||screen==="spectator"?" is-readonly":"")} onPointerDown={interactive?pointerDown:undefined} onPointerMove={interactive?pointerMove:undefined} onPointerUp={interactive?pointerUp:undefined} onPointerCancel={interactive?pointerUp:undefined} role={interactive?"application":"img"} aria-label={currentMap.name+" tactical map"}>
+    <div className="sm-map-world" style={{transform:"translate("+camera.x+"px,"+camera.y+"px) scale("+camera.zoom+")"}}><img src={currentMap.src} alt="" draggable={false}/><div className="sm-map-shade"/>
+      <svg className="sm-route-overlay" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">{marks.filter(m=>m.points?.length).map(m=><polyline key={m.id} points={m.points!.map(p=>p.x+","+p.y).join(" ")} stroke={m.color}/>)}{draftPoints.length>1&&<polyline points={draftPoints.map(p=>p.x+","+p.y).join(" ")} stroke={color}/>}</svg>
+      {marks.filter(m=>!m.points?.length).map(m=><span key={m.id} className={"sm-mark sm-mark-"+m.tool+(selectedId===m.id?" is-selected":"")} style={{left:m.x+"%",top:m.y+"%",color:m.color,borderColor:m.color,borderWidth:thickness,background:m.tool==="zone"?m.color+Math.round(fill/100*255).toString(16).padStart(2,"0"):"rgba(5,6,11,.84)",width:m.tool==="zone"?62:m.tool==="text"?undefined:m.size,height:m.tool==="zone"?62:m.tool==="text"?undefined:m.size,fontSize:m.size&&m.tool==="text"?m.size:undefined,transform:"translate(-50%,-50%) rotate("+(m.rotation??0)+"deg)"}}>{m.tool==="text"?m.label:m.tool==="zone"?"":m.tool==="marker"?(m.label?.slice(0,1).toUpperCase()??"⌖"):"•"}</span>)}
+    </div><span className="sm-map-label">TACTICAL GRID · LOCAL PREVIEW</span>
+    <div className="sm-map-zoom"><button type="button" onPointerDown={e=>e.stopPropagation()} onClick={()=>zoomBy(1.25)} aria-label="Zoom in">+</button><button type="button" onPointerDown={e=>e.stopPropagation()} onClick={()=>zoomBy(.8)} aria-label="Zoom out">−</button><button type="button" onPointerDown={e=>e.stopPropagation()} onClick={resetCamera}>Reset</button></div>
   </div>;
 
   return <main className="strat-preview">
@@ -133,7 +155,7 @@ export default function StratMeetDesignPreview() {
 
       {screen === "lobby" && <><section className="sm-card"><div className="sm-section-head"><div><span className="sm-eyebrow">SELECTED MAP</span><h2>{currentMap.name}</h2></div><button className="sm-link" onClick={() => setScreen("gallery")}>Change map</button></div><div className="sm-lobby-map"><img src={currentMap.src} alt={currentMap.name}/></div><div className="sm-action-stack"><button className="sm-primary" onClick={() => { setScreen("room"); setNotice("Room ready · preview only"); }}>Start Meet <b>→</b></button><button className="sm-secondary" onClick={() => { setScreen("room"); setNotice("Joined preview room"); }}>Join active meeting <b>→</b></button></div></section><p className="sm-footnote">Anyone in the squad can start or join. All members share the same editing permissions in the intended product.</p></>}
 
-      {screen === "room" && <><div className="sm-room-bar"><span className="sm-live-dot"/> ROOM READY <span className="sm-latency">● 42 ms</span><button onClick={() => setScreen("people")}>3 members　›</button></div><div className="sm-map-card">{mapStage(true)}</div><div className="sm-watch-row"><span>Shared board preview</span><button onClick={() => setScreen("people")}>Participants + Follow</button></div><div className="sm-toolbar">{toolList.map(t => <button key={t.id} className={tool === t.id ? "active" : ""} onClick={() => { setTool(t.id); }} aria-pressed={tool === t.id}><b>{t.icon}</b><small>{t.label.split(" ")[0]}</small></button>)}</div><div className="sm-room-controls"><button onClick={undo} disabled={!history.length}>↶ Undo</button><button onClick={() => setScreen("tools")}>Tool options</button><button onClick={() => setScreen("people")}>People</button><button onClick={() => setScreen("meeting")}>End / leave</button></div>{notice && <p className="sm-notice" role="status">{notice}</p>}</>}
+      {screen === "room" && <><div className="sm-room-bar"><span className="sm-live-dot"/> ROOM READY <span className="sm-latency">● 42 ms</span><button onClick={() => setScreen("people")}>3 members　›</button></div><div className="sm-map-card">{mapStage(true)}</div><p className="sm-gesture-hint">1 finger: draw · 2 fingers: pan + pinch zoom · 2-finger gestures never draw</p><div className="sm-watch-row"><span>Shared board preview</span><button onClick={() => setScreen("people")}>Participants + Follow</button></div><div className="sm-toolbar">{toolList.map(t => <button key={t.id} className={tool === t.id ? "active" : ""} onClick={() => { setTool(t.id); }} aria-pressed={tool === t.id}><b>{t.icon}</b><small>{t.label.split(" ")[0]}</small></button>)}</div><div className="sm-room-controls"><button onClick={undo} disabled={!history.length}>↶ Undo</button><button onClick={() => setScreen("tools")}>Tool options</button><button onClick={() => setScreen("people")}>People</button><button onClick={() => setScreen("meeting")}>End / leave</button></div>{notice && <p className="sm-notice" role="status">{notice}</p>}</>}
 
       {screen === "tools" && <section className="sm-card"><div className="sm-section-head"><div><span className="sm-eyebrow">CANVAS CONTROLS</span><h2>Tool options</h2></div><button className="sm-link" onClick={() => setScreen("room")}>Done</button></div><div className="sm-tool-list">{toolList.map(t => <button key={t.id} onClick={() => setTool(t.id)} className={tool === t.id ? "active" : ""}><b>{t.icon}</b><span>{t.label}</span><i>{tool === t.id ? "Selected" : "Choose"}</i></button>)}</div><div className="sm-options">
           {tool === "select" && <><label>Selection mode</label><select value={selectionMode} onChange={e => setSelectionMode(e.target.value)}><option>Single</option><option>Multi-select</option></select><p className="sm-option-help">Tap near an object to select it, then tap a destination to move it.</p><div className="sm-selected-actions"><button disabled={selectedId === null} onClick={() => updateSelected(item => ({ ...item, size: Math.max(18, (item.size ?? 30) + 6) }))}>Resize +</button><button disabled={selectedId === null} onClick={() => updateSelected(item => ({ ...item, rotation: (item.rotation ?? 0) + 15 }))}>Rotate +15°</button><button disabled={selectedId === null} onClick={duplicateSelected}>Duplicate</button><button disabled={selectedId === null} onClick={deleteSelected}>Delete</button></div></>}
