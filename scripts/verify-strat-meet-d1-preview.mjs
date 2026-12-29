@@ -62,3 +62,21 @@ test("preview has no production, Supabase or database file changes implied by it
   assert.match(preview, /local-only prototype/i);
   assert.doesNotMatch(preview, /fetch\(|WebSocket|localStorage|indexedDB/i);
 });
+
+
+test("map gestures separate one-finger drawing from two-finger pan and pinch zoom", () => {
+  assert.match(preview, /function pointerDown/);
+  assert.match(preview, /function pointerMove/);
+  assert.match(preview, /function pointerUp/);
+  assert.match(preview, /pointers\.current\.size >= 2/);
+  assert.match(preview, /kind:"camera"/);
+  assert.match(preview, /kind:"draw"/);
+  assert.match(preview, /setDraftPoints\(\[\]\)/);
+  assert.match(preview, /function zoomBy/);
+  assert.match(preview, /function resetCamera/);
+  assert.match(preview, /aria-label="Zoom in"/);
+  assert.match(preview, /aria-label="Zoom out"/);
+  assert.match(preview, />Reset<\/button>/);
+  assert.match(css, /touch-action:none/);
+  assert.match(css, /\.sm-map-world/);
+});
