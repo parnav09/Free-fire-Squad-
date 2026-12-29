@@ -82,20 +82,20 @@ test("map gestures separate one-finger drawing from two-finger pan and pinch zoo
 });
 
 test("pointer movement uses mutable gesture state and requestAnimationFrame without React state updates", () => {
-  const move = preview.match(/function pointerMove\\(event: PointerEvent<HTMLDivElement>\\) \\{([\\s\\S]*?)\\n  \\}/)?.[1] ?? "";
+  const move = preview.match(/function pointerMove\(event: PointerEvent<HTMLDivElement>\) \{([\s\S]*?)\n  \}/)?.[1] ?? "";
   assert.ok(move.length > 0, "pointerMove implementation must exist");
-  assert.match(move, /pointers\\.current/);
-  assert.match(move, /gesture\\.current/);
-  assert.doesNotMatch(move, /set[A-Z]\\w*\\s*\\(/, "pointerMove must not call React state setters");
-  assert.match(preview, /function schedulePaint\\(\\)/);
-  assert.match(preview, /requestAnimationFrame\\(/);
+  assert.match(move, /pointers\.current/);
+  assert.match(move, /gesture\.current/);
+  assert.doesNotMatch(move, /set[A-Z]\w*\s*\(/, "pointerMove must not call React state setters");
+  assert.match(preview, /function schedulePaint\(\)/);
+  assert.match(preview, /requestAnimationFrame\(/);
   assert.match(preview, /draftLineRef/);
   assert.match(preview, /worldRef/);
 });
 
 test("interactive controls declare a 44px minimum target and 8px layout gaps", () => {
-  assert.match(css, /\\.strat-preview button\\s*\\{[^}]*min-width:\\s*44px[^}]*min-height:\\s*44px/s);
-  assert.match(css, /\\.sm-map-zoom button\\s*\\{[^}]*min-width:\\s*44px[^}]*min-height:\\s*44px/s);
-  assert.match(css, /sm-map-zoom\\{[^}]*gap:\\s*8px/);
-  assert.match(css, /sm-toolbar[^}]*gap:\\s*8px/);
+  assert.match(css, /\.strat-preview button\s*\{[^}]*min-width:\s*44px[^}]*min-height:\s*44px/s);
+  assert.match(css, /\.sm-map-zoom button\s*\{[^}]*min-width:\s*44px[^}]*min-height:\s*44px/s);
+  assert.match(css, /sm-map-zoom\{[^}]*gap:\s*8px/);
+  assert.match(css, /sm-toolbar[^}]*gap:\s*8px/);
 });
