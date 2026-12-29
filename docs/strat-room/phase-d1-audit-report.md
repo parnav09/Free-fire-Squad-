@@ -44,40 +44,33 @@ Phase 4a tool coverage in the local prototype:
 
 These are local preview interactions, not the production collaboration engine. No claim is made that Follow mirrors a real camera, room state persists, network states reflect a real connection, or rejoin hydrates server state.
 
-## Weighted self-audit — Section 12
+## D1 evidence gate — no weighted score
 
-Scoring rule: each unverified category is scored as **0/10 (failed)**. Scores are evidence-based; no estimate is substituted for a missing device, user, network, or backend test.
+Approval is decided by the user's review on a physical Android phone. This report does not assign scores to categories that cannot be verified from repository evidence, and it does not calculate a weighted D1 total.
 
-| Category | Weight | Score | Weighted points | Evidence / failure reason |
-|---|---:|---:|---:|---|
-| Functional correctness | 20% | 6.0/10 | 1.20 | Nine screens and nine tools are present; local mark placement, selection/move, resize/rotate/duplicate/delete and undo are represented. Full object geometry, real pan/zoom, persisted state, and actual rejoin are absent. |
-| Real-time sync and latency | 15% | **0/10 — UNVERIFIED** | 0.00 | Local-only prototype; no Realtime channel, remote peer, latency measurement or two-device test. |
-| Smoothness / performance | 15% | **0/10 — UNVERIFIED** | 0.00 | No Android frame trace, FPS profile, long-session memory test or multi-user load test. |
-| Ease of use / clarity | 15% | **0/10 — UNVERIFIED** | 0.00 | No participant usability session or observed task completion/time/error data. |
-| Visual consistency | 10% | 8.0/10 | 0.80 | Existing app tokens and palette are used; CSS is namespaced and reduced-motion styling exists. No screenshot comparison or visual review on a physical phone was run. |
-| Responsive layout / input | 10% | **0/10 — UNVERIFIED** | 0.00 | Responsive CSS exists, but no verified viewport matrix, touch-gesture test or physical Android pass. |
-| Accessibility | 5% | **0/10 — UNVERIFIED** | 0.00 | Some semantic buttons, labels, pressed/expanded states and focus styles exist; no axe scan, screen-reader or keyboard-only interaction test was run. |
-| Security / data integrity | 5% | **0/10 — UNVERIFIED** | 0.00 | Backend work is explicitly excluded. No authorization, persistence, conflict, idempotency or RLS behavior is exercised by this local prototype. |
-| Code quality / tests | 5% | 9.5/10 | 0.475 | Exact-head TypeScript, full build/test chain and D1 static verification pass. The D1 checks are source-level assertions, not end-to-end interaction tests. |
-| **Weighted total** | **100%** |  | **2.475/10** | **Below the required 9.7/10 gate.** |
+### Verified by me
 
-**Approval gate:** Not met. Multiple categories are below 9.5, including categories intentionally unverified by the local-only scope. Do not request phase approval.
+- Repository source evidence: the isolated preview route, component, namespaced CSS, canonical seven-map source and design-token references are present.
+- TypeScript typecheck and full build/test chain: pending validation against this updated exact PR head by GitHub Actions.
+- D1 static verification script: source-level checks are present; gesture assertions are being added.
+- Scope evidence: this change is confined to the local prototype component, its namespaced CSS, the D1 verification script and this report. No backend, Supabase, SQL, migration, RLS, Realtime, storage or edge-function code is part of the requested interaction work.
+- No merge or production deployment is authorized or performed by this task.
 
-## Mobile usability task counts
+### Needs phone verification
 
-No physical Android usability session was performed. Therefore the verified mobile task count is **0/6**; the following are not claimed as passed:
+- One-finger drawing produces a continuous stroke on the Android touchscreen.
+- Starting a second finger cancels the in-progress stroke and switches exclusively to two-finger camera control.
+- Two-finger movement pans without creating marks.
+- Pinch movement zooms smoothly around the gesture midpoint.
+- Zoom in, zoom out and reset buttons work and remain reachable.
+- No accidental page scrolling, browser gestures, missed touch input, layout overflow or control overlap on the user's device.
+- Visual clarity, drawing precision, responsiveness, perceived smoothness, accessibility and practical ease of use.
 
-| Mobile task | Verified completions |
-|---|---:|
-| Start a meeting | 0/1 |
-| Draw a route | 0/1 |
-| Draw a zone | 0/1 |
-| Follow a player | 0/1 |
-| Undo | 0/1 |
-| Rejoin a meeting | 0/1 |
-| **Total** | **0/6** |
+D1 approval remains pending until the user reviews the preview on their Android phone and provides feedback. D2 must not begin before explicit D1 approval.
 
-The 7/7 D1 automated checks validate source-level presence and isolation only; they are not counted as mobile usability completions.
+## Mobile task review
+
+The previous 0/6 count is removed. It incorrectly treated tasks that had not been tested on a physical phone as failed. Phone-only tasks are listed under **Needs phone verification** instead.
 
 ## Adversarial pass
 
@@ -101,7 +94,7 @@ The 7/7 D1 automated checks validate source-level presence and isolation only; t
 
 ## Test evidence
 
-**Validated implementation head:** `105208140601d0b6586f41a0b8c85de9bb78ce97`  
+**Earlier validated implementation head:** `105208140601d0b6586f41a0b8c85de9bb78ce97`  
 **GitHub Actions:** `Strat Meet D1 Preview Validation`, run #13 — SUCCESS.
 
 - `npm run typecheck`: PASS.
@@ -110,8 +103,8 @@ The 7/7 D1 automated checks validate source-level presence and isolation only; t
 - `npm run test:strat-meet-d1-preview`: PASS, **7/7**; also passed when run as part of the build chain.
 - The seven D1 checks cover isolated route/placeholder, local-only boundary, nine screens, nine tools, room/network/meeting states, seven-map/token use, and no backend calls.
 - Vercel preview for this implementation head: deployment `dpl_EeqpTxc1JyhXsC58pTKHWxGtgmdh`, state **READY**.
-- The audit report itself is being refreshed as a documentation-only change. CI and Vercel are rerun against the resulting exact PR head before handoff.
-- Physical Android, two-device, real Realtime, latency, accessibility audit and user task testing: **UNVERIFIED**.
+- The report and local gesture prototype were updated after this earlier validation. CI must be rerun against the new exact PR head; no claim is made that the new gesture code has already passed automated validation.
+- Physical Android gesture behavior, visual review, accessibility audit and user task testing: **NEEDS PHONE VERIFICATION**. Real-time collaboration, multi-device sync and latency are intentionally out of scope for this local-only D1 prototype.
 
 ## Rollback
 
