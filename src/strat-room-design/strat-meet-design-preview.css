@@ -27,3 +27,13 @@
 .sm-selected-actions button:disabled{opacity:.35}
 .sm-route-overlay{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;z-index:1;overflow:visible}
 .sm-route-overlay polyline,.sm-route-overlay line{fill:none;stroke:#70d8ed;stroke-width:1.25;stroke-linecap:round;stroke-linejoin:round;vector-effect:non-scaling-stroke;filter:drop-shadow(0 0 2px rgba(5,6,11,.85))}
+
+/* Gesture surface: one pointer draws; two pointers exclusively control the camera. */
+.sm-map-stage{touch-action:none;overscroll-behavior:contain}
+.sm-map-world{position:absolute;inset:0;transform-origin:0 0;will-change:transform}
+.sm-map-world>img{width:100%;height:100%;display:block;object-fit:cover;user-select:none;pointer-events:none}
+.sm-map-world .sm-map-shade{position:absolute;inset:0}
+.sm-map-world .sm-route-overlay{position:absolute;inset:0}
+.sm-map-zoom{position:absolute;right:8px;bottom:8px;z-index:5;display:flex;gap:4px;padding:4px;border:1px solid rgba(255,255,255,.18);border-radius:8px;background:rgba(5,6,11,.88)}
+.sm-map-zoom button{min-width:34px;min-height:32px;border:0;border-radius:5px;background:rgba(255,255,255,.08);color:#fff;font-size:12px;font-weight:800}
+.sm-gesture-hint{margin:7px 3px 2px;color:var(--color-text-muted);font-size:9px;line-height:1.45}
