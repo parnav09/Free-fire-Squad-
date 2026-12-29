@@ -41,8 +41,11 @@ export default function StratMeetDesignPreview() {
   const [meetingState, setMeetingState] = useState<MeetingState>("ended");
   const [marks, setMarks] = useState<Mark[]>([]);
   const [camera, setCamera] = useState({ x: 0, y: 0, zoom: 1 });
-  const [draftPoints, setDraftPoints] = useState<MapPoint[]>([]);
   const pointers = useRef(new Map<number, { x: number; y: number }>());
+  const cameraRef = useRef(camera);
+  const worldRef = useRef<HTMLDivElement | null>(null);
+  const draftLineRef = useRef<SVGPolylineElement | null>(null);
+  const paintFrameRef = useRef<number | null>(null);
   const gesture = useRef<any>(null);
   const stageRef = useRef<HTMLDivElement | null>(null);
   const [history, setHistory] = useState<Mark[][]>([]);
@@ -61,8 +64,9 @@ export default function StratMeetDesignPreview() {
 
   function mapPoint(clientX: number, clientY: number): MapPoint {
     const rect = stageRef.current?.getBoundingClientRect();
+    const view = cameraRef.current;
     if (!rect) return { x: 50, y: 50 };
-    return { x: Math.max(0, Math.min(100, ((clientX - rect.left - camera.x) / camera.zoom) / rect.width * 100)), y: Math.max(0, Math.min(100, ((clientY - rect.top - camera.y) / camera.zoom) / rect.height * 100)) };
+    return { x: Math.max(0, Math.min(100, ((clientX - rect.left - view.x) / view.zoom) / rect.width * 100)), y: Math.max(0, Math.min(100, ((clientY - rect.top - view.y) / view.zoom) / rect.height * 100)) };
   }
   function addMark(event: PointerEvent<HTMLDivElement>) {
     if (screen !== "room" && screen !== "spectator") return;
@@ -119,28 +123,49 @@ export default function StratMeetDesignPreview() {
     if (kind === "network") { setScreen("network"); setNetworkState(state as NetworkState); }
     if (kind === "meeting") { setScreen("meeting"); setMeetingState(state as MeetingState); }
   }
+  function schedulePaint() {
+    if (paintFrameRef.current !== null) return;
+    paintFrameRef.current = requestAnimationFrame(() => {
+      paintFrameRef.current = null;
+      const view = cameraRef.current;
+      if (worldRef.current) worldRef.current.style.transform = "translate(" + view.x + "px," + view.y + "px) scale(" + view.zoom + ")";
+      const active = gesture.current;
+      if (draftLineRef.current) {
+        const points = active?.kind === "draw" ? active.points : [];
+        draftLineRef.current.setAttribute("points", points.map((p: MapPoint) => p.x + "," + p.y).join(" "));
+        draftLineRef.current.style.display = points.length > 1 ? "block" : "none";
+      }
+    });
+  }
   function pointerDown(event: PointerEvent<HTMLDivElement>) {
     if (screen !== "room" || following) return;
     event.currentTarget.setPointerCapture(event.pointerId); pointers.current.set(event.pointerId, { x: event.clientX, y: event.clientY });
-    if (pointers.current.size >= 2) { const p=[...pointers.current.values()].slice(0,2), r=event.currentTarget.getBoundingClientRect(), dx=p[1].x-p[0].x, dy=p[1].y-p[0].y; gesture.current={kind:"camera",distance:Math.max(1,Math.hypot(dx,dy)),cx:(p[0].x+p[1].x)/2-r.left,cy:(p[0].y+p[1].y)/2-r.top,...camera}; setDraftPoints([]); return; }
+    if (pointers.current.size >= 2) { const p=[...pointers.current.values()].slice(0,2), r=event.currentTarget.getBoundingClientRect(), dx=p[1].x-p[0].x, dy=p[1].y-p[0].y; gesture.current={kind:"camera",distance:Math.max(1,Math.hypot(dx,dy)),cx:(p[0].x+p[1].x)/2-r.left,cy:(p[0].y+p[1].y)/2-r.top,...cameraRef.current}; schedulePaint(); return; }
     const point=mapPoint(event.clientX,event.clientY);
-    if (["pen","route","line","arrow"].includes(tool)) { gesture.current={kind:"draw",id:event.pointerId,points:[point]}; setDraftPoints([point]); } else gesture.current={kind:"tap",id:event.pointerId};
+    if (["pen","route","line","arrow"].includes(tool)) { gesture.current={kind:"draw",id:event.pointerId,points:[point]}; schedulePaint(); } else gesture.current={kind:"tap",id:event.pointerId};
   }
   function pointerMove(event: PointerEvent<HTMLDivElement>) {
-    if(!pointers.current.has(event.pointerId)) return; pointers.current.set(event.pointerId,{x:event.clientX,y:event.clientY}); const g=gesture.current;
-    if(g?.kind==="camera" && pointers.current.size>=2) { const p=[...pointers.current.values()].slice(0,2),r=event.currentTarget.getBoundingClientRect(),dx=p[1].x-p[0].x,dy=p[1].y-p[0].y,cx=(p[0].x+p[1].x)/2-r.left,cy=(p[0].y+p[1].y)/2-r.top,z=Math.max(1,Math.min(4,g.zoom*Math.hypot(dx,dy)/g.distance)),wx=(g.cx-g.x)/g.zoom,wy=(g.cy-g.y)/g.zoom; setCamera({zoom:z,x:cx-wx*z,y:cy-wy*z}); }
-    else if(g?.kind==="draw" && pointers.current.size===1 && g.id===event.pointerId) { const points=[...g.points,mapPoint(event.clientX,event.clientY)]; gesture.current={...g,points}; setDraftPoints(points); }
+    if(!pointers.current.has(event.pointerId)) return;
+    pointers.current.set(event.pointerId,{x:event.clientX,y:event.clientY});
+    const g=gesture.current;
+    if(g?.kind==="camera" && pointers.current.size>=2) {
+      const p=[...pointers.current.values()].slice(0,2),r=event.currentTarget.getBoundingClientRect(),dx=p[1].x-p[0].x,dy=p[1].y-p[0].y,cx=(p[0].x+p[1].x)/2-r.left,cy=(p[0].y+p[1].y)/2-r.top,z=Math.max(1,Math.min(4,g.zoom*Math.hypot(dx,dy)/g.distance)),wx=(g.cx-g.x)/g.zoom,wy=(g.cy-g.y)/g.zoom;
+      cameraRef.current={zoom:z,x:cx-wx*z,y:cy-wy*z};
+    } else if(g?.kind==="draw" && pointers.current.size===1 && g.id===event.pointerId) {
+      gesture.current={...g,points:[...g.points,mapPoint(event.clientX,event.clientY)]};
+    }
+    schedulePaint();
   }
   function pointerUp(event: PointerEvent<HTMLDivElement>) { const g=gesture.current; pointers.current.delete(event.pointerId);
-    if(g?.kind==="draw" && g.id===event.pointerId && pointers.current.size===0) { if(g.points.length>1) { setHistory(h=>[...h,marks]); setMarks(items=>[...items,{id:Date.now(),x:g.points[0].x,y:g.points[0].y,tool,color,points:g.points}]); } else addMark(event); setDraftPoints([]); gesture.current=null; }
+    if(g?.kind==="draw" && g.id===event.pointerId && pointers.current.size===0) { if(g.points.length>1) { setHistory(h=>[...h,marks]); setMarks(items=>[...items,{id:Date.now(),x:g.points[0].x,y:g.points[0].y,tool,color,points:g.points}]); } else addMark(event); gesture.current=null; schedulePaint(); }
     else if(g?.kind==="tap" && g.id===event.pointerId && pointers.current.size===0) { addMark(event); gesture.current=null; }
-    else if(g?.kind==="camera" && pointers.current.size<2) { gesture.current=null; setDraftPoints([]); }
+    else if(g?.kind==="camera" && pointers.current.size<2) { gesture.current=null; schedulePaint(); }
   }
-  function zoomBy(factor:number){setCamera(c=>({...c,zoom:Math.max(1,Math.min(4,c.zoom*factor))}));}
-  function resetCamera(){setCamera({x:0,y:0,zoom:1});}
+  function zoomBy(factor:number){setCamera(c=>{const next={...c,zoom:Math.max(1,Math.min(4,c.zoom*factor))};cameraRef.current=next;return next;});}
+  function resetCamera(){const next={x:0,y:0,zoom:1};cameraRef.current=next;setCamera(next);}
   const mapStage=(interactive:boolean)=><div ref={stageRef} className={"sm-map-stage"+(following||screen==="spectator"?" is-readonly":"")} onPointerDown={interactive?pointerDown:undefined} onPointerMove={interactive?pointerMove:undefined} onPointerUp={interactive?pointerUp:undefined} onPointerCancel={interactive?pointerUp:undefined} role={interactive?"application":"img"} aria-label={currentMap.name+" tactical map"}>
-    <div className="sm-map-world" style={{transform:"translate("+camera.x+"px,"+camera.y+"px) scale("+camera.zoom+")"}}><img src={currentMap.src} alt="" draggable={false}/><div className="sm-map-shade"/>
-      <svg className="sm-route-overlay" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">{marks.filter(m=>m.points?.length).map(m=><polyline key={m.id} points={m.points!.map(p=>p.x+","+p.y).join(" ")} stroke={m.color}/>)}{draftPoints.length>1&&<polyline points={draftPoints.map(p=>p.x+","+p.y).join(" ")} stroke={color}/>}</svg>
+    <div ref={worldRef} className="sm-map-world" style={{transform:"translate("+camera.x+"px,"+camera.y+"px) scale("+camera.zoom+")"}}><img src={currentMap.src} alt="" draggable={false}/><div className="sm-map-shade"/>
+      <svg className="sm-route-overlay" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">{marks.filter(m=>m.points?.length).map(m=><polyline key={m.id} points={m.points!.map(p=>p.x+","+p.y).join(" ")} stroke={m.color}/>)}<polyline ref={draftLineRef} points="" stroke={color} style={{display:"none"}}/></svg>
       {marks.filter(m=>!m.points?.length).map(m=><span key={m.id} className={"sm-mark sm-mark-"+m.tool+(selectedId===m.id?" is-selected":"")} style={{left:m.x+"%",top:m.y+"%",color:m.color,borderColor:m.color,borderWidth:thickness,background:m.tool==="zone"?m.color+Math.round(fill/100*255).toString(16).padStart(2,"0"):"rgba(5,6,11,.84)",width:m.tool==="zone"?62:m.tool==="text"?undefined:m.size,height:m.tool==="zone"?62:m.tool==="text"?undefined:m.size,fontSize:m.size&&m.tool==="text"?m.size:undefined,transform:"translate(-50%,-50%) rotate("+(m.rotation??0)+"deg)"}}>{m.tool==="text"?m.label:m.tool==="zone"?"":m.tool==="marker"?(m.label?.slice(0,1).toUpperCase()??"⌖"):"•"}</span>)}
     </div><span className="sm-map-label">TACTICAL GRID · LOCAL PREVIEW</span>
     <div className="sm-map-zoom"><button type="button" onPointerDown={e=>e.stopPropagation()} onClick={()=>zoomBy(1.25)} aria-label="Zoom in">+</button><button type="button" onPointerDown={e=>e.stopPropagation()} onClick={()=>zoomBy(.8)} aria-label="Zoom out">−</button><button type="button" onPointerDown={e=>e.stopPropagation()} onClick={resetCamera}>Reset</button></div>
