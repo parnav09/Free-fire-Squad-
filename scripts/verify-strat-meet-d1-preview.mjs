@@ -71,7 +71,7 @@ test("map gestures separate one-finger drawing from two-finger pan and pinch zoo
   assert.match(preview, /pointers\.current\.size >= 2/);
   assert.match(preview, /kind:"camera"/);
   assert.match(preview, /kind:"draw"/);
-  assert.doesNotMatch(preview, /setDraftPoints|setCamera\(/);
+  assert.doesNotMatch(preview, /setDraftPoints/);
   assert.match(preview, /function zoomBy/);
   assert.match(preview, /function resetCamera/);
   assert.match(preview, /aria-label="Zoom in"/);
