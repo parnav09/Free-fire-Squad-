@@ -37,3 +37,25 @@
 .sm-map-zoom{position:absolute;right:8px;bottom:8px;z-index:5;display:flex;gap:4px;padding:4px;border:1px solid rgba(255,255,255,.18);border-radius:8px;background:rgba(5,6,11,.88)}
 .sm-map-zoom button{min-width:34px;min-height:32px;border:0;border-radius:5px;background:rgba(255,255,255,.08);color:#fff;font-size:12px;font-weight:800}
 .sm-gesture-hint{margin:7px 3px 2px;color:var(--color-text-muted);font-size:9px;line-height:1.45}
+
+
+/* D1 hit-area contract: every button is a 44px minimum target with 8px separation. */
+.strat-preview button{box-sizing:border-box;min-width:44px;min-height:44px}
+.strat-preview .sm-back{width:44px;height:44px;min-width:44px;min-height:44px}
+.strat-preview .sm-state-grid,.strat-preview .sm-state-subgrid,.strat-preview .sm-map-grid,
+.strat-preview .sm-action-stack,.strat-preview .sm-toolbar,.strat-preview .sm-room-controls,
+.strat-preview .sm-tool-list,.strat-preview .sm-marker-grid,.strat-preview .sm-selected-actions,
+.strat-preview .sm-colors,.strat-preview .sm-bottom-nav{gap:8px}
+.strat-preview .sm-map-zoom{gap:8px;padding:4px}
+.strat-preview .sm-map-zoom button{box-sizing:border-box;min-width:44px;min-height:44px;padding:8px}
+.strat-preview .sm-room-bar{gap:8px;min-height:44px}
+.strat-preview .sm-room-bar button,.strat-preview .sm-watch-row button,
+.strat-preview .sm-person button,.strat-preview .sm-watching button{min-width:44px;min-height:44px}
+.strat-preview .sm-toolbar button{min-width:44px;min-height:52px}
+.strat-preview .sm-tool-list button,.strat-preview .sm-state-grid button,
+.strat-preview .sm-state-subgrid button,.strat-preview .sm-room-controls button,
+.strat-preview .sm-marker-grid button,.strat-preview .sm-selected-actions button,
+.strat-preview .sm-bottom-nav button{min-width:44px;min-height:44px}
+.strat-preview .sm-colors button{width:44px;height:44px;min-width:44px;min-height:44px}
+.strat-preview .sm-title-row,.strat-preview .sm-section-head,.strat-preview .sm-watch-row,
+.strat-preview .sm-watching,.strat-preview .sm-panel-head{gap:8px}
