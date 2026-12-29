@@ -8,7 +8,8 @@ type RoomFeedback = "loading" | "hydrating" | "reconnecting";
 type NetworkState = "online" | "offline" | "error";
 type MeetingState = "ended" | "kicked" | "empty";
 type MarkerKind = "Drop" | "Rally" | "Rotate" | "Rush" | "Hold / Camp" | "Enemy Seen" | "Danger" | "Observation Point" | "Loot" | "Vehicle" | "Heal / Revive" | "Airdrop" | "Watch";
-type MapPoint = { x: number; y: number };\ntype Mark = { id: number; x: number; y: number; tool: Tool; color: string; label?: string; size?: number; rotation?: number; style?: string; points?: MapPoint[] };
+type MapPoint = { x: number; y: number };
+type Mark = { id: number; x: number; y: number; tool: Tool; color: string; label?: string; size?: number; rotation?: number; style?: string; points?: MapPoint[] };
 
 const toolList: { id: Tool; label: string; icon: string }[] = [
   { id: "select", label: "Select / move", icon: "↖" }, { id: "pen", label: "Pen", icon: "✎" },
