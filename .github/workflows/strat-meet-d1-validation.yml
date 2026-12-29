@@ -10,6 +10,7 @@ on:
       - "src/styles/tokens.css"
       - "scripts/verify-strat-meet-d1-preview.mjs"
       - "scripts/verify-strat-meet-d1-layout.mjs"
+      - "docs/strat-room/progress.md"
       - "package.json"
       - ".github/workflows/strat-meet-d1-validation.yml"
   workflow_dispatch:
