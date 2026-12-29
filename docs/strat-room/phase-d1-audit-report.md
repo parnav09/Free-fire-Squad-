@@ -77,7 +77,7 @@ The previous 0/6 count is removed. It incorrectly treated tasks that had not bee
 - **Follow is not real follow:** the screen changes to a read-only spectator state, but no viewport/camera is received or mirrored.
 - **Network UI is simulated:** latency, offline and error pills do not reflect a real connection.
 - **Start / Join / Rejoin are local transitions:** they do not create, join, persist or hydrate a real room.
-- **Pan/zoom is not implemented:** the map's zoom glyphs are visual placeholders; no pinch, wheel, two-finger pan or map-camera controller exists.
+- **Pan/zoom is local-only and implemented in the prototype:** one-finger drawing and two-finger pan/pinch use separate gesture modes; physical phone behavior remains unverified until the user tests it.
 - **Tools are prototype-level:** line/arrow/route/pen paths are simplified SVG overlays; no production geometry engine, snapping, waypoint handles, partial stroke editing or collaborative object model exists.
 - **Marker UI is compact:** the map displays marker initials; marker type remains visible in the tool picker, not as a full text label on the map.
 - **Accessibility is not proven:** focus styling and ARIA attributes do not replace keyboard, screen-reader and automated accessibility testing.
