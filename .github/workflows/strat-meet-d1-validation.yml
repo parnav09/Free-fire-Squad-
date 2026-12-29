@@ -2,7 +2,7 @@ name: Strat Meet D1 Preview Validation
 
 on:
   pull_request:
-    branches: [main]
+    branches: [feat/strat-room]
     paths:
       - "src/strat-room-design/**"
       - "src/App.tsx"
