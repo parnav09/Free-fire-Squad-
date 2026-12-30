@@ -23,3 +23,12 @@
 | Full build/regression suite | Pending exact-head CI |
 | Playwright layout matrix (4 viewports × 9 screens) | Re-run required on updated exact head |
 | Physical Android review | Needs user verification |
+
+
+## D1 build/CI separation correction
+
+- Current head before progress update: `59fdfc86c7cc75b546c5ea55ef27c0f79127c331`.
+- Removed the Playwright browser-layout runner from the `build` script chain. `npm run build` still runs the static D1 source verification (`test:strat-meet-d1-preview`) and the existing full regression suite.
+- Added `test:layout` for the real Playwright geometry matrix. GitHub Actions installs Chromium with `npx playwright install --with-deps chromium` before running `npm run test:layout` as a separate step.
+- No checks were skipped, deleted, or weakened. The same four viewport × nine screen geometry test remains required in CI.
+- Vercel preview for the previous head failed because its build machine did not have Chromium. A new preview for the corrected head is required; final readiness is not yet confirmed.
