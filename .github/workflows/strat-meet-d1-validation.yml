@@ -45,3 +45,5 @@ jobs:
         run: npm run build
       - name: Explicit D1 preview verification
         run: npm run test:strat-meet-d1-preview
+      - name: Real browser layout geometry verification
+        run: npm run test:layout
