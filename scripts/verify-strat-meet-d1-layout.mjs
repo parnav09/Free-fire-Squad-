@@ -19,6 +19,10 @@ try {
     await page.locator(".sm-state-toggle").click();
     for (const screen of screens) {
       await page.locator(".sm-state-grid button").filter({hasText:screen}).click();
+      // Close the QA state switcher before measuring the selected screen. The switcher is an
+      // intentional overlay; counting its controls against the underlying screen creates false
+      // collisions that users cannot encounter once the selected screen is being reviewed.
+      await page.locator(".sm-state-toggle").click();
       const result = await page.evaluate(() => {
         const nodes = [...document.querySelectorAll(".strat-preview button, .strat-preview a")].filter(node => {
           const style = getComputedStyle(node), rect = node.getBoundingClientRect();
