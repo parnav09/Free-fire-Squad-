@@ -41,3 +41,15 @@
 - The existing Playwright layout test is unchanged and remains required: 4 viewport sizes (360x640, 390x844, 430x932, 768x1024) × all 9 screens, 44x44 minimum targets, overlap and 8px spacing checks.
 - Validation on this commit: pending exact-head GitHub Actions and Vercel preview checks.
 - No D2 implementation, backend work, merge to main, production deployment, or production database changes.
+
+
+## Phase 1 — D1 mobile design validation (BUILD-ALL record)
+- Status: complete; PR #288 merged into `feat/strat-room` only.
+- Merge commit / integration head at merge: `5d951f9b06d26beb537c7f017dc672ab6f3f49fa`.
+- Validated PR head: `f408369be2c0974509b119eebfb580effb918cee`.
+- GitHub Actions run #32 (`53058233453`): SUCCESS on exact PR head. TypeScript typecheck, full build and chained regression suite, explicit D1 verification, Chromium installation, and real-browser layout geometry verification all passed.
+- Run #31 root cause: the Playwright harness closed its screen-state switcher after the first screen and did not reopen it before selecting the next screen. Run #32 fix reopens the switcher for each screen; layout assertions were not weakened or removed.
+- Section 10 self-check: no new D1 implementation violation found in this phase. The D1 prototype remains local-only; no backend or realtime behavior is claimed.
+- Vercel policy: no Vercel preview/deployment was created as part of BUILD-ALL. An older preview existed before this instruction and was not used as a phase gate.
+- Known issue: the current D1 workflow does not upload the four-viewport screenshots as workflow artifacts. Add screenshot artifact capture in the next relevant Playwright workflow change without weakening assertions.
+- Production database untouched; main branch untouched.
