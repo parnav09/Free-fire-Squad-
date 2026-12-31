@@ -63,3 +63,7 @@
 .strat-preview .sm-options select,
 .strat-preview .sm-options input:not([type="range"]){min-height:44px}
 .strat-preview .sm-options input[type="range"]{min-height:44px}
+
+
+/* Keep the navigation in document flow: sticky bottom navigation was overlaying the final gallery cards on short viewports. */
+.strat-preview .sm-bottom-nav{position:relative;bottom:auto;}
