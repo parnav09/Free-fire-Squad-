@@ -16,8 +16,9 @@ try {
   for (const viewport of [{width:360,height:640},{width:390,height:844},{width:430,height:932},{width:768,height:1024}]) {
     await page.setViewportSize(viewport);
     await page.goto("http://127.0.0.1:5173/strat-meet-design-preview");
-    await page.locator(".sm-state-toggle").click();
     for (const screen of screens) {
+      // Re-open the QA switcher for each screen; it is intentionally closed after measurement.
+      await page.locator(".sm-state-toggle").click();
       await page.locator(".sm-state-grid button").filter({hasText:screen}).click();
       // Close the QA state switcher before measuring the selected screen. The switcher is an
       // intentional overlay; counting its controls against the underlying screen creates false
