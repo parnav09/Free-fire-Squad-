@@ -32,3 +32,12 @@
 - Added `test:layout` for the real Playwright geometry matrix. GitHub Actions installs Chromium with `npx playwright install --with-deps chromium` before running `npm run test:layout` as a separate step.
 - No checks were skipped, deleted, or weakened. The same four viewport × nine screen geometry test remains required in CI.
 - Vercel preview for the previous head failed because its build machine did not have Chromium. A new preview for the corrected head is required; final readiness is not yet confirmed.
+
+
+## D1 mobile layout collision repair
+
+- Root cause: `.sm-bottom-nav` used `position: sticky` with a viewport-bottom offset. On short viewports it floated over the long Map gallery grid, so map cards intersected the Maps / Start / Join / Room / People controls. The gallery itself is in normal document flow; the overlapping layer was the sticky bottom navigation.
+- Fix: return the bottom navigation to normal document flow (`position: relative; bottom: auto`). The map gallery remains scrollable as page content and its cards now finish before the navigation begins. The sticky top bar remains above the page content in its own reserved layout row.
+- The existing Playwright layout test is unchanged and remains required: 4 viewport sizes (360x640, 390x844, 430x932, 768x1024) × all 9 screens, 44x44 minimum targets, overlap and 8px spacing checks.
+- Validation on this commit: pending exact-head GitHub Actions and Vercel preview checks.
+- No D2 implementation, backend work, merge to main, production deployment, or production database changes.
