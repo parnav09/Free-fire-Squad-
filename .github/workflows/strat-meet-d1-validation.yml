@@ -5,6 +5,8 @@ on:
     branches: [feat/strat-room]
     paths:
       - "src/strat-room-design/**"
+      - "scripts/verify-strat-room-d2-layout.mjs"
+      - "docs/strat-room/interaction-matrix.md"
       - "src/App.tsx"
       - "src/data/stratMeetMaps.ts"
       - "src/styles/tokens.css"
@@ -45,5 +47,14 @@ jobs:
         run: npm run build
       - name: Explicit D1 preview verification
         run: npm run test:strat-meet-d1-preview
-      - name: Real browser layout geometry verification
+      - name: Real browser D1 layout geometry verification
         run: npm run test:layout
+      - name: D2 responsive layout, shortcuts, and screenshots
+        run: npm run test:strat-room-d2
+      - name: Upload D2 viewport screenshots
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: strat-room-d2-viewport-screenshots
+          path: artifacts/strat-room-d2-*.png
+          if-no-files-found: warn

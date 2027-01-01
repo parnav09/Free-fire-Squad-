@@ -1,5 +1,6 @@
 import { lazy, Suspense, useEffect, useRef, useState } from "react";
 import StratMeetDesignPreview from "./strat-room-design/StratMeetDesignPreview";
+import StratRoomD2Preview from "./strat-room-design/StratRoomD2Preview";
 import { getTeamUiCapabilities, resolveActiveTeamIdentity, resolveTeamSessionEligibility } from "./lib/evolution-identity";
 import { createLatestRequestGuard } from "./lib/latest-request-guard";
 import { integrateCanonicalSource } from "./lib/canonical-module-integration";
@@ -1434,6 +1435,7 @@ function SquadOSApp() {
 }
 
 export default function App() {
+  if (window.location.pathname === "/strat-room-design-preview") return <StratRoomD2Preview />;
   if (window.location.pathname === "/strat-meet-design-preview") return <StratMeetDesignPreview />;
   return <SquadOSApp />;
 }
