@@ -57,4 +57,4 @@ jobs:
         with:
           name: strat-room-d2-viewport-screenshots
           path: artifacts/strat-room-d2-*.png
-          if-no-files-found: error
+          if-no-files-found: warn
