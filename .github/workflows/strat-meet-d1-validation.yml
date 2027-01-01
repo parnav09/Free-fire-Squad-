@@ -4,7 +4,7 @@ on:
   pull_request:
     branches: [feat/strat-room]
     paths:
-      - "src/strat-room-design/**"
+      - "src/strat-room-design/**"\n      - "scripts/verify-strat-room-d2-layout.mjs"\n      - "docs/strat-room/interaction-matrix.md"
       - "src/App.tsx"
       - "src/data/stratMeetMaps.ts"
       - "src/styles/tokens.css"
