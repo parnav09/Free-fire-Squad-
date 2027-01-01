@@ -30,9 +30,12 @@ try {
 
   // Observe native input delivery independently from React's handlers.
   await stage.evaluate((element) => {
-    const counts = { down: 0, move: 0, up: 0, cancel: 0 };
+    const counts = { down: 0, move: 0, up: 0, cancel: 0, pointerTypes: [] };
     for (const type of ["pointerdown", "pointermove", "pointerup", "pointercancel"]) {
-      element.addEventListener(type, () => { counts[type.slice(7)]++; }, true);
+      element.addEventListener(type, event => {
+        counts[type.slice(7)]++;
+        counts.pointerTypes.push({ type, pointerType: event.pointerType, pointerId: event.pointerId });
+      }, true);
     }
     (window).__stratPointerDiagnostics = counts;
   });
@@ -158,7 +161,8 @@ try {
   await cdp.send("Input.dispatchMouseEvent", { type:"mouseReleased", button:"left", buttons:0, ...penPoint(.48,.52), pointerType:"pen" });
   await page.waitForTimeout(150);
   const afterPenAndPalm = await page.locator(".src-map-footer").innerText();
-  if (!afterPenAndPalm.includes("2 local strokes")) throw new Error("Pen stroke was lost or palm touch interfered: " + afterPenAndPalm);
+  const penDiagnostics = await page.evaluate(() => (window).__stratPointerDiagnostics);
+  if (!afterPenAndPalm.includes("2 local strokes")) throw new Error("Pen stroke was lost or palm touch interfered: " + JSON.stringify({ footer:afterPenAndPalm, pointerEvents:penDiagnostics }));
   await cdp.detach();
 
   await page.setViewportSize({ width: 390, height: 844 });
