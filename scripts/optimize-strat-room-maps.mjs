@@ -9,8 +9,18 @@ if (STRAT_MEET_MAPS.length !== 7) throw new Error("Expected seven source maps in
 
 const outputDir = resolve("public/maps/optimized");
 await mkdir(outputDir, { recursive: true });
-const browser = await chromium.launch({ headless: true });
+let browser;
 try {
+  try {
+    browser = await chromium.launch({ headless: true });
+  } catch (error) {
+    const message = error instanceof Error ? error.message : String(error);
+    if (/executable doesn.t exist|browser.*not.*installed|could not find.*browser/i.test(message)) {
+      console.warn("Playwright Chromium is unavailable; skipping optional WebP generation. The app will use original map assets.");
+      process.exit(0);
+    }
+    throw error;
+  }
   const page = await browser.newPage();
   for (const map of STRAT_MEET_MAPS) {
     const relative = decodeURIComponent(map.src.startsWith("/") ? map.src.slice(1) : map.src);
