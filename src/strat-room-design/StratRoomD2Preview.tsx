@@ -24,16 +24,16 @@ export default function StratRoomD2Preview(){
  const coords=(x:number,y:number)=>{const r=stage.current?.getBoundingClientRect();if(!r)return{x:50,y:50};return{x:Math.max(0,Math.min(100,(x-r.left-camera.x)/zoom/r.width*100)),y:Math.max(0,Math.min(100,(y-r.top-camera.y)/zoom/r.height*100))};};
  const zoomAt=(factor:number,x?:number,y?:number)=>{const r=stage.current?.getBoundingClientRect();const cx=x??(r?.left??0)+(r?.width??0)/2,cy=y??(r?.top??0)+(r?.height??0)/2;setZoom(old=>{const next=Math.max(.7,Math.min(4,old*factor));setCamera(c=>({x:cx-(cx-c.x)*next/old,y:cy-(cy-c.y)*next/old}));return next;});};
  useEffect(()=>{const onKey=(e:KeyboardEvent)=>{const target=e.target as HTMLElement|null;if(target&&(target.tagName==="INPUT"||target.tagName==="TEXTAREA"||target.isContentEditable))return;
- const key=e.key.toLowerCase();if((e.ctrlKey||e.metaKey)&&key==="z"){e.preventDefault();setNotice(e.shiftKey?"Redo · preview state":"Undo · preview state");return;}
+ const key=e.key.toLowerCase();if(e.code==="Space")spaceHeld.current=true;if((e.ctrlKey||e.metaKey)&&key==="z"){e.preventDefault();setNotice(e.shiftKey?"Redo · preview state":"Undo · preview state");return;}
  if(key==="escape"){setFollowing(false);setFollowOpen(false);setNotice("Follow stopped");return;}
  if(e.ctrlKey||e.metaKey||e.altKey)return;
  const found=tools.find(t=>t.shortcut.toLowerCase()===key);if(found){setTool(found.id);setNotice(found.label+" selected");}
  if(key==="+")zoomAt(1.2);if(key==="-")zoomAt(.83);if(key==="0"){setZoom(1);setCamera({x:0,y:0});}
  if(key==="f")setFollowOpen(v=>!v);
- };window.addEventListener("keydown",onKey);return()=>window.removeEventListener("keydown",onKey);},[]);
+ };const onUp=(e:KeyboardEvent)=>{if(e.code==="Space")spaceHeld.current=false;};window.addEventListener("keydown",onKey);window.addEventListener("keyup",onUp);return()=>{window.removeEventListener("keydown",onKey);window.removeEventListener("keyup",onUp);};},[]);
  const down=(e:ReactPointerEvent<HTMLDivElement>)=>{if((e.target as HTMLElement).closest("button"))return;e.currentTarget.setPointerCapture(e.pointerId);pointers.current.set(e.pointerId,{x:e.clientX,y:e.clientY});
  if(pointers.current.size>=2){const p=[...pointers.current.values()],dx=p[1].x-p[0].x,dy=p[1].y-p[0].y;gesture.current={kind:"pinch",pointer:e.pointerId,startX:0,startY:0,lastX:0,lastY:0,startZoom:zoom,startDistance:Math.hypot(dx,dy),startCenter:{x:(p[0].x+p[1].x)/2,y:(p[0].y+p[1].y)/2},points:[]};return;}
- const p=coords(e.clientX,e.clientY);gesture.current={kind:e.button===1||e.code==="Space"?"pan":tool==="pen"||tool==="route"?"draw":"draw",pointer:e.pointerId,startX:e.clientX,startY:e.clientY,lastX:e.clientX,lastY:e.clientY,startZoom:zoom,startDistance:0,startCenter:{x:0,y:0},points:[p]};
+ const p=coords(e.clientX,e.clientY);gesture.current={kind:e.button===1||spaceHeld.current?"pan":tool==="pen"||tool==="route"?"draw":"draw",pointer:e.pointerId,startX:e.clientX,startY:e.clientY,lastX:e.clientX,lastY:e.clientY,startZoom:zoom,startDistance:0,startCenter:{x:0,y:0},points:[p]};
  };
  const move=(e:ReactPointerEvent<HTMLDivElement>)=>{if(!pointers.current.has(e.pointerId))return;pointers.current.set(e.pointerId,{x:e.clientX,y:e.clientY});const g=gesture.current;if(!g)return;
  if(g.kind==="pinch"&&pointers.current.size>=2){const p=[...pointers.current.values()],dx=p[1].x-p[0].x,dy=p[1].y-p[0].y,dist=Math.hypot(dx,dy),center={x:(p[0].x+p[1].x)/2,y:(p[0].y+p[1].y)/2};setZoom(Math.max(.7,Math.min(4,g.startZoom*dist/Math.max(1,g.startDistance))));setCamera(c=>({x:c.x+center.x-g.startCenter.x,y:c.y+center.y-g.startCenter.y}));}
