@@ -19,7 +19,8 @@ function ToolIcon({name}:{name:string}) {
 export default function StratRoomD2Preview(){
  const [tool,setTool]=useState<Tool>("select"),[mapIndex,setMapIndex]=useState(0),[panelOpen,setPanelOpen]=useState(true),[followOpen,setFollowOpen]=useState(false),[following,setFollowing]=useState(false),[zoom,setZoom]=useState(1),[color,setColor]=useState("#70d8ed"),[notice,setNotice]=useState("Room ready · local design preview"),[marks,setMarks]=useState<{x:number;y:number;tool:Tool;id:number}[]>([]);
  const [camera,setCamera]=useState({x:0,y:0}),[activePerson,setActivePerson]=useState("Oscar");
- const spaceHeld=useRef(false);\n const stage=useRef<HTMLDivElement>(null),gesture=useRef<{kind:"draw"|"pan"|"pinch";pointer:number;startX:number;startY:number;lastX:number;lastY:number;startZoom:number;startDistance:number;startCenter:{x:number;y:number};points:{x:number;y:number}[]}|null>(null),pointers=useRef(new Map<number,{x:number;y:number}>());
+ const spaceHeld=useRef(false);
+ const stage=useRef<HTMLDivElement>(null),gesture=useRef<{kind:"draw"|"pan"|"pinch";pointer:number;startX:number;startY:number;lastX:number;lastY:number;startZoom:number;startDistance:number;startCenter:{x:number;y:number};points:{x:number;y:number}[]}|null>(null),pointers=useRef(new Map<number,{x:number;y:number}>());
  const map=STRAT_MEET_MAPS[mapIndex]??STRAT_MEET_MAPS[0];
  const coords=(x:number,y:number)=>{const r=stage.current?.getBoundingClientRect();if(!r)return{x:50,y:50};return{x:Math.max(0,Math.min(100,(x-r.left-camera.x)/zoom/r.width*100)),y:Math.max(0,Math.min(100,(y-r.top-camera.y)/zoom/r.height*100))};};
  const zoomAt=(factor:number,x?:number,y?:number)=>{const r=stage.current?.getBoundingClientRect();const cx=x??(r?.left??0)+(r?.width??0)/2,cy=y??(r?.top??0)+(r?.height??0)/2;setZoom(old=>{const next=Math.max(.7,Math.min(4,old*factor));setCamera(c=>({x:cx-(cx-c.x)*next/old,y:cy-(cy-c.y)*next/old}));return next;});};
