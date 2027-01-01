@@ -146,23 +146,45 @@ try {
   const afterPinchZoom = await page.locator(".src-map-footer span").nth(1).innerText();
   if (!afterPinch.includes("1 local strokes")) throw new Error("Two-finger pinch incorrectly created a stroke: " + afterPinch);
   if (afterPinchZoom === beforePinch) throw new Error("Two-finger pinch did not change zoom");
-  // Pen input must remain usable while incidental touch contacts are ignored.
+  // Chromium's CDP mouse dispatcher does not create PointerEvents with pointerType="pen".
+  // Dispatch a real PointerEvent sequence for the pen path, while keeping the palm contact
+  // as trusted Chromium touch input. Stub only pointer capture (not the React handlers).
   await page.setViewportSize({ width:768, height:1024 });
   const penBounds = await stage.boundingBox();
   const penPoint = (x,y) => ({ x:Math.round(penBounds.x+x*penBounds.width), y:Math.round(penBounds.y+y*penBounds.height) });
   const tabletTouchBounds = await stage.boundingBox();
   const tabletTouchPoint = (x,y) => ({ x:Math.round(tabletTouchBounds.x+x*tabletTouchBounds.width), y:Math.round(tabletTouchBounds.y+y*tabletTouchBounds.height), id:1, radiusX:2, radiusY:2, force:1 });
-  await cdp.send("Input.dispatchMouseEvent", { type:"mouseMoved", ...penPoint(.32,.38), pointerType:"pen" });
-  await cdp.send("Input.dispatchMouseEvent", { type:"mousePressed", button:"left", buttons:1, ...penPoint(.32,.38), pointerType:"pen" });
-  await cdp.send("Input.dispatchMouseEvent", { type:"mouseMoved", buttons:1, ...penPoint(.48,.52), pointerType:"pen" });
+  await stage.evaluate((element) => {
+    const counts = { down:0, move:0, up:0, cancel:0, pointerTypes:[] };
+    for (const type of ["pointerdown","pointermove","pointerup","pointercancel"]) {
+      element.addEventListener(type, event => {
+        counts[type.slice(7)]++;
+        counts.pointerTypes.push({ type, pointerType:event.pointerType, pointerId:event.pointerId });
+      }, true);
+    }
+    (window).__stratPointerDiagnostics = counts;
+    element.setPointerCapture = () => {};
+    element.releasePointerCapture = () => {};
+  });
+  const dispatchPen = async (type, point, buttons) => stage.evaluate((element, data) => {
+    const event = new PointerEvent(data.type, {
+      bubbles:true, cancelable:true, pointerId:77, pointerType:"pen",
+      isPrimary:true, button:data.type==="pointerdown"?0:-1, buttons:data.buttons,
+      clientX:data.point.x, clientY:data.point.y, pressure:data.buttons?0.5:0
+    });
+    element.dispatchEvent(event);
+  }, { type, point:penPoint(point[0],point[1]), buttons });
+  await dispatchPen("pointerdown",[.32,.38],1);
+  await dispatchPen("pointermove",[.48,.52],1);
   await cdp.send("Input.dispatchTouchEvent", { type:"touchStart", touchPoints:[tabletTouchPoint(.62,.42)] });
   await cdp.send("Input.dispatchTouchEvent", { type:"touchMove", touchPoints:[tabletTouchPoint(.7,.5)] });
   await cdp.send("Input.dispatchTouchEvent", { type:"touchEnd", touchPoints:[] });
-  await cdp.send("Input.dispatchMouseEvent", { type:"mouseReleased", button:"left", buttons:0, ...penPoint(.48,.52), pointerType:"pen" });
+  await dispatchPen("pointerup",[.48,.52],0);
   await page.waitForTimeout(150);
   const afterPenAndPalm = await page.locator(".src-map-footer").innerText();
   const penDiagnostics = await page.evaluate(() => (window).__stratPointerDiagnostics);
-  if (!afterPenAndPalm.includes("2 local strokes")) throw new Error("Pen stroke was lost or palm touch interfered: " + JSON.stringify({ footer:afterPenAndPalm, pointerEvents:penDiagnostics }));
+  const sawPenDown = penDiagnostics?.pointerTypes?.some(event => event.type==="pointerdown" && event.pointerType==="pen");
+  if (!sawPenDown || !afterPenAndPalm.includes("2 local strokes")) throw new Error("Pen stroke was lost or palm touch interfered: " + JSON.stringify({ footer:afterPenAndPalm, pointerEvents:penDiagnostics }));
   await cdp.detach();
 
   await page.setViewportSize({ width: 390, height: 844 });
