@@ -2,7 +2,34 @@ import{useCallback,useEffect,useRef,useState}from"react";import type{PointerEven
 type P={x:number;y:number};type Stroke={p:P[];color:string;width:number};type Gesture={kind:"draw"|"pan"|"pinch";id:number;last:P;start:P;distance:number;zoom:number};
 const clamp=(n:number,a:number,b:number)=>Math.max(a,Math.min(b,n)),dist=(a:P,b:P)=>Math.hypot(a.x-b.x,a.y-b.y),mid=(a:P,b:P):P=>({x:(a.x+b.x)/2,y:(a.y+b.y)/2});
 const fit=(w:number,h:number,iw:number,ih:number)=>{const s=Math.min(w/iw,h/ih),W=iw*s,H=ih*s;return{x:(w-W)/2,y:(h-H)/2,w:W,h:H};};
-function simplify(p:P[],tol=.0015):P[]{if(p.length<3)return p;const a=p[0],b=p[p.length-1],dx=b.x-a.x,dy=b.y-a.y,l=dx*dx+dy*dy;let max=0,k=0;for(let i=1;i<p.length-1;i++){const t=l?clamp(((p[i].x-a.x)*dx+(p[i].y-a.y)*dy)/l,0,1):0,d=Math.hypot(p[i].x-a.x-t*dx,p[i].y-a.y-t*dy);if(d>max){max=d;k=i;}}if(max<=tol)return[a,b];return[...simplify(p.slice(0,k+1),tol).slice(0,-1),...simplify(p.slice(k),tol)];}
+function simplify(p:P[],tol=.0015,maxPoints=400):P[]{
+  if(p.length<=maxPoints)return p;
+  const run=(threshold:number):P[]=>{
+    const keep=new Uint8Array(p.length);keep[0]=1;keep[p.length-1]=1;
+    const stack:[[number,number]]=[[0,p.length-1]];
+    while(stack.length){
+      const [start,end]=stack.pop()!;
+      const a=p[start],b=p[end],dx=b.x-a.x,dy=b.y-a.y,len=dx*dx+dy*dy;
+      let farthest=threshold,index=-1;
+      for(let i=start+1;i<end;i++){
+        const t=len?clamp(((p[i].x-a.x)*dx+(p[i].y-a.y)*dy)/len,0,1):0;
+        const distance=Math.hypot(p[i].x-a.x-t*dx,p[i].y-a.y-t*dy);
+        if(distance>farthest){farthest=distance;index=i;}
+      }
+      if(index!==-1){keep[index]=1;stack.push([start,index],[index,end]);}
+    }
+    return p.filter((_,i)=>keep[i]===1);
+  };
+  let threshold=tol,result=run(threshold);
+  for(let attempt=0;result.length>maxPoints&&attempt<24;attempt++){threshold*=2;result=run(threshold);}
+  if(result.length<=maxPoints)return result;
+  // Degenerate high-frequency input: retain both endpoints and evenly spaced
+  // samples rather than silently truncating the end of the stroke.
+  const sampled:P[]=[result[0]];
+  for(let i=1;i<maxPoints-1;i++)sampled.push(result[Math.round(i*(result.length-1)/(maxPoints-1))]);
+  sampled.push(result[result.length-1]);
+  return sampled;
+}
 export function MapCanvas({map}:{map:StratMeetMap}){const stage=useRef<HTMLDivElement>(null),world=useRef<HTMLDivElement>(null),canvas=useRef<HTMLCanvasElement>(null),pointers=useRef(new Map<number,P>()),gesture=useRef<Gesture|null>(null),strokes=useRef<Stroke[]>([]),active=useRef<Stroke|null>(null),cam=useRef({x:0,y:0,z:1}),raf=useRef<number|null>(null),space=useRef(false);const[zoom,setZoom]=useState(100),[count,setCount]=useState(0),[color,setColor]=useState("#70d8ed"),[width,setWidth]=useState(3),[loaded,setLoaded]=useState(false);
 const coords=useCallback((p:P):P|null=>{const el=stage.current;if(!el)return null;const r=el.getBoundingClientRect(),c=cam.current,b=fit(el.clientWidth,el.clientHeight,map.width,map.height),x=(p.x-r.left-el.clientLeft-c.x)/c.z,y=(p.y-r.top-el.clientTop-c.y)/c.z;return{x:clamp((x-b.x)/b.w,0,1),y:clamp((y-b.y)/b.h,0,1)};},[map.width,map.height]);
 const apply=useCallback(()=>{if(world.current)world.current.style.transform=`translate3d(${cam.current.x}px,${cam.current.y}px,0) scale(${cam.current.z})`;},[]);
@@ -11,6 +38,6 @@ const schedule=useCallback(()=>{if(raf.current===null)raf.current=requestAnimati
 const zoomAt=useCallback((f:number,p?:P)=>{const el=stage.current,r=el?.getBoundingClientRect();if(!r||!el)return;const a=p??{x:r.left+el.clientLeft+el.clientWidth/2,y:r.top+el.clientTop+el.clientHeight/2},old=cam.current.z,n=clamp(old*f,.7,5),x=a.x-r.left-el.clientLeft,y=a.y-r.top-el.clientTop;cam.current={x:x-(x-cam.current.x)*n/old,y:y-(y-cam.current.y)*n/old,z:n};apply();setZoom(Math.round(n*100));schedule();},[apply,schedule]);
 const down=(e:PE<HTMLDivElement>)=>{if((e.target as HTMLElement).closest("button"))return;if(e.pointerType==="mouse"&&e.button!==0&&e.button!==1)return;e.currentTarget.setPointerCapture(e.pointerId);const p={x:e.clientX,y:e.clientY};pointers.current.set(e.pointerId,p);if(pointers.current.size>=2){const a=[...pointers.current.values()];gesture.current={kind:"pinch",id:e.pointerId,last:mid(a[0],a[1]),start:mid(a[0],a[1]),distance:Math.max(1,dist(a[0],a[1])),zoom:cam.current.z};active.current=null;schedule();return;}const pan=space.current||e.button===1;gesture.current={kind:pan?"pan":"draw",id:e.pointerId,last:p,start:p,distance:0,zoom:cam.current.z};const q=coords(p);active.current=!pan&&q?{p:[q],color,width}:null;schedule();};
 const move=(e:PE<HTMLDivElement>)=>{if(!pointers.current.has(e.pointerId))return;const p={x:e.clientX,y:e.clientY};pointers.current.set(e.pointerId,p);const g=gesture.current;if(!g)return;if(g.kind==="pinch"&&pointers.current.size>=2){const a=[...pointers.current.values()],center=mid(a[0],a[1]),r=stage.current?.getBoundingClientRect();if(r){const stageEl=stage.current,n=clamp(g.zoom*dist(a[0],a[1])/g.distance,.7,5),x=g.start.x-r.left-(stageEl?.clientLeft??0),y=g.start.y-r.top-(stageEl?.clientTop??0);cam.current={x:x-(x-cam.current.x)*n/g.zoom+center.x-g.start.x,y:y-(y-cam.current.y)*n/g.zoom+center.y-g.start.y,z:n};apply();setZoom(Math.round(n*100));schedule();}}else if(g.kind==="pan"||space.current||e.buttons===4){cam.current.x+=p.x-g.last.x;cam.current.y+=p.y-g.last.y;g.kind="pan";apply();schedule();}else if(g.id===e.pointerId&&active.current){const native=e.nativeEvent,samples=native.getCoalescedEvents?.()??[];for(const s of(samples.length?samples:[native])){const q=coords({x:s.clientX,y:s.clientY});if(q)active.current.p.push(q);}schedule();}g.last=p;};
-const up=(e:PE<HTMLDivElement>)=>{const g=gesture.current;pointers.current.delete(e.pointerId);if(g?.kind==="draw"&&g.id===e.pointerId&&active.current){const p=simplify(active.current.p).slice(0,400);if(p.length)strokes.current.push({...active.current,p});active.current=null;setCount(strokes.current.length);}if(!pointers.current.size)gesture.current=null;else if(pointers.current.size===1){const[id,p]=[...pointers.current.entries()][0];gesture.current={kind:"pan",id,last:p,start:p,distance:0,zoom:cam.current.z};}schedule();};
+const up=(e:PE<HTMLDivElement>)=>{const g=gesture.current;pointers.current.delete(e.pointerId);if(g?.kind==="draw"&&g.id===e.pointerId&&active.current){const p=simplify(active.current.p,.0015,400);if(p.length)strokes.current.push({...active.current,p});active.current=null;setCount(strokes.current.length);}if(!pointers.current.size)gesture.current=null;else if(pointers.current.size===1){const[id,p]=[...pointers.current.entries()][0];gesture.current={kind:"pan",id,last:p,start:p,distance:0,zoom:cam.current.z};}schedule();};
 const reset=()=>{cam.current={x:0,y:0,z:1};apply();setZoom(100);schedule();},undo=()=>{strokes.current.pop();setCount(strokes.current.length);schedule();};
 return <section className="src-map-canvas-shell"><div className="src-map-toolbar"><div><strong>{map.name}</strong><span>Local drawing · normalized map coordinates</span></div><div className="src-map-controls"><button onClick={()=>zoomAt(1.2)} aria-label="Zoom in">＋</button><button onClick={()=>zoomAt(.83)} aria-label="Zoom out">−</button><button onClick={reset}>Reset</button><button onClick={undo} disabled={!count}>Undo</button><label>Colour <input type="color" value={color} onChange={e=>setColor(e.target.value)}/></label><label>Width <input type="range" min="1" max="12" value={width} onChange={e=>setWidth(+e.target.value)}/></label></div></div><div ref={stage} className="src-map-stage" onPointerDown={down} onPointerMove={move} onPointerUp={up} onPointerCancel={up} onWheel={e=>{e.preventDefault();zoomAt(e.deltaY<0?1.1:.91,{x:e.clientX,y:e.clientY});}} onContextMenu={e=>e.preventDefault()} tabIndex={0} role="application" aria-label={map.name+" map canvas"}><div ref={world} className="src-map-world"><img src={map.src} alt={map.name+" map"} draggable={false} onLoad={()=>{setLoaded(true);schedule();}} onError={()=>setLoaded(false)}/></div><canvas ref={canvas} className="src-map-drawing-layer" aria-hidden="true"/>{!loaded&&<div className="src-map-load-state">Loading map image…</div>}<div className="src-map-gesture-hint">One finger / mouse: draw · Two fingers: pan + pinch · Space + drag: pan · Wheel: zoom</div></div><footer className="src-map-footer"><span>{count} local strokes</span><span>{zoom}%</span><span>Not shared or saved yet</span></footer></section>;}
