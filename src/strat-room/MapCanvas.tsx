@@ -1,4 +1,4 @@
-import{useCallback,useEffect,useRef,useState}from"react";import type{PointerEvent as PE,WheelEvent as WE}from"react";import type{StratMeetMap}from"../data/stratMeetMaps";import"./map-canvas.css";
+import{useCallback,useEffect,useRef,useState}from"react";import type{PointerEvent as PE}from"react";import type{StratMeetMap}from"../data/stratMeetMaps";import"./map-canvas.css";
 type P={x:number;y:number};type Stroke={p:P[];color:string;width:number};type Gesture={kind:"draw"|"pan"|"pinch";id:number;last:P;start:P;distance:number;zoom:number};
 const clamp=(n:number,a:number,b:number)=>Math.max(a,Math.min(b,n)),dist=(a:P,b:P)=>Math.hypot(a.x-b.x,a.y-b.y),mid=(a:P,b:P):P=>({x:(a.x+b.x)/2,y:(a.y+b.y)/2});
 const fit=(w:number,h:number,iw:number,ih:number)=>{const s=Math.min(w/iw,h/ih),W=iw*s,H=ih*s;return{x:(w-W)/2,y:(h-H)/2,w:W,h:H};};
