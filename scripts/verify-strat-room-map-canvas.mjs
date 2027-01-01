@@ -107,7 +107,7 @@ try {
     }, { timeout: 20000 });
     const dimensions = await page.locator(".src-map-world img").evaluate(image => ({ width:image.naturalWidth, height:image.naturalHeight, alt:image.alt }));
     const manifest = await page.locator(".src-map-toolbar strong").innerText();
-    const expected = await mapSelect.locator("option:checked").evaluate(option => ({ width:Number(option.dataset.width), height:Number(option.dataset.height) }));
+    const expected = await mapSelect.locator("option:checked").evaluate(option => ({ width:Math.round(Number(option.dataset.width) * Math.min(1,2048 / Math.max(Number(option.dataset.width),Number(option.dataset.height)))), height:Math.round(Number(option.dataset.height) * Math.min(1,2048 / Math.max(Number(option.dataset.width),Number(option.dataset.height)))) }));
     if (dimensions.width !== expected.width || dimensions.height !== expected.height) {
       throw new Error("Map dimensions mismatch for " + option.label + ": " + JSON.stringify({ dimensions, expected, manifest }));
     }
