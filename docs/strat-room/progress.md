@@ -12,9 +12,12 @@
 - Merge SHA 9d8b0af3f3780c21ece379d9f6db45a525ea4c25. Physical phone/tablet review still needs user verification.
 
 ## Phase 3 — map and local canvas
-- In progress on feat/strat-room-phase3-map-canvas; base SHA 9d8b0af3f3780c21ece379d9f6db45a525ea4c25.
-- Re-read blueprint Sections 3, 4, 5 and 10. Section 10 self-check: pointer/stroke/camera data stays in refs; canvas redraw uses requestAnimationFrame; no per-pointer React state updates; no Realtime channel or persistence. No forbidden pattern identified.
-- Uses existing seven map assets, normalized 0..1 coordinates, canvas strokes, Pointer Events/coalesced events, one-pointer drawing, two-pointer pan/pinch, Space/middle-button pan, cursor-anchored wheel zoom and RDP simplification capped at 400 points.
-- Playwright check covers map load, canvas drawing, wheel zoom, undo and mobile geometry; CI pending.
-- Local single-device prototype only; no Supabase, shared sync, room state machine or saved board.
-- No Vercel preview/deployment; production DB and main untouched.
+- In progress on `feat/strat-room-phase3-map-canvas`; base SHA `9d8b0af3f3780c21ece379d9f6db45a525ea4c25`; PR #290.
+- Latest implementation adds normalized 16-bit integer coordinate quantization with delta-encoded point pairs; paint decodes them from the single canvas renderer.
+- Pointer handling suppresses touch input while a pen pointer is active. One-finger touch draws; two-finger gesture switches to camera pan/pinch and cancels the in-progress stroke.
+- Added real Chromium CDP touch checks, all-seven-map image-load and dimension checks, and tests that pinch changes zoom without adding a stroke.
+- Added a Playwright build helper to generate max-2048px WebP derivatives under `public/maps/optimized/`; original map assets remain untouched. Map preview uses generated derivatives.
+- Renderer decision documented in `docs/strat-room/phase3-renderer-decision.md`: custom uniform camera + canvas overlay is used because these are static raster maps, with one normalized coordinate system and no geographic/tile requirements. This remains subject to browser and physical-device performance validation.
+- Section 10 self-check: no realtime channel, persistence, second drawing store, React pointer-event state updates, or pre-hydration editing added. Pointer/camera/stroke buffers remain refs; canvas paint remains requestAnimationFrame-driven.
+- CI on latest exact head is pending. Earlier head `11b7283a822e5776e1679b91af70232ab0d7d8ab` passed run #59; that result does NOT validate these newer changes.
+- Needs physical Android verification for stylus, palm rejection, pinch feel, and performance. No Vercel preview/deployment; production DB and main untouched.
