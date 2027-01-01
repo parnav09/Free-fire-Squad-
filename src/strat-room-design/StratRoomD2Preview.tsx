@@ -40,7 +40,7 @@ export default function StratRoomD2Preview(){
  else if(g.kind==="pan"||e.buttons===4||e.getModifierState("Space"))setCamera(c=>({x:c.x+e.clientX-g.lastX,y:c.y+e.clientY-g.lastY}));
  else if(g.pointer===e.pointerId)gesture.current={...g,points:[...g.points,coords(e.clientX,e.clientY)]};gesture.current={...gesture.current!,lastX:e.clientX,lastY:e.clientY};
  };
- const up=(e:ReactPointerEvent<HTMLDivElement>)=>{const g=gesture.current;pointers.current.delete(e.pointerId);if(g&&g.kind!=="pinch"&&g.pointer===e.pointerId&&pointers.current.size===0){const p=coords(e.clientX,e.clientY);if(!following&&g.kind==="draw")setMarks(v=>[...v,{id:Date.now(),x:p.x,y:p.y,tool,id:Date.now()}]);gesture.current=null;}else if(pointers.current.size<2)gesture.current=null;};
+ const up=(e:ReactPointerEvent<HTMLDivElement>)=>{const g=gesture.current;pointers.current.delete(e.pointerId);if(g&&g.kind!=="pinch"&&g.pointer===e.pointerId&&pointers.current.size===0){const p=coords(e.clientX,e.clientY);if(!following&&g.kind==="draw")setMarks(v=>[...v,{id:Date.now(),x:p.x,y:p.y,tool}]);gesture.current=null;}else if(pointers.current.size<2)gesture.current=null;};
  const wheel=(e:ReactWheelEvent<HTMLDivElement>)=>{e.preventDefault();zoomAt(e.deltaY<0?1.1:.91,e.clientX,e.clientY);};
  const selectTool=(next:Tool)=>{setTool(next);setNotice(next+" tool selected");};
  return <main className="sr-d2">
