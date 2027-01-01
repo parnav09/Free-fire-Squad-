@@ -68,7 +68,7 @@ try {
   if (!diagnostics.footer?.includes("1 local strokes")) {
     throw new Error("Pointer events arrived but no stroke was committed: " + JSON.stringify(diagnostics));
   }
-  if (!diagnostics.nonTransparentPixels) {
+  const expectedCanvasWidth = Math.round(diagnostics.canvas.cssWidth * (await page.evaluate(() => window.devicePixelRatio || 1)));\n  const expectedCanvasHeight = Math.round(diagnostics.canvas.cssHeight * (await page.evaluate(() => window.devicePixelRatio || 1)));\n  if (diagnostics.canvas.width !== expectedCanvasWidth || diagnostics.canvas.height !== expectedCanvasHeight) {\n    throw new Error("Canvas backing store does not match its displayed size: " + JSON.stringify(diagnostics));\n  }\n  if (!diagnostics.nonTransparentPixels) {
     throw new Error("Stroke committed but canvas rendered no pixels: " + JSON.stringify(diagnostics));
   }
 
