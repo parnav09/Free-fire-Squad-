@@ -1,1 +1,90 @@
-import{chromium}from"playwright";import{spawn}from"node:child_process";const server=spawn("npm",["run","dev","--","--host","127.0.0.1"],{stdio:"ignore"});let browser;try{let ready=false;for(let i=0;i<60;i++){try{if((await fetch("http://127.0.0.1:5173/strat-room-map-preview")).ok){ready=true;break;}}catch{}await new Promise(r=>setTimeout(r,500));}if(!ready)throw Error("Vite not ready");browser=await chromium.launch({headless:true});const page=await browser.newPage({viewport:{width:1280,height:720}}),errors=[];page.on("pageerror",e=>errors.push(e.message));await page.goto("http://127.0.0.1:5173/strat-room-map-preview");await page.waitForFunction(()=>{const i=document.querySelector(".src-map-world img");return i instanceof HTMLImageElement&&i.complete&&i.naturalWidth>0;},{timeout:20000});const stage=page.locator(".src-map-stage"),canvas=page.locator("canvas"),b=await stage.boundingBox();if(!b||b.width<300||b.height<250)throw Error("Map stage invalid");await page.mouse.move(b.x+b.width*.35,b.y+b.height*.4);await page.mouse.down();await page.mouse.move(b.x+b.width*.55,b.y+b.height*.6,{steps:12});await page.mouse.up();await page.waitForFunction(()=>{const el=document.querySelector("canvas");if(!(el instanceof HTMLCanvasElement))return false;const d=el.getContext("2d")?.getImageData(0,0,el.width,el.height).data;if(!d)return false;for(let i=3;i<d.length;i+=4)if(d[i])return true;return false;},{timeout:5000});const painted=await canvas.evaluate(el=>{const d=el.getContext("2d").getImageData(0,0,el.width,el.height).data;for(let i=3;i<d.length;i+=4)if(d[i])return true;return false;});if(!painted)throw Error("Canvas draw failed");const before=await page.locator(".src-map-footer").innerText();await page.mouse.move(b.x+b.width/2,b.y+b.height/2);await page.mouse.wheel(0,-240);if(before===await page.locator(".src-map-footer").innerText())throw Error("Wheel zoom failed");await page.getByRole("button",{name:"Undo"}).click();if(!(await page.locator(".src-map-footer").innerText()).includes("0 local strokes"))throw Error("Undo failed");await page.setViewportSize({width:390,height:844});const m=await stage.boundingBox();if(!m||m.width<300||m.height<250)throw Error("Mobile stage collapsed");if(errors.length)throw Error(errors.join("; "));console.log("Phase 3 map canvas browser checks PASS.");}finally{if(browser)await browser.close();server.kill("SIGTERM");}
+import { chromium } from "playwright";
+import { spawn } from "node:child_process";
+
+const server = spawn("npm", ["run", "dev", "--", "--host", "127.0.0.1"], { stdio: "ignore" });
+let browser;
+try {
+  let ready = false;
+  for (let i = 0; i < 60; i++) {
+    try {
+      if ((await fetch("http://127.0.0.1:5173/strat-room-map-preview")).ok) { ready = true; break; }
+    } catch {}
+    await new Promise((resolve) => setTimeout(resolve, 500));
+  }
+  if (!ready) throw new Error("Vite not ready");
+
+  browser = await chromium.launch({ headless: true });
+  const page = await browser.newPage({ viewport: { width: 1280, height: 720 } });
+  const errors = [];
+  page.on("pageerror", (error) => errors.push(error.message));
+  await page.goto("http://127.0.0.1:5173/strat-room-map-preview");
+  await page.waitForFunction(() => {
+    const image = document.querySelector(".src-map-world img");
+    return image instanceof HTMLImageElement && image.complete && image.naturalWidth > 0;
+  }, { timeout: 20000 });
+
+  const stage = page.locator(".src-map-stage");
+  const canvas = page.locator("canvas");
+  const bounds = await stage.boundingBox();
+  if (!bounds || bounds.width < 300 || bounds.height < 250) throw new Error("Map stage invalid");
+
+  // Observe native input delivery independently from React's handlers.
+  await stage.evaluate((element) => {
+    const counts = { down: 0, move: 0, up: 0, cancel: 0 };
+    for (const type of ["pointerdown", "pointermove", "pointerup", "pointercancel"]) {
+      element.addEventListener(type, () => { counts[type.slice(7)]++; }, true);
+    }
+    (window).__stratPointerDiagnostics = counts;
+  });
+
+  await page.mouse.move(bounds.x + bounds.width * 0.35, bounds.y + bounds.height * 0.4);
+  await page.mouse.down();
+  await page.mouse.move(bounds.x + bounds.width * 0.55, bounds.y + bounds.height * 0.6, { steps: 12 });
+  await page.mouse.up();
+
+  await page.waitForTimeout(250);
+  const diagnostics = await page.evaluate(() => {
+    const stageElement = document.querySelector(".src-map-stage");
+    const canvasElement = document.querySelector("canvas");
+    const footer = document.querySelector(".src-map-footer");
+    const context = canvasElement instanceof HTMLCanvasElement ? canvasElement.getContext("2d") : null;
+    let nonTransparentPixels = 0;
+    if (context && canvasElement) {
+      const pixels = context.getImageData(0, 0, canvasElement.width, canvasElement.height).data;
+      for (let index = 3; index < pixels.length; index += 4) if (pixels[index]) nonTransparentPixels++;
+    }
+    return {
+      events: (window).__stratPointerDiagnostics,
+      stage: stageElement ? (() => { const r = stageElement.getBoundingClientRect(); return { x:r.x, y:r.y, width:r.width, height:r.height }; })() : null,
+      canvas: canvasElement ? { width:canvasElement.width, height:canvasElement.height, cssWidth:canvasElement.getBoundingClientRect().width, cssHeight:canvasElement.getBoundingClientRect().height } : null,
+      footer: footer?.textContent?.trim() ?? null,
+      nonTransparentPixels,
+      errors: window.__stratRuntimeErrors ?? []
+    };
+  });
+  if (!diagnostics.events?.down || !diagnostics.events?.move || !diagnostics.events?.up) {
+    throw new Error("Native pointer events did not complete: " + JSON.stringify(diagnostics));
+  }
+  if (!diagnostics.footer?.includes("1 local strokes")) {
+    throw new Error("Pointer events arrived but no stroke was committed: " + JSON.stringify(diagnostics));
+  }
+  if (!diagnostics.nonTransparentPixels) {
+    throw new Error("Stroke committed but canvas rendered no pixels: " + JSON.stringify(diagnostics));
+  }
+
+  const before = await page.locator(".src-map-footer").innerText();
+  await page.mouse.move(bounds.x + bounds.width / 2, bounds.y + bounds.height / 2);
+  await page.mouse.wheel(0, -240);
+  if (before === await page.locator(".src-map-footer").innerText()) throw new Error("Wheel zoom failed");
+  await page.getByRole("button", { name: "Undo" }).click();
+  if (!(await page.locator(".src-map-footer").innerText()).includes("0 local strokes")) throw new Error("Undo failed");
+
+  await page.setViewportSize({ width: 390, height: 844 });
+  const mobileBounds = await stage.boundingBox();
+  if (!mobileBounds || mobileBounds.width < 300 || mobileBounds.height < 250) throw new Error("Mobile stage collapsed");
+  if (errors.length) throw new Error(errors.join("; "));
+  console.log("Phase 3 map canvas browser checks PASS.");
+} finally {
+  if (browser) await browser.close();
+  server.kill("SIGTERM");
+}
