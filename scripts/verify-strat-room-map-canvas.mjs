@@ -107,13 +107,7 @@ try {
     }, { timeout: 20000 });
     const dimensions = await page.locator(".src-map-world img").evaluate(image => ({ width:image.naturalWidth, height:image.naturalHeight, alt:image.alt }));
     const manifest = await page.locator(".src-map-toolbar strong").innerText();
-    const expected = await page.evaluate(async ({ value }) => {
-      const response = await fetch("/src/data/stratMeetMaps.ts");
-      const source = await response.text();
-      const start = source.indexOf('id: "' + value + '"');
-      const record = source.slice(start, source.indexOf("},", start));
-      return { width:Number(record.match(/width: (\\d+)/)?.[1]), height:Number(record.match(/height: (\\d+)/)?.[1]) };
-    }, { value:option.value });
+    const expected = await mapSelect.locator("option:checked").evaluate(option => ({ width:Number(option.dataset.width), height:Number(option.dataset.height) }));
     if (dimensions.width !== expected.width || dimensions.height !== expected.height) {
       throw new Error("Map dimensions mismatch for " + option.label + ": " + JSON.stringify({ dimensions, expected, manifest }));
     }
