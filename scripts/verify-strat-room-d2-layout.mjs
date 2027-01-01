@@ -19,7 +19,7 @@ try{
   await page.screenshot({path:"artifacts/strat-room-d2-"+viewport.width+"x"+viewport.height+".png",fullPage:true});
  }
  await page.setViewportSize({width:1280,height:720});await page.goto("http://127.0.0.1:5173/strat-room-design-preview");
- await page.keyboard.press("p");if(!(await page.locator(".sr-toolrail button").nth(1).getAttribute("class")).includes("active"))throw new Error("P shortcut did not select Pen");
+ await page.locator(".sr-map-stage").click();await page.keyboard.press("p");if(!(await page.locator(".sr-toolrail button").nth(1).getAttribute("class")).includes("active"))throw new Error("P shortcut did not select Pen");
  await page.keyboard.press("f");await page.waitForSelector(".sr-follow-popover");await page.keyboard.press("Escape");if(await page.locator(".sr-follow-popover").count())throw new Error("Escape did not close Follow");
  console.log("D2 browser checks PASS: 6 viewport layouts, screenshots captured, keyboard shortcuts verified.");
 }finally{if(browser)await browser.close();server.kill("SIGTERM");}
