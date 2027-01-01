@@ -77,10 +77,20 @@ try {
     throw new Error("Stroke committed but canvas rendered no pixels: " + JSON.stringify(diagnostics));
   }
 
-  const before = await page.locator(".src-map-footer").innerText();
+  const zoomLabel = page.locator(".src-map-footer span").nth(1);
+  const beforeZoom = await zoomLabel.innerText();
   await page.mouse.move(bounds.x + bounds.width / 2, bounds.y + bounds.height / 2);
   await page.mouse.wheel(0, -240);
-  if (before === await page.locator(".src-map-footer").innerText()) throw new Error("Wheel zoom failed");
+  await page.waitForFunction((previous) => {
+    const label = document.querySelectorAll(".src-map-footer span")[1];
+    return label && label.textContent?.trim() !== previous;
+  }, beforeZoom, { timeout: 2000 }).catch(async () => {
+    const state = await page.evaluate(() => ({
+      zoom: document.querySelectorAll(".src-map-footer span")[1]?.textContent,
+      stage: document.querySelector(".src-map-stage")?.getBoundingClientRect().toJSON()
+    }));
+    throw new Error("Wheel zoom did not update zoom state: " + JSON.stringify({ beforeZoom, state, errors }));
+  });
   await page.getByRole("button", { name: "Undo" }).click();
   if (!(await page.locator(".src-map-footer").innerText()).includes("0 local strokes")) throw new Error("Undo failed");
 
