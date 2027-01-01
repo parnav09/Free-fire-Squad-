@@ -94,6 +94,54 @@ try {
   await page.getByRole("button", { name: "Undo" }).click();
   if (!(await page.locator(".src-map-footer").innerText()).includes("0 local strokes")) throw new Error("Undo failed");
 
+
+  // Verify every original map asset against its declared source dimensions.
+  const mapSelect = page.locator(".src-phase3-header select");
+  const mapOptions = await mapSelect.locator("option").evaluateAll(options => options.map(o => ({ value:o.value, label:o.textContent?.trim() })));
+  if (mapOptions.length !== 7) throw new Error("Expected all seven map choices, found " + mapOptions.length);
+  for (const option of mapOptions) {
+    await mapSelect.selectOption(option.value);
+    await page.waitForFunction(() => {
+      const image = document.querySelector(".src-map-world img");
+      return image instanceof HTMLImageElement && image.complete && image.naturalWidth > 0;
+    }, { timeout: 20000 });
+    const dimensions = await page.locator(".src-map-world img").evaluate(image => ({ width:image.naturalWidth, height:image.naturalHeight, alt:image.alt }));
+    const manifest = await page.locator(".src-map-toolbar strong").innerText();
+    const expected = await page.evaluate(async ({ value }) => {
+      const response = await fetch("/src/data/stratMeetMaps.ts");
+      const source = await response.text();
+      const start = source.indexOf('id: "' + value + '"');
+      const record = source.slice(start, source.indexOf("},", start));
+      return { width:Number(record.match(/width: (\\d+)/)?.[1]), height:Number(record.match(/height: (\\d+)/)?.[1]) };
+    }, { value:option.value });
+    if (dimensions.width !== expected.width || dimensions.height !== expected.height) {
+      throw new Error("Map dimensions mismatch for " + option.label + ": " + JSON.stringify({ dimensions, expected, manifest }));
+    }
+  }
+
+  // Exercise actual touch input through Chromium's CDP touch dispatcher.
+  await mapSelect.selectOption(mapOptions[0].value);
+  const cdp = await page.context().newCDPSession(page);
+  await cdp.send("Emulation.setTouchEmulationEnabled", { enabled:true, maxTouchPoints:2 });
+  const touchBounds = await stage.boundingBox();
+  const point = (x,y) => ({ x:Math.round(touchBounds.x+x*touchBounds.width), y:Math.round(touchBounds.y+y*touchBounds.height), id:1, radiusX:2, radiusY:2, force:1 });
+  await cdp.send("Input.dispatchTouchEvent", { type:"touchStart", touchPoints:[point(.35,.4)] });
+  await cdp.send("Input.dispatchTouchEvent", { type:"touchMove", touchPoints:[point(.45,.5)] });
+  await cdp.send("Input.dispatchTouchEvent", { type:"touchEnd", touchPoints:[] });
+  await page.waitForTimeout(150);
+  const afterOneFinger = await page.locator(".src-map-footer").innerText();
+  if (!afterOneFinger.includes("1 local strokes")) throw new Error("One-finger touch did not draw: " + afterOneFinger);
+  const beforePinch = await page.locator(".src-map-footer span").nth(1).innerText();
+  await cdp.send("Input.dispatchTouchEvent", { type:"touchStart", touchPoints:[point(.35,.4),{...point(.65,.6),id:2}] });
+  await cdp.send("Input.dispatchTouchEvent", { type:"touchMove", touchPoints:[point(.25,.3),{...point(.75,.7),id:2}] });
+  await cdp.send("Input.dispatchTouchEvent", { type:"touchEnd", touchPoints:[] });
+  await page.waitForTimeout(150);
+  const afterPinch = await page.locator(".src-map-footer").innerText();
+  const afterPinchZoom = await page.locator(".src-map-footer span").nth(1).innerText();
+  if (!afterPinch.includes("1 local strokes")) throw new Error("Two-finger pinch incorrectly created a stroke: " + afterPinch);
+  if (afterPinchZoom === beforePinch) throw new Error("Two-finger pinch did not change zoom");
+  await cdp.detach();
+
   await page.setViewportSize({ width: 390, height: 844 });
   const mobileBounds = await stage.boundingBox();
   if (!mobileBounds || mobileBounds.width < 300 || mobileBounds.height < 250) throw new Error("Mobile stage collapsed");
