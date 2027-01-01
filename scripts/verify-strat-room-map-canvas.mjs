@@ -113,6 +113,15 @@ try {
     }
   }
 
+  // Verify the optimized asset can fail without making the map unusable.
+  await page.route("**/maps/optimized/**", route => route.abort());
+  await page.reload();
+  await page.waitForFunction(() => {
+    const image = document.querySelector(".src-map-world img");
+    return image instanceof HTMLImageElement && image.complete && image.naturalWidth > 0 && image.currentSrc.includes("/maps/full-map/");
+  }, { timeout: 20000 });
+  await page.unroute("**/maps/optimized/**");
+
   // Exercise actual touch input through Chromium's CDP touch dispatcher.
   await mapSelect.selectOption(mapOptions[0].value);
   const cdp = await page.context().newCDPSession(page);
@@ -134,6 +143,20 @@ try {
   const afterPinchZoom = await page.locator(".src-map-footer span").nth(1).innerText();
   if (!afterPinch.includes("1 local strokes")) throw new Error("Two-finger pinch incorrectly created a stroke: " + afterPinch);
   if (afterPinchZoom === beforePinch) throw new Error("Two-finger pinch did not change zoom");
+  // Pen input must remain usable while incidental touch contacts are ignored.
+  await page.setViewportSize({ width:768, height:1024 });
+  const penBounds = await stage.boundingBox();
+  const penPoint = (x,y) => ({ x:Math.round(penBounds.x+x*penBounds.width), y:Math.round(penBounds.y+y*penBounds.height) });
+  await cdp.send("Input.dispatchMouseEvent", { type:"mouseMoved", ...penPoint(.32,.38), pointerType:"pen" });
+  await cdp.send("Input.dispatchMouseEvent", { type:"mousePressed", button:"left", buttons:1, ...penPoint(.32,.38), pointerType:"pen" });
+  await cdp.send("Input.dispatchMouseEvent", { type:"mouseMoved", buttons:1, ...penPoint(.48,.52), pointerType:"pen" });
+  await cdp.send("Input.dispatchTouchEvent", { type:"touchStart", touchPoints:[point(.62,.42)] });
+  await cdp.send("Input.dispatchTouchEvent", { type:"touchMove", touchPoints:[point(.7,.5)] });
+  await cdp.send("Input.dispatchTouchEvent", { type:"touchEnd", touchPoints:[] });
+  await cdp.send("Input.dispatchMouseEvent", { type:"mouseReleased", button:"left", buttons:0, ...penPoint(.48,.52), pointerType:"pen" });
+  await page.waitForTimeout(150);
+  const afterPenAndPalm = await page.locator(".src-map-footer").innerText();
+  if (!afterPenAndPalm.includes("2 local strokes")) throw new Error("Pen stroke was lost or palm touch interfered: " + afterPenAndPalm);
   await cdp.detach();
 
   await page.setViewportSize({ width: 390, height: 844 });
