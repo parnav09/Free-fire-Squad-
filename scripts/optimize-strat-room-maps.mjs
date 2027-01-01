@@ -48,5 +48,5 @@ try {
     console.log(map.name + ": " + map.width + "x" + map.height + " -> " + encoded.width + "x" + encoded.height);
   }
 } finally {
-  await browser.close();
+  if (browser) await browser.close();
 }
