@@ -3,7 +3,7 @@ import { mkdir, readFile, writeFile } from "node:fs/promises";
 import { resolve, basename } from "node:path";
 
 const manifestSource = await readFile("src/data/stratMeetMaps.ts", "utf8");
-const STRAT_MEET_MAPS = [...manifestSource.matchAll(/\{ id: "([^"]+)", name: "([^"]+)", src: "([^"]+)", width: (\d+), height: (\d+), format: "(JPEG|PNG)"/g)]
+const STRAT_MEET_MAPS = [...manifestSource.matchAll(/\{ id: "([^"]+)", name: "([^"]+)", src: "([^"]+)",(?: optimizedSrc: "[^"]+",)? width: (\d+), height: (\d+), format: "(JPEG|PNG)"/g)]
   .map(m => ({ id:m[1], name:m[2], src:m[3], width:Number(m[4]), height:Number(m[5]), format:m[6] }));
 if (STRAT_MEET_MAPS.length !== 7) throw new Error("Expected seven source maps in stratMeetMaps.ts");
 
