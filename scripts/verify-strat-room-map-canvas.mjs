@@ -147,11 +147,13 @@ try {
   await page.setViewportSize({ width:768, height:1024 });
   const penBounds = await stage.boundingBox();
   const penPoint = (x,y) => ({ x:Math.round(penBounds.x+x*penBounds.width), y:Math.round(penBounds.y+y*penBounds.height) });
+  const tabletTouchBounds = await stage.boundingBox();
+  const tabletTouchPoint = (x,y) => ({ x:Math.round(tabletTouchBounds.x+x*tabletTouchBounds.width), y:Math.round(tabletTouchBounds.y+y*tabletTouchBounds.height), id:1, radiusX:2, radiusY:2, force:1 });
   await cdp.send("Input.dispatchMouseEvent", { type:"mouseMoved", ...penPoint(.32,.38), pointerType:"pen" });
   await cdp.send("Input.dispatchMouseEvent", { type:"mousePressed", button:"left", buttons:1, ...penPoint(.32,.38), pointerType:"pen" });
   await cdp.send("Input.dispatchMouseEvent", { type:"mouseMoved", buttons:1, ...penPoint(.48,.52), pointerType:"pen" });
-  await cdp.send("Input.dispatchTouchEvent", { type:"touchStart", touchPoints:[point(.62,.42)] });
-  await cdp.send("Input.dispatchTouchEvent", { type:"touchMove", touchPoints:[point(.7,.5)] });
+  await cdp.send("Input.dispatchTouchEvent", { type:"touchStart", touchPoints:[tabletTouchPoint(.62,.42)] });
+  await cdp.send("Input.dispatchTouchEvent", { type:"touchMove", touchPoints:[tabletTouchPoint(.7,.5)] });
   await cdp.send("Input.dispatchTouchEvent", { type:"touchEnd", touchPoints:[] });
   await cdp.send("Input.dispatchMouseEvent", { type:"mouseReleased", button:"left", buttons:0, ...penPoint(.48,.52), pointerType:"pen" });
   await page.waitForTimeout(150);
