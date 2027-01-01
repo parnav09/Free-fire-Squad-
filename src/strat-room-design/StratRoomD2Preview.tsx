@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState, type PointerEvent as ReactPointerEvent, type WheelEvent as ReactWheelEvent } from "react";
+import { useEffect, useRef, useState, type PointerEvent as ReactPointerEvent, type WheelEvent as ReactWheelEvent } from "react";
 import { STRAT_MEET_MAPS } from "../data/stratMeetMaps";
 import "./strat-room-d2-preview.css";
 
@@ -19,7 +19,7 @@ function ToolIcon({name}:{name:string}) {
 export default function StratRoomD2Preview(){
  const [tool,setTool]=useState<Tool>("select"),[mapIndex,setMapIndex]=useState(0),[panelOpen,setPanelOpen]=useState(true),[followOpen,setFollowOpen]=useState(false),[following,setFollowing]=useState(false),[zoom,setZoom]=useState(1),[color,setColor]=useState("#70d8ed"),[notice,setNotice]=useState("Room ready · local design preview"),[marks,setMarks]=useState<{x:number;y:number;tool:Tool;id:number}[]>([]);
  const [camera,setCamera]=useState({x:0,y:0}),[activePerson,setActivePerson]=useState("Oscar");
- const stage=useRef<HTMLDivElement>(null),gesture=useRef<{kind:"draw"|"pan"|"pinch";pointer:number;startX:number;startY:number;lastX:number;lastY:number;startZoom:number;startDistance:number;startCenter:{x:number;y:number};points:{x:number;y:number}[]}|null>(null),pointers=useRef(new Map<number,{x:number;y:number}>());
+ const spaceHeld=useRef(false);\n const stage=useRef<HTMLDivElement>(null),gesture=useRef<{kind:"draw"|"pan"|"pinch";pointer:number;startX:number;startY:number;lastX:number;lastY:number;startZoom:number;startDistance:number;startCenter:{x:number;y:number};points:{x:number;y:number}[]}|null>(null),pointers=useRef(new Map<number,{x:number;y:number}>());
  const map=STRAT_MEET_MAPS[mapIndex]??STRAT_MEET_MAPS[0];
  const coords=(x:number,y:number)=>{const r=stage.current?.getBoundingClientRect();if(!r)return{x:50,y:50};return{x:Math.max(0,Math.min(100,(x-r.left-camera.x)/zoom/r.width*100)),y:Math.max(0,Math.min(100,(y-r.top-camera.y)/zoom/r.height*100))};};
  const zoomAt=(factor:number,x?:number,y?:number)=>{const r=stage.current?.getBoundingClientRect();const cx=x??(r?.left??0)+(r?.width??0)/2,cy=y??(r?.top??0)+(r?.height??0)/2;setZoom(old=>{const next=Math.max(.7,Math.min(4,old*factor));setCamera(c=>({x:cx-(cx-c.x)*next/old,y:cy-(cy-c.y)*next/old}));return next;});};
@@ -37,7 +37,7 @@ export default function StratRoomD2Preview(){
  };
  const move=(e:ReactPointerEvent<HTMLDivElement>)=>{if(!pointers.current.has(e.pointerId))return;pointers.current.set(e.pointerId,{x:e.clientX,y:e.clientY});const g=gesture.current;if(!g)return;
  if(g.kind==="pinch"&&pointers.current.size>=2){const p=[...pointers.current.values()],dx=p[1].x-p[0].x,dy=p[1].y-p[0].y,dist=Math.hypot(dx,dy),center={x:(p[0].x+p[1].x)/2,y:(p[0].y+p[1].y)/2};setZoom(Math.max(.7,Math.min(4,g.startZoom*dist/Math.max(1,g.startDistance))));setCamera(c=>({x:c.x+center.x-g.startCenter.x,y:c.y+center.y-g.startCenter.y}));}
- else if(g.kind==="pan"||e.buttons===4||e.getModifierState("Space"))setCamera(c=>({x:c.x+e.clientX-g.lastX,y:c.y+e.clientY-g.lastY}));
+ else if(g.kind==="pan"||e.buttons===4||spaceHeld.current)setCamera(c=>({x:c.x+e.clientX-g.lastX,y:c.y+e.clientY-g.lastY}));
  else if(g.pointer===e.pointerId)gesture.current={...g,points:[...g.points,coords(e.clientX,e.clientY)]};gesture.current={...gesture.current!,lastX:e.clientX,lastY:e.clientY};
  };
  const up=(e:ReactPointerEvent<HTMLDivElement>)=>{const g=gesture.current;pointers.current.delete(e.pointerId);if(g&&g.kind!=="pinch"&&g.pointer===e.pointerId&&pointers.current.size===0){const p=coords(e.clientX,e.clientY);if(!following&&g.kind==="draw")setMarks(v=>[...v,{id:Date.now(),x:p.x,y:p.y,tool}]);gesture.current=null;}else if(pointers.current.size<2)gesture.current=null;};
