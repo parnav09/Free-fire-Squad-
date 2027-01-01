@@ -1,8 +1,10 @@
 import { chromium } from "playwright";
+import { mkdirSync } from "node:fs";
 import { spawn } from "node:child_process";
 const server=spawn("npm",["run","dev","--","--host","127.0.0.1"],{stdio:"ignore"});
 let browser;
 try{
+ mkdirSync("artifacts",{recursive:true});
  let ready=false;for(let i=0;i<60;i++){try{const r=await fetch("http://127.0.0.1:5173/strat-room-design-preview");if(r.ok){ready=true;break;}}catch{}await new Promise(r=>setTimeout(r,500));}
  if(!ready)throw new Error("Vite server did not become ready");
  browser=await chromium.launch({headless:true});
