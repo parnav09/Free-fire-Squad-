@@ -52,20 +52,31 @@ SQL
 psql -v ON_ERROR_STOP=1 -f supabase/migrations/20270102090000_strat_room_authorization.sql
 
 psql -v ON_ERROR_STOP=1 <<'SQL'
-insert into public.strat_room_rooms(id,team_id,map_id,owner_user_id,status)
+insert into public.strat_room_rooms(id,team_id,map_id,owner_user_id,status,ended_at)
 values
  ('20000000-0000-0000-0000-000000000001','10000000-0000-0000-0000-000000000001','bermuda','00000000-0000-0000-0000-000000000001','active'),
- ('20000000-0000-0000-0000-000000000002','10000000-0000-0000-0000-000000000001','purgatory','00000000-0000-0000-0000-000000000001','ended');
+ ('20000000-0000-0000-0000-000000000002','10000000-0000-0000-0000-000000000001','purgatory','00000000-0000-0000-0000-000000000001','ended',now());
 
 set role authenticated;
 select set_config('request.jwt.claim.sub','00000000-0000-0000-0000-000000000001',false);
 select set_config('realtime.topic','strat-room:20000000-0000-0000-0000-000000000001',false);
+select set_config('request.jwt.claim.sub','00000000-0000-0000-0000-000000000001',false);
 do $$ begin
  if (select count(*) from public.strat_room_rooms) <> 1 then raise exception 'active member room visibility failed'; end if;
  if not public.strat_room_upsert_object('20000000-0000-0000-0000-000000000001','30000000-0000-0000-0000-000000000001','pen','{"points":[[1,2]]}','{}',1,false) then raise exception 'member object insert failed'; end if;
  if public.strat_room_upsert_object('20000000-0000-0000-0000-000000000001','30000000-0000-0000-0000-000000000001','pen','{"points":[[1,2]]}','{}',1,false) then raise exception 'equal version should not overwrite'; end if;
 end $$;
 insert into realtime.messages(extension) values ('broadcast');
+select set_config('realtime.topic','strat-room:20000000-0000-0000-0000-000000000002',false);
+do $ begin
+ if (select count(*) from public.strat_room_rooms where id='20000000-0000-0000-0000-000000000002') <> 0 then raise exception 'ended room must not be visible'; end if;
+ begin
+  insert into realtime.messages(extension) values ('broadcast');
+  raise exception 'ended room realtime insert unexpectedly succeeded';
+ exception when insufficient_privilege then null;
+ end;
+end $;
+select set_config('realtime.topic','strat-room:20000000-0000-0000-0000-000000000001',false);
 select set_config('request.jwt.claim.sub','00000000-0000-0000-0000-000000000002',false);
 do $$ begin
  if (select count(*) from public.strat_room_rooms) <> 0 then raise exception 'pending member must not see room'; end if;
