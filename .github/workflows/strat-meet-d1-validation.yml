@@ -11,6 +11,9 @@ on:
       - "src/strat-room/roomRuntime.ts"
       - "src/strat-room/messageLimiter.ts"
       - "src/strat-room/latency.ts"
+      - "supabase/migrations/**"
+      - "scripts/verify-strat-room-postgres.sh"
+      - "docs/strat-room/production-membership-schema.md"
       - "scripts/verify-strat-room-d2-layout.mjs"
       - "docs/strat-room/interaction-matrix.md"
       - "src/App.tsx"
@@ -47,7 +50,7 @@ jobs:
         run: npm install --no-audit --no-fund
       - name: Install Chromium for real layout geometry checks
         run: npx playwright install --with-deps chromium
-      - name: TypeScript typecheck
+      - name: Install PostgreSQL client\n        run: sudo apt-get update && sudo apt-get install -y postgresql-client\n      - name: TypeScript typecheck
         run: npm run typecheck
       - name: Full build and chained regression suite
         run: npm run build
@@ -61,7 +64,7 @@ jobs:
         run: npm run test:strat-room-map-canvas
       - name: Phase 4 room runtime, limiter, and latency verification
         run: npm run test:strat-room-phase4
-      - name: Upload D2 viewport screenshots
+      - name: Execute Strat Room migration and RLS tests on disposable PostgreSQL\n        env:\n          PGHOST: 127.0.0.1\n          PGPORT: 5432\n          PGUSER: postgres\n          PGPASSWORD: postgres\n          PGDATABASE: postgres\n        run: bash scripts/verify-strat-room-postgres.sh\n      - name: Upload D2 viewport screenshots
         if: always()
         uses: actions/upload-artifact@v4
         with:
