@@ -74,6 +74,8 @@ test("reconnect replaces the channel, rehydrates before edits, and ignores stale
   assert.equal(runtime.canEdit, true);
   const reconnecting = runtime.reconnect();
   assert.equal(runtime.canEdit, false);
+  // reconnect awaits the old channel unsubscribe before constructing its replacement.
+  await tick();
   assert.equal(channels[0].unsubscribed, true);
   assert.equal(channels.length, 2);
   channels[0].emit({ type: "obj.update", object: { id: "stale", version: 99, deleted: false, value: "old-channel", updatedBy: "u" } });
