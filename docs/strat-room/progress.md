@@ -1,23 +1,40 @@
 # Strat Room implementation progress
 
 ## Phase 1 — D1 mobile design
-- Complete; PR #288 merged into feat/strat-room.
-- Validated head f408369be2c0974509b119eebfb580effb918cee; Actions run #32 (53058233453) SUCCESS: typecheck, build/regression and D1 browser geometry.
-- Merge SHA 5d951f9b06d26beb537c7f017dc672ab6f3f49fa. Physical Android review still needs user verification.
+- Complete; PR #288 merged into `feat/strat-room`.
+- Validated head `f408369be2c0974509b119eebfb580effb918cee`; Actions run #32 (`53058233453`) SUCCESS: typecheck, build/regression and D1 browser geometry.
+- Merge SHA `5d951f9b06d26beb537c7f017dc672ab6f3f49fa`.
 
 ## Phase 2 — D2 desktop and tablet
-- Complete; PR #289 merged into feat/strat-room.
-- Validated head a5b3307d3038c3b163019c8ae86e073d7b103e43; Actions run #45 (53060610029) SUCCESS: typecheck, build/regression, D1/D2 browser checks, keyboard shortcuts and viewport screenshot artifacts.
+- Complete; PR #289 merged into `feat/strat-room`.
+- Validated head `a5b3307d3038c3b163019c8ae86e073d7b103e43`; Actions run #45 (`53060610029`) SUCCESS: typecheck, build/regression, D1/D2 browser checks, keyboard shortcuts and viewport screenshot artifacts.
 - Screenshot viewports: 360x640, 390x844, 430x932, 768x1024, 1280x720, 1920x1080.
-- Merge SHA 9d8b0af3f3780c21ece379d9f6db45a525ea4c25. Physical phone/tablet review still needs user verification.
+- Merge SHA `9d8b0af3f3780c21ece379d9f6db45a525ea4c25`.
 
 ## Phase 3 — map and local canvas
-- In progress on `feat/strat-room-phase3-map-canvas`; base SHA `9d8b0af3f3780c21ece379d9f6db45a525ea4c25`; PR #290.
-- Latest implementation adds normalized 16-bit integer coordinate quantization with delta-encoded point pairs; paint decodes them from the single canvas renderer.
-- Pointer handling suppresses touch input while a pen pointer is active. One-finger touch draws; two-finger gesture switches to camera pan/pinch and cancels the in-progress stroke.
-- Added real Chromium CDP touch checks, all-seven-map image-load and dimension checks, and tests that pinch changes zoom without adding a stroke.
-- Added a Playwright build helper to generate max-2048px WebP derivatives under `public/maps/optimized/`; original map assets remain untouched. Map preview uses generated derivatives.
-- Renderer decision documented in `docs/strat-room/phase3-renderer-decision.md`: custom uniform camera + canvas overlay is used because these are static raster maps, with one normalized coordinate system and no geographic/tile requirements. This remains subject to browser and physical-device performance validation.
-- Section 10 self-check: no realtime channel, persistence, second drawing store, React pointer-event state updates, or pre-hydration editing added. Pointer/camera/stroke buffers remain refs; canvas paint remains requestAnimationFrame-driven.
-- CI on latest exact head is pending. Earlier head `11b7283a822e5776e1679b91af70232ab0d7d8ab` passed run #59; that result does NOT validate these newer changes.
-- Needs physical Android verification for stylus, palm rejection, pinch feel, and performance. No Vercel preview/deployment; production DB and main untouched.
+- COMPLETE; PR #290 merged into `feat/strat-room` only.
+- Exact tested PR head: `5f8687f5216fad85e20a955a363e150694487762`.
+- GitHub Actions run #81 (`53069934793`): SUCCESS on that exact head. Typecheck, full build/regression, D1, D2, Phase 3 map/canvas browser tests and screenshot artifact upload passed.
+- Integration merge SHA: `9142bf0afa5f001b1420c4be7d865c87aac411b9`.
+- Implementation: seven map assets, generated WebP derivatives with original fallback, normalized 16-bit delta-encoded stroke coordinates, canvas/rAF renderer, RDP cap 400 points, one-finger draw, two-finger pan/pinch, wheel zoom and local undo.
+- Renderer decision: custom uniform camera + canvas overlay instead of Leaflet CRS.Simple; documented in `docs/strat-room/phase3-renderer-decision.md`. It is justified for static raster maps with no geographic CRS/tile requirements.
+- Section 10 self-check: no Realtime channel, persistence, parallel drawing store or React pointer-event state updates were added. This is still a local prototype, not multiplayer.
+- **Final phone-test checklist (do at the end, before S1 sign-off):**
+  1. Stylus: draw continuously, lift/re-enter, and confirm stroke endpoints and pressure-independent input behave consistently.
+  2. Palm rejection: rest/touch palm while stylus is drawing; confirm touch does not start, interrupt, or commit a stroke.
+  3. Pinch feel: two-finger pan/pinch in/out, move midpoint while pinching, and confirm no accidental stroke is committed.
+  4. Performance: test long strokes and repeated zoom/pan on the Android phone; note lag, dropped samples, heat and memory/browser stability.
+- These four items are **not verified by CI** and require user physical-device testing. Keep them open until the final end-of-project test.
+
+## Phase 4 — room state machine and realtime foundation
+- Started on branch `feat/strat-room-phase4-realtime`, based on Phase 3 integration merge `9142bf0afa5f001b1420c4be7d865c87aac411b9`.
+- Scope: explicit room lifecycle, one private channel per room, subscribe-buffer-hydrate-apply ordering, versioned objects/tombstones, ping/pong latency measurement and adaptive message limiter.
+- Status: implementation in progress; no Phase 4 CI result yet.
+- Database migration files may be authored and tested only in disposable PostgreSQL. Do not apply to production at S1 without the exact approval phrase.
+- Section 10 self-check before implementation: preserve one room channel owner, no pre-ready editing/handlers, no React state for high-frequency events, no heartbeat/time-based authorization, no silent errors, and no screen remount.
+
+## Safety / release gates
+- No Vercel preview or deployment before S1.
+- Production database unchanged; no production migrations applied.
+- `main` untouched; no PR into `main`.
+- No Vercel/Supabase project settings or secrets changed.
