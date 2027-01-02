@@ -54,7 +54,7 @@ psql -v ON_ERROR_STOP=1 -f supabase/migrations/20270102090000_strat_room_authori
 psql -v ON_ERROR_STOP=1 <<'SQL'
 insert into public.strat_room_rooms(id,team_id,map_id,owner_user_id,status,ended_at)
 values
- ('20000000-0000-0000-0000-000000000001','10000000-0000-0000-0000-000000000001','bermuda','00000000-0000-0000-0000-000000000001','active'),
+ ('20000000-0000-0000-0000-000000000001','10000000-0000-0000-0000-000000000001','bermuda','00000000-0000-0000-0000-000000000001','active',null),
  ('20000000-0000-0000-0000-000000000002','10000000-0000-0000-0000-000000000001','purgatory','00000000-0000-0000-0000-000000000001','ended',now());
 
 set role authenticated;
