@@ -4,7 +4,8 @@ import type { PrivateRoomChannel, ChannelStatus, RoomEvent, RoomObject } from ".
 const EVENT_NAME = "strat_room_event";
 
 class SupabasePrivateRoomChannel implements PrivateRoomChannel {
-  constructor(private readonly channel: RealtimeChannel) {}
+  private readonly channel: RealtimeChannel;
+  constructor(channel: RealtimeChannel) { this.channel = channel; }
   onBroadcast(handler: (event: RoomEvent) => void) {
     this.channel.on("broadcast", { event: EVENT_NAME }, ({ payload }) => {
       if (payload && typeof payload === "object") handler(payload as RoomEvent);
