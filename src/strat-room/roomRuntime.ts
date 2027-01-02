@@ -23,7 +23,8 @@ export class RoomRuntime<T = unknown> {
   private buffer: RoomEvent<T>[] = [];
   private readonly objects = new Map<string, RoomObject<T>>();
   private connectPromise: Promise<void> | null = null;
-  constructor(private readonly options: RoomRuntimeOptions<T>) {}
+  private readonly options: RoomRuntimeOptions<T>;
+  constructor(options: RoomRuntimeOptions<T>) { this.options = options; }
   getState(): RoomStatus { return this.status; }
   get canEdit(): boolean { return this.status === "ready"; }
   get board(): ReadonlyMap<string, RoomObject<T>> { return this.objects; }
