@@ -59,7 +59,8 @@
     "test:strat-meet-d1-preview": "node --test scripts/verify-strat-meet-d1-preview.mjs",
     "test:layout": "node scripts/verify-strat-meet-d1-layout.mjs",
     "test:strat-room-d2": "node scripts/verify-strat-room-d2-layout.mjs",
-    "test:strat-room-map-canvas": "node scripts/verify-strat-room-map-canvas.mjs"
+    "test:strat-room-map-canvas": "node scripts/verify-strat-room-map-canvas.mjs",
+    "test:strat-room-phase4": "node --experimental-strip-types --test scripts/verify-strat-room-phase4.mjs"
   },
   "dependencies": {
     "@supabase/supabase-js": "2.117.1",
