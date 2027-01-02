@@ -50,3 +50,57 @@ test("latency probe measures ping/pong RTT and rejects unknown pong", () => {
   assert.equal(probe.receivePong("p1").rttMs,48);
   assert.equal(probe.medianMs,48); assert.equal(probe.p95Ms,48);
 });
+
+test("reconnect replaces the channel, rehydrates before edits, and ignores stale channel events", async () => {
+  const channels = [];
+  let loads = 0;
+  const runtime = new RoomRuntime({
+    roomId: "reconnect-room",
+    createPrivateChannel: (topic) => {
+      assert.equal(topic, "strat-room:reconnect-room");
+      const channel = fakeChannel();
+      channels.push(channel);
+      return channel;
+    },
+    loadBoard: async () => {
+      loads++;
+      return [{ id: "saved", version: loads, deleted: false, value: "snapshot-" + loads, updatedBy: "server" }];
+    },
+  });
+  const first = runtime.connect();
+  channels[0].status();
+  await first;
+  assert.equal(runtime.canEdit, true);
+  const reconnecting = runtime.reconnect();
+  assert.equal(runtime.canEdit, false);
+  assert.equal(channels[0].unsubscribed, true);
+  assert.equal(channels.length, 2);
+  channels[0].emit({ type: "obj.update", object: { id: "stale", version: 99, deleted: false, value: "old-channel", updatedBy: "u" } });
+  channels[1].status();
+  await reconnecting;
+  assert.equal(runtime.canEdit, true);
+  assert.equal(runtime.board.has("stale"), false);
+  assert.equal(runtime.board.get("saved").value, "snapshot-2");
+  assert.equal(loads, 2);
+  await runtime.disconnect();
+});
+
+test("four-client adaptive ephemeral traffic stays below the 60 messages/sec project budget", () => {
+  let now = 0;
+  const clients = Array.from({ length: 4 }, () => {
+    const limiter = new AdaptiveMessageLimiter(() => now);
+    limiter.setProjectPressure(100, 60);
+    return limiter;
+  });
+  let accepted = 0;
+  for (let ms = 0; ms < 10000; ms += 10) {
+    now = ms;
+    for (const limiter of clients) {
+      for (const kind of ["view", "cursor", "draft"]) {
+        if (limiter.allow(kind)) accepted++;
+      }
+    }
+  }
+  const aggregatePerSecond = accepted / 10;
+  assert.ok(aggregatePerSecond < 60, "aggregate ephemeral rate was " + aggregatePerSecond + " msg/s");
+});
