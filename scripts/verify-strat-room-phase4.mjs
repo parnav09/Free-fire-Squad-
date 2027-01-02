@@ -11,7 +11,7 @@ function fakeChannel() {
     onBroadcast(fn) { listener = fn; },
     subscribe(fn) { subscribed = fn; },
     send: async () => ({ ok: true }),
-    unsubscribe: async () => ({ ok: true }),
+    unsubscribe: async function() { this.unsubscribed = true; return { ok: true }; },
     emit(event) { listener?.(event); },
     status(value = "SUBSCRIBED") { subscribed?.(value); },
   };
