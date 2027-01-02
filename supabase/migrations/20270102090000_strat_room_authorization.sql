@@ -42,7 +42,7 @@ alter table public.strat_room_objects enable row level security;
 -- A room is visible only to active members of its owning team.
 create policy strat_room_rooms_member_select
   on public.strat_room_rooms for select to authenticated
-  using ((select public.is_team_member(team_id)));
+  using (status = 'active' and (select public.is_team_member(team_id)));
 
 -- A member can start a room only as themselves. The partial unique index enforces one active room/team.
 create policy strat_room_rooms_member_insert
@@ -56,7 +56,7 @@ create policy strat_room_rooms_member_insert
 -- Only the room starter can end their room; membership is rechecked on every database operation.
 create policy strat_room_rooms_owner_update
   on public.strat_room_rooms for update to authenticated
-  using (owner_user_id = (select auth.uid()) and (select public.is_team_member(team_id)))
+  using (status = 'active' and owner_user_id = (select auth.uid()) and (select public.is_team_member(team_id)))
   with check (owner_user_id = (select auth.uid()) and (select public.is_team_member(team_id)));
 
 -- Board reads require an active room and an active team membership.
