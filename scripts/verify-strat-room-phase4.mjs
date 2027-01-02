@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import { RoomRuntime } from "../src/strat-room/roomRuntime.ts";
 import { AdaptiveMessageLimiter } from "../src/strat-room/messageLimiter.ts";
 import { LatencyProbe } from "../src/strat-room/latency.ts";
+import { createSupabaseRoomAdapter } from "../src/strat-room/supabaseRoomChannel.ts";
 
 const tick = () => new Promise(resolve => setTimeout(resolve, 0));
 function fakeChannel() {
@@ -103,4 +104,51 @@ test("four-client adaptive ephemeral traffic stays below the 60 messages/sec pro
   }
   const aggregatePerSecond = accepted / 10;
   assert.ok(aggregatePerSecond < 60, "aggregate ephemeral rate was " + aggregatePerSecond + " msg/s");
+});
+
+test("Supabase adapter creates one private topic channel and forwards broadcast payloads", async () => {
+  let channelArgs, registered, subscribed, sent;
+  const rawChannel = {
+    on(type, filter, callback) { registered = { type, filter }; this.callback = callback; return this; },
+    subscribe(callback) { subscribed = callback; return this; },
+    async send(message) { sent = message; return "ok"; },
+    async unsubscribe() { return "ok"; },
+  };
+  const client = {
+    channel: (topic, config) => { channelArgs = { topic, config }; return rawChannel; },
+    from: () => ({ select: () => ({ eq: () => ({ order: async () => ({ data: [], error: null }) }) }) }),
+    rpc: async () => ({ data: true, error: null }),
+  };
+  const adapter = createSupabaseRoomAdapter(client);
+  const channel = adapter.createPrivateChannel("strat-room:20000000-0000-0000-0000-000000000001");
+  assert.deepEqual(channelArgs.config, { config: { private: true } });
+  assert.equal(channelArgs.topic, "strat-room:20000000-0000-0000-0000-000000000001");
+  let received;
+  channel.onBroadcast((event) => { received = event; });
+  assert.equal(registered.type, "broadcast");
+  assert.equal(registered.filter.event, "strat_room_event");
+  rawChannel.callback({ payload: { type: "obj.add", object: { id: "a", version: 1, deleted: false, updatedBy: "u" } } });
+  assert.equal(received.type, "obj.add");
+  channel.subscribe((status) => { subscribed = status; });
+  rawChannel.subscribeCallback?.("SUBSCRIBED");
+  await channel.send({ type: "obj.add", object: { id: "a", version: 1, deleted: false, updatedBy: "u" } });
+  assert.equal(sent.event, "strat_room_event");
+});
+
+test("Supabase adapter rejects non-Strat-Room topics and maps persisted objects and RPC writes", async () => {
+  let rpcArgs;
+  const client = {
+    channel: () => { throw new Error("must not create channel for invalid topic"); },
+    from: () => ({ select: () => ({ eq: () => ({ order: async () => ({ data: [{ id: "o", room_id: "r", object_type: "pen", geometry: { x: 1 }, style: {}, version: 7, deleted: false, updated_by: "u" }], error: null }) }) }) }),
+    rpc: async (name, args) => { rpcArgs = { name, args }; return { data: true, error: null }; },
+  };
+  const adapter = createSupabaseRoomAdapter(client);
+  assert.throws(() => adapter.createPrivateChannel("public-room"), /Invalid Strat Room topic/);
+  const rows = await adapter.loadBoard("r");
+  assert.equal(rows[0].version, 7);
+  assert.equal(rows[0].value.objectType, "pen");
+  const saved = await adapter.saveObject({ roomId: "r", objectId: "o", objectType: "pen", geometry: {}, style: {}, version: 8, deleted: false });
+  assert.equal(saved, true);
+  assert.equal(rpcArgs.name, "strat_room_upsert_object");
+  assert.equal(rpcArgs.args.p_version, 8);
 });
