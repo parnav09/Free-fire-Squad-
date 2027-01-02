@@ -129,8 +129,10 @@ test("Supabase adapter creates one private topic channel and forwards broadcast 
   assert.equal(registered.filter.event, "strat_room_event");
   rawChannel.callback({ payload: { type: "obj.add", object: { id: "a", version: 1, deleted: false, updatedBy: "u" } } });
   assert.equal(received.type, "obj.add");
-  channel.subscribe((status) => { subscribed = status; });
-  rawChannel.subscribeCallback?.("SUBSCRIBED");
+  let statusReceived;
+  channel.subscribe((status) => { statusReceived = status; });
+  subscribed("SUBSCRIBED");
+  assert.equal(statusReceived, "SUBSCRIBED");
   await channel.send({ type: "obj.add", object: { id: "a", version: 1, deleted: false, updatedBy: "u" } });
   assert.equal(sent.event, "strat_room_event");
 });
