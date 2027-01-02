@@ -2,7 +2,9 @@ export type LatencySample = { rttMs: number; at: number };
 export class LatencyProbe {
   private pending = new Map<string, number>();
   private samples: LatencySample[] = [];
-  constructor(private readonly now: () => number = () => Date.now(), private readonly maxSamples = 20) {}
+  private readonly now: () => number;
+  private readonly maxSamples: number;
+  constructor(now: () => number = () => Date.now(), maxSamples = 20) { this.now = now; this.maxSamples = maxSamples; }
   createPing(id: string) { const sentAt = this.now(); this.pending.set(id, sentAt); return { type: "ping" as const, id, sentAt }; }
   receivePong(id: string): LatencySample | null {
     const sentAt = this.pending.get(id); if (sentAt === undefined) return null;
