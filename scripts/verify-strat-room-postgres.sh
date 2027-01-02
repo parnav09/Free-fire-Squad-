@@ -58,7 +58,6 @@ values
  ('20000000-0000-0000-0000-000000000002','10000000-0000-0000-0000-000000000001','purgatory','00000000-0000-0000-0000-000000000001','ended',now());
 
 set role authenticated;
-select set_config('request.jwt.claim.sub','00000000-0000-0000-0000-000000000001',false);
 select set_config('realtime.topic','strat-room:20000000-0000-0000-0000-000000000001',false);
 select set_config('request.jwt.claim.sub','00000000-0000-0000-0000-000000000001',false);
 do $$ begin
