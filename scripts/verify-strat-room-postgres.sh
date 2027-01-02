@@ -47,6 +47,7 @@ insert into public.team_members(team_id,user_id,membership_role,status) values
 grant usage on schema public,auth,realtime to authenticated;
 grant execute on function auth.uid(),realtime.topic(),public.is_team_member(uuid),public.is_team_owner(uuid) to authenticated;
 grant select,insert,update,delete on realtime.messages to authenticated;
+grant usage,select on sequence realtime.messages_id_seq to authenticated;
 SQL
 
 psql -v ON_ERROR_STOP=1 -f supabase/migrations/20270102090000_strat_room_authorization.sql
