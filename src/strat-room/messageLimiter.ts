@@ -11,7 +11,8 @@ export class AdaptiveMessageLimiter {
   private last = new Map<MessageKind, number>();
   private reliableQueued = 0;
   private pressure = 1;
-  constructor(private readonly now: () => number = () => Date.now()) {}
+  private readonly now: () => number;
+  constructor(now: () => number = () => Date.now()) { this.now = now; }
   setProjectPressure(messagesPerSecond: number, budget = 60) {
     this.pressure = messagesPerSecond >= budget ? Math.min(4, 1 + (messagesPerSecond - budget + 1) / 10) : 1;
   }
